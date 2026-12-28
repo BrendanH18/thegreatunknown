@@ -333,6 +333,9 @@ function* solve(guess: Pair, error: (x: number, y: number) => Pair) {
 export function* capture(
   situation: Situation,
   targetId: string,
+  // A transfer can settle for a wider orbit to keep propellant for the
+  // next leg. This is additional to the steering allowance, in m/s.
+  leave = 0,
 ): Generator<void, AutopilotLeg, void> {
   const { ship, tree, time } = situation
   const target = place(situation, targetId)
@@ -349,7 +352,7 @@ export function* capture(
   const bound = apoapsis !== null && apoapsis <= 1.02 * ceiling
   const toLow = nextPeriapsis(orbit)
   const toHigh = nextApoapsis(orbit)
-  const budget = available(situation) - reserve
+  const budget = Math.max(0, available(situation) - reserve - leave)
   const engine = engineOf(situation)
   const done = (): AutopilotLeg => ({
     kind: 'done',

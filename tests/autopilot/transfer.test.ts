@@ -89,18 +89,19 @@ describe('transfers through the real flight', { timeout: 60_000 }, () => {
     expect(out.quote.quote!.deltaV).toBeLessThan(4100)
     check(c, out, 'moon', { shape: 0.05, late: 2 * hour, corrections: 30 })
 
-    // Not enough for a low circle at home. The estimate says so and buys an
-    // ellipse with everything but the reserve.
+    // The ship cannot buy a low circle. Keep both jump fares and a
+    // station approach instead of spending them on a lower far side.
     const back = journey(c, 'earth')
     expect(back.quote.quote!.summary).toMatch(
-      /^Orbit about 382 × [\d,–]+ km · \d days after departure · uses all fuel$/,
+      /^Orbit about 382 × [\d,–]+ km · \d days after departure$/,
     )
     const parts = check(c, back, 'earth', { shape: 0.05, late: 2 * hour, corrections: 40 })
     // The Moon's pull bends the way home past the edge of its sphere. One
     // early push fixes that, instead of a costly one near Earth.
     expect(parts.count).toBe(1)
-    expect(deltaVLeft(c.ship)).toBeGreaterThan(10)
-    expect(deltaVLeft(c.ship)).toBeLessThan(60)
+    expect(back.quote.quote!.fuelAfter).toBeCloseTo(1100, 4)
+    expect(c.ship.fuel).toBeGreaterThanOrEqual(1100)
+    expect(deltaVLeft(c.ship)).toBeGreaterThan(740)
   })
 
   it('flies home from the Moon to a low circle on a full tank', () => {
@@ -130,15 +131,15 @@ describe('transfers through the real flight', { timeout: 60_000 }, () => {
     expect(Math.abs(out.ended - quote!.arrival)).toBeLessThan(4 * hour)
   })
 
-  it.each(['mars', 'venus'])('flies to %s on everything the tank holds', (id) => {
+  it.each(['mars', 'venus'])('reserves fuel for the next leg when flying to %s', (id) => {
     const c = cockpit()
     const out = journey(c, id)
-    expect(out.quote.quote!.deltaV).toBeGreaterThan(6100)
+    expect(out.quote.quote!.fuelAfter).toBeCloseTo(1100, 4)
     expect(out.quote.quote!.summary).toMatch(
-      /^Orbit about [\d,]+ × [\d,–]+ km · \d+ days after departure · uses all fuel$/,
+      /^Orbit about [\d,]+ × [\d,–]+ km · \d+ days after departure$/,
     )
     check(c, out, id, { shape: 0.1, late: day, corrections: 60 })
-    expect(deltaVLeft(c.ship)).toBeLessThan(60)
+    expect(c.ship.fuel).toBeGreaterThanOrEqual(1100)
   })
 
   it('crosses from Ganymede to Callisto', () => {

@@ -82,6 +82,8 @@ export interface QuoteLeg {
 export interface AutopilotQuote {
   /** Total m/s over all legs, with the margins the program will insist on. */
   readonly deltaV: number
+  /** Transfers only. Estimated kg remaining after the quoted burns and margins. */
+  readonly fuelAfter?: number
   /** Absolute simulation time at which the program should finish. */
   readonly arrival: number
   readonly legs: readonly QuoteLeg[]

@@ -9,6 +9,7 @@ import type {
   Situation,
   State,
 } from '../core/contracts'
+import { baseJumpFuelKg } from '../game/payload'
 import { apsisSpeed, conic, kepler, nextApoapsis, nextPeriapsis } from '../physics/kepler'
 import { add, inner, norm, sub } from '../physics/vectors'
 import { burnVector } from '../ship/burn'
@@ -59,6 +60,16 @@ export type TransferRequest = Extract<AutopilotRequest, { program: 'transfer' }>
  * other large moons bend the path more: corrections and capture together ran up
  * to 124 m/s over the plan from Io to Europa. */
 const allowances = { planets: 50, moons: 140 }
+
+// A basic drive needs a fare out and a fare home. Leave another 100 kg
+// for approaching the station. If the wider ellipse would not hold, try
+// a single jump home, then prioritise getting into a safe orbit at all.
+const onwardFuel = [2 * baseJumpFuelKg + 100, baseJumpFuelKg, 0] as const
+
+function onwardSpeed(situation: Situation, kg: number) {
+  return engineOf(situation).exhaust * Math.log1p(kg / situation.ship.dryMass)
+}
+
 /** Spheres of influence from the body just left before its pull stops bending
  * the path. The flight integrates it numerically until well past the edge. */
 const wake = 2
@@ -359,6 +370,8 @@ export function createTransfer(
   let cleared = false
   /** A capture burn has begun. Approach corrections are over. */
   let braked = false
+  // Like the departure plan, carry the quoted choice into the flight.
+  let fuelGoal: number = onwardFuel[0]
   // Every loop is finite. Give up honestly rather than go round for ever.
   const left = { legs: 120, searches: 3, pushes: 4, approaches: 6, brakes: 6 }
 
@@ -444,17 +457,19 @@ export function createTransfer(
       arrival: number,
       orbit: { periapsis: number; apoapsis: number; nearest?: number | undefined },
       timing: string,
-      drained: boolean,
     ): QuoteResult => {
       const size = orbitSize(radius, orbit.periapsis, orbit.apoapsis, orbit.nearest)
       if (margin >= 0.5) legs.push({ label: 'Corrections', deltaV: margin, time: null })
       legs.push({ label: 'Steering reserve', deltaV: reserve, time: null })
       const deltaV = legs.reduce((sum, leg) => sum + leg.deltaV, 0)
+      // Report what remains after the whole quote including allowances,
+      // independent of whether this was an original or resumed route.
+      const fuelAfter =
+        ship.dryMass * Math.expm1(Math.max(0, total - deltaV) / engineOf(situation).exhaust)
       const summary =
         `Orbit ${size.includes('×') ? '' : 'at '}about ${size} · ${timing}` +
-        // The reserve covers guidance errors only, so say plainly that nothing is left.
-        (drained ? ' · uses all fuel' : '')
-      return { ok: true, quote: { deltaV, arrival, legs, summary } }
+        (fuelAfter < 0.5 ? ' · uses all fuel' : '')
+      return { ok: true, quote: { deltaV, arrival, legs, summary, fuelAfter } }
     }
     // The moon that the ship has just left may be the target and take it back.
     const free = letGo(situation)!
@@ -487,7 +502,7 @@ export function createTransfer(
         apoapsis: Math.min(far, Math.max(nearest, target.soi / 2)),
         nearest,
       }
-      return result(legs, margin, end.time, orbit, timing, drained)
+      return result(legs, margin, end.time, orbit, timing)
     }
     let route: RoutePlan
     if (path) route = path.plan
@@ -504,7 +519,18 @@ export function createTransfer(
     const spent = norm(route.deltaV)
     const fixed = spent + aside
     const { excess } = route
-    const end = captureEstimate(situation, targetId, excess, total - reserve - fixed)
+    // The retained fuel is not a debit. Quote the actual ellipse that
+    // fits the reduced braking budget and keep corrections separate.
+    let end: ReturnType<typeof captureEstimate> = null
+    for (const kg of onwardFuel) {
+      const budget = total - reserve - fixed - onwardSpeed(situation, kg)
+      if (budget < 0) continue
+      end = captureEstimate(situation, targetId, excess, budget)
+      if (end) {
+        fuelGoal = kg
+        break
+      }
+    }
     if (!end)
       return refuse(
         'This ' + shortfall(situation, fixed + captureFloor(situation, targetId, excess)),
@@ -525,17 +551,17 @@ export function createTransfer(
       const label = leave(sourceOf(tree, route.fromId), name)
       legs.unshift({ label, deltaV: spent, time: departure })
     }
-    // The capture takes what the tank holds when a circle is out of reach. What
-    // the corrections leave over then brings the far side down.
-    const drained = end.deltaV >= total - reserve - fixed - 1
-    const most = total - reserve - spent - (path?.push ?? 0)
-    const nearest = drained
+    const spendable = total - reserve - onwardSpeed(situation, fuelGoal)
+    const limited = end.deltaV >= spendable - fixed - 1
+    // If corrections cost less than allowed, we can bring the far side down.
+    const most = spendable - spent - (path?.push ?? 0)
+    const nearest = limited
       ? captureEstimate(situation, targetId, excess, most)?.apoapsis
       : undefined
     const timing = path
       ? (drifting ? 'in up to ' : 'in ') + duration(flight)
       : duration(flight) + ' after departure'
-    return result(legs, aside, arrival, { ...end, nearest }, timing, drained)
+    return result(legs, aside, arrival, { ...end, nearest }, timing)
   }
 
   /** Coast to the departure and burn. */
@@ -587,7 +613,18 @@ export function createTransfer(
       if (leg?.kind === 'burn') left.approaches--
       if (leg) return leg
     }
-    const leg = yield* capture(situation, targetId)
+    // Recheck with the true arrival state. Never miss a necessary burn
+    // because a correction or a late departure cost more than expected.
+    let leg: AutopilotLeg | undefined
+    for (const kg of onwardFuel) {
+      if (kg > fuelGoal) continue
+      leg = yield* capture(situation, targetId, onwardSpeed(situation, kg))
+      if (leg.kind !== 'stop' || kg === 0) {
+        fuelGoal = kg
+        break
+      }
+    }
+    if (!leg) return stop('Could not calculate arrival at ' + name)
     if (leg.kind === 'coast' && !braked) {
       const wait = leg.until - situation.time
       return wait > glance ? { ...leg, until: leg.until - wait / 2 } : leg

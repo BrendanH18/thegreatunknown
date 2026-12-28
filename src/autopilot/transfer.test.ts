@@ -118,9 +118,9 @@ describe('whole flights', () => {
     // What is left cannot make a low circle at home. It buys an ellipse.
     const back = travel(out.flight.situation, 'earth')
     expect(back.flight.end.kind).toBe('done')
-    expect(back.quote.summary).toMatch(
-      /^Orbit about 382 × [\d,–]+ km · \d days after departure · uses all fuel$/,
-    )
+    expect(back.quote.summary).toMatch(/^Orbit about 382 × [\d,–]+ km · \d days after departure$/)
+    expect(back.quote.fuelAfter).toBeCloseTo(1100, 4)
+    expect(back.flight.situation.ship.fuel).toBeGreaterThanOrEqual(back.quote.fuelAfter!)
     expect(total(back.flight)).toBeLessThan(back.quote.deltaV)
     const home = altitudes(back.flight.situation)
     expect(home.periapsis).toBeGreaterThan(360)
