@@ -1186,3 +1186,8 @@ alongside Exploration when loading, transferring or replacing a save.
   and the steering tray's Cut effective before the computer takes
   control. Confirm the cancellation beside the gauges and distinguish
   retained paused trim from an engine cut.
+- Judge landing advice over the space the gear can occupy as the ship
+  tilts onto a slope. A safe reading at the centre can be misleading.
+  Keep control with the pilot and use actual contact for the outcome.
+  Raise a low clearance warning on sideways approaches because climbing
+  away from the centre of a planet cannot guarantee clearing a hillside.

@@ -667,3 +667,38 @@ in Linux WebKit. All four [flight cases](../../../tests/m6-onboarding/approach.p
 passed on the 375 × 553 layout. I added the final fuel reading to
 the assertions for the combined runs. The [input checks](G136/HANDOFF.md)
 include paused trim, a separate countdown and controller events.
+
+## How to land on a slope
+
+In [G138](G138/HANDOFF.md), a pilot had an apparently clear site
+on the Moon at 23.221736° N, 79.316611° W. The first warning came
+10 cm above the surface. The ship was lost as the pads settled.
+With the wider survey, the same pilot received a warning at hover.
+Moving east, stopping and choosing Settle landed the ship intact.
+
+The lead replayed three lunar sites with a simulated pilot at 60 Hz
+and the landing deck running against a test DOM. At the original
+site the pilot found room within four seconds of sideways flight.
+A second flight at 28.478885° S, 103.526466° E gained clearance as
+the ground fell away. The next command stayed visible up to a 16 m
+gap and the ship landed. A third, at 54.130163° S, 96.302623° W,
+had previously hit rising ground. The pilot stopped, climbed and
+survived but still had rough terrain after 720 seconds travelling
+east. Trying another direction matters.
+
+At that third site, deliberately commanding 3 m/s east and 0.1 m/s
+up from a 4 m gap put the ship 7.91 m underground after 52 seconds
+with an intact hull. The new [flight test](../../../tests/landingSite.test.ts)
+failed on the old code. After the fix the ship struck the slope on the
+first step past zero clearance. The five flight checks there and the
+48 landing journey cases passed. Chromium, WebKit and Firefox passed
+all nine focused panel checks. The [uneven site](lead/landing/uneven-site.png)
+and [uphill warning](lead/landing/low-gap.png) are WebKit instrument
+fixtures at 320 × 480, with the surrounding game omitted.
+
+The [repeat test](G139/HANDOFF.md) used a real guest flight at 375 × 553.
+After a fuel check a second touch at the same point previously selected
+[Manual](lead/landing/repeat-before.png). It now leaves
+[Approach](lead/landing/repeat-after.png) engaged. On the same spot
+a fast deliberate tap is indistinguishable from a repeat. Another
+part of the button, Cut and keyboard controls remain available.

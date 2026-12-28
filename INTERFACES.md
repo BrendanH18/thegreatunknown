@@ -2269,3 +2269,19 @@ would take the ship clear by cutoff. Include ships already alongside.
 Check sideways drift between the front and rear faces during alignment
 and the burn. The resulting caution lets the pilot proceed. The estimate
 covers departure in the current port frame.
+
+When the landing keys change after a pointer choice of Approach or
+To orbit, ignore repeated pointer clicks within 12 CSS pixels of the
+original tap on the returning direct modes for 500 ms. Measure from
+the return of those keys, renewing the interval on each repeat. Keep
+Cut, keyboard activation and deliberate taps elsewhere available.
+
+During a visible low approach at or below 40 m, the optional
+`LandingDisplay.siteHazard` includes room for the feet to move as
+they settle. Use it alongside `reading.hazard` for advice. Only the
+actual footprint governs contact. Keep sideways Rate instructions
+across changes in ground height. At 5 m or less with low clearance,
+call for Zero rates and a climb before further lateral motion. Rate
+holds a vertical speed relative to the body. It cannot follow terrain.
+Outside safe gear handover, a nonpositive pad gap counts as impact
+even if the ship's radial speed is positive.
