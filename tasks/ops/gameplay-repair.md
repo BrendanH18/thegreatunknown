@@ -81,3 +81,5 @@ files and sends each change through independent Claude review.
 | RA8 | `bx_yvyed33h` | Earth Return transition, clock and game integration |
 | Lead | `bx_nsszm53b` | Verify release feedback and station actions in play |
 | RA9 | `bx_mghx3hjk` | Transfer fast-forward, pause, braking and pilot control |
+| Lead | `bx_rhd5qfm3` | Paused forecast and successful retry after a missed burn |
+| G31 | `bx_7ybdvz6u` | Keep survey rewards dependable during long Autopilot burns |
