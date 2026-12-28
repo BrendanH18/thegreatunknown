@@ -164,6 +164,9 @@ reruns overlap with the larger suites.
   and also checks for **Manual** immediately after the cut. The individual
   control and descent warning assertions retain their original timeouts.
   Two repeats each passed in Chrome, Chromium and WebKit.
+  The final combined Chrome rerun then passed all 27 applicable cases
+  across flight resume, landing, mode selection and Sandbox orbits.
+  The same four files passed 38 cases in Chromium and 26 in WebKit.
 - A WebKit onboarding check expected a replacement warning even for a
   new slot. The corrected test checks for an empty destination, reads
   the actual prompt and compares both flights after cancellation and
