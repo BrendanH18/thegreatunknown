@@ -452,6 +452,26 @@
       min-width: 38%;
     }
   }
+  & .dpBay:has(.dpHighOffer:not([hidden])) .dpServiceRow {
+    display: grid;
+    grid-template-columns: 42% 1fr;
+  }
+  &.highOrbit {
+    & .dpTransit {
+      padding: 0;
+    }
+    & .dpCost {
+      grid-template-columns: 1.2fr 1fr;
+      gap: var(--gap);
+      margin-block: var(--gap) 0;
+    }
+    & .dpRemaining b {
+      color: var(--mint);
+    }
+    & .dpTransfer {
+      grid-template-columns: 1fr 2fr;
+    }
+  }
   & .dpLeave {
     flex: none;
     background: #071625;
@@ -724,6 +744,32 @@
     }
     & .dpPayload button {
       padding-inline: 3px;
+    }
+  }
+  /* Keep the held departure and both choices together on short screens. */
+  @media (orientation: portrait) and (height < 800px), (height < 400px) {
+    &.highOrbit .dpCost {
+      gap: 2px;
+      & b {
+        white-space: nowrap;
+      }
+    }
+    &.highOrbit .dpTransfer button {
+      padding-inline: 2px;
+      font-size: 13px;
+    }
+  }
+  @media (orientation: portrait) and (height < 640px) {
+    &.highOrbit .dpHeader {
+      padding-block: 1px;
+      & svg {
+        display: none;
+      }
+      & > div {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+      }
     }
   }
 }

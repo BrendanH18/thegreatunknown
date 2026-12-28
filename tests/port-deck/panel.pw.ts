@@ -34,6 +34,23 @@ const aboard = {
   calls: [{ bodyId: 'earth', first: 6, last: 9, count: 2 }],
 } as const
 const neutral = { type: 'move', forward: 0, right: 0, up: 0 }
+const longTrip = {
+  departure: 124,
+  arrival: 124 + 18 * 86400 + 3687.5,
+  deltaV: 15362,
+  fuel: 500,
+  periapsis: 75e6,
+  position: { x: 6.07e9, y: 0, z: 0 },
+  velocity: { x: 0, y: 0, z: 4568 },
+} as const
+const highOrbit = { ...longTrip, highOrbit: true } as const
+const atStormwatch = (page: Page) =>
+  page.evaluate(() => {
+    window.telemetry = {
+      ...window.telemetry,
+      port: { ...window.telemetry.port!, bodyId: 'jupiter', name: 'Stormwatch', world: 'Jupiter' },
+    }
+  })
 const present = (page: Page, patch: Partial<PortDisplay>, visible = true) =>
   page.evaluate(
     ({ patch, visible }) => {
@@ -449,6 +466,127 @@ test('emergency tow discloses jet fuel and requires its own confirmation', async
     await expect(page.locator('.dpCost')).toContainText('Fuel cost')
     await expect(page.locator('.dpCost')).toContainText('0.00 kg')
   }
+})
+
+test('only a full tank at Stormwatch unlocks the tug, without replacing Depart', async ({
+  page,
+}) => {
+  const quote = button(page, 'Quote high orbit')
+  await present(page, { ...aboard, fuel: 18000 })
+  await expect(quote).toBeHidden()
+  await atStormwatch(page)
+  await present(page, { berth: false, canPilot: true })
+  await expect(quote).toBeHidden()
+  await present(page, { ...aboard, fuel: 17999.9 })
+  await expect(quote).toBeDisabled()
+  await expect(page.locator('.dpState')).toHaveText('Fuel 17999 kg')
+  await expect(quote).toHaveAccessibleDescription(/long transfers.*500\s+kg.*Full tank required/)
+  await expect(button(page, 'Depart')).toBeEnabled()
+  await button(page, 'Service ship').tap()
+  expect(await last(page)).toEqual({ type: 'service' })
+  await present(page, { fuel: 18000 })
+  await expect(quote).toBeEnabled()
+  await present(page, { canDepart: false })
+  await expect(quote).toBeDisabled()
+  await present(page, { canDepart: true })
+  await button(page, 'Depart').tap()
+  expect(await last(page)).toEqual({ type: 'depart' })
+})
+
+test('Stormwatch keeps keyboard focus on Cancel and ignores held Enter', async ({ page }) => {
+  await atStormwatch(page)
+  await present(page, { ...aboard, fuel: 18000 })
+  const quote = button(page, 'Quote high orbit')
+  await quote.focus()
+  // The host presents the new display synchronously inside the button handler.
+  await page.evaluate((quote) => {
+    window.telemetry = { ...window.telemetry, quote }
+  }, highOrbit)
+  await page.keyboard.down('Enter')
+  await expect(button(page, 'Cancel')).toBeFocused()
+  await expect(button(page, 'Cancel')).toHaveAccessibleDescription(
+    /6,000,000 km.*18 d 01:01:28.*500 kg.*17,500 kg.*No free service/,
+  )
+  await page.keyboard.down('Enter')
+  await page.keyboard.press('Tab')
+  await expect(button(page, 'Confirm departure')).toBeFocused()
+  await page.keyboard.down('Enter')
+  await page.keyboard.up('Enter')
+  expect(await page.evaluate(() => window.actions)).toEqual([{ type: 'quoteHigh' }])
+  await page.evaluate(() => {
+    window.telemetry = { ...window.telemetry, quote: null }
+  })
+  await page.keyboard.press('Escape')
+  expect(await last(page)).toEqual({ type: 'cancel' })
+  await expect(quote).toBeFocused()
+  await expect(button(page, 'Depart')).toBeEnabled()
+})
+
+test('Stormwatch reviews a paid high orbit separately from transfers and tows', async ({
+  page,
+}) => {
+  await atStormwatch(page)
+  const berth = {
+    ...aboard,
+    calls: [{ bodyId: 'jupiter', first: 6, last: 9, count: 2 }],
+    quote: null,
+    fuel: 18000,
+    message: 'Service complete · full tank, hull and shield',
+  } as const
+  for (const [width, height] of [
+    [1280, 800],
+    [390, 844],
+    [320, 568],
+    [568, 320],
+  ] as const) {
+    await page.setViewportSize({ width, height })
+    await present(page, berth)
+    await capture(page, 'stormwatch-' + width)
+    await button(page, 'Quote high orbit').tap()
+    await present(page, { quote: highOrbit, canDepart: false, canService: false })
+    expect(await last(page)).toEqual({ type: 'quoteHigh' })
+    await expect(page.getByRole('button')).toHaveText(['Cancel', 'Confirm departure'])
+    await expect(page.locator('.dpHeader')).toContainText('Flight held · High orbit')
+    await expect(page.locator('.dpTrip')).toHaveText('6,000,000 km above Jupiter')
+    await expect(page.locator('.dpRoute')).toContainText(/Two-body tug.*Saturn/)
+    await expect(page.locator('.dpMessage')).toHaveText('No free service in high orbit.')
+    await expect(page.locator('.dpCost > div')).toHaveText([
+      'Elapsed time18 d 01:01:28',
+      'Fuel cost500 kg',
+      'Tug Δv15.4 km/s',
+      'Fuel left17,500 kg',
+    ])
+    await capture(page, 'high-orbit-' + width)
+    expect(
+      await page.locator('.dpBody').evaluate((node) => ({
+        x: node.scrollWidth - node.clientWidth,
+        y: node.scrollHeight - node.clientHeight,
+      })),
+      String(width),
+    ).toEqual({ x: 0, y: 0 })
+    for (const name of ['Cancel', 'Confirm departure']) {
+      const control = button(page, name)
+      await expect(control).toBeInViewport({ ratio: 0.99 })
+      expect((await control.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+    }
+    await button(page, 'Cancel').tap()
+    expect(await last(page)).toEqual({ type: 'cancel' })
+    await present(page, berth)
+    await button(page, 'Quote high orbit').tap()
+    await present(page, { quote: highOrbit })
+    await button(page, 'Confirm departure').tap()
+    expect(await last(page)).toEqual({ type: 'confirmHigh' })
+  }
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await present(page, { berth: false, quote: null, canTransfer: true })
+  await expect(button(page, 'Quote high orbit')).toBeHidden()
+  await button(page, 'Quote transfer').tap()
+  await present(page, { quote: longTrip, canTransfer: false })
+  await expect(page.getByRole('button')).toHaveText(['Cancel transfer', 'Confirm transfer'])
+  await expect(page.locator('.dpRemaining')).toBeHidden()
+  await expect(page.locator('.dpOrbit')).toBeVisible()
+  await button(page, 'Confirm transfer').tap()
+  expect(await last(page)).toEqual({ type: 'confirm' })
 })
 
 test('service and one payload preserve the other fitting and respect departure lock', async ({

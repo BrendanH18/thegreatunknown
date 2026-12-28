@@ -9,7 +9,15 @@ import type {
   Settings,
 } from '../core/contracts'
 import { label } from '../core/labels'
-import { dockingFuel, finishes, payloads, pilotRange, stagingRange } from '../core/ports'
+import {
+  dockingFuel,
+  finishes,
+  highOrbitAltitude,
+  highOrbitFeeKg,
+  payloads,
+  pilotRange,
+  stagingRange,
+} from '../core/ports'
 import { relayDiscountPercent, spectrometerBonusPercent } from '../game/payload'
 import { portInput } from './portInput'
 import { measure, writeReading } from './readings'
@@ -45,6 +53,10 @@ const clearHint = 'Uses fuel to move 125\u00a0m sideways and brake.'
 const readyHint = 'Ready to dock. Press Capture.'
 const transferHint = `Two-body assist · skip the coast to ${stagingRange} m. Fly the last leg with your jets.`
 const towHint = `A free tug powers both burns. Skip the coast, then fly the last ${stagingRange} m and dock for service.`
+const quantity = new Intl.NumberFormat('en-CA')
+const highOffer = `Tug for long transfers · ${highOrbitFeeKg}\u00a0kg fee. Full tank required.`
+const highTitle = `${quantity.format(highOrbitAltitude / 1000)} km above Jupiter`
+const highHint = 'Two-body tug · Skip the coast, then plan a transfer to Saturn.'
 const closingWarning = 'Brake to 0.30 m/s or less'
 const closingLimit = 'Capture limit · 0.30 m/s closing speed'
 const bearings = ['→', '↗', '↑', '↖', '←', '↙', '↓', '↘']
@@ -52,9 +64,11 @@ const point = (x: number, y: number) =>
   Math.hypot(x, y) < 0.005 ? '' : bearings[(Math.round((Math.atan2(y, x) * 4) / Math.PI) + 8) % 8]!
 const seconds = (value: number) => {
   const total = Math.ceil(value)
-  return [Math.floor(total / 3600), Math.floor(total / 60) % 60, total % 60]
+  const days = Math.floor(total / 86400)
+  const clock = [Math.floor(total / 3600) % 24, Math.floor(total / 60) % 60, total % 60]
     .map((n) => String(n).padStart(2, '0'))
     .join(':')
+  return days ? days + ' d ' + clock : clock
 }
 
 // The pilot plans before the next step. Use the current capture gate even
@@ -191,17 +205,18 @@ export function createPortPanel(
       </div>
       <div class="dpRemote">
         <div class="dpOrbit"></div>
-        <div class="dpTransit">
+        <div class="dpTransit" id="port-trip">
           <b class="dpTrip"></b>
           <p class="dpRoute"></p>
           <div class="dpCost">
             <div><small>Elapsed time</small><b></b></div>
             <div><small class="dpFuelLabel"></small><b></b></div>
             <div><small class="dpDeltaLabel"></small><b></b></div>
+            <div class="dpRemaining"><small>Fuel left</small><b></b></div>
           </div>
         </div>
       </div>
-      <div class="dpMessage" role="status"></div>
+      <div class="dpMessage" id="port-message" role="status"></div>
       <div class="dpTools">
         <div class="dpRow" role="group" aria-label="Docking mode">
           <button class="dpApproach">Guided approach</button>
@@ -225,9 +240,11 @@ export function createPortPanel(
         <button class="dpCancel">Cancel transfer</button>
         <button class="dpConfirm dpPrimary">Confirm transfer</button>
         <button class="dpConfirmTow dpPrimary">Confirm tow</button>
+        <button class="dpConfirmHigh dpPrimary" aria-describedby="port-trip port-message">Confirm departure</button>
       </div>
       <div class="dpBay">
         <div class="dpServiceRow"><button class="dpService dpPrimary">Service ship</button><span>Refill the tank and restore hull and shield at no charge.</span></div>
+        <div class="dpServiceRow dpHighOffer"><button class="dpQuoteHigh" aria-description="${highOffer}">Quote high orbit</button><span>${highOffer}</span></div>
         <small>Hull finish</small>
         <div class="dpPaint" role="group" aria-label="Hull finish">
           ${finishes.map((id) => `<button class="dp${label(id)}"><i style="--hull:${paint[id]}"></i>${label(id)}</button>`).join('')}
@@ -292,6 +309,7 @@ export function createPortPanel(
     route = find('Route'),
     fuelLabel = find('FuelLabel'),
     deltaLabel = find('DeltaLabel'),
+    remaining = find('Remaining'),
     cost = find('Cost'),
     values = cost.querySelectorAll('b')
   const align = button('align'),
@@ -299,11 +317,14 @@ export function createPortPanel(
     pace = button('pace'),
     capture = button('capture')
   const service = button('service'),
+    highRow = find('HighOffer'),
+    quoteHigh = button('quoteHigh'),
     depart = button('depart')
   const quote = button('quote'),
     cancel = button('cancel'),
     confirm = button('confirm'),
-    confirmTow = button('confirmTow')
+    confirmTow = button('confirmTow'),
+    confirmHigh = button('confirmHigh')
   const close = button('close'),
     abort = button('retreat')
   const modeButtons = modes.map(button)
@@ -361,7 +382,7 @@ export function createPortPanel(
       const c = command()
       if (c.type !== 'align' && c.type !== 'pace') input.clear()
       send(c)
-      if (e.detail && deck.contains(document.activeElement)) focus()
+      if (e.detail && view !== 'highOrbit' && deck.contains(document.activeElement)) focus()
       if (e.detail && c.type === 'mode' && c.mode === 'manual' && !jets.hidden)
         jets.scrollIntoView({ block: 'nearest' })
     }
@@ -373,9 +394,11 @@ export function createPortPanel(
     'capture',
     'supply',
     'quote',
+    'quoteHigh',
     'cancel',
     'confirm',
     'confirmTow',
+    'confirmHigh',
     'service',
     'flights',
     'depart',
@@ -390,7 +413,11 @@ export function createPortPanel(
   )
   deck.onkeydown = (event) => {
     if (event.key === 'Enter' && event.repeat) event.preventDefault()
-    if (event.key === 'Escape' && !event.isComposing) focus()
+    if (event.key === 'Escape' && !event.isComposing) {
+      if (view !== 'highOrbit') return focus()
+      event.preventDefault()
+      if (!event.repeat) cancel.click()
+    }
   }
 
   function instruments(data: PortDisplay, r: Readonly<DockReading>) {
@@ -474,15 +501,13 @@ export function createPortPanel(
     const { port, reading, berth, canPilot, canTransfer, quote: trip } = data
     const near = !!(canPilot && reading && port && !berth && !trip)
     const offerSupply = near && data.canSupply
-    const phase = berth
-      ? 'berthed'
-      : trip?.tow
-        ? 'tow'
-        : trip
-          ? 'quote'
-          : near
-            ? 'approach'
-            : 'transfer'
+    const stormwatch = berth && port?.bodyId === 'jupiter'
+    const high = stormwatch && trip?.highOrbit === true
+    const canQuoteHigh = stormwatch && data.canDepart && data.fuel === 18_000
+    const atBay = berth && !high
+    const flightView = near ? 'approach' : 'transfer'
+    const quoteView = trip?.tow ? 'tow' : 'quote'
+    const phase = berth ? (high ? 'highOrbit' : 'berthed') : trip ? quoteView : flightView
     const changed = deck.hidden || station !== (port?.bodyId ?? '') || phase !== view
     const now = performance.now()
     const controlsChanged =
@@ -491,9 +516,10 @@ export function createPortPanel(
       mode !== data.mode ||
       (near &&
         (capture.disabled === reading?.ready || autoAlign !== data.align || rate !== data.pace)) ||
-      (berth &&
+      (atBay &&
         (service.disabled === data.canService ||
           depart.disabled === data.canDepart ||
+          quoteHigh.disabled === canQuoteHigh ||
           outfit.finish !== data.outfit.finish ||
           outfit.payload !== data.outfit.payload)) ||
       (!berth && !trip && quote.disabled === canTransfer)
@@ -505,6 +531,8 @@ export function createPortPanel(
     if (refresh) {
       samples++
       next = now + 100
+      const returning =
+        changed && view === 'highOrbit' && atBay && deck.contains(document.activeElement)
       if (changed) {
         input.clear()
         body.scrollTop = 0
@@ -512,17 +540,26 @@ export function createPortPanel(
         station = port?.bodyId ?? ''
         view = phase
         local.hidden = tools.hidden = abort.hidden = !near
-        bay.hidden = visits.hidden = leave.hidden = !berth
+        bay.hidden = visits.hidden = leave.hidden = !atBay
+        highRow.hidden = !stormwatch
         close.hidden = berth || !!trip
         close.classList.remove('dpPrimary')
-        remote.hidden = near || berth
+        remote.hidden = near || atBay
+        orbit.hidden = high
+        deck.classList.toggle('highOrbit', high)
+        remaining.hidden = confirmHigh.hidden = !high
         cancel.hidden = cost.hidden = !trip
-        confirm.hidden = !trip || !!trip.tow
-        confirmTow.hidden = !trip?.tow
-        writeReading(cancel, trip?.tow ? 'Cancel tow' : 'Cancel transfer')
-        writeReading(tripTitle, trip?.tow ? 'Emergency tow' : 'Two-burn transfer')
-        writeReading(route, trip?.tow ? towHint : transferHint)
-        writeReading(deltaLabel, trip?.tow ? 'Tug Δv' : 'Δv')
+        if (high) cancel.setAttribute('aria-describedby', 'port-trip port-message')
+        else cancel.removeAttribute('aria-describedby')
+        confirm.hidden = !trip || !!trip.tow || !!trip.highOrbit
+        confirmTow.hidden = !trip?.tow || !!trip.highOrbit
+        writeReading(cancel, high ? 'Cancel' : trip?.tow ? 'Cancel tow' : 'Cancel transfer')
+        writeReading(
+          tripTitle,
+          high ? highTitle : trip?.tow ? 'Emergency tow' : 'Two-burn transfer',
+        )
+        writeReading(route, high ? highHint : trip?.tow ? towHint : transferHint)
+        writeReading(deltaLabel, high || trip?.tow ? 'Tug Δv' : 'Δv')
         period.hidden = !port || berth || !!trip
         if (port)
           writeReading(
@@ -540,13 +577,22 @@ export function createPortPanel(
       lastWarning = reading?.warning ?? ''
       outfit = data.outfit
       writeReading(name, port?.name ?? 'Orbital ports')
-      const fuel = (data.fuel > 0 && data.fuel < 1 ? '<1' : data.fuel.toFixed(0)) + '\u00a0kg'
-      writeReading(
-        activeMode,
-        berth ? 'Berthed' : near ? modeLabels[data.mode] : (port?.world ?? 'Station'),
-      )
-      writeReading(state, 'Fuel ' + fuel)
-      if (!near) {
+      if (high) {
+        writeReading(activeMode, 'Flight held')
+        writeReading(state, 'High orbit')
+        message.classList.remove('confirmed')
+        writeReading(message, 'No free service in high orbit.')
+      } else {
+        // A fraction short of a full tank still needs service at Stormwatch.
+        const kg = stormwatch ? Math.floor(data.fuel) : Math.round(data.fuel)
+        const fuel = (data.fuel > 0 && data.fuel < 1 ? '<1' : kg) + '\u00a0kg'
+        writeReading(
+          activeMode,
+          berth ? 'Berthed' : near ? modeLabels[data.mode] : (port?.world ?? 'Station'),
+        )
+        writeReading(state, 'Fuel ' + fuel)
+      }
+      if (!near && !high) {
         // Only the flight menu has the verified autosave result. A fitting
         // message confirms the change to the ship currently at the berth.
         const fitted = berth && data.message.startsWith('Fitted · ')
@@ -567,19 +613,20 @@ export function createPortPanel(
       }
       if (controlsChanged) {
         requestFuel.hidden = !offerSupply
-        transfer.hidden = berth || (!trip && !canTransfer && near)
+        transfer.hidden = atBay || (!trip && !canTransfer && near)
         quote.hidden = !!trip
         quote.disabled = !canTransfer
         if (near) controls(data)
         input.enable(near && mode === 'manual')
       }
       if (near) instruments(data, reading!)
-      else if (berth) {
+      else if (atBay) {
         if (controlsChanged) {
           const count = data.calls.find((call) => call.bodyId === station)?.count
           writeReading(visits, count ? 'Visit ' + count : '')
           service.disabled = !data.canService
           depart.disabled = !data.canDepart
+          quoteHigh.disabled = !canQuoteHigh
           finishesUI.forEach(
             (node, i) => (node.ariaPressed = String(finishes[i] === outfit.finish)),
           )
@@ -602,11 +649,17 @@ export function createPortPanel(
           writeReading(fuelLabel, supply ? 'Fuel added' : 'Fuel cost')
           writeReading(
             values[1]!,
-            (kg > 0 && kg < 0.01 ? '<0.01' : (supply ? '+' : '') + kg.toFixed(2)) + ' kg',
+            (kg > 0 && kg < 0.01 ? '<0.01' : (supply ? '+' : '') + kg.toFixed(high ? 0 : 2)) +
+              ' kg',
           )
           writeReading(values[2]!, measure(trip.deltaV, true))
+          if (high) writeReading(values[3]!, quantity.format(data.fuel - trip.fuel) + ' kg')
         }
       }
+      // The host may present synchronously inside a click. Never let a held
+      // key or a second activation of the quote button spend propellant.
+      if (changed && high) cancel.focus({ preventScroll: true })
+      if (returning) (canQuoteHigh ? quoteHigh : service).focus()
     }
     input.poll()
     const padChanged = gamepad.hidden === input.connected
