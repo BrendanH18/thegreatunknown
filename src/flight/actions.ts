@@ -98,6 +98,7 @@ export function createActions(t: Ticks, io: IO) {
     scanProgress: 0,
     surveySave: undefined as Session['surveySave'],
     message: '',
+    messageIsStatus: false,
     assignment: '',
     reading: false,
     debug: null as Record<string, Stats> | null,
@@ -127,6 +128,7 @@ export function createActions(t: Ticks, io: IO) {
   function note(text: string, cue: Parameters<CockpitAudio['cue']>[0] = 'select') {
     timeout = 4
     session.message = text
+    session.messageIsStatus = false
     audio.cue(cue)
   }
   function pause(value: boolean) {
@@ -611,6 +613,7 @@ export function createActions(t: Ticks, io: IO) {
         }
       }
       session.message = t.endCause || status || t.landing?.reminder || ''
+      session.messageIsStatus = session.panel === 'flight' && !t.endCause && !!session.message
     }
     if (session.panel === 'settings' && timeout <= 0) session.message = io.qualityNotice?.() ?? ''
     if (game.journal.discoveries.length > count) {

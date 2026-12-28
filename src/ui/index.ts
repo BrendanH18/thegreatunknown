@@ -47,6 +47,28 @@ const charts = {
 } as const
 const cancelReminder = ' · scan again to cancel'
 const emptyFuel = 'Fuel empty · No thrust'
+
+// Periapsis assumes a coast. A surface controller can coast deliberately
+// before braking, while Manual and Level leave the throttle to the pilot.
+function controlledLanding(landing: LandingDisplay) {
+  const { mode, reading, throttle, hover } = landing
+  if (landing.settling) return true
+  if (landing.fuel <= 0 || !landing.canFly) return false
+  if (mode === 'ascent') return true
+  const upright = Math.cos((reading.tilt * Math.PI) / 180)
+  if (mode === 'approach' || mode === 'rate') {
+    // The landing pilot inhibits thrust below this vertical projection.
+    if (landing.message.startsWith('Impact ') || upright < 0.7) return false
+    return mode === 'approach' || landing.vertical >= -0.7 || reading.gap >= 40
+  }
+  if (!throttle || !(hover > 0)) return false
+  // Estimate vertical speed at the pads under the current trim and tilt.
+  // Use the deck's fast-descent threshold, including before speed builds.
+  const lift = (throttle / hover) * upright
+  const down = Math.max(0, -reading.vertical)
+  return down * down + 2 * reading.gravity * (1 - lift) * reading.gap <= 0.7 ** 2
+}
+
 const saveWarnings: Record<SurveySave, readonly [string, string]> = {
   ready: ['', ''],
   approach: [
@@ -490,7 +512,6 @@ export function createHud(
       view,
       journal,
       settings: { bindings },
-      message,
       scanProgress,
     } = session
     const { ship, primary, target, sources, warp, rails, controls } = flight
@@ -502,9 +523,22 @@ export function createHud(
     const ground = landing?.reading
     // Input stays live at burnout. The instruments describe available
     // thrust, matching the cockpit, plume and engine sound.
-    const demand = landing ? landing.throttle : controls.throttle
+    const delivered = landing?.throttle ?? controls.throttle
+    const demand = landing?.throttleDemand ?? delivered
     const dry = ship.fuel === 0
-    const throttle = dry ? 0 : Math.round(100 * demand)
+    const throttle = dry ? 0 : Math.round(100 * delivered)
+    const hazard = flightWarning(
+      flight,
+      landing ? (delivered > 0 && !dry ? 'powered' : 'unpowered') : undefined,
+    )
+    const collision = !!hazard && (hazard.startsWith('Impact ') || hazard.startsWith('Terrain '))
+    const emptyTank = dry && demand > 0 && !flight.excursion
+    const warning = emptyTank && !collision ? emptyFuel : hazard
+    const critical =
+      emptyTank ||
+      (collision &&
+        (!landing || hazard.startsWith('Impact forecast') || !controlledLanding(landing)))
+    const message = session.messageIsStatus && critical ? '' : session.message
     displayedView = view
     firing = Boolean(controls.throttle)
     samples++
@@ -576,9 +610,6 @@ export function createHud(
     write('.cycleView span', view)
     hud.classList.toggle('cockpit', view === 'cockpit')
     hud.classList.toggle('walking', !!flight.excursion)
-    const warning =
-      flightWarning(flight, landing ? (demand > 0 && !dry ? 'powered' : 'unpowered') : undefined) ||
-      (dry && demand > 0 && !flight.excursion ? emptyFuel : '')
     const fuelHint =
       !message &&
       !warning &&
@@ -595,11 +626,7 @@ export function createHud(
     // A transient log entry can occupy this same status region. Only mark
     // the warning when it is the text actually on the instruments.
     mission.classList.toggle('warning', !message && !!warning)
-    mission.classList.toggle(
-      'critical',
-      !message &&
-        (warning === emptyFuel || warning.startsWith('Impact ') || warning.startsWith('Terrain ')),
-    )
+    mission.classList.toggle('critical', !message && critical)
     write(
       '.mission small',
       message

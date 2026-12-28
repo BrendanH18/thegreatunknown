@@ -2,6 +2,7 @@ import { it, expect, vi } from 'vitest'
 import { defaultSettings } from '../core'
 import type { Controls } from '../core/contracts'
 import { createProgression } from '../game'
+import { flightWarning } from '../game/guide'
 import { createForecast, createOrbitStepper } from '../physics'
 import { createPilot } from '../ship'
 import { solarSystem } from '../universe'
@@ -96,6 +97,32 @@ async function lunarHover() {
   )
   return rig(false, false, false, start)
 }
+
+it('distinguishes routine trim from pilot feedback through a closed-deck lunar burnout', async () => {
+  const { t, ship, play, run } = await lunarHover()
+  const deck = t.landing!
+  run()
+  expect(deck.view()!.reading.gap).toBeCloseTo(25)
+  deck.command({ type: 'throttle', value: 0.03 })
+  deck.command({ type: 'close' })
+  ship.fuel = 2
+  t.refresh(0)
+  const low = run(48)
+  expect(low.messageIsStatus).toBe(true)
+  expect(deck.instruments()).toMatchObject({ throttle: 0.03, throttleDemand: 0.03 })
+  expect(flightWarning(low.flight, 'powered')).toBe('Impact risk without thrust')
+  const dry = run(48)
+  expect(dry.messageIsStatus).toBe(true)
+  expect(deck.instruments()).toMatchObject({ fuel: 0, throttle: 0, throttleDemand: 0.03 })
+  expect(flightWarning(dry.flight, 'unpowered')).toBe('Impact risk · Thrust off')
+  play.dispatch({ type: 'abortBurn' })
+  expect(run()).toMatchObject({
+    message: 'Landing controls released · engines off',
+    messageIsStatus: false,
+  })
+  expect(deck.instruments()).toBeNull()
+  play.dispose()
+})
 
 it('hands a steady Rate hover to the pilot at hover trim, with real drift and fuel use', async () => {
   const { dispatch, play, run, ship, t, keys } = await lunarHover()
