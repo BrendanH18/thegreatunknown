@@ -526,3 +526,5 @@ and run non-browser checks on their respective Boats.
 | Lead | `bx_afm7mdpb` | Reproduce and repair off-Earth manual and automatic burn panel obstructions with the Earth lesson absent |
 | OP59 | `bx_h4rj6aee` | Recheck Jupiter service advice, orbital readings and refusal-to-ready estimates after OP58 |
 | G117 | `bx_yqnkeznb` | Stabilise the newer Sandbox interruption fixture during Continue Earth on slow renders without weakening savedAt or real reload assertions |
+| Lead | `bx_475thbhb` | Check Earth cockpit Autopilot and replay on local and long coast flights and preserve Space station actions on smaller screens |
+| G118 | `bx_cu7mexwm` | Fix the two OP59 advice gaps for Hyperion from Shepherd and Callisto and Ganymede at intermediate fuel and heights |
