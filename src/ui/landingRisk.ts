@@ -9,16 +9,56 @@ const localRange = 5000
 // Orbital Descend (from Approach or the Autopilot panel) coasts and
 // brakes sideways before turning upright. Check that the ship could
 // still stop vertically, allowing the controller's three seconds to turn.
-export function canBrake(flight: Flight, landing: LandingDisplay | null | undefined) {
+export function canBrake(
+  flight: Flight,
+  landing: LandingDisplay | null | undefined,
+  controller: 'orbital' | 'local' = 'orbital',
+) {
   const { ship, primary, altitude } = flight
-  if (!(ship.fuel > 0 && ship.integrity > 0) || primary.body.atmosphere) return false
+  const local = controller === 'local' ? landing : undefined
+  const { atmosphere, mu } = primary.body
+  if (!(ship.fuel > 0 && ship.integrity > 0)) return false
+  if (atmosphere && !(local?.mode === 'ascent' && altitude > atmosphere.top)) return false
   if (landing && (!landing.canFly || landing.fuel <= 0 || landing.message.startsWith('Impact ')))
     return false
   const radius = primary.body.radius + altitude
   const gap = landing?.reading.gap ?? (flight.clearance ?? altitude) - 8
-  const down = Math.max(0, -inner(ship.position, ship.velocity) / radius)
-  const brake = thrust / (ship.dryMass + ship.fuel) - primary.body.mu / (radius * radius)
-  return brake > 0 && gap > 3 * down + (down * down) / (2 * brake)
+  const vertical = inner(ship.position, ship.velocity) / radius
+  const down = Math.max(0, -vertical)
+  const gravity = mu / (radius * radius)
+  const full = thrust / (ship.dryMass + ship.fuel)
+  const brake = full - gravity
+  const turn = 3
+  if (!(brake > 0 && gap > turn * down + (down * down) / (2 * brake))) return false
+
+  // Rate and orbital guidance need enough Δv to arrest the current fall.
+  // Keep the pilot's 15 seconds of hover for settling and corrections.
+  let need = (down * full) / brake
+  if (local?.mode === 'ascent') {
+    // To orbit coasts sideways before burning to raise periapsis.
+    const flat = Math.sqrt(Math.max(0, inner(ship.velocity, ship.velocity) - vertical * vertical))
+    need += Math.max(0, Math.sqrt(mu / radius) - flat)
+  } else if (local) {
+    // Match the pilot's thrust cutoff and the HUD's final Rate warning.
+    const { tilt, east, north } = local.reading
+    if (
+      !(Math.cos((tilt * Math.PI) / 180) >= 0.7) ||
+      (local.mode === 'rate' && local.vertical < -0.7 && gap < 40) ||
+      local.message.startsWith('Low fuel')
+    )
+      return false
+    if (local.mode === 'approach') {
+      // Split the drop to the 8 m hover into free fall and braking at
+      // the landing pilot's capped acceleration. For a peak speed v,
+      // v² + 2g(v² / 2a) = fallSpeed² and the burn costs v(1 + g/a).
+      // Allow for turning in addition to the slow final approach.
+      const arrest = Math.min(4, 0.6 * brake)
+      const fallSpeed2 = vertical * vertical + 2 * gravity * Math.max(0, gap - 8)
+      need = Math.sqrt(fallSpeed2 * (1 + gravity / arrest)) + turn * gravity
+    }
+    need += Math.hypot(east, north)
+  }
+  return ship.deltaV >= need + 15 * gravity
 }
 
 // Match the deck's final approach and allowance for ten seconds to react
