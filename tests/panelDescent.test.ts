@@ -1,8 +1,10 @@
-import { afterEach, expect, it, vi } from 'vitest'
+import { afterEach, expect, it, onTestFinished, vi } from 'vitest'
 import { arrivalTime, circularStart } from '../src/flight/arrival'
-import { inner, norm } from '../src/physics/vectors'
+import { nearSurfaceStart } from '../src/flight/landingStart'
+import { practiceGap } from '../src/flight/practiceWorlds'
+import { add, inner, norm, unit } from '../src/physics/vectors'
 import { createFlightAlert } from '../src/ui'
-import { panelDescentAdvice } from '../src/ui/landingRisk'
+import { canTryApproach, fuelAdvice, panelDescentAdvice } from '../src/ui/landingRisk'
 import { solarSystem } from '../src/universe'
 import { openJourney } from './fixtures/journey'
 
@@ -22,6 +24,40 @@ function orbit(id: string, height: number) {
   }
   return { ship, t, play, deck, tick, close }
 }
+
+it.each([
+  [3500, 3, 100, fuelAdvice],
+  [3500, 3, 300, ''],
+  [3500, 2500, 100, ''],
+  [500, -60, 100, brake],
+] as const)(
+  'checks return fuel without hiding urgent braking at %i m, %i m/s and %i kg',
+  async (gap, vertical, fuel, expected) => {
+    const start = await nearSurfaceStart(
+      system,
+      1,
+      { bodyId: 'moon', site: null },
+      undefined,
+      new AbortController().signal,
+    )
+    const { ship } = start
+    const up = unit(ship.position)
+    ship.position = add(ship.position, up, gap - practiceGap)
+    ship.velocity = add(ship.velocity, up, vertical)
+    ship.fuel = fuel
+    const { t, play, close } = openJourney(system, 1, 'sandbox', start)
+    onTestFinished(close)
+    const deck = t.landing!
+    deck.command({ type: 'mode', mode: 'manual' })
+    play.step(1 / hz)
+    const session = play.present(1, 0)
+    const display = deck.view()!
+    expect(display.reading.gap).toBeCloseTo(gap + vertical / hz, 0)
+    expect(session.flight.orbit.energy >= 0).toBe(vertical === 2500)
+    expect(panelDescentAdvice(display, session)).toBe(expected)
+    if (expected) expect(canTryApproach(session.flight, display)).toBe(false)
+  },
+)
 
 it.each([
   ['mars', 60_000, 'after deorbit'],
