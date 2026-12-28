@@ -532,3 +532,4 @@ and run non-browser checks on their respective Boats.
 | Lead | `bx_q8pzwknt` | Confirm Shepherd and Stormwatch advice and fuel before docking on compact screens in G118 |
 | OP61 | `bx_sy97agch` | Review the Callisto, Ganymede and Shepherd service suggestions including the wider moon survey in G118 |
 | Lead | `bx_amr6w78s` | Build the reviewed station advice, cockpit layout and guest recovery tests together |
+| OP62 | `bx_ratgn7bu` | Recheck OP57 cockpit flight on a distant start and review coast, Replay and rotation fixes |

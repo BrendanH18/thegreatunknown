@@ -307,3 +307,29 @@ showed the warning or route with the available and total Δv, omitted a
 speculative arrival and kept Engage disabled. These are eight estimate
 checks at fixed times. The separately simulated docking and lift are
 documented in G118.
+
+## Guided flight without a lesson
+
+OP57 found that moving the custom burn panel depended on the lesson.
+The lead reproduced the obstruction in The Great Unknown, seed 42.
+The panel covered 10,136 instrument pixels on the small tablet and
+6,344 on the portrait phone. Autopilot covered 4,520 in split view.
+These WebKit captures use low detail, touch input and the same projected
+instrument face as [the cockpit checks](../../../tests/m6-onboarding/cockpit.ts).
+
+| Flight | Before | After |
+| --- | --- | --- |
+| 20 m/s burn at 800 × 540 | [Over the dial](lead/away/before-manual-800x540.png) | [Above the dial](lead/away/distant-manual-burn-800x540.png) |
+| 20 m/s burn at 320 × 480 | [Over the fuel reading](lead/away/before-manual-320x480.png) | [Separate Abort button and log](lead/away/distant-manual-burn-320x480.png) |
+| Autopilot at 471 × 511 | [Over the first row](lead/away/before-autopilot-471x511.png) | [Disengage above the display](lead/away/distant-autopilot-burn-471x511.png) |
+| Earth at 320 × 480 after skipping the lesson | [Replay over the display during development](lead/away/during-replay.png) | [Replay below the sight](lead/away/replay-manual-coast-320x480.png) |
+
+The first three pairs compare `c74f73f1` with the cockpit changes in
+`f71c8128` applied to the same build. The original quick burn used the
+default delay. The new [flight tests](../../../tests/m6-onboarding/lesson-view.pw.ts)
+include a 2,700 s manual coast before alignment. They cross 470 px with
+the burn still armed, verify the time controls and tap Abort or Disengage.
+Each of the corrected views above left the entire display clear. Also
+checked the [split countdown](lead/away/distant-manual-coast-471x511.png),
+[landscape coast](lead/away/distant-autopilot-coast-568x320.png) and
+[unanswered invitation](lead/away/offer-autopilot-burn-800x540.png).
