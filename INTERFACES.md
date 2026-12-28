@@ -957,6 +957,11 @@ Only a descending ship can accept a quote. Both rehearsals must lower
 the high point by at least 10% before the next apoapsis. When no such
 burn fits, one additional estimate with a full tank can distinguish a
 fuel shortfall from a missed pass. This does not change the live flight.
+An instantaneous burn can fit the budget while the simulated burn
+would exceed it. When those alternatives fail, a timely rejected burn
+can supply an internal `brakingShortfall` in m/s. Before suggesting a
+refill, check the same pass at full mass. If even that ship is too
+late, keep the missed-pass reason. Never persist a hypothetical burn.
 
 Inside the target's sphere the approach is
 corrected to end up as quoted while the tank still holds the whole capture.
@@ -2059,6 +2064,16 @@ view. Check flight hazards before resuming a solar route or considering
 the fare for another jump. Preserve an explicitly selected survey when
 it can fund the trip. If fuel is short of even one fare, include the
 shortfall and a way back to saved flights. Before proposing a drive
-exchange, check for a solar coast or an unsettled planet or moon approach even if
-the pilot changed the target. A suggestion never engages a program,
-spends fuel or makes a trade.
+exchange, check for a solar coast or an unsettled planet or moon
+approach even if the pilot changed the target. A suggestion never
+engages a program, spends fuel or makes a trade.
+
+In bound Jupiter orbit, try the local survey, existing upgrades and
+both fares before recommending a moon for the return to Earth.
+`jupiterDetour` considers Callisto and Ganymede in that order when
+their remaining survey or dust can help. Its 4,800 and 5,300 m/s
+screens come from high orbit trials. Neither estimates the current
+transfer. Require the pilot to check that the new quote leaves enough
+fuel for both jumps at the actual fitted fare. Service and the
+Stormwatch lift are separate actions. At either moon, show how to
+earn the missing data or resources, buy a drive and return via Sol.

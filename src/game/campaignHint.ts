@@ -8,9 +8,11 @@ import {
   fareLevel,
   flightWarning,
   fuelStation,
+  jupiterDetour,
   localFunding,
   solReturn,
   returnViaStar,
+  surveyMoonPlan,
   type GuideSession,
 } from './guide'
 import { fuelLabel, quoteJump, stationJumpBlock } from './jump'
@@ -348,6 +350,26 @@ function nextStep(f: Flight, j: Journal, o: Observations, atHome: boolean, hasSt
       hasStation ? '' : 'Reserve this amount for paid travel before buying other gear.',
     )
     if (!next.unmet.length) return next.review
+    if (detour && !hasStation && f.primary.body.id === 'jupiter' && !returnViaStar(f, j)) {
+      // A survey near the planet cannot always be reached from high orbit.
+      // Preserve a deliberate choice to explore another moon or planet.
+      const route = jupiterDetour(f, j)
+      const target = f.target?.body.id
+      const returning = !target || target === 'earth' || target === 'jupiter'
+      if (route === 'lift' && returning)
+        return hint(
+          'Review the Stormwatch lift',
+          'Dock at Stormwatch via Flights → Space stations. Service ship → Quote high orbit.',
+          next.unmet,
+        )
+      if (typeof route === 'object' && (returning || target === route.id))
+        return hint(
+          'Plan a survey at ' + route.name,
+          'Autopilot → ' + surveyMoonPlan(f, j, route),
+          next.unmet,
+          route.id,
+        )
+    }
     const trade = driveTrade(j)
     // Keep the opening Moon survey on course after a purchase at Earth.
     if (trade && (j.mode === 'unknown' || f.primary.body.id !== 'earth')) {

@@ -26,6 +26,27 @@ function refused(c: Pilot, targetId: string) {
   return { reason: draft.reason, advice: transferAlternative(c.play.read(), targetId, draft) }
 }
 
+const signals = { home: system.star, scanning: false, journalProblem: '' }
+
+it('shows the same two-fare condition in the Survey guide before leaving Jupiter', () => {
+  const c = stock()
+  const session = c.play.read()
+  const f = session.flight
+  const guide = (id?: string) =>
+    campaignHint(
+      { ...session, flight: { ...f, target: f.sources.find((s) => s.body.id === id) ?? null } },
+      signals,
+    )
+  for (const id of [undefined, 'earth', 'jupiter', 'callisto']) {
+    expect(guide(id)).toMatchObject({
+      targetId: 'callisto',
+      reason: expect.stringMatching(/Fly to… → Callisto.*two fares.*500 kg.*Scan and collect dust/),
+    })
+  }
+  expect(guide('europa')?.targetId).toBe('europa')
+  expect(c.ship.fuel).toBe(17_500)
+})
+
 it('flies the suggested survey and earns a drive with both fares left', () => {
   const c = stock()
   const { journal } = c.game
@@ -41,8 +62,7 @@ it('flies the suggested survey and earns a drive with both fares left', () => {
   expect(out.quote.quote!.fuelAfter).toBeGreaterThan(2000)
   expect(c.ship.fuel).toBeGreaterThan(2000)
   expect(c.flight().altitude).toBeLessThan(500_000)
-  const guide = () =>
-    campaignHint(c.play.read(), { home: system.star, scanning: false, journalProblem: '' })
+  const guide = () => campaignHint(c.play.read(), signals)
   expect(journal.objective).toBe('Scan for jump drive data')
   expect(guide()?.title).toBe('Scan Callisto')
   c.dispatch({ type: 'scan' })
@@ -111,6 +131,10 @@ it('flies to Ganymede when only data is missing and Callisto is spent', () => {
 it('warns when a later Ganymede departure would spend the return fare', () => {
   const c = stock(30)
   const session = { flight: c.flight(), journal: afterCallisto(c).journal }
+  expect(campaignHint({ ...c.play.read(), ...session }, signals)).toMatchObject({
+    targetId: 'ganymede',
+    reason: expect.stringMatching(/Ganymede.*Only go if two fares.*Scan for Jump drive 1/),
+  })
   const draft = c.quote({ program: 'transfer', targetId: 'mars' })
   expect(transferAlternative(session, 'mars', draft)).toMatch(/Ganymede.*Only go if two fares/)
   const next = c.quote({ program: 'transfer', targetId: 'ganymede' })
@@ -128,6 +152,7 @@ it('distinguishes a Stormwatch departure from a depleted ship already in high or
   expect(refused(low, 'saturn').advice).toContain('dock at Stormwatch')
 
   const c = stock(0, 10_000)
+  expect(campaignHint(c.play.read(), signals)?.reason).toMatch(/Stormwatch.*Quote high orbit/)
   expect(refused(c, 'earth').advice).toMatch(/moon survey.*Stormwatch/)
   expect(c.quote({ program: 'transfer', targetId: 'callisto' }).quote?.fuelAfter).toBe(0)
   const port = makePort(system, 'jupiter')!

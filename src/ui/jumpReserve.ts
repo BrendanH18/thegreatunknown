@@ -1,10 +1,9 @@
 import type { Session, TransferShortfall } from '../core/contracts'
 import { highOrbitFeeKg, portIds, portNames } from '../core/ports'
-import { jupiterDetour, returnViaStar, surveyStatus } from '../game/guide'
+import { jupiterDetour, returnViaStar, surveyMoonPlan } from '../game/guide'
 import { fuelLabel } from '../game/jump'
 import { needsStormwatchLift } from '../game/missionBrief'
 import { baseJumpFuelKg, dustRange, jumpCost, stationApproachFuelKg } from '../game/payload'
-import { price } from '../game/upgradeCosts'
 import { engineExhaust } from '../ship/burn'
 
 const service = 'Flights → New & saved flights → Service → Refuel.'
@@ -90,14 +89,7 @@ export function transferAlternative(
     if (detour === 'lift')
       return ' · For a moon survey, dock at Stormwatch via Flights → Space stations. Service ship → Quote high orbit.'
     if (!detour) return ' · Check Flights → New & saved flights for an earlier checkpoint.'
-    const fare = jumpCost(1, flight.outfit, flight.merit).fuelKg
-    const action =
-      journal.resources >= price('jump', 1).resources
-        ? 'Scan'
-        : surveyStatus(journal, detour.id) === 'scan'
-          ? 'Scan and collect dust'
-          : 'Collect dust'
-    return `${home}Check Fly to… → ${detour.name}. Only go if two fares remain (${fuelLabel(fare)} each). ${action} for Jump drive 1, then jump out and back to Sol.`
+    return home + 'Check ' + surveyMoonPlan(flight, journal, detour)
   }
   if (!port)
     return ' · No station here. Check Flights → New & saved flights for an earlier checkpoint.'

@@ -2,6 +2,7 @@ import { floorRadius } from '../autopilot/orbits'
 import type { Flight, Journal, PortId, Session } from '../core/contracts'
 import { portIds } from '../core/ports'
 import { engineExhaust } from '../ship/burn'
+import { fuelLabel } from './jump'
 import { needsStormwatchLift } from './missionBrief'
 import { dustRange, jumpCost, scanRange } from './payload'
 import { driveTrade, price } from './upgradeCosts'
@@ -397,6 +398,18 @@ export function jupiterDetour(f: Flight, j: Journal) {
     const budget = engineExhaust(j.upgrades.engine) * Math.log((dryMass + fuel) / (dryMass + fares))
     return needsStormwatchLift(f) || budget < moon.deltaV ? 'lift' : moon
   }
+}
+
+/** The transfer estimate, including its margins, decides whether to go. */
+export function surveyMoonPlan(f: Flight, j: Journal, moon: (typeof surveyMoons)[number]) {
+  const fare = jumpCost(1, f.outfit, f.merit).fuelKg
+  const action =
+    j.resources >= drivePrices[0]!.resources
+      ? 'Scan'
+      : surveyStatus(j, moon.id) === 'scan'
+        ? 'Scan and collect dust'
+        : 'Collect dust'
+  return `Fly to… → ${moon.name}. Only go if two fares remain (${fuelLabel(fare)} each). ${action} for Jump drive 1, then jump out and back to Sol.`
 }
 
 function backToEarth(f: Flight, j: Journal, range: number, status: SurveyStatus) {

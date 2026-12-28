@@ -1,6 +1,8 @@
 import { readFileSync } from 'node:fs'
 import { test, expect, type Page } from '@playwright/test'
 import type { FlightRecord } from '../../src/core/contracts'
+import { engineExhaust } from '../../src/ship/burn'
+import { highOrbit } from '../autopilot/stormwatch'
 import type * as Fixture from '../autopilot/transferDialog'
 import { lowDetail } from './lowDetail'
 import { resume } from './resumeGuest'
@@ -183,6 +185,47 @@ test('a first drive could make one jump but the pilot needs fuel for the return'
 
 test.describe('low fuel before buying a drive', () => {
   test.use(touchViewport(390, 844))
+
+  test('a stock pilot in high Jupiter orbit can read the two-fare check in Flights', async ({
+    page,
+  }) => {
+    test.setTimeout(120_000)
+    await lowDetail(page)
+    // Synthetic v3 save. Keep G16's departure and primary changes, without
+    // the later upgrades, mission history or survey earnings.
+    const { snapshot, prefix, events } = highOrbit(0).voyage
+    const { ship } = snapshot
+    const journal = {
+      ...snapshot.journal,
+      discoveries: [],
+      sampled: [],
+      data: 0,
+      resources: 0,
+      upgrades: { engine: 0, scanner: 0, shield: 0, jump: 0 },
+      visited: ['earth', 'mars', 'jupiter'],
+    }
+    const deltaV = engineExhaust(0) * Math.log1p(ship.fuel / ship.dryMass)
+    await resume(page, {
+      version: 3,
+      temperatureK: 300,
+      shieldKg: 24,
+      voyage: {
+        version: 2,
+        prefix,
+        events: events
+          .filter((e) => e.kind === 'primary' && e.systemId === 'sun')
+          .map((e, i) => ({ ...e, sequence: i + 1 })),
+        snapshot: { ...snapshot, targetId: 'earth', ship: { ...ship, deltaV }, journal },
+      },
+    })
+    await expect(page.locator('.objectiveText')).toContainText('Fly to… → Callisto')
+    for (const name of ['Flights', 'New & saved flights', 'Survey guide'])
+      await page.getByRole('button', { name, exact: true }).tap()
+    const advice = page.locator('[data-guide="reason"]')
+    await expect(advice).toContainText(/Callisto.*two fares.*500 kg each.*Scan and collect dust/)
+    await expect(advice).toBeInViewport({ ratio: 0.99 })
+    await capture(page, 'jupiter-survey')
+  })
 
   test('points out additional programs until the end of the list on a short phone', async ({
     page,
