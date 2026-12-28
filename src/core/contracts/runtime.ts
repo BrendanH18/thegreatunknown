@@ -229,7 +229,14 @@ export interface Flight {
 
 /** Local survey durability, independent of cloud sync and later edits to the ship. */
 export type SurveySave =
-  'ready' | 'blocked' | 'blockedWithRewards' | 'pending' | 'stale' | 'storage' | 'pilot'
+  | 'ready'
+  | 'approach'
+  | 'blocked'
+  | 'blockedWithRewards'
+  | 'pending'
+  | 'stale'
+  | 'storage'
+  | 'pilot'
 
 export interface Session {
   /** Installed only after the live flight takes ownership of its slot. */

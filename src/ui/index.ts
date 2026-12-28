@@ -49,6 +49,10 @@ const cancelReminder = ' · scan again to cancel'
 const emptyFuel = 'Fuel empty · No thrust'
 const saveWarnings: Record<SurveySave, readonly [string, string]> = {
   ready: ['', ''],
+  approach: [
+    'Land to autosave',
+    'Land or reach open space to save new rewards. Wait for autosave before reloading.',
+  ],
   blocked: [
     'Autosave paused',
     'New rewards at risk. Wait for autosave before reloading. Check New & saved flights for details.',
@@ -73,6 +77,7 @@ const saveWarnings: Record<SurveySave, readonly [string, string]> = {
 }
 const deckWarning: Record<SurveySave, string> = {
   ready: '',
+  approach: 'Land to autosave',
   blocked: 'Autosave paused · Wait to reload',
   blockedWithRewards: 'Reload loses rewards',
   pending: 'Rewards unsaved · Wait to reload',

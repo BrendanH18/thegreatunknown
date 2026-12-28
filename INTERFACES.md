@@ -1926,8 +1926,11 @@ This test applies to a single coast. Later burns can change the orbit.
 `saveProblem()` allows an unarmed over-budget plan to be omitted as a
 whole. `problem()` keeps the full checks for service and travel.
 
-`Session.surveySave()` reports whether local progress is ready, blocked,
-pending, stale, unable to use storage or belongs to a changed pilot.
+`Session.surveySave()` reports local progress independently of cloud sync.
+`approach` marks the untouched automatic hover. The pilot sees how to
+start saving without a warning to wait indefinitely. An edit ends the
+preview, even if the pilot later hovers again. Storage errors and changes
+of pilot or slot take priority.
 `blocked` warns that autosave is paused. `blockedWithRewards` means the
 pilot has already earned a discovery or sample missing from the last
 verified checkpoint. A safe flight with an outstanding reward write is

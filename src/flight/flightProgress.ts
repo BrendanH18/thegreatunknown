@@ -446,7 +446,10 @@ export function flightProgress(
       if (conflict) return slot.unreadable ? 'storage' : 'stale'
       if (changedPilot) return 'pilot'
       if (error || slot.unreadable) return 'storage'
-      if (log.saveProblem()) return rewardGeneration ? 'blockedWithRewards' : 'blocked'
+      if (log.saveProblem()) {
+        if (rewardGeneration) return 'blockedWithRewards'
+        return initialHover && t.landing?.hovering ? 'approach' : 'blocked'
+      }
       return rewardGeneration ? 'pending' : 'ready'
     },
     inspected(header: SlotHeader) {
@@ -459,6 +462,8 @@ export function flightProgress(
       if (rewardGeneration) return 'Rewards unsaved · Wait for autosave before reloading'
       if (dirty) return log.saveProblem() ? 'Autosave waiting for safe flight' : 'Autosave pending'
       if (slot.unreadable) return 'Autosave unavailable · check browser storage'
+      if (initialHover && t.landing?.hovering && log.saveProblem())
+        return 'Land or reach open space to autosave'
       if (preview) return 'Autosave starts when you fly'
       if (!slot.header) return 'Autosave on'
       let status = 'Autosaved on this device'

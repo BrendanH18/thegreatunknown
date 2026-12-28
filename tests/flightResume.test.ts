@@ -895,7 +895,8 @@ test('a coasting pilot sees that loading the save leaves the autopilot off', asy
 })
 
 test.each([true, false])('automatic hover stays untouched with preview=%s', async (preview) => {
-  const { ticks, progress, write, hide, autosave } = setup({ hovering: true, preview })
+  const { ticks, progress, write, hide, autosave, saveProblem } = setup({ hovering: true, preview })
+  saveProblem.mockReturnValue('Wait for touchdown or reach open space')
   ticks.ship.hold = 'target'
   ticks.ship.fuel--
   progress.observe()
@@ -903,8 +904,13 @@ test.each([true, false])('automatic hover stays untouched with preview=%s', asyn
   hide()
   expect(write).not.toHaveBeenCalled()
   expect(autosave.write).not.toHaveBeenCalled()
+  expect(progress.surveySave()).toBe('approach')
+  expect(progress.status()).toBe('Land or reach open space to autosave')
   ticks.landing.hovering = false
   progress.observe()
+  expect(progress.surveySave()).toBe('blocked')
+  expect(progress.status()).toBe('Autosave waiting for safe flight')
+  saveProblem.mockReturnValue('')
   await progress.flush()
   expect(write).toHaveBeenCalledOnce()
 })
