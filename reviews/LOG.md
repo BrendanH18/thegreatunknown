@@ -2358,3 +2358,6 @@ are outside these results.
 | RA45 | cc6c6f88 | Changes requested | Unfinished survey advice pointed straight to Earth even when a full tank could not cover the trip. G61 and G62 check routes away from the Moon. |
 | RA46 | 7f6728eb | Approved | Browser transfer ownership, replacement selection and shared locations. A transfer into an empty account slot could skip the active-flight warning. G63 checks this case. |
 | RA47 | 4dfc9b06 | Approved | Paid and free confirmations, fuel checks, focus, touch and pad paths. The lead tested the double tap and a deliberate confirmation on two phone layouts. |
+| RA48 | 4dfc9b06 | Approved | Loaded flights, refresh and protection of occupied slots. A simulated write from a disposed scene could clear another scene’s choice. The normal switch drains outstanding writes. The lead is guarding both cases. |
+| RA49 | 9c108d45 | Approved | Walking, brisk movement and controller collection. Input probes included standard pad mappings and changed keyboard bindings. Physical hardware still needs a pilot. |
+| RA50 | afeb16f6 | Approved | Replayed simulated solar and inbound Mars departures and reviewed the campaign, Stormwatch, manual lunar flights and reload tests. The stored 14,400 kg run has a small timing difference from a fresh one. Repeat all browser journeys together after integration. |

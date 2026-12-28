@@ -225,3 +225,5 @@ files and sends each change through independent Claude review.
 | RA53 | `bx_wd37pxdb` | Inspect all G40–G59 evidence and writeups, superseded claims and usability of late captures |
 | RA54 | `bx_eztu6gz8` | Flight through a high local Approach and a late takeover, including the warning, response time, field mission and surface tests |
 | RA55 | `bx_zyggz2ta` | Correcting a mistaken initial lesson burn and reviewing all active lesson, manual thrust, orbit and planner changes |
+| Lead | `bx_wzc9zb4c` | A delayed save after a flight switch and the on-screen guidance on a resumed solar coast |
+| RA58 | `bx_6gpju8bv` | Orbit and elapsed-time entry, Fast, manual takeover, instruments and integrated control displays |
