@@ -21,7 +21,7 @@ async function homeLinks(page: Page, selected: boolean, guestSave = false) {
         : 'Cloud saves for signed-in pilots.',
   )
   await expect(page.locator('#launch [data-cloud]')).toContainText(
-    'Sign in to pick up where you left off',
+    'Sign in on another device to pick up where you left off',
   )
   await expect(page.locator('.launch-note')).toContainText(
     selected
