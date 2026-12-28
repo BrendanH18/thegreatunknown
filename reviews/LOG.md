@@ -2350,3 +2350,11 @@ are outside these results.
 | RA37 | 9d04003c | Approved | Archive, interruption, repeated refresh and pending rewards. Probed the real storage code over an IndexedDB substitute, plus 93 focused unit cases. Native exit timing is unverified. |
 | RA38 | 9d04003c | Approved | Accounts, guest recovery, clock corrections and launch choices. No live Clerk session. Follow-ups include Flights menu refresh, common link tags and an explicit transfer consequence. |
 | RA39 | 9d04003c | Approved | Earth Return, mode boundaries and controls. The reviewer read the integrated tests and captures and ran 132 unit cases. G56 follows up on gamepad and brisk-walk collection. |
+| RA40 | 40653c43 | Changes requested | On phones a second tap on Quote could accept a tow or spend fuel. The lead reproduced the defect and guarded Confirm in 95548871. RA47 approved. |
+| RA41 | 40653c43 | Changes requested | G53 worked. Correcting an incorrect first Add such as 20 m/s or T+65 could still leave a successfully executed burn without credit. G60 restored the link to the lesson draft. |
+| RA42 | 42d9bb2b | Approved | Verified the warning states and timing of earned rewards, stale writers, Fast and the narrow instrument captures. The lead checked both Moon reload paths and the Mars arrivals independently. |
+| RA43 | 42d9bb2b | Changes requested | Hover trim was correct. At Mars a cue below 40 m could come after the last braking opportunity. The lead reproduced this, advanced the warning and allowed time to take over in d81ae2ce. |
+| RA44 | 42d9bb2b | Approved | All 36 marginal Mars and Venus journeys captured when flown through or reopened on either solar coast. Further fuel reductions caused real misses on trips marked at risk. G59 flew the saved Mars case through service. |
+| RA45 | cc6c6f88 | Changes requested | Unfinished survey advice pointed straight to Earth even when a full tank could not cover the trip. G61 and G62 check routes away from the Moon. |
+| RA46 | 7f6728eb | Approved | Browser transfer ownership, replacement selection and shared locations. A transfer into an empty account slot could skip the active-flight warning. G63 checks this case. |
+| RA47 | 4dfc9b06 | Approved | Paid and free confirmations, fuel checks, focus, touch and pad paths. The lead tested the double tap and a deliberate confirmation on two phone layouts. |

@@ -223,3 +223,5 @@ files and sends each change through independent Claude review.
 | RA51 | `bx_tm527mgt` | Inspect all G01–G19 evidence, individual writeups, task artifacts and G16 fixture provenance |
 | RA52 | `bx_pb2d9qqn` | Inspect all G20–G39 evidence and writeups with the integrated leg table, risk and transfer review screens |
 | RA53 | `bx_wd37pxdb` | Inspect all G40–G59 evidence and writeups, superseded claims and usability of late captures |
+| RA54 | `bx_eztu6gz8` | Flight through a high local Approach and a late takeover, including the warning, response time, field mission and surface tests |
+| RA55 | `bx_zyggz2ta` | Correcting a mistaken initial lesson burn and reviewing all active lesson, manual thrust, orbit and planner changes |
