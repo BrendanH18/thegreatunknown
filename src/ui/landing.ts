@@ -11,9 +11,10 @@ import { createExpedition } from './expedition'
 import {
   brakeAdvice,
   canBrake,
-  canTryApproach,
   fuelAdvice,
+  lowFuelCue,
   panelDescentAdvice,
+  roughSite,
   thrustAdvice,
 } from './landingRisk'
 import { focusFlight } from './menus'
@@ -621,67 +622,6 @@ export function createLandingPanel(
     writeReading(item.unit, unit ?? '')
   }
 
-  // Keep the action in the warning itself. The pilot's low-fuel message
-  // replaces its hover message, and the note can be below the fold.
-  function lowFuelCue(display: LandingDisplay, drift: number, flight?: Session['flight']) {
-    const { reading: ground } = display
-    if (flight && !hazard && canTryApproach(flight, display))
-      return autoMenu ? 'Low fuel · Choose Approach' : 'Low fuel · Try Auto → Approach'
-
-    const risk = hazard && ground.gap <= 40 ? 'Low fuel · ' + hazard : fuelAdvice
-    if (
-      !ground.eligible ||
-      !flight ||
-      !(display.hover >= 0 && display.hover < 1) ||
-      ground.gap <= 0 ||
-      ground.gap > 40
-    )
-      return risk
-    const closeAuto = short?.matches ? 'Low fuel · Back to Modes' : 'Low fuel · Close Auto'
-    const target = mode === 'rate' ? Math.hypot(demand.east, demand.north) : 0
-    const level = Math.abs(ground.vertical) < 0.5
-    const holding = mode === 'rate' && demand.vertical === 0 && level
-    const approachHover =
-      mode === 'approach' && Math.abs(ground.gap - 8) < 0.15 && Math.abs(ground.vertical) < 0.08
-
-    // Settle cancels both lateral targets. Over a clear site with
-    // room to level, a slow traverse can stop during the descent.
-    // Use the stricter touchdown limits once the pads are close.
-    const correctable =
-      mode === 'rate' && ground.gap > 5 && target <= 1 && drift <= 1.1 && ground.tilt < 10
-    if (holding && roughApproach && ground.gap <= 5) {
-      if (autoMenu) return closeAuto
-      return target ? 'Low fuel · Zero rates, then climb' : 'Low fuel · Rough · Raise Vertical'
-    }
-    const affordable = flight.ship.deltaV >= ground.gravity * (ground.gap / 0.5) + drift
-    if (holding && target && (!correctable || !affordable || roughApproach)) {
-      if (autoMenu) return closeAuto
-      return correctable && roughApproach
-        ? 'Low fuel · Zero rates once clear'
-        : 'Low fuel · Zero rates to stop'
-    }
-    if (!affordable || (!correctable && (drift >= 0.5 || ground.tilt >= 5))) return risk
-    if (hazard) {
-      if (roughApproach && approachHover) return 'Low fuel · Rough · Rate to move'
-      if (roughApproach && holding && drift < 0.08)
-        return autoMenu ? closeAuto : 'Low fuel · Rough · Adjust East or North'
-      return risk
-    }
-    // The selected descent may cost less than the correction reserve.
-    if (
-      mode === 'rate' &&
-      demand.vertical === -0.5 &&
-      !target &&
-      ground.vertical >= -0.7 &&
-      ground.vertical < 0.5
-    )
-      return 'Low fuel · Settle −0.5 active'
-    if (!level || (mode === 'approach' && !approachHover) || (mode === 'rate' && !holding))
-      return risk
-    if (autoMenu) return closeAuto
-    return mode === 'rate' ? 'Low fuel · Settle −0.5 now' : 'Low fuel · Rate → Settle −0.5'
-  }
-
   function update(
     display: LandingDisplay,
     visible: boolean,
@@ -794,7 +734,7 @@ export function createLandingPanel(
     phase = display.phase
     body = ground.bodyId
     hazard = siteHazard
-    roughApproach = ground.gap <= 40 && (hazard === 'Uneven ground' || hazard === 'Slope too steep')
+    roughApproach = roughSite(ground.gap, hazard)
     enabled = ready
     flying = ready && phase !== 'supported'
     ticks = display.pace
@@ -904,7 +844,7 @@ export function createLandingPanel(
       mode !== 'ascent' &&
       (descent === fuelAdvice || (!descent && display.message.startsWith('Low fuel')))
     )
-      caution = lowFuelCue(display, drift, session?.flight)
+      caution = lowFuelCue(display, session?.flight, autoMenu, short?.matches)
     // The mission below the gauges can be unrelated to the landing.
     // Rate holds altitude. Keep the next step visible over falling terrain
     // and warn in time to stop a sideways move into rising ground.

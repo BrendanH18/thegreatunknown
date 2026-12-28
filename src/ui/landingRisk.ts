@@ -276,6 +276,101 @@ export const brakeAdvice = 'Fast descent · Rate to brake'
 export const thrustAdvice = 'Impact risk · Check thrust'
 export const fuelAdvice = 'Low fuel · Impact risk'
 
+export function roughSite(gap: number, hazard: string) {
+  return gap <= finalGap && (hazard === 'Uneven ground' || hazard === 'Slope too steep')
+}
+
+// Keep the action in the warning itself. The pilot's low-fuel message
+// replaces its hover message, and the note can be below the fold.
+export function lowFuelCue(
+  display: LandingDisplay,
+  flight?: Flight,
+  autoMenu = false,
+  short = false,
+): string {
+  const { reading: ground, mode } = display
+  const { gap, gravity, tilt, vertical } = ground
+  const hazard = display.siteHazard || ground.hazard
+  if (flight && !hazard && canTryApproach(flight, display))
+    return autoMenu ? 'Low fuel · Choose Approach' : 'Low fuel · Try Auto → Approach'
+  const risk = hazard && gap <= finalGap ? 'Low fuel · ' + hazard : fuelAdvice
+  if (
+    !ground.eligible ||
+    !flight ||
+    !(display.hover >= 0 && display.hover < 1) ||
+    gap <= 0 ||
+    gap > finalGap
+  )
+    return risk
+
+  const rough = roughSite(gap, hazard)
+  const closeAuto = short ? 'Low fuel · Back to Modes' : 'Low fuel · Close Auto'
+  const drift = Math.hypot(ground.east, ground.north)
+  const rate = mode === 'rate'
+  const target = rate ? Math.hypot(display.east, display.north) : 0
+  const level = Math.abs(vertical) < settleSpeed
+  const holding = rate && display.vertical === 0 && level
+  const settling =
+    rate &&
+    display.vertical === -settleSpeed &&
+    !target &&
+    vertical >= -0.7 &&
+    vertical < settleSpeed
+  const approachHover =
+    mode === 'approach' && Math.abs(gap - hoverGap) < 0.15 && Math.abs(vertical) < 0.08
+
+  // Settle zeroes both lateral targets. Reserve a separate stop for
+  // faster moves and for a traverse already close to the ground.
+  const traverse = gap > 5 && target <= 1 && drift <= 1.1 && tilt < 10
+  if (holding && rough && gap <= 5) {
+    if (autoMenu) return closeAuto
+    return target ? 'Low fuel · Zero rates, then climb' : 'Low fuel · Rough · Raise Vertical'
+  }
+  if (holding && target && (!traverse || rough)) {
+    if (autoMenu) return closeAuto
+    return traverse && rough ? 'Low fuel · Zero rates once clear' : 'Low fuel · Zero rates to stop'
+  }
+  if (!level && !settling) return risk
+  if ((mode === 'approach' && !approachHover) || (rate && !holding && !settling)) return risk
+
+  // With no sideways demand the Rate pilot is already braking. It
+  // leans up to 0.09 rad near the pads. Allow it to level during the
+  // remaining drop instead of repeatedly asking for another stop.
+  const correcting =
+    rate &&
+    !target &&
+    gap > 1.5 &&
+    tilt < 10 &&
+    drift <= Math.min(1.5, 0.75 + (0.09 * gravity * gap) / settleSpeed)
+  if (!(rate && traverse) && !correcting && (drift >= 0.5 || tilt >= 5)) {
+    if (holding && !target && !hazard && gap > 1.5 && drift >= 0.5 && display.throttle > 0)
+      return 'Low fuel · Stopping drift'
+    return risk
+  }
+
+  const hold = (gravity * gap) / settleSpeed
+  const affordable = flight.ship.deltaV >= hold + drift
+  if (hazard) {
+    if (!affordable) return risk
+    if (rough && approachHover) return 'Low fuel · Rough · Rate to move'
+    if (rough && holding && drift < 0.08)
+      return autoMenu ? closeAuto : 'Low fuel · Rough · Adjust East or North'
+    return risk
+  }
+  if (!affordable) {
+    // At the last opportunity a dry touchdown is possible. Estimate
+    // the unpowered tail from the gear's 2 m/s first-contact limit.
+    // Keep the risk explicit and never replace Settle with a hover.
+    const margin = (2 ** 2 - settleSpeed ** 2) / (2 * settleSpeed)
+    if (!rate || flight.ship.deltaV < hold - margin) return risk
+    if (settling) return 'Impact risk · Settle −0.5 active'
+    return autoMenu ? closeAuto : 'Impact risk · Try Settle −0.5'
+  }
+  if (settling) return 'Low fuel · Settle −0.5 active'
+  if (autoMenu) return closeAuto
+  return rate ? 'Low fuel · Settle −0.5 now' : 'Low fuel · Rate → Settle −0.5'
+}
+
 export function panelDescentAdvice(
   landing: LandingDisplay,
   session?: Pick<Session, 'flight' | 'autopilot' | 'planner'>,
