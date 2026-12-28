@@ -404,3 +404,6 @@ and run non-browser checks on their respective Boats.
 | G102 | `bx_ckmya96v` | Verify the remaining missed or false refill claims against a real quote with full tanks |
 | Lead | `bx_8mb3784c` | Exercise the combined landing panel, guidance refusal and descent recovery in both engines |
 | OP41 | `bx_kryysrrg` | Verify the open panel and refused mode safety fixes across slow and fast descents in atmosphere and vacuum |
+| OP42 | `bx_42cbjsug` | Verify recovery already reserved at launch and both continued and fresh requests after exit |
+| OP43 | `bx_7e6bukab` | Follow the advice through the last affordable fare and verify it against paid drive upgrades |
+| OP44 | `bx_pe635cqs` | Inspect the full lesson and instrument tests including the last panel, split screens and tablet conditions |
