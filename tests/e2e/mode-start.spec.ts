@@ -195,6 +195,17 @@ async function interruptBeforeEdit(page: Page) {
   await interruptFlight(page, 'sandbox')
 }
 
+// Leave Flights open while the other tab flies. Both headless tabs can stay
+// visible long enough for a 30-second coast save to reverse their order.
+async function newerInterruption(page: Page, mode: 'sol' | 'sandbox') {
+  const saved = await autosaved(page, mode)
+  await interruptFlight(page, mode === 'sol' ? 'sandbox' : 'sol')
+  const before = (await flightStorage(page, mode))!
+  expect(before.slot).toEqual(saved)
+  expect(before.auto!.savedAt).toBeGreaterThan(before.slot.stamp!.savedAt)
+  return before
+}
+
 // Let the game verify the departure, then hold the first archive digest
 // after the new canvas takes over. Reload discards this document's delay.
 async function refreshBeforeSave(page: Page, action: 'jump' | 'service', fuel: number) {
@@ -238,9 +249,9 @@ test('Continue Earth survives refresh during a paid jump with a newer Sandbox in
     record: FlightRecord
   }
   await resume(page, record)
-  await interruptFlight(page, 'sandbox')
-  const before = await flightStorage(page, 'sol')
-  expect(before!.auto!.savedAt).toBeGreaterThan(before!.slot.stamp!.savedAt)
+  await button(page, 'Flights').click()
+  await button(page, 'New & saved flights').click()
+  const before = await newerInterruption(page, 'sol')
   await page.goto('/play?mode=sol')
   await button(page, 'Continue Exploration · Earth').click(ready)
   await expect(page.locator('#space')).toBeFocused(ready)
@@ -254,7 +265,7 @@ test('Continue Earth survives refresh during a paid jump with a newer Sandbox in
   await expect.poll(async () => (await flightStorage(page, 'sol'))?.slot.target, ready).toBe('mars')
   await expect.poll(() => page.evaluate(() => history.state?.pendingStart)).toBeUndefined()
   expect(await page.evaluate(() => history.state?.startCommit)).toBeUndefined()
-  expect((await flightStorage(page, 'sol'))?.auto).toEqual(before!.auto)
+  expect((await flightStorage(page, 'sol'))?.auto).toEqual(before.auto)
 })
 
 test('Load Sandbox survives refresh during service with a newer Earth interruption', async ({
@@ -269,11 +280,8 @@ test('Load Sandbox survives refresh during service with a newer Earth interrupti
   await page.keyboard.up('Space')
   await button(page, 'Flights').click()
   await button(page, 'New & saved flights').click()
-  const spent = await autosaved(page, 'sandbox')
-  expect(spent.fuel).toBeLessThan(18000)
-  await interruptFlight(page, 'sol')
-  const before = await flightStorage(page, 'sandbox')
-  expect(before!.auto!.savedAt).toBeGreaterThan(spent.stamp!.savedAt)
+  const before = await newerInterruption(page, 'sandbox')
+  expect(before.slot.fuel).toBeLessThan(18000)
   await page.goto('/play?seed=42&body=moon')
   await button(page, 'Fly here').click(ready)
   await button(page, 'Flights').click(ready)
@@ -295,9 +303,7 @@ test('refresh during a jump after Start over asks again before replacing Sandbox
   await lowDetail(context)
   await page.goto('/play?mode=sandbox')
   await activeFlight(page, names.sandbox)
-  await autosaved(page, 'sandbox')
-  await interruptFlight(page, 'sol')
-  const before = await flightStorage(page, 'sandbox')
+  const before = await newerInterruption(page, 'sandbox')
   await page.goto('/play?mode=sandbox')
   await button(page, 'Start over…').click(ready)
   await button(page, 'Start flight').click()
