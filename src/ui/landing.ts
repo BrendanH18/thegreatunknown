@@ -11,6 +11,7 @@ import { flightWarning } from '../game/guide'
 import { createExpedition } from './expedition'
 import {
   brakeAdvice,
+  climbAdvice,
   canBrake,
   canFinishStop,
   fuelAdvice,
@@ -922,11 +923,9 @@ export function createLandingPanel(
         mode === 'rate' &&
         ground.gap <= 5 &&
         !hoverUnavailable &&
-        ((rough && (demand.vertical <= 0 || translating)) || (!caution && translating))
+        ((rough && (demand.vertical < 0.8 || translating)) || (!caution && translating))
       ) {
-        caution = translating
-          ? 'Low gap · Zero rates, then climb'
-          : 'Low gap · Set Vertical to +1 m/s'
+        caution = translating ? 'Low gap · Zero rates, then climb' : climbAdvice
       } else if (mode === 'approach' && display.message.startsWith('Hover ·')) {
         if (rough) caution += ' · Rate to move'
         else landingStep = 'To land · Rate → Settle −0.5'

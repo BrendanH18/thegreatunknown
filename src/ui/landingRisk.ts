@@ -327,6 +327,7 @@ export function unassistedRisk(flight: Flight) {
 }
 
 export const brakeAdvice = 'Fast descent · Rate to brake'
+export const climbAdvice = 'Low gap · Set Vertical to +1 m/s'
 export const thrustAdvice = 'Impact risk · Check thrust'
 export const fuelAdvice = 'Low fuel · Impact risk'
 
@@ -419,6 +420,10 @@ function lowRateAction(display: LandingDisplay) {
 
 export function lowRateCue(display: LandingDisplay) {
   const action = lowRateAction(display)
+  // One + tap asks for just 0.1 m/s. Keep the target through the
+  // intermediate settings, leaving a metre to read the 7 m stop.
+  if (action === 'climb' && display.vertical < 0.8 && display.reading.gap < hoverGap - 2)
+    return climbAdvice
   return action ? rateCues[action] : ''
 }
 
