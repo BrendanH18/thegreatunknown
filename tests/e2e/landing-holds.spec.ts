@@ -80,6 +80,9 @@ test('Z restores Level after steering and keeps trim until direct thrust takes o
 })
 
 test('a held thrust key cannot set permanent power when switching to Level', async ({ page }) => {
+  // Wait for the real fall after the key release. On software rendering
+  // it can take most of the default test timeout to reach the warning.
+  test.setTimeout(120_000)
   await open(page, approach)
   const deck = page.locator('.landingDeck:visible')
   const power = deck.locator('.ldPower')
