@@ -531,3 +531,4 @@ and run non-browser checks on their respective Boats.
 | OP60 | `bx_ydf53r9z` | Verify stricter multi-tab timed save and paid jump setup from G117 including the 30-second callback boundary |
 | Lead | `bx_q8pzwknt` | Confirm Shepherd and Stormwatch advice and fuel before docking on compact screens in G118 |
 | OP61 | `bx_sy97agch` | Review the Callisto, Ganymede and Shepherd service suggestions including the wider moon survey in G118 |
+| Lead | `bx_amr6w78s` | Build the reviewed station advice, cockpit layout and guest recovery tests together |
