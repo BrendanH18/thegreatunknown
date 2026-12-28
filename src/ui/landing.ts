@@ -26,6 +26,7 @@ import landingStyles from './landing.css?inline'
 import expeditionStyles from './expedition.css?inline'
 
 const axes = ['vertical', 'east', 'north'] as const
+const driftAdvice = 'Reduce drift below 0.5 m/s'
 const rateKeys = ' ↑↓ vertical · ←→ east · Shift ↑↓ north.'
 type Axis = (typeof axes)[number]
 const names = { vertical: 'Vertical', east: 'East', north: 'North' }
@@ -839,8 +840,7 @@ export function createLandingPanel(
     tilt.classList.toggle('ldCaution', tipped)
     const urgent = descent === brakeAdvice || descent === thrustAdvice
     deck.classList.toggle('ldCritical', critical || urgent)
-    const advice =
-      descent || (sideways ? 'Reduce drift below 0.5 m/s' : tipped ? 'Level to under 5° tilt' : '')
+    const advice = descent || (sideways ? driftAdvice : tipped ? 'Level to under 5° tilt' : '')
     // Above the 5 km local approach, the site under the orbit can change
     // every second. Keep “Check site” but give the command status its line.
     const notice = display.refused || display.approachNotice
@@ -911,8 +911,12 @@ export function createLandingPanel(
         if (rough) caution += ' · Adjust East or North'
         else landingStep = 'To land · choose Settle −0.5 below'
       } else if (translating && !demand.vertical) {
+        // The drift caution replaces the pilot line as the site clears.
+        // Keep the command visible without displacing a landing hazard.
+        const stop = 'Zero rates to stop drift'
         if (rough) caution += ' · Zero rates to stop'
-        else landingStep = 'Zero rates to stop drift'
+        else if (caution === driftAdvice && power > 0 && !hoverUnavailable) caution = stop
+        else landingStep = stop
       }
     }
     // Short phones have space for one line above the thrust readout.
