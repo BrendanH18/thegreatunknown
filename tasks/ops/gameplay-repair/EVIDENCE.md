@@ -16,6 +16,8 @@ the local handoff describes that assignment’s own captures.
   while Cancel stays available. The repeat check covered Jupiter in
   landscape and Saturn in portrait on Chromium and WebKit.
   [High orbit](G66/HANDOFF.md) uses the same delay for paid departures.
+  G66's [later tow](G66/evidence/tow-after.png) also groups the digits
+  in large quotes.
 * The Approach series records a transition to Level followed by Rate.
   The Mars case previously showed no cue at approximately 99 m and
   28.8 m/s down. In the corrected run on `d81ae2ce`, the pilot saw the
@@ -29,17 +31,27 @@ the local handoff describes that assignment’s own captures.
 * The transfer and Venus frames in `77602ff7` cover the revised risk
   text through `99cd9467` and the earlier engine trade on `97dad7a6`.
   On the trade route the ship had 639.31 kg after jumping to Lalande
-  21185 and 139.31 after Sol. It reached Meridian for service. The
+  21185 and 139.31 after Sol. The [transfer to Meridian](lead/venus-meridian.png)
+  cost 3.66 kg. The [flight record](lead/venus-readings.json) contains the
+  two balances and the fuel at docking. The earlier station display
+  could show a negative closing speed. It now says Opening when the
+  range increases and shows a positive speed. The
   [later campaign](G70/HANDOFF.md) checks when the pilot can keep the
   engine instead. The [jump decision](G71/HANDOFF.md) checks the last fare.
 * Field instructions are from the production journey on `4bda41af` with
-  the changes in `cb53ae24`. The three steering frames add `4e0d959f`
-  to the earlier production builds. Compare the guided alignment with
-  Rate after clearing a target and Level after a manual takeover.
+  the changes in `cb53ae24`. The Rate and Level frames add `4e0d959f`
+  to the earlier production builds. The updated manual alignment shows
+  the live burn. The three shorter examples use the HUD test fixture
+  to hold coast, alignment and steering readings still for comparison.
+  Earlier survey frames, G42, G50 and G68 show Target while the flight
+  computer steers. The revised HUD identifies Auto or Guided.
 * The second group includes early comparisons. Use the later Saturn
-  and Mars decisions for risk wording, [G68](G68/HANDOFF.md) for the
-  short guided burn, and [G69](G69/HANDOFF.md) for switching flights
-  from a preview.
+  and Mars decisions for risk wording, [G68](G68/HANDOFF.md) and
+  [G75](G75/HANDOFF.md) for the short guided burn and tutorial, and
+  [G69](G69/HANDOFF.md) for switching flights from a preview.
+* The transfer checks use a guest, a simulated account and isolated storage.
+  They cover the warning, keyboard focus, a future timestamp, cancellation
+  and the files that actually transfer. They do not connect to Clerk.
 
 ## Flight checks
 
@@ -47,7 +59,10 @@ the local handoff describes that assignment’s own captures.
 | --- | --- | --- |
 | [Lunar descent during the transition to Level](lead/approach-braking.png) | 390 × 844 | `0b97f9ff` |
 | [Rate arrests the descent](lead/approach-recovered.png) | 390 × 844 | `0b97f9ff` |
-| [Chromium · Manual hold warning during burn alignment](lead/choose-hold.png) | 375 × 667 | `4e0d959f` |
+| [Chromium · Manual hold warning during burn alignment](lead/choose-hold.png) | 375 × 667 | `3fe54453` |
+| [Chromium · Alignment and four readings](lead/holds-burning.png) | 320 × 480 | `3fe54453` |
+| [Chromium · Coast countdown and actual warp](lead/holds-coasting.png) | 320 × 480 | `3fe54453` |
+| [Chromium · Steering clearance and speeds](lead/holds-steering.png) | 320 × 480 | `3fe54453` |
 | [Chromium · Field instruction during ascent](lead/chromium-phone-climb.png) | 390 × 844 | `cb53ae24` |
 | [Fast coast from Jupiter to Saturn, early desktop layout](lead/desktop.png) | 1152 × 736 | `3087607f` |
 | [Early takeover from Approach with Level](lead/early-level.png) | 390 × 844 | `0b97f9ff` |
@@ -69,11 +84,14 @@ the local handoff describes that assignment’s own captures.
 | [Local reward write still pending](lead/survey-pending.png) | 320 × 480 | `01823f78` |
 | [Survey with the Controls tray open](lead/survey-tray.png) | 320 × 480 | `01823f78` |
 | [WebKit · Level steering after takeover](lead/touch-recovery.png) | 390 × 844 | `4e0d959f` |
-| [WebKit · Earlier station quote decision before the tap guard](lead/tow-before.png) | 390 × 844 | `95548871` |
+| [WebKit · A second tap accepted the tow to Shepherd before the guard](lead/tow-before.png) | 390 × 844 | `95548871` |
 | [Station tow in landscape after the change](lead/tow-landscape.png) | 844 × 390 | `95548871` |
 | [Station tow in portrait after the change](lead/tow-portrait.png) | 390 × 844 | `95548871` |
+| [WebKit · Transfer a flight with a future date](lead/transfer-future.png) | 1280 × 720 | `ab002b92` |
+| [WebKit · Active flight warning in a mixed transfer](lead/transfer-small.png) | 320 × 480 | `ab002b92` |
 | [WebKit · Guide after arriving at Venus](lead/venus-guide.png) | 1280 × 800 | `77602ff7` |
-| [WebKit · Return to Sol after the funded jumps](lead/venus-sol.png) | 1280 × 800 | `77602ff7` |
+| [WebKit · Meridian transfer quote after the two jumps](lead/venus-meridian.png) | 1280 × 800 | `ab002b92` |
+| [WebKit · At Lalande 21185, directed back to Sol](lead/venus-sol.png) | 1280 × 800 | `77602ff7` |
 | [WebKit · Review a trade on the first Venus route](lead/venus-trade.png) | 1280 × 800 | `77602ff7` |
 | [WebKit · Field instruction after boarding](lead/webkit-phone-mission.png) | 390 × 844 | `cb53ae24` |
 

@@ -1,7 +1,8 @@
 # G17 · Keep the previous flight on a duplicate import
 
 The lead repeated the [blocked replacement](webkit-blocked-import.png)
-on `700093bc` in Linux WebKit. The test checked that the damaged backup
+on `700093bc` in Linux WebKit using an isolated panel fixture. The
+test checked that the damaged backup
 and the most recent usable flight both survived the refusal.
 
 Importing the current flight again leaves the device revision, date,

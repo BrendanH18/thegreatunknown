@@ -1,5 +1,12 @@
 # G63 · Review a transfer that ends an unsaved flight
 
+## Later changes
+
+The [updated warning](../lead/transfer-small.png) tells the pilot that
+unsaved progress will be lost whenever a checked flight displaces the
+current one. The [single flight](../lead/transfer-future.png) example
+also shows a device clock a day ahead.
+
 ## Reproduction
 
 RA46 F1 was reachable on `2bf0cd5a`. In Chromium, a simulated pilot with a

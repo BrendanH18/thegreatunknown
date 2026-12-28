@@ -1,5 +1,12 @@
 # G14 · Earth Return
 
+## Later changes
+
+The opening image shows the earlier wording. See [G38's confirmation](../G38/confirmation.png)
+and [G69](../G69/HANDOFF.md) for the revised message and refresh behaviour.
+
+## Original check
+
 From Sandbox, choose Flights → Earth Return → Fresh orbit. The
 [confirmation](sandbox.png) names **Start Earth Exploration**, explains
 which save becomes the local backup and leaves focus on **Back**.

@@ -1,5 +1,11 @@
 # G05 · Explicit flight starts
 
+## Later changes
+
+[G46](../G46/HANDOFF.md) keeps a verified Continue choice across refresh.
+[G69](../G69/HANDOFF.md) and [G76](../G76/HANDOFF.md) cover leaving a
+shared preview and restoring an interruption or an earlier checkpoint.
+
 ## Behaviour
 
 The first briefing and launch links keep the selected mode and validated
