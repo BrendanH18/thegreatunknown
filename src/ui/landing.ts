@@ -935,7 +935,7 @@ export function createLandingPanel(
         if (rough) caution += ' · Zero rates to stop'
         else if (caution === driftAdvice && power > 0 && !hoverUnavailable) caution = stop
         else landingStep = stop
-        showStop = !hazard && (!caution || caution === stop)
+        showStop = !hazard && ((!caution && !holdHint) || caution === stop)
       }
     }
     stopPending = showStop

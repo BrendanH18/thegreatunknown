@@ -1461,6 +1461,54 @@ test('low fuel keeps the instructions to leave a rough site', async ({ page }) =
   await reachable(button(page, /Settle/))
 })
 
+test('low fuel preserves a pending stop only on the same clear patch with time to brake', async ({
+  page,
+}) => {
+  await page.clock.install()
+  await page.setViewportSize({ width: 320, height: 480 })
+  const show = surfaceSample(page, false)
+  const warning = page.locator('.ldWarn')
+  const crossing = {
+    mode: 'rate',
+    rate: 0,
+    eastTarget: -1,
+    east: -1,
+    throttle: 0.095,
+    gap: 8,
+    body: { id: 'mercury', name: 'Mercury', radius: 2_439_700, mu: 2.20318685514e13 },
+  } as const
+  const pass = (fuel: number) => show(0, null, { ...crossing, fuel })
+  await pass(150)
+  await expect(warning).toHaveText('Zero rates to stop drift')
+  const zero = button(page, 'Zero rates')
+  await zero.scrollIntoViewIfNeeded()
+  await pass(141)
+  await expect(warning).toHaveText('Low fuel · Zero rates to stop')
+  await pass(120)
+  await expect(warning).toHaveText('Low fuel · Zero rates to stop')
+  await expect(warning).toBeInViewport({ ratio: 0.99 })
+  await reachable(zero)
+  await page.screenshot({ path: test.info().outputPath('pending-stop.png') })
+
+  // A new slope ends this opportunity. When the next patch clears,
+  // a pilot already low on fuel can descend and brake with one tap.
+  await page.evaluate(() => {
+    window.display = { ...window.display, siteHazard: 'Slope too steep' }
+  })
+  await pass(118)
+  await expect(warning).toHaveText('Low fuel · Zero rates once clear')
+  await page.evaluate(() => {
+    window.display = { ...window.display, siteHazard: '' }
+  })
+  await pass(117)
+  await expect(warning).toHaveText('Low fuel · Settle −0.5 now')
+
+  await pass(150)
+  await expect(warning).toHaveText('Zero rates to stop drift')
+  await pass(96)
+  await expect(warning).toHaveText('Low fuel · Settle −0.5 now')
+})
+
 // Rounded readings from seed 1, going east from an 8 m hover. Io's
 // centre clears before its footprint. Dione leans into the move.
 for (const [width, height] of [
