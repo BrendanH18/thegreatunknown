@@ -308,6 +308,47 @@
     border-block: 1px solid var(--line);
     background: #061322a6;
   }
+  & .ldAuto span:last-child {
+    display: none;
+  }
+  /* A short phone may only show one row. Keep the toggle on the right
+     so a second tap in the same spot goes back to the direct modes. */
+  @media (orientation: portrait) and (height < 700px) {
+    &:not(.ldPaused):has(.ldModes:not([hidden]) .ldAuto[aria-expanded='true']:enabled) {
+      & .ldTools {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 2px;
+        padding: 2px 6px;
+      }
+      & .ldCommands {
+        display: contents;
+      }
+      & .ldModes {
+        grid-area: 1 / 3;
+        border: 0;
+        padding: 0;
+      }
+      & .ldModes button:not(.ldAuto),
+      & .ldAuto span:first-child {
+        display: none;
+      }
+      & .ldAuto span:last-child {
+        display: inline;
+      }
+      & :is(.ldNote, .ldHelp, .ldLog) {
+        grid-column: 1 / -1;
+      }
+      /* Keep the row in reach when a refusal or warning arrives. */
+      & .ldReadings {
+        display: grid;
+        max-height: max(0px, var(--available) - 96px);
+      }
+      & :is(.ldMotion, .ldWarn, .ldPilot, .ldLine:has(.ldFuel)) {
+        order: -1;
+      }
+    }
+  }
   & .ldAxes {
     flex: 1;
     gap: 1px;

@@ -372,9 +372,16 @@ export function createLandingPanel(
       if (key !== mode) issue({ type: 'mode', mode: key })
       else controls()
     }
+  const autoLabel = document.createElement('span')
+  autoLabel.textContent = auto.textContent
+  const backLabel = document.createElement('span')
+  backLabel.textContent = '‹ Modes'
+  auto.replaceChildren(autoLabel, backLabel)
   auto.onclick = () => {
     autoMenu = !autoMenu
     controls()
+    const revealed = autoMenu ? approach : auto
+    revealed.scrollIntoView({ block: 'nearest' })
   }
   approach.onclick = () => issue({ type: 'mode', mode: 'approach' })
   ascent.onclick = () => issue({ type: 'mode', mode: 'ascent' })

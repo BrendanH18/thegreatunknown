@@ -1,4 +1,5 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Locator } from '@playwright/test'
+import { reachable } from '../m6-onboarding/view'
 import { button, last, mount, publish } from './fixture'
 
 test.beforeEach(mount)
@@ -26,6 +27,66 @@ test('keeps impact risk and a refused Rate visible together on a heavy world', a
   })
   await expect(warning).toHaveText('Impact risk · Check thrust')
   await expect(page.locator('.ldSite')).toHaveText('Check site')
+})
+
+for (const [width, height] of [
+  [320, 480],
+  [375, 553],
+] as const) {
+  test(`Auto reveals both choices in one tap at ${width} × ${height}`, async ({ page }) => {
+    await page.clock.install()
+    await page.setViewportSize({ width, height })
+    const auto = page.locator('.ldAuto')
+    const approach = button(page, 'Approach')
+    const orbit = button(page, 'To orbit')
+    const cut = button(page, 'Cut thrust')
+    // Locator.tap() can silently scroll a clipped command into reach.
+    async function tap(control: Locator) {
+      const { x, y, width, height } = (await control.boundingBox())!
+      await page.touchscreen.tap(x + width / 2, y + height / 2)
+    }
+    const reading = await page.evaluate(() => window.display.reading)
+    await publish(page, {
+      mode: 'manual',
+      throttle: 0,
+      reading: { ...reading, gap: 107000, vertical: 0 },
+    })
+    await tap(auto)
+    for (const key of [approach, orbit, auto, cut]) await reachable(key)
+    await expect(auto).toHaveAccessibleName(/Modes/)
+    expect(await last(page)).toBeUndefined()
+    await tap(approach)
+    expect(await last(page)).toEqual({ type: 'mode', mode: 'approach' })
+    const message = 'Not enough fuel to hover and return'
+    await page.clock.fastForward(120)
+    await publish(page, { message, refused: true })
+    const reason = page.locator('.ldPilot')
+    await expect(reason).toHaveText(message)
+    await expect(reason).toBeInViewport({ ratio: 0.99 })
+    await expect(page.locator('.ldFuel')).toBeInViewport({ ratio: 0.99 })
+    for (const key of [approach, orbit, auto, cut]) await reachable(key)
+    await tap(auto)
+    await expect(approach).toBeHidden()
+    for (const name of ['Manual', 'Level', 'Rate']) await reachable(button(page, name))
+    expect(await page.evaluate(() => window.commands)).toHaveLength(1)
+  })
+}
+
+test('opening Auto keeps keyboard focus and the warning until a pilot chooses', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 480 })
+  const reading = await page.evaluate(() => window.display.reading)
+  await publish(page, { mode: 'manual', reading: { ...reading, hazard: 'Uneven ground' } })
+  const auto = page.locator('.ldAuto')
+  await auto.focus()
+  await page.keyboard.press('Enter')
+  await expect(auto).toBeFocused()
+  await expect(page.locator('.ldWarn')).toBeInViewport({ ratio: 0.99 })
+  await reachable(button(page, 'To orbit'))
+  await page.keyboard.press('Tab')
+  await expect(button(page, 'Approach')).toBeFocused()
+  expect(await last(page)).toBeUndefined()
 })
 
 test('shows a refusal once above the Auto buttons without displacing a braking warning', async ({
