@@ -2413,3 +2413,10 @@ flight as the physical display. Pe is the orbital periapsis
 minus the radius of the primary. A uniform masks the old legends, leaving
 the horizon in place. No new texture is needed. Closing Controls restores
 the physical legends. The flag is presentation state and is never saved.
+
+On an account host the introduction uses the same selection and guest
+keys for the hero note as for Continue playing. The public fallback
+describes who can use cloud saves. A returning guest sees where the
+local save lives. A selected pilot sees when sync is available. This
+is not a live session or upload check. No request or save read is
+needed beyond the existing key checks.

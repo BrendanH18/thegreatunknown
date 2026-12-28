@@ -1118,3 +1118,36 @@ other rough starts, 22 of 24 four-second attempts landed, up from four.
 Giving the same advice earlier in a hover lost two good routes, so
 the hover and fuel limits stayed put. These are simulation results.
 Terrain can change between readings.
+
+## A fresh guest on a phone
+
+Start on the [homepage](lead/first/home.png) in an empty browser at
+375 × 667. Choose Play as guest, then Start tutorial. [Scan Earth](lead/first/scan.png)
+and collect the sample. Turn the phone sideways to open Orbit, return
+to portrait, choose 10 m/s prograde and add the burn. Spend 20 seconds
+reading the [comparison](lead/first/compare.png). Tap Execute next burn
+directly, without Review burn. Turn the phone sideways during
+[countdown](lead/first/countdown-landscape.png) and back. At normal
+speed the game [credited 35.4 km](lead/first/check.png) on the first burn.
+
+Open Flights → New & saved flights. Check the [local save](lead/first/saved.png)
+and return to the introduction. The [old line](lead/first/return-before.png)
+under Continue playing said cloud saves synced automatically. The
+[new line](lead/first/return-home.png) identifies this browser as
+the home of the guest save. A selected pilot sees the sign-in
+condition even if their session has expired. [Continue playing](lead/first/returned.png)
+returned to Earth with Inspect, Replay lesson and no armed burn.
+
+These Chromium captures use `8313df82` before and the product changes
+through `9182489b` after. The lead drove the built game against the
+local account host from [the first flight fixture](../../../tests/e2e/first-flight.spec.ts)
+with the graphics override removed. The browser had no saved settings
+and used its ordinary clock. The stored Earth record held one survey,
+one sample and 17,943.74 kg after the burn. No account was selected
+and no account or external request was observed. The fixture used
+emulated touch and did not contact Clerk.
+
+The tests for [account links](../../../tests/e2e/flight-cloud.spec.ts)
+also check the save note for guests and selected pilots. The paired
+steering checks above passed 15 cases apiece in Chromium and Linux
+WebKit, plus the separate Chromium swipe and the type checks.

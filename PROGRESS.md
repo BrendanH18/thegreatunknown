@@ -1931,3 +1931,11 @@ The [Io comparison](tasks/ops/gameplay-repair/G177/HANDOFF.md) found
 a four-second response could work on all 12 selected routes by
 warning half a metre earlier during slow descent. The change leaves
 the hover, fuel, gear and contact rules alone.
+
+The lead completed a [fresh guest flight](tasks/ops/gameplay-repair/EVIDENCE.md#a-fresh-guest-on-a-phone)
+on default graphics in Chromium and Linux WebKit. The first burn
+counted after a pause to read the forecast and two turns of the
+phone during countdown. On returning to the homepage a guest used
+to see the cloud message for pilots. Continue playing now identifies
+the local save. The lead also ran 15 steering and pause tests in
+each engine and the separate Chromium swipe test. They passed.

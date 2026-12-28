@@ -29,6 +29,9 @@ belong to the revisions identified there.
    [flight warning](G42/HANDOFF.md) distinguishes a paused save, rewards
    at risk and a write awaiting confirmation. After a restore,
    [load the restored flight](G10/HANDOFF.md) before playing on.
+   On a [fresh phone profile](EVIDENCE.md#a-fresh-guest-on-a-phone),
+   Continue playing identified the browser save and brought the
+   guest back to Earth with the lesson completed.
 3. **Read the lesson at your own pace.** [Credit](G01/HANDOFF.md)
    follows the manoeuvre actually flown. A delayed or edited first
    burn still raised the far side by 35.4 km. The pilot can skip the
