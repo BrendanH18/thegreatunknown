@@ -31,19 +31,20 @@ function matches(save: CloudSave, flight: Flight) {
   )
 }
 
-export interface Replacement {
+export interface TransferSlot {
   mode: Mode
   incoming: Flight
   uploads: { flight: Flight; position: number }[]
   earlierOnly: boolean
+  adopt: boolean
   device?: SaveDetails
   cloud?: CloudSave
 }
-interface Plan extends Replacement {
+interface Plan extends TransferSlot {
   state: SyncState
   history: CloudSave[]
-  adopt: boolean
   fingerprints: string[]
+  outsideHistory: number
 }
 
 export interface TransferReport {
@@ -51,6 +52,7 @@ export interface TransferReport {
   existing: number
   unverified: number
   outsideHistory: number
+  skipped: Mode[]
   blocked: Mode[]
   failed: Mode[]
   preserved: Mode[]
@@ -208,7 +210,7 @@ export async function transferFlights(
   report: TransferReport,
   ui: {
     checkSession(): void
-    review(replacements: Replacement[]): Promise<void>
+    review(slots: TransferSlot[]): Promise<Set<Mode>>
     progress(mode: Mode): void
     changed(): void
   },
@@ -287,9 +289,12 @@ export async function transferFlights(
         : prior.kind !== 'missing' || state.revision)
     )
       conflict()
-    report.existing += fingerprints.length - uploads.length
-    report.outsideHistory += flights.length - fingerprints.length
-    if (!prior) return
+    const outsideHistory = flights.length - fingerprints.length
+    if (!prior) {
+      report.existing += fingerprints.length
+      report.outsideHistory += outsideHistory
+      return
+    }
     return {
       mode,
       state,
@@ -299,6 +304,7 @@ export async function transferFlights(
       earlierOnly,
       adopt,
       fingerprints,
+      outsideHistory,
       ...(adopt && prior.kind === 'healthy' && { device: transfer.details(prior.header) }),
       ...(head && (!earlierOnly || history.length + uploads.length > 3) && { cloud: head }),
     }
@@ -375,13 +381,23 @@ export async function transferFlights(
         report.blocked.push(mode)
       }
     }
-    const replacements = plans.filter((item) => item.device || item.cloud)
+    // A receipt alone doesn't change a flight. Offer every actual transfer
+    // alongside any replacement, before writing even the first slot.
+    const choices = plans.filter((item) => item.adopt || item.uploads.length)
     ui.checkSession()
-    if (replacements.length) await ui.review(replacements)
+    if (choices.some((item) => item.device || item.cloud)) {
+      const selected = await ui.review(choices)
+      for (const { mode } of choices) {
+        if (!selected.has(mode)) report.skipped.push(mode)
+      }
+    }
     // Keep older clients' upload order useful too. Current clients resume
     // by the original dates even if a failed mode is transferred later.
     plans.sort((a, b) => (a.incoming.savedAt ?? 0) - (b.incoming.savedAt ?? 0))
     for (const item of plans) {
+      if (report.skipped.includes(item.mode)) continue
+      report.existing += item.fingerprints.length - item.uploads.length
+      report.outsideHistory += item.outsideHistory
       try {
         await apply(item)
       } catch (error) {

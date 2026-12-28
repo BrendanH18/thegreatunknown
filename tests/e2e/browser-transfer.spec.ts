@@ -8,6 +8,7 @@ import { issuer } from '../cloudFixture'
 import { flightStorage } from './flightStorage'
 import { lowDetail } from './lowDetail'
 import { pilotHost } from './testPilot'
+import { touchViewport } from './touch'
 
 const selection = 'tgu-player.' + issuer
 const guestDb = 'thegreatunknown-archive'
@@ -286,6 +287,154 @@ test('a new pilot transfers all modes, a backup and a recovery flight without la
     expect(await flightStorage(page, 'sandbox', true)).toEqual(local)
     expect(pilot.writes).toHaveLength(5)
     expect(pilot.game).toEqual([])
+  } finally {
+    await pilot.close()
+  }
+})
+
+test('signup can transfer Earth and leave a newer account Sandbox for a later decision', async ({
+  page,
+}) => {
+  const pilot = await setup(page)
+  try {
+    await seed(page, [{ text: legacy(6), date: savedAt + 60000 }])
+    await page.goto(pilot.origin + '/account?welcome=1')
+    await button(page, transfer).click()
+    await expect(panel(page)).toContainText('1 flight uploaded.')
+    await button(page, 'Done').click()
+    const before = await flightStorage(page, 'sandbox', true)
+    const history = (await pilot.history()).sandbox
+    await seed(page, [
+      { text: legacy(3) },
+      { text: legacy(4), kind: 'backup' },
+      { text: legacy(5) },
+    ])
+    const guest = await flightStorage(page, 'sandbox')
+    await button(page, transfer).click()
+    const earth = panel(page).getByRole('checkbox', { name: 'Exploration · Earth' })
+    const sandbox = panel(page).getByRole('checkbox', { name: 'Sandbox' })
+    const all = panel(page).getByRole('checkbox', { name: 'Select all slots' })
+    await expect(earth).toBeChecked()
+    await expect(sandbox).not.toBeChecked()
+    await expect(sandbox).toHaveAccessibleDescription(/Cloud · Docked at Meridian/)
+    await capture(page, 'choose-slots')
+    await button(page, 'Cancel').press('Shift+Tab')
+    await expect(sandbox).toBeFocused()
+    await sandbox.press('Space')
+    await expect(all).toBeChecked()
+    await expect(button(page, 'Transfer and replace')).toBeEnabled()
+    await all.uncheck()
+    await expect(button(page, 'Transfer selected')).toBeDisabled()
+    await earth.check()
+    expect(pilot.writes).toHaveLength(1)
+    await button(page, 'Transfer selected').click()
+    await expect(panel(page)).toContainText('1 flight uploaded. Skipped Sandbox.')
+    await expect(panel(page)).not.toContainText('Earlier cloud saves')
+    expect(await pilot.files('sol')).toEqual([legacy(3)])
+    expect((await pilot.history()).sandbox).toEqual(history)
+    expect(await flightStorage(page, 'sandbox', true)).toEqual(before)
+    expect(await flightStorage(page, 'sandbox')).toEqual(guest)
+    const earthCopy = await flightStorage(page, 'sol', true)
+    expect(earthCopy?.slot.digest).toBe((await flightStorage(page, 'sol'))?.slot.digest)
+    await button(page, 'Done').click()
+    await expect(button(page, 'Continue playing')).toBeVisible()
+    await page.goto(pilot.origin + '/account?manage')
+    await button(page, transfer).click()
+    await expect(panel(page)).toContainText('Device · Docked at Meridian')
+    await expect(panel(page)).not.toContainText('Exploration · Earth')
+    await button(page, 'Replace account flights').click()
+    await expect(panel(page)).toContainText('2 flights uploaded. 1 flight already transferred.')
+    expect(await pilot.files('sandbox')).toEqual([legacy(5), legacy(4), legacy(6)])
+    expect((await flightStorage(page, 'sandbox', true))?.backup).toBe(before?.slot.digest)
+    expect(await flightStorage(page, 'sandbox')).toEqual(guest)
+    expect(await flightStorage(page, 'sol', true)).toEqual(earthCopy)
+    expect(pilot.writes).toHaveLength(4)
+  } finally {
+    await pilot.close()
+  }
+})
+
+test.describe('transfer choices on a phone', () => {
+  test.use(touchViewport(390, 844))
+
+  test('an account pilot can replace just one slot after a concurrent save', async ({ page }) => {
+    const pilot = await setup(page)
+    try {
+      await seed(page, [{ text: legacy(3) }, { text: legacy(6), date: savedAt + 60000 }])
+      await page.goto(pilot.origin + '/account')
+      await button(page, transfer).tap()
+      await expect(panel(page)).toContainText('2 flights uploaded.')
+      await button(page, 'Done').tap()
+      const sandbox = await flightStorage(page, 'sandbox', true)
+      const before = (await pilot.history()).sandbox
+      await seed(page, [
+        { text: earthWithTarget('moon'), date: savedAt + 120000 },
+        { text: legacy(4) },
+      ])
+      const earth = panel(page).getByRole('checkbox', { name: 'Exploration · Earth' })
+      const other = panel(page).getByRole('checkbox', { name: 'Sandbox' })
+      await button(page, transfer).tap()
+      await expect(button(page, 'Transfer selected')).toBeDisabled()
+      await panel(page).getByRole('checkbox', { name: 'Select all slots' }).tap()
+      await expect(earth).toBeChecked()
+      await expect(other).toBeChecked()
+      await other.tap()
+      const confirm = button(page, 'Transfer and replace')
+      await expect(confirm).toBeInViewport({ ratio: 1 })
+      await capture(page, 'choose-slots-phone')
+      await pilot.publish(earthWithTarget('mars'))
+      await confirm.tap()
+      await expect(panel(page)).toContainText('Skipped Sandbox.')
+      await expect(panel(page)).toContainText('Check Exploration · Earth')
+      await expect(panel(page)).not.toContainText('uploaded')
+      expect(await pilot.files('sol')).toEqual([earthWithTarget('mars'), legacy(3)])
+      await button(page, 'Done').tap()
+      await button(page, transfer).tap()
+      await expect(earth).not.toBeChecked()
+      await earth.tap()
+      await confirm.tap()
+      await expect(panel(page)).toContainText('1 flight uploaded. Skipped Sandbox.')
+      expect((await pilot.files('sol'))[0]).toEqual(earthWithTarget('moon'))
+      expect((await flightStorage(page, 'sol', true))?.slot.target).toBe('moon')
+      expect((await pilot.history()).sandbox).toEqual(before)
+      expect(await flightStorage(page, 'sandbox', true)).toEqual(sandbox)
+    } finally {
+      await pilot.close()
+    }
+  })
+})
+
+test('skipping a backup keeps the full cloud history and leaves it eligible for retry', async ({
+  page,
+}) => {
+  const pilot = await setup(page)
+  try {
+    await pilot.publish(legacy(6).replace('17945.55', '17942.55'))
+    await pilot.publish(legacy(5))
+    await pilot.publish(legacy(6))
+    const history = (await pilot.history()).sandbox
+    await seed(page, [
+      { text: legacy(3) },
+      { text: legacy(4), kind: 'backup' },
+      { text: legacy(5) },
+    ])
+    const guest = await flightStorage(page, 'sandbox')
+    await page.goto(pilot.origin + '/account')
+    await button(page, transfer).click()
+    await expect(panel(page)).toContainText('Adds to earlier versions only')
+    await expect(panel(page)).toContainText('remove the oldest cloud version')
+    await expect(panel(page)).toContainText('Incoming · Landed on Moon')
+    await button(page, 'Transfer selected').click()
+    await expect(panel(page)).toContainText('1 flight uploaded. Skipped Sandbox.')
+    expect((await pilot.history()).sandbox).toEqual(history)
+    await button(page, 'Done').click()
+    await button(page, transfer).click()
+    await button(page, 'Replace earlier versions').click()
+    await expect(panel(page)).toContainText('1 flight uploaded. 2 flights already transferred.')
+    expect((await pilot.history()).sandbox.slice(0, 2)).toEqual(history.slice(0, 2))
+    expect(await pilot.files('sandbox')).toEqual([legacy(6), legacy(5), legacy(4)])
+    expect((await flightStorage(page, 'sandbox', true))?.slot.digest).toBeUndefined()
+    expect(await flightStorage(page, 'sandbox')).toEqual(guest)
   } finally {
     await pilot.close()
   }
