@@ -557,10 +557,7 @@ export function createPortPanel(
         confirm.hidden = !trip || !!trip.tow || !!trip.highOrbit
         confirmTow.hidden = !trip?.tow || !!trip.highOrbit
         writeReading(cancel, high ? 'Cancel' : trip?.tow ? 'Cancel tow' : 'Cancel transfer')
-        writeReading(
-          tripTitle,
-          high ? highTitle : trip?.tow ? 'Emergency tow' : 'Two-burn transfer',
-        )
+        writeReading(tripTitle, high ? highTitle : trip?.tow ? 'Station tow' : 'Two-burn transfer')
         writeReading(route, high ? highHint : trip?.tow ? towHint : transferHint)
         writeReading(deltaLabel, high || trip?.tow ? 'Tug Δv' : 'Δv')
         period.hidden = !port || berth || !!trip

@@ -105,3 +105,5 @@ files and sends each change through independent Claude review.
 | G40 | `bx_8prhtz5e` | Test competing exit checkpoints on an explicit launch and preserve a safe recovery if needed |
 | G41 | `bx_ygraapsy` | Preserve an already flying Rate hover during a steer-only takeover and clearly show who controls the engines |
 | RA18 | `bx_vqzzery5` | Review integrated transfer selection, clock ordering and identity at registration and during play |
+| Lead | `bx_xr625acp` | Keep flight legs and fuel totals in one scrolling view on short laptop windows |
+| RA19 | `bx_76fvp8rf` | Recheck Earth Return restart, expired pilot handoff, offline resume and read errors |

@@ -409,14 +409,14 @@ test('local emergency fuel needs an explicit request and releases held jets', as
   await expect(button(page, 'Service ship')).toBeEnabled()
 })
 
-test('emergency tow discloses jet fuel and requires its own confirmation', async ({ page }) => {
+test('station tow discloses jet fuel and requires its own confirmation', async ({ page }) => {
   const far = {
     canPilot: false,
     canTransfer: true,
     fuel: 32,
     reading: { ...start, range: 10350542, closing: 5264 },
     quote: null,
-    message: 'Get a transfer quote. Low fuel? Check for an emergency tow.',
+    message: 'Get a transfer quote. Low fuel? Check for a free tow.',
   }
   const v = { x: 0, y: 0, z: 0 }
   const held = {
@@ -430,7 +430,7 @@ test('emergency tow discloses jet fuel and requires its own confirmation', async
       position: v,
       velocity: v,
     },
-    message: 'Flight held · Need 4852 m/s · Have 23 m/s',
+    message: 'Flight held · Ship has 23 of 4852 m/s',
   }
   for (const [width, height] of [
     [1280, 800],
@@ -440,12 +440,12 @@ test('emergency tow discloses jet fuel and requires its own confirmation', async
   ] as const) {
     await page.setViewportSize({ width, height })
     await present(page, far)
-    await expect(page.locator('.dpMessage')).toContainText('emergency tow')
+    await expect(page.locator('.dpMessage')).toContainText('free tow')
     await button(page, 'Quote transfer').tap()
     await present(page, held)
     expect(await last(page)).toEqual({ type: 'quote' })
     await expect(button(page, 'Confirm transfer')).toBeHidden()
-    await expect(page.getByText('Emergency tow', { exact: true })).toBeVisible()
+    await expect(page.getByText('Station tow', { exact: true })).toBeVisible()
     await expect(page.locator('.dpRoute')).toContainText('160 m')
     await expect(page.locator('.dpCost')).toContainText('Fuel added')
     await expect(page.locator('.dpCost')).toContainText('+8.00 kg')

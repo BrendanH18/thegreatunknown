@@ -210,7 +210,7 @@ export function createPortControl(
       ? 'No station here · visit Earth, the Moon, Mars, Jupiter or Saturn in Sol'
       : d.canPilot
         ? 'Choose guided approach or fly the last kilometre by hand'
-        : 'Get a transfer quote. Low fuel? Check for an emergency tow.'
+        : 'Get a transfer quote. Low fuel? Check for a free tow.'
   }
 
   function close() {
@@ -399,7 +399,7 @@ export function createPortControl(
         d.quote = structuredClone(result.trip)
         const tow = result.trip.tow
         d.message = tow
-          ? `Flight held · Need ${Math.ceil(tow.required)} m/s · Have ${Math.floor(tow.available)} m/s`
+          ? `Flight held · Ship has ${Math.floor(tow.available)} of ${Math.ceil(tow.required)} m/s`
           : 'Flight held · confirm the two burns and coast'
       } else d.message = result.message
       return
