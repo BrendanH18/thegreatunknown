@@ -189,3 +189,7 @@ files and sends each change through independent Claude review.
 | RA37 | `bx_y54fuypm` | Combined checkpoint, history, transfer ownership, restore, repeated refresh and archive protection review |
 | RA38 | `bx_7wuv2yed` | Integrated cloud and guest identity, sharing, transfer dialog, homepage and menu review |
 | RA39 | `bx_n7spxac9` | Earth Return, independent mode choice, launching from the menu, desktop and phone flight controls review |
+| Lead | `bx_ghjfzgy2` | Both independent Exploration flights and saves |
+| Lead | `bx_ga764m92` | Flight controls, survey coverage and sound capacity |
+| Lead | `bx_kry2djw8` | Observatory return and opening guidance |
+| G53 | `bx_upydjr3h` | Recognise an unfired revised lesson node once its remaining time becomes valid via the Orbit shortcut, without credit for custom thrust |
