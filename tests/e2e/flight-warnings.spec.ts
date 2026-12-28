@@ -70,16 +70,89 @@ test('a closed deck reports dry trim in safe orbit until Cut', async ({ page }) 
   await advance(page, 8)
   await expect(log(page)).toContainText('Landing controls released')
   await expect(log(page)).not.toHaveClass(/warning/)
+  await page.keyboard.press('z')
+  await advance(page, 8)
+  await expect(log(page)).toContainText('Attitude · damp')
 })
 
-test('safe trim keeps its reminder but levelling cannot mask an impact warning', async ({
-  page,
-}) => {
+async function lunarHover(page: Page) {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/play?seed=1&body=moon&lat=15&lon=112')
   await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', ready)
   await advance(page, 16)
   await expect(page.locator('.ldPower')).toHaveText(/1[56]\.\d%/, ready)
+}
+
+for (const takeover of ['Cut', 'Space']) {
+  test(`${takeover} releases trim but repeated commands cannot hide an imminent impact`, async ({
+    page,
+  }) => {
+    await lunarHover(page)
+    await trim(page)
+    if (takeover === 'Cut') await page.keyboard.press('x')
+    await advance(page, 30)
+    if (takeover === 'Space') {
+      await page.keyboard.down('Space')
+      await advance(page, 8)
+      await expect(page.locator('.thrust')).toHaveText('100%')
+      await page.keyboard.up('Space')
+      await advance(page, 22)
+    }
+    await expect(page.locator('.thrust')).toHaveText('0%')
+    await expect(page.locator('.altLabel')).toHaveText('AGL')
+    const alert = 'Impact risk · Thrust off'
+    await page.keyboard.press('z')
+    await advance(page, 8)
+    await warning(page, alert, takeover + '-0')
+    await advance(page, 112)
+    await page.keyboard.press('f')
+    await advance(page, 8)
+    await warning(page, alert, takeover + '-1')
+    await advance(page, 112)
+    await expect(page.locator('.scan')).toHaveAccessibleName(/^Collect/)
+    await expect(page.locator('.saveWait')).toHaveText('Reload loses rewards')
+    await expect(page.locator('.saveWait')).toBeInViewport({ ratio: 1 })
+    await warning(page, alert, takeover + '-survey')
+    await page.keyboard.press('z')
+    await advance(page, 8)
+    await warning(page, alert, takeover + '-2')
+    await page.keyboard.press('Escape')
+    await expect(page.locator('.factor')).toHaveText('Paused')
+    await page.keyboard.press('z')
+    await expect(log(page)).toContainText('while paused')
+    await page.keyboard.press('Escape')
+    await advance(page, 8)
+    await warning(page, alert, takeover + '-resumed')
+    await advance(page, 180)
+    await expect(page.getByRole('dialog', { name: 'Flight ended' })).toContainText('Hard landing')
+  })
+}
+
+test('a climb at less than hover trim leaves the survey receipt visible', async ({ page }) => {
+  await lunarHover(page)
+  await button(page, 'Manual').click()
+  const slider = page.locator('.landingDeck:visible').getByRole('slider')
+  await slider.fill('1')
+  await advance(page, 44)
+  await slider.fill('0.148')
+  await advance(page, 52)
+  await expect(page.locator('.ldPower')).toHaveText('14.8%')
+  await expect(page.locator('.ldMotion b').first()).toHaveText(/^3[12]\./)
+  await expect(page.locator('.ldMotion b').nth(1)).toHaveText(/^[+]?[56]\./)
+  await button(page, 'Close surface flight').click()
+  await expect(log(page)).toContainText('Throttle set')
+  await page.keyboard.press('f')
+  await advance(page, 90)
+  await expect(log(page)).toContainText(/Unsaved.*data/)
+  await expect(log(page)).not.toHaveClass(/critical/)
+  await expect(page.locator('.saveWait')).toHaveText('Land to save rewards')
+  await page.screenshot({ path: test.info().outputPath('climb.png') })
+})
+
+test('safe trim keeps its reminder but levelling cannot mask an impact warning', async ({
+  page,
+}) => {
+  await lunarHover(page)
   await button(page, 'Close surface flight').click()
   await expect(log(page)).toContainText('Surface assist on')
   await expect(log(page)).not.toHaveClass(/warning/)
