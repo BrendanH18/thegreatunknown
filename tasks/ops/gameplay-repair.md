@@ -417,3 +417,17 @@ and run non-browser checks on their respective Boats.
 | Lead | `bx_muz43btn` | Assemble the release candidate with the updated refill guidance and the integrated controls, display and persistence fixes |
 | OP45 | `bx_3cykw44s` | Check G97 and G102 quotes against real costs for a full arrival on local and distant routes |
 | OP46 | `bx_j63ccnet` | Check graphics recovery on smooth displays with short stalls and on sustained slow transfers after OP40 |
+| Lead | `bx_e7h3t4xv` | Final · chromium · production flight and interface checks 1 of 4 |
+| Lead | `bx_7j7wdfw9` | Final · chromium · production flight and interface checks 2 of 4 |
+| Lead | `bx_xfzuj3bg` | Final · chromium · production flight and interface checks 3 of 4 |
+| Lead | `bx_jqevx5h6` | Final · chromium · production flight and interface checks 4 of 4 |
+| Lead | `bx_8dd9ahjy` | Exercise a saved plan, missed time, time warp and both Finish actions with flight feedback visible in cockpit |
+| Lead | `bx_qkrmhggp` | Final · chrome · production flight and interface checks 1 of 4 |
+| Lead | `bx_vth7mcug` | Final · chrome · production flight and interface checks 2 of 4 |
+| Lead | `bx_yz555eeg` | Final · chrome · production flight and interface checks 3 of 4 |
+| Lead | `bx_a7znu39a` | Final · chrome · production flight and interface checks 4 of 4 |
+| Lead | `bx_c8yty34s` | Final · webkit · production flight and interface checks 1 of 4 |
+| Lead | `bx_r3y77m98` | Final · webkit · production flight and interface checks 2 of 4 |
+| Lead | `bx_xjdtqw4t` | Final · webkit · production flight and interface checks 3 of 4 |
+| Lead | `bx_p7gh55gm` | Final · webkit · production flight and interface checks 4 of 4 |
+| G103 | `bx_k4zhh22a` | Require a viable two-fare trade before scanning on return routes without service and recheck OP43 late Venus departures |
