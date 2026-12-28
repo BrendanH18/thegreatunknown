@@ -770,3 +770,14 @@ shows Settle again after the stop. At a [rough site](lead/landing/rough-hover.pn
 the warning keeps the movement instructions. These two images come
 from the isolated panel fixture. All 180 panel and excursion cases
 passed on Chromium, Linux WebKit and Firefox in the focused run.
+
+At [31 kg during a slow crossing](lead/landing/last-traverse.png),
+the panel now keeps a possible landing step beside the risk. This is
+a 320 × 480 Chromium fixture. The empty area above the controls is
+outside the fixture. The [flight checks](G150/HANDOFF.md) used the
+real controller and gear. With a delay of three seconds, Settle landed
+both late 8 m crossings intact on an empty tank. In both runs Zero
+rates followed by three seconds of hover left too little fuel.
+From 3 m with faster drift, the pilot needed to stop first. Settle
+at the first cue left 6 kg. The panel cannot promise a safe landing
+after a longer wait or over a different slope.
