@@ -218,3 +218,5 @@ files and sends each change through independent Claude review.
 | G61 | `bx_mjhh2ezp` | Direct the unfinished Sol survey to a feasible way back when the Earth flight would be refused |
 | G62 | `bx_5rswbmy5` | Exercise an early Venus trip in a stock ship, including earning and using a drive at a world without a station |
 | RA50 | `bx_tnmjebvy` | Recheck the solar coast fixture, remaining campaign tests and combined high-cost flight evidence |
+| Lead | `bx_355k4shp` | Reconcile the repair assignments, evidence links, independent reviews and remaining gaps with the changed paths |
+| G63 | `bx_y2anrz4r` | Test a browser transfer into an empty account slot while a flight of the same mode is running and require a clear choice before ending play |
