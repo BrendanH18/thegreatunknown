@@ -17,6 +17,7 @@ import {
   dockReading,
   emptyShipLog,
   finishes,
+  highOrbitFeeKg,
   payloads,
   pilotRange,
   portPose,
@@ -36,22 +37,23 @@ const idle = zeroControls()
 const neutral = { forward: 0, right: 0, up: 0 }
 const axis = (n: number) => (Number.isFinite(n) ? Math.min(1, Math.max(-1, n)) : 0)
 
+function sameVector(a: Ship['position'] | Ship['attitude'], b: typeof a) {
+  return a.x === b.x && a.y === b.y && a.z === b.z && a.w === b.w
+}
+
 function same(a: Readonly<Meeting>, b: Readonly<Meeting>) {
   return (
     a.departure === b.departure &&
     a.arrival === b.arrival &&
     a.fuel === b.fuel &&
+    a.highOrbit === b.highOrbit &&
     a.tow?.supply === b.tow?.supply &&
     a.tow?.required === b.tow?.required &&
     a.tow?.available === b.tow?.available &&
     a.deltaV === b.deltaV &&
     a.periapsis === b.periapsis &&
-    a.position.x === b.position.x &&
-    a.position.y === b.position.y &&
-    a.position.z === b.position.z &&
-    a.velocity.x === b.velocity.x &&
-    a.velocity.y === b.velocity.y &&
-    a.velocity.z === b.velocity.z
+    sameVector(a.position, b.position) &&
+    sameVector(a.velocity, b.velocity)
   )
 }
 
@@ -94,6 +96,7 @@ export function createPortControl(
   let tools: PortTools | undefined
   let pilot: DockPilot | undefined
   let clock = epoch
+  let highSource: { level: number; ship: Ship } | undefined
   const ports = new Map<string, Port | null>()
   const { pose, sample } = stationPose()
   const reading = dockReading()
@@ -168,6 +171,7 @@ export function createPortControl(
     d.align = false
     d.pace = 1
     d.quote = null
+    highSource = undefined
     if (!ship.landed) ship.hold = 'damp'
   }
 
@@ -177,7 +181,7 @@ export function createPortControl(
     d.port = port
     d.fuel = ship.fuel
     d.berth = !!log.berth
-    d.canService = d.canDepart = d.berth
+    d.canService = d.canDepart = d.berth && !d.quote
     d.calls = log.calls
     d.outfit = log.outfit
     if (port) {
@@ -241,23 +245,94 @@ export function createPortControl(
     return 'Docked at ' + d.port!.name
   }
 
+  // The tug can return the same route even if the pilot changed the ship.
+  // verifyBerth checks the frame, hold and seat within physical tolerances.
+  function unchanged(level: number) {
+    if (level !== highSource?.level) return false
+    const before = highSource.ship
+    return (
+      before.dryMass === ship.dryMass &&
+      before.deltaV === ship.deltaV &&
+      before.heat === ship.heat &&
+      before.integrity === ship.integrity &&
+      sameVector(before.position, ship.position) &&
+      sameVector(before.velocity, ship.velocity) &&
+      sameVector(before.attitude, ship.attitude) &&
+      sameVector(before.angularVelocity, ship.angularVelocity)
+    )
+  }
+
+  // An outbound tug starts at the moving collar, never at an approach
+  // waypoint. Check the constraint both before quoting and before release.
+  function planHigh(port: Port | null, level: number) {
+    if (port?.bodyId !== 'jupiter' || log.berth?.bodyId !== 'jupiter' || !tools) return null
+    if (ship.fuel !== 18_000) {
+      d.message = 'Service the ship to fill the tank before requesting high orbit'
+      return null
+    }
+    try {
+      verifyBerth(system, ship, clock, log)
+    } catch (error) {
+      if (!(error instanceof RangeError)) throw error
+      d.message = 'Unable to verify the Stormwatch berth'
+      return null
+    }
+    const result = tools.planMeeting(system, port, ship, clock, level, 'highOrbit')
+    if (!result.ok) {
+      d.message = result.message
+      return null
+    }
+    const { trip } = result
+    const { position: p, velocity: v } = trip
+    if (
+      trip.highOrbit !== true ||
+      trip.tow !== undefined ||
+      trip.fuel !== highOrbitFeeKg ||
+      trip.departure !== clock ||
+      !(trip.arrival > clock && trip.deltaV > 0 && trip.periapsis > 0) ||
+      !Number.isFinite(trip.arrival + trip.deltaV + trip.periapsis) ||
+      !Number.isFinite(p.x + p.y + p.z + v.x + v.y + v.z)
+    ) {
+      d.message = 'Unable to verify the high orbit transfer'
+      return null
+    }
+    return trip
+  }
+
   function handle(
     c: PortCommand,
     level: number,
     apply: (arrival?: number, service?: boolean) => void,
   ) {
     const port = d.port
-    if (c.type === 'close') {
+    if (c.type === 'close' && !d.quote?.highOrbit) {
       close()
       return
     }
-    if (!port) return
     if (d.quote) {
       const quote = d.quote
-      if (c.type === 'cancel') {
+      if (c.type === 'cancel' || c.type === 'close') {
         d.quote = null
+        highSource = undefined
         d.message = quote.tow ? 'Tow cancelled' : 'Transfer cancelled'
-      } else if (c.type === (quote.tow ? 'confirmTow' : 'confirm')) {
+      } else if (quote.highOrbit) {
+        if (c.type !== 'confirmHigh') return
+        d.quote = null
+        const trip = planHigh(port, level)
+        if (!trip || !unchanged(level) || !same(quote, trip)) {
+          highSource = undefined
+          d.message = 'Transfer changed · request another quote'
+          return
+        }
+        // The tug supplies the departure impulse and releases the ship
+        // in free flight. Do not add the normal spring or engage approach.
+        log = { ...log, berth: null }
+        close()
+        ship.fuel -= trip.fuel
+        copyTranslation(ship, trip)
+        apply(trip.arrival)
+        update(trip.arrival)
+      } else if (port && c.type === (quote.tow ? 'confirmTow' : 'confirm')) {
         d.quote = null
         const next = tools?.planMeeting(system, port, ship, clock, level)
         if (
@@ -284,8 +359,16 @@ export function createPortControl(
       }
       return
     }
+    if (!port) return
     if (log.berth) {
-      if (c.type === 'depart') {
+      if (c.type === 'quoteHigh') {
+        const trip = planHigh(port, level)
+        if (trip) {
+          highSource = { level, ship: structuredClone(ship) }
+          d.quote = structuredClone(trip)
+          d.message = 'Berthed · confirm departure for high orbit or cancel to stay'
+        }
+      } else if (c.type === 'depart') {
         reset()
         log = { ...log, berth: null }
         // The station releases the clamp with a small outward spring impulse.
@@ -310,7 +393,9 @@ export function createPortControl(
     }
     if (c.type === 'quote' && d.canTransfer && tools) {
       const result = tools.planMeeting(system, port, ship, clock, level)
-      if (result.ok) {
+      if (result.ok && result.trip.highOrbit) {
+        d.message = 'High orbit requires departure from Stormwatch'
+      } else if (result.ok) {
         d.quote = structuredClone(result.trip)
         const tow = result.trip.tow
         d.message = tow
