@@ -447,7 +447,7 @@ export function createHud(
     leg = auto?.label
     readGuidance(session)
     placeWarp(
-      (stage === 'coasting' || stage === 'planning') &&
+      (stage === 'coasting' || stage === 'planning' || !!session.planner?.coasting) &&
         !paused &&
         tray.hidden &&
         !picker.dialog.open &&
@@ -458,7 +458,10 @@ export function createHud(
     write('.warp small', capped ? 'Max ' + auto.cap + '×' : 'Time warp')
     // With the autopilot engaged they set its cap, also while it holds 1×.
     disable(slower, paused || (auto?.cap ?? warp) <= 1)
-    disable(faster, paused || (auto ? auto.cap : burn ? Infinity : warp) >= 100000)
+    disable(
+      faster,
+      paused || (auto ? auto.cap : burn && !session.planner?.coasting ? Infinity : warp) >= 100000,
+    )
     write('.cycleView span', view)
     hud.classList.toggle('cockpit', view === 'cockpit')
     hud.classList.toggle('walking', !!flight.excursion)

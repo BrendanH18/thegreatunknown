@@ -84,7 +84,7 @@ export function createTicks(
       : null
   const simPort = ports?.sampler()
   const visualPort = ports?.sampler()
-  const planning = createPlanning(ship, nav, dynamics, begin)
+  const planning = createPlanning(ship, nav, dynamics, warpRates, canCoast, begin)
   const sim = telemetry(dynamics, nav, ship, surface)
   const entry = createEntry(ship, thermal)
   const visual = telemetry(dynamics.presentation, nav, ship, surface)
@@ -200,10 +200,13 @@ export function createTicks(
     // restore), not last tick's dose or the saturated heat gauge.
     return inGas() || entry.read().temperatureK > 1500
   }
+  function canCoast(): boolean {
+    return !ports?.active && !landing?.assisted && !landing?.local && !requiresRealTime()
+  }
   function warp(value: number, releaseHold = false) {
     if (ports?.active) return false
-    if (value > 1 && (landing?.assisted || landing?.local)) return false
-    if (value > 1 && (requiresRealTime() || planning.coastLeft(time) <= 0)) return false
+    if (value > 1 && (!canCoast() || planning.coastLeft(time) <= 0)) return false
+    if (value > 1 && planning.display.guidance && !planning.display.coasting) return false
     if (!warpRates.some((x) => x === value) || contact || destroyed) return false
     // Only a pilot's accepted warp request can relinquish pointing. A refused
     // rate or a clock probe must leave the ship's attitude control untouched.
@@ -491,6 +494,13 @@ export function createTicks(
       planning.cancel('stopped at station')
       if (landing?.assisted) landing.command({ type: 'cut' })
       nav.controls.throttle = 0
+    }
+    // A forecast assumes a ballistic coast in the burn's original frame.
+    // Leave an interrupted node unarmed for a fresh look in Orbit.
+    if (planning.display.coasting && !changedFrame && !contact) {
+      if (step.reason === 'approach') planning.cancel('stopped on approach')
+      else if (step.reason === 'atmosphere' || realTime || entry.sample().bodyId !== null)
+        planning.cancel('stopped · check heat and atmosphere')
     }
     planning.advance(time, changedFrame, contact)
     if (contact || destroyed) {

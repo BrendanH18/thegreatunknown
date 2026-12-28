@@ -481,6 +481,101 @@ it('brakes the real 100,000× coast before ignition and never fires an unarmed n
   expect(r.play.read().message).toContain('Burn time passed')
 })
 
+function distant(r: Rig, prograde = 10) {
+  const start = r.t.current().time
+  const nodes = [burn(start + 2700, prograde), burn(start + 3000)]
+  r.dispatch({ type: 'panel', panel: 'orbit' })
+  r.dispatch({ type: 'burn', nodes })
+  expect(settle(r).planner).toMatchObject({ state: 'ready', coastRate: 1000, guidance: null })
+  expect(r.t.nav.warp).toBe(1)
+  r.dispatch({ type: 'execute' })
+  expect(r.t.planning.display).toMatchObject({ coasting: true, guidance: { phase: 'waiting' } })
+  expect(r.t.nav.warp).toBe(1000)
+  return nodes
+}
+
+it('coasts a distant Execute to alignment, then flies only the first burn at 1×', () => {
+  const r = rig(false, false)
+  const { t, run, ship, play, dispatch } = r
+  const nodes = distant(r, 250)
+  const ignition = t.planning.display.guidance!.ignition
+  run(12)
+  expect(t.current().rails).toBe(true)
+  dispatch({ type: 'slower' })
+  run(12)
+  expect(t.nav.warp).toBe(100)
+  dispatch({ type: 'warp', factor: 100000 })
+  run(2)
+  expect(t.current().time).toBeCloseTo(ignition - 40, 7)
+  expect(t.current()).toMatchObject({
+    warp: 1,
+    rails: false,
+    ship: { fuel: 18000, hold: 'target' },
+  })
+  expect(t.planning.display).toMatchObject({ coasting: false, guidance: { phase: 'aligning' } })
+  dispatch({ type: 'faster' })
+  expect(play.read().message).toContain('Aligning')
+  run(35 * 60)
+  dispatch({ type: 'faster' })
+  expect(play.read().message).toContain('Waiting for ignition')
+  expect(t.nav.controls.throttle).toBe(0)
+  expect(ship.fuel).toBeGreaterThan(17990)
+  for (let i = 0; i < 400 && t.nav.controls.throttle === 0; i++) play.step(dt)
+  expect(t.nav.controls.throttle).toBeGreaterThan(0)
+  expect(t.current().time).toBeCloseTo(t.planning.display.guidance!.ignition + dt, 7)
+  dispatch({ type: 'faster' })
+  expect(play.read().message).toContain('Firing')
+  for (let i = 0; i < 1800 && t.planning.display.guidance; i++) play.step(dt)
+  expect(play.read().message).toContain('Burn complete')
+  expect(t.nav.warp).toBe(1)
+  expect(t.nav.nodes).toEqual(nodes.slice(1))
+  play.dispose()
+})
+
+it.each(['steer', 'abort', 'target'])('hands the coast back at 1× on %s', (command) => {
+  const r = rig()
+  const { dispatch, keys, play, run, ship, t } = r
+  const nodes = distant(r)
+  run(30)
+  dispatch({ type: 'pause' })
+  const time = t.current().time
+  run(60)
+  expect(t.current().time).toBe(time)
+  if (command === 'abort') dispatch({ type: 'abortBurn' })
+  dispatch({ type: 'pause' })
+  if (command === 'steer') keys.pitch = 1
+  if (command === 'target') dispatch({ type: 'target', id: 'moon' })
+  play.step(dt)
+  expect(t.current().time).toBeCloseTo(time + dt, 8)
+  expect(t.nav).toMatchObject({ warp: 1, rails: false, nodes, controls: { throttle: 0 } })
+  expect(t.planning.display).toMatchObject({ coasting: false, guidance: null })
+  expect(ship.hold).toBe('manual')
+  if (command === 'steer') expect(t.nav.controls.pitch).toBe(1)
+  else expect(ship.fuel).toBe(18000)
+  play.dispose()
+})
+
+it('disarms the coast on reaching the real air boundary and never reapplies warp', () => {
+  const r = rig()
+  const { ship, t, run, play } = r
+  // A ballistic ellipse dipping into air can still have a complete chart.
+  const high = earth.radius + 400000
+  const low = earth.radius + 60000
+  const ratio = Math.sqrt((2 * low) / (high + low))
+  ship.velocity.x *= ratio
+  ship.velocity.y *= ratio
+  ship.velocity.z *= ratio
+  const nodes = distant(r)
+  for (let i = 0; i < 180 && t.nav.warp > 1; i++) play.step(dt)
+  expect(t.stats().reason).toBe('atmosphere')
+  expect(t.current()).toMatchObject({ warp: 1, nodes, ship: { fuel: 18000 } })
+  expect(t.planning.display.guidance).toBeNull()
+  expect(run(5).message).toContain('atmosphere')
+  expect(t.nav.warp).toBe(1)
+  expect(t.nav.controls.throttle).toBe(0)
+  play.dispose()
+})
+
 it('delivers a finite burn with an ignition split and never executes a second node on its own', () => {
   const r = rig()
   const { dispatch, t, ship, run, play } = r

@@ -1,0 +1,37 @@
+ ✓ src/flight/actions.test.ts (29 tests) 3818ms
+ ✓ src/game/tutorial.test.ts (18 tests) 4273ms
+ ✓ tests/flightCheckpoints.test.ts (11 tests) 491ms
+ ✓ src/flight/entry.test.ts (19 tests) 219ms
+ ✓ src/flight/autopilot.test.ts (51 tests) 5553ms
+ ✓ src/flight/ticks.test.ts (19 tests) 149ms
+ ✓ src/flight/tidalClock.test.ts (11 tests) 147ms
+ ✓ src/flight/play.test.ts (6 tests) 77ms
+ ✓ src/ui/orbitPlan.test.ts (6 tests) 6ms
+ ✓ tests/m6-lunar-plan/course.test.ts (6 tests) 4987ms
+ ✓ src/ui/guidance.test.ts (6 tests) 5ms
+ Test Files  11 passed (11)
+      Tests  182 passed (182)
+   Start at  04:28:46
+   Duration  11.99s (tests 87%, import 7%, transform 6%)
+
+Running 8 tests using 2 workers
+
+  ✓  1 [chrome] › tests/e2e/manual-coast.spec.ts:8:1 › a paused coast reloads at the saved position with no warp or automatic ignition (13.1s)
+  ✓  3 [chrome] › tests/e2e/manual-coast.spec.ts:44:1 › Orbit names the coast and keeps speed and Abort available at a distant burn (25.1s)
+  ✓  2 [chrome] › tests/e2e/countdown-save.spec.ts:8:3 › a 60 s countdown saves a survey and dust through ordinary reload (56.5s)
+  ✓  4 [webkit] › tests/e2e/countdown-save.spec.ts:8:3 › a 60 s countdown saves a survey and dust through ordinary reload (24.2s)
+  ✓  6 [webkit] › tests/e2e/countdown-save.spec.ts:8:3 › a 2700 s countdown saves a survey and dust through immediate reload (9.2s)
+  ✓  7 [webkit] › tests/e2e/manual-coast.spec.ts:8:1 › a paused coast reloads at the saved position with no warp or automatic ignition (4.8s)
+  ✓  5 [chrome] › tests/e2e/countdown-save.spec.ts:8:3 › a 2700 s countdown saves a survey and dust through immediate reload (22.1s)
+  ✓  8 [webkit] › tests/e2e/manual-coast.spec.ts:44:1 › Orbit names the coast and keeps speed and Abort available at a distant burn (4.5s)
+
+  8 passed (1.7m)
+
+Running 4 tests using 2 workers
+
+  ✓  2 [chromium] › tests/e2e/manual-coast.spec.ts:8:1 › a paused coast reloads at the saved position with no warp or automatic ignition (7.3s)
+  ✓  1 [chromium] › tests/e2e/orbit-lesson.spec.ts:8:1 › the first burn compares live altitudes and keeps arming separate from editing (9.8s)
+  ✓  3 [chromium] › tests/e2e/manual-coast.spec.ts:44:1 › Orbit names the coast and keeps speed and Abort available at a distant burn (14.7s)
+  ✓  4 [chromium] › tests/e2e/transfers.spec.ts:5:1 › edits a real projection on pause, arms explicitly and takes control back (13.7s)
+
+  4 passed (25.9s)

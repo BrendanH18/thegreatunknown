@@ -45,6 +45,15 @@ export function guidanceReadout({
   const burn = planner?.guidance
   const auto = engaged(autopilot)
   const paused = flight.paused ? ' · Paused' : ''
+  if (!auto && burn && planner?.coasting)
+    return {
+      program: 'Burn armed',
+      step: (flight.warp === 1 ? 'waiting' : 'coasting') + paused,
+      readings: [
+        ['Ignition', countdown(burn.ignition - flight.time)],
+        ['Warp', flight.warp + '×'],
+      ],
+    }
   if (!auto)
     return burn
       ? {
@@ -76,7 +85,13 @@ export function guidanceBox(box: HTMLElement) {
     if (box.hidden === !!readout) box.hidden = !readout
     if (!readout) return
     const auto = engaged(session.autopilot)
-    const kind = auto ? (session.planner?.guidance ? 'burning' : auto.phase) : ''
+    const kind = session.planner?.coasting
+      ? 'coasting'
+      : auto
+        ? session.planner?.guidance
+          ? 'burning'
+          : auto.phase
+        : ''
     if ((box.dataset.auto ?? '') !== kind) {
       if (kind) box.dataset.auto = kind
       else delete box.dataset.auto

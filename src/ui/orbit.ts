@@ -437,6 +437,8 @@ export function createOrbit(
       reserve = jumpReserve(session)
       const points = trajectory?.points ?? []
       const result = assess(planner, points, nodes, now, frame)
+      const coast = planner?.coastRate ?? 1
+      write(execute, coast > 1 ? `Coast at ${coast}× and execute next burn` : 'Execute next burn')
       forecast = result.forecast
       write(find('.forecast'), result.summary)
       write(find('.empty'), state === 'computing' ? 'Computing path…' : 'Prediction unavailable')

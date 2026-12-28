@@ -318,13 +318,21 @@ export function createActions(t: Ticks, io: IO) {
       // The chart shows the computer's own burn while it flies it.
       if (t.autopilot?.busy && planning.display.guidance)
         return note('The autopilot is flying this burn · Disengage to plan your own', 'alert')
+      const coast = planning.display.coastRate
       const issue = planning.arm(t.current().time, game.journal.upgrades.engine)
       if (issue) return note(issue, 'alert')
       t.autopilot?.drop()
+      // Select the advertised rate once. A pilot slowdown or a safety
+      // stop must never be undone by the next tick.
+      if (coast > 1 && !t.warp(coast)) {
+        planning.cancel('cancelled · unsafe to coast')
+        planning.project(t.current().time)
+        return note(planning.message(), 'alert')
+      }
       restorePause = false
       panel('flight')
       lesson?.changed('armed')
-      return note(burnArmed)
+      return note(coast > 1 ? 'Burn armed · alignment and thrust at 1×' : burnArmed)
     }
     if (a.type === 'settings') {
       const updated = applyPatch(settings, a.patch)
@@ -401,8 +409,16 @@ export function createActions(t: Ticks, io: IO) {
         }
         if (rate === undefined) return
         if (rate > 1 && t.inGas()) return note('Atmosphere · time warp locked at 1×', 'alert')
-        if (rate > 1 && planning.display.guidance)
-          return note('Burn in progress · time warp locked at 1×', 'alert')
+        if (rate > 1 && planning.display.guidance && !planning.display.coasting) {
+          const phase = planning.display.guidance.phase
+          const status =
+            phase === 'burning'
+              ? 'Firing'
+              : phase === 'waiting'
+                ? 'Waiting for ignition'
+                : 'Aligning'
+          return note(status + ' · time warp locked at 1×', 'alert')
+        }
         if (rate > 1 && planning.coastLeft(t.current().time) <= 0)
           return note('Approaching burn · execute or clear the plan', 'alert')
         const hold = t.ship.hold
