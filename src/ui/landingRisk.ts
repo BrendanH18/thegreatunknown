@@ -8,7 +8,9 @@ const localRange = 5000
 const finalGap = 40
 const hoverGap = 8
 const lowGap = 5
-const sidestepGap = 3.5
+const gearGap = 3
+const sidestepGap = gearGap + 0.2
+const descentGap = gearGap + 0.5
 const settleSpeed = 0.5
 const switchSeconds = 5
 const settleSeconds = 3
@@ -105,8 +107,14 @@ function atApproachHover({ mode, reading }: LandingDisplay) {
   )
 }
 
-function sidestepHeight({ phase, reading }: LandingDisplay) {
-  return phase === 'free' && reading.gap >= sidestepGap && reading.gap <= lowGap
+function lowRateHeight({ phase, reading, vertical }: LandingDisplay, hazard: string) {
+  // At −0.5 m/s the 5 m warning leaves exactly three seconds to tap
+  // Zero rates before 3.5 m. Allow 0.2 m for the first reading and drift.
+  const limit =
+    vertical === -settleSpeed && hazard === 'Uneven ground'
+      ? descentGap + settleSeconds * settleSpeed + 0.2
+      : lowGap
+  return phase === 'free' && reading.gap <= limit
 }
 
 function landingFuelRisk(flight: Flight, landing: LandingDisplay) {
@@ -144,14 +152,17 @@ function landingFuelRisk(flight: Flight, landing: LandingDisplay) {
     if (mode === 'approach')
       return ship.deltaV < approachCost(reading, arrest) + (switchSeconds + settleSeconds) * gravity
     // Allow three seconds per tap to start and stop, and about five to
-    // reach 1 m/s. A clear sample can be brief. Keep the extra allowance
-    // through braking and a low Settle until clear or the gear takes over.
+    // reach 1 m/s. Keep that allowance over uneven ground even below
+    // the sidestep limit and through braking on a clear patch.
     const moving = landing.east !== 0 || landing.north !== 0 || drift >= 0.08
-    const lowSettle = landing.vertical === -settleSpeed && landing.phase === 'free' && gap <= lowGap
+    const hazard = landing.siteHazard || reading.hazard
+    const lowHover =
+      landing.vertical === 0 && (gap >= descentGap || !hazard || hazard === 'Uneven ground')
     const sidestep =
       mode === 'rate' &&
-      ((landing.vertical === 0 && sidestepHeight(landing)) || lowSettle) &&
-      (moving || (landing.siteHazard || reading.hazard) === 'Uneven ground')
+      lowRateHeight(landing, hazard) &&
+      (lowHover || landing.vertical === -settleSpeed) &&
+      (moving || hazard === 'Uneven ground')
     const reserve = (reserveSeconds + (sidestep ? sidestepSeconds : 0)) * gravity
     // Do not charge a ship already settling for climbing back to hover.
     if (gap > finalGap && ship.deltaV < approachCost(reading, arrest) + reserve) return true
@@ -360,12 +371,15 @@ export function lowFuelCue(
   const slow = target <= 1 && drift <= 1.1 && tilt < 10
   const hold = (gravity * gap) / settleSpeed
   const lastTap = flight.ship.deltaV < hold + settleSeconds * gravity
-  const lowMove = slow && sidestepHeight(display)
-  const traverse = (gap > lowGap && slow) || (lowMove && !hazard && lastTap)
-  // A climb costs time and lengthens the descent. On uneven ground
-  // leave half a metre above gear handover for a slow sideways move.
-  // If braking drift already carried Settle onto it, stop the descent first.
-  const sidestep = lowMove && hazard === 'Uneven ground'
+  // Keep half a metre above gear handover when descending. Zero rates
+  // arrests a Settle over another ~0.3 m. Rate damps vertical speed at
+  // 1.5/s, so check where it will stop before suggesting a level move.
+  const lowMove = slow && gap >= sidestepGap && lowRateHeight(display, hazard)
+  const traverse = (gap > lowGap && slow) || (lowMove && gap >= descentGap && !hazard && lastTap)
+  const sidestep =
+    lowMove &&
+    hazard === 'Uneven ground' &&
+    (gap >= descentGap || (holding && display.throttle > 0 && gap + vertical / 1.5 > gearGap))
   if (settling && sidestep) return autoMenu ? closeAuto : 'Low fuel · Rough · Zero rates'
   if (holding && target && (!traverse || rough)) {
     if (autoMenu) return closeAuto
