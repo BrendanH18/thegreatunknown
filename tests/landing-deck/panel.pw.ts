@@ -1219,6 +1219,14 @@ test('low fuel keeps a safe way to stop sideways movement and land with the gear
   expect(await last(page)).toEqual({ type: 'rate', vertical: -0.5, east: 0, north: 0 })
   await show(-0.2, null, { ...moving, eastTarget: 0, rate: -0.5 })
   await expect(warning).toHaveText('Low fuel · Settle −0.5 active')
+  await show(0, null, { ...moving, fuel: 31 })
+  await expect(warning).toHaveText('Impact risk · Try Settle −0.5')
+  await expect(page.locator('.ldHelp')).toContainText('Settle slows drift as you descend')
+  await reachable(button(page, /Settle/))
+  await expect(warning).toBeInViewport({ ratio: 0.99 })
+  await page.screenshot({ path: test.info().outputPath('last-traverse.png') })
+  await show(0, null, { ...moving, fuel: 20 })
+  await expect(warning).toHaveText('Low fuel · Impact risk')
 
   for (const change of [{ eastTarget: 3 }, { east: 2.4 }, { tilt: 11 }]) {
     await show(0, null, { ...moving, ...change })
@@ -1240,6 +1248,12 @@ test('low fuel keeps a safe way to stop sideways movement and land with the gear
   await page.touchscreen.tap(before.x + before.width / 2, before.y + before.height / 2)
   expect(await page.evaluate(() => window.commands)).toHaveLength(2)
   await page.screenshot({ path: test.info().outputPath('gear-hover.png') })
+  await show(0, null, { ...near, east: 2.4, tilt: 5.14 })
+  await expect(warning).toHaveText('Low fuel · Stopping drift')
+  await show(0, null, { ...near, east: 1.45, tilt: 5.14 })
+  await expect(warning).toHaveText('Low fuel · Settle −0.5 now')
+  await show(-0.5, null, { ...near, gap: 1.3, east: 0.94, tilt: 5.14, rate: -0.5, fuel: 20 })
+  await expect(warning).toHaveText('Low fuel · Settle −0.5 active')
 })
 
 test('low fuel keeps the instructions to leave a rough site', async ({ page }) => {

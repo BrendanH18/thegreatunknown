@@ -309,7 +309,7 @@ export function createLandingPanel(
       if (demand.vertical < 0)
         return 'Aim for 0.5 m/s down, drift below 0.5 m/s and tilt below 5°.' + rateKeys
       if (demand.east || demand.north)
-        return 'Choose Zero rates to stop drift and hover.' + rateKeys
+        return 'Zero rates stops drift in a hover. Settle slows drift as you descend.' + rateKeys
       return 'Hover uses fuel. Choose Settle −0.5 to land on clear ground.' + rateKeys
     }
     return (
