@@ -31,16 +31,81 @@ function fallCost(down: number, gap: number, gravity: number, brake: number) {
   return Math.sqrt((down * down + 2 * gravity * Math.max(0, gap)) * (1 + gravity / brake))
 }
 
-// Warn in flight only if even coasting to the pads and stopping
-// instantly looks unaffordable. Allow 5 m/s for uncertainty and gear
-// contact. Use the current gravity and credit sideways motion for the
-// radial support it would provide at the bottom of the fall.
-function landingFuelRisk(flight: Flight, reading: LandingReading) {
-  const { ship, primary } = flight
-  const { gravity, gap, vertical } = reading
-  if (gap < 40 || gap > localRange || vertical >= 0.08 || primary.body.atmosphere) return false
+function approachBrake(flight: Flight, gravity: number) {
+  const { ship } = flight
+  return Math.min(4, 0.6 * (thrust / (ship.dryMass + ship.fuel) - gravity))
+}
+
+// A bound rise still costs fuel to land. Include its speed in the fall
+// back to the pads, even when the upward drift comes from fixed trim.
+function approachCost(reading: LandingReading, arrest: number) {
+  const { gravity, gap, vertical, east, north } = reading
+  const cost = fallCost(vertical, gap - 8, gravity, arrest)
+  // The pilot's braking profile adds 2.25 v to v²/(2a). Integrating
+  // the extra time (2.25 dv/v) down to hover speed gives a taper
+  // that shortens near the ground. Then Settle 8 m at 0.5 m/s.
+  const peak = cost / (1 + gravity / arrest)
+  const seconds = 2.25 * Math.log1p(peak / 0.08) + 8 / 0.5
+  return cost + Math.hypot(east, north) + seconds * gravity
+}
+
+// Pay for the initial braking and the greater of holding the requested
+// speed for the remaining drop and falling and braking again.
+function rateCost(reading: LandingReading, rate: number, brake: number) {
+  const { vertical, gap, gravity } = reading
+  const down = Math.max(0, -vertical)
+  const remaining = Math.max(0, gap - (down * down) / (2 * brake))
+  const hold = rate < 0 ? (gravity * remaining) / -rate : 0
+  return down * (1 + gravity / brake) + Math.max(hold, fallCost(0, remaining, gravity, brake))
+}
+
+// Only suggest the local command with room to turn, a clear site and
+// a few seconds to select Settle. Future terrain is still unknown.
+export function canTryApproach(flight: Flight, landing: LandingDisplay) {
+  const { mode, reading } = landing
+  const { gap, tilt, east, north, vertical, gravity } = reading
+  const arrest = approachBrake(flight, gravity)
+  const down = Math.max(0, -vertical)
+  return (
+    mode !== 'approach' &&
+    mode !== 'ascent' &&
+    landing.canFly &&
+    landing.phase === 'free' &&
+    !landing.message.startsWith('Impact ') &&
+    !reading.hazard &&
+    gap >= 40 &&
+    gap <= localRange &&
+    tilt < 5 &&
+    Math.hypot(east, north) < 0.5 &&
+    arrest > 0 &&
+    gap - 8 > 3 * down + down ** 2 / (2 * arrest) &&
+    flight.ship.deltaV >= approachCost(reading, arrest) + 5 * gravity
+  )
+}
+
+function landingFuelRisk(flight: Flight, landing: LandingDisplay) {
+  const { ship, primary, orbit } = flight
+  const { reading, mode } = landing
+  const { gravity, gap, vertical, east, north } = reading
+  if (gap < 40 || gap > localRange || primary.body.atmosphere) return false
   const radius = primary.body.radius + flight.altitude
   const pads = radius - gap
+  if ((vertical >= 0 && orbit.energy >= 0) || orbit.periapsis > pads) return false
+  // Leave the pilot time to switch to Approach. Once flying Approach,
+  // only warn if the descent and Settle themselves look underfunded.
+  const drift = Math.hypot(east, north)
+  const arrest = approachBrake(flight, gravity)
+  if (drift <= 80 && arrest > 0) {
+    const reaction = mode === 'approach' ? 0 : 15
+    if (ship.deltaV < approachCost(reading, arrest) + reaction * gravity) return true
+    if (mode === 'rate' && landing.vertical < 0) {
+      const brake = thrust / (ship.dryMass + ship.fuel) - gravity
+      return ship.deltaV < rateCost(reading, landing.vertical, brake) + drift + 15 * gravity
+    }
+    return false
+  }
+  // Beyond the local pilot's drift limit, test only an ideal stop and
+  // credit the radial support from sideways motion at the pads.
   const tangent2 = Math.max(0, inner(ship.velocity, ship.velocity) - vertical * vertical)
   const load = gravity - (tangent2 * (radius / pads) ** 2) / pads
   return vertical * vertical + 2 * load * gap > (ship.deltaV + 5) ** 2
@@ -89,17 +154,13 @@ export function canBrake(
       local.message.startsWith('Low fuel')
     )
       return false
+    if (landingFuelRisk(flight, local)) return false
     if (local.mode === 'approach') {
       // Approach targets an 8 m hover and caps its braking acceleration.
       const arrest = Math.min(4, 0.6 * brake)
       need = fallCost(vertical, gap - 8, gravity, arrest) + turn * gravity
     } else if (local.mode === 'rate' && local.vertical <= 0) {
-      // Rate brakes to the requested speed. Subtract the distance spent
-      // braking (including the final stop), then budget gravity for the
-      // rest of the descent. Even a hover needs fuel to get down later.
-      const remaining = Math.max(0, gap - stopping)
-      const hold = local.vertical < 0 ? (gravity * remaining) / -local.vertical : 0
-      need += Math.max(hold, fallCost(0, remaining, gravity, brake))
+      need = rateCost(local.reading, local.vertical, brake)
     }
     need += Math.hypot(east, north)
   }
@@ -201,38 +262,40 @@ export function panelDescentAdvice(
   const { reading, mode, fuel, hover, throttle } = landing
   const { gap, vertical } = reading
   if (landing.settling) return ''
+  const manual = mode === 'manual' || mode === 'level'
+  const fast = vertical < -0.7
+  // Descend started outside the deck leaves its mode set to Manual.
+  const auto = session?.autopilot
+  if (session && auto?.engaged && auto.request?.program === 'descend')
+    return fast && !canBrake(session.flight, landing) ? thrustAdvice : ''
+  const urgent = hover < 1 ? brakeAdvice : thrustAdvice
+  // An imminent fall on trim needs braking before a fuel decision.
+  if (manual && vertical <= 0 && gap <= localRange && fuel > 0 && hover > 0) {
+    const upright = Math.cos((reading.tilt * Math.PI) / 180)
+    if (fast && gap < 40) return urgent
+    if ((fast || hover >= 1) && trimRisk(reading, throttle, hover, upright)) return urgent
+  }
   if (
     session &&
     !session.autopilot?.engaged &&
     !session.planner?.guidance &&
     fuel > 0 &&
     mode !== 'ascent' &&
-    !(mode === 'rate' && landing.vertical > 0) &&
-    landingFuelRisk(session.flight, reading)
+    !landing.message.startsWith('Impact ') &&
+    landingFuelRisk(session.flight, landing)
   )
     return fuelAdvice
   if (vertical > 0) return ''
-  const fast = vertical < -0.7
-  // Descend started outside the deck leaves its mode set to Manual.
-  const auto = session?.autopilot
-  if (session && auto?.engaged && auto.request?.program === 'descend')
-    return fast && !canBrake(session.flight, landing) ? thrustAdvice : ''
   if (mode === 'approach' && !landing.message.startsWith('Impact ')) return ''
-  const manual = mode === 'manual' || mode === 'level'
   if (!manual || !(fuel > 0 && hover > 0)) return fast && gap < 40 ? 'Slow descent to 0.5 m/s' : ''
-  // Keep the warning even when the ship lacks the lift to recommend Rate.
-  const urgent = hover < 1 ? brakeAdvice : thrustAdvice
-  if (fast && gap < 40) return urgent
-  const upright = Math.cos((reading.tilt * Math.PI) / 180)
-  if (gap <= localRange)
-    return (fast || hover >= 1) && trimRisk(reading, throttle, hover, upright) ? urgent : ''
-  if (!session) return ''
+  if (!session || gap <= localRange) return ''
   const { flight } = session
   // Opening the deck replaces reference altitude with a terrain sample.
   // Keep the earlier of the two warnings, including over a valley.
   const clearance = Math.min(gap, (flight.clearance ?? flight.altitude) - 8)
   if (motionRisk(flight, clearance, throttle, true)) return urgent
   // A deorbit can cross terrain while the ship is still nearly horizontal.
+  const upright = Math.cos((reading.tilt * Math.PI) / 180)
   if (flight.paused || !trimRisk(reading, throttle, hover, upright)) return ''
   const forecast = flightWarning(flight, throttle > 0 ? 'powered' : undefined)
   return forecast?.startsWith('Impact risk') || forecast?.startsWith('Terrain risk') ? forecast : ''
