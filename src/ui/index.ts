@@ -467,6 +467,11 @@ export function createHud(
     samples++
     const burn = session.planner?.guidance
     const auto = engaged(session.autopilot)
+    // Both checkpoint writers wait for the whole Autopilot burn or steering
+    // leg. A manual plan can still save disarmed right up to ignition.
+    const waiting =
+      auto?.phase === 'burning' || auto?.phase === 'steering' || burn?.phase === 'burning'
+    write('.saveWait', journeys && waiting ? 'Autosave paused' : '')
     const offered = auto ? 'disengage' : burn ? 'abortBurn' : undefined
     // A held press belongs only to the command the pilot saw.
     if (command && command !== offered) cancelAbort()

@@ -54,10 +54,12 @@ test.describe('desktop', () => {
     await open(page)
     const box = page.getByRole('group', { name: 'Autopilot' })
     const status = page.locator('.guidance [role=status]')
+    const waiting = page.locator('.saveWait')
     await expect(page.locator('.guidance')).toBeHidden()
     await page.evaluate(() => window.autopilotHud.engage('planning'))
     await expect(box).toBeVisible()
     await expect(status).toHaveText('Fly to Moon · Capture at Moon · planning')
+    await expect(waiting).toBeHidden()
     await expect(box.locator('div:visible')).toHaveText(['Next eventPlanning…', 'Warp1×'])
     // Still at 1×, the pilot can already cap the coast to come.
     await expect(page.locator('.slower')).toBeEnabled()
@@ -66,6 +68,7 @@ test.describe('desktop', () => {
     )
     await page.evaluate(() => window.autopilotHud.advance(0, 10000))
     await expect(box.locator('div:visible')).toHaveText(['Next eventT− 2 d 01:02:05', 'Warp10000×'])
+    await expect(waiting).toBeHidden()
     await expect(box.locator('[aria-live], [role=status]')).toHaveCount(1)
     // A ticking countdown rewrites its own figure and nothing else.
     const changed = await page.evaluate(async () => {
@@ -97,6 +100,8 @@ test.describe('desktop', () => {
     await page.evaluate(() => window.autopilotHud.engage('burning'))
     await page.evaluate(() => window.autopilotHud.burn('aligning'))
     await expect(status).toHaveText('Fly to Moon · Capture at Moon · aligning')
+    await expect(waiting).toBeVisible()
+    await expect(page.locator('.scan')).toHaveAccessibleDescription(/Autosave paused/)
     await expect(box.locator('div:visible small')).toHaveText([
       'Ignition',
       'Duration',
@@ -108,6 +113,7 @@ test.describe('desktop', () => {
       window.autopilotHud.engage('steering', 'Descend to 50 m')
     })
     await expect(status).toHaveText('Fly to Moon · Descend to 50 m · Braking')
+    await expect(waiting).toBeVisible()
     await expect(box.locator('div:visible')).toHaveText([
       'Clearance15.2 km',
       'Vertical-142.7 m/s',
@@ -115,6 +121,7 @@ test.describe('desktop', () => {
     ])
     await page.evaluate(() => window.autopilotHud.disengage())
     await expect(page.locator('.guidance')).toBeHidden()
+    await expect(waiting).toBeHidden()
   })
 })
 
@@ -145,6 +152,7 @@ test.describe('phone', () => {
       window.autopilotHud.burn('waiting')
     })
     await expect(page.getByRole('button', { name: 'Abort burn', exact: true })).toBeVisible()
+    await expect(page.locator('.saveWait')).toBeHidden()
     await page.keyboard.up('Space')
     expect(await fixture(page)).toEqual([])
     await command.tap()
@@ -154,6 +162,7 @@ test.describe('phone', () => {
     await expect(page.locator('.guidance .phase')).toHaveText(
       'Fly to Moon · Capture at Moon · waiting',
     )
+    await expect(page.locator('.saveWait')).toBeInViewport({ ratio: 1 })
     await page.getByRole('button', { name: 'Open map' }).tap()
     const dialog = page.getByRole('dialog')
     await dialog.getByRole('button', { name: 'Disengage', exact: true }).tap()
@@ -165,6 +174,7 @@ test.describe('phone', () => {
     })
     await expect(dialog).toBeVisible()
     await expect(dialog.locator('.phase')).toHaveText('Fly to Moon · Arrive at Moon · coasting')
+    await expect(page.locator('.saveWait')).toBeHidden()
     await page.evaluate(() => window.autopilotHud.disengage())
     await expect(dialog).toHaveCount(0)
     await expect(page.locator('#space')).toBeFocused()

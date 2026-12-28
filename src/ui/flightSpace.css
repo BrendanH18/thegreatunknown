@@ -109,6 +109,40 @@
   & .scan {
     border-radius: 5px;
   }
+  /* Keep the save warning beside the action even while Collect replaces
+     Scan. Share its touch area without intercepting a press or dimming the
+     warning when paused. The bottom edge belongs to the progress bar. */
+  & .target .saveWait:empty {
+    display: none;
+  }
+  & .target .saveWait {
+    grid-area: 3/1/4/-1;
+    place-self: end center;
+    z-index: 1;
+    margin-bottom: 4px;
+    font-size: 13px;
+    font-weight: 700;
+    line-height: 1;
+    color: #ffca83;
+    background: #2a2118;
+    padding-inline: 4px;
+    border-radius: 3px;
+    pointer-events: none;
+  }
+  & .target .scan:has(+ .saveWait:not(:empty)) {
+    grid-row: 3;
+    padding-bottom: 18px;
+    @media (max-width: 760px), (max-height: 510px) {
+      line-height: 1;
+      padding-bottom: 16px;
+      & svg {
+        height: 14px;
+      }
+      & + .saveWait {
+        font-size: 12px;
+      }
+    }
+  }
   &.with-entry footer .entry:has(strong:not(:empty)) {
     --gold: #ffca83;
     background: #2a2118;

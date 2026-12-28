@@ -26,6 +26,7 @@ for (const delay of [60, 2700]) {
     await button('Add burn').click()
     await button(/execute next burn/i).click()
     await expect(guidance).toBeVisible()
+    await expect(page.locator('.saveWait')).toBeHidden()
     // Keep the exact same 1× collection window even on a distant armed coast.
     if (interrupted) {
       for (let i = 0; i < 7; i++) await page.keyboard.press('[')
@@ -35,6 +36,7 @@ for (const delay of [60, 2700]) {
     const elapsed = interrupted ? 5 : 20
     await advance(page, elapsed * 60)
     await expect(guidance).toContainText(interrupted ? /aligning|waiting/ : 'waiting')
+    await expect(page.locator('.saveWait')).toBeHidden()
     await expect.poll(async () => (await storage())?.slot.surveys, ready).toBe(1)
     const collect = button(/^Collect/)
     await expect(collect).toBeEnabled()
@@ -71,3 +73,45 @@ for (const delay of [60, 2700]) {
     await expect(button(/execute next burn/i)).toBeEnabled(ready)
   })
 }
+
+test('manual ignition warns before Scan and keeps the warning through collection', async ({
+  page,
+}) => {
+  test.setTimeout(180_000)
+  const ready = { timeout: 60_000 }
+  const button = (name: string | RegExp) =>
+    page.getByRole('button', { name, exact: typeof name === 'string' })
+  const wait = page.locator('.saveWait')
+  const scan = page.locator('.scan')
+  const surveys = async () => (await flightStorage(page, 'sol'))?.slot.surveys
+  await page.addInitScript(installClock)
+  await open(page)
+  await expect(page.locator('#space')).toBeFocused(ready)
+  await page.keyboard.press('m')
+  const chart = page.getByRole('dialog', { name: 'Orbit planner' })
+  await chart.locator('[name=time]').fill('40')
+  await chart.locator('[name=prograde]').fill('300')
+  await button('Add burn').click()
+  await button(/execute next burn/i).click()
+  await page.setViewportSize({ width: 320, height: 480 })
+  await expect.poll(surveys, ready).toBe(0)
+  await expect(wait).toBeHidden()
+  await advance(page, 40 * 60, '.guidance .ignition', 'Firing')
+  await expect(wait).toBeInViewport({ ratio: 1 })
+  await expect(scan).toHaveAccessibleDescription(/Autosave paused/)
+  await button(/^Scan/).click()
+  await advance(page, 5 * 60)
+  await expect(page.locator('.mission.feedback:visible')).toContainText('+4 data')
+  await expect(wait).toBeVisible()
+  await button(/^Collect/).click()
+  await expect(page.locator('.mission.feedback:visible')).toContainText('+2 resources')
+  await expect(scan).toHaveAccessibleDescription(/Autosave paused/)
+  await expect(button('Abort burn')).toBeInViewport({ ratio: 1 })
+  expect(await surveys()).toBe(0)
+  await advance(page, 60 * 60, '.guidance[hidden]')
+  await expect(wait).toBeHidden()
+  await expect.poll(surveys, ready).toBe(1)
+  await page.reload()
+  await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', ready)
+  await expect(scan).toHaveAccessibleName(/^Inspect/)
+})
