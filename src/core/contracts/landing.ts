@@ -105,6 +105,8 @@ export interface LandingPilot {
     aim: Readonly<Vec3> | null
     message: string
     outcome: 'flying' | 'hold' | 'orbit' | 'abort'
+    /** A pilot taking over now can start with fixed upright hover throttle. */
+    canTrim: boolean
   }
   reset(): void
   stats(): Stats

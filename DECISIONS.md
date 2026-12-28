@@ -1093,6 +1093,7 @@ alongside Exploration when loading, transferring or replacing a save.
   or prevent capture.
 - Distinguish an attitude command, manual steering and cutting thrust.
   A heading button must not cancel a powered landing. When steering out
-  of powered Rate or the final Approach hover, use the upright hover
+  of Rate or the slow final metres of Approach, use the upright hover
   throttle at the current mass. Keeping the last braking command could
-  send the ship back up. Level can steady the ship at the pilot's trim.
+  send the ship back up. Carrying a momentary coast into Manual could
+  drop it onto the surface. Level can steady the ship at the pilot's trim.

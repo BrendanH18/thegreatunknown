@@ -214,7 +214,8 @@ Open **Flights → New &amp; saved flights → Landing**. Choose the **Moon** an
 - On a world's dark side, choose **Night view** to see the ground's relief and range rings below the ship.
 - **Rate** mode holds your velocity relative to the rotating surface. Choose **Settle −0.5** to descend at 0.5 m/s, nudge **East** / **North** to move over clear ground if you see **Uneven ground**, then choose **Zero rates** to kill drift. Aim for under 0.5 m/s drift and less than 5° tilt until **Launch** appears.
 - **Manual** mode gives full attitude and throttle control (`↑`/`↓` or the thrust slider). Tap **Set hover throttle** to hold vertical speed when upright (re-trim as fuel burns), toggle **Level** to keep upright, or press `X` / **Cut** to shut down engines immediately.
-- Steering during powered **Rate** flight or the final hover in **Approach** switches to Manual at hover throttle. Steering out of **Level** keeps your own throttle setting. Watch your tilt, speed and drift. With manual power set, **Stop rotation** (`Z` or the left trigger) engages Level without cutting thrust. Choose **Rate** to hold speed again. Taking over from Autopilot’s separate **Descend and hover** program cuts power.
+- Steering out of **Rate** switches to Manual at hover throttle when upright, even during a brief coast. The same applies as **Approach** slows into its low hover. This won’t stop a climb or descent. Choose **Zero rates** in Rate to hold a hover.
+- Steering out of **Level** keeps your throttle setting. Watch your tilt, speed and drift. With manual power set, **Stop rotation** (`Z` or the left trigger) engages Level without cutting thrust. Taking over from Autopilot’s separate **Descend and hover** program cuts power.
 
 **Step outside &amp; collect field samples:**
 1. Once resting on the pads, choose **Step outside**.

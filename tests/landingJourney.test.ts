@@ -1012,7 +1012,70 @@ it('selecting Manual cannot start the engine while Rate turns upright with thrus
   expect(landing.trimmed).toBe(false)
 })
 
-it.each(['approach', 'descent', 'ascent', 'coast'] as const)(
+it.each(['moon', 'mars'])(
+  'hands over the last metre of %s Approach before the hover prompt',
+  async (body) => {
+    for (const [gap, input] of [
+      [9, 'manual'],
+      [8.4, 'level'],
+      [8.2, 'stick'],
+    ] as const) {
+      const { landing, play, step, until, t } = await flight(body)
+      landing.command({ type: 'mode', mode: 'approach' })
+      await until(() => landing.view()!.reading.gap <= gap)
+      const { hover, message } = landing.view()!
+      expect(message).toMatch(/^Approach/)
+      if (input === 'stick') play.dispatch({ type: 'control', axis: 'pitch', value: axis(0.2) })
+      else landing.command({ type: 'mode', mode: input })
+      step()
+      expect(landing.view()).toMatchObject({
+        mode: input === 'level' ? 'level' : 'manual',
+        throttle: hover,
+      })
+      for (let i = 1; i < 15; i++) step()
+      play.dispatch({ type: 'control', axis: 'pitch', value: 0 })
+      for (let i = 15; i < 360; i++) step()
+      expect(t.endCause).toBe('')
+      expect(landing.view()!.reading.gap).toBeGreaterThan(5)
+    }
+  },
+)
+
+it.each([
+  ['moon', 3, 0, 1],
+  ['mars', 3, 0, 1],
+  ['moon', 9, 0, 45],
+  ['mars', 9, 0, 5],
+  ['moon', 9, -0.5, 20],
+  ['moon', 0, -5, 20],
+  ['mars', 0, -5, 20],
+] as const)(
+  'keeps %s trim after a %d m launch and Rate %d coasts for %d ticks',
+  async (body, height, vertical, ticks) => {
+    const { t, landing, ship, play, step, until } = await flight(body)
+    if (height) {
+      landing.command({ type: 'rate', vertical: -0.5, east: 0, north: 0 })
+      await until(() => ship.landed)
+      landing.command({ type: 'launch' })
+      await until(() => landing.view()!.reading.gap >= height)
+    }
+    landing.command({ type: 'rate', vertical, east: 0, north: 0 })
+    for (let i = 0; i < ticks; i++) step()
+    const { hover, throttle, mode } = landing.view()!
+    expect(mode).toBe('rate')
+    expect(throttle).toBe(0)
+    play.dispatch({ type: 'control', axis: 'pitch', value: axis(0.2) })
+    step()
+    expect(landing.view()).toMatchObject({ mode: 'manual', throttle: hover })
+    for (let i = 1; i < 15; i++) step()
+    play.dispatch({ type: 'control', axis: 'pitch', value: 0 })
+    for (let i = 15; i < 360; i++) step()
+    expect(t.endCause).toBe('')
+    expect(landing.view()!.reading.gap).toBeGreaterThan(5)
+  },
+)
+
+it.each(['approach', 'descent', 'ascent'] as const)(
   'leaves thrust off when steering during %s',
   async (stage) => {
     const { t, landing, ship, play, step, until } = await flight(
@@ -1027,10 +1090,6 @@ it.each(['approach', 'descent', 'ascent', 'coast'] as const)(
       await until(() => t.nav.controls.throttle > 0)
       expect(t.autopilot?.engaged).toBe(stage === 'descent')
       if (stage === 'approach') expect(landing.view()!.reading.gap).toBeGreaterThan(10)
-    } else if (stage === 'coast') {
-      landing.command({ type: 'rate', vertical: -5, east: 0, north: 0 })
-      step()
-      expect(landing.view()?.message).toContain('coasting')
     } else {
       landing.command({ type: 'rate', vertical: -0.5, east: 0, north: 0 })
       await until(() => ship.landed)
@@ -1040,7 +1099,7 @@ it.each(['approach', 'descent', 'ascent', 'coast'] as const)(
       step()
       await until(() => t.nav.controls.throttle > 0)
     }
-    expect(t.nav.controls.throttle > 0).toBe(stage !== 'coast')
+    expect(t.nav.controls.throttle).toBeGreaterThan(0)
     play.dispatch({ type: 'control', axis: 'roll', value: 0.25 })
     step()
     expect(t.nav.controls).toMatchObject({ roll: 0.25, throttle: 0 })

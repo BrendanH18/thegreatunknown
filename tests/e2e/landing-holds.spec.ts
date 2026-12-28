@@ -113,6 +113,31 @@ test('pad holds and keyboard Damp leave a lunar Rate hover powered', async ({ pa
 
 test.describe('touch landing controls', () => {
   test.use({ hasTouch: true, viewport: { width: 390, height: 844 } })
+  test('taking over while Approach is still slowing sets hover throttle', async ({
+    page,
+  }, info) => {
+    test.setTimeout(120_000)
+    await open(page, approach)
+    const deck = page.locator('.landingDeck:visible')
+    const power = deck.locator('.ldPower')
+    const gap = deck.locator('.ldMotion b').first()
+    await expect(power).toHaveText(/1[56]\.\d%/, ready)
+    await deck.locator('.ldAuto').tap()
+    await deck.getByRole('button', { name: 'Approach' }).tap()
+    // The final metre takes several seconds. An early takeover should not
+    // cut the engine just because the hover confirmation is still pending.
+    await expect(gap).toHaveText(/^(9\.[0-5]|8\.[5-9])/, ready)
+    await expect(deck.locator('.ldNote')).toContainText('aiming for 8 m')
+    await deck.getByRole('button', { name: 'Level', exact: true }).tap()
+    await expect(deck.locator('.ldStatus')).toHaveText('Level assist')
+    await expect(power).toHaveText(/1[56]\.\d%/)
+    await expect(gap).not.toHaveText(await gap.innerText(), ready)
+    await expect(power).toHaveText(/1[56]\.\d%/)
+    await page.screenshot({ path: info.outputPath('approach-level.png') })
+    await deck.getByRole('button', { name: 'Cut thrust' }).tap()
+    await expect(power).toHaveText('0.0%')
+  })
+
   test('the left trigger levels a trimmed ship after steering with L3', async ({ page }, info) => {
     test.setTimeout(120_000)
     await page.setViewportSize({ width: 320, height: 568 })

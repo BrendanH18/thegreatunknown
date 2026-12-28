@@ -1394,8 +1394,12 @@ planetocentric degrees in [−90,90]. Slopes and tilt are degrees.
   propellant and heating remain part of the simulation. A non-null aim is
   an inertial direction for target hold. No assistance invents fuel.
   Steering takes over immediately. Retain the manual trim from Level.
-  From powered Rate or the final low hover in Approach, start Manual
-  at upright hover throttle for the current mass and local gravity.
+  A valid `canTrim` solution lets Manual or Level take over at upright
+  hover throttle for the current mass and local gravity. The ship must
+  face sufficiently upwards for the controller to allow thrust. This
+  includes Rate during a coast and Approach within 16 m of the ground
+  with vertical speed and drift each at most 1 m/s. Gear support,
+  settling, preparation and empty tanks still prevent a powered takeover.
   Do not inherit a braking burn. Cut or explicit thrust takes priority.
   In Manual the fixed trim no longer compensates for fuel burn or tilt.
 * `src/physics/landingGear.ts` exports `createLandingGear(ship, surface): LandingGear`.

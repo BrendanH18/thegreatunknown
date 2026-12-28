@@ -93,7 +93,7 @@ export function createLanding(
   let warnedOffline = false
   let descending = false
   let manual = 0
-  let poweredForHandover = false
+  let canTrim = false
   let info = ''
   let failure = ''
   let aim: Readonly<Vec3> | null = null
@@ -170,7 +170,7 @@ export function createLanding(
     d.vertical = d.east = d.north = 0
     d.pace = 1
     manual = 0
-    poweredForHandover = false
+    canTrim = false
     nav.warp = 1
     nav.rails = false
     ship.hold = 'manual'
@@ -191,7 +191,7 @@ export function createLanding(
     // Pause clears the control sample, but the pilot's trim is still selected.
     if (display?.mode === 'manual' || display?.mode === 'level')
       return manual || nav.controls.throttle
-    if (!poweredForHandover) return 0
+    if (!canTrim) return 0
     // Match Set hover throttle at the current mass. The pilot now owns tilt
     // and velocity, so don't lock in a turn, climb or braking correction.
     const trim = hoverThrottle(read().reading)
@@ -341,7 +341,7 @@ export function createLanding(
   function prepare(now: number, level: number) {
     updateClock(now)
     aim = null
-    poweredForHandover = false
+    canTrim = false
     const p = ship.position
     if (
       !visible &&
@@ -415,12 +415,7 @@ export function createLanding(
     } else {
       aim = solution.aim
       ship.hold = aim ? 'target' : 'manual'
-      // The next input sample overwrites throttle before override runs.
-      // Remember only whether Rate or a terminal Approach was firing.
-      poweredForHandover =
-        nav.controls.throttle > 0 &&
-        gear.phase !== 'preparing' &&
-        (d.mode === 'rate' || (d.mode === 'approach' && solution.outcome === 'hold'))
+      canTrim = gear.phase !== 'preparing' && solution.canTrim
       if (solution.outcome === 'hold') d.pace = 1
     }
     info = message

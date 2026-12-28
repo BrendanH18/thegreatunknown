@@ -33,6 +33,7 @@ export function createLandingPilot(sources?: readonly GravitySource[]): LandingP
     aim: null,
     message: '',
     outcome: 'flying',
+    canTrim: false,
   }
   const ascent = createLandingAscent(sources, thruster, result)
   const axis = { ...nose }
@@ -45,6 +46,7 @@ export function createLandingPilot(sources?: readonly GravitySource[]): LandingP
     result.controls = controls
     result.aim = null
     result.outcome = 'flying'
+    result.canTrim = false
     result.message = ''
     stats.mode = 'manual'
     stats.throttle = stats.up = stats.drift = 0
@@ -64,6 +66,7 @@ export function createLandingPilot(sources?: readonly GravitySource[]): LandingP
     if (mode !== 'ascent') ascent.reset()
     stats.mode = mode
     result.outcome = 'flying'
+    result.canTrim = false
     if (mode === 'manual') {
       stats.up = stats.drift = 0
       result.controls = raw
@@ -161,6 +164,10 @@ export function createLandingPilot(sources?: readonly GravitySource[]): LandingP
       else {
         const available = full * stats.up
         controls.throttle = Math.max(0, Math.min(1, lift / available))
+        // Rate can coast briefly while a climb slows. Approach can already
+        // be easing into hover before the stricter hold check is satisfied.
+        result.canTrim =
+          mode === 'rate' || (gap <= 2 * hoverGap && Math.abs(vertical) <= 1 && stats.drift <= 1)
         if (vertical < -1 && vertical * vertical > 2 * gap * (available - load))
           result.message = 'Impact risk · little room to brake'
         else if (budget(ship, level) < 15 * load) result.message = 'Low fuel · under 15 s of hover'
