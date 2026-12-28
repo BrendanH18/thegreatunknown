@@ -691,3 +691,4 @@ and run non-browser checks on their respective Boats.
 | OP74 | `bx_3afb5d7b` | Opus 5.6 High assessment of the Far Lantern warning, the move clear path and a launch after landing at the end of the updated voyage. |
 | G131 | `bx_678nfud6` | Distinguish local assisted coasting from a real lack of thrust when paused. Check safety warnings for Rate, Approach, To orbit and manual flight. |
 | Lead | `bx_852n5aux` | Reproduce a stale orbital refusal after a transfer to Far Lantern, refuel and departure. Check invalidation when the pilot changes the situation. |
+| G132 | `bx_e7q88j2f` | Keep Approach usable under warp, make repeat requests idempotent and keep deferred handover safe through active guidance, trim and a slow estimate. |
