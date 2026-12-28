@@ -399,3 +399,6 @@ and run non-browser checks on their respective Boats.
 | G100 | `bx_gupp9nrh` | Keep a safe mode and thrust when To orbit or Approach refuses on Hover or during active braking |
 | G101 | `bx_7y7uag52` | Price the affordable jump drive and trade before surveying when the lower fare is the only way home |
 | Lead | `bx_p8jvftr7` | Reproduce the neighbouring cockpit cases from survey through lesson completion and validate changes |
+| Lead | `bx_v8mwr45v` | Recheck page exit during a device write when an unrelated pilot already occupies recovery |
+| OP40 | `bx_qd4pu6zd` | Check the Earth Return quality decision against sustained slow redraws, long pauses and healthy devices |
+| G102 | `bx_ckmya96v` | Verify the remaining missed or false refill claims against a real quote with full tanks |
