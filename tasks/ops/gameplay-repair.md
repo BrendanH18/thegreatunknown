@@ -958,3 +958,4 @@ and run non-browser checks on their respective Boats.
 | G180 | `bx_rpewm5yj` | Compare literal panel guidance before and after the fix on an 8 m hover and 6 m descent with a slow slider or prompt pilot. |
 | Lead | `bx_th4r4qxw` | Combined · Buy an engine and trade it for the drive on reload at Venus in webkit |
 | Lead | `bx_semsz77j` | Reproduce the possible OP122 pause collision with the log on a 375 × 667 phone and verify the typed HUD stub. |
+| Lead | `bx_semsz77j` | Keep Zero rates visible at the clear edge with drift at or above 0.5 m/s and check both sides on touch screens. |

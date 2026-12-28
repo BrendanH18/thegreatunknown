@@ -768,6 +768,26 @@ for (const [width, height] of [
     await expect(pilot).toBeInViewport({ ratio: 0.99 })
     await reachable(zero)
     await page.screenshot({ path: test.info().outputPath('clear.png') })
+
+    // At the recommended 1 m/s the drift caution takes the pilot's line.
+    // Keep the action visible even as the hover bobs up and down.
+    for (const [speed, vertical] of [
+      [0.49, 0],
+      [0.5, 0],
+      [1, -0.01],
+      [1, 0.01],
+      [1, 0],
+    ] as const) {
+      await page.clock.fastForward(120)
+      await publish(page, { east: 1, reading: { ...reading, east: speed, vertical } })
+      const caution = speed >= 0.5 && vertical <= 0
+      const cue = caution ? warning : pilot
+      await expect(cue).toHaveText('Zero rates to stop drift')
+      await expect(cue).toBeInViewport({ ratio: 0.99 })
+      await expect(caution ? pilot : warning).toBeEmpty()
+    }
+    await reachable(zero)
+    await page.screenshot({ path: test.info().outputPath('drift.png') })
     await tap(zero)
     expect(await last(page)).toEqual({ type: 'rate', vertical: 0, east: 0, north: 0 })
     await publish(page, { east: 0, reading })
