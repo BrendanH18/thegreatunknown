@@ -13,18 +13,25 @@ export async function checkCloud(
   sync: Promise<void>,
   signal: AbortSignal,
   fresh: FlightStart | undefined,
+  unreadable = false,
 ) {
   const status = document.querySelector<HTMLElement>('#status')!
   const skip = document.createElement('button')
   const group = document.createElement('div')
   group.className = 'flight-choices'
-  skip.textContent = fresh ? 'Start new flight · ' + destinationName(fresh) : 'Use device saves'
+  skip.textContent = unreadable
+    ? 'Review device saves'
+    : fresh
+      ? 'Start new flight · ' + destinationName(fresh)
+      : 'Use device saves'
   skip.setAttribute('aria-describedby', 'status')
   group.append(skip)
   const timer = setTimeout(() => {
-    status.textContent = fresh
-      ? 'Still checking cloud saves. No device save is available for this flight. Wait for the check or start a new flight here. If the saves differ, you can choose which to keep.'
-      : 'Still checking cloud saves. You can play offline, but this device may have older progress.'
+    status.textContent = unreadable
+      ? 'Still checking cloud saves. Some device saves could not be opened. Wait for the check or review your options.'
+      : fresh
+        ? 'Still checking cloud saves. No device save is available for this flight. Wait for the check or start a new flight here. If the saves differ, you can choose which to keep.'
+        : 'Still checking cloud saves. You can play offline, but this device may have older progress.'
     status.after(group)
   }, 3500)
   const cancel = () => skip.click()

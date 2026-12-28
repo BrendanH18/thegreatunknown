@@ -1079,7 +1079,11 @@ identical time. It still owns its own published and staged vectors.
   manoeuvres trigger a write roughly every four seconds and an advancing
   coast every 30 seconds. Pause, a hidden tab, an accepted mission,
   journal changes, landing, docking, refits and jumps flush eligible progress.
-  Keep the last safe copy through an unfinished burn, approach or loss.
+  Save a manual burn's node while aligning or counting down. Clear
+  guidance and its temporary heading hold in the copy. Reload at 1×
+  with no ignition armed. Keep the last safe copy during firing,
+  autopilot guidance, an unsafe approach or loss. Tell the pilot when
+  guidance prevents saving a survey or collection.
   A failed storage request leaves changes pending and reports the problem.
   Changing flights preserves one displaced version under
   `['before-transfer', mode]` when the first new autosave commits.
@@ -1122,9 +1126,10 @@ identical time. It still owns its own published and staged vectors.
   slot keys without creating a database or reading saved flights. An empty
   database still permits the briefing. An explicit guest choice starts a
   fresh flight even if another tab saved while the briefing was open.
-  On a failed first launch, Restart stores the choice on this history
-  entry for one reload. Consume it before starting, recheck the selected
-  pilot and keep the choice out of shared URLs. An entry without a choice
+  On a failed first launch, Restart can retry a guest choice once.
+  Recheck the selected pilot and keep the choice out of shared URLs.
+  The entry's requested start remains separate from that retry and
+  from any permission to replace a slot. An entry without a choice
   keeps its ordinary save lookup. Once the flight is active, mark that history
   entry with `flightStarted`. A reload can offer the lesson in flight
   without showing a second briefing. **Switch to guest** clears the
@@ -1150,11 +1155,21 @@ identical time. It still owns its own published and staged vectors.
   unambiguous latest flight goes through the same verified scene exchange
   as **Load**. A clean device can follow a newer cloud head at launch.
   An interrupted download leaves the device copy available. Offer a choice
-  for tied or missing dates, unrelated copies and conflicts. A remote head
+  for tied or missing dates, a clock more than a minute ahead when
+  comparing flights, unrelated copies and conflicts. Show distant
+  seeds and seconds for otherwise ambiguous same-minute choices.
+  Matching summaries do not establish identical flight contents. A remote head
   never replaces an offline edit without an explicit resolution.
-  A mode, briefing, location or test link bypasses this lookup. A
-  remembered pilot with no local flight and a `signIn` sync status
-  gets a direct **Sign in** action to `/account` alongside **New flight**.
+  A requested mode checks only its own slot. Location and test links
+  bypass ordinary resume. A remembered pilot at `signIn` gets a direct
+  **Sign in** action even with a device copy. Explain that this copy may
+  be older. Carry only the validated launch mode and optional distant
+  seed through sign-in. Recheck the pilot and slot before playing.
+  A slow cloud check offers the appropriate local action after 3.5 s.
+  Distinguish empty storage from a failed read. An ordinary offline
+  launch can resume a clear device save or linked interruption, with a
+  local play notice. Keep the choice for ambiguous saves, conflicts,
+  storage warnings, explicit requests and pending sync decisions.
 - Keep the four-field `SlotHeader` and original v3–v7 bytes. Each device
   write stores `{digest, savedAt, commitId?}` under `['saved-at', mode]` in
   the same transaction. Ignore dates and IDs for other bytes. The optional
@@ -1186,6 +1201,11 @@ identical time. It still owns its own published and staged vectors.
   the write and commit inside the page lifecycle event.
   A mode, briefing or shared launch reserves an existing recovery copy
   for its original flight.
+  When a device flight competes with an interruption in the same
+  slot, **Keep current flight** preserves the interruption and any
+  distinct launch pose as exportable files before retiring that ID.
+  Check identity, revision, bytes and preservation keys together.
+  **Continue without archiving** leaves that decision for next time.
   **Flight ended** presents a local **Recover** action with the location,
   survey count and date. Recheck the displayed checkpoint ID when
   it is chosen and again before adopting the flight. A retry protects the prior copy even during the initial read.
@@ -1211,6 +1231,12 @@ identical time. It still owns its own published and staged vectors.
   For a remote replacement, compare the expected cloud base and any
   existing preserved file in the same transaction as the slot write.
   Reject a different preserved row. An identical file can be reused.
+  Reimporting the current verified file, including one renumbered on
+  an earlier import, leaves its save, backup and upload queue alone.
+  The 8 MiB damaged-row limit includes the complete preservation
+  encoding. A successful replacement of the active slot keeps the
+  displaced scene paused. Offer **Load restored flight** only for the
+  confirmed replacement. Recheck the slot if it changed again.
 - The `account` panel pauses flight. Both it and the transfer menu share
   the same player. `/account?manage` opens Clerk's profile in a separate
   tab. Session changes invalidate cloud access in the flight tab.
@@ -1220,6 +1246,14 @@ identical time. It still owns its own published and staged vectors.
   Scan current flights, backups and the interruption record. Compare
   both the verified archive digest and a revision-one fingerprint.
   Skip modes with pending account work or their own recovery record.
+  A verified guest interruption follows its own parent or matching
+  pending commit, even after a clock correction. Recheck the source
+  before transfer. Leave an unrelated revision for local review and
+  allow other modes to transfer. Legacy copies without a parent use dates.
+  For a mixed batch with replacements, preselect only safe additions.
+  An unchecked mode sends no files and gets no receipt. Include the
+  mode's history impact in the decision. A single replacement still
+  requires confirmation.
   Commit `['browser-transfer', 1, mode]` fingerprints alongside the new
   account slot and cloud receipt. Remember batches already in the cloud
   without changing newer account progress. Keep at most three fingerprints
@@ -1555,7 +1589,7 @@ reconstruct the rejected location. A normal reload still resumes
 the last flight.
 
 Known campaign tags (`utm_source`, `utm_medium`, `utm_campaign`,
-`utm_content`, `utm_term`) still invalidate an incoming location.
+`utm_content`, `utm_term`, `fbclid`, `gclid`) still invalidate an incoming location.
 `untaggedSpot` may offer **Open clean link** only if every key is unique
 and removing just those tags yields a valid location. The pilot must
 choose the clean URL and it must pass the usual world and terrain checks.
@@ -1656,9 +1690,12 @@ Continue playing after a transfer still use the latest saved flight.
 Earth Return restart confirmed by the pilot. An occupied requested slot
 offers Continue first. Preserve the inspected revision through the first
 write, including the empty-slot case. Another tab can invalidate this
-selection. An unanswered request survives reload as a canonical launch
-query in `history.state.pendingStart` on that entry only. Clear it when
-the flight becomes active. Never store a positive answer in that field.
+selection. A request survives reload as a canonical launch query in
+`history.state.pendingStart` on that entry, even after the first
+scene opens. Refresh before the first save repeats the slot check.
+Clear the request on a verified save, queued exit checkpoint, adopted
+load or switch, successful replacement of the active slot or switch
+to guest. Never store a positive answer in that field.
 The one-use Earth Return restart needs both the current entry's
 `earthRestart` flag and `#fresh-orbit`. A copied fragment alone confers
 no authority to start over.
@@ -1673,9 +1710,14 @@ Offer review only for a matching node with sufficient lead and an
 eligible ship. After a pre-ignition abort, the same active lesson can
 recognise its exact absolute-time node while ignition is still ahead.
 Leaving the chart discards the comparison. Recheck the forecast, epoch,
-cost and guidance when it reopens. An imported or reloaded node has no
-proof of an earlier alignment. A verified completion records the lesson
-preference before the optional comparison. Drafts and the tutorial
+cost and guidance when it reopens. Suggest a minute in the editor.
+Accept a committed shorter lead only while ignition is still ahead
+and the same forecast passes. Support retiming an unfired attempt and
+entering a replacement after expiry. Clearing it before the scheduled
+time cancels its reminder. An imported or reloaded node has no
+proof of an earlier alignment. Verify a matching completion by firing,
+fuel spent and a rise in apoapsis. The optional comparison does not
+affect credit. Drafts and the tutorial
 state machine stay transient.
 
 ## End of flight and pilot input

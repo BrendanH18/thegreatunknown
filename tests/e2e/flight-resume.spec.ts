@@ -325,8 +325,10 @@ test('an interrupted offline pilot replacement resumes once and syncs without lo
       auto: { target: 'mars' },
     })
     await page.reload()
-    await button(page, 'Recover Exploration · Earth').click(ready)
     await opened(page)
+    await expect(page.locator('.mission')).toContainText(
+      'Offline · Flight recovered on this device',
+    )
     await expect(button(page, 'Select target')).toHaveAccessibleDescription('Mars', ready)
     await expect.poll(read, ready).toMatchObject({
       slot: { target: 'mars', revision: original.revision! + 2, pending: expect.any(String) },
@@ -676,6 +678,49 @@ async function delayFirstCheck(page: Page, origin: string) {
   )
   return release
 }
+
+test('a slow pilot check distinguishes unreadable storage from an empty flight slot', async ({
+  page,
+}) => {
+  const pilot = await testPilot()
+  let release: (() => void) | undefined
+  try {
+    await lowDetail(page)
+    await pilot.signIn(page)
+    await opened(page)
+    await button(page, 'Select target').click()
+    await button(page, 'Moon').click()
+    await flights(page)
+    await expect(page.locator('.player-entry span')).toHaveText('Cloud up to date', ready)
+    const original = (await flightStorage(page, 'sol', true))!.slot
+    release = await delayFirstCheck(page, pilot.origin)
+    await page.setViewportSize({ width: 360, height: 640 })
+    await page.addInitScript(() => {
+      const open = IDBObjectStore.prototype.openCursor
+      IDBObjectStore.prototype.openCursor = function (query, direction) {
+        if (query === 'sol' && this.name === 'slots') {
+          IDBObjectStore.prototype.openCursor = open
+          throw new DOMException('Device storage unavailable', 'SecurityError')
+        }
+        return open.call(this, query, direction)
+      }
+    })
+    await page.goto(pilot.origin + '/play?mode=sol')
+    const review = button(page, 'Review device saves')
+    await expect(review).toBeInViewport({ ratio: 1, ...ready })
+    await expect(page.locator('#status')).toContainText('could not be opened')
+    await expect(button(page, /Start new flight/)).toHaveCount(0)
+    await capture(page, 'slow-unreadable')
+    await review.click()
+    await expect(page.locator('.flight-choices')).toContainText('Check saves again')
+    await expect(page.locator('#status')).toContainText('Some saves could not be opened')
+    expect((await flightStorage(page, 'sol', true))!.slot).toEqual(original)
+    await expect(page.locator('body')).not.toHaveAttribute('data-flight', 'active')
+  } finally {
+    release?.()
+    await pilot.close()
+  }
+})
 
 test('starting a new flight during a slow check keeps both devices’ saves for review', async ({
   page,
@@ -1122,8 +1167,8 @@ test('signed-in edits sync with no menus, survive an outage and resume on a seco
     await expect.poll(local, ready).toMatchObject({ target: 'mars', pending: expect.any(String) })
     expect((await pilot.saved('sol')).voyage.snapshot.targetId).toBe('moon')
     await page.reload()
-    await button(page, 'Continue Exploration · Earth').click(ready)
     await opened(page)
+    await expect(page.locator('.mission')).toContainText('Offline · Resumed this device’s save')
     await expect(button(page, 'Select target')).toHaveAccessibleDescription('Mars')
     await page.unroute(pilot.origin + '/api/saves**')
     await page.evaluate(() => window.dispatchEvent(new Event('online')))

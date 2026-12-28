@@ -774,7 +774,13 @@ export function connectJourney(
           )
         }
       if (passage.serviceNotice) actions.note(passage.serviceNotice)
-      if (passage.recovered) actions.note('Flight recovered')
+      if ((passage.recovered || passage.resumed) && player?.status() === 'offline')
+        actions.note(
+          passage.recovered
+            ? 'Offline · Flight recovered on this device'
+            : 'Offline · Resumed this device’s save',
+        )
+      else if (passage.recovered) actions.note('Flight recovered')
       else if (passage.rewound) actions.note('Earlier checkpoint loaded')
       else if (passage.resumed) actions.note('Saved flight resumed')
     },

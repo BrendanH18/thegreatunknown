@@ -72,8 +72,9 @@ async function available(
   function unreadable(error: unknown) {
     // Private browsing can deny storage outright. Keep guest play usable.
     if (
-      !(error instanceof DOMException && error.name === 'SecurityError') &&
-      !(error instanceof ReferenceError)
+      player.signedIn ||
+      (!(error instanceof DOMException && error.name === 'SecurityError') &&
+        !(error instanceof ReferenceError))
     )
       notice = 'Some saves could not be opened. You can export device saves from Flights.'
     return undefined
@@ -157,11 +158,23 @@ async function available(
   const previous = inspected.get(only ?? 'sol') ?? null
   const sync = player.initialSync()
   const fallback = choices.length ? undefined : (requested ?? defaultStart)
-  if (sync && !(await checkCloud(sync, signal, fallback))) return { choices, notice, previous }
+  if (sync && !(await checkCloud(sync, signal, fallback, !!notice)))
+    return { choices, notice, previous }
   // A remembered pilot selects a device archive even after sign-in expires.
   // Until we can check the cloud, that archive may be behind another device.
   if (player.signedIn) {
     const status = player.status()
+    // A connection failure alone does not require the same decision on
+    // every launch. Report local play when the saved scene is adopted.
+    if (
+      status === 'offline' &&
+      !requested &&
+      !afterFailure &&
+      !notice &&
+      !modes.some((mode) => player.attention(mode)) &&
+      recentFlights(choices)
+    )
+      return { choices, notice, previous }
     if (['signIn', 'offline', 'wait', 'pending'].includes(status)) {
       const reason =
         status === 'signIn'
@@ -169,7 +182,9 @@ async function available(
           : 'Could not confirm your latest cloud saves.'
       const local = choices.length
         ? 'You can play offline, but this device may have older progress.'
-        : 'You can start a new flight on this device.'
+        : notice
+          ? 'Review the device storage warning before starting a flight.'
+          : 'You can start a new flight on this device.'
       notice = [notice, reason, local].filter(Boolean).join(' ')
       if (status === 'signIn') return { choices, previous, notice, signIn: player.openAccount }
     }
@@ -291,8 +306,10 @@ export async function continueFlight(
       return
     } catch (error) {
       signal.throwIfAborted()
-      if (error instanceof RecoveryChanged || error instanceof ArchiveConflict)
+      if (error instanceof RecoveryChanged)
         failure = 'The autosave changed in another tab. Review the available flights.'
+      else if (error instanceof ArchiveConflict)
+        failure = 'The saved flight changed in another tab. Review the available flights.'
       else if (error instanceof PreservationFailed)
         failure =
           'Could not archive the interrupted flight. Check device storage or continue without archiving.'

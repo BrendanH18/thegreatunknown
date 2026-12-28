@@ -150,6 +150,30 @@ const flightCopy = (id: string, savedAt: number) => ({
   } as unknown as FlightRecord,
 })
 
+test('a network outage can resume one verified device flight without bypassing a sign-in or conflict decision', async () => {
+  const device = {
+    signedIn: true,
+    status: () => 'offline',
+    archive: {
+      inspect: async (mode: Mode) => ({ mode, revision: mode === 'sol' ? 1 : 0, savedAt: 1000 }),
+    },
+  }
+  const local = resume(device)
+  expect(await local.flown).toBe(true)
+  expect(local.offers).toHaveLength(0)
+  expect(local.exchange.mock.calls[0]![0]).toMatchObject({ kind: 'load', header: { mode: 'sol' } })
+  for (const change of [
+    { status: () => 'signIn', openAccount: vi.fn() },
+    { attention: () => 'conflict' },
+    { autosave: { read: async () => ({ ...flightCopy('stale', 2000), baseRevision: 2 }) } },
+  ]) {
+    const review = resume({ ...device, ...change }, ([first]) => first)
+    await review.flown
+    expect(review.offers).toHaveLength(1)
+    expect(vi.mocked(chooseFlight).mock.lastCall?.[1]).toContain('older progress')
+  }
+})
+
 test('a future cloud or interruption date waits for a choice without applying either copy', async () => {
   const now = Date.now()
   const ahead = now + 86_400_000
