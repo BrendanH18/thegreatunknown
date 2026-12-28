@@ -76,9 +76,10 @@ export function presentationQueue(renderer: Renderer) {
           const late = performance.now() - lastSubmission > stalledMs
           if (!slow && !late) limit = depth
           // A pilot can open Flights before we have three moving frames.
-          // Measure the last draw in each completed batch, including actual
-          // menu redraws. Idle polls and time spent reading are not frames.
-          if (!pending) lateFrames = Math.max(0, Math.min(6, lateFrames + (late ? 1 : -1)))
+          // Count a late batch only once it drains, including menu draws.
+          // Smooth flight often keeps a frame in the queue, so give prompt
+          // completions credit even when another draw is already in flight.
+          if (!late || !pending) lateFrames = Math.max(0, Math.min(6, lateFrames + (late ? 1 : -1)))
         }
         completed = false
         previousStall = slow

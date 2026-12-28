@@ -163,6 +163,36 @@ it('recognises slow menu draws before transfer without counting idle time or rep
   q.dispose()
 })
 
+it('forgets isolated stalls when healthy frames overlap before Earth Return', () => {
+  let now = 0
+  vi.spyOn(performance, 'now').mockImplementation(() => now)
+  const gl = context()
+  gl.fenceSync.mockImplementation(() => ({ end: now + 17 }))
+  gl.clientWaitSync.mockImplementation((fence?: { end: number }) =>
+    fence!.end <= now ? 37146 : gl.TIMEOUT_EXPIRED,
+  )
+  const q = observe({ gl: gl as unknown as WebGL2RenderingContext })
+  for (let i = 0; i < 6; i++) {
+    for (let frame = 0; frame < 60; frame++) {
+      q.submitted()
+      now += 1000 / 60
+      expect(q.ready()).toBe(true)
+      expect(q.stats().pending).toBe(1)
+    }
+    now += 150
+    expect(q.ready()).toBe(true)
+    expect(q.stats().pending).toBe(0)
+  }
+  // Open, prepare and confirm, each with a single menu redraw.
+  for (let i = 0; i < 3; i++) {
+    q.submitted()
+    now += 34
+    expect(q.ready()).toBe(true)
+  }
+  expect(q.slow()).toBe(false)
+  q.dispose()
+})
+
 it('prefers fresh frames during repeated long waits and restores overlap once caught up', () => {
   let now = 0
   vi.spyOn(performance, 'now').mockImplementation(() => now)
