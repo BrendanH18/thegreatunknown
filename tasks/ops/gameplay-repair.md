@@ -472,3 +472,5 @@ and run non-browser checks on their respective Boats.
 | Lead | `bx_tpez58un` | Final · WebKit · Teaching and flying freely across screen sizes |
 | Lead | `bx_6u9a4h7s` | Final · Flight controls, survey coverage and sound capacity |
 | G110 | `bx_zhqfwjdy` | Check whether a low tank near Titan or Callisto gets a needless navigation detour on the way to a parent planet |
+| G111 | `bx_d4274u87` | Keep Abort reachable during a pilot's own armed burn with the tutorial visible on a split screen |
+| Lead | `bx_hy83yh5x` | Reconcile verified browser logs, static checks, mask counts and flight evidence against the review index |
