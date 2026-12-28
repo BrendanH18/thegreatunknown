@@ -483,9 +483,10 @@ export function createAutopilot(
     hide(fuel, !known)
     write(fuelLabel, known ? 'Est. fuel after margins' : '')
     write(remaining, known ? kilograms(kg) + ' kg' : '')
-    const arrivingAt =
-      request?.program === 'transfer' && trip?.underway ? request.targetId : undefined
-    const advice = known ? transferReserve(session, kg, arrivingAt) : null
+    const destination = request?.program === 'transfer' ? request.targetId : undefined
+    const advice = known
+      ? transferReserve(session, kg, trip?.underway ? destination : undefined, destination)
+      : null
     const note = trip
       ? (advice?.warning ?? 'Fuel estimate unavailable. Choose another route.')
       : ready

@@ -1,6 +1,6 @@
 import { relativeState } from '../core'
 import type { Flight, Journal, MissionScans, Mode, Outcome, Progression } from '../core/contracts'
-import { complete, instruction, milestone } from './guide'
+import { complete, instruction, milestone, solReturn, surveyStatus } from './guide'
 import { eventFull, primaryFits, remainingEvents, trackCapacity } from './journalCapacity'
 import { fuelLabel, quoteJump as driveQuote } from './jump'
 import { baseScanSeconds, dustRange, scanRange, scannerScale } from './payload'
@@ -144,8 +144,7 @@ export function createProgression(
   // Cache only the ledger facts for the current ID. The target and its
   // distance are borrowed from each committed flight and may change at once.
   let lastId: string | undefined
-  let surveyed = false
-  let sampled = false
+  let status: ReturnType<typeof surveyStatus> = 'scan'
   let lastPrimary: string | undefined
   let selectPrimary = ''
   function nearbySurvey(f: Flight, range: number) {
@@ -159,20 +158,20 @@ export function createProgression(
   }
   function fieldObjective(f: Flight, changed: boolean, range: number) {
     if (changed) lastPrimary = undefined
-    const id = f.target?.body.id ?? f.primary.body.id
-    if (changed || lastId !== id) {
-      lastId = id
-      surveyed = j.discoveries.some((d) => d.bodyId === id)
-      sampled = j.sampled.includes(id)
-    }
-    if (sampled) {
+    const home = solReturn(f, j)
+    if (home === 'last')
+      return j.cooldown > 0 ? 'Drive cooling · Wait in flight' : 'Maps → Galaxy → Sol · Review jump'
+    if (status === 'sampled') {
       const nearby = nearbySurvey(f, range)
       if (nearby) return nearby
       if (j.cooldown > 0) return 'Drive cooling · Wait in flight'
       return mode === 'sol' ? 'Galaxy · Review a return to Sol' : goal
     }
-    if (!f.target) return nearbySurvey(f, range) ?? 'Select a survey target'
-    if (surveyed) {
+    if (!f.target) {
+      if (home === 'spare' && !j.cooldown) return 'Select a survey target or Galaxy → Sol'
+      return nearbySurvey(f, range) ?? 'Select a survey target'
+    }
+    if (status === 'dust') {
       const limit = dustRange(f.target.body)
       return near(f, limit) ? 'Collect orbital dust' : `Check dust range · ${limit / 1000} km`
     }
@@ -187,10 +186,17 @@ export function createProgression(
     if (changed) goal = milestone(j)
     if (mode === 'sandbox') return
     const field = mode === 'unknown' || !f.sources.some(isEarth)
+    const id = field && f.target ? f.target.body.id : f.primary.body.id
+    if (changed || lastId !== id) {
+      lastId = id
+      status = surveyStatus(j, id)
+    }
     const range = scanRange(j.upgrades.scanner, f.outfit, f.merit)
     const hint = instruction(
       goal,
       f,
+      j,
+      status,
       scanning !== null,
       range,
       field ? fieldObjective(f, changed, range) : undefined,

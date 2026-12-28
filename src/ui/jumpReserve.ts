@@ -1,8 +1,9 @@
 import type { Session } from '../core/contracts'
 import { highOrbitFeeKg, portIds, portNames } from '../core/ports'
+import { returnViaStar } from '../game/guide'
 import { fuelLabel } from '../game/jump'
 import { needsStormwatchLift } from '../game/missionBrief'
-import { baseJumpFuelKg, jumpCost, stationApproachFuelKg } from '../game/payload'
+import { baseJumpFuelKg, dustRange, jumpCost, stationApproachFuelKg } from '../game/payload'
 import { engineExhaust } from '../ship/burn'
 
 const service = 'Flights → New & saved flights → Service → Refuel.'
@@ -17,12 +18,47 @@ export function transferAlternative(
   const { primary, ship, orbit } = flight
   if (target === 'saturn' && needsStormwatchLift(flight) && !ship.landed)
     return ' · For high orbit, dock at Stormwatch via Flights → Space stations.'
-  if (!needsFuel || ship.fuel >= 9000) return ''
-  if (journal.mode === 'sandbox') return ' · ' + service
+  if (!needsFuel || ship.landed) return ''
+  if (journal.mode === 'sandbox' && ship.fuel < 9000) return ' · ' + service
   const port = portIds.find((id) => id === primary.body.id)
-  if (!port || port === target || ship.landed || !orbit.apoapsis || orbit.apoapsis >= primary.soi)
-    return ''
-  return ` · Check for fuel at ${portNames[port]} via Flights → Space stations.`
+  const local = orbit.apoapsis && orbit.apoapsis < primary.soi
+  if (
+    port &&
+    port !== target &&
+    local &&
+    (ship.fuel < 9000 ||
+      (port === 'mars' && target === 'earth' && ship.fuel <= 18_000 - stationApproachFuelKg))
+  )
+    return ` · Check for fuel at ${portNames[port]} via Flights → Space stations.`
+  const { id, parentId } = primary.body
+  if (target !== 'earth' || id === target || (id !== 'sun' && parentId !== 'sun')) return ''
+
+  const via = returnViaStar(flight, journal)
+  if (via === 'jump') {
+    const fare = jumpCost(journal.upgrades.jump, flight.outfit, flight.merit).fuelKg
+    return ` · In Maps → Galaxy, jump to another star, then back to Sol (${fuelLabel(fare)} each way).`
+  }
+  if (typeof via === 'number')
+    return ` · Flights → Upgrades. Fit Jump drive ${via}, then jump to another star and back to Sol.`
+  if (via === 'trade')
+    return ' · Flights → Upgrades · Trade for a jump drive. Then jump to another star and back to Sol.'
+  if (local && (via === 'scan' || via === 'dust')) {
+    const dust = orbit.periapsis - primary.body.radius <= dustRange(primary.body)
+    const action =
+      via === 'dust'
+        ? 'Collect dust here'
+        : 'Scan ' + primary.body.name + (dust ? ' and collect dust' : '')
+    return ` · ${action} near periapsis. Check Flights → Upgrades for a jump drive, then jump out and back to Sol.`
+  }
+  if (!local || id === 'sun') return ''
+  if (id === 'saturn') return ' · Check Fly to… → Jupiter as a first stop.'
+  if (id === 'jupiter')
+    return needsStormwatchLift(flight)
+      ? ' · Check high orbit at Stormwatch via Flights → Space stations, then review a stop at Mars.'
+      : ' · Check a stop at Mars. A later departure may help.'
+  if (!port)
+    return ' · No station here. Check Flights → New & saved flights for an earlier checkpoint.'
+  return ''
 }
 
 /** A transfer already budgets every margin. Compare the remaining mass
@@ -31,6 +67,7 @@ export function transferReserve(
   { flight, journal }: Pick<Session, 'flight' | 'journal'>,
   kg: number,
   arrivingAt?: string,
+  destination = arrivingAt,
 ) {
   const { jump } = journal.upgrades
   const { fuelKg } = jumpCost(jump || 1, flight.outfit, flight.merit)
@@ -55,6 +92,22 @@ export function transferReserve(
         ? (arrivingAt ? 'After capture' : 'Before leaving') +
           `, check if you can refuel at ${portNames[port]} via Flights → Space stations.`
         : (arrivingAt ? '' : 'Consider a cheaper route. ') + 'Only Sol stations offer refuelling.'
+  // A tight but affordable return from a world without service needs both
+  // fares. Leave the stronger one-way and stranding warnings intact.
+  if (
+    !limited &&
+    kg < 3 * fuelKg &&
+    destination &&
+    flight.sources[0]?.body.id === 'sun' &&
+    !portIds.some((id) => id === destination)
+  ) {
+    const world = flight.sources.find((s) => s.body.id === destination)?.body.name
+    if (world)
+      return {
+        confirm: false,
+        warning: `No station at ${world}. Keep fuel for two jumps (${fuelLabel(fuelKg)} each).`,
+      }
+  }
   // A stock lunar return can cover the two basic fares with little to spare.
   if (!limited)
     return {

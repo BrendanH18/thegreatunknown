@@ -61,6 +61,71 @@ function lowOrbit(id: string, fuel = 32) {
   return { ...f, ship: { ...f.ship, fuel } }
 }
 
+it('follows the Venus-only survey through a paid return without diverting the pilot to a scanner', () => {
+  const g = createProgression('sol', 1)
+  const venus = lowOrbit('venus', 1139.31)
+  const guide = (f: Flight) => campaignHint(read(g.journal, f), signals)!
+  const high = lowOrbit('venus', venus.ship.fuel)
+  const approaching = {
+    ...high,
+    target: high.sources.find((s) => s.body.id === 'earth')!,
+    ship: { ...high.ship, position: { x: high.primary.body.radius + 20_199_000, y: 0, z: 0 } },
+    altitude: 20_199_000,
+    orbit: {
+      ...high.orbit,
+      periapsis: high.primary.body.radius + 386_000,
+      apoapsis: high.primary.body.radius + 20_199_000,
+    },
+  }
+  expect(guide(approaching).reason).toContain('Autopilot → Coast to → Periapsis')
+  expect(guide(venus).title).toBe('Scan Venus')
+  expect(g.act({ type: 'scan' }, venus).accepted).toBe(true)
+  g.advance(venus, 4)
+  expect(guide(approaching).reason).toMatch(/Periapsis.*collect dust/)
+  expect(g.act({ type: 'collect' }, venus).accepted).toBe(true)
+  expect(guide(venus).title).toBe('Review Jump drive 1')
+  expect(g.act({ type: 'upgrade', item: 'jump' }, venus).accepted).toBe(true)
+  expect(guide(venus)).toMatchObject({
+    title: 'Return to Earth by jump drive',
+    reason: expect.stringMatching(/Maps → Galaxy.*another star.*cool.*Sol.*500 kg/),
+  })
+  expect(guide(lowOrbit('venus', 999.99)).title).toBe('Check return fuel')
+  expect(guide({ ...venus, warp: 10 }).title).toBe('Check the coast')
+  expect(campaignHint(read(g.journal, venus), { ...signals, scanning: true })?.title).toBe(
+    'Monitor the scan',
+  )
+
+  // One fare remains and a fresh survey is in range. Only an explicit
+  // selection should put that new survey ahead of the return to Sol.
+  const world = orbit('mars')
+  const distant = {
+    ...world,
+    sources: [world.primary],
+    target: null,
+    ship: { ...world.ship, fuel: 639.31 },
+  }
+  const away = createProgression('sol', 1, { ...g.journal, cooldown: 60 })
+  const decision = (f: Flight) => {
+    away.advance(f, 0)
+    return campaignHint(read(away.journal, f), signals)!
+  }
+  expect(decision(distant).title).toBe('Let the drive cool')
+  expect(away.journal.objective).toContain('Drive cooling')
+  away.advance(distant, 60)
+  expect(decision(distant)).toMatchObject({
+    title: 'Review a return to Sol',
+    targetId: 'sun',
+    reason: expect.stringContaining('Maps → Galaxy → Sol'),
+  })
+  expect(away.journal.objective).toContain('Maps → Galaxy → Sol')
+  expect(decision({ ...distant, target: world.primary }).title).toBe('Scan Mars')
+  expect(away.journal.objective).toBe('Scan the selected target')
+  expect(decision({ ...distant, ship: { ...distant.ship, fuel: 1000 } }).title).toBe('Select Mars')
+  expect(away.journal.objective).toContain('Select a survey target or Galaxy → Sol')
+  decision({ ...distant, ship: { ...distant.ship, fuel: 499.99 } })
+  expect(away.journal.objective).not.toContain('Galaxy')
+})
+
 it('adds a Far Lantern route before Earth without replacing a survey or the drive offer', () => {
   const g = funded()
   const f = lowOrbit('moon', 3907)

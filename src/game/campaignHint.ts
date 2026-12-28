@@ -1,7 +1,15 @@
 import { relativeState } from '../core'
 import type { Destination, Flight, Journal, Star } from '../core/contracts'
 import { dockingFuel, pilotRange, portNames } from '../core/ports'
-import { fuelStation, type GuideSession } from './guide'
+import {
+  complete,
+  considerDetour,
+  flightWarning,
+  fuelStation,
+  solReturn,
+  returnViaStar,
+  type GuideSession,
+} from './guide'
 import { fuelLabel, quoteJump, stationJumpBlock } from './jump'
 import { dustRange, jumpCost, scanRange } from './payload'
 import { targetName } from './targetName'
@@ -97,6 +105,20 @@ function survey(f: Flight, j: Journal, needs: string[]) {
     const requirement = 'Within ' + range / 1000 + ' km of ' + label
     const action = known ? 'Collect orbital dust' : 'Scan ' + label
     if (distance > range) {
+      if (
+        source === primary &&
+        j.mode === 'sol' &&
+        !j.upgrades.jump &&
+        considerDetour(f) &&
+        f.orbit.periapsis - radius <= range &&
+        !flightWarning(f)
+      )
+        return hint(
+          'Coast to periapsis',
+          `Autopilot → Coast to → Periapsis. Target ${label} and ${known ? 'collect dust' : 'scan'} within ${range / 1000} km.`,
+          needs,
+          id,
+        )
       if (!j.upgrades.jump && !approach && f.ship.fuel > 0 && f.ship.deltaV > 0)
         approach = hint(
           'Check range to ' + label,
@@ -154,10 +176,24 @@ function travel(f: Flight, j: Journal, o: Observations, atHome: boolean) {
   if (!atHome && (!destination || destination.star.id === home.id))
     return hint(
       j.mode === 'sol' ? 'Review a return to Sol' : 'Review a return home',
-      cost + 'Browse stars for ' + (j.mode === 'sol' ? 'Sol' : home.name) + '. ' + note,
+      cost +
+        (j.mode === 'sol'
+          ? 'Maps → Galaxy → Sol → Review jump. ' +
+            (f.nodes.length ? note : 'Arrive in Earth orbit.')
+          : 'Browse stars for ' + home.name + '. ' + note),
       [],
       home.id,
     )
+  if (atHome && j.mode === 'sol' && j.objective !== complete && considerDetour(f)) {
+    if (quote.availableKg < 2 * quote.fuelKg)
+      return hint('Check return fuel', `Jumping away and back to Sol needs two fares of ${fare}.`)
+    if (!destination)
+      return hint(
+        'Return to Earth by jump drive',
+        `Maps → Galaxy. Jump to another star, let the drive cool in flight, then choose Sol. Each jump costs ${fare}.` +
+          (f.nodes.length ? ' A jump clears the plan.' : ''),
+      )
+  }
   return hint(
     destination ? 'Recheck the jump quote' : 'Browse stars',
     cost + 'Galaxy atlas → Browse stars → Survey targets. ' + note,
@@ -253,8 +289,7 @@ function nextStep(f: Flight, j: Journal, o: Observations, atHome: boolean, hasSt
     )
     if (!next.unmet.length) return next.review
     const trade = driveTrade(j)
-    // The exchange stays available in Upgrades. Keep the Moon survey
-    // as the next way to earn a drive when starting near Earth.
+    // Keep the opening Moon survey on course after a purchase at Earth.
     if (trade && (j.mode === 'unknown' || f.primary.body.id !== 'earth'))
       return hint(
         'Review drive trade-in',
@@ -272,13 +307,19 @@ function nextStep(f: Flight, j: Journal, o: Observations, atHome: boolean, hasSt
   }
   // An available local survey still matters at home, e.g. a lunar pass
   // after buying a drive. A resolved jump selection always gets its recheck.
-  if (o.destination) return travel(f, j, o, atHome)
+  if (o.destination || (!atHome && solReturn(f, j) === 'last')) return travel(f, j, o, atHome)
   const localSurvey = survey(f, j, [])
   if (localSurvey) return localSurvey
   // At a fuel stop, explain an unaffordable jump before optional purchases.
   if (hasStation && f.ship.fuel < jumpCost(drive, f.outfit, f.merit).fuelKg)
     return travel(f, j, o, atHome)
   if (atHome) {
+    if (j.mode === 'sol' && j.objective !== complete && considerDetour(f)) {
+      const via = returnViaStar(f, j)
+      if (typeof via === 'number')
+        return offer(j, 'jump', `Reach level ${via} to afford both jumps back to Earth.`).review
+      return travel(f, j, o, atHome)
+    }
     // A visit to the Sun alone need not be a return from another star.
     const local = new Set(f.sources.map((s) => s.body.id))
     if (j.visited.some((id) => !local.has(id)))

@@ -184,17 +184,102 @@ it('offers a lunar fuel stop after sampling and preserves the durable return mar
   expect(restored.journal.objective).toBe(complete)
 })
 
-it('offers Aster Vale on arrival and a usable route once Earth is selected', () => {
+it('keeps the Mars fuel stop ahead of an Earth quote until the ship is serviced', () => {
   const p = departure()
   const mars = source('mars', 577e6, null, 0)
   const arrived = arrival(mars, 1138.36)
-  expect(hint(p, arrived)).toBe('Target Earth')
+  expect(hint(p, arrived)).toContain('Flights → Space stations')
   const flight = { ...arrived, target: arrived.sources.find((s) => s.body.id === 'earth')! }
-  expect(hint(p, flight)).toBe('Autopilot → Fly to… → Earth')
+  expect(hint(p, flight)).toContain('Flights → Space stations')
   const session = { journal: p.journal, panel: 'flight' as const, scanProgress: 0, flight }
   expect(stationHint(session)).toBe('Low fuel · Flights → Space stations')
-  expect(stationHint({ ...session, flight: arrival(mars, 17_953) })).toBeUndefined()
-  expect(hint(p, { ...flight, ship: { ...flight.ship, fuel: 0 } })).toBe('Check fuel reserve')
+  expect(hint(p, { ...flight, ship: { ...flight.ship, fuel: 0 } })).toContain('Space stations')
+  const serviced = arrival(mars, 17_953)
+  expect(stationHint({ ...session, flight: serviced })).toBeUndefined()
+  expect(hint(p, serviced)).toBe('Target Earth')
+  expect(hint(p, { ...serviced, target: earth })).toBe('Check Autopilot → Fly to… → Earth')
+})
+
+it('guides an early Venus arrival through a low pass, survey, purchase and paid way back', () => {
+  const p = createProgression('sol', 5)
+  const venus = source('venus', 616e6, null, 0)
+  const f = arrival(venus, 1139.31)
+  expect(hint(p, { ...f, target: earth })).toBe('Target Venus → Scan')
+  const high = circular(venus, 20_199_000)
+  high.ship.fuel = f.ship.fuel
+  high.orbit.periapsis = venus.body.radius + 386_000
+  expect(hint(p, high)).toBe('Scan near periapsis')
+  expect(hint(p, f)).toBe('Scan for jump drive data')
+  expect(p.act({ type: 'scan' }, f).accepted).toBe(true)
+  expect(hint(p, f)).toBe('Keep the scan target in range')
+  const unsafe = { ...f, orbit: { ...f.orbit, periapsis: venus.body.radius - 1 } }
+  expect(hint(p, unsafe)).toContain('Impact risk')
+  p.advance(f, 4)
+  expect(hint(p, high)).toBe('Collect dust near periapsis')
+  expect(hint(p, f)).toBe('Collect dust for the jump drive')
+  expect(p.act({ type: 'collect' }, f).accepted).toBe(true)
+  expect(hint(p, f)).toBe('Flights → Upgrades → Jump drive 1')
+  expect(p.act({ type: 'upgrade', item: 'jump' }, f).accepted).toBe(true)
+  const resumed = createProgression('sol', 5, p.journal)
+  expect(hint(resumed, { ...f, target: earth })).toMatch(/Galaxy.*another star.*Sol/)
+  expect(hint(resumed, { ...f, warp: 10 })).toContain('Coast at 1×')
+  expect(hint(resumed, unsafe)).toContain('Impact risk')
+  expect(hint(resumed, circular())).toBe('Scan Earth')
+})
+
+it('only offers each drive level once both fares and the whole upgrade chain can be paid', () => {
+  const p = departure()
+  const venus = arrival(source('venus', 616e6, null, 0), 500)
+  expect(hint(p, venus)).toBe('Scan for jump drive data')
+  scan(p, venus)
+  expect(hint(p, venus)).toContain('Collect dust')
+  expect(p.act({ type: 'collect' }, venus).accepted).toBe(true)
+  for (const level of [1, 2]) {
+    expect(hint(p, venus)).toBe('Flights → Upgrades → Jump drive ' + level)
+    expect(p.act({ type: 'upgrade', item: 'jump' }, venus).accepted).toBe(true)
+  }
+  expect(hint(p, venus)).toContain('another star')
+  expect(hint(p, { ...venus, ship: { ...venus.ship, fuel: 499.99 } })).toContain('No station')
+})
+
+it('does not promise two jumps on one fare or assume another survey can pay twice', () => {
+  const p = createProgression('sol', 5)
+  const f = arrival(source('venus', 616e6, null, 0), 1000)
+  scan(p, f)
+  expect(p.act({ type: 'collect' }, f).accepted).toBe(true)
+  expect(p.act({ type: 'upgrade', item: 'jump' }, f).accepted).toBe(true)
+  expect(hint(p, f)).toContain('another star')
+  expect(hint(p, { ...f, ship: { ...f.ship, fuel: 999.99 } })).toContain('No station')
+  const cooling = createProgression('sol', 5, { ...p.journal, cooldown: 1 })
+  expect(hint(cooling, f)).toContain('Drive cooling')
+  cooling.advance(f, 1)
+  expect(hint(cooling, f)).toContain('another star')
+})
+
+it('keeps solar coasts, other moons and the two Jupiter departures distinct', () => {
+  const p = createProgression('sol', 5)
+  const sun = source('sun', Infinity, null, 0)
+  const mars = source('mars', 577e6, sun, 0)
+  const coast = { ...circular(sun, 150e9), target: mars }
+  expect(hint(p, coast)).toMatch(/Review course/)
+  expect(hint(p, { ...coast, controls: { ...coast.controls, throttle: 1 } })).toContain('Prograde')
+  expect(hint(p, { ...coast, controls: { ...coast.controls, strafe: 1 } })).toContain('translation')
+  expect(hint(p, { ...coast, ship: { ...coast.ship, fuel: 0 } })).toContain('Check fuel')
+  expect(hint(p, { ...passage(mars), target: mars })).toMatch(/Review course/)
+  const jupiter = source('jupiter', 48e9, sun, 0)
+  const io = source('io', 7800e3, jupiter, 0)
+  expect(hint(p, { ...circular(io), target: earth })).toBe('Return to the parent planet')
+  const low = { ...circular(jupiter, 176_176_000), target: earth }
+  const high = { ...circular(jupiter, 6_000_000_000), target: earth }
+  expect(hint(p, low)).toMatch(/Stormwatch/)
+  expect(hint(p, high)).toMatch(/Check a stop at Mars/)
+  const saturn = source('saturn', 54e9, sun, 0)
+  expect(hint(p, { ...circular(saturn, 290e6), target: earth })).toMatch(/Check a stop at Jupiter/)
+  const funded = departure()
+  expect(hint(funded, low)).toBe('Flights → Upgrades → Jump drive 1')
+  expect(funded.act({ type: 'upgrade', item: 'jump' }, low).accepted).toBe(true)
+  for (const flight of [low, high]) expect(hint(funded, flight)).toMatch(/Galaxy.*star.*Sol/)
+  expect(hint(createProgression('sandbox', 5), low)).toContain('Sandbox')
 })
 
 it('keeps hazards, missions, controls and active plans ahead of a fuel stop', () => {

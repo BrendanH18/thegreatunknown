@@ -1,8 +1,10 @@
 import { floorRadius } from '../autopilot/orbits'
 import type { Flight, Journal, PortId, Session } from '../core/contracts'
 import { portIds } from '../core/ports'
-import { dustRange } from './payload'
-import { driveTrade } from './upgradeCosts'
+import { needsStormwatchLift } from './missionBrief'
+import { dustRange, jumpCost, scanRange } from './payload'
+import { driveTrade, price } from './upgradeCosts'
+import { dataAward } from './validation'
 
 export const complete = 'Survey complete · Explore another world'
 export const burnArmed = 'Burn armed · steer to cancel'
@@ -247,9 +249,124 @@ function boundOrbit(
   )
 }
 
+const drivePrices = [1, 2, 3].map((level) => price('jump', level))
+
+export function surveyStatus(j: Journal, id: string) {
+  if (j.sampled.includes(id)) return 'sampled'
+  return j.discoveries.some((d) => d.bodyId === id) ? 'dust' : 'scan'
+}
+type SurveyStatus = ReturnType<typeof surveyStatus>
+
+// Mars has Aster Vale. Venus can offer a direct route with a substantial
+// reserve. Avoid treating a solar coast or an inbound pass as a departure.
+export function considerDetour({ primary, orbit, ship }: Flight) {
+  const { id, parentId } = primary.body
+  return (
+    parentId === 'sun' &&
+    id !== 'earth' &&
+    id !== 'mars' &&
+    (id !== 'venus' || ship.fuel < 9000) &&
+    !!orbit?.apoapsis &&
+    orbit.apoapsis < primary.soi
+  )
+}
+
+// Away from Sol, an untargeted pilot may be halfway through that trip.
+// Protect the last fare without diverting an explicitly selected survey.
+export function solReturn(f: Flight, j: Journal) {
+  if (j.mode !== 'sol' || j.objective === complete || f.target || !j.upgrades.jump) return
+  const fare = jumpCost(j.upgrades.jump, f.outfit, f.merit).fuelKg
+  if (f.ship.fuel >= fare) return f.ship.fuel < 2 * fare ? 'last' : 'spare'
+}
+
+// Jumping back to Sol puts the ship at Earth, but the first jump has to
+// leave Sol. Check both fares before suggesting a purchase or a departure.
+// A pilot who flew straight to Venus can earn a drive on the next low pass.
+export function returnViaStar(f: Flight, j: Journal, status?: SurveyStatus) {
+  const { ship, primary, orbit, outfit, merit } = f
+  const level = j.upgrades.jump
+  if (level && ship.fuel >= 2 * jumpCost(level, outfit, merit).fuelKg) return 'jump'
+
+  let data = j.data
+  let resources = j.resources
+  for (let next = level + 1; next <= drivePrices.length; next++) {
+    const cost = drivePrices[next - 1]!
+    data -= cost.data
+    resources -= cost.resources
+    if (ship.fuel < 2 * jumpCost(next, outfit, merit).fuelKg) continue
+    // A cheaper fare may need more than one purchase. Name the final level.
+    if (data >= 0 && resources >= 0) return next
+    if (next === 1 && driveTrade(j)) return 'trade'
+    const { body } = primary
+    const available = status ?? surveyStatus(j, body.id)
+    if (body.kind === 'star' || available === 'sampled') return
+    const known = available === 'dust'
+    if (data + (known ? 0 : dataAward(body.id)) < 0 || resources + 2 < 0) return
+    const low = orbit.periapsis - body.radius
+    if (!known && low > scanRange(j.upgrades.scanner, outfit, merit)) return
+    if (resources < 0 && low > dustRange(body)) return
+    return available
+  }
+}
+
+function backToEarth(f: Flight, j: Journal, range: number, status: SurveyStatus) {
+  const { primary, target, orbit, ship, station } = f
+  const { id, parentId } = primary.body
+  if (station?.docked) return 'Service ship → Depart → Move clear'
+  if (station?.selected) return 'Close station controls to navigate'
+  const { throttle, strafe, lift, surge, pitch, yaw, roll } = f.controls
+  const hasFuel = ship.fuel > 0 && ship.deltaV > 0
+  if (throttle > 0 && hasFuel) return thrustHint(f)
+  if (strafe || lift || surge) return 'Check velocity after translation'
+  if (pitch || yaw || roll) return 'Release controls to navigate'
+  if (f.nodes.length && forecastEnd(f)) return hasFuel ? nodeHint(f) : 'Check fuel reserve'
+  // On a solar coast or an approach, the selected destination may still
+  // be within reach. A reload disarms Autopilot without cancelling the trip.
+  if (id === 'sun' || !orbit?.apoapsis || orbit.apoapsis >= primary.soi)
+    return hasFuel ? 'Autopilot · Review course in Fly to…' : 'Check fuel reserve'
+  if (parentId !== 'sun') return 'Return to the parent planet'
+  if (ship.fuel < 1800 && portIds.some((port) => id === port))
+    return 'Low fuel · Flights → Space stations'
+  // Only the flight computer can price a departure. In the inner system
+  // a serviced ship can often fly directly. Check the quote before flying.
+  if (!considerDetour(f)) {
+    if (id === 'mars' && ship.fuel < 9000) return 'Check fuel · Flights → Space stations'
+    if (!hasFuel) return 'Check fuel reserve'
+    return target?.body.id === 'earth' ? 'Check Autopilot → Fly to… → Earth' : 'Target Earth'
+  }
+
+  const via = returnViaStar(f, j, status)
+  if (via === 'jump') {
+    if (j.cooldown > 0) return 'Drive cooling · Wait in flight'
+    if (f.warp !== 1 || f.rails) return 'Coast at 1× before jumping'
+    return 'Maps → Galaxy · Jump to another star → Sol'
+  }
+  if (typeof via === 'number') return 'Flights → Upgrades → Jump drive ' + (j.upgrades.jump + 1)
+  if (via === 'trade') return 'Flights → Upgrades · Trade for jump drive'
+  if (via === 'scan' || via === 'dust') {
+    const scan = via === 'scan'
+    if (target?.body.id !== id)
+      return scan ? 'Target ' + primary.body.name + ' → Scan' : 'Target this world → Collect dust'
+    if (f.altitude > (scan ? range : dustRange(primary.body)))
+      return scan ? 'Scan near periapsis' : 'Collect dust near periapsis'
+    return scan ? 'Scan for jump drive data' : 'Collect dust for the jump drive'
+  }
+  if (id === 'jupiter' && needsStormwatchLift(f)) return 'Space stations · Check Stormwatch lift'
+  if (id === 'jupiter') return 'Autopilot · Check a stop at Mars'
+  if (id === 'saturn')
+    return ship.fuel < 9000
+      ? 'Check fuel · Flights → Space stations'
+      : 'Autopilot · Check a stop at Jupiter'
+  return ship.fuel >= 1800 && ship.deltaV > 0
+    ? 'Review routes · Autopilot → Fly to…'
+    : 'No station · Check saved flights'
+}
+
 export function instruction(
   goal: string,
   f: Flight,
+  journal: Journal,
+  status: SurveyStatus,
   scanning: boolean,
   range: number,
   survey?: string,
@@ -277,14 +394,7 @@ export function instruction(
 
   // Survey actions use mean radius and work independently of the predictor.
   if (opening && local && selected && height <= limit) return goal
-  if (id !== 'earth' && id !== 'moon') {
-    // Earth leads back to the survey route, even when the next scan is
-    // lunar. From a moon of another planet the first hop is its parent.
-    if (id !== 'sun' && primary.body.parentId !== 'sun') return 'Return to the parent planet'
-    if (target?.body.id !== 'earth') return 'Target Earth'
-    if (!(ship.fuel > 0 && ship.deltaV > 0)) return 'Check fuel reserve'
-    return 'Autopilot → Fly to… → Earth'
-  }
+  if (id !== 'earth' && id !== 'moon') return backToEarth(f, journal, range, status)
   if (!selected && !(local && goal === home))
     return destination === 'earth' ? 'Target Earth' : 'Target the Moon'
   const speed2 = v.x * v.x + v.y * v.y + v.z * v.z

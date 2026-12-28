@@ -145,6 +145,30 @@ test('a first drive could make one jump but the pilot needs fuel for the return'
 test.describe('low fuel before buying a drive', () => {
   test.use(touchViewport(390, 844))
 
+  test('keeps the Venus reserve, price and jump advice together on a small screen', async ({
+    page,
+  }) => {
+    const { choose, risk, engage, remaining, warning } = await open(page, 18_000)
+    await choose('Venus').tap()
+    await expect(remaining).toContainText('1,100 kg')
+    await expect(warning).toContainText(/No station at Venus.*two jumps.*500 kg each/)
+    await expect(engage).toBeEnabled()
+    await expect(risk).toBeHidden()
+    for (const [width, height] of [
+      [320, 568],
+      [390, 844],
+      [568, 320],
+    ] as const) {
+      await page.setViewportSize({ width, height })
+      await engage.scrollIntoViewIfNeeded()
+      for (const part of [remaining, warning, engage])
+        await expect(part).toBeInViewport({ ratio: 1 })
+      await capture(page, 'venus-' + width)
+    }
+    await choose('Mars').tap()
+    await expect(warning).toBeEmpty()
+  })
+
   test('the complete route and the fuel decision remain reachable after rotation', async ({
     page,
   }) => {

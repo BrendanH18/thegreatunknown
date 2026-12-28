@@ -1,5 +1,12 @@
+import { readFileSync } from 'node:fs'
 import { expect, it } from 'vitest'
+import { finish, situationAt } from '../autopilot/arrival.fixture'
+import { createTransfer } from '../autopilot/transfer'
+import type { FlightRecord } from '../core/contracts'
+import { telemetry, zeroControls } from '../flight/telemetry'
+import { createProgression } from '../game'
 import { sample } from '../render/precision/route'
+import { solarSystem } from '../universe'
 import { jumpReserve, reserveWarning, transferAlternative, transferReserve } from './jumpReserve'
 
 function pilot(jump: number, engine = 0, fuel = 18_000) {
@@ -55,6 +62,122 @@ it('only suggests a fuel stop for a shortfall and directs Sandbox to its own ser
   }
   expect(transferAlternative(pilotAtMoon, 'earth', true)).toContain('Far Lantern')
   expect(transferAlternative(sandbox, 'earth', true)).toContain('Service → Refuel')
+})
+
+it.each(['ordinary-release', 'high-orbit'])(
+  'responds to the actual Earth refusal from Stormwatch %s',
+  (name) => {
+    const file = 'tasks/ops/gameplay-repair/G16/evidence/' + name + '.json'
+    const record = JSON.parse(readFileSync(file, 'utf8')) as FlightRecord
+    const { ship, time, journal } = record.voyage.snapshot
+    const start = {
+      ...situationAt(ship.frameId, ship, time, ship.fuel),
+      level: journal.upgrades.engine,
+    }
+    const program = createTransfer({ program: 'transfer', targetId: 'earth' }, solarSystem().bodies)
+    const result = finish(program.quote(start))
+    expect(result).toMatchObject({ ok: false, needsFuel: true })
+    start.tree.sample(time)
+    const flight = telemetry(
+      start.tree,
+      {
+        controls: zeroControls(),
+        target: 'earth',
+        warp: 1,
+        paused: false,
+        rails: false,
+        nodes: [],
+        trajectory: null,
+      },
+      ship,
+    ).read(ship, time)
+    const p = createProgression('sol', journal.seed, journal)
+    const session = { flight, journal: p.journal }
+    for (let attempt = 0; attempt < 2; attempt++) {
+      p.advance(flight, 0)
+      expect(p.journal.objective).toMatch(/Galaxy.*another star.*Sol/)
+      const advice = transferAlternative(session, 'earth', !result.ok && !!result.needsFuel)
+      expect(advice).toMatch(/Maps → Galaxy.*another star.*Sol.*500 kg each way/)
+      expect(advice).not.toMatch(/refuel|Stormwatch|high orbit/)
+    }
+    expect(transferAlternative(session, 'earth', false)).toBe('')
+    expect(transferAlternative(session, 'saturn', false).includes('Stormwatch')).toBe(
+      name === 'ordinary-release',
+    )
+    const sandbox = { ...session, journal: createProgression('sandbox', 1).journal }
+    expect(transferAlternative(sandbox, 'earth', true)).toContain('another star')
+  },
+)
+
+it('uses each fitted fare, local survey and station only while it can help after refusal', () => {
+  const { flight, journal } = pilot(0, 0, 1139.31)
+  const sources = situationAt('earth', flight.ship, 100).tree.sources
+  const at = (id: string, fuel = flight.ship.fuel) => {
+    const primary = sources.find((s) => s.body.id === id)!
+    const r = primary.body.radius + (id === 'saturn' ? 290e6 : 386_000)
+    const orbit = { ...flight.orbit, periapsis: r, apoapsis: r + 20e6 }
+    return { ...flight, primary, sources, orbit, ship: { ...flight.ship, frameId: id, fuel } }
+  }
+  const fresh = { ...journal, mode: 'sol' as const }
+  const venus = at('venus')
+  const advice = (fuel: number) =>
+    transferAlternative(
+      {
+        journal: pilot(2).journal,
+        flight: {
+          ...at('venus', fuel),
+          outfit: { payload: 'relay', finish: 'graphite' },
+          merit: 30,
+        },
+      },
+      'earth',
+      true,
+    )
+  expect(advice(320)).toMatch(/back to Sol.*160 kg each way/)
+  expect(advice(319.99)).not.toContain('back to Sol')
+  expect(transferAlternative({ flight: venus, journal: fresh }, 'earth', true)).toMatch(
+    /Scan Venus.*dust.*periapsis/,
+  )
+  expect(
+    transferAlternative(
+      { flight: venus, journal: { ...fresh, data: 2, resources: 1 } },
+      'earth',
+      true,
+    ),
+  ).toContain('Jump drive 1')
+  expect(transferAlternative({ flight: at('mars'), journal: fresh }, 'earth', true)).toContain(
+    'Aster Vale',
+  )
+  expect(
+    transferAlternative({ flight: at('mars', 12_000), journal: fresh }, 'earth', true),
+  ).toContain('Aster Vale')
+  const saturn = at('saturn', 17_953)
+  expect(transferAlternative({ flight: saturn, journal: fresh }, 'earth', true)).toContain(
+    'Jupiter',
+  )
+  const sandbox = { flight: venus, journal: createProgression('sandbox', 1).journal }
+  expect(transferAlternative(sandbox, 'earth', true)).toContain('Service → Refuel')
+  expect(transferAlternative(sandbox, 'earth', false)).toBe('')
+})
+
+it('warns about a tight two-fare reserve only at unserviced Sol destinations', () => {
+  const { flight, journal } = pilot(0)
+  const sources = situationAt('earth', flight.ship, 100).tree.sources
+  const sol = { flight: { ...flight, sources }, journal: { ...journal, mode: 'sol' as const } }
+  const check = (kg: number, id = 'venus') => transferReserve(sol, kg, undefined, id)
+  expect(check(1100)).toEqual({
+    confirm: false,
+    warning: expect.stringMatching(/No station at Venus.*two jumps.*500 kg/),
+  })
+  expect(check(1100, 'mars').warning).toBe('')
+  expect(check(1500).warning).toBe('')
+  expect(check(999.99).warning).toContain('one jump only')
+  expect(check(499.99)).toMatchObject({
+    confirm: true,
+    warning: expect.stringContaining('stranded'),
+  })
+  const sandbox = { ...sol, journal: createProgression('sandbox', 1).journal }
+  expect(transferReserve(sandbox, 400, undefined, 'venus').warning).toBe('')
 })
 
 it('compares transfer margins with the real fare, even before buying a drive', () => {
