@@ -326,7 +326,10 @@ function* takeUp(
     typeof plot(free, id) !== 'string'
   if ('kind' in found) {
     if (!waits) return found
-    return path.enters && found.needsFuel ? { shortfall: found } : null
+    if (!path.enters || !found.needsFuel) return null
+    // The correction stopped the estimate before we could price capture.
+    const reason = found.reason.replace(/^Reaching /, 'Correcting course to ')
+    return { shortfall: { ...found, reason } }
   }
   const { arrival, excess } = corrected(path, target, found)
   const least =

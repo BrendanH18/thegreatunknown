@@ -88,6 +88,35 @@ it('coasts past Saturn periapsis without needing the detour or the refill', () =
   expect(orbit.apoapsis).toBeLessThan(primary.soi / 2)
 })
 
+it('prices only the course correction until the ship can afford it', () => {
+  // A prograde pass 35,500 s before Callisto overtakes the ship by 1,660 m/s.
+  const ship = createShip('jupiter', {
+    position: vec(1_856_887_113, 69_637_887, 26_830_204),
+    velocity: vec(222.966, 6642.708, 219.759),
+  })
+  const request = { program: 'transfer', targetId: 'callisto' } as const
+  ship.fuel = 100
+  const c = cockpit({ ship, time: 3e7 - 35_500 }, { level })
+  const correction = c.quote(request)
+  expect(correction).toMatchObject({
+    state: 'refused',
+    reason: 'Correcting course to Callisto needs 92 m/s · 80 m/s left',
+    needsFuel: true,
+    shortfallDeltaV: expect.closeTo(11.49, 2),
+  })
+  expect(transferAlternative({ flight: c.flight(), journal }, 'callisto', correction)).toContain(
+    'Service → Refuel',
+  )
+
+  ship.fuel = 115
+  expect(c.quote(request)).toMatchObject({
+    state: 'refused',
+    reason: 'Capturing at Callisto needs 755 m/s · 92 m/s left',
+    needsFuel: true,
+    shortfallDeltaV: expect.closeTo(662.25, 2),
+  })
+})
+
 it('checks a retrograde pass without searching for a new departure twice', () => {
   // Opposing Callisto one hour before a 2,100 km miss. The full tank
   // covers the 137 m/s correction but cannot brake at this relative speed.
@@ -101,7 +130,7 @@ it('checks a retrograde pass without searching for a new departure twice', () =>
   const draft = c.quote({ program: 'transfer', targetId: 'callisto' })
   expect(search).toHaveBeenCalledTimes(1)
   expect(draft.reason).toBe(
-    'Reaching Callisto needs 163 m/s · 80 m/s left · No capture found with a full tank',
+    'Correcting course to Callisto needs 163 m/s · 80 m/s left · No capture found with a full tank',
   )
   expect(draft.shortfallDeltaV).toBeUndefined()
   expect(transferAlternative({ flight: c.flight(), journal }, 'callisto', draft)).toBe('')
