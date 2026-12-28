@@ -397,3 +397,5 @@ and run non-browser checks on their respective Boats.
 | OP39 | `bx_st4r56gn` | Verify whether Sandbox can still afford an outbound capture after refilling, including the old Mars test |
 | G99 | `bx_kcq8xu2t` | Keep braking advice visible when opening the landing panel during a fast Mars or Moon fall |
 | G100 | `bx_gupp9nrh` | Keep a safe mode and thrust when To orbit or Approach refuses on Hover or during active braking |
+| G101 | `bx_7y7uag52` | Price the affordable jump drive and trade before surveying when the lower fare is the only way home |
+| Lead | `bx_p8jvftr7` | Reproduce the neighbouring cockpit cases from survey through lesson completion and validate changes |
