@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { flightStorage } from '../e2e/flightStorage'
 import { button, flight, listen, states, touchTarget } from '../m6-sound/listen'
 
 test('Fly silent survives a return visit without granting permission to play', async ({ page }) => {
@@ -16,6 +17,11 @@ test('Fly silent survives a return visit without granting permission to play', a
   await button(page, 'Pause').tap()
   await touchTarget(speaker)
   await expect(enable).toBeHidden()
+  // Pausing a fresh orbit starts the first save. Leaving before it commits
+  // would exercise Recover instead of the ordinary Continue path below.
+  await expect
+    .poll(() => flightStorage(page, 'sol'), ready)
+    .toMatchObject({ slot: { mode: 'sol', frame: 'earth' }, auto: null })
   await button(page, 'Resume').tap()
   expect(await states(page)).toEqual([])
 
