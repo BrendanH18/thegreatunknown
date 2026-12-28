@@ -68,7 +68,9 @@ the local handoff describes that assignment’s own captures.
   test continues through braking. These are isolated guest sessions.
 * At 3% thrust over the Moon, selecting Level leaves the impact alert
   visible at 23.3 m. The older [G81](G81/HANDOFF.md) sequence showed
-  a four-second interruption.
+  a four-second interruption. [G89](G89/HANDOFF.md) compares the
+  drag report with the corrected warning at the same moment over
+  [Mars](G89/mars.png) and [Venus](G89/venus.png).
 * The [combined lesson measurements](lead/lesson.csv) come from the
   twelve guided-view and lesson-view tests on Boat `bx_59mgn8w2`.
   The build stamp was `ff4e27bb` with the changes committed in
@@ -78,6 +80,12 @@ the local handoff describes that assignment’s own captures.
   WebKit at 320 × 480 with the lesson offered, 22,976 of 23,040 pixels.
   See [G79](G79/HANDOFF.md) and [G80](G80/HANDOFF.md) for the earlier
   isolated comparisons, including the alpha masks.
+* [G85](G85/HANDOFF.md) adds 28 cockpit checks during alignment,
+  countdown and firing. Inspect and warp feedback could obscure
+  the lesson and Hide tips. Compare [before](G85/before/burning-inspect-320x480.png)
+  and [after](G85/after/burning-inspect-320x480.png) at 320 × 480.
+  All 28 corrected masks passed. The largest share was 22,645 pixels
+  out of a 23,040 pixel allowance.
 
 ## Flight checks
 
