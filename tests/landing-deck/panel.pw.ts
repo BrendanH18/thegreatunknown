@@ -1533,6 +1533,14 @@ for (const [width, height] of [
     }
     const climb = { mode: 'rate', rate: 1, throttle: 0.046, body, fuel: 100 } as const
     await publish(page, { siteHazard: 'Slope too steep', reading: await hoverReading(page) })
+    await show(0, null, { ...climb, gap: 4.5, rate: 0 })
+    await expect(warning).toHaveText('Low gap · Set Vertical to +1 m/s')
+    await expect(warning).toBeInViewport({ ratio: 0.99 })
+    const more = button(page, 'Increase vertical velocity')
+    await more.scrollIntoViewIfNeeded()
+    await reachable(more)
+    for (let i = 0; i < 10; i++) await tap(more)
+    expect(await last(page)).toEqual({ type: 'rate', vertical: 1, east: 0, north: 0 })
     await show(0.8, null, { ...climb, gap: 5.1 })
     await expect(warning).toHaveText('Rough · Zero rates at 7 m')
     await expect(warning).toBeInViewport({ ratio: 0.99 })
@@ -1542,14 +1550,23 @@ for (const [width, height] of [
     await expect(warning).toBeInViewport({ ratio: 0.99 })
     await reachable(zero)
     await page.screenshot({ path: test.info().outputPath('climb.png') })
-    await tap(zero)
+    // The same spot can turn into the minus key when the row changes.
+    const { x, y, height: h } = (await zero.boundingBox())!
+    const stop = () => page.touchscreen.tap(x + 12, y + h / 2)
+    await stop()
     expect(await last(page)).toEqual({ type: 'rate', vertical: 0, east: 0, north: 0 })
     await show(0, null, { ...climb, gap: 8.2, rate: 0 })
+    await stop()
+    expect(await last(page)).toEqual({ type: 'rate', vertical: 0, east: 0, north: 0 })
     await expect(warning).toContainText('Adjust East or North')
     await reachable(button(page, /^East/))
     await reachable(button(page, /^North/))
     await expect(warning).toBeInViewport({ ratio: 0.99 })
     await page.screenshot({ path: test.info().outputPath('move-again.png') })
+    await page.clock.fastForward(600)
+    await tap(button(page, /^East/))
+    await tap(button(page, 'Increase east velocity'))
+    expect(await last(page)).toEqual({ type: 'rate', vertical: 0, east: 0.1, north: 0 })
 
     // Stop earlier on a short reserve. Even before the 15 s pilot
     // warning the slow descent can cost more fuel than remains.

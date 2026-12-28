@@ -406,8 +406,12 @@ export function createLandingPanel(
     trim(range.valueAsNumber)
   }
   range.addEventListener('input', () => trim(range.valueAsNumber), options)
-  less.onclick = () => step(-1)
-  more.onclick = () => step(1)
+  less.onclick = (event) => {
+    if (!repeatedChoice(event)) step(-1)
+  }
+  more.onclick = (event) => {
+    if (!repeatedChoice(event)) step(1)
+  }
   match.onclick = () => trim(hoverLevel)
   function preset(vertical: number) {
     if (mode !== 'rate') return
@@ -420,15 +424,16 @@ export function createLandingPanel(
   }
   zero.onclick = (event) => {
     preset(0)
-    // A short screen may be scrolled to the trim row. Put the
-    // instruments and Settle back in view after stopping a traverse.
+    // On a short screen only one row may fit. Keep the axes in reach
+    // over rough ground and bring back Settle once the site clears.
     if (short?.matches && (nearGround || inFinalApproach) && event.detail) {
       rememberChoice(event)
-      revealChoice(settle)
+      revealChoice(roughApproach ? choices : settle)
     }
   }
   for (const target of targets)
-    target.node.onclick = () => {
+    target.node.onclick = (event) => {
+      if (repeatedChoice(event)) return
       axis = target.axis
       syncTrim()
     }
@@ -465,7 +470,7 @@ export function createLandingPanel(
   const backLabel = document.createElement('span')
   backLabel.textContent = '‹ Modes'
   auto.replaceChildren(autoLabel, backLabel)
-  function revealChoice(choice: HTMLButtonElement) {
+  function revealChoice(choice: HTMLElement) {
     // The pilot may have scrolled down to a mark or mission. Reveal
     // command feedback on a tap, without fighting later scrolling.
     deck.scrollTop = readings.scrollTop = 0
@@ -921,7 +926,7 @@ export function createLandingPanel(
       ) {
         caution = translating
           ? 'Low gap · Zero rates, then climb'
-          : 'Low gap · Raise Vertical to climb'
+          : 'Low gap · Set Vertical to +1 m/s'
       } else if (mode === 'approach' && display.message.startsWith('Hover ·')) {
         if (rough) caution += ' · Rate to move'
         else landingStep = 'To land · Rate → Settle −0.5'
