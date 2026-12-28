@@ -1,8 +1,11 @@
 import { expect, test, type Page } from '@playwright/test'
-import { writeFile } from 'node:fs/promises'
+import { readFile, writeFile } from 'node:fs/promises'
+import type { FlightRecord } from '../../src/core/contracts'
 import { layout } from '../../tools/compact-flight/layout'
 import { advance, installClock } from '../lunar/clock'
+import { readableAction } from '../m6-onboarding/view'
 import { lowDetail } from './lowDetail'
+import { resume } from './resumeGuest'
 const url = 'http://127.0.0.1:5173/tools/'
 const thrust = (page: Page) => page.getByRole('button', { name: /^Thrust/ })
 const capture = process.env.COMPACT_CAPTURE
@@ -14,6 +17,43 @@ async function save(page: Page, name: string, info?: unknown) {
   if (info) await writeFile(path + '.json', JSON.stringify(info, null, 2))
 }
 test.use({ hasTouch: true, isMobile: true, viewport: { width: 320, height: 480 } })
+
+test('critical warnings on a dry ship clear on release unless impact still threatens', async ({
+  page,
+}) => {
+  test.setTimeout(180_000)
+  await lowDetail(page)
+  const approach = JSON.parse(
+    await readFile('tests/fixtures/archive/lunar-approach.txt', 'utf8'),
+  ) as FlightRecord
+  approach.voyage.snapshot.ship.fuel = 0
+  const orbit = structuredClone(approach)
+  Object.assign(orbit.voyage.snapshot.ship.velocity, { x: 0, y: 1600 })
+  const mission = page.locator('.mission')
+  const text = mission.locator('.objectiveText')
+  for (const record of [orbit, approach]) {
+    await resume(page, record)
+    await page.keyboard.down('Space')
+    await expect(text).toContainText(record === orbit ? 'Fuel empty · No thrust' : 'Impact risk', {
+      timeout: 60_000,
+    })
+    await expect(mission).toHaveRole('status')
+    await expect(mission).toBeInViewport({ ratio: 1 })
+    await expect(mission).toHaveCSS('border-left-style', 'solid')
+    await expect(mission).toHaveCSS('border-left-color', 'rgb(255, 81, 81)')
+    await readableAction(mission)
+    expect((await page.evaluate(layout)).issues).toEqual([])
+    await save(page, record === orbit ? 'dry' : 'impact')
+    await page.keyboard.up('Space')
+    if (record === orbit) {
+      await expect(text).toContainText('Scan this world')
+      await expect(mission).toHaveCSS('border-left-style', 'none')
+    } else {
+      await expect(text).toContainText('Impact risk')
+      await expect(mission).toHaveCSS('border-left-style', 'solid')
+    }
+  }
+})
 
 test('survey rewards, sound and abort stay clear of the instruments through rotation', async ({
   page,
@@ -39,7 +79,15 @@ test('survey rewards, sound and abort stay clear of the instruments through rota
   await advance(page, 260)
   await stage('collect')
   await expect(feedback).toContainText('+4 data')
-  await expect(page.locator('.entry:visible')).toContainText(/\d+ K/)
+  await expect(feedback).toHaveCSS('border-left-style', 'none')
+  const entry = page.locator('.entry:visible')
+  await expect(entry).toHaveAccessibleDescription(/300 K · Vacuum · Shield 24\.0 kg · Hull 100%/)
+  // Each pair fits one line, keeping both separators between their readings.
+  for (const row of [entry.locator('b'), entry.locator('span')]) {
+    expect(
+      await row.evaluate((el) => el.clientHeight <= parseFloat(getComputedStyle(el).lineHeight)),
+    ).toBe(true)
+  }
   await check('survey')
   await page.setViewportSize({ width: 375, height: 667 })
   await expect(button('Fly silent')).toBeVisible()

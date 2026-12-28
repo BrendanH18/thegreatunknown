@@ -46,6 +46,7 @@ const charts = {
   autopilot: ['Autopilot', 'Autopilot'],
 } as const
 const cancelReminder = ' · scan again to cancel'
+const emptyFuel = 'Fuel empty · No thrust'
 const saveWarnings: Record<SurveySave, readonly [string, string]> = {
   ready: ['', ''],
   blocked: [
@@ -572,7 +573,7 @@ export function createHud(
     hud.classList.toggle('walking', !!flight.excursion)
     const warning =
       flightWarning(flight, landing ? (demand > 0 && !dry ? 'powered' : 'unpowered') : undefined) ||
-      (dry && demand > 0 && !flight.excursion ? 'Fuel empty · No thrust' : '')
+      (dry && demand > 0 && !flight.excursion ? emptyFuel : '')
     const fuelHint =
       !message &&
       !warning &&
@@ -586,6 +587,14 @@ export function createHud(
     const homecoming = !!fuelHint && primary.body.id === 'earth' && journal.objective === complete
     const objectiveLabel = homecoming ? 'Survey complete' : 'Objective'
     mission.classList.toggle('homecoming', homecoming)
+    // A transient log entry can occupy this same status region. Only mark
+    // the warning when it is the text actually on the instruments.
+    mission.classList.toggle('warning', !message && !!warning)
+    mission.classList.toggle(
+      'critical',
+      !message &&
+        (warning === emptyFuel || warning.startsWith('Impact ') || warning.startsWith('Terrain ')),
+    )
     write(
       '.mission small',
       message

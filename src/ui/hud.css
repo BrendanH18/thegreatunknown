@@ -325,6 +325,24 @@
     & small {
       margin-bottom: 5px;
     }
+    &.warning {
+      --signal: #ffca83;
+    }
+    /* Keep the edge and weight even where compact flight omits the
+       heading and icon. The backing stays opaque over a sunlit limb. */
+    &.critical {
+      --signal: #ff8787;
+      --outline: none;
+      color: #ffb3b3;
+      background: #300e15;
+      border-left: 3px solid #ff5151;
+      border-radius: 2px;
+      padding: 3px 8px;
+      font-weight: 700;
+      & svg {
+        display: none;
+      }
+    }
   }
   & .bore {
     position: absolute;

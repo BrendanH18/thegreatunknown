@@ -359,6 +359,16 @@
         ) {
         grid-template-columns: calc(36vw - 8px) auto;
         justify-content: space-between;
+        /* Fit the quiet two-row layout (14em at 12px plus padding and
+           borders). Keep Rates below the nose during a departure burn. */
+        @media (orientation: portrait) {
+          &:has(.entry.vacuum) {
+            grid-template-columns: 176px auto;
+            & .entry {
+              align-content: end;
+            }
+          }
+        }
         & .entry {
           padding-inline: 3px;
           text-wrap: balance;
