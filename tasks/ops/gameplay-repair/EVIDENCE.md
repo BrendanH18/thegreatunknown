@@ -346,3 +346,31 @@ Chromium. Engage stayed disabled. On the smallest screen, opening sound
 options first exposed Fly silent. The first automated tap missed that
 step. The retained phone frames use Linux WebKit, the tablet Chromium.
 The [separate docking checks](G119/HANDOFF.md) stopped at a fresh quote.
+
+## Steering with a burn armed
+
+Open **Controls** during a manual 20 m/s prograde burn on the distant
+start. In the [original 800 × 540 view](lead/steering/before-800.png)
+the log collided with the four left keys and 10,136 painted pixels
+covered the physical instrument display. The [same flight with the fix](lead/steering/after-800.png)
+has zero pixels over that display. On a 471 × 511 split screen compare
+the [original coast](lead/steering/before-471.png) with the
+[separate feedback row](lead/steering/after-471.png). The
+[expanded speaker](lead/steering/sound.png) leaves Disengage available.
+The [unanswered lesson](lead/steering/invitation.png) keeps its own
+column at 1280 × 720.
+
+These are WebKit touch captures from the lead's working builds. The
+original used `d21639b9`. The corrected frames include the changes
+committed in `37a78c8d`. Closing the tray and returning to
+[320 × 480](lead/steering/closed.png) exposed a lingering touch hover.
+Keeping the label outlined between taps reduced the occupied area
+during alignment from 23,820 to 21,877 of 153,600 pixels. The
+[tests](../../../tests/m6-onboarding/lesson-view.pw.ts) measure the
+ordinary view and the explicitly opened drawer separately.
+
+The [short portrait](G120/HANDOFF.md) and [landscape](G121/HANDOFF.md)
+checks cover the invitation and guidance on phones. With
+[Controls open at 320 × 480](G122/HANDOFF.md) the keys can still cover
+some duplicated side readings. The horizon, sight and flight controls
+stay visible. Closing the tray restores the full instrument display.

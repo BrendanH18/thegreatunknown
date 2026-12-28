@@ -569,3 +569,6 @@ and run non-browser checks on their respective Boats.
 | G122 | `bx_6g6ssbjw` | Short portrait steering tray and instrument legibility when Controls is open |
 | Lead | `bx_ae7rs9mq` | Verify the Shepherd detour in the Autopilot menu on short portrait and tablet screens |
 | OP63 | `bx_fen56jbj` | Check Saturn detour guidance, measured departure states and the Jupiter encounter limitation |
+| Lead | `bx_ezhu66p7` | Reproduce near-berth refusals, confirm stationary advice and check narrow touch states after closing Controls. |
+| OP64 | `bx_x7bqtcgt` | Recheck open steering, feedback, sound and lesson geometry across split screen, desktop and tablet in 37a78c8d. |
+| OP65 | `bx_fyk689ey` | Review phone Controls, steering, invitation and guided landscape cases from G120, G121 and G122. |
