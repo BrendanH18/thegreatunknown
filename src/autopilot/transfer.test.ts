@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest'
+import { cockpit } from '../../tests/autopilot/flight'
+import { deltaVLeft, journey, split } from '../../tests/autopilot/transferFlight'
 import type { QuoteResult, Situation, State } from '../core/contracts'
 import { arrive } from '../flight/arrival'
 import { apsisSpeed, conic, kepler } from '../physics/kepler'
 import { add, norm, times, unit, vec } from '../physics/vectors'
 import { engineExhaust } from '../ship/burn'
+import { transferReserve } from '../ui/jumpReserve'
 import { solarSystem } from '../universe'
 import { available, reserve } from './arrival'
 import {
@@ -184,6 +187,97 @@ describe('whole flights', () => {
     for (const { deltaV } of pushes) expect(deltaV).toBeLessThan(60)
     expect(flight.legs).toContain('Coast away from Europa')
     expect(altitudes(flight.situation).apoapsis).toBeLessThan(200)
+  })
+})
+
+describe('solar coast after reopening', { timeout: 60_000 }, () => {
+  it.each([
+    { targetId: 'mars', fuel: 12_900 },
+    { targetId: 'venus', fuel: 10_500 },
+  ])('can still capture at $targetId from $fuel kg at Earth', ({ targetId, fuel }) => {
+    const request = { program: 'transfer', targetId } as const
+    const direct = cockpit()
+    direct.ship.fuel = fuel
+    const departure = direct.engage(request).quote!
+    expect(departure.underway).toBe(false)
+    expect(departure.summary).toContain('may use all fuel')
+    const until = (reached: () => boolean) => {
+      for (let i = 0; i < 200_000 && direct.display().engaged && !reached(); i++) direct.step()
+      expect(reached(), direct.last()).toBe(true)
+    }
+    // The save carries no program, planned correction or departure estimate.
+    const reopen = () => cockpit({ ship: structuredClone(direct.ship), time: direct.now() })
+    const coasting = () => direct.ship.frameId === 'sun' && direct.display().phase === 'coasting'
+    until(coasting)
+    const early = reopen()
+    until(() => direct.display().phase === 'burning')
+    expect(direct.display().label).toContain('Correct course')
+    until(coasting)
+    const corrected = reopen()
+    expect(corrected.ship.fuel).toBeLessThan(early.ship.fuel)
+    until(() => !direct.display().engaged)
+    expect(direct.last()).toMatch(/^In orbit/)
+    expect(direct.ship.frameId).toBe(targetId)
+    expect(direct.ship.fuel).toBeCloseTo(32, 0)
+
+    for (const pilot of [early, corrected]) {
+      const budget = deltaVLeft(pilot.ship)
+      const draft = pilot.quote(request)
+      expect(draft.reason).toBe('')
+      const quote = draft.quote!
+      expect(quote).toMatchObject({ underway: true, fuelAfter: 0 })
+      expect(quote.summary).toMatch(/^Capture at risk.*may fly past.*may use all fuel/)
+      expect(quote.summary).not.toMatch(/×|departure/)
+      expect(transferReserve(pilot.play.read(), quote.fuelAfter!, targetId).confirm).toBe(true)
+      expect(quote.legs.map(({ label }) => label)).toEqual([
+        'Capture at ' + direct.flight().primary.body.name,
+        'Corrections',
+        'Steering reserve',
+      ])
+      expect(quote.legs[2]!.deltaV).toBe(reserve)
+      expect(quote.deltaV).toBeCloseTo(budget, 6)
+      if (pilot === corrected) {
+        // Even a fraction of a metre per second left for corrections counts
+        // towards the total. It cannot also be quoted as fuel after capture.
+        const last = cockpit({ ship: structuredClone(pilot.ship), time: pilot.now() })
+        const speed = quote.legs[0]!.deltaV + reserve + 0.4
+        last.ship.fuel = last.ship.dryMass * Math.expm1(speed / engineExhaust(0))
+        const tight = last.quote(request).quote!
+        expect(tight.fuelAfter).toBe(0)
+        expect(tight.deltaV).toBeCloseTo(deltaVLeft(last.ship), 6)
+      }
+
+      const trip = journey(pilot, targetId)
+      expect(quote.legs[1]!.deltaV).toBeGreaterThan(split(trip.burns).corrections)
+      expect(trip.message).toMatch(/^In orbit/)
+      expect(pilot.ship.frameId).toBe(targetId)
+      expect(trip.clearance.get(targetId)).toBeGreaterThan(0)
+      expect(trip.used).toBeLessThan(budget)
+      expect(pilot.ship.fuel).toBeCloseTo(direct.ship.fuel, 1)
+      const { orbit, primary } = pilot.flight()
+      expect(orbit.apoapsis!).toBeLessThan(0.5 * primary.soi)
+      expect(Math.abs(orbit.apoapsis! / direct.flight().orbit.apoapsis! - 1)).toBeLessThan(0.01)
+      expect(orbit.periapsis / direct.flight().orbit.periapsis).toBeCloseTo(1, 2)
+    }
+  })
+
+  it('still requires the departure allowance and enough for the push, braking and steering', () => {
+    const request = { program: 'transfer', targetId: 'mars' } as const
+    const c = cockpit()
+    c.ship.fuel = 12_800
+    expect(c.quote(request)).toMatchObject({ state: 'refused', needsFuel: true })
+    c.ship.fuel = 12_900
+    c.engage(request)
+    for (let i = 0; i < 200_000 && c.ship.frameId !== 'sun'; i++) c.step()
+    expect(c.ship.frameId).toBe('sun')
+    const low = cockpit({ ship: structuredClone(c.ship), time: c.now() })
+    // About 15 m/s left for a 20 m/s correction after steering and minimum braking.
+    low.ship.fuel -= 90
+    const fuel = low.ship.fuel
+    expect(low.quote(request)).toMatchObject({ state: 'refused', needsFuel: true })
+    low.dispatch({ type: 'engage', request })
+    expect(low.display().engaged).toBe(false)
+    expect(low.ship.fuel).toBe(fuel)
   })
 })
 

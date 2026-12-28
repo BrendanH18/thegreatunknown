@@ -216,6 +216,19 @@ interface Resumed {
   readonly flown: Flown | null
 }
 
+/** On a solar coast the next push is already part of the trip's correction
+ * allowance. Require that push, but let the pilot risk a smaller contingency
+ * for later corrections. Keep the full buffer for drifting encounters. */
+function requiredCorrections(
+  situation: Situation,
+  excess: number,
+  push: number,
+  allowance: number,
+) {
+  const here = sourceOf(situation.tree, situation.ship.frameId)
+  return here.body.kind === 'star' && excess >= 0 ? push : push + allowance
+}
+
 /** The way down to a planet for a ship that is leaving one of its moons, or why
  * its path does not lead there. */
 function* fallHome(
@@ -278,7 +291,9 @@ function* takeUp(
     typeof plot(free, id) !== 'string'
   if (typeof found === 'string') return waits ? null : found
   const { arrival, excess } = corrected(path, target, found)
-  const least = found.cost + allowance + captureFloor(situation, id, excess)
+  const least =
+    requiredCorrections(situation, excess, found.cost, allowance) +
+    captureFloor(situation, id, excess)
   if (waits && (found.cost > 400 || least > available(situation) - reserve)) return null
   return { plan: { ...path.plan, excess }, push: found.cost, arrival, flown: null }
 }
@@ -484,7 +499,7 @@ export function createTransfer(
       orbit: { periapsis: number; apoapsis: number; nearest?: number | undefined } | string,
       timing: string,
     ): QuoteResult => {
-      if (margin >= 0.5) legs.push({ label: 'Corrections', deltaV: margin, time: null })
+      if (margin > 0) legs.push({ label: 'Corrections', deltaV: margin, time: null })
       legs.push({ label: 'Steering reserve', deltaV: reserve, time: null })
       const deltaV = legs.reduce((sum, leg) => sum + leg.deltaV, 0)
       // Report what remains after the whole quote including allowances,
@@ -553,7 +568,7 @@ export function createTransfer(
     // A planet pulls in a ship that drifts beside it, sooner and less neatly
     // than a conic about the star shows.
     const drifting = path !== null && route.excess < 0
-    const aside = (drifting ? allowances.moons : allowance) + (path?.push ?? 0)
+    const contingency = drifting ? allowances.moons : allowance
     const spent = norm(route.deltaV)
     const { excess } = route
     const price = (margin: number) => {
@@ -565,17 +580,20 @@ export function createTransfer(
       }
       return null
     }
-    const base = price(aside)
+    const push = path?.push ?? 0
+    const required = path ? requiredCorrections(situation, excess, push, contingency) : allowance
+    const base = price(required)
     if (!base)
       return {
         ok: false,
         needsFuel: true,
         reason:
-          'This ' + shortfall(situation, spent + aside + captureFloor(situation, targetId, excess)),
+          'This ' +
+          shortfall(situation, spent + required + captureFloor(situation, targetId, excess)),
       }
     // A resumed path has already priced its next push from the actual state.
-    const wanted = path ? aside : Math.max(aside, departureAllowance(free, route))
-    const priced = wanted === aside ? base : price(wanted)
+    const wanted = path ? push + contingency : Math.max(allowance, departureAllowance(free, route))
+    const priced = wanted === required ? base : price(wanted)
     // If even the widest capture cannot cover all the corrections, show how
     // much will fit and warn before engagement. Never borrow steering fuel.
     const braking = priced?.end.deltaV ?? captureFloor(situation, targetId, excess)
@@ -605,7 +623,7 @@ export function createTransfer(
     }
     // If corrections cost less than allowed, we may keep another fare
     // instead of bringing the far side down. Include any known push either way.
-    const best = price(path?.push ?? 0)
+    const best = required === push ? base : price(push)
     if (best?.kg !== priced.kg) return result(legs, margin, arrival, fareRisk, timing)
     const nearest = braking >= priced.budget - 1 ? best.end.apoapsis : undefined
     return result(legs, margin, arrival, { ...priced.end, nearest }, timing)
