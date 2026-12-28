@@ -913,3 +913,4 @@ and run non-browser checks on their respective Boats.
 | G175 | `bx_57mpbsrd` | Reproduce the Io 57 s and late hovering routes through real landing controller, tests/roughRecovery.test.ts and matched comparisons. |
 | G176 | `bx_jew99nt7` | Show the pilot a clear sidestep at both fuel levels and a late hover on the live touch panel with regression tests. |
 | OP119 | `bx_szm8kd75` | Opus 5.6 High check the short phone cockpit while steering, including moving the obscured figures, restoring the display and taking over a burn. |
+| Lead | `bx_yjg3p2pa` | Check changed files, documentation and attribution of the recent work before the final run. |
