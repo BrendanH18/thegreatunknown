@@ -471,3 +471,4 @@ and run non-browser checks on their respective Boats.
 | Lead | `bx_8mx5spfg` | Final · Observatory return and opening guidance |
 | Lead | `bx_tpez58un` | Final · WebKit · Teaching and flying freely across screen sizes |
 | Lead | `bx_6u9a4h7s` | Final · Flight controls, survey coverage and sound capacity |
+| G110 | `bx_zhqfwjdy` | Check whether a low tank near Titan or Callisto gets a needless navigation detour on the way to a parent planet |
