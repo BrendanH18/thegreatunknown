@@ -207,6 +207,52 @@ it('retires Cut as soon as the pilot restores thrust', async () => {
   expect(step()).toMatchObject({ throttle: 1, message: '' })
 })
 
+it('drops the engagement notice when the pilot immediately takes back control', async () => {
+  const { deck, play, step } = fly(await practice('moon'))
+  step(8)
+  deck.command({ type: 'cut' })
+  play.dispatch({ type: 'engage', request: { program: 'descend', clearance: 500 } })
+  expect(play.present(1, dt).message).toContain('Autopilot engaged')
+  deck.command({ type: 'mode', mode: 'manual' })
+  deck.command({ type: 'close' })
+  expect(play.present(1, dt).message).not.toContain('Autopilot engaged')
+})
+
+it.each(['trim', 'Autopilot', 'burn'])(
+  'retires the end of ascent message when %s takes over',
+  async (pilot) => {
+    const { deck, play, t, step } = fly(await practice('moon'))
+    step(8)
+    deck.command({ type: 'mode', mode: 'ascent' })
+    for (let i = 0; i < 900 * 60 && deck.assisted; i++) play.step(dt)
+    expect(step()).toMatchObject({ mode: 'manual', message: 'Orbit reached · thrust off' })
+    if (pilot === 'trim') {
+      deck.command({ type: 'throttle', value: 0.5 })
+      expect(step()).toMatchObject({ throttle: 0.5, message: '' })
+      return
+    }
+    deck.command({ type: 'close' })
+    if (pilot === 'Autopilot') {
+      play.dispatch({ type: 'engage', request: { program: 'descend', clearance: 250 } })
+      expect(t.autopilot!.engaged).toBe(true)
+    } else {
+      const node = { time: t.current().time + 60, prograde: 20, normal: 0, radial: 0 }
+      play.dispatch({ type: 'panel', panel: 'orbit' })
+      play.dispatch({ type: 'burn', nodes: [node] })
+      for (let i = 0; i < 1000 && t.planning.display.state === 'computing'; i++) t.planning.slice(0)
+      play.dispatch({ type: 'execute' })
+    }
+    for (let i = 0; i < 150 * 60 && !t.nav.controls.throttle; i++) play.step(dt)
+    deck.command({ type: 'toggle' })
+    expect(deck.view()?.throttle).toBeGreaterThan(0)
+    expect(deck.view()?.message).toBe('')
+    deck.command({ type: 'mode', mode: 'manual' })
+    expect(step().throttle).toBe(0)
+    if (pilot === 'burn') expect(play.read().message).toContain('Burn stopped by landing controls')
+  },
+  20_000,
+)
+
 it('leaves an orbital descent running on refusal, but releases it on Cut', () => {
   const moon = system.bodies.find((b) => b.id === 'moon')!
   const ship = circularStart(moon, arrivalTime, 104_000, 0, 0, 90)
@@ -321,9 +367,21 @@ it('explains a later missed hover on the deck after the flight message was read'
   for (let i = 0; i < 600 * 60 && computer.engaged; i++) play.step(dt)
   expect(computer.engaged).toBe(false)
   expect(play.read().message).toContain('Too little Δv left to hover')
+  const clock = vi.spyOn(performance, 'now').mockReturnValue(1000)
   expect(step()).toMatchObject({
     mode: 'manual',
     refused: true,
     message: expect.stringContaining('Too little Δv left to hover'),
   })
+  // A failed flight has no running pilot to give the status line back to.
+  // Keep the explanation available when the pilot returns to the deck.
+  deck.command({ type: 'close' })
+  clock.mockReturnValue(21_000)
+  deck.command({ type: 'toggle' })
+  expect(step()).toMatchObject({
+    refused: true,
+    message: expect.stringContaining('Too little Δv left to hover'),
+  })
+  deck.command({ type: 'cut' })
+  expect(step()).toMatchObject({ refused: false, message: 'Engines off' })
 }, 20_000)

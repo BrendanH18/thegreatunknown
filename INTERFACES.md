@@ -1494,8 +1494,12 @@ planetocentric degrees in [−90,90]. Slopes and tilt are degrees.
   input takes priority over assists. A marker indicates bearing and distance
   only. Validate a new guidance request before releasing the active
   controller. A refused request keeps the old mode, trim and thrust.
-  `LandingDisplay.refused` flags a reason in `message` for up to five
-  real seconds. Safety warnings still take priority.
+  `LandingDisplay.refused` flags an explanation in `message`. A rejected
+  command yields to the running pilot after five real seconds. If orbital
+  Approach fails after starting, keep the reason through closing and
+  reopening the deck. A new mode, guidance, thrust or change of primary
+  retires that result and any engine-off notice. Safety warnings still
+  take priority.
   At up to 5 km in Manual and Level, the fast descent cue allows
   ten seconds at the current vertical acceleration (ignoring net lift)
   before full upright braking. This is an estimate for choosing Rate.

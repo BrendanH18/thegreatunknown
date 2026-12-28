@@ -29,7 +29,6 @@ type Mutable<T> = { -readonly [P in keyof T]: T[P] }
 const deg = Math.PI / 180
 const stopped = zeroControls()
 const terrainWarning = 'Terrain data unavailable · reopen to retry'
-const cutNotice = 'Engines off'
 const manualNotice = 'Manual control'
 const limit = (v: number, max: number) => Math.min(max, Math.max(-max, v))
 
@@ -98,6 +97,9 @@ export function createLanding(
   let canTrim = false
   let engine = 0
   let info = ''
+  // A completed or interrupted manoeuvre can leave the deck idle for
+  // much longer than a refused command during an ongoing assist.
+  let lastStop: { message: string; failed: boolean } | null = null
   let refusal = ''
   let refusalUntil = 0
   let failure = ''
@@ -180,6 +182,7 @@ export function createLanding(
     nav.rails = false
     if (!descending) ship.hold = 'manual'
     info = ''
+    lastStop = null
     refusal = ''
   }
   function refuse(reason: string) {
@@ -190,9 +193,11 @@ export function createLanding(
   function clearStaleNotice() {
     // Guidance can start while the deck is closed, even on a coast.
     // Retire the old acknowledgement without clearing safety warnings.
-    if (info !== cutNotice && info !== manualNotice) return
-    const powered = nav.controls.throttle > 0
-    if (computer?.engaged || planning.display.guidance || (info === cutNotice && powered)) info = ''
+    if (!lastStop && info !== manualNotice) return
+    if (computer?.engaged || planning.display.guidance) {
+      lastStop = null
+      if (info === manualNotice) info = ''
+    } else if (nav.controls.throttle > 0) lastStop = null
   }
   function pilotMessage(hover: number) {
     // Burning fuel can restore enough lift before the refusal expires.
@@ -200,7 +205,7 @@ export function createLanding(
     if (refusal && performance.now() >= refusalUntil) refusal = ''
     // The HUD relies on the live impact warning even with the deck closed.
     if (refusal && !info.startsWith('Impact ') && !info.startsWith('Low fuel')) return refusal
-    return (descending && computer?.display.label) || info
+    return (descending && computer?.display.label) || info || lastStop?.message || ''
   }
   function hoverThrottle(g: LandingReading) {
     return ((ship.dryMass + ship.fuel) * g.gravity) / thrust
@@ -286,7 +291,7 @@ export function createLanding(
       planning.cancel()
       setMode('manual')
       Object.assign(nav.controls, stopped)
-      info = cutNotice
+      lastStop = { message: 'Engines off', failed: false }
       return
     }
     if (c.type === 'launch') {
@@ -346,7 +351,7 @@ export function createLanding(
     }
     refusal = ''
     computer?.disengage('')
-    planning.cancel('Landing controls selected')
+    planning.cancel('stopped by landing controls')
     if (c.type === 'throttle') {
       if (!Number.isFinite(c.value)) return
       if (d.mode !== 'level' && d.mode !== 'manual') setMode('manual')
@@ -378,6 +383,7 @@ export function createLanding(
       body = source(ship.frameId).body
       prepared = ''
       preparation++
+      lastStop = null
       if (info === terrainWarning) info = ''
       if (display) display.target = null
       if (controlled()) setMode('manual')
@@ -415,8 +421,10 @@ export function createLanding(
     if (descending) {
       if (!computer?.engaged) {
         setMode('manual')
-        if (computer?.stopAlert) refuse(computer.stopAlert)
-        else info = 'Orbital descent ended · check your trajectory'
+        lastStop = {
+          message: computer?.stopAlert || 'Orbital descent ended · check your trajectory',
+          failed: !!computer?.stopAlert,
+        }
       } else if (g.gap < 280 && Math.hypot(g.east, g.north) < 1 && Math.abs(g.vertical) < 1) {
         computer.disengage('')
         descending = false
@@ -462,13 +470,14 @@ export function createLanding(
       setMode('manual')
       nav.controls.throttle = 0
       visible = true
+      lastStop = { message, failed: false }
     } else {
       aim = solution.aim
       ship.hold = aim ? 'target' : 'manual'
       canTrim = gear.phase !== 'preparing' && solution.canTrim
       if (solution.outcome === 'hold') d.pace = 1
+      info = message
     }
-    info = message
   }
 
   function step(dt: number, level: number, fallback: Readonly<Vec3>) {
@@ -526,7 +535,8 @@ export function createLanding(
       (ship.landed && (info || (nav.paused && 'Stable support'))) ||
       (local() && gear.message) ||
       pilotMessage(d.hover)
-    d.refused = !!refusal && d.message === refusal
+    d.refused =
+      (!!refusal && d.message === refusal) || (!!lastStop?.failed && d.message === lastStop.message)
     d.fuel = ship.fuel
     // Pause clears physical input. The panel can still show the last
     // assisted setting or trim without feeding it back to the controls.

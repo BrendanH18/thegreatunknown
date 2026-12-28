@@ -121,7 +121,7 @@ export interface LandingDisplay extends LandingDemand {
   readonly phase: GearPhase
   readonly settling: boolean
   readonly active: boolean
-  /** The current message explains a refused guidance request. */
+  /** The current message explains a refused request or a failed orbital approach. */
   readonly refused?: boolean
   readonly message: string
   /** Manual trim or held input can request thrust with an empty tank. */

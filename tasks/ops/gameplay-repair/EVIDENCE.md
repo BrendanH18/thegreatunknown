@@ -545,3 +545,20 @@ The three tests per engine passed in Chromium and Linux WebKit on
 four separate button measurements during the five-second notice.
 A repeat with a single measurement confirmed that the text was visible
 until its timeout. The test now checks the notice first.
+
+### After an assist ends
+
+OP73 reproduced a stale “Orbit reached · thrust off” label on a ship
+burning at full power. With the lead's [flight tests](../../../tests/landingRefusal.test.ts)
+the label survived three changes of pilot on `27b3721a`. The tests
+actually fly To orbit, then run a planned burn, a guided descent or
+50% manual thrust. A separate test caught the old engagement notice
+after an immediate Manual takeover. OP70's late failure case also
+reproduced. The deck forgot why the descent had stopped within five
+seconds, even when nobody was flying.
+
+All five cases now pass within 130 tests across five flight suites.
+The gauges and messages change together. A failed Approach remains
+readable after a 20-second absence. Cut replaces the reason with the
+current engine state. A planned burn interrupted with Manual names
+the landing controls and reports the remaining burn.

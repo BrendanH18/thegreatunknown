@@ -19,6 +19,7 @@ import type {
   Stats,
   View,
 } from '../core/contracts'
+import { engagementNotice } from './autopilot'
 import { deviceAllowed } from './deviceAllowed'
 import { missionPlans } from '../core/missions'
 import { burnArmed } from '../game/guide'
@@ -588,6 +589,7 @@ export function createActions(t: Ticks, io: IO) {
     lesson?.advanced(seconds)
     timeout -= seconds
     if (
+      (!t.autopilot?.engaged && session.message.startsWith(engagementNotice)) ||
       (session.message === pausedHold && !t.nav.paused) ||
       (session.message === landingHold && (t.nav.paused || !t.landing?.assisted)) ||
       (session.message === levelNotice && (t.nav.paused || t.landing?.view()?.mode !== 'level')) ||

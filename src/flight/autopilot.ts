@@ -26,6 +26,8 @@ import { norm, sub } from '../physics/vectors'
 import type { createPlanning } from './planning'
 import type { Navigation, Terrain } from './telemetry'
 
+export const engagementNotice = 'Autopilot engaged'
+
 /** Search time per tick in flight, and per slice in the paused dialog. */
 const flying = 2 // ms
 const paused = 8
@@ -584,7 +586,7 @@ export function createAutopilot({ ship, nav, planning, system, terrain, rates, r
     display.title = chosen.title
     ponder()
     say(
-      'Autopilot engaged' + (cleared ? ' · burn plan cleared' : '') + ' · steer to take over',
+      engagementNotice + (cleared ? ' · burn plan cleared' : '') + ' · steer to take over',
       'select',
     )
     return ''
