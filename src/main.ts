@@ -108,7 +108,11 @@ async function launch() {
     !freshOrbit &&
     !['selftest', 'intro', 'mode', ...spotKeys].some((key) => query.has(key))
   let cleanUrl: string | undefined
-  if (resume && typeof pendingStart === 'string' && !rejected && !guestRetry) {
+  if (freshOrbit && location.pathname === '/play') {
+    // Consume the one-use confirmation below. Until the new orbit saves,
+    // a reload requests Earth again without authorising a replacement.
+    opening = { mode: 'sol', seed: 1 }
+  } else if (resume && typeof pendingStart === 'string' && !rejected && !guestRetry) {
     // This tab has an unanswered choice or a start with no verified save.
     // A copied /play link still resumes the recipient's own latest save.
     opening = readLaunch(new URLSearchParams(pendingStart))
@@ -137,7 +141,7 @@ async function launch() {
     guestChoice === 'tutorial' ? { mode: 'sol', seed: 1 } : (guestChoice ?? opening)
   // The briefing can change the mode and seed supplied by a link. Keep
   // only the resulting request. An occupied slot must ask again on reload.
-  if (selected && !rejected && !freshOrbit) entry.pendingStart = launchQuery(selected).toString()
+  if (selected && !rejected) entry.pendingStart = launchQuery(selected).toString()
   if (
     cleanUrl ||
     guestRetry !== undefined ||

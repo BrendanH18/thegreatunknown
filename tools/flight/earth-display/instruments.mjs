@@ -199,13 +199,10 @@ export function instruments(root) {
       buttons([])
       trace.hidden = true
       root.dataset.stage = error ? 'error' : 'closed'
-      if (error)
-        describe(['Return interrupted', 'The flight could not continue. Start again from orbit.'])
-      else
-        describe([
-          advice[completed]?.[0] ?? 'Flight ended',
-          'Start again from orbit or choose another flight.',
-        ])
+      describe([
+        error ? 'Return interrupted' : (advice[completed]?.[0] ?? 'Flight ended'),
+        'Restart checks for saved flights. To plan another descent, choose Earth Return in Flights.',
+      ])
       const restart = doc.createElement('button')
       restart.type = 'button'
       restart.dataset.command = 'restart'

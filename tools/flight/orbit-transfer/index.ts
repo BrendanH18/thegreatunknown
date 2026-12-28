@@ -165,7 +165,9 @@ function install(stop: (() => void) | undefined, signal: AbortSignal) {
   let paused = false
   let freshOrbit = location.hash === '#fresh-orbit'
   const flights = location.hash === '#flights'
-  if (freshOrbit || flights) history.replaceState(null, '', flightPath())
+  // Boot consumed the restart confirmation. Keep any pending flight choice
+  // while removing the one-use planner or menu fragment.
+  if (freshOrbit || flights) history.replaceState(history.state, '', flightPath())
   installReturn((dispatch) => {
     if (closed || transferring || document.hidden) return
     const canvas = document.querySelector<HTMLCanvasElement>('#space')
@@ -487,8 +489,9 @@ function install(stop: (() => void) | undefined, signal: AbortSignal) {
         show(
           'restart',
           leave +
-            'Your first change in the new orbit, even selecting a target, triggers autosave. ' +
-            `Any existing ${flightNames.sol} save moves to local backup and replaces any older backup. Restore it from Saved flights.`,
+            'For guests with no Earth save, the new orbit can autosave when it pauses automatically. ' +
+            `Your first change, even selecting a target, moves any existing ${flightNames.sol} save to local backup. ` +
+            'This may replace an older backup. Restore the previous flight from Saved flights.',
           'Start Earth Exploration',
         )
         return
