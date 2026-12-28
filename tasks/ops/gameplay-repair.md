@@ -74,3 +74,5 @@ files and sends each change through independent Claude review.
 | G26 | `bx_f3pjx43d` | Fly the outward mission in the game with real controls |
 | Lead | `bx_xvcvvugn` | Optional fast-forward on extended unpowered transfer coasts |
 | G27 | `bx_rv75up3j` | Review and file a completed docking mission from the berth |
+| Lead | `bx_wwn3enwq` | Unit and lunar route checks before final integration |
+| G28 | `bx_gdfy3spz` | Distinguish competing autosaves and cloud copies with known dates and seeds |
