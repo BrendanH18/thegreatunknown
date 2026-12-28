@@ -446,7 +446,10 @@ export function createTransfer(
       return `Path falls back to ${body.name} · ${how} first`
     }
     const orbit = here === target && settledOrbit(situation, target)
-    return orbit && !moonReturn(tree.sources, target, ship, orbit, terrain) ? already : null
+    if (!orbit) return null
+    const leg = moonReturn(tree.sources, target, ship, orbit, terrain)
+    if (leg === 'coast') return `Coast past apoapsis · then review ${name} again`
+    return leg ? null : already
   }
 
   function keep({ ship, time }: Situation, next: RoutePlan) {

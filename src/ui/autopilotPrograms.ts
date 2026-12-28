@@ -70,8 +70,13 @@ export function destinations(flight: Local) {
   const groups: DestinationGroup[] = []
   if (passing(flight) && parkingRadius(primary, null) !== null)
     groups.push({ title: 'Here · enter orbit', bodies: [body], tooSmall: [] })
-  else if (moonReturn(sources, primary, flight.ship, flight.orbit, terrainOf(flight)))
-    groups.push({ title: 'Here · review approach', bodies: [body], tooSmall: [] })
+  else {
+    const leg = moonReturn(sources, primary, flight.ship, flight.orbit, terrainOf(flight))
+    if (leg) {
+      const title = leg === 'coast' ? 'Here · after apoapsis' : 'Here · review approach'
+      groups.push({ title, bodies: [body], tooSmall: [] })
+    }
+  }
   for (const hop of ['child', 'parent', 'sibling'] as const) {
     const near = sources.filter((s) => s.body.id !== body.id && hopBetween(primary, s) === hop)
     if (!near.length) continue

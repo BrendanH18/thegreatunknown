@@ -377,6 +377,37 @@ describe('transfers after reopening a flight', { timeout: 60_000 }, () => {
     }
   })
 
+  it('explains how to resume a Saturn return while still climbing away from Hyperion', () => {
+    const c = cockpit(parked('hyperion', arrivalTime + day, { fuel: 12_000 }))
+    const request = { program: 'transfer', targetId: 'saturn' } as const
+    expect(c.quote(request).state).toBe('ready')
+    c.dispatch({ type: 'engage', request, target: 'saturn' })
+    flyUntil(c, () => c.ship.frameId === 'saturn' && c.display().phase === 'coasting')
+    const resumed = reopen(c)
+    resumed.t.select('saturn')
+    const flight = resumed.flight()
+    expect(destinations(flight)[0]).toMatchObject({
+      title: 'Here · after apoapsis',
+      bodies: [{ id: 'saturn' }],
+    })
+    expect(compose(initialChoice(flight, false), flight).request).toEqual(request)
+    expect(resumed.quote(request).reason).toBe('Coast past apoapsis · then review Saturn again')
+    resumed.dispatch({ type: 'engage', request })
+    expect(resumed.display().engaged).toBe(false)
+
+    // This exit is still climbing for about seven minutes. Follow the
+    // instruction with the real clock and try the same destination again.
+    resumed.dispatch({ type: 'panel', panel: 'flight' })
+    resumed.dispatch({ type: 'warp', factor: 100 })
+    resumed.step(300)
+    expect(resumed.now() - c.now()).toBeCloseTo(500, 0)
+    expect(destinations(resumed.flight())[0]?.title).toBe('Here · review approach')
+    const trip = journey(resumed, 'saturn')
+    expect(trip.quote.quote?.underway).toBe(true)
+    expect(trip.used).toBeLessThanOrEqual(trip.quote.quote!.deltaV)
+    expect(trip.message).toMatch(/^In orbit .* at Saturn$/)
+  })
+
   it('distinguishes a return from Io from ordinary bound Jupiter orbits', () => {
     const { mu, radius } = body('jupiter')
     const high = body('io').orbit!.periapsis

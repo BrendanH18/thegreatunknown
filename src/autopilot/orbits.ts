@@ -1,6 +1,7 @@
 import { relativeState } from '../core/frames'
 import type { Body, Ephemeris, GravitySource, Orbit, Situation, State } from '../core/contracts'
 import { empty } from '../physics/integration'
+import { conic, nextApoapsis } from '../physics/kepler'
 import { inner } from '../physics/vectors'
 
 // One place for the orbits the autopilot is willing to fly. Departure, arrival
@@ -97,22 +98,28 @@ export function parkingRadius(source: GravitySource, terrain: Situation['terrain
 /** A transfer down from a moon can already be bound before it brakes.
  * No program survives a reload. Look for the inbound leg from a moon's
  * orbital range to the usual parking pass, allowing for the moon's pull.
- * Only the transfer rehearsal can say how much braking is affordable. */
+ * Some exits still climb for a few minutes. Keep the destination in the
+ * picker over the last half hour of that climb, but never price braking
+ * before the ship turns. Only rehearsal can say how much is affordable. */
 export function moonReturn(
   sources: readonly GravitySource[],
   primary: GravitySource,
   ship: State,
   { periapsis, apoapsis }: Pick<Orbit, 'periapsis' | 'apoapsis'>,
   terrain: Situation['terrain'],
-) {
-  if (apoapsis === null || inner(ship.position, ship.velocity) >= 0) return false
+): 'approach' | 'coast' | null {
+  if (apoapsis === null) return null
   const parking = parkingRadius(primary, terrain)
-  if (parking === null || Math.abs(periapsis - parking) > 0.04 * parking) return false
-  if (periapsis < floorRadius(primary.body, terrain)) return false
-  return sources.some(({ body, soi }) => {
+  if (parking === null || Math.abs(periapsis - parking) > 0.04 * parking) return null
+  if (periapsis < floorRadius(primary.body, terrain)) return null
+  const fromMoon = sources.some(({ body, soi }) => {
     if (body.parentId !== primary.body.id || !body.orbit) return false
     const { periapsis: near, eccentricity: e } = body.orbit
     const far = (near * (1 + e)) / (1 - e)
     return apoapsis >= near - soi && apoapsis <= far + soi
   })
+  if (!fromMoon) return null
+  if (inner(ship.position, ship.velocity) < 0) return 'approach'
+  const untilHigh = nextApoapsis(conic(ship, primary.body.mu))
+  return untilHigh !== null && untilHigh <= 30 * 60 ? 'coast' : null
 }
