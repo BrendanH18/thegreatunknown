@@ -39,7 +39,7 @@ function readDuringReload() {
 // Collect can appear while the burn plan is still saving. Every save
 // posts the same null message. Subscribe only once this single writer
 // queues the Earth survey, before it can notify us or retire its copy.
-function collectOnSurveyReceipt() {
+function collectOnSurveyReceipt(changeWarp: boolean) {
   const channel = 'thegreatunknown.flight.sol'
   const put = IDBObjectStore.prototype.put
   IDBObjectStore.prototype.put = function (value, key) {
@@ -48,6 +48,19 @@ function collectOnSurveyReceipt() {
     const { record } = JSON.parse(new TextDecoder().decode(value.bytes)) as { record: FlightRecord }
     if (!record.voyage.snapshot.journal.discoveries.length) return request
     IDBObjectStore.prototype.put = put
+    if (changeWarp) {
+      // Change the live flight after capture but before IndexedDB can
+      // confirm it. Return to 1× without advancing the countdown.
+      queueMicrotask(() => {
+        for (const code of ['BracketRight', 'BracketLeft']) {
+          const event = new KeyboardEvent('keydown', { code, cancelable: true })
+          window.dispatchEvent(event)
+          window.dispatchEvent(new KeyboardEvent('keyup', { code }))
+          if (!event.defaultPrevented) return
+        }
+        sessionStorage.setItem('changed-warp', 'yes')
+      })
+    }
 
     // Exercise an unrelated notification before the survey commits.
     const earlier = new BroadcastChannel(channel)
@@ -67,15 +80,20 @@ function collectOnSurveyReceipt() {
   window.lunarClock.schedule(5 * 60, '.scan span', 'Collect')
 }
 
-for (const { delay, busy, receipt } of [
+for (const { delay, busy, receipt, changeWarp } of [
   { delay: 60 },
   { delay: 2700 },
   { delay: 2700, busy: true },
   { delay: 2700, busy: true, receipt: true },
+  { delay: 2700, busy: true, receipt: true, changeWarp: true },
 ]) {
   const interrupted = delay === 2700
   const reload = interrupted ? 'immediate' : 'ordinary'
-  const when = receipt ? ' on the survey save receipt' : busy ? ' with a busy archive' : ''
+  const when = receipt
+    ? ' on the survey save receipt' + (changeWarp ? ' after a warp change' : '')
+    : busy
+      ? ' with a busy archive'
+      : ''
   test(`a ${delay} s countdown saves a survey and dust through ${reload} reload${when}`, async ({
     page,
   }) => {
@@ -110,7 +128,7 @@ for (const { delay, busy, receipt } of [
     if (receipt) {
       await Promise.all([
         page.waitForEvent('framenavigated', ready),
-        page.evaluate(collectOnSurveyReceipt),
+        page.evaluate(collectOnSurveyReceipt, !!changeWarp),
       ])
     } else {
       await advance(page, elapsed * 60)
@@ -141,6 +159,9 @@ for (const { delay, busy, receipt } of [
     await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', ready)
     await expect(guidance).toBeHidden()
     await expect(button('Select target')).toHaveAccessibleDescription('Earth')
+    if (changeWarp) {
+      expect(await page.evaluate(() => sessionStorage.getItem('changed-warp'))).toBe('yes')
+    }
     if (busy) {
       expect(await page.evaluate(() => sessionStorage.getItem('countdown-reader'))).toBe('pending')
     }

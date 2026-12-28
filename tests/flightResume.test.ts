@@ -923,28 +923,39 @@ test('successive rewards follow a slow replacement without rotating the backup t
   expect(autosave.clear).toHaveBeenCalledExactlyOnceWith('sol')
 })
 
-test('the survey receipt waits until the next reward can use an empty recovery slot', async () => {
-  const { progress, journal, autosave, announce, slot } = setup()
-  let retire!: () => void
-  autosave.clear.mockImplementationOnce(() => new Promise<void>((resolve) => (retire = resolve)))
-  journal.discoveries = ['earth']
-  progress.observe()
-  await vi.advanceTimersByTimeAsync(0)
-  expect(slot.revision).toBe(2)
-  expect(autosave.clear).toHaveBeenCalledOnce()
-  expect(progress.surveySave()).toBe('pending')
-  expect(announce).not.toHaveBeenCalled()
-  retire()
-  await progress.flush()
-  expect(announce).toHaveBeenCalledExactlyOnceWith(null)
-  expect(progress.surveySave()).toBe('ready')
-  journal.sampled = ['earth']
-  progress.observe()
-  expect(autosave.write.mock.calls[1]![4]).toBeUndefined()
-  expect(progress.surveySave()).toBe('pending')
-  await progress.flush()
-  expect(announce).toHaveBeenCalledTimes(2)
-})
+test.each(['unchanged', 'newer flight edit'])(
+  'the survey receipt waits for an empty recovery slot with %s',
+  async (scenario) => {
+    const { progress, journal, autosave, announce, slot, ticks } = setup()
+    let retire!: () => void
+    autosave.clear.mockImplementationOnce(() => new Promise<void>((resolve) => (retire = resolve)))
+    journal.discoveries = ['earth']
+    progress.observe()
+    if (scenario === 'newer flight edit') {
+      ticks.nav.warp = 2
+      progress.observe()
+      ticks.nav.warp = 1
+      progress.observe()
+    }
+    await vi.advanceTimersByTimeAsync(0)
+    expect(slot.revision).toBe(2)
+    expect(progress.stats().unsaved).toBe(scenario === 'newer flight edit')
+    expect(autosave.clear).toHaveBeenCalledOnce()
+    expect(progress.surveySave()).toBe('pending')
+    expect(announce).not.toHaveBeenCalled()
+    retire()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(announce).toHaveBeenCalledExactlyOnceWith(null)
+    expect(progress.surveySave()).toBe('ready')
+    expect(progress.stats().unsaved).toBe(scenario === 'newer flight edit')
+    journal.sampled = ['earth']
+    progress.observe()
+    expect(autosave.write.mock.calls[1]![4]).toBeUndefined()
+    expect(progress.surveySave()).toBe('pending')
+    await progress.flush()
+    expect(announce).toHaveBeenCalledTimes(2)
+  },
+)
 
 test('Collect during retirement compares the old ID and keeps its own new reservation', async () => {
   const { progress, journal, write, autosave } = setup()

@@ -180,10 +180,15 @@ export function flightProgress(
     checkpoints++
     error = ''
     conflict = false
-    if (version === generation && !signal.aborted) {
-      dirty = false
-      if (t.nav.warp <= 1) window.removeEventListener('beforeunload', leaving)
-      await retireCopy()
+    if (!signal.aborted) {
+      const current = version === generation
+      if (current) {
+        dirty = false
+        if (t.nav.warp <= 1) window.removeEventListener('beforeunload', leaving)
+      }
+      // A warp change can leave the flight dirty even though this save
+      // covers the whole interruption copy. A newer copy needs to stay.
+      if (current || preserved?.generation === version) await retireCopy()
     }
     // Until the old recovery copy retires, Collect needs a guarded
     // read before it can write. Reloading on the receipt can discard
