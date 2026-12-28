@@ -792,14 +792,23 @@ export function createLandingPanel(
         ? display.message
         : (!critical && !caution && holdHint) || (paused ? note.textContent : ''),
     )
-    // Pause clears the live throttle. Descend and the powered climb can
-    // still steer on resume. A scheduled burn alone promises no braking.
+    // A zero sample can be a deliberate coast. Match the HUD's upright
+    // limit for local braking and its warning for a fast Rate near the pads.
+    // To orbit turns sideways for insertion. Level leaves thrust to the pilot.
     const auto = session?.autopilot
+    const localDescent =
+      pausedFlight &&
+      (mode === 'approach' || mode === 'rate') &&
+      Math.cos((ground.tilt * Math.PI) / 180) >= 0.7 &&
+      !(mode === 'rate' && display.vertical < -0.7 && ground.gap < 40) &&
+      !display.message.startsWith('Low fuel')
+    // Pause also clears the live throttle under external surface guidance.
     const guided =
       pausedFlight &&
-      auto?.engaged &&
-      (auto.request?.program === 'descend' ||
-        (auto.request?.program === 'ascend' && auto.phase === 'steering')) &&
+      (auto?.engaged
+        ? auto.request?.program === 'descend' ||
+          (auto.request?.program === 'ascend' && auto.phase === 'steering')
+        : flying && !session?.planner?.guidance && (mode === 'ascent' || localDescent)) &&
       canBrake(pausedFlight, display)
     const prediction =
       pausedFlight && !settling && phase !== 'supported'

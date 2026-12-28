@@ -1,5 +1,5 @@
-import { expect, test, type Locator } from '@playwright/test'
-import type { Session } from '../../src/core/contracts'
+import { expect, test, type Locator, type Page } from '@playwright/test'
+import type { LandingMode, Session } from '../../src/core/contracts'
 import { reachable } from '../m6-onboarding/view'
 import { button, last, mount, publish } from './fixture'
 
@@ -32,22 +32,17 @@ for (const [program, name] of [
   })
 }
 
-test('paused surface guidance distinguishes a coast forecast from loss of braking', async ({
-  page,
-}) => {
-  await page.clock.install()
-  const forecast = page.locator('.ldForecast')
-  const warning = page.locator('.ldWarn')
-  const show = async (
+function pausedSurface(page: Page) {
+  return async (
     vertical: number,
     program: 'descend' | 'ascend' | 'coast' | null,
-    fuel = 15000,
+    { mode = 'manual' as LandingMode, fuel = 15000, gap = 492, tilt = 0, message = '' } = {},
   ) => {
     await page.clock.fastForward(120)
     await page.evaluate(
-      ({ vertical, fuel, program }) => {
+      ({ vertical, fuel, program, mode, gap, tilt, message }) => {
         const radius = 1_737_400
-        const altitude = 500
+        const altitude = gap + 8
         const session = {
           flight: {
             time: 1,
@@ -74,16 +69,34 @@ test('paused surface guidance distinguishes a coast forecast from loss of brakin
           ...window.display.reading,
           bodyId: 'moon',
           name: 'Moon',
-          gap: altitude - 8,
+          gap,
+          tilt,
           vertical,
           gravity: 1.62,
         }
-        const display = { ...window.display, reading, mode: 'manual', fuel, throttle: 0 } as const
+        const display = {
+          ...window.display,
+          reading,
+          mode,
+          fuel,
+          message,
+          vertical: mode === 'rate' ? -10 : 0,
+          throttle: 0,
+        }
         window.deck.update(display, true, '', true, '', session)
       },
-      { vertical, fuel, program },
+      { vertical, fuel, program, mode, gap, tilt, message },
     )
   }
+}
+
+test('paused surface guidance distinguishes a coast forecast from loss of braking', async ({
+  page,
+}) => {
+  await page.clock.install()
+  const forecast = page.locator('.ldForecast')
+  const warning = page.locator('.ldWarn')
+  const show = pausedSurface(page)
   for (const vertical of [-25, 0, 10]) {
     await show(vertical, vertical > 0 ? 'ascend' : 'descend')
     await expect(page.locator('.ldStatus')).toHaveText('Autopilot')
@@ -95,7 +108,7 @@ test('paused surface guidance distinguishes a coast forecast from loss of brakin
   await show(-150, 'descend')
   await expect(warning).toHaveText('Impact risk · Check thrust')
   await expect(forecast).toHaveClass(/ldCaution/)
-  await show(0, 'descend', 0)
+  await show(0, 'descend', { fuel: 0 })
   await expect(warning).toContainText('Fuel exhausted')
   await expect(forecast).toHaveText('Impact risk · Thrust off')
   await show(0, 'coast')
@@ -758,4 +771,38 @@ test('the instrument samples at 10 Hz and surfaces mode changes and hazards imme
   await publish(page, { phase: 'fault', message: 'Gear unavailable' })
   await expect(page.locator('.ldWarn')).toHaveText('Gear unavailable')
   await expect(page.getByRole('slider')).toBeHidden()
+})
+
+test('paused local coasts require guidance and room to brake', async ({ page }) => {
+  await page.clock.install()
+  const forecast = page.locator('.ldForecast')
+  const show = pausedSurface(page)
+  for (const [mode, gap, vertical, tilt] of [
+    ['approach', 1618, -97, 0],
+    ['ascent', 34000, 110, 90],
+    ['rate', 4500, -3, 0],
+  ] as const) {
+    await show(vertical, null, { mode, gap, tilt, fuel: 18000 })
+    await expect(page.locator('.ldPower')).toHaveText('0.0%')
+    await expect(forecast).toHaveText('Impact risk without thrust')
+    await expect(forecast).not.toHaveClass(/ldCaution/)
+    await show(vertical, null, { mode, gap, tilt, fuel: 0 })
+    await expect(forecast).toHaveText('Impact risk · Thrust off')
+    await expect(forecast).toHaveClass(/ldCaution/)
+  }
+  await show(-97, null, { mode: 'approach' })
+  await expect(forecast).toHaveClass(/ldCaution/)
+  await show(-25, null, { mode: 'approach', message: 'Impact risk · little room to brake' })
+  await expect(forecast).toHaveClass(/ldCaution/)
+  await show(-3, null, { mode: 'rate', message: 'Low fuel · under 15 s of hover', fuel: 1 })
+  await expect(forecast).toHaveClass(/ldCaution/)
+  await show(-3, null, { mode: 'rate', tilt: 60 })
+  await expect(forecast).toHaveClass(/ldCaution/)
+  await show(-3, null, { mode: 'rate', gap: 25 })
+  await expect(forecast).toHaveClass(/ldCaution/)
+  for (const mode of ['manual', 'level'] as const) {
+    await show(-3, null, { mode })
+    await expect(forecast).toHaveText('Impact risk · Thrust off')
+    await expect(forecast).toHaveClass(/ldCaution/)
+  }
 })
