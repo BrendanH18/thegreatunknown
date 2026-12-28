@@ -721,12 +721,12 @@ export function createLandingPanel(
         : tipped
           ? 'Level to under 5° tilt'
           : ''
-    let caution =
-      phase === 'offline'
-        ? hasFuel
-          ? 'Landing gear offline · climb or retry'
-          : 'Landing gear offline · retry'
-        : hazard || (!ground.eligible ? 'Landing unavailable' : advice)
+    let caution = hazard || (!ground.eligible ? 'Landing unavailable' : advice)
+    if (phase === 'offline')
+      caution = hasFuel ? 'Landing gear offline · climb or retry' : 'Landing gear offline · retry'
+    // The site still reads “Check site”. Give the pilot the time-critical
+    // brake command now and describe the terrain once Rate takes over.
+    else if (fast && canBrake) caution = advice
     if (phase === 'crashed' || phase === 'fault') caution = display.message || phases[phase]
     else if (!hasFuel) {
       const empty = throttleDemand > 0 ? 'No fuel · Thrust off' : 'Fuel exhausted'
