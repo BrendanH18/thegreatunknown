@@ -848,3 +848,4 @@ and run non-browser checks on their respective Boats.
 | OP105 | `bx_awr63t6e` | Opus 5.6 High verify the final seconds of affordable paid climbs, including three seconds to Cut and the jump fare warnings. |
 | OP106 | `bx_z4guffnn` | Opus 5.6 High recheck the low-fuel sidestep and full landing sequence from uneven ground on Mars and the Moon. |
 | OP104 | `bx_2dhm25wn` | Opus 5.6 High verify the small moon survey and recovery, including flight advice with a drive and after a first scan. |
+| OP107 | `bx_sjsqxt5h` | Opus 5.6 High check the Survey course UI, editor, forecast, save restoration, tutorial and real flight stills. |
