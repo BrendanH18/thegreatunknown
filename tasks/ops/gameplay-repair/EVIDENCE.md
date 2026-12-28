@@ -34,6 +34,19 @@ the local handoff describes that assignment’s own captures.
   stayed under the 15% limit. The columns distinguish an active lesson
   (`busy`) from the unanswered invitation (`offer`). The log can expire
   while guidance is still armed (`objective`).
+* For the [portrait phone](G114/HANDOFF.md), check the short and tall
+  layouts as well as the expanded sound menu. On a short tablet, tap
+  **Abort burn** directly while the invitation is unanswered. The pilot
+  returns to the saved plan and can still choose sound. At 720 × 540 the
+  Chromium control overlay used 61,082 pixels [before](lead/custom/before/offer-tapped-720x540.png)
+  and 52,788 [after](lead/custom/after/offer-tapped-720x540.png).
+  At 800 × 540 it dropped from [66,210](lead/custom/before/offer-tapped-800x540.png)
+  to [60,881](lead/custom/after/offer-tapped-800x540.png). These comparisons
+  isolate the sound choices. The earlier CSV's `aborted` rows follow
+  **Hide tips** first. In the combined low-detail run on `bx_hy83yh5x`
+  with the changes through `0a721f16`, all eight custom burn tests passed.
+  None of the 160 Chromium and WebKit frames covered a projected instrument
+  pixel. The largest overlay filled 14.864% of the frame.
 * The [split-screen run](G98/HANDOFF.md) includes touch, pointer,
   daylight and the expanded sound controls. At full thrust with the
   pointer over [Inspect](G98/hover-after/burning-inspect-471x511.png),
