@@ -16,7 +16,7 @@ import { controls } from './controls'
 import { entryInstruments, type EntrySource } from './entry'
 import { glass } from './glass'
 import { engaged, guidanceBox } from './guidance'
-import { trimRisk } from './landingRisk'
+import { localRange, trimRisk, unassistedRisk } from './landingRisk'
 import { lessonView, closedEditor, type LessonAdapter } from './lesson'
 import { focusFlight, menus } from './menus'
 import { disable, key, measure, write as writeText, writeReading } from './readings'
@@ -520,7 +520,8 @@ export function createHud(
     // A pilot may close the landing deck to scan or walk. Keep the
     // instruments relative to the ground while the ship is supported
     // or flying on surface trim, even on a rotating world.
-    const landing = hud.classList.contains('landingOpen') ? null : surface?.()
+    const deckOpen = hud.classList.contains('landingOpen')
+    const landing = deckOpen ? null : surface?.()
     const ground = landing?.reading
     // Input stays live at burnout. The instruments describe available
     // thrust, matching the cockpit, plume and engine sound.
@@ -532,12 +533,21 @@ export function createHud(
       flight,
       landing ? (delivered > 0 && !dry ? 'powered' : 'unpowered') : undefined,
     )
+    // The orbital forecast reports air entry before periapsis. Near the
+    // ground use the live approach instead, even after releasing assist.
+    const landingRisk = !!landing && !controlledLanding(landing)
+    const unsafeDescent =
+      !deckOpen &&
+      !flight.paused &&
+      !ship.landed &&
+      ship.integrity > 0 &&
+      (landing ? landing.reading.gap <= localRange && landingRisk : unassistedRisk(flight))
     const collision = !!hazard && (hazard.startsWith('Impact ') || hazard.startsWith('Terrain '))
     const emptyTank = dry && demand > 0 && !flight.excursion
     const critical =
       emptyTank ||
-      (collision &&
-        (!landing || hazard.startsWith('Impact forecast') || !controlledLanding(landing)))
+      unsafeDescent ||
+      (collision && (!landing || hazard.startsWith('Impact forecast') || landingRisk))
     // During the last metres of a manual descent the trim itself can
     // be insufficient. The ship is already firing, so say what to check.
     const lowTrim =
@@ -546,15 +556,16 @@ export function createHud(
       delivered > 0 &&
       !dry &&
       hazard?.startsWith('Impact risk')
-    const warning = lowTrim
-      ? 'Impact risk · Check thrust'
-      : emptyTank && !collision
-        ? emptyFuel
-        : hazard
+    const warning =
+      unsafeDescent || lowTrim
+        ? delivered > 0 && !dry
+          ? 'Impact risk · Check thrust'
+          : 'Impact risk · Thrust off'
+        : emptyTank && !collision
+          ? emptyFuel
+          : hazard
     // Repeating an input (including Scan or a rejected warp request)
     // must not hide a live impact warning for the rest of a descent.
-    const unsafeDescent =
-      landing && collision && !flight.paused && !ship.landed && ship.integrity > 0
     const message = critical && (session.messageIsStatus || unsafeDescent) ? '' : session.message
     displayedView = view
     firing = Boolean(controls.throttle)
