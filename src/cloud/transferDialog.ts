@@ -20,7 +20,7 @@ interface Pilot {
   previous: string | undefined
 }
 
-function summary(report: TransferReport, problem: string) {
+function summary(report: TransferReport, problem: string, guestAction: string) {
   const { uploaded, existing, unverified, blocked, failed } = report
   const lines: string[] = []
   if (uploaded) lines.push(uploaded === 1 ? '1 flight uploaded.' : uploaded + ' flights uploaded.')
@@ -45,11 +45,37 @@ function summary(report: TransferReport, problem: string) {
         modes(report.preserved) +
         '. Find previous device flights under Saved flights → Preserved copies.',
     )
-  if (blocked.length)
+  if (blocked.guestRecovery.length)
     lines.push(
       'Check ' +
-        modes(blocked) +
-        '. Reopen the game to resume interrupted flights. Check Account & saves for pending uploads or conflicts before retrying.',
+        modes(blocked.guestRecovery) +
+        '. Choose ' +
+        guestAction +
+        ' to review the interrupted guest flight. Then return to your account to retry the transfer.',
+    )
+  if (blocked.guestChanged.length)
+    lines.push(
+      'Check ' +
+        modes(blocked.guestChanged) +
+        '. The guest save changed. Retry to review it again.',
+    )
+  if (blocked.accountRecovery.length)
+    lines.push(
+      'Check ' +
+        modes(blocked.accountRecovery) +
+        '. Reopen the game as this pilot on this device to resume the interrupted account flight before retrying.',
+    )
+  if (blocked.device.length)
+    lines.push(
+      'Check ' +
+        modes(blocked.device) +
+        ' in Flights → New & saved flights as this pilot on this device.',
+    )
+  if (blocked.account.length)
+    lines.push(
+      'Check ' +
+        modes(blocked.account) +
+        ' in Account & saves for pending uploads or conflicts before retrying.',
     )
   if (failed.length)
     lines.push(
@@ -112,17 +138,21 @@ function describeSlot(details: HTMLElement, item: TransferSlot, choose: boolean)
   ] as const
   const flights = copies.flatMap(([, flight]) => (flight ? [flight] : []))
   const now = new Date()
-  const previews = new Set<string>()
+  const previews = new Map<string, string>()
+  let matching = false
   for (const [label, flight] of copies) {
     if (!flight) continue
     const others = flights.filter((other) => other !== flight)
     const preview = choiceDescription(item.mode, flight, others, now)
-    previews.add(preview)
+    const previous = previews.get(preview)
+    if (previous && !(item.syncedPair && previous === 'Device' && label === 'Cloud'))
+      matching = true
+    previews.set(preview, label)
     const line = document.createElement('p')
     line.textContent = label + ' · ' + preview
     description.append(line)
   }
-  if (previews.size < flights.length) {
+  if (matching) {
     const note = document.createElement('p')
     note.textContent = matchingPreviews
     description.append(note)
@@ -163,6 +193,7 @@ export async function showTransfer(
   })
 
   const dialog = document.createElement('dialog')
+  const guestAction = document.querySelector('main.boarding') ? 'Play as guest' : 'Switch to guest'
   dialog.className = 'browser-transfer'
   dialog.ariaLabel = 'Transfer browser flights'
   dialog.innerHTML = `<style>${styles}</style>
@@ -171,7 +202,7 @@ export async function showTransfer(
       <p role="status">Checking guest flights in this browser…</p>
       <div></div>
       <p class="originals">Originals stay in this browser. Guest files in Preserved copies don’t transfer.
-        To export one, sign out and open Saved flights → Preserved copies.</p>
+        To export one as a guest, open Flights → New & saved flights → Preserved copies.</p>
     </section>
     <footer><button autofocus>Cancel</button><button hidden>Replace account flights</button></footer>`
   const title = dialog.querySelector('h2')!
@@ -185,7 +216,7 @@ export async function showTransfer(
     unverified: 0,
     outsideHistory: 0,
     skipped: [],
-    blocked: [],
+    blocked: { guestRecovery: [], guestChanged: [], accountRecovery: [], device: [], account: [] },
     failed: [],
     preserved: [],
     history: false,
@@ -300,7 +331,7 @@ export async function showTransfer(
     if (lifetime.signal.aborted) return
     finished = true
     title.textContent = 'Browser flights'
-    status.textContent = summary(report, problem)
+    status.textContent = summary(report, problem, guestAction)
     details.replaceChildren()
     replace.hidden = true
     cancel.textContent = 'Done'

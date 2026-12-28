@@ -48,6 +48,7 @@ export interface TransferSlot {
   adopt: boolean
   device?: SaveDetails & { seed: number | null }
   cloud?: CloudSave
+  syncedPair?: boolean
 }
 interface Plan extends TransferSlot {
   state: SyncState
@@ -56,13 +57,21 @@ interface Plan extends TransferSlot {
   outsideHistory: number
 }
 
+type BlockReason = 'guestRecovery' | 'guestChanged' | 'accountRecovery' | 'device' | 'account'
+
+class TransferConflict extends ArchiveConflict {
+  constructor(readonly reason: BlockReason) {
+    super()
+  }
+}
+
 export interface TransferReport {
   uploaded: number
   existing: number
   unverified: number
   outsideHistory: number
   skipped: Mode[]
-  blocked: Mode[]
+  blocked: Record<BlockReason, Mode[]>
   failed: Mode[]
   preserved: Mode[]
   history: boolean
@@ -221,7 +230,8 @@ function guestFlights(openWorld: OpenTransferWorld, signal: AbortSignal) {
             throw error
           // A verified interruption with a competing parent needs a
           // decision in the game. Leave this entire mode untouched.
-          if (source.kind === 'recovery' && interruption) report.blocked.push(interruption.mode)
+          if (source.kind === 'recovery' && interruption)
+            report.blocked.guestRecovery.push(interruption.mode)
           else report.unverified++
         }
       }
@@ -236,7 +246,7 @@ function guestFlights(openWorld: OpenTransferWorld, signal: AbortSignal) {
       flights.sort((a, b) => order(a) - order(b))
       const unique = new Map<string, Flight>()
       for (const flight of flights) {
-        if (report.blocked.includes(flight.mode)) continue
+        if (report.blocked.guestRecovery.includes(flight.mode)) continue
         const other = unique.get(flight.fingerprint)
         if (other) {
           // Keep the newest source and date, but recognise an older slot's
@@ -294,6 +304,24 @@ export async function transferFlights(
   const checkpoint = recoverySlot(namespace)
   const { transfer } = account
   const open = connections(namespace)
+  async function reportBlock(mode: Mode, error: unknown) {
+    if (error instanceof TransferConflict) {
+      report.blocked[error.reason].push(mode)
+      return
+    }
+    // A closing tab can create an account interruption between available()
+    // and the final guarded write. Recheck only after a refused transaction.
+    if (error instanceof ArchiveConflict) {
+      const copy = await checkpoint.read(signal).catch(() => undefined)
+      signal.throwIfAborted()
+      if (copy?.record.voyage.snapshot.journal.mode === mode) {
+        report.blocked.accountRecovery.push(mode)
+        return
+      }
+    }
+    report.blocked.account.push(mode)
+  }
+
   async function available(mode: Mode, previous?: SyncState) {
     const state = await transfer.log.state(mode, signal)
     if (
@@ -301,7 +329,8 @@ export async function transferFlights(
       (previous && (state.revision !== previous.revision || state.base !== previous.base))
     )
       conflict()
-    if ((await checkpoint.read(signal))?.record.voyage.snapshot.journal.mode === mode) conflict()
+    if ((await checkpoint.read(signal))?.record.voyage.snapshot.journal.mode === mode)
+      throw new TransferConflict('accountRecovery')
     ui.checkSession()
     return state
   }
@@ -353,13 +382,21 @@ export async function transferFlights(
         ? prior.header.revision !== state.revision
         : prior.kind !== 'missing' || state.revision)
     )
-      conflict()
+      throw new TransferConflict('device')
     const outsideHistory = flights.length - fingerprints.length
     if (!prior) {
       report.existing += fingerprints.length
       report.outsideHistory += outsideHistory
       return
     }
+    // A sync receipt can outlive the bytes it acknowledged. Only count the
+    // two previews as one choice when the verified file still matches too.
+    const syncedPair =
+      adopt &&
+      prior.kind === 'healthy' &&
+      head &&
+      state.base === head.id &&
+      (await transfer.source(mode, signal)).digest === head.digest
     return {
       mode,
       state,
@@ -370,11 +407,21 @@ export async function transferFlights(
       adopt,
       fingerprints,
       outsideHistory,
+      ...(syncedPair && { syncedPair }),
       ...(adopt &&
         prior.kind === 'healthy' && {
           device: { ...transfer.details(prior.header), seed: prior.header.seed },
         }),
       ...(head && (!earlierOnly || history.length + uploads.length > 3) && { cloud: head }),
+    }
+  }
+
+  async function reopenGuest(flight: Flight, digest?: string) {
+    try {
+      return await guest.reopen(flight, digest)
+    } catch (error) {
+      if (error instanceof ArchiveConflict) throw new TransferConflict('guestChanged')
+      throw error
     }
   }
 
@@ -384,7 +431,7 @@ export async function transferFlights(
     // The API compares the full ordered history under the slot lock before
     // adding an earlier version. An intervening autosave prompts a retry.
     for (const { flight, position } of uploads) {
-      const row = await guest.reopen(flight)
+      const row = await reopenGuest(flight)
       await available(mode, state)
       const published = await remote.upload(
         mode,
@@ -404,7 +451,7 @@ export async function transferFlights(
     if (!head || (await remote.list(signal))[mode][0]?.id !== head.id) conflict()
     await available(mode, state)
     if (adopt) {
-      const row = await guest.reopen(incoming, head.digest)
+      const row = await reopenGuest(incoming, head.digest)
       ui.checkSession()
       // The receipt, confirmed head, previous account slot and verified
       // browser flight are all committed in the same IndexedDB transaction.
@@ -446,7 +493,7 @@ export async function transferFlights(
       } catch (error) {
         signal.throwIfAborted()
         if (error instanceof SessionChanged) throw error
-        report.blocked.push(mode)
+        await reportBlock(mode, error)
       }
     }
     // A receipt alone doesn't change a flight. Offer every actual transfer
@@ -472,7 +519,7 @@ export async function transferFlights(
         signal.throwIfAborted()
         if (error instanceof SessionChanged || error instanceof RateLimit) throw error
         if (error instanceof StaleSave || error instanceof ArchiveConflict)
-          report.blocked.push(item.mode)
+          await reportBlock(item.mode, error)
         else report.failed.push(item.mode)
       }
     }

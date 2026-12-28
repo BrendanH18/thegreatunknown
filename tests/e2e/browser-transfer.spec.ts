@@ -320,28 +320,54 @@ test('a linked write sets the replacement preview, history and cross-mode upload
   }
 })
 
+function competingGuest(): Seed[] {
+  return [
+    { text: legacy(5), commitId: randomUUID() },
+    {
+      text: legacy(6),
+      kind: 'recovery',
+      date: savedAt + 60000,
+      baseRevision: 0,
+      commitId: randomUUID(),
+    },
+  ]
+}
+
+async function guestChoices(page: Page) {
+  await expect(button(page, 'Recover Sandbox')).toHaveAccessibleDescription(
+    /^Autosave · Docked at Meridian/,
+    { timeout: 60000 },
+  )
+  await expect(button(page, 'Continue Sandbox')).toHaveAccessibleDescription(
+    /^On this device · Exploring Moon/,
+  )
+}
+
 test('another writer at the next revision blocks only the interrupted mode', async ({ page }) => {
+  test.setTimeout(90000)
   const pilot = await setup(page)
   try {
+    await lowDetail(page)
     await pilot.publish(legacy(4))
-    await seed(page, [
-      { text: legacy(3) },
-      { text: legacy(5), commitId: randomUUID() },
-      {
-        text: legacy(6),
-        kind: 'recovery',
-        date: savedAt + 60000,
-        baseRevision: 0,
-        commitId: randomUUID(),
-      },
-    ])
+    await seed(page, [{ text: legacy(3) }, ...competingGuest()])
+    await page.evaluate(({ selection, user }) => localStorage.setItem(selection, user), {
+      selection,
+      user: pilot.user,
+    })
     const guest = await flightStorage(page, 'sandbox')
     await page.goto(pilot.origin + '/account')
     await button(page, transfer).click()
-    await expect(panel(page)).toContainText('1 flight uploaded. Check Sandbox.')
+    await expect(panel(page)).toContainText(
+      '1 flight uploaded. Check Sandbox. Choose Switch to guest',
+    )
+    await capture(page, 'guest-account')
     expect(await pilot.files('sol')).toEqual([legacy(3)])
     expect(await pilot.files('sandbox')).toEqual([legacy(4)])
     expect((await flightStorage(page, 'sandbox', true))?.slot.digest).toBeUndefined()
+    await button(page, 'Done').click()
+    await button(page, 'Switch to guest').click()
+    await guestChoices(page)
+    expect(await page.evaluate((key) => localStorage.getItem(key), selection)).toBeNull()
     expect(await flightStorage(page, 'sandbox')).toEqual(guest)
   } finally {
     await pilot.close()
@@ -362,7 +388,7 @@ test('changing either guest copy during review prevents replacing the cloud flig
     await expect(panel(page)).toContainText('Incoming · Exploring Moon')
     await seed(page, [recovery])
     await button(page, 'Replace account flights').click()
-    await expect(panel(page)).toContainText('Check Sandbox.')
+    await expect(panel(page)).toContainText('Check Sandbox. The guest save changed')
     await button(page, 'Done').click()
     for (const changed of [{ ...slot, text: legacy(4) }, recovery]) {
       await seed(page, [slot, recovery])
@@ -371,7 +397,7 @@ test('changing either guest copy during review prevents replacing the cloud flig
       await seed(page, [changed])
       const guest = await flightStorage(page, 'sandbox')
       await button(page, 'Replace account flights').click()
-      await expect(panel(page)).toContainText('Check Sandbox.')
+      await expect(panel(page)).toContainText('Check Sandbox. The guest save changed')
       await button(page, 'Done').click()
       expect(await flightStorage(page, 'sandbox')).toEqual(guest)
       expect(await pilot.files('sandbox')).toEqual([legacy(4)])
@@ -433,7 +459,9 @@ test('a new pilot transfers all modes, a backup and a recovery flight without la
     await expect(panel(page)).toContainText('5 flights uploaded', { timeout: 20000 })
     await expect(panel(page)).toContainText('Earlier cloud saves')
     await expect(panel(page)).toContainText('Guest files in Preserved copies don’t transfer.')
-    await expect(panel(page)).toContainText('sign out and open Saved flights → Preserved copies')
+    await expect(panel(page)).toContainText(
+      'as a guest, open Flights → New & saved flights → Preserved copies',
+    )
     await expect(button(page, 'Done')).toBeInViewport({ ratio: 1 })
     await capture(page, 'transferred')
     await button(page, 'Done').click()
@@ -545,6 +573,32 @@ test('signup can transfer Earth and leave a newer account Sandbox for a later de
 
 test.describe('transfer choices on a phone', () => {
   test.use(touchViewport(390, 844))
+
+  test('signup directs a guest interruption to the guest chooser', async ({ page }) => {
+    test.setTimeout(90000)
+    const pilot = await setup(page)
+    try {
+      await lowDetail(page)
+      await seed(page, competingGuest())
+      const guest = await flightStorage(page, 'sandbox')
+      await page.goto(pilot.origin + '/account?welcome=1')
+      await button(page, transfer).tap()
+      const status = panel(page).getByRole('status')
+      await expect(status).toContainText('Check Sandbox. Choose Play as guest')
+      await expect(status).not.toContainText('Account & saves')
+      await expect(status).toBeInViewport({ ratio: 1 })
+      await expect(button(page, 'Done')).toBeInViewport({ ratio: 1 })
+      await capture(page, 'guest-signup')
+      await button(page, 'Done').tap()
+      await button(page, 'Play as guest').tap()
+      await guestChoices(page)
+      await capture(page, 'guest-choices')
+      expect(await flightStorage(page, 'sandbox')).toEqual(guest)
+      expect(pilot.writes).toEqual([])
+    } finally {
+      await pilot.close()
+    }
+  })
 
   test('an account pilot can replace just one slot after a concurrent save', async ({ page }) => {
     const pilot = await setup(page)
@@ -795,8 +849,10 @@ test('a backup older than three retained versions stays in the browser without r
 })
 
 test('an account interruption protects its mode while another mode transfers', async ({ page }) => {
+  test.setTimeout(90000)
   const pilot = await setup(page)
   try {
+    await lowDetail(page)
     await seed(page, [{ text: legacy(3) }, { text: legacy(5) }])
     await seed(page, [{ text: legacy(6), kind: 'recovery' }], pilot.account)
     const previous = await flightStorage(page, 'sandbox', true)
@@ -804,9 +860,19 @@ test('an account interruption protects its mode while another mode transfers', a
     await button(page, transfer).click()
     await expect(panel(page)).toContainText('1 flight uploaded.')
     await expect(panel(page)).toContainText('Check Sandbox')
-    await expect(panel(page)).toContainText('Reopen the game to resume interrupted flights.')
+    await expect(panel(page)).toContainText('Reopen the game as this pilot')
+    await expect(panel(page).getByRole('status')).not.toContainText('guest')
+    await capture(page, 'account-interruption')
     expect(await pilot.files('sol')).toEqual([legacy(3)])
     expect(await pilot.files('sandbox')).toEqual([])
+    expect(await flightStorage(page, 'sandbox', true)).toEqual(previous)
+    await button(page, 'Done').click()
+    await button(page, 'Continue to flight').click()
+    await expect(button(page, 'Recover Sandbox')).toHaveAccessibleDescription(
+      /^Autosave · Docked at Meridian/,
+      { timeout: 60000 },
+    )
+    expect(await page.evaluate((key) => localStorage.getItem(key), selection)).toBe(pilot.user)
     expect(await flightStorage(page, 'sandbox', true)).toEqual(previous)
   } finally {
     await pilot.close()
@@ -823,7 +889,9 @@ test('a damaged account slot is reported as blocked even if the guest matches th
     await seed(page, [{ text: legacy(3).replace('"version":3', '"version":99') }], pilot.account)
     await page.goto(pilot.origin + '/account')
     await button(page, transfer).click()
-    await expect(panel(page)).toContainText('Check Exploration · Earth')
+    await expect(panel(page)).toContainText(
+      'Check Exploration · Earth in Flights → New & saved flights',
+    )
     await expect(panel(page)).not.toContainText('already transferred')
     expect(pilot.writes).toEqual([])
   } finally {
@@ -867,6 +935,7 @@ test('the transfer transaction protects a checkpoint created while replacing the
     )
     await button(page, 'Replace account flights').click()
     await expect(panel(page)).toContainText('Check Sandbox')
+    await expect(panel(page)).toContainText('Reopen the game as this pilot')
     const after = await flightStorage(page, 'sandbox', true)
     expect(after?.slot).toEqual(previous?.slot)
     expect(after?.auto?.version).toBe(6)
@@ -932,6 +1001,39 @@ test('an earlier import can be adopted without another upload and an expired ses
   }
 })
 
+test('matching transfer previews still warn when the saved targets differ', async ({ page }) => {
+  const pilot = await setup(page)
+  try {
+    await seed(page, [{ text: legacy(3) }])
+    await page.goto(pilot.origin + '/account')
+    await button(page, transfer).click()
+    await expect(panel(page)).toContainText('1 flight uploaded.')
+    await button(page, 'Done').click()
+    const slot = panel(page).locator('#transfer-sol')
+    const warning = 'Matching previews can hide differences in progress.'
+    // Incoming has the same preview as the synced pair, but targets Mars.
+    await seed(page, [{ text: earthWithTarget('mars') }])
+    await button(page, transfer).click()
+    await expect(slot).toContainText(warning)
+    await button(page, 'Cancel').click()
+
+    // A stale sync receipt alone cannot vouch for different device bytes.
+    // Only Device and Cloud now look alike.
+    await seed(page, [{ text: earthWithTarget('moon') }], pilot.account)
+    await seed(page, [{ text: earthWithTarget('mars'), date: savedAt + 60000 }])
+    await button(page, transfer).click()
+    await expect(slot).toContainText(warning)
+    await capture(page, 'different-targets')
+    await button(page, 'Cancel').click()
+    expect((await flightStorage(page, 'sol', true))?.slot.target).toBe('moon')
+    expect((await flightStorage(page, 'sol'))?.slot.target).toBe('mars')
+    expect(await pilot.files('sol')).toEqual([legacy(3)])
+    expect(pilot.writes).toHaveLength(1)
+  } finally {
+    await pilot.close()
+  }
+})
+
 test('a pilot reviews replacement, cancels and cannot overwrite a changed cloud flight', async ({
   page,
 }) => {
@@ -992,7 +1094,8 @@ test('a queued account flight stays intact while other valid guest records trans
     await button(page, transfer).click()
     await expect(panel(page)).toContainText('1 flight uploaded.')
     await expect(panel(page)).toContainText('Could not verify 2 browser flights')
-    await expect(panel(page)).toContainText('Check Exploration · Earth')
+    await expect(panel(page)).toContainText('Check Exploration · Earth in Account & saves')
+    await expect(panel(page)).not.toContainText('interrupted flight')
     expect(await flightStorage(page, 'sol', true)).toEqual(original)
     expect(await pilot.files('sol')).toEqual([])
     expect(await pilot.files('sandbox')).toEqual([legacy(5)])

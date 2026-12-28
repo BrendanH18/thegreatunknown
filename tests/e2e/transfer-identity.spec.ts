@@ -76,7 +76,6 @@ test('signup and account transfer distinguish distant flights and the earlier gu
       /^Incoming · World 1 orbit .*1 world surveyed .*:07 · Seed 7$/,
       /^Device · World 1 orbit .*1 world surveyed .*:42 · Seed 42$/,
       /^Cloud · World 1 orbit .*1 world surveyed .*:42 · Seed 42$/,
-      /Matching previews can hide differences in progress\./,
     ])
     await capture(page, 'signup')
     await button(page, 'Cancel').tap()
