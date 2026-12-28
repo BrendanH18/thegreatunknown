@@ -432,3 +432,16 @@ and run non-browser checks on their respective Boats.
 | Lead | `bx_p7gh55gm` | Final · webkit · production flight and interface checks 4 of 4 |
 | G103 | `bx_k4zhh22a` | Require a viable two-fare trade before scanning on return routes without service and recheck OP43 late Venus departures |
 | G104 | `bx_8rbevebh` | Price a periapsis change at apoapsis before sending a low-fuel pilot in a stretched orbit to Change altitude |
+| Lead | `bx_mhcwey79` | Final · Cold start, controls and device reporting in five desktop browsers |
+| Lead | `bx_7nvys55z` | Final · chromium · interrupted input, sound, landing, station and mission controls |
+| Lead | `bx_d88uvraf` | Final · Renderer pixels, idle and recovery, loopback HTTPS and Observatory revisit |
+| Lead | `bx_zpmx3zap` | Final · Disposable PostgreSQL 16 and local archive verification, notices and shipped assets |
+| Lead | `bx_devj7wmc` | Final · Chromium · Inbound Mars flight reload, capture and tow on the revised capture and warning build |
+| Lead | `bx_8mknp6gj` | Final · Original Earth Return deorbit check with the first burn setting |
+| Lead | `bx_k9dhgfdy` | Final · firefox · interrupted input, sound, landing, station and mission controls |
+| Lead | `bx_vfkhbeaf` | Final · webkit · interrupted input, sound, landing, station and mission controls |
+| Lead | `bx_c5uc3w4a` | Final · Chromium · First lift, departure intervals and Shepherd mission on the revised capture and warning build |
+| Lead | `bx_j64gs7xa` | Final · WebKit · four timed lunar burns, orbital sampling and guest export |
+| Lead | `bx_x6g6mhub` | Final · WebKit · First lift, departure intervals and Shepherd mission on the revised capture and warning build |
+| Lead | `bx_gfysc5aa` | Final · WebKit · Inbound Mars flight reload, capture and tow on the revised capture and warning build |
+| G105 | `bx_53wbqndr` | Keep the impact warning with the deck open and preserve braking if Rate is impossible on a heavy world |
