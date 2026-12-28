@@ -105,6 +105,7 @@ test('cockpit feedback stays clear of the lesson through burn completion', async
   const inspect = page.getByRole('button', { name: /^Inspect/ })
   const log = page.locator('.mission.feedback')
   const speaker = page.locator('.flight-sound .soundOptions')
+  const narrow = { width: 320, height: 640 }
   const phones = [
     { width: 320, height: 480 },
     { width: 360, height: 780 },
@@ -163,10 +164,11 @@ test('cockpit feedback stays clear of the lesson through burn completion', async
           await expect(page.locator('.target ' + reading)).toHaveCSS('clip-path', 'none')
       }
       if (complete || shortFiring) {
+        const daylight = complete
+          ? `complete-daylight-${width}x${height}.png`
+          : 'feedback-daylight.png'
         await page.screenshot({
-          path: test.info().outputPath(
-            complete ? `complete-daylight-${width}x${height}.png` : 'feedback-daylight.png',
-          ),
+          path: test.info().outputPath(daylight),
           style: '#space {visibility:hidden!important} html,body {background:white!important}',
         })
       }
@@ -188,10 +190,7 @@ test('cockpit feedback stays clear of the lesson through burn completion', async
     else await inspect.tap()
     // Also check the full firing explanation on a wide, short screen
     // and a narrow, tall one. Both keep the longer lesson text.
-    const sizes =
-      phase === 'burning'
-        ? [...phones, { width: 390, height: 480 }, { width: 320, height: 640 }]
-        : phones
+    const sizes = phase === 'burning' ? [...phones, { width: 390, height: 480 }, narrow] : phones
     await message(phase + '-inspect', /^Earth · .* · already surveyed$/, sizes)
     // The warp arrows give way to Abort, but the shortcut still works.
     await page.keyboard.press('BracketRight')
@@ -202,7 +201,7 @@ test('cockpit feedback stays clear of the lesson through burn completion', async
   await advance(page, 120)
   await stage('check')
   await expect(page.locator('.thrust')).toHaveText('0%')
-  await message('complete', 'Burn complete · 0.000 m/s remaining')
+  await message('complete', 'Burn complete · 0.000 m/s remaining', [...phones, narrow])
 })
 
 test('a pilot can stop, retime and finish the lesson burn on a short phone', async ({ page }) => {

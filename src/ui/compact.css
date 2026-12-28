@@ -807,7 +807,12 @@
       /* A short cockpit needs the compact readings even when the wider
          screen or taller sky can fit the full lesson text. */
       &:has(> .lesson:is([data-tip='countdown'], [data-tip='firing'])),
-      &.cockpit:has(> .lesson:is([data-stage='countdown'], [data-stage='firing'])) {
+      &.cockpit:has(> .lesson:is([data-stage='countdown'], [data-stage='firing'])),
+      &.cockpit:has(> .lesson[data-stage='check']:not([data-tip])) {
+        /* Keep the map cue crisp when the full result and sound choices return. */
+        &:has(> .lesson[data-stage='check']) .maps {
+          box-shadow: 0 0 0 2px #ffc477;
+        }
         &.cockpit > .lesson {
           line-height: 1.1;
         }
