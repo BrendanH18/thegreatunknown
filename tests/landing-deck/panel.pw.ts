@@ -97,6 +97,30 @@ test('a repeated tap on Modes cannot start a descent on a short phone', async ({
   expect(await last(page)).toEqual({ type: 'rate', vertical: -0.5, east: 0, north: 0 })
 })
 
+test('a short phone has room for the mission and both choices after touchdown', async ({
+  page,
+}) => {
+  for (const [width, height] of [
+    [320, 480],
+    [375, 553],
+  ] as const) {
+    await page.setViewportSize({ width, height })
+    for (const fuel of [13, 0, 7200]) {
+      const mission = fuel > 13 ? 'Launch · Auto → To orbit' : 'Too little fuel to reach orbit'
+      await publish(page, { phase: 'supported', fuel, mode: 'manual', throttle: 0 }, true, mission)
+      await expect(page.locator('.ldFuel')).toBeInViewport({ ratio: 0.99 })
+      if (fuel) await expect(page.locator('.ldMission')).toBeInViewport({ ratio: 0.99 })
+      else {
+        await expect(page.locator('.ldMission')).toBeHidden()
+        await expect(page.locator('.ldWarn')).toHaveText('Fuel exhausted')
+        await expect(page.locator('.ldWarn')).toBeInViewport({ ratio: 0.99 })
+      }
+      await reachable(button(page, 'Step outside'))
+      await reachable(button(page, 'Launch'))
+    }
+  }
+})
+
 test('the edge of Modes cannot hand control to Rate on a repeated tap', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 553 })
   await publish(page, { mode: 'manual' })
@@ -1149,6 +1173,8 @@ test('the last fuel warning keeps the landing step and both taps in reach', asyn
     await tap(settle)
     expect(await last(page)).toEqual({ type: 'rate', vertical: -0.5, east: 0, north: 0 })
     await show(-0.5, null, { ...low, mode: 'rate', rate: -0.5 })
+    await expect(warning).toHaveText('Low fuel · Settle −0.5 active')
+    await show(-0.5, null, { ...low, mode: 'rate', rate: -0.5, fuel: 20 })
     await expect(warning).toHaveText('Low fuel · Impact risk')
   }
   const late = { ...hover, fuel: 29, message: 'Low fuel · under 15 s of hover' }

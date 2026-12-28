@@ -632,10 +632,22 @@ export function createLandingPanel(
       ground.gap > 40 ||
       ground.tilt >= 5 ||
       drift >= 0.5 ||
-      Math.abs(ground.vertical) >= 0.5 ||
       flight.ship.deltaV < ground.gravity * (ground.gap / 0.5)
     )
       return fuelAdvice
+    // A selected Settle can cover the remaining drop with less than
+    // the 15 s correction reserve. Confirm the active command while
+    // the ship is still inside touchdown limits.
+    if (
+      mode === 'rate' &&
+      demand.vertical === -0.5 &&
+      !demand.east &&
+      !demand.north &&
+      ground.vertical >= -0.7 &&
+      ground.vertical <= 0
+    )
+      return 'Low fuel · Settle −0.5 active'
+    if (Math.abs(ground.vertical) >= 0.5) return fuelAdvice
     if (
       mode === 'approach' &&
       (Math.abs(ground.gap - 8) >= 0.15 || Math.abs(ground.vertical) >= 0.08)

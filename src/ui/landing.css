@@ -363,6 +363,20 @@
      show both rows. Keep the reason above the fuel even when it wraps
      to a second line. Extra readings and marks still scroll. */
   @media (orientation: portrait) and (width < 760px) {
+    /* Once the pads support the ship, keep the next action and the
+       fuel on screen with both surface controls. Allow the remaining
+       instruments to scroll independently, as they do in flight. */
+    @media (height < 700px) {
+      &:not(.ldPaused, .onFoot):has(.ldTools:not([hidden]) .ldLaunch:not([hidden])) {
+        & .ldReadings {
+          display: grid;
+          max-height: max(75px, var(--available) - 96px);
+        }
+        & :is(.ldWarn, .ldMission, .ldLine:has(.ldFuel)) {
+          order: -1;
+        }
+      }
+    }
     &:not(.ldPaused, .onFoot):has(.ldTools:not([hidden]) .ldModes:not([hidden])) {
       & .ldReadings {
         display: grid;
