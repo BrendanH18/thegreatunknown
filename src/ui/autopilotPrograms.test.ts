@@ -7,8 +7,13 @@ import type {
   State,
 } from '../core/contracts'
 import { createProgram } from '../autopilot'
+import { finish } from '../autopilot/arrival.fixture'
+import { portPose, stagingRange, stationFenderRadius } from '../core/ports'
 import { arrive } from '../flight/arrival'
+import { sandboxStart } from '../flight/journeyOrbit'
 import { createEphemeris, describe as elements } from '../physics'
+import { makePort } from '../physics/ports'
+import { add, norm, sub } from '../physics/vectors'
 import { createShip } from '../ship'
 import { flightReliefBound } from '../planet/flightGround'
 import { solarSystem } from '../universe'
@@ -27,6 +32,7 @@ import {
   progress,
   sameRequest,
   speed,
+  stationDeparture,
   suggestAltitude,
   titleOf,
   type Local,
@@ -63,6 +69,63 @@ function orbiting(id: string, height: number, factor = 1, target: string | null 
 
 const names = (flight: Local) =>
   Object.fromEntries(destinations(flight).map((g) => [g.title, g.bodies.map((b) => b.name)]))
+
+describe('station clearance on an altitude quote', () => {
+  const system = solarSystem()
+  const { ship, time } = sandboxStart(system, 'sandbox', 'moon')
+  const pose = portPose()
+  makePort(system, 'moon')!.sample(time, pose)
+  const request = { program: 'altitude', altitude: 104_000 } as const
+  const level = 3
+  const result = finish(
+    createProgram(request, system.bodies).quote({
+      time,
+      ship,
+      level,
+      nodes: [],
+      tree,
+      terrain: null,
+    }),
+  )
+  if (!result.ok) throw new Error(result.reason)
+  const leg = result.quote.legs[0]!
+
+  function near(offset = 0, ahead = stagingRange, drift = 0) {
+    const position = add(add(ship.position, pose.right, offset), pose.out, ahead - stagingRange)
+    const velocity = add(ship.velocity, pose.right, drift)
+    const range = norm(sub(position, pose.position))
+    const station = {
+      id: 'moon',
+      pose,
+      range,
+      selected: false,
+      docked: false,
+      ready: false,
+    } as const
+    return { ...local('moon', { position, velocity }), station, time }
+  }
+
+  it('stops the opening 104 km departure but leaves later burns and climbs available', () => {
+    const flight = near()
+    expect(stationDeparture(flight, request, leg, level)).toEqual({ id: 'moon', blocked: true })
+    expect(stationDeparture(flight, request, { ...leg, time: time + 900 }, level)).toBeNull()
+    expect(stationDeparture(flight, { ...request, altitude: 5e6 }, leg, level)).toBeNull()
+    expect(stationDeparture(flight, { program: 'plan' }, leg, level)).toBeNull()
+  })
+
+  it('leaves a marginal pass or small burn to the pilot', () => {
+    expect(stationDeparture(near(stationFenderRadius - 5), request, leg, level)?.blocked).toBe(
+      false,
+    )
+    expect(stationDeparture(near(), request, { ...leg, deltaV: 2 }, level)?.blocked).toBe(false)
+  })
+
+  it('stays quiet after Move clear, behind the station, passing across it or far away', () => {
+    for (const flight of [near(125), near(0, -160), near(0, stagingRange, 3), near(0, 20_000)])
+      expect(stationDeparture(flight, request, leg, level)).toBeNull()
+    expect(stationDeparture({ ...near(), station: null }, request, leg, level)).toBeNull()
+  })
+})
 
 describe('destinations one hop away', () => {
   it('previews the lesson transfer without changing the flight target or future choices', () => {

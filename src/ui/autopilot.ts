@@ -6,6 +6,7 @@ import type {
   Dispatch,
   Session,
 } from '../core/contracts'
+import { portNames } from '../core/ports'
 import {
   altitudeRange,
   apsisIssue,
@@ -25,6 +26,7 @@ import {
   searching,
   span,
   speed,
+  stationDeparture,
   titleOf,
   type Choice,
   type Local,
@@ -189,6 +191,7 @@ export function createAutopilot(
   const accept = find<HTMLInputElement>('.risk input')
   const acceptance = find('.risk span')
   const engage = find<HTMLButtonElement>('.engage')
+  const hint = find('.hint')
   const running = find('.running')
   const places = find('.places')
   const planeChips = find('.planes')
@@ -519,7 +522,21 @@ export function createAutopilot(
       : ready
         ? reserveWarning(jumpReserve(session), ready.deltaV)
         : ''
-    write(warning, note)
+    const departure =
+      ready && request
+        ? stationDeparture(flight, request, legs[0], session.journal.upgrades.engine)
+        : null
+    let caution = ''
+    if (departure) {
+      const path = departure.blocked ? 'is in' : 'may be in'
+      const stop = session.autopilot?.engaged ? 'Disengage first. ' : ''
+      const clear = ownBurns(flight.nodes, session.autopilot).length
+        ? 'Orbit → Clear all burns. '
+        : ''
+      caution = `${portNames[departure.id]} ${path} the burn path. ${stop}${clear}Flights → Space stations → Move clear. Wait for “Clear of arrays”, then close the station and try again.`
+    }
+    write(warning, caution && note ? caution + ' ' + note : caution || note)
+    hide(hint, !!departure?.blocked)
     // Drafts are borrowed. Keep only a value snapshot, including the
     // destination and the unrounded estimate behind the displayed kg.
     const key = trip ? JSON.stringify([basis, request, trip, note]) : ''
@@ -532,7 +549,10 @@ export function createAutopilot(
         : 'I accept the risk of being stranded',
     )
     hide(risk, !advice?.confirm)
-    armed = ready && (!trip || known) && (!advice?.confirm || accept.checked) ? request : null
+    armed =
+      ready && !departure?.blocked && (!trip || known) && (!advice?.confirm || accept.checked)
+        ? request
+        : null
     if (engage.disabled !== !armed) engage.disabled = !armed
   }
 
@@ -621,10 +641,7 @@ export function createAutopilot(
       }
       write(engage, engaged ? 'Engage instead' : 'Engage')
       const clears = nodes.length && request && request.program !== 'plan'
-      write(
-        find('.hint'),
-        (clears ? 'Clears the burn plan · s' : 'S') + 'teer at any time to take over',
-      )
+      write(hint, (clears ? 'Clears the burn plan · s' : 'S') + 'teer at any time to take over')
       write(find('.message'), session.message)
       if (first) enter()
       if (reveal) find('.selected').scrollIntoView({ block: 'nearest' })

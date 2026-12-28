@@ -6,7 +6,9 @@ import type {
   BurnStatus,
   Flight,
   GravitySource,
+  QuoteLeg,
 } from '../core/contracts'
+import { brisk } from '../autopilot/legs'
 import {
   ceilingRadius,
   descentRadius,
@@ -18,11 +20,14 @@ import {
   strays,
 } from '../autopilot/orbits'
 import { hopBetween, type Hop } from '../autopilot/route'
+import { dockReading, pilotRange, stagingRange, stationFenderRadius } from '../core/ports'
+import { readDock } from '../physics/ports'
 import { inner, norm } from '../physics/vectors'
+import { engineExhaust, scheduleBurn } from '../ship/burn'
 import { cost } from './orbitPlan'
 
 // What the dialog can tell from one paused flight sample. These are hints to
-// steer the choice. Only the program's own quote decides.
+// steer the choice and check the quoted departure.
 
 export type Local = Pick<
   Flight,
@@ -37,6 +42,44 @@ export interface Range {
 /** Metres above the ground. Lower leaves no room to brake, higher is an orbit. */
 export const clearances: Range = { min: 20, max: 5000 }
 const round = 1e-4
+
+/** The port faces prograde. A burn to lower the far side below the current
+ * periapsis takes a co-moving ship back towards the collar. Check only the
+ * immediate departure, before any coast that could change the geometry. */
+export function stationDeparture(
+  flight: Pick<Flight, 'station' | 'ship' | 'time' | 'primary' | 'orbit'>,
+  request: AutopilotRequest,
+  first: QuoteLeg | undefined,
+  level: number,
+) {
+  if (request.program !== 'altitude' || !first || first.time === null || first.deltaV <= 0)
+    return null
+  const { station, ship, time, primary, orbit } = flight
+  if (!station || station.docked || station.selected || station.range > pilotRange) return null
+  if (primary.body.radius + request.altitude >= orbit.periapsis) return null
+
+  const dock = dockReading()
+  readDock(ship, station.pose, dock)
+  if (dock.gap < 0 || dock.offset >= stationFenderRadius) return null
+  const burn = { ignition: 0, duration: 0, mainKg: 0 }
+  scheduleBurn(ship, first.time, first.deltaV, engineExhaust(level), 1, burn)
+  const wait = burn.ignition - time
+  if (wait < 0 || wait > 2 * brisk.approach) return null
+  const seconds = wait + burn.duration
+  const drift = dock.drift * seconds
+  const axial = Math.abs(dock.closing) * seconds
+  if (drift > stationFenderRadius || axial > stagingRange) return null
+
+  // The quoted time is the thrust centroid. Estimate along-track travel by
+  // cutoff, allowing for opening speed. Only stop well inside the lane at
+  // staging or closer. Near the edge or for a small burn, leave the choice.
+  const travel = first.deltaV * (burn.ignition + burn.duration - first.time)
+  const blocked =
+    dock.gap <= stagingRange &&
+    dock.offset + drift < stationFenderRadius / 2 &&
+    travel > dock.gap + axial
+  return { id: station.id, blocked }
+}
 
 export interface DestinationGroup {
   readonly title: string
