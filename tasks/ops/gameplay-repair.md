@@ -450,3 +450,5 @@ and run non-browser checks on their respective Boats.
 | OP47 | `bx_tgrsj2gx` | Verify G105's heavy-world braking, hidden and open warnings and the unchanged power assertions in the held-key replay |
 | Lead | `bx_qu88ue2v` | Exercise real key press, trim, rotation, Rate, high gravity and control takeovers on the merged build |
 | OP48 | `bx_ampeykqd` | Verify G103 and G104 together through four paid Venus returns and stretched low-fuel dust passes |
+| G107 | `bx_hmgc97qu` | Check a whole solar coast before recommending a Sandbox refill on a nearly full fare |
+| G108 | `bx_49w3usfq` | Replay plausible solar departures and check accepted extreme approaches against their promised outcome |
