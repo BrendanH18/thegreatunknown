@@ -111,6 +111,9 @@ async function launch() {
   if (freshOrbit && location.pathname === '/play') {
     // Consume the one-use confirmation below. Until the new orbit saves,
     // a reload requests Earth again without authorising a replacement.
+    // The old flight can queue an exit write after Restart. Its receipt
+    // belongs to that flight, even when both use the Earth slot.
+    delete entry.startCommit
     opening = { mode: 'sol', seed: 1 }
   } else if (resume && typeof pendingStart === 'string' && !rejected && !guestRetry) {
     // This tab has an unanswered choice or a start with no verified save.

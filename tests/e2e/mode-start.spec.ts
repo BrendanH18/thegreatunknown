@@ -217,6 +217,46 @@ test('a competing interruption of the same mode and seed still needs a choice', 
   await expect(target).toHaveAccessibleDescription('Moon', ready)
 })
 
+test('a confirmed Earth restart retires the previous edit before another reload', async ({
+  page,
+}) => {
+  await lowDetail(page)
+  await page.goto('/play?mode=sol')
+  const target = button(page, 'Select target')
+  await target.click(ready)
+  await button(page, 'Moon').click()
+  await expect.poll(async () => (await flightStorage(page, 'sol'))?.slot.target, ready).toBe('moon')
+  const saved = (await flightStorage(page, 'sol'))!.slot
+  await page.goto('/')
+  await page.goto('/play?mode=sol')
+  await button(page, 'Start over…').click(ready)
+  await button(page, 'Start flight').click()
+  await target.click(ready)
+  // Confirm the restart in the same task as the first edit. The previous
+  // writer may queue an exit copy after the restart flag has been set.
+  await Promise.all([
+    page.waitForEvent('framenavigated'),
+    button(page, 'Mars').evaluate((mars: HTMLElement) => {
+      mars.click()
+      history.replaceState({ ...history.state, earthRestart: true }, '', '/play#fresh-orbit')
+      location.reload()
+    }),
+  ])
+  await expect(target).toHaveAccessibleDescription('Earth', ready)
+  await expect
+    .poll(() => flightStorage(page, 'sol'), ready)
+    .toMatchObject({
+      slot: saved,
+      auto: { target: 'mars' },
+    })
+  expect(await page.evaluate(() => history.state?.pendingStart)).toBe('mode=sol')
+  expect(await page.evaluate(() => history.state?.startCommit)).toBeUndefined()
+  await page.reload()
+  await expect(button(page, 'Recover Exploration · Earth')).toBeVisible(ready)
+  await expect(button(page, 'Start over…')).toBeVisible()
+  expect((await flightStorage(page, 'sol'))?.slot).toEqual(saved)
+})
+
 test('a verified exit write belongs only to the requested seed', async ({ page }) => {
   await lowDetail(page)
   await page.goto('/play?mode=unknown&galaxy=42')

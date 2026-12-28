@@ -210,10 +210,10 @@ test('an offline pilot can start a flight and resume a device save without signi
     await expect(page.locator('.flight-menu .autosave')).toContainText('Autosaved on this device')
     await expect(button('Load Exploration · Earth')).toBeEnabled()
     await page.reload()
-    await expect(button('Check saves again')).toBeVisible({ timeout: 15000 })
-    await expect(button('Sign in')).toHaveCount(0)
-    await button('Continue Exploration · Earth').click()
     await active()
+    await expect(page.locator('.mission')).toContainText('Offline · Resumed this device’s save')
+    await expect(button('Check saves again')).toHaveCount(0)
+    await expect(button('Sign in')).toHaveCount(0)
     await expect(button('Select target')).toHaveAccessibleDescription('Moon')
     // Leave the offline flight before reconnecting. Its live Clerk session
     // can still retry a sync until the flight document is gone.
