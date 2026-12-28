@@ -644,6 +644,9 @@
       .tgu.cockpit:not(.paused)
         > .guidance:is([hidden], [data-auto])
         ~ .lesson:is([data-tip], [data-stage='replay'])
+        ~ section[hidden],
+      .tgu.cockpit:not(.paused, .landingOpen)
+        > .guidance[data-auto='steering']:not([hidden])
         ~ section[hidden]
     )
     > .flight-sound:not([hidden]):has([aria-expanded='true']) {
@@ -1048,6 +1051,54 @@
 /* Keep burn readings outlined over the sky in both portrait layouts. */
 @media (max-width: 470px) and (min-height: 480px) {
   #hud .tgu.with-entry:not(.paused, .landingOpen):has(> section[hidden]) {
+    /* Keep Lateral beside the other two readings. A second row would
+       put it and the bottom of Disengage on the physical display. */
+    @media (height <= 600px) {
+      &.cockpit > .guidance[data-auto='steering']:not([hidden], :has(~ .lesson)) {
+        top: 54px;
+        left: 8px;
+        width: calc(100% - 16px);
+        grid-template-columns: repeat(3, auto) max-content;
+        padding: 0;
+        gap: 2px;
+        /* Leave room for three-digit speeds with the impact alert up. */
+        font-size: clamp(12px, 3.75vw, 14px);
+        & .abort {
+          grid-area: 2/4;
+        }
+        /* Leave the expanded sound choices clear of the engagement message. */
+        & ~ .mission.feedback {
+          box-sizing: border-box;
+          max-width: calc(100% - var(--edge) - var(--tip-right, var(--edge)));
+        }
+      }
+    }
+    /* The full invitation needs the row below the sight, just like its
+       short version. Keep flight messages between warp and the display. */
+    @media (width >= 388px) and (height <= 600px) {
+      &.cockpit > .guidance[data-auto='coasting']:not([hidden]):has(~ .lesson[data-stage='offer']) {
+        & div {
+          background: none;
+        }
+        & .warp svg {
+          filter: drop-shadow(1px 0 var(--key)) drop-shadow(-1px 0 var(--key))
+            drop-shadow(0 1px var(--key)) drop-shadow(0 -1px var(--key));
+        }
+        & ~ .lesson {
+          position: absolute;
+          inset: calc(50% + 18px) var(--edge) auto;
+          margin: 0;
+        }
+        & ~ .mission.feedback {
+          top: 116px;
+          line-height: 1.1;
+          padding-block: 1px;
+          & svg {
+            display: none;
+          }
+        }
+      }
+    }
     & > .guidance:not([hidden]):has(~ .lesson:is([data-stage='countdown'], [data-stage='firing'])),
     &.cockpit > .guidance:not([hidden], [data-auto]),
     &.cockpit > .guidance[data-auto='burning']:not([hidden], :has(~ .lesson)) {
