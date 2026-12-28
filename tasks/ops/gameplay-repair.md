@@ -229,3 +229,7 @@ files and sends each change through independent Claude review.
 | RA58 | `bx_6gpju8bv` | Orbit and elapsed-time entry, Fast, manual takeover, instruments and integrated control displays |
 | RA59 | `bx_e7qt9jcw` | Verify the active writer, save and refresh across ownership changes and check the late completion guard |
 | Lead | `bx_8x8c3ggt` | Check flight after a first purchase and the return from Venus with jump drive, scanner and fuel constraints |
+| G64 | `bx_7xvg29bf` | Distinguish imminent danger on the instruments and prevent orphaned separators in the compact environment reading |
+| G65 | `bx_5yftze9f` | Keep the sound choice from covering the ship with Controls or Landing open on a phone |
+| G66 | `bx_8rrudp4d` | Check accidental high-orbit departure, give consistent number grouping in station fuel and flight costs, and test paid actions |
+| RA57 | `bx_ujwdgr9h` | Combined device transfer, active flight, signup or account, selection, import conflict, identity and G63 recheck |
