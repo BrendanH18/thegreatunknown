@@ -318,3 +318,4 @@ and run non-browser checks on their respective Boats.
 | OP29 | `bx_dyhdtt87` | Recheck G83 and G84, trajectory rejections, low fuel, survey advice, paid routes, evidence and tests after the OP25 and OP26 findings |
 | G86 | `bx_fhnv34rp` | Add deterministic sky worker cancellation coverage from OP30. Use tests/m8-sky and the task handoff only |
 | Lead | `bx_nx7c3vd3` | Reproduce advice on a distant start, check the cockpit objective and guide against the actual transfer options and keep real trade consent |
+| OP28 | `bx_bxhgmh2x` | Recheck G79–81 and G85 cockpit messages, descent, heading refusals and short lesson feedback, controls, measurements and test coverage |

@@ -92,6 +92,11 @@ orbit could suggest checking range to the distant selected planet while
 the updated HUD offered Callisto. Reported to the lead for the parallel
 work in `campaignHint.ts`. The committed cockpit test checks Survey
 guide actions at Callisto through purchase of the drive.
+The lead fixed the departure message in `1a3886f6` and verified the
+[Chromium](../lead/chromium-jupiter-survey.png) and
+[WebKit](../lead/webkit-jupiter-survey.png) views with the synthetic
+stock flight. The Survey guide and the transfer refusal share the fare
+and survey conditions.
 
 ## Verification on Boat `bx_as9f2hvk`
 

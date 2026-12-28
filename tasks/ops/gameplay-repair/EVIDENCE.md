@@ -88,6 +88,8 @@ the local handoff describes that assignment’s own captures.
 | [Chromium · Manual hold warning during burn alignment](lead/choose-hold.png) | 375 × 667 | `3fe54453` |
 | [Chromium · Alignment and four readings](lead/holds-burning.png) | 320 × 480 | `3fe54453` |
 | [Chromium · Coast countdown and actual warp after tapping Holds](lead/holds-coasting.png) | 320 × 480 | `e47691ed` |
+| [Chromium · Callisto survey and two fares from high Jupiter orbit](lead/chromium-jupiter-survey.png) | 390 × 844 | `62b951a4` |
+| [WebKit · Departure advice in the same stock fixture](lead/webkit-jupiter-survey.png) | 390 × 844 | `62b951a4` |
 | [Chromium · Untouched Moon approach, before the first survey](lead/preview-hover.png) | 390 × 720 | `a3335aed` |
 | [Chromium · Landing instruction after collecting in the same hover](lead/preview-sample.png) | 390 × 720 | `c91a8a15` |
 | [Chromium · Sample receipt with Controls open](lead/preview-tray.png) | 320 × 480 | `c91a8a15` |
