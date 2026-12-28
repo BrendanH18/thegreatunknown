@@ -167,6 +167,7 @@ test('flight shortcuts cannot take over a walk and held input clears across inte
       document.querySelector('canvas')!,
       (action) => actions.push(action.type),
       { ...defaultSettings(), bindings: { settings: 'KeyW' } },
+      () => !!window.display.excursion,
     )
     window.readFlight = () => {
       const axes = { throttle: 0, pitch: 0, yaw: 0, roll: 0, strafe: 0, lift: 0, surge: 0 }
@@ -180,6 +181,7 @@ test('flight shortcuts cannot take over a walk and held input clears across inte
       window.deck.update(window.display, true)
     })
   })
+  await page.keyboard.press('Shift+Escape')
   await outside(page)
   await page.keyboard.down('w')
   await page.keyboard.down('a')
@@ -203,10 +205,18 @@ test('flight shortcuts cannot take over a walk and held input clears across inte
   for (const key of ['a', 'e', 'w']) await page.keyboard.up(key)
   await page.keyboard.down('s')
   expect(await last(page)).toEqual({ ...neutral, forward: -1 })
-  await page.keyboard.press('Escape')
+  await page.keyboard.down('Shift')
+  expect(await last(page)).toEqual({ ...neutral, forward: -1, brisk: true })
+  await page.keyboard.press('m')
+  await page.keyboard.down('Escape')
+  await page.keyboard.down('Escape') // repeat must not immediately resume
+  await page.keyboard.up('Escape')
   expect(await page.evaluate(() => window.readFlight().actions)).toEqual(['pause'])
   await publish(page, {}, false)
   expect(await last(page)).toEqual(neutral)
+  await page.keyboard.up('Shift')
+  for (const key of ['Control', 'Alt', 'Meta']) await page.keyboard.press(key + '+Shift+Escape')
+  expect(await page.evaluate(() => window.readFlight().actions)).toEqual(['pause'])
   await outside(page)
   await page.keyboard.down('s') // repeat from before Pause
   expect(await last(page)).toEqual(neutral)
@@ -297,9 +307,7 @@ test('no available sites, refusals, a full log and modal interruption keep the s
   expect(await page.evaluate(() => window.commands.length)).toBe(2)
 })
 
-test('gamepads arm at neutral, edge-trigger actions and require neutral again after pause', async ({
-  page,
-}) => {
+async function walkingPad(page: Page) {
   await page.evaluate(() => {
     const axes = [0, 0, 0, 0]
     const buttons = Array.from({ length: 17 }, () => ({ pressed: false, value: 0 }))
@@ -317,7 +325,7 @@ test('gamepads arm at neutral, edge-trigger actions and require neutral again af
     })
   })
   await outside(page)
-  const poll = (axes: number[], pressed: number[] = []) =>
+  return (axes: number[], pressed: number[] = []) =>
     page.evaluate(
       ({ axes, pressed }) => {
         const pad = navigator.getGamepads()[0]!
@@ -329,6 +337,26 @@ test('gamepads arm at neutral, edge-trigger actions and require neutral again af
       },
       { axes, pressed },
     )
+}
+
+test('holding a flight button before moving the stick still lets the pilot walk', async ({
+  page,
+}) => {
+  const poll = await walkingPad(page)
+  for (const button of [6, 8, 10, 11, 14, 15]) {
+    await poll([], [button])
+    await poll([0, -1], [button])
+    expect(await last(page), 'walking with button ' + button).toEqual({ ...neutral, forward: 1 })
+    await poll([0, 0])
+    expect(await last(page)).toEqual(neutral)
+  }
+  expect(await page.evaluate(() => window.commands.every((c) => c.type === 'walk'))).toBe(true)
+})
+
+test('gamepads arm at neutral, edge-trigger actions and require neutral again after pause', async ({
+  page,
+}) => {
+  const poll = await walkingPad(page)
   await poll([1, -1, -1], [7])
   expect(await last(page)).toEqual({ ...neutral, forward: 1, strafe: 1, turn: -1, brisk: true })
   await publish(page, {}, false)

@@ -81,14 +81,17 @@ export function createPads(commandButtons = 0) {
       }
       const mask = sample(pad)
       // The owner must release before another pad can claim the next sample.
-      // Any unselected press, including simultaneous input, needs a new neutral.
+      // Any unselected mapped input, including a simultaneous press, needs a new neutral.
       const moving = mask > 0 && (mask & (mapped | commandButtons)) !== 0
       if (moving && slot.ready && !selected && (owner < 0 || owner === i)) {
         selected = pad
         state.pressed = mask & ~slot.mask
         state.throttle = Math.max(0, axis(pad.buttons[7]?.value, triggerDead))
       }
-      slot.ready = mask === 0 || selected === pad
+      // Unused buttons alone neither disarm a ready pad nor rearm one
+      // waiting for a full release after a reset or handover.
+      if (mask === 0) slot.ready = true
+      else if (mask < 0 || moving) slot.ready = selected === pad
       slot.mask = mask
       if (slot.ready) status = 'ready'
       else if (status !== 'ready') status = 'blocked'

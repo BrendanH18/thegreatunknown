@@ -179,7 +179,7 @@ export function createInput(
       event.metaKey ||
       event.ctrlKey ||
       event.altKey ||
-      (event.shiftKey && !(binding === 'collect' && onFoot?.())) ||
+      (event.shiftKey && !((binding === 'collect' || binding === 'pause') && onFoot?.())) ||
       (event.target !== window && event.target !== document && !owns(event.target)) ||
       !active(event)
     )

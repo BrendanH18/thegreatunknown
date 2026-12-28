@@ -829,6 +829,14 @@ test('standard controllers require neutral, navigate actions and release after b
   await poll(1, -1, 5)
   expect(await last(page)).toBeUndefined()
   await poll()
+  for (const button of [6, 8, 10, 11, 14, 15]) {
+    await poll(0, 0, button)
+    await poll(1, 0, button)
+    expect(await last(page), 'docking with button ' + button).toEqual({ ...neutral, right: 1 })
+    await poll()
+    expect(await last(page)).toEqual(neutral)
+  }
+  expect(await page.evaluate(() => window.actions.every((c) => c.type === 'move'))).toBe(true)
   await poll(0, 0, 9)
   expect(await last(page)).toEqual({ type: 'pause' })
   await poll()
