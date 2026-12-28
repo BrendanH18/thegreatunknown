@@ -18,10 +18,17 @@
   justify-content: center;
   gap: 0 2px;
   --ink: #020914;
+  --sound-outline: 1px 0 var(--ink), -1px 0 var(--ink), 0 1px var(--ink), 0 -1px var(--ink);
+  /* In the short cockpit, outline the choices directly on the sky.
+     The speaker and expanded menu keep their original contrast. */
+  & span,
+  & button:not(.soundOptions) {
+    text-shadow: var(--sound-shadow, none);
+  }
   /* Use one surface in every flight phase. The visible edge is inset
      from the full 44px hit targets, even beside the controls or a burn. */
   &::before {
-    content: '';
+    content: var(--sound-glass, '');
     position: absolute;
     z-index: -1;
     inset: var(--glass-inset, 5px) 0;
@@ -44,6 +51,7 @@
     min-width: 44px;
     padding: 0 7px;
     white-space: nowrap;
+    text-decoration: var(--sound-link, none);
     text-underline-offset: 3px;
     touch-action: manipulation;
     cursor: pointer;

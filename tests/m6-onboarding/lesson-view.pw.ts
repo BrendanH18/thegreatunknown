@@ -255,15 +255,50 @@ async function cockpitLesson(page: Page, profile: keyof typeof screens) {
   )
 }
 
+test('time warp, a saved burn and missed ignition leave the split-screen cockpit clear', async ({
+  page,
+}) => {
+  const { button, chart, stage, frame } = await survey(page)
+  const width = 471
+  const height = 511
+  await page.setViewportSize({ width, height })
+  await page.locator('.cycleView').tap()
+  await advance(page, 8)
+  const face = instrumentFace(width, height)
+  await button('Increase time warp').tap()
+  await advance(page, 8)
+  await stage('coast')
+  await frame('coast-warp', face)
+  await button('Decrease time warp').tap()
+  await advance(page, 8)
+  await stage('orbit')
+  await button('Open Orbit').tap()
+  await button('Use 10 m/s').tap()
+  await chart.locator('[name=time]').fill('3')
+  await button('Add burn').tap()
+  await button('Return to flight').tap()
+  await advance(page, 8)
+  await stage('busy')
+  await frame('busy', face)
+  await advance(page, 200)
+  await stage('expired')
+  await frame('expired', face)
+  await button('Open Orbit').tap()
+  await stage('replan')
+})
+
 test('the cockpit stays clear after collecting dust, aborting and finishing the lesson', async ({
   page,
 }) => {
-  const { button, feedback, stage, frame } = await survey(page)
+  const { button, lesson, feedback, stage, frame } = await survey(page)
   await page.locator('.cycleView').tap()
   await advance(page, 8)
   const sizes = [
     { width: 320, height: 610 },
     { width: 360, height: 740 },
+    { width: 390, height: 560 },
+    { width: 390, height: 480 },
+    { width: 436, height: 535 },
     { width: 390, height: 664 },
     { width: 471, height: 511 },
     { width: 720, height: 540 },
@@ -275,8 +310,19 @@ test('the cockpit stays clear after collecting dust, aborting and finishing the 
     for (const { width, height } of sizes) {
       await page.setViewportSize({ width, height })
       await advance(page, 8)
-      if (name !== 'done') await expect(feedback).toBeVisible()
+      await expect(feedback).toBeVisible()
       await frame(`${name}-${width}x${height}`, instrumentFace(width, height))
+      const log = (await page.locator('.mission.feedback').boundingBox())!
+      const panel = (await lesson.boundingBox())!
+      expect
+        .soft(
+          log.y >= panel.y + panel.height ||
+            panel.y >= log.y + log.height ||
+            log.x >= panel.x + panel.width ||
+            panel.x >= log.x + log.width,
+          `${name} and flight log at ${width}x${height} overlap`,
+        )
+        .toBe(true)
     }
     await page.setViewportSize({ width: 320, height: 480 })
     await advance(page, 8)
@@ -297,6 +343,8 @@ test('the cockpit stays clear after collecting dust, aborting and finishing the 
   await stage('check')
   await button('Open Orbit').tap()
   await button('Return to flight').tap()
+  await advance(page, 8)
+  await page.getByRole('button', { name: /^Inspect/ }).tap()
   await advance(page, 8)
   await capture('done')
   await button('Finish lesson').tap()

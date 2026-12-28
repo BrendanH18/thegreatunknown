@@ -155,6 +155,7 @@ export function lessonView(
   const lifetime = new AbortController()
   const pointer = globalThis.matchMedia?.('(pointer: coarse)')
   const portrait = globalThis.matchMedia?.('(width < 388px) and (480px <= height <= 600px)')
+  const shortFinish = globalThis.matchMedia?.('(width <= 470px) and (height <= 600px)')
   const landscape = globalThis.matchMedia?.('(471px <= width < 600px) and (height <= 380px)')
   const box = document.createElement('div')
   box.className = 'lesson'
@@ -170,6 +171,7 @@ export function lessonView(
   const reading = brief.querySelector('div')!
   const start = box.querySelector<HTMLButtonElement>('.lessonStart')!
   const moon = box.querySelector<HTMLButtonElement>('.lessonMoon')!
+  moon.setAttribute('aria-description', 'Opens Autopilot. Choose Engage there to depart.')
   const skip = box.querySelector<HTMLButtonElement>('.lessonSkip')!
   const find = box.querySelector<HTMLButtonElement>('.lessonFind')!
   const fill = box.querySelector<HTMLButtonElement>('.lessonSet')!
@@ -241,11 +243,11 @@ export function lessonView(
       text = completed[0]
       const result =
         actual > before
-          ? `You raised your apoapsis by ${km(actual - before)} km. `
-          : 'Compare your new orbit with the preview. '
-      note =
-        result +
-        (host === hud ? completed[1] : 'Finish to fly freely or preview a Moon trip in Autopilot.')
+          ? `You raised your apoapsis by ${km(actual - before)} km.`
+          : 'Compare your new orbit with the preview.'
+      note = result
+      if (host !== hud) note += ' Finish to fly freely or preview a Moon trip in Autopilot.'
+      else if (!compact) note += ' ' + completed[1]
     }
     title.textContent = text
     reason.textContent = note
@@ -287,7 +289,9 @@ export function lessonView(
     // On a short landscape phone the burn and its reminder share a column.
     // Keep the full survey instructions and steering warning before ignition.
     const compact =
-      portrait?.matches || (landscape?.matches && (tipName === 'guiding' || tipName === 'firing'))
+      portrait?.matches ||
+      (tipName === 'done' && shortFinish?.matches) ||
+      (landscape?.matches && (tipName === 'guiding' || tipName === 'firing'))
     const tip = host === hud && compact ? shortTips[tipName] : undefined
     const copy = tip ?? (invitation && offers[invitation])
     const headline = copy?.[0] ?? hint?.title ?? ''

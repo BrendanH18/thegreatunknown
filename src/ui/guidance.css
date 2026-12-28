@@ -215,6 +215,12 @@
       max-width: min(43%, var(--burn-width));
       box-sizing: border-box;
     }
+    /* Finish has a second row for the preview and dismissal actions. */
+    @media (width >= 1200px) and (aspect-ratio >= 5/3) {
+      &.cockpit > .lesson[data-stage='done'] ~ .mission.feedback {
+        top: calc(min(3vh, 34px) + 178px);
+      }
+    }
     /* Below the display and beside the sight when there's no side lane. */
     @media (width < 1200px), (aspect-ratio < 5/3) {
       &.cockpit > .mission.feedback {
@@ -254,17 +260,7 @@
       > div:not([hidden])
         > .tgu.cockpit.with-entry:not(.paused, .landingOpen, .stationOpen, [hidden])
         > .guidance:not([data-auto])
-        ~ .lesson:is(
-          [data-stage='scan'],
-          [data-stage='scanning'],
-          [data-stage='collect'],
-          [data-stage='orbit'],
-          [data-stage='countdown'],
-          [data-stage='firing'],
-          [data-stage='check'],
-          [data-stage='stopped'],
-          [data-stage='done']
-        )
+        ~ .lesson:not([hidden], [data-stage='replay'])
         ~ section[hidden]
     ) {
     & .tgu {
@@ -369,21 +365,9 @@
         }
       }
       & > .flight-sound:has([aria-expanded='false']) {
-        &::before {
-          content: none;
-        }
-        & span,
-        & button:not(.soundOptions) {
-          text-shadow:
-            1px 0 var(--ink),
-            -1px 0 var(--ink),
-            0 1px var(--ink),
-            0 -1px var(--ink);
-        }
-        & button:not(.soundOptions) {
-          text-decoration: underline;
-          text-underline-offset: 3px;
-        }
+        --sound-glass: none;
+        --sound-shadow: var(--sound-outline);
+        --sound-link: underline;
       }
     }
     & .tgu:has(> .lesson:is([data-stage='scan'], [data-stage='collect'])) .scan:enabled,

@@ -1111,10 +1111,9 @@
         }
       }
     }
-    /* Without guidance, keep the lesson below the sight and put the
-       log in the old lesson row above the cockpit instruments.
-       On short phones warp already occupies the space below the sight. */
-    @media (height > 600px) {
+    /* Put the lesson below the sight and give the log the row above
+       the instruments. On a narrow, short phone warp uses the lower row. */
+    @media (height > 600px), (width >= 388px) {
       &.cockpit > .guidance[hidden] ~ .lesson:not([hidden], [data-stage='replay']) {
         position: absolute;
         inset: calc(50% + 18px) var(--edge) auto;
@@ -1123,6 +1122,34 @@
         & ~ .mission.feedback {
           position: static;
           margin-top: calc(var(--sound-row, 54px) + 2px) !important;
+        }
+      }
+    }
+    @media (388px <= width) and (height <= 600px) {
+      &.cockpit:has(> .guidance[hidden] ~ .lesson:not([hidden], [data-stage='replay'])) {
+        @media (width < 436px) {
+          & .warp {
+            left: var(--edge);
+            transform: none;
+            & div {
+              min-width: 54px;
+            }
+          }
+        }
+        & > .lesson[data-stage='done'] {
+          display: flex;
+          gap: 4px;
+          font-size: 13px;
+          & .lessonMoon {
+            max-width: 84px;
+            white-space: normal;
+          }
+        }
+        & > .mission.feedback {
+          max-width: none;
+          & :is(svg, small) {
+            display: none;
+          }
         }
       }
     }
@@ -1169,7 +1196,9 @@
       /* A short cockpit needs the compact readings even when the wider
          screen or taller sky can fit the full lesson text. */
       &:has(> .lesson:is([data-tip='countdown'], [data-tip='firing'])),
-      &.cockpit:has(> .lesson:is([data-stage='countdown'], [data-stage='firing'])),
+      &.cockpit:has(
+          > .lesson:is([data-stage='countdown'], [data-stage='firing'], [data-stage='done'])
+        ),
       &.cockpit:has(> .lesson:not([hidden], [data-tip], [data-stage='replay'])) {
         /* Keep the map cue crisp when the full result and sound choices return. */
         &:has(> .lesson:is([data-stage='orbit'], [data-stage='check'], [data-stage='stopped']))
@@ -1239,6 +1268,7 @@
     @media (height <= 560px) {
       &.cockpit:has(
           > .guidance[data-auto]:not([hidden]) ~ .lesson[data-stage='offer'][data-tip],
+          > .guidance[hidden] ~ .lesson:not([hidden], [data-stage='replay']),
           > .lesson:is([data-stage='countdown'], [data-stage='firing'])
         ) {
         & nav svg {
@@ -1278,6 +1308,27 @@
           }
         }
       }
+    }
+  }
+}
+/* On a short cockpit the sound choices fit beside warp. Use the same
+   outlined links as split screen, keeping the entire hit areas. */
+@media (width <= 470px) and (480px <= height <= 680px) {
+  #hud:has(
+      .tgu.cockpit:not(.paused, .landingOpen, .stationOpen)
+        > .guidance[hidden]
+        ~ .lesson:not([hidden], [data-stage='replay'])
+        ~ section[hidden]
+    )
+    > .flight-sound:not([hidden]) {
+    @media (388px <= width < 436px) and (height <= 600px) {
+      top: calc(49px + env(safe-area-inset-top)) !important;
+      right: calc(8px + env(safe-area-inset-right));
+    }
+    &:has([aria-expanded='false']) {
+      --sound-glass: none;
+      --sound-shadow: var(--sound-outline);
+      --sound-link: underline;
     }
   }
 }
