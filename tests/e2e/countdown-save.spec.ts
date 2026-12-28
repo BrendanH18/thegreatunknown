@@ -98,19 +98,41 @@ test('manual ignition warns before Scan and keeps the warning through collection
   await expect(wait).toBeHidden()
   await advance(page, 40 * 60, '.guidance .ignition', 'Firing')
   await expect(wait).toBeInViewport({ ratio: 1 })
-  await expect(scan).toHaveAccessibleDescription(/Autosave paused/)
+  await expect(scan).toHaveAccessibleDescription(/Reload loses rewards.*Autosave paused/)
   await button(/^Scan/).click()
   await advance(page, 5 * 60)
-  await expect(page.locator('.mission.feedback:visible')).toContainText('+4 data')
+  await expect(page.locator('.mission.feedback:visible')).toContainText(/Unsaved.*\+4 data/)
   await expect(wait).toBeVisible()
   await button(/^Collect/).click()
-  await expect(page.locator('.mission.feedback:visible')).toContainText('+2 resources')
+  await expect(page.locator('.mission.feedback:visible')).toContainText(/Unsaved.*\+2 resources/)
   await expect(scan).toHaveAccessibleDescription(/Autosave paused/)
   await expect(button('Abort burn')).toBeInViewport({ ratio: 1 })
   expect(await surveys()).toBe(0)
+  // Hold the first real verification after ignition. A safe ship alone
+  // cannot confirm that either reward is in the archive.
+  const verification = await page.evaluateHandle(() => {
+    const digest = crypto.subtle.digest.bind(crypto.subtle)
+    let finish!: () => void
+    const gate = new Promise<void>((resolve) => {
+      finish = resolve
+    })
+    const held = { started: false, finish }
+    crypto.subtle.digest = async (algorithm, input) => {
+      held.started = true
+      await gate
+      return digest(algorithm, input)
+    }
+    return held
+  })
   await advance(page, 60 * 60, '.guidance[hidden]')
+  await expect.poll(() => verification.evaluate((held) => held.started), ready).toBe(true)
+  await expect(wait).toContainText('Rewards unsaved')
+  await expect(scan).toHaveAccessibleDescription(/Wait to reload/)
+  expect(await surveys()).toBe(0)
+  await page.screenshot({ path: test.info().outputPath('pending.png') })
+  await verification.evaluate((held) => held.finish())
   await expect(wait).toBeHidden()
-  await expect.poll(surveys, ready).toBe(1)
+  expect(await surveys()).toBe(1)
   await page.reload()
   await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', ready)
   await expect(scan).toHaveAccessibleName(/^Inspect/)

@@ -161,6 +161,8 @@ export function trackFlight(
       return reason === overBudget ? '' : reason
     },
     saveNotice() {
+      if (t.autopilot?.busy)
+        return 'Return to flight and wait for Autopilot to finish this manoeuvre'
       const reason = check(true)
       if (reason === overBudget) return reason + ' · Autosave excludes these burns'
       if (reason) return reason

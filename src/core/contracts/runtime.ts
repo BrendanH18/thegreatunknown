@@ -227,7 +227,12 @@ export interface Flight {
   readonly trajectory: Borrowed<Trajectory> | null
 }
 
+/** Local survey durability, independent of cloud sync and later edits to the ship. */
+export type SurveySave = 'ready' | 'blocked' | 'pending' | 'stale' | 'storage' | 'pilot'
+
 export interface Session {
+  /** Installed only after the live flight takes ownership of its slot. */
+  readonly surveySave?: (() => SurveySave) | undefined
   /** Compact in-flight instruction. Safety, pilot input and tutorial messages take precedence. */
   readonly assignment?: string
   /** Scan takes precedence over collecting dust while this target needs a fresh pass. */

@@ -101,7 +101,7 @@ export const glass = (journeys: boolean, accounts = false) => `
         <span><span class="heightLabel"></span> <span class="datum"></span></span>
         <span class="height"></span>
       </div>
-      <button class="scan" aria-describedby="target-name target-range survey-limit target-temperature save-wait">
+      <button class="scan" aria-describedby="target-name target-range survey-limit target-temperature save-wait save-help">
         <b class="surveyAction">
           ${icon('M3 8V3h5m8 0h5v5M3 16v5h5m8 0h5v-5M2 12h20', 20)}
           <span></span><kbd></kbd>
@@ -111,6 +111,7 @@ export const glass = (journeys: boolean, accounts = false) => `
         <i class="surveyProgress" aria-hidden="true" hidden></i>
       </button>
       <span class="saveWait" id="save-wait" role="status"></span>
+      <span id="save-help" hidden></span>
     </div>
   </footer>
   <section hidden aria-label="Flight controls">

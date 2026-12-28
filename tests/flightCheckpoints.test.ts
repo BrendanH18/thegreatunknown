@@ -16,16 +16,22 @@ const earth = sol.bodies.find((body) => body.id === 'earth')!
 const moon = sol.bodies.find((body) => body.id === 'moon')!
 afterEach(() => vi.unstubAllGlobals())
 
-test('the flight status explains why a ship below the terrain envelope must wait', () => {
-  const ship = circularStart(moon, arrivalTime, 13_000, 0, 0, 90)
-  const run = openJourney(sol, 1, 'sol', { ship, time: arrivalTime })
-  try {
-    expect(run.log.saveProblem()).toMatch(/terrain/)
-    expect(() => run.log.checkpoint()).toThrow(/terrain/)
-  } finally {
-    run.close()
-  }
-})
+test.each([
+  [moon, 13_000, /terrain/],
+  [earth, 75_000, /atmosphere/],
+] as const)(
+  'the flight status and checkpoint agree at low altitude above %s',
+  (body, altitude, reason) => {
+    const ship = circularStart(body, arrivalTime, altitude, 0, 0, 90)
+    const run = openJourney(sol, 1, 'sol', { ship, time: arrivalTime })
+    try {
+      expect(run.log.saveProblem()).toMatch(reason)
+      expect(() => run.log.checkpoint()).toThrow(reason)
+    } finally {
+      run.close()
+    }
+  },
+)
 
 test.each([15_000, 17_000])(
   'a circular Moon orbit at %i m can advance the recovery point',

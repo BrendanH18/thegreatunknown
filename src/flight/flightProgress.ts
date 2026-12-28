@@ -1,5 +1,5 @@
 import type { FlightPlayer } from '../cloud/player'
-import type { Progression, SlotHeader } from '../core/contracts'
+import type { Progression, SlotHeader, SurveySave } from '../core/contracts'
 import { clearPendingStart, rememberStartCommit } from '../core/flightStart'
 import { spotKeys } from '../core/spot'
 import { BackupPreservationError } from '../game/archiveRecovery'
@@ -32,6 +32,9 @@ export function flightProgress(
   const { signal } = lifetime
   let dirty = false
   let generation = 0
+  // A verified snapshot can contain the latest reward even if the ship
+  // has already spent more fuel. A later collection needs its own write.
+  let rewardGeneration = 0
   let active: Promise<void> | undefined
   let writing = -1
   let pendingCommit: string | undefined
@@ -43,6 +46,7 @@ export function flightProgress(
   let timer: ReturnType<typeof setTimeout> | undefined
   let error = ''
   let conflict = false
+  let changedPilot = !player.current()
   let checkpoints = 0
   let lastWrite = -Infinity
   let savedTime = passage.time
@@ -98,8 +102,47 @@ export function flightProgress(
   function stopStaleFlight() {
     conflict = true
     clearTimeout(timer)
-    report('Another flight changed on this device. Reopen it from Saved flights to continue.')
+    report(
+      'Another flight changed on this device. This tab cannot save. Load the updated flight via Flights.',
+    )
   }
+
+  // A ping is only a hint. Read this pilot's small local revision marker,
+  // without acquiring the archive's selection lock or decoding a flight.
+  // Legacy slots can have a marker *below* their real revision. Full byte
+  // and ownership checks still belong to the archive on every write.
+  async function recheck() {
+    changedPilot = !player.current()
+    if (signal.aborted || conflict || changedPilot) return
+    if (active) await active
+    if (signal.aborted || conflict) return
+    try {
+      const { revision } = await player.state(
+        mode,
+        AbortSignal.any([signal, AbortSignal.timeout(5000)]),
+      )
+      if (active) await active
+      if (!signal.aborted && revision > slot.revision) stopStaleFlight()
+    } catch {
+      // An unavailable marker cannot establish a conflict. The writer
+      // reports storage problems and retries through the normal path.
+    }
+  }
+  let channel: BroadcastChannel | undefined
+  try {
+    channel = new window.BroadcastChannel('thegreatunknown.flight.' + mode)
+    channel.onmessage = recheck
+  } catch {
+    // Storage-restricted contexts can still check on focus and on write.
+  }
+  window.addEventListener('focus', recheck, { signal })
+  window.addEventListener(
+    'storage',
+    () => {
+      changedPilot = !player.current()
+    },
+    { signal },
+  )
 
   function schedule(delay: number) {
     if (timer !== undefined || signal.aborted || conflict) return
@@ -123,6 +166,12 @@ export function flightProgress(
     savedTime = header.time!
     lastWrite = performance.now()
     checkpoints++
+    if (version >= rewardGeneration) rewardGeneration = 0
+    try {
+      channel?.postMessage(null)
+    } catch {
+      // Optional cross-tab notification must not fail a completed save.
+    }
     error = ''
     conflict = false
     if (version !== generation || signal.aborted) return
@@ -164,7 +213,6 @@ export function flightProgress(
       // A blocked launch starts with revision zero and can acquire
       // only an empty slot without selecting a flight again.
       if (expected.revision !== slot.revision) throw new ArchiveConflict()
-      delete slot.unreadable
       const checkBackup = slot.replacing && (await player.hasBackup(mode, write))
       const previous =
         expected.seed !== null && (expected.seed !== authority.seed || checkBackup)
@@ -313,6 +361,8 @@ export function flightProgress(
     if (paused && !t.nav.paused && dirty && !active) schedule(editDelay)
     if (stopping) coastProgress()
     paused = t.nav.paused
+    const rewarded =
+      discoveries.length < journal.discoveries.length || samples.length < journal.sampled.length
     const milestone =
       landed !== t.ship.landed ||
       primary !== t.ship.frameId ||
@@ -353,6 +403,7 @@ export function flightProgress(
       samples = journal.sampled
       upgrades = journal.upgrades
       edited()
+      if (rewarded) rewardGeneration = generation
       if (!milestone && !stopping && timer === undefined)
         schedule(Math.max(editDelay, lastWrite + continuousDelay - performance.now()))
     }
@@ -394,6 +445,13 @@ export function flightProgress(
     flush,
     wait,
     saved,
+    surveySave(): SurveySave {
+      if (conflict) return 'stale'
+      if (changedPilot) return 'pilot'
+      if (error || slot.unreadable) return 'storage'
+      if (log.saveProblem()) return 'blocked'
+      return rewardGeneration ? 'pending' : 'ready'
+    },
     inspected(header: SlotHeader) {
       if (header.revision !== slot.revision) stopStaleFlight()
     },
@@ -401,6 +459,7 @@ export function flightProgress(
       if (!player.current()) return 'Pilot changed · reopen the game to continue'
       if (error) return error
       if (active) return 'Autosaving…'
+      if (rewardGeneration) return 'Rewards unsaved · Wait for autosave before reloading'
       if (dirty) return log.saveProblem() ? 'Autosave waiting for safe flight' : 'Autosave pending'
       if (slot.unreadable) return 'Autosave unavailable · check browser storage'
       if (preview) return 'Autosave starts when you fly'
@@ -413,6 +472,8 @@ export function flightProgress(
     stats: () => ({ unsaved: dirty, checkpoints }),
     dispose() {
       lifetime.abort()
+      channel?.close()
+      channel = undefined
       clearTimeout(timer)
       clearInterval(coast)
     },

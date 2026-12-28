@@ -1,0 +1,126 @@
+import { expect, test, type Page } from '@playwright/test'
+import { advance, installClock } from '../lunar/clock'
+import { flightStorage } from './flightStorage'
+import { lowDetail, open } from './lowDetail'
+import { touchViewport } from './touch'
+
+const ready = { timeout: 60_000 }
+const button = (page: Page, name: string | RegExp) =>
+  page.getByRole('button', { name, exact: typeof name === 'string' })
+
+async function target(page: Page, name: string) {
+  await button(page, 'Select target').tap()
+  await button(page, name).tap()
+}
+
+test.use(touchViewport(390, 720))
+
+test('a second tab changes the slot before a survey and subsequent rewards stay visibly unsaved', async ({
+  page,
+  context,
+}) => {
+  test.setTimeout(180_000)
+  await page.addInitScript(installClock)
+  await open(page)
+  await target(page, 'Moon')
+  const read = () => flightStorage(page, 'sol')
+  await expect.poll(read, ready).toMatchObject({ slot: { target: 'moon' } })
+  const other = await context.newPage()
+  try {
+    await other.addInitScript(installClock)
+    await lowDetail(other)
+    await other.goto('/play')
+    await expect(other.locator('body')).toHaveAttribute('data-flight', 'active', ready)
+    await target(other, 'Mars')
+    await expect.poll(read, ready).toMatchObject({ slot: { target: 'mars' }, auto: null })
+    const newer = await read()
+    await page.bringToFront()
+    const warning = page.locator('.saveWait')
+    // Even before the stale tab makes its next edit.
+    await expect(warning).toContainText('Save changed')
+    await target(page, 'Earth')
+    await expect(page.locator('.scan')).toHaveAccessibleDescription(
+      /Reload loses rewards.*cannot save/,
+    )
+    await button(page, /^Scan/).tap()
+    await advance(page, 5 * 60)
+    await expect(page.locator('.mission')).toContainText(/Unsaved.*\+4 data/)
+    await expect(button(page, /^Collect/)).toHaveAccessibleDescription(/Save changed/)
+    await button(page, /^Collect/).tap()
+    await expect(page.locator('.mission')).toContainText(/Unsaved.*\+2 resources/)
+    await advance(page, 10 * 60)
+    await expect(warning).toContainText('Reload loses rewards')
+    await page.screenshot({ path: test.info().outputPath('stale.png') })
+    expect(await read()).toEqual(newer)
+    await page.reload()
+    await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', ready)
+    await expect(warning).toBeHidden()
+    await expect(button(page, 'Select target')).toHaveAccessibleDescription('Mars')
+    expect((await read())?.slot.surveys).toBe(0)
+  } finally {
+    await other.close()
+  }
+})
+
+test('a device storage failure stays visible until a verified retry', async ({ page }) => {
+  test.setTimeout(120_000)
+  await page.addInitScript(installClock)
+  await open(page)
+  const restore = await page.evaluateHandle(() => {
+    const put = IDBObjectStore.prototype.put
+    IDBObjectStore.prototype.put = function (value, key) {
+      if (key === 'sol') throw new DOMException('Full', 'QuotaExceededError')
+      return put.call(this, value, key)
+    }
+    return () => {
+      IDBObjectStore.prototype.put = put
+    }
+  })
+  const warning = page.locator('.saveWait')
+  await target(page, 'Moon')
+  await expect(warning).toContainText('Check storage')
+  await target(page, 'Earth')
+  await expect(button(page, /^Scan/)).toHaveAccessibleDescription(/Reload risks rewards/)
+  await button(page, /^Scan/).tap()
+  await advance(page, 5 * 60)
+  await button(page, /^Collect/).tap()
+  await advance(page, 10 * 60)
+  await expect(warning).toContainText('Check storage')
+  await page.screenshot({ path: test.info().outputPath('storage.png') })
+  await restore.evaluate((release) => release())
+  await page.keyboard.press('Escape')
+  await expect(warning).toBeHidden(ready)
+  expect((await flightStorage(page, 'sol'))?.slot.surveys).toBe(1)
+})
+
+test('keyboard survey and dust during a lunar hover stay marked on the open deck', async ({
+  page,
+}) => {
+  test.setTimeout(120_000)
+  await page.addInitScript(installClock)
+  await open(page, '/play?seed=1&body=moon&lat=15&lon=112')
+  const warning = page.locator('.saveWait')
+  await expect(page.locator('.landingDeck:visible .ldBody')).toHaveText('Moon', ready)
+  await expect(warning).toBeInViewport({ ratio: 1 })
+  await expect(warning).toContainText('Reload loses rewards')
+  await page.locator('#space').focus()
+  await page.keyboard.press('f')
+  await advance(page, 5 * 60)
+  await expect(warning).toContainText('Survey unsaved')
+  await page.keyboard.press('c')
+  await expect(warning).toContainText('Sample unsaved')
+  await page.screenshot({ path: test.info().outputPath('deck.png') })
+  await page.setViewportSize({ width: 320, height: 480 })
+  for (const tray of [false, true]) {
+    if (tray) await button(page, 'Controls').tap()
+    await expect(warning).toBeInViewport({ ratio: 1 })
+    const shield = await page.locator('.entry span').boundingBox()
+    expect((await warning.boundingBox())!.y).toBeGreaterThanOrEqual(shield!.y + shield!.height - 1)
+  }
+  await page.screenshot({ path: test.info().outputPath('deck-tray.png') })
+  await button(page, 'Close surface flight').tap()
+  await expect(page.locator('.scan')).toHaveAccessibleName(/^Inspect/)
+  await expect(page.locator('.scan')).toHaveAccessibleDescription(/Reload loses rewards/)
+  await expect(warning).toBeInViewport({ ratio: 1 })
+  expect((await flightStorage(page, 'sandbox'))?.slot.surveys).toBeUndefined()
+})

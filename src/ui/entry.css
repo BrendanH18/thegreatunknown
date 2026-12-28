@@ -353,7 +353,10 @@
       }
       /* Give warnings and the open tray a full row. Keep Controls on
          the right edge so it stays under the same thumb. */
-      & .entryBlock:has(.controls[aria-expanded='false']):has(.entry strong:empty) {
+      &
+        .entryBlock:has(.controls[aria-expanded='false']):has(.entry strong:empty):not(
+          :has(.saveWait:not(:empty))
+        ) {
         grid-template-columns: calc(36vw - 8px) auto;
         justify-content: space-between;
         & .entry {

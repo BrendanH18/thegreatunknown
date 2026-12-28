@@ -772,6 +772,7 @@ export function connectJourney(
             slot,
             checkpoint,
           )
+          actions.watchSurveySave(progress.surveySave)
         }
       if (passage.serviceNotice) actions.note(passage.serviceNotice)
       if ((passage.recovered || passage.resumed) && player?.status() === 'offline')

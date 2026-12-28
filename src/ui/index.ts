@@ -8,6 +8,7 @@ import type {
   LandingDisplay,
   Mode,
   Session,
+  SurveySave,
 } from '../core/contracts'
 import { burnArmed, flightWarning, stationHint } from '../game/guide'
 import { targetName } from '../game/targetName'
@@ -45,6 +46,34 @@ const charts = {
   autopilot: ['Autopilot', 'Autopilot'],
 } as const
 const cancelReminder = ' · scan again to cancel'
+const saveWarnings: Record<SurveySave, readonly [string, string]> = {
+  ready: ['', ''],
+  blocked: [
+    'Reload loses rewards\nWait for autosave',
+    'Autosave paused. Check New & saved flights for details.',
+  ],
+  pending: ['Rewards unsaved\nWait to reload', 'Wait for the local save to finish.'],
+  stale: [
+    'Save changed\nReload loses rewards',
+    'This tab cannot save. Open Flights, then New & saved flights to load the changed flight.',
+  ],
+  storage: [
+    'Check storage\nReload risks rewards',
+    'Autosave unavailable. Check browser storage and free space on this device.',
+  ],
+  pilot: [
+    'Pilot changed\nReload loses rewards',
+    'This flight cannot save. Reopen the game with the correct pilot.',
+  ],
+}
+const deckWarning: Record<SurveySave, string> = {
+  ready: '',
+  blocked: 'Reload loses rewards',
+  pending: 'Rewards unsaved · Wait to reload',
+  stale: 'Save changed · Reload loses rewards',
+  storage: 'Check storage · Reload risks rewards',
+  pilot: 'Pilot changed · Reload loses rewards',
+}
 
 export function createHud(
   root: HTMLElement,
@@ -123,6 +152,7 @@ export function createHud(
   )
   let targetId: string | undefined
   const scan = find<HTMLButtonElement>('.scan')
+  const saveWait = find('.saveWait')
   const readSurvey = surveyReadout(scan, instrument)
   const slower = find<HTMLButtonElement>('.slower')
   const faster = find<HTMLButtonElement>('.faster')
@@ -157,6 +187,8 @@ export function createHud(
   let takingReading = false
   let discoveries = 0
   let collected = 0
+  let receipt = ''
+  let deckReceipt = ''
   function lessonEditor() {
     return panelView && 'lessonEditor' in panelView ? panelView.lessonEditor() : closedEditor
   }
@@ -467,11 +499,23 @@ export function createHud(
     samples++
     const burn = session.planner?.guidance
     const auto = engaged(session.autopilot)
-    // Both checkpoint writers wait for the whole Autopilot burn or steering
-    // leg. A manual plan can still save disarmed right up to ignition.
+    // Guidance is the fallback for standalone HUDs without a live writer.
     const waiting =
       auto?.phase === 'burning' || auto?.phase === 'steering' || burn?.phase === 'burning'
-    write('.saveWait', journeys && waiting ? 'Autosave paused' : '')
+    const risk = journeys ? (session.surveySave?.() ?? (waiting ? 'blocked' : 'ready')) : 'ready'
+    const [warningText, help] = saveWarnings[risk]
+    write('#save-help', help)
+    if (
+      samples > 1 &&
+      (journal.discoveries.length > discoveries || journal.sampled.length > collected)
+    ) {
+      receipt = message
+      deckReceipt = journal.sampled.length > collected ? 'Sample unsaved' : 'Survey unsaved'
+    }
+    if (risk === 'ready' || receipt !== message) receipt = ''
+    const compact =
+      receipt && risk === 'blocked' ? deckReceipt + ' · Wait to reload' : deckWarning[risk]
+    writeText(saveWait, hud.classList.contains('landingOpen') ? compact : warningText)
     const offered = auto ? 'disengage' : burn ? 'abortBurn' : undefined
     // A held press belongs only to the command the pilot saw.
     if (command && command !== offered) cancelAbort()
@@ -544,7 +588,11 @@ export function createHud(
     const reminder = scanProgress > 0 && message.endsWith(cancelReminder)
     write(
       '.objectiveText',
-      reminder ? message.slice(0, -cancelReminder.length) : message || objective,
+      receipt
+        ? 'Unsaved · ' + receipt
+        : reminder
+          ? message.slice(0, -cancelReminder.length)
+          : message || objective,
     )
     write('.cancelReminder', reminder ? cancelReminder : '')
     // The lesson already names the armed burn and how to cancel. Keep
@@ -680,6 +728,9 @@ export function createHud(
     landingVisible(visible) {
       if (visible) expand(false)
       next = 0
+      // The deck hides Target, but keyboard and gamepad surveys still work.
+      if (visible && instruments) find('.entry').after(saveWait)
+      else scan.after(saveWait)
       hud.classList.toggle('landingOpen', visible)
     },
     update(session) {

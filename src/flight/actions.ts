@@ -95,6 +95,7 @@ export function createActions(t: Ticks, io: IO) {
     settings,
     journal: game.journal as Journal,
     scanProgress: 0,
+    surveySave: undefined as Session['surveySave'],
     message: '',
     assignment: '',
     reading: false,
@@ -677,6 +678,9 @@ export function createActions(t: Ticks, io: IO) {
     },
     assign(hint: string) {
       session.assignment = hint
+    },
+    watchSurveySave(read: NonNullable<Session['surveySave']>) {
+      session.surveySave = read
     },
     dispose() {
       if (disposed) return

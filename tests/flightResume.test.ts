@@ -554,7 +554,13 @@ function setup({
     landing: { hovering, field: { samples: [] } },
     current: () => ({ time: 12 }),
   }
-  const journal = { discoveries: [], sampled: [], visited: [], upgrades: [] }
+  const journal = {
+    discoveries: [] as string[],
+    sampled: [] as string[],
+    visited: [],
+    upgrades: [],
+  }
+  const saveProblem = vi.fn(() => '')
   const snapshot = vi.fn(() => ({ target: ticks.nav.target }) as unknown as FlightRecord)
   const autosave = {
     reserved,
@@ -573,6 +579,7 @@ function setup({
   const player = {
     autosave,
     archive: { write },
+    state: vi.fn(async () => ({ revision: slot.revision })),
     current: vi.fn(() => true),
     flushSync: vi.fn(),
     hasBackup: vi.fn().mockResolvedValue(false),
@@ -585,7 +592,7 @@ function setup({
     { journal } as unknown as Progression,
     {
       checkpoint: () => ({ record: snapshot(), approach: false }),
-      saveProblem: () => '',
+      saveProblem,
     } as unknown as ReturnType<typeof trackFlight>,
     failed,
     {
@@ -603,8 +610,67 @@ function setup({
     doc.hidden = true
     doc.dispatchEvent(new Event('visibilitychange'))
   }
-  return { progress, ticks, journal, autosave, write, slot, snapshot, player, failed, hide }
+  return {
+    progress,
+    ticks,
+    journal,
+    autosave,
+    write,
+    slot,
+    snapshot,
+    player,
+    failed,
+    hide,
+    saveProblem,
+  }
 }
+
+test('survey warnings follow the last earned change through delayed commits, even under thrust', async () => {
+  const { progress, ticks, journal, write, slot, snapshot, saveProblem } = setup()
+  saveProblem.mockReturnValue('In the atmosphere')
+  expect(progress.surveySave()).toBe('blocked')
+  expect(snapshot).not.toHaveBeenCalled()
+  saveProblem.mockReturnValue('')
+  const pending: ((header: SlotHeader) => void)[] = []
+  write.mockImplementation(() => new Promise((resolve) => pending.push(resolve)))
+  journal.discoveries = ['earth']
+  progress.observe()
+  expect(progress.surveySave()).toBe('pending')
+  journal.sampled = ['earth']
+  progress.observe()
+  pending[0]!({ ...slot.header, revision: 2 })
+  await vi.advanceTimersByTimeAsync(0)
+  expect(write).toHaveBeenCalledTimes(2)
+  expect(progress.surveySave()).toBe('pending')
+  ticks.ship.fuel--
+  progress.observe()
+  pending[1]!({ ...slot.header, revision: 3 })
+  await vi.advanceTimersByTimeAsync(0)
+  expect(progress.stats()).toEqual({ unsaved: true, checkpoints: 2 })
+  expect(progress.surveySave()).toBe('ready')
+})
+
+test('focus checks the local revision without advancing the selection or trusting another tab', async () => {
+  const { progress, player, slot, write, ticks, hide, autosave } = setup()
+  const focus = async () => {
+    window.dispatchEvent(new Event('focus'))
+    await vi.advanceTimersByTimeAsync(0)
+  }
+  player.state.mockResolvedValueOnce({ revision: 0 })
+  await focus()
+  expect(progress.surveySave()).toBe('ready')
+  player.state.mockResolvedValue({ revision: 2 })
+  await focus()
+  expect(progress.surveySave()).toBe('stale')
+  ticks.nav.target = 'mars'
+  progress.observe()
+  hide()
+  expect(progress.surveySave()).toBe('stale')
+  expect(slot.revision).toBe(1)
+  expect(write).not.toHaveBeenCalled()
+  expect(autosave.write).not.toHaveBeenCalled()
+  expect(player.state).toHaveBeenCalledTimes(2)
+})
 
 test('target edits coalesce without a menu, and pausing flushes the next edit immediately', async () => {
   const { progress, ticks, autosave, write, slot } = setup()
@@ -847,8 +913,10 @@ test('a failed write stays dirty and warns once, then succeeds after storage ret
   await progress.flush()
   expect(failed).toHaveBeenCalledOnce()
   expect(progress.stats()).toMatchObject({ unsaved: true, checkpoints: 0 })
+  expect(progress.surveySave()).toBe('storage')
   await vi.advanceTimersByTimeAsync(10000)
   expect(progress.stats()).toMatchObject({ unsaved: false, checkpoints: 1 })
+  expect(progress.surveySave()).toBe('ready')
 })
 
 test('a blocked backup warns that Export cannot include new progress', async () => {
@@ -879,6 +947,7 @@ test('an intervening import or a newer tab stops further autosaves from the stal
   expect(slot.revision).toBe(1)
   expect(failed).toHaveBeenCalledOnce()
   expect(progress.status()).toMatch(/Another flight changed/)
+  expect(progress.surveySave()).toBe('stale')
 })
 
 test('time passing at high warp reaches both a pause and an immediate exit', async () => {
