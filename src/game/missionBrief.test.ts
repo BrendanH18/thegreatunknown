@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest'
 import type {
+  Ephemeris,
   ExcursionDisplay,
   FieldSample,
   Flight,
@@ -10,6 +11,7 @@ import type {
   MissionScene,
   OrbitReading,
   ReturnTarget,
+  Ship,
 } from '../core/contracts'
 import { missionKinds, missionPlans, nextPort, reportLimit } from '../core/missions'
 import {
@@ -23,12 +25,14 @@ import {
 import { telemetry, zeroControls } from '../flight/telemetry'
 import { createEphemeris } from '../physics'
 import { makePort } from '../physics/ports'
-import { createShip } from '../ship'
+import { cross, times } from '../physics/vectors'
+import { createPilot, createShip } from '../ship'
 import { solarSystem } from '../universe'
 import { createProgression } from './index'
 import { rememberEvents } from './journalCapacity'
 import { buildMissionBoard, missionHint } from './missionBrief'
 import { missionOffers } from './missionOffers'
+import { createMissionTracker } from './missionTracker'
 import { journalLimit } from './validation'
 
 const system = solarSystem()
@@ -43,11 +47,15 @@ function orbit(bodyId = 'moon', altitude = 100_000, angle = 0): Flight {
     position: { x: r * c, y: r * s, z: 0 },
     velocity: { x: -speed * s, y: speed * c, z: 0 },
   })
+  return readFlight(tree, ship)
+}
+
+function readFlight(tree: Ephemeris, ship: Ship) {
   return telemetry(
     tree,
     {
       controls: zeroControls(),
-      target: bodyId,
+      target: ship.frameId,
       warp: 1,
       paused: false,
       rails: false,
@@ -126,6 +134,94 @@ function scene(active: Mission | null = null, flight = orbit()): MissionScene {
 function board(s: MissionScene, targets: readonly ReturnTarget[] = places) {
   return buildMissionBoard(s, targets, '', false)
 }
+
+function landed(fuel: number, altitude = 8, bodyId = 'moon', engine = 0): Flight {
+  const tree = createEphemeris(system)
+  const { body } = tree.sources.find((s) => s.body.id === bodyId)!
+  const position = { x: body.radius + altitude, y: 0, z: 0 }
+  const ship = createShip(bodyId, {
+    position,
+    velocity: cross(times(body.pole, body.spinRate), position),
+  })
+  ship.landed = true
+  ship.fuel = fuel
+  const pilot = createPilot()
+  pilot.refresh(ship, engine)
+  pilot.dispose()
+  return readFlight(tree, ship)
+}
+
+it.each([
+  ['sol', 13, 'Low fuel'],
+  ['sandbox', 0, 'Out of fuel'],
+] as const)(
+  'finishes the %s Moon survey on the pads with %i kg and no launch',
+  (mode, fuel, warning) => {
+    const tracker = createMissionTracker()
+    const game = createProgression(mode, 1, undefined, tracker)
+    const { journal } = game
+    const shipLog = emptyShipLog()
+    let flight = orbit()
+    const live = () => ({
+      flight,
+      journal,
+      shipLog,
+      samples: [],
+      merit: tracker.merit,
+      ledger: tracker.ledger,
+    })
+    game.advance(flight, 0)
+    tracker.accept(mission('survey'), { ...flight, paused: true }, journal, shipLog, [])
+    expect(tracker.ledger.active?.proofs).toEqual([])
+    flight = landed(fuel, 8, 'moon', journal.upgrades.engine)
+    game.advance(flight, 0)
+    expect(flight.ship.dryMass).toBe(6000)
+    expect(Math.floor(flight.ship.deltaV)).toBe(fuel ? 9 : 0)
+    expect(missionHint({ ...live(), landingOpen: true })).toBe(warning + ' · Close panel → Scan')
+    expect(missionHint({ ...live(), flight: { ...flight, target: null } })).toContain('Target')
+    expect(missionHint(live())).toBe(warning + ' · Scan from here')
+    expect(game.act({ type: 'scan' }, flight).accepted).toBe(true)
+    flight = { ...flight, time: flight.time + 4 }
+    game.advance(flight, 4)
+    tracker.observe(flight, journal, shipLog, [])
+    expect(missionHint(live())).toBe(warning + ' · Collect from here')
+    expect(game.act({ type: 'collect' }, flight).accepted).toBe(true)
+    tracker.observe(flight, journal, shipLog, [])
+    expect(missionHint(live())).toContain('File report')
+    expect(flight.ship).toMatchObject({ landed: true, fuel })
+    tracker.dispose()
+    game.dispose()
+  },
+)
+
+it('offers only reachable surface actions and keeps sampling ahead of departure', () => {
+  const dry = landed(0)
+  const game = createProgression('sol', 1)
+  const valley = landed(13, -100)
+  game.advance(valley, 0)
+  expect(game.act({ type: 'scan' }, valley).accepted).toBe(false)
+  expect(missionHint({ ...scene(mission('survey'), valley), journal: game.journal })).toBe(
+    'Low fuel · Check saved flights',
+  )
+  game.dispose()
+  expect(missionHint(scene(mission('voyage'), dry))).toBe('Out of fuel · Check saved flights')
+  expect(missionHint(scene(mission('baseline'), dry))).toBe('Out of fuel · Check saved flights')
+  expect(missionHint(scene(mission('field'), dry))).toContain('Step outside')
+  expect(missionHint(scene(mission('delivery', sample), dry))).toContain('Out of fuel')
+  expect(missionHint(scene(mission('return'), landed(13, 8, 'earth')))).toContain('Low fuel')
+  expect(missionHint(scene(mission('return'), landed(16000, 8, 'earth')))).toContain(
+    'Climb clear of air',
+  )
+})
+
+it('budgets the assisted climb, including the steering reserve and installed engine', () => {
+  const job = mission('transect', sample)
+  const marginal = scene(job, landed(3000))
+  expect(missionHint(marginal)).toBe('Low fuel · Check saved flights')
+  expect(board(marginal).active?.steps[1]?.hint).not.toContain('Launch')
+  expect(missionHint(scene(job, landed(3300)))).toBe('Launch · Auto → To orbit')
+  expect(missionHint(scene(job, landed(3000, 8, 'moon', 3)))).toBe('Launch · Auto → To orbit')
+})
 
 it('uses the host offers, shared plan and current search state without issuing commands', () => {
   const s = scene()

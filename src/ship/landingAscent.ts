@@ -13,6 +13,28 @@ import { describe } from '../physics/conics'
 import { inner, norm } from '../physics/vectors'
 import { engineExhaust } from './burn'
 
+export function ascentGoal(body: Body, floor: number, ceiling: number) {
+  return Math.min(floor + (body.atmosphere ? 40_000 : 20_000), ceiling - 5_000)
+}
+
+/** Shared by To orbit and the pre-launch mission hint. Include the initial
+ * vertical burn and the flight computer's steering reserve. */
+export function ascentEstimate(
+  body: Body,
+  r: number,
+  goal: number,
+  gravity: number,
+  vertical: number,
+  forward: number,
+  full: number,
+) {
+  const cost = climbCost(body.mu, r, goal, vertical, forward, full)
+  const rise = Math.sqrt(2 * gravity * (goal - r))
+  const climb = (body.atmosphere ? 0.55 : 0.4) * rise
+  const need = cost + (climb * full) / (full - gravity) + 25
+  return { climb, need }
+}
+
 /** Fly a rising arc, coast, then lift periapsis. No orbital elements or
  * burns are applied to the ship. Recompute from its actual motion each tick. */
 export function createLandingAscent(
@@ -58,7 +80,7 @@ export function createLandingAscent(
     // The shared flight relief never exceeds 16 km. The 20 km minimum
     // in floorRadius therefore also clears 1.25 times the highest terrain.
     const floor = floorRadius(body, null)
-    goal = Math.min(floor + (body.atmosphere ? 40_000 : 20_000), ceiling - 5_000)
+    goal = ascentGoal(body, floor, ceiling)
     if (goal < floor + 5_000) return 'No room for a safe orbit'
     if (r > floor || Math.abs(vertical) > 60 || Math.hypot(ground.east, ground.north) > 60)
       return 'Start ascent from rest or a low hover'
@@ -78,12 +100,9 @@ export function createLandingAscent(
     if (have < ideal) return `Orbit needs ≥${Math.ceil(ideal)} m/s Δv · ${Math.floor(have)} left`
     if (body.atmosphere && body.atmosphere.density > 0.02)
       return 'Air too dense for assisted ascent'
-    const cost = climbCost(body.mu, r, goal, vertical, forward, full)
-    const rise = Math.sqrt(2 * gravity * (goal - r))
-    climb = (body.atmosphere ? 0.55 : 0.4) * rise
-    // Budget the initial vertical burn in addition to the usual estimate
-    // for a low, fast climb. Keep the flight computer's steering reserve.
-    const need = cost + (climb * full) / (full - gravity) + 25
+    const estimate = ascentEstimate(body, r, goal, gravity, vertical, forward, full)
+    climb = estimate.climb
+    const { need } = estimate
     if (have < need) return `Ascent needs ≈${Math.ceil(need)} m/s Δv · ${Math.floor(have)} left`
     primary = body.id
     return ''
