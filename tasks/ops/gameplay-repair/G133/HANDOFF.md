@@ -53,3 +53,26 @@ acceleration and constant drift in the port frame. Near the edge,
 steering, changing mass and orbital motion can move the actual crossing.
 The quote does not predict later encounters or take control from a pilot
 who proceeds through a caution.
+
+## Integration follow-up
+
+OP80, OP81 and OP85 covered a pilot turning back after Move clear.
+The lead found that an estimate at the front face alone missed a ship
+hitting the side. A check ending at ignition could miss a later graze.
+A quote taken alongside Far Lantern could also lose a valid warning.
+
+The [integrated estimate](../../../../src/ui/autopilotPrograms.ts)
+checks the interval within the fender radius against both end faces.
+It includes the time spent aligning and estimates uniform acceleration
+to match the burn's total travel at cutoff. It keeps the original hard
+stop. The [flight regressions](../../../../tests/portJourney.test.ts)
+cover ordering the burn before and after passing the face, from beside
+the arrays and just before skimming them during the burn. All three
+failed before the change.
+
+On the lead's Boat `bx_ur9nc6dd` all 185 related tests passed. On
+305 distinct departures from the reviewer's cases, the 189 cautions
+and one hard stop all corresponded to fender contact when the dialog
+was bypassed. None of the 115 clear departures touched the station.
+These cases exercise the initial departure. An estimate at the limits
+of the fender can still differ from a later flight.

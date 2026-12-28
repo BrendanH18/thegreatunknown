@@ -252,58 +252,88 @@ it.each([
   ['moon', 104, 'right', 13, 'caution'],
   ['moon', 104, 'right', 16, 'clear'],
   ['moon', 104, 'in', 40, 'caution'],
-  ['moon', 104, 'left after clearing', 12, 'clear'],
-  ['moon', 104, 'left after clearing', 16, 'caution'],
-  ['moon', 104, 'left after moving in', 16, 'clear'],
-  ['moon', 104, 'left after moving in', 20, 'caution'],
   ['mars', 250, 'back', 32, 'caution'],
   ['saturn', 100_000, 'back', 24, 'caution'],
 ] as const)(
   'checks the %s departure to %i km after holding %s for %i s (%s)',
   (id, km, direction, seconds, verdict) => {
     const a = flight(id)
-    const { actions, t, ports } = a
     a.open()
-    const fromClear = direction === 'left after clearing' || direction === 'left after moving in'
-    if (fromClear) {
-      a.command({ type: 'mode', mode: 'clear' })
-      a.step(150 * 60)
-      expect(ports.display.message).toBe('Clear of arrays · speed matched')
-    }
     a.command({ type: 'mode', mode: 'manual' })
-    if (direction === 'left after moving in') {
-      a.command({ type: 'move', forward: 1, right: 0, up: 0 })
-      a.step(40 * 60)
-    }
     const forward = direction === 'in' ? 1 : direction === 'back' ? -1 : 0
-    const right = direction === 'right' ? 1 : fromClear ? -1 : 0
+    const right = direction === 'right' ? 1 : 0
     a.command({ type: 'move', forward, right, up: 0 })
     a.step(seconds * 60)
     a.command({ type: 'close' })
-
-    const request = { program: 'altitude', altitude: km * 1000 } as const
-    actions.dispatch({ type: 'panel', panel: 'autopilot' })
-    actions.dispatch({ type: 'quote', request })
-    const draft = t.autopilot!.display.draft!
-    for (let i = 0; i < 1000 && draft.state === 'computing'; i++) actions.present(1, dt)
-    expect(draft.state, draft.reason).toBe('ready')
-    const warning = stationDeparture(
-      t.current(),
-      request,
-      draft.quote!.legs[0],
-      a.game.journal.upgrades.engine,
-    )
-    expect(warning).toEqual(verdict === 'clear' ? null : { id, blocked: verdict === 'block' })
-
-    // Bypass the dialog's guard to compare its prediction with the real fender.
-    actions.dispatch({ type: 'engage', request })
-    expect(t.autopilot!.engaged).toBe(true)
-    for (let i = 0; i < 90 * 60 && t.autopilot!.engaged; i++) a.step()
-    expect(ports.stats().fenderContacts).toBe(verdict === 'clear' ? 0 : 1)
-    expect(t.autopilot!.engaged).toBe(verdict === 'clear')
+    checkDeparture(a, id, km, verdict)
   },
   15000,
 )
+
+it.each([
+  // Seconds of In, Out, Left, then free coast before requesting the quote.
+  [0, 0, 12, 0, 'clear'],
+  [0, 0, 16, 0, 'caution'],
+  [20, 0, 14, 0, 'caution'],
+  [40, 0, 16, 0, 'clear'],
+  [40, 0, 20, 0, 'caution'],
+  [40, 0, 20, 22, 'caution'],
+  [50, 50, 16, 0, 'caution'],
+] as const)(
+  'checks Far Lantern after Move clear, In %i, Out %i, Left %i and coast %i (%s)',
+  (inward, outward, left, coast, verdict) => {
+    const a = flight('moon')
+    a.open()
+    a.command({ type: 'mode', mode: 'clear' })
+    a.step(150 * 60)
+    expect(a.ports.display.message).toBe('Clear of arrays · speed matched')
+    a.command({ type: 'mode', mode: 'manual' })
+    for (const [forward, seconds] of [
+      [1, inward],
+      [-1, outward],
+    ] as const) {
+      if (!seconds) continue
+      a.command({ type: 'move', forward, right: 0, up: 0 })
+      a.step(seconds * 60)
+    }
+    a.command({ type: 'move', forward: 0, right: -1, up: 0 })
+    a.step(left * 60)
+    a.command({ type: 'close' })
+    if (coast) a.step(coast * 60)
+    checkDeparture(a, 'moon', 104, verdict)
+  },
+  15000,
+)
+
+function checkDeparture(
+  a: ReturnType<typeof flight>,
+  id: PortId,
+  km: number,
+  verdict: 'clear' | 'block' | 'caution',
+) {
+  const { actions, t, ports } = a
+  expect(ports.stats().fenderContacts).toBe(0)
+  const request = { program: 'altitude', altitude: km * 1000 } as const
+  actions.dispatch({ type: 'panel', panel: 'autopilot' })
+  actions.dispatch({ type: 'quote', request })
+  const draft = t.autopilot!.display.draft!
+  for (let i = 0; i < 1000 && draft.state === 'computing'; i++) actions.present(1, dt)
+  expect(draft.state, draft.reason).toBe('ready')
+  const warning = stationDeparture(
+    t.current(),
+    request,
+    draft.quote!.legs[0],
+    a.game.journal.upgrades.engine,
+  )
+  expect(warning).toEqual(verdict === 'clear' ? null : { id, blocked: verdict === 'block' })
+
+  // Bypass the dialog's guard to compare its prediction with the real fender.
+  actions.dispatch({ type: 'engage', request })
+  expect(t.autopilot!.engaged).toBe(true)
+  for (let i = 0; i < 90 * 60 && t.autopilot!.engaged; i++) a.step()
+  expect(ports.stats().fenderContacts).toBe(verdict === 'clear' ? 0 : 1)
+  expect(t.autopilot!.engaged).toBe(verdict === 'clear')
+}
 
 it.each(['earth', 'moon', 'mars', 'jupiter', 'saturn'] as const)(
   'clears the %s lane under jet power before a retrograde burn',

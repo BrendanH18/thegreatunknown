@@ -4,6 +4,7 @@ import type {
   AutopilotProgramId,
   AutopilotRequest,
   BurnStatus,
+  DockReading,
   Flight,
   GravitySource,
   QuoteLeg,
@@ -30,7 +31,7 @@ import {
 } from '../core/ports'
 import { readDock } from '../physics/ports'
 import { inner, norm } from '../physics/vectors'
-import { engineExhaust, scheduleBurn, thrust } from '../ship/burn'
+import { engineExhaust, scheduleBurn } from '../ship/burn'
 import { cost } from './orbitPlan'
 
 // What the dialog can tell from one paused flight sample. These are hints to
@@ -50,6 +51,34 @@ export interface Range {
 export const clearances: Range = { min: 20, max: 5000 }
 const round = 1e-4
 
+/** Estimate contact with the same cylindrical fender as portGuard. Drift
+ * is linear in the port frame. First find the time inside the radius,
+ * then see whether the ship passes between the faces during that time. */
+function meetsFender(dock: DockReading, wait: number, duration: number, travel: number) {
+  let start = 0
+  let end = wait + duration
+  const { right, up, across, vertical, drift, closing } = dock
+  if (drift > 0) {
+    const miss = Math.abs(right * vertical - up * across) / drift
+    if (miss >= stationFenderRadius) return false
+    const nearest = -(right * across + up * vertical) / drift ** 2
+    const half = Math.sqrt(stationFenderRadius ** 2 - miss ** 2) / drift
+    start = Math.max(start, nearest - half)
+    end = Math.min(end, nearest + half)
+    if (start >= end) return false
+  } else if (dock.offset >= stationFenderRadius) return false
+
+  // Approximate the burn with constant acceleration chosen to match
+  // the quoted distance at cutoff. The gap is linear then concave.
+  const acceleration = (2 * travel) / duration ** 2
+  const gap = (t: number) =>
+    dock.gap - closing * t - 0.5 * acceleration * Math.max(0, t - wait) ** 2
+  if (Math.min(gap(start), gap(end)) > 0) return false
+  // A ship opening away from the collar can turn back during the burn.
+  const peak = closing < 0 ? Math.max(start, Math.min(end, wait - closing / acceleration)) : start
+  return gap(peak) >= stationFenderBack - collarOffset
+}
+
 /** The port faces prograde. A burn to lower the far side below the current
  * periapsis takes a co-moving ship back towards the collar. Check only the
  * immediate departure, before any coast that could change the geometry. */
@@ -67,7 +96,6 @@ export function stationDeparture(
 
   const dock = dockReading()
   readDock(ship, station.pose, dock)
-  if (dock.gap < 0) return null
   const burn = { ignition: 0, duration: 0, mainKg: 0 }
   scheduleBurn(ship, first.time, first.deltaV, engineExhaust(level), 1, burn)
   const wait = burn.ignition - time
@@ -77,33 +105,15 @@ export function stationDeparture(
   const axial = Math.abs(dock.closing) * seconds
   // The quoted time is the thrust centroid. This is travel due to thrust by cutoff.
   const travel = first.deltaV * (burn.ignition + burn.duration - first.time)
-  if (dock.offset >= stationFenderRadius || drift > stationFenderRadius || axial > stagingRange) {
-    // The ship can drift back into the lane, or reach the fender while
-    // still aligning. Check sideways clearance at the first crossing.
-    const gap = dock.gap - dock.closing * wait
-    let crossing: number
-    if (gap <= 0) {
-      crossing = dock.closing > 0 ? dock.gap / dock.closing : 0
-      // A diagonal coast can clear the collar then clip the side. Check
-      // closest approach between the faces, ending the coast at ignition.
-      if (dock.closing > 0 && dock.drift > 0) {
-        const exit = (dock.gap + collarOffset - stationFenderBack) / dock.closing
-        const nearest = -(dock.right * dock.across + dock.up * dock.vertical) / dock.drift ** 2
-        crossing = Math.max(crossing, Math.min(nearest, exit, wait))
-      }
-    } else {
-      if (gap > pilotRange || travel + dock.closing * burn.duration < gap) return null
-      // Solve gap = closing * t + a * t² / 2. Initial acceleration slightly
-      // overestimates the crossing time as fuel burns off.
-      const a = thrust / (ship.dryMass + ship.fuel)
-      const t = (Math.sqrt(dock.closing ** 2 + 2 * a * gap) - dock.closing) / a
-      crossing = wait + Math.min(t, burn.duration)
-    }
-    const offset = Math.hypot(
-      dock.right + dock.across * crossing,
-      dock.up + dock.vertical * crossing,
-    )
-    return offset < stationFenderRadius ? { id: station.id, blocked: false } : null
+  if (
+    dock.gap < 0 ||
+    dock.offset >= stationFenderRadius ||
+    drift > stationFenderRadius ||
+    axial > stagingRange
+  ) {
+    return meetsFender(dock, wait, burn.duration, travel)
+      ? { id: station.id, blocked: false }
+      : null
   }
 
   // Only stop a nearly co-moving ship well inside the lane at staging or closer.

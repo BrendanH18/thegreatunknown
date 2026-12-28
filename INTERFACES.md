@@ -2256,7 +2256,7 @@ display. Neither grants permission to fly a manoeuvre.
 For a nearby station, the altitude quote checks an immediate lowering
 burn before offering Engage. A close alignment through the fender
 blocks it. In the wider lane, check the crossing time when drift
-would take the ship clear by cutoff. During alignment also check
-sideways drift between the front and rear faces until ignition. The
-resulting caution lets the pilot proceed. The estimate covers departure
-in the current port frame.
+would take the ship clear by cutoff. Include ships already alongside.
+Check sideways drift between the front and rear faces during alignment
+and the burn. The resulting caution lets the pilot proceed. The estimate
+covers departure in the current port frame.
