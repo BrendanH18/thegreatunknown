@@ -590,3 +590,33 @@ Both engines completed the [full flight](../../../tests/lunar/approach.manual.ts
 on the gameplay code in `1db11345`. The shared link opens a separate
 Sandbox flight. These checks used scheduled frame times and Low
 graphics with software rendering.
+
+## When a command is refused
+
+At 80 seconds in a new Earth tutorial the ship is above water. The
+[375 × 553 deck](lead/landing/water-before.png) could show the hazard
+while the reason Approach did nothing fell below the fold. At
+[320 × 480](lead/landing/row-before.png) the keys themselves were cut
+short. Now the pilot can read [the height limit](lead/landing/water-after.png)
+and [the low hover requirement](lead/landing/row-after.png) before
+choosing a mode again. The site caution stays. I checked both ends of
+each line and the tappable area of the keys on Chromium and Linux
+WebKit at these sizes and at 412 × 732 with the [real lesson](../../../tests/m6-onboarding/lesson-active.pw.ts).
+Secondary readings below the main message can still require scrolling.
+
+## Returning to a lunar flight
+
+These checks used a recovered flight with a circular orbit 107 km
+above the Moon. At 7,900 kg the [fuel check](lead/landing/reserve.png)
+kept every kilogram through the old ignition time. In a separate
+Chromium run at 8,300 kg, Approach reached [a low hover](lead/landing/light-hover.png)
+with 3,449 kg. The pilot still has to find a safe landing site.
+
+A quick double tap on Approach could [drop back into Manual](lead/landing/second-before.png)
+because the compact controls changed under the pilot's finger.
+The panel now ignores one repeat within 12 CSS pixels and 300 ms
+over a newly revealed direct mode. Cut and keyboard input are always
+available. The [recovered flight test](../../../tests/m6-onboarding/approach.pw.ts)
+failed in both engines before the change. Now [Approach stays on](lead/landing/second-tap.png)
+and a deliberate Manual tap cuts thrust. The panel checks also covered
+To orbit and Cut in Chromium, Firefox and WebKit.

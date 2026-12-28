@@ -375,8 +375,21 @@ export function createLandingPanel(
       axis = target.axis
       syncTrim()
     }
+  // On a short phone the direct keys replace the Auto choices in place.
+  // The second half of a double tap still belongs to the original choice.
+  // Leave Cut, keyboard input and taps elsewhere available immediately.
+  let lastChoice: { x: number; y: number; at: number } | undefined
   for (const key of ['manual', 'level', 'rate'] as const)
-    direct[key].onclick = () => {
+    direct[key].onclick = (event) => {
+      const previous = lastChoice
+      lastChoice = undefined
+      if (
+        previous &&
+        event.detail > 0 &&
+        event.timeStamp - previous.at < 300 &&
+        Math.hypot(event.clientX - previous.x, event.clientY - previous.y) <= 12
+      )
+        return
       autoMenu = false
       if (key !== mode || external) issue({ type: 'mode', mode: key })
       else controls()
@@ -393,18 +406,21 @@ export function createLandingPanel(
     choice.scrollIntoView({ block: 'nearest' })
   }
   auto.onclick = () => {
+    lastChoice = undefined
     autoMenu = !autoMenu
     controls()
     revealChoice(autoMenu ? approach : auto)
   }
-  approach.onclick = () => {
-    revealChoice(approach)
-    issue({ type: 'mode', mode: 'approach' })
-  }
-  ascent.onclick = () => {
-    revealChoice(ascent)
-    issue({ type: 'mode', mode: 'ascent' })
-  }
+  for (const [choice, program] of [
+    [approach, 'approach'],
+    [ascent, 'ascent'],
+  ] as const)
+    choice.onclick = (event) => {
+      lastChoice =
+        event.detail > 0 ? { x: event.clientX, y: event.clientY, at: event.timeStamp } : undefined
+      revealChoice(choice)
+      issue({ type: 'mode', mode: program })
+    }
   cut.onclick = () => issue({ type: 'cut' })
   close.onclick = () => {
     issue({ type: 'close' })

@@ -11,6 +11,27 @@ async function tap(control: Locator) {
   await control.page().touchscreen.tap(x + width / 2, y + height / 2)
 }
 
+for (const [program, name] of [
+  ['approach', 'Approach'],
+  ['ascent', 'To orbit'],
+] as const) {
+  test('a double tap cannot replace ' + name + ' with a direct mode', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 553 })
+    await publish(page, { mode: 'manual' })
+    await tap(page.locator('.ldAuto'))
+    const choice = button(page, name)
+    await reachable(choice)
+    const { x, y, width, height } = (await choice.boundingBox())!
+    const repeat = () => page.touchscreen.tap(x + width / 2, y + height / 2)
+    await repeat()
+    await publish(page, { mode: program })
+    await repeat()
+    expect(await page.evaluate(() => window.commands)).toEqual([{ type: 'mode', mode: program }])
+    await tap(button(page, 'Cut thrust'))
+    expect(await last(page)).toEqual({ type: 'cut' })
+  })
+}
+
 test('paused surface guidance distinguishes a coast forecast from loss of braking', async ({
   page,
 }) => {

@@ -1498,8 +1498,11 @@ planetocentric degrees in [−90,90]. Slopes and tilt are degrees.
   command yields to the running pilot after five real seconds. If orbital
   Approach fails after starting, keep the reason through closing and
   reopening the deck. A new mode, guidance, thrust or change of primary
-  retires that result and any engine-off notice. Safety warnings still
-  take priority.
+  retires that result and any engine-off notice. Committed transfers,
+  docking and service invalidate the old result. Cancelling a station
+  quote preserves it. Safety warnings take priority. Above 5 km an
+  explanation may replace a distant terrain warning while the site's
+  own caution remains visible.
   At up to 5 km in Manual and Level, the fast descent cue allows
   ten seconds at the current vertical acceleration (ignoring net lift)
   before full upright braking. This is an estimate for choosing Rate.

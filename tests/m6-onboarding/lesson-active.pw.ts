@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 import { layout } from '../../tools/compact-flight/layout'
 import { lowDetail } from '../e2e/lowDetail'
 import { touchViewport } from '../e2e/touch'
@@ -214,9 +214,22 @@ test('Approach explains the fuel shortfall before the first lunar descent', asyn
   await advance(page, 12)
   const reason = deck.locator('.ldPilot')
   await expect(reason).toContainText(/(fuel|Δv).*hover/i)
-  // The message lasts five real seconds. Check it before waiting for
-  // separate viewport observations on a slow renderer. WebKit can round
-  // off the bottom padding, so check the ends of the actual lines.
+  await readableReason(reason)
+  await snap(page, 'moon-refusal')
+  await expect(guidance).toBeHidden()
+  await expect(deck.locator('.ldStatus')).toHaveText(/manual/i)
+  for (const choice of choices) await reachable(choice)
+  // Wait past the time at which the old shortcut fired the first burn.
+  await advance(page, 65 * 60)
+  await expect(guidance).toBeHidden()
+  await expect(tank).toHaveText(before)
+  await button('Close surface flight').tap()
+  await expect(button('Flights')).toBeVisible()
+})
+
+// The message lasts five real seconds. WebKit can round off the bottom
+// padding, so check the ends of the actual lines while the pilot sees it.
+async function readableReason(reason: Locator) {
   expect(
     await reason.evaluate((label) => {
       const range = document.createRange()
@@ -232,14 +245,46 @@ test('Approach explains the fuel shortfall before the first lunar descent', asyn
       )
     }),
   ).toBe(true)
-  await snap(page, 'moon-refusal')
-  await expect(guidance).toBeHidden()
-  await expect(deck.locator('.ldStatus')).toHaveText(/manual/i)
-  for (const choice of choices) await reachable(choice)
-  // Wait past the time at which the old shortcut fired the first burn.
-  await advance(page, 65 * 60)
-  await expect(guidance).toBeHidden()
-  await expect(tank).toHaveText(before)
-  await button('Close surface flight').tap()
-  await expect(button('Flights')).toBeVisible()
+}
+
+test('Auto explains both refusals during the tutorial over water', async ({ page }) => {
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  await lowDetail(page)
+  await page.addInitScript(installClock)
+  await page.goto('/play')
+  await button('Start tutorial').tap()
+  await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', { timeout: 60_000 })
+  await advance(page, 80 * 60)
+  await button('Flights').tap()
+  await button('Landing controls').tap()
+  await advance(page, 12)
+  const deck = page.locator('.landingDeck:visible')
+  await expect(deck.locator('.ldWarn')).toContainText('Water or shoreline')
+  const auto = deck.locator('.ldAuto')
+  const reason = deck.locator('.ldPilot')
+  for (const [width, height] of [
+    [375, 553],
+    [320, 480],
+    [412, 732],
+  ] as const) {
+    await page.setViewportSize({ width, height })
+    await advance(page, 8)
+    await reachable(auto)
+    await auto.tap()
+    for (const [command, explanation] of [
+      ['Approach', 'Approach needs a pad gap of 5 km or less'],
+      ['To orbit', 'Start ascent from rest or a low hover'],
+    ] as const) {
+      await reachable(button(command))
+      await button(command).tap()
+      await advance(page, 12)
+      await expect(reason).toHaveText(explanation)
+      await readableReason(reason)
+      await snap(page, 'water-' + command.replace(' ', '-') + '-' + width)
+    }
+    await reachable(auto)
+    await auto.tap()
+    await advance(page, 8)
+    await reachable(button('Manual'))
+  }
 })
