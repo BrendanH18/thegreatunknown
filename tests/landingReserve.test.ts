@@ -50,38 +50,19 @@ async function flight(bodyId: string, gap: number, fuel: number, vertical: numbe
     play.pause(false)
     return risk
   }
-  return { deck, ship, step, rate, trim, advice, pausedRisk, suggestsApproach }
-}
-
-it.each([
-  ['rate', 'moon', 3500, 300, 0],
-  ['rate', 'moon', 3500, 600, -10],
-  ['rate', 'moon', 1500, 500, -3],
-  ['rate', 'mercury', 3500, 700, -10],
-  ['manual', 'moon', 3500, 300, 0],
-  ['level', 'moon', 1000, 200, 0],
-  ['level', 'mercury', 3500, 500, 0],
-  ['paused', 'moon', 3500, 300, 0],
-] as const)(
-  'can land after the first %s caution on %s at %i m, %i kg, starting in Rate %i',
-  async (mode, body, gap, fuel, vertical) => {
-    const { deck, ship, step, rate, trim, advice, pausedRisk, suggestsApproach } = await flight(
-      body,
-      gap,
-      fuel,
-      vertical,
-    )
-    if (mode === 'manual' || mode === 'level') trim(mode)
-    const warned = mode === 'paused' ? pausedRisk : () => advice() === fuelAdvice
+  const status = () => `${ship.fuel.toFixed(1)} kg at ${deck.view()!.reading.gap.toFixed(1)} m`
+  function waitForFuel(seconds: number, warned = () => advice() === fuelAdvice) {
     // Read twice a second while the real pilot flies at 60 Hz.
-    let display = step()
-    let caution = warned()
-    for (let s = 0.5; s < 350 && ship.fuel > 0 && !caution; s += 0.5) {
-      display = step()
-      caution = warned()
+    for (let s = 0; s < seconds && ship.fuel > 0; s += 0.5) {
+      const display = step()
+      if (warned()) return display
     }
-    const alert = `${ship.fuel.toFixed(1)} kg at ${display.reading.gap.toFixed(1)} m`
-    expect(caution, alert).toBe(true)
+    throw Error(`No fuel caution by ${status()}`)
+  }
+  function approach(mode: 'rate' | 'manual' | 'level' | 'paused') {
+    if (mode === 'manual' || mode === 'level') trim(mode)
+    let display = waitForFuel(350, mode === 'paused' ? pausedRisk : undefined)
+    const alert = status()
     expect(display.active).toBe(true)
     expect(display.mode).toBe(mode === 'paused' ? 'rate' : mode)
     expect(display.reading.gap).toBeGreaterThan(40)
@@ -102,18 +83,107 @@ it.each([
     expect(display.reading.gap, alert).toBeCloseTo(8, 0)
     expect(Math.abs(display.reading.vertical), alert).toBeLessThan(0.08)
     expect(display.siteHazard, alert).toBe('')
+  }
 
-    // Settle from hover. Gear preparation suspends the simulation clock.
+  async function settle() {
+    const alert = status()
+    // Gear preparation suspends the simulation clock.
     await landingRuntime()
     rate(-0.5)
-    for (let s = 0; s < 30 && !ship.landed; s += 0.5) {
-      display = step()
-      if (display.phase === 'preparing') await new Promise<void>((resolve) => setImmediate(resolve))
+    for (let s = 0; s < 60 && !ship.landed && ship.integrity > 0; s += 0.5) {
+      if (step().phase === 'preparing') await new Promise<void>((resolve) => setImmediate(resolve))
     }
-    expect(display.phase, alert).toBe('supported')
+    expect(deck.view()!.phase, alert).toBe('supported')
     expect(ship.integrity).toBe(1)
+    expect(ship.fuel, alert).toBeGreaterThan(0)
+  }
+  return {
+    deck,
+    ship,
+    step,
+    rate,
+    trim,
+    advice,
+    pausedRisk,
+    suggestsApproach,
+    waitForFuel,
+    approach,
+    settle,
+    status,
+  }
+}
+
+it.each([
+  ['rate', 'moon', 3500, 300, 0],
+  ['rate', 'moon', 3500, 600, -10],
+  ['rate', 'moon', 1500, 500, -3],
+  ['rate', 'mercury', 3500, 700, -10],
+  ['manual', 'moon', 3500, 300, 0],
+  ['level', 'moon', 1000, 200, 0],
+  ['level', 'mercury', 3500, 500, 0],
+  ['paused', 'moon', 3500, 300, 0],
+  // The selected Rate fits the tank, but slowing to Settle at 40 m does not.
+  ['rate', 'moon', 150, 190, -3],
+  ['rate', 'moon', 150, 150, -5],
+  ['rate', 'mercury', 150, 480, -3],
+  ['rate', 'mercury', 150, 380, -5],
+] as const)(
+  'can land after the first %s caution on %s at %i m, %i kg, starting in Rate %i',
+  async (mode, body, gap, fuel, vertical) => {
+    const pilot = await flight(body, gap, fuel, vertical)
+    pilot.approach(mode)
+    await pilot.settle()
   },
 )
+
+it.each([
+  ['moon', 'rate', 300, 20],
+  ['mercury', 'level', 500, 15],
+] as const)(
+  'warns in the 8 m hover on %s in time to choose Settle',
+  async (body, mode, fuel, deadline) => {
+    const pilot = await flight(body, 3500, fuel, 0)
+    pilot.approach(mode)
+    const display = pilot.waitForFuel(deadline)
+    expect(display.mode).toBe('approach')
+    expect(display.reading.gap).toBeCloseTo(8, 0)
+    pilot.step(3)
+    await pilot.settle()
+  },
+)
+
+it.each([
+  ['moon', 'manual', 120],
+  ['mercury', 'level', 180],
+] as const)(
+  'can still settle after the warning at 15 m on %s with inherited %s trim',
+  async (body, mode, fuel) => {
+    const pilot = await flight(body, 15, fuel, 0)
+    pilot.trim(mode)
+    pilot.waitForFuel(60)
+    const { reading } = pilot.step(3)
+    expect(reading.vertical).toBeGreaterThan(0)
+    expect(pilot.advice(), pilot.status()).toBe(fuelAdvice)
+    await pilot.settle()
+  },
+)
+
+it('keeps the fuel caution below 40 m and through an unaffordable Settle', async () => {
+  const { ship, step, rate, advice, status } = await flight('moon', 150, 90, -5)
+  let display = step()
+  expect(advice()).toBe(fuelAdvice)
+  for (let s = 0; s < 35 && display.reading.gap >= 40; s += 0.5) display = step()
+  expect(display.reading.gap).toBeLessThan(40)
+  expect(advice(), status()).toBe(fuelAdvice)
+  step(1)
+  rate(-0.5)
+  for (let s = 0; s < 30 && ship.fuel > 0; s += 0.5) {
+    step()
+    if (ship.fuel > 0) expect(advice(), status()).toBe(fuelAdvice)
+  }
+  expect(ship.fuel).toBe(0)
+  expect(ship.landed).toBe(false)
+})
 
 it.each(['manual', 'level'] as const)(
   'keeps warning through the slow upward drift on inherited %s trim',
