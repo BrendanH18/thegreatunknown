@@ -436,13 +436,14 @@
   }
 }
 
-/* In short portrait flight use the instrument keyline across the guidance
-   row, including the nested warp controls. Keep the full plates for the
-   tray, lessons in progress, alerts and keyboard focus. */
+/* In short portrait flight use the instrument keyline for guidance and
+   the first survey. Keep the full plates for the tray, alerts and focus. */
 @media (width < 388px) and (480px <= height <= 600px) {
   #hud
     .tgu.with-entry:not(.paused, .landingOpen):has(> section[hidden]):has(
-      > .guidance[data-auto]:not([hidden]) ~ .lesson:is([data-stage='offer'], [data-stage='replay'])
+      > .guidance[data-auto]:not([hidden])
+        ~ .lesson:is([data-stage='offer'], [data-stage='replay']),
+      > .guidance[hidden] ~ .lesson[data-tip]
     ) {
     & > .guidance div {
       background: none;
@@ -488,8 +489,7 @@
     & .lesson[data-stage='replay'] .lessonStart {
       max-width: none;
     }
-    /* Match the two range readings above. The save warning and action
-       keep separate backings within Scan. */
+    /* Match the two range readings above. Keep the save warning backed. */
     & .scan:enabled:not(:active, :hover, :focus-visible) .surveyLimit {
       background: none;
     }
@@ -497,5 +497,140 @@
       width: max-content;
       padding: 0 4px;
     }
+    & > .lesson[data-tip] {
+      background: none;
+      border: 0;
+      padding: 0;
+      text-shadow: var(--outline);
+      & .brief {
+        background: none;
+        box-shadow: none;
+      }
+      & .brief b {
+        margin: 0;
+        display: inline-block;
+      }
+      & button {
+        max-width: none;
+        padding: 0 4px;
+        white-space: nowrap;
+      }
+      & button:not(:active, :hover, :focus-visible) {
+        border-color: transparent;
+        background: none;
+        text-shadow: inherit;
+        text-decoration: underline;
+        text-underline-offset: 3px;
+      }
+      & .lessonStart:not(:active, :hover, :focus-visible) {
+        color: var(--signal);
+      }
+      & .brief small:not(:empty) {
+        display: inline;
+        letter-spacing: normal;
+        text-transform: none;
+        font-family: inherit;
+      }
+      & .brief em {
+        margin-left: 8px;
+      }
+      &:not([data-tip='guiding']) .brief {
+        border-left: 2px solid var(--accent);
+        padding-left: 6px;
+      }
+      /* Guidance names the active leg. Put the consequence beside Hide tips. */
+      &[data-tip='guiding'] .brief span {
+        display: inline;
+        color: #ffca83;
+        font-weight: 650;
+      }
+    }
+    /* Highlight the whole touch target without a halo over its neighbours. */
+    &:has(> .lesson:is([data-tip='scan'], [data-tip='collect'])) .scan:enabled {
+      box-shadow: 0 0 0 2px #ffc477;
+    }
+    & > .guidance:not([hidden]) ~ .lesson[data-tip] {
+      width: auto;
+    }
+    /* With warp below the sight the tip fits above the canopy display.
+       With guidance above the canopy, use the vacant warp row instead. */
+    @media (max-height: 580px) {
+      &.cockpit > .guidance[hidden] ~ .lesson[data-tip] {
+        margin-top: 4px;
+      }
+    }
+    &.cockpit > .guidance:not([hidden]) ~ .lesson[data-tip] {
+      position: absolute;
+      inset: calc(50% + 14px) var(--tip-right, var(--edge)) auto var(--edge);
+      margin: 0;
+      line-height: 1.1;
+      & .lessonStart {
+        max-width: var(--tip-action, none);
+        white-space: normal;
+      }
+    }
+    /* WebKit can leave :hover on Rates after a tap in the briefing. */
+    @media (hover: none) {
+      & .entry:has(strong:empty):not(:active, :focus-visible) {
+        background: none;
+        box-shadow: none;
+      }
+    }
+    /* Keep one treatment for the entire survey, including Cancel, feedback
+       and Collect. The action and units inherit the same keyline as range. */
+    &:has(> .lesson[data-tip]) {
+      & .flight :is(.altUnit, .speedUnit),
+      & .scan:enabled:not(:active, :hover, :focus-visible) .surveyAction {
+        background: none;
+        box-shadow: none;
+      }
+    }
+  }
+  /* The expanded sound choices use the right edge of the cockpit row. */
+  #hud:has(> .flight-sound [aria-expanded='true']) {
+    --tip-right: 96px;
+    --tip-action: 58px;
+  }
+  /* Keep both 44px choices between the physical console and Controls. */
+  #hud:has(
+      .tgu.cockpit:not(.paused)
+        > .guidance:is([hidden], [data-auto])
+        ~ .lesson[data-tip]
+        ~ section[hidden]
+    )
+    > .flight-sound:not([hidden]):has([aria-expanded='true']) {
+    padding-block: 0;
+    & span {
+      line-height: 1;
+    }
+  }
+  /* On a coast, the warp controls take an extra row above the invitation. */
+  #hud:has(
+      .tgu:not(.paused, .cockpit)
+        > .guidance[data-auto='coasting']
+        ~ .lesson[data-tip]
+        ~ section[hidden]
+    )
+    > .flight-sound:not([hidden]):has([aria-expanded='true']) {
+    top: calc(170px + env(safe-area-inset-top));
+    width: max-content;
+    flex-wrap: nowrap;
+    & span {
+      width: auto;
+      margin-inline: 6px;
+    }
+  }
+  /* Use the short landscape speaker backing inside the same 44px target. */
+  #hud:has(
+      .tgu.with-entry:not(.paused, .landingOpen)
+        > .guidance:is([hidden], [data-auto])
+        ~ .lesson[data-tip]
+        ~ section[hidden]
+    )
+    > .flight-sound
+    .soundOptions[aria-expanded='false']
+    svg {
+    padding: 0;
+    box-shadow: none;
   }
 }

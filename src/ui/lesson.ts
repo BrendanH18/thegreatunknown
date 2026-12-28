@@ -60,9 +60,21 @@ const offers = {
   sampled: ['Dust collected', 'Plan a short burn in Orbit.'],
   retarget: ['Dust collected', 'Select Earth to continue the lesson.'],
   saved: ['Burn planned', '10 m/s prograde. Nothing is armed.'],
-  custom: ['Your flight plan', 'Skip to fly freely. Your plan stays intact.'],
+  custom: ['Your flight plan', 'Edit in Orbit or skip to keep your plan.'],
   guiding: ['Guidance active', 'Hiding tips keeps the burn armed.'],
 } as const satisfies Record<Invitation, readonly [string, string]>
+
+// In short portrait flight the action and its shortcut sit beside the tip.
+// Keep the live region and button descriptions intact on rotation.
+type Tip = readonly [string, string]
+const shortTips: Partial<Record<Invitation | Hint['stage'] | 'replay', Tip>> = {
+  offer: [offers.offer[0], 'Scan Earth. Try a short burn.'],
+  guiding: ['', 'Burn stays armed.'],
+  custom: offers.custom,
+  scan: ['Survey Earth', 'Scans go in your journal.'],
+  scanning: ['Scanning Earth', 'Keep Earth selected until the scan ends.'],
+  collect: ['Collect orbital dust', 'Earth surveyed. Use dust for upgrades.'],
+}
 
 // Use the coast to explain why the altitude gauge barely moves at ignition.
 // Keep live announcements to two cues during the minute before the burn.
@@ -131,6 +143,7 @@ export function lessonView(
 ) {
   const lifetime = new AbortController()
   const pointer = globalThis.matchMedia?.('(pointer: coarse)')
+  const portrait = globalThis.matchMedia?.('(width < 388px) and (480px <= height <= 600px)')
   const box = document.createElement('div')
   box.className = 'lesson'
   box.setAttribute('role', 'group')
@@ -200,6 +213,15 @@ export function lessonView(
     actual = 0
   let changes = 0
   let coarse: boolean | undefined
+  let short = false
+  function heading(name: string, hint: Hint | null, text: string, compact: boolean) {
+    short = compact
+    if (compact) box.dataset.tip = name
+    else delete box.dataset.tip
+    const part = hint && phase[hint.stage]
+    progress.textContent = part ? part + (compact ? '/3 ' : '/3 · ' + phases[part] + ' ') : ''
+    title.textContent = text
+  }
   function instruct(hint: Hint | null) {
     coarse = pointer?.matches
     if (host !== hud && hint?.action === 'abortBurn')
@@ -223,15 +245,15 @@ export function lessonView(
       return
     }
     const hint = typeof value === 'string' ? null : value
-    const name = hint?.stage ?? String(value)
+    const name = typeof value === 'string' ? value : value.stage
     const offer = typeof value === 'string' && value !== 'replay'
     const currentPlan =
       hint?.plan ?? (value === 'saved' || value === 'custom' || value === 'guiding' ? value : null)
-    const copy = offer
-      ? offers[value]
-      : hint?.stage === 'busy' && currentPlan
-        ? offers[currentPlan]
-        : null
+    const invitation = offer ? value : hint?.stage === 'busy' ? currentPlan : null
+    const tipName = invitation === 'custom' ? 'custom' : name
+    const tip = host === hud && portrait?.matches ? shortTips[tipName] : undefined
+    const copy = tip ?? (invitation && offers[invitation])
+    const headline = copy?.[0] ?? hint?.title ?? ''
     const action = hint?.action
     const shortcut = action && shortcuts[action]
     const currentKey = shortcut && keys[shortcut]
@@ -258,6 +280,7 @@ export function lessonView(
       actual === (values?.actual ?? 0)
     ) {
       // A new tip or pointer must not cancel a held Skip or move keyboard focus.
+      if (short !== !!tip) heading(tipName, hint, headline, !!tip)
       if (coarse !== pointer?.matches) instruct(hint)
       if (note !== lastExplanation) reason.textContent = lastExplanation = note
       return
@@ -278,9 +301,7 @@ export function lessonView(
     box.toggleAttribute('data-guidance', name === 'busy' || action === 'abortBurn')
     const replay = value === 'replay'
     brief.hidden = replay
-    const part = hint && phase[hint.stage]
-    progress.textContent = part ? part + '/3 · ' + phases[part] + ' ' : ''
-    title.textContent = copy?.[0] ?? hint?.title ?? ''
+    heading(tipName, hint, headline, !!tip)
     reason.textContent = lastExplanation = note
     if (hint?.stage === 'compare') {
       const gain = km(predicted - before)
