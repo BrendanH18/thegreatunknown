@@ -712,3 +712,4 @@ and run non-browser checks on their respective Boats.
 | Lead | `bx_s9sxxgmq` | Reproduce OP86's interrupted Move clear and test the instruction to try again. |
 | G138 | `bx_mb8b4kw3` | Check the whole footprint before advising a controlled descent on a site that looks clear from above. Cover OP82 and preserve the real ground contact rules. |
 | G139 | `bx_6j3sdbt4` | Respect the actual time when the deck changes keys during a deferred Approach. Keep an immediate, intentional takeover and Cut available. |
+| Lead | `bx_s9sxxgmq` | Verify OP82 dock-to-hover hints, lateral flight near rising terrain and touchdown from Rate. Reuse the integrated journey sandbox. |

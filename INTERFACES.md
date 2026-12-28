@@ -2255,7 +2255,11 @@ the pilot can choose Approach to continue down to 8 m.
 On pause, local guidance can coast with zero measured throttle.
 `canBrake` checks the available Δv against the fall, braking, drift
 and a settling allowance. The ascent check above the atmosphere budgets
-the remaining speed to reach orbit. These are estimates for the warning
+the remaining speed to reach orbit. For Rate, budget the remaining drop
+and the cost of maintaining a requested descent. Allow for a slow powered
+arrival on deployed pads and for liftoff. From 40 m to 5 km in vacuum,
+warn a live pilot if even an ideal stop at the surface would cost over
+5 m/s more than the tank holds. These are estimates for the warning
 display. Neither grants permission to fly a manoeuvre.
 
 For a nearby station, the altitude quote checks an immediate lowering

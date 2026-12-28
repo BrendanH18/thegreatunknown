@@ -78,3 +78,12 @@ after Approach in the repeated tap case. The event timestamps were
 not recorded, so whether those taps fell inside the 300 ms guard is
 unknown. No tap handling changed. The assigned Boat returned 404
 after deletion.
+
+## Panel captures
+
+In the replays above, compare [lunar touchdown](touchdown.png)
+and [Mercury liftoff](liftoff.png) with [a paused descent at 92 kg](paused.png).
+With the clock running, [Rate at 80 kg](rate.png) warns where
+[Rate at 17,920 kg](healthy.png) does not. [Approach](approach.png)
+and [trimmed Level](level.png) also show the fuel risk.
+The lead selected these panel crops from the builder's captures.
