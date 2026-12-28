@@ -38,6 +38,11 @@ settings or store knowledge in agent memory.
   through the eyes of a new pilot and a returning pilot. Give tutorial
   recovery, automatic saving and the clarity of real controls particular
   attention. Check designs in play on desktop and touch layouts.
+* For the follow-up to that pass, the owner wants Claude to check the
+  combined work and look for basic gameplay mistakes beyond the changed
+  files. Compare what the player is told with what the ship, controls
+  and saved flight actually do. Record coverage gaps and reproducible
+  findings separately from preferences and unverified suspicions.
 * Except for the GPU work below, every project command runs on Boat, including
   installs, linters, builds, tests, servers, browsers, profiling, data generation
   and CI. Use ops/BOAT.md and ops/SANDBOXES.md. Start each fork with an

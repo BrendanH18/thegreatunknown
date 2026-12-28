@@ -295,3 +295,4 @@ Each review used Opus 5.5 High in a separate worktree and its
 | Flight polish R12 | Flight focus after successful commands and the guest recovery test | Fable 5.2 High approved 835d708a. |
 | Flight polish R13 | Original findings, visual evidence and the last two test changes | Fable 5.2 High approved 3bdb4a49. The lead followed up on the distinction between switching and replacing flights. |
 | Flight polish R14 | Switching, replacing and selecting a checkpoint | Fable 5.2 High approved 7e390bbd. The lead added a three-browser check of the selected slot on the crash card. |
+| BA1–BA20 | Combined candidate af13e740, late tests and player journeys | Claude Fable 5.2 High reviews complete. [Changes requested](LOG.md#basic-gameplay-review--28-december-2026-utc). Recheck the [reproduced cases](../tasks/ops/basic-play/HANDOFF.md) on the next candidate. |

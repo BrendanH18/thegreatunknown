@@ -1797,3 +1797,18 @@ The public game is unchanged. The next step is an
 build. Dev registration stopped at the verification screen. Real Clerk
 transfer and reconnect, native Apple hardware, sound and first flights
 without coaching are still open.
+
+## Basic gameplay review · 28 December 2026 UTC
+
+**Hold promotion.** [Twenty further Claude reviews](reviews/LOG.md#basic-gameplay-review--28-december-2026-utc)
+covered the [190 changed paths](tasks/ops/basic-play/coverage.csv) at
+`af13e740` and traced player journeys through unchanged systems.
+The earlier Earth Return runs covered the re-entry experience. In
+ordinary Exploration, a direct Moon round trip left 32 kg of fuel and
+a saved ship unable to reach Meridian or pay for a jump. Visiting Far
+Lantern first let the pilot get home, jump and resume at another star.
+
+The lead [reproduced failures](tasks/ops/basic-play/HANDOFF.md) in
+lesson credit, progress during a countdown, flight selection, restore
+and control focus. Resolve the opening route, save and lesson issues
+before the next observed playtest. No build or public service changed.

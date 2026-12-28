@@ -2252,3 +2252,49 @@ checked the stored date, a second launch and the original survey. After a
 separate timeout on a busy Chrome worker, all six focused repeats of the
 three-layout hover passed with the additional Manual check. These later
 changes affect the tests alone.
+
+## Basic gameplay review · 28 December 2026 UTC
+
+**Changes requested before promotion.** Twenty Claude Fable 5.2 High
+assignments compared `af13e740` with `5066be86`. The [task cards](../tasks/ops/basic-play.md)
+identify the scopes and Boat leases. Codex GPT-6.3 Astra drove the game.
+Claude reviewed code, ran selected simulations and inspected supplied
+frames. BA20 also reviewed fresh evidence from these flights.
+
+The earlier R1–R14 verdicts applied to individual scopes and revisions.
+The runtime did not change after R14 at `7e390bbd`. BA10 examined the
+nine later test changes. The two earlier Earth Return journeys exercised
+the separate re-entry experience. They did not establish that the ordinary
+Moon round trip left a usable ship.
+
+The [file index](../tasks/ops/basic-play/coverage.csv) maps each of the 190
+changed paths to a reviewer who reported reading the relevant changes
+or inspecting that evidence. It records the late tests separately.
+Several reviewers omitted parts of their initial brief. Later assignments
+covered gaps in the diff. A row records review coverage only. The reviewers'
+test runs overlap. No individual ran every path or read the whole project.
+
+| Review | Main evidence and disposition |
+| --- | --- |
+| BA1 | Distant armed burns block warp. The lead also confirmed loss of progress earned during the countdown. |
+| BA2 | The flight computer can fly a valid burn after the tutorial stops recognizing it. An attempted backwards burn met a station in the browser. |
+| BA3 | An unclaimed interruption copy can keep the chooser coming back. Reproduced through three new device revisions. |
+| BA4 | A lapsed session silently uses the older device save. Reproduced with a simulated provider and two profiles. |
+| BA5 | Touch and standard pads lack keyboard attitude holds. The desktop tray leaves focus on its toggle. |
+| BA6 | The starter return and some interplanetary trips leave too little fuel for service. The lead reproduced the Moon return, Mars arrival and an unaffordable Meridian transfer after jumping back to Sol. |
+| BA7 | Landing and station probes handled bad approaches and departures. Ascent help still teaches landing. |
+| BA8 | Refresh can change the selected mode. No new blocker identified in camera, sound or rendering lifecycle. |
+| BA9 | HUD and capture review confirmed the three-Escape path. On touch the lead reproduced Frame closing the tray while Recenter keeps it open. Contrast over a lit station hull deserves a device check. |
+| BA10 | All nine late test edits examined. Date comparisons can share assumptions with the implementation. The crash-card test substitutes a slot predicate. |
+| BA11 | Preserved copies and stale-writer checks held in probes. Restoring an active slot can leave the old flight playable without saving. |
+| BA12 | A prompt retry can earn lesson credit. The unexecuted node can expire. A delayed, executed burn exposes the failure. |
+| BA13 | Station and landing panels checked against captures. The foot shortcut and ascent text need corrections. The lead confirmed the Earth Return change of mode in Sandbox and verified that the original Earth flight went to backup. |
+| BA14 | Launch and cloud claims reviewed. On a new device skipping a slow check can create an unrelated flight. |
+| BA15 | Six save and account journey diffs and the archive lifecycle tests examined. The mode test expects the newest saved slot on reload. |
+| BA16 | Twenty-two other browser journey diffs examined. The tray test restores focus itself. Opening flight decks from Pause intentionally resumes play. |
+| BA17 | Remaining menu styles, milestone tests and control evidence reviewed. A tagged location can lose the clean-link option. |
+| BA18 | A second simulation found no workable refuel or jump from the depleted return orbit. The lead flew via Far Lantern, serviced the ship, made the return on the second attempt and completed a jump. |
+| BA19 | Three layout diffs and all 16 changed source test files examined. The 251 tests in those files passed. No material correction to the lesson finding. |
+| BA20 | Reviewed prior claims and new gameplay captures. Recommended holding promotion. The lead verified that 45 minutes was a chosen lead time and repeated the save failure at the default 60 seconds. |
+
+See the [reproductions and proposed checks](../tasks/ops/basic-play/HANDOFF.md).

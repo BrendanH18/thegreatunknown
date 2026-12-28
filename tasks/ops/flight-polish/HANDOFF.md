@@ -1,5 +1,9 @@
 # Flight polish · 27 December 2026
 
+**[Later review](../basic-play/HANDOFF.md) on 28 December UTC.**
+The combined build exposed problems in the first round trip, autosave
+and the lesson. Resolve these before the observed playtest described below.
+
 **Ready for a small observed playtest. Hold broad promotion.** The
 remaining checks need first-time players, real touch and audio hardware,
 and a working development sign-in. See the [session guide](PLAYTEST.md)

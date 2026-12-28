@@ -441,3 +441,13 @@ uncoached first flights and native Apple device results.
 
 See the [integrated results](tasks/ops/flight-polish/HANDOFF.md) and
 [first flight playtest](tasks/ops/flight-polish/PLAYTEST.md).
+
+## Basic gameplay recheck · 28 December 2026 UTC
+
+Twenty Claude assignments [reviewed the combined candidate](reviews/LOG.md#basic-gameplay-review--28-december-2026-utc).
+Before another observed first flight, repeat the [failing journeys](tasks/ops/basic-play/HANDOFF.md)
+against the corrected build. Fly from Earth to the Moon and back with
+a stock ship, then continue playing. Check rewards on both sides of
+a reload during a countdown. Complete the first burn after taking
+time to read. Repeat the saved flight choices on a second device.
+Keep the native hardware and real account checks in the playtest plan.
