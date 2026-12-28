@@ -1021,3 +1021,4 @@ and run non-browser checks on their respective Boats.
 | G189 | `bx_zya7dhna` | Reproduce queued failures during a recovery refresh. Protect the previous owned copy, keeping warm writes immediate and other tabs safe. Own autosave, progress and their unit tests. |
 | G190 | `bx_uq7h3jt9` | Check WebKit and Chromium immediate collection while the previous survey copy is retiring. Own countdown-save.spec.ts and browser evidence. Keep independent coverage of the existing race. |
 | Lead | `bx_ckte4jcd` | Reproduce a pilot stopping at the first + tap on a slope, keep the climb speed visible and protect low fuel advice. |
+| OP130 | `bx_wjkvnd6q` | Opus 5.6 High Recheck the low gap speed prompt through the intermediate taps at 030478d5 and the limited reserve case on Io from OP128. |
