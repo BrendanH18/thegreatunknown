@@ -315,3 +315,4 @@ and run non-browser checks on their respective Boats.
 | Lead | `bx_9gpubxun` | Verify engine trade advice on a manual moon flyby from OP26, and repeat related game and journey checks |
 | OP30 | `bx_3np8yjxk` | Independent recheck of late OP26 lunar flyby and preflight regressions in journal naming and sky rendering, including previous control and visual checks |
 | Lead | `bx_wh5wbfxg` | Verify the stock Survey guide and refused transfer agree on a moon survey from Jupiter and protect both jump fares |
+| OP29 | `bx_dyhdtt87` | Recheck G83 and G84, trajectory rejections, low fuel, survey advice, paid routes, evidence and tests after the OP25 and OP26 findings |
