@@ -846,3 +846,4 @@ and run non-browser checks on their respective Boats.
 | G163 | `bx_mkfzt83g` | Provide an editable sideways burn estimate for a rising small moon flight after the first bearing. Verify against real flight examples. |
 | G164 | `bx_nkdryzdq` | Exercise the new survey draft alongside existing lunar editing in a small desktop and touch planner. Check the summary and verify a real second scan. |
 | OP105 | `bx_awr63t6e` | Opus 5.6 High verify the final seconds of affordable paid climbs, including three seconds to Cut and the jump fare warnings. |
+| OP106 | `bx_z4guffnn` | Opus 5.6 High recheck the low-fuel sidestep and full landing sequence from uneven ground on Mars and the Moon. |
