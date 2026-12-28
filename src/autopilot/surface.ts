@@ -295,7 +295,8 @@ function minimumVisit({ body, source, terrain }: Site, start: Borrowed<State>, f
   return brake + hover + climb
 }
 
-/** A direct Approach must decide before taking control, without searching for a pass. */
+/** Quick refusal before handover. Only a bound path clear of all terrain
+ * can wait for the rest of the quote before starting the descent. */
 export function descentProblem(situation: SurfaceState, clearance: number) {
   const site = descentSite(situation, clearance)
   if (typeof site === 'string') return site
@@ -303,9 +304,10 @@ export function descentProblem(situation: SurfaceState, clearance: number) {
   // Coasting conserves the predicted speed at the surface. Lowering periapsis
   // can reduce it by at most the Δv spent. Give the climb the best possible
   // acceleration (dry mass) so this check stays on the optimistic side.
-  return ship.deltaV < minimumVisit(site, ship, thrust / ship.dryMass)
-    ? 'Not enough fuel to hover and return'
-    : ''
+  if (ship.deltaV < minimumVisit(site, ship, thrust / ship.dryMass))
+    return 'Not enough fuel to hover and return'
+  const orbit = orbitOf(ship, site.body.mu)
+  return { canWait: !!orbit && orbit.periapsis > hazardRadius(site.body, site.terrain) }
 }
 
 function createHover(clearance: number): AutopilotProgram {

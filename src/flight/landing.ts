@@ -19,7 +19,7 @@ import { hasFlightGround } from '../planet/flightGround'
 import { createLandingMap, shipSite } from '../planet/landingMap'
 import { thrust } from '../ship/burn'
 import { createLandingPilot } from '../ship/landingPilot'
-import type { createAutopilot } from './autopilot'
+import { checkingDescent, type createAutopilot, type DescentCheck } from './autopilot'
 import { createExpedition, type FieldOptions } from './expedition'
 import type { createPlanning } from './planning'
 import { inspectApproach } from './practiceWorlds'
@@ -93,6 +93,7 @@ export function createLanding(
   let launching = false
   let warnedOffline = false
   let descending = false
+  let pending: DescentCheck | null = null
   let manual = 0
   let canTrim = false
   let engine = 0
@@ -167,6 +168,7 @@ export function createLanding(
     )
   }
   function setMode(mode: LandingMode, orbitalDescent = false) {
+    pending = null
     const d = read()
     if (descending && !orbitalDescent) computer?.disengage('')
     descending = orbitalDescent
@@ -204,7 +206,10 @@ export function createLanding(
     if (hover < 1 && refusal === 'Too heavy to hover') refusal = ''
     if (refusal && performance.now() >= refusalUntil) refusal = ''
     // The HUD relies on the live impact warning even with the deck closed.
-    if (refusal && !info.startsWith('Impact ') && !info.startsWith('Low fuel')) return refusal
+    if (!info.startsWith('Impact ') && !info.startsWith('Low fuel')) {
+      if (refusal) return refusal
+      if (pending) return checkingDescent
+    }
     return (descending && computer?.display.label) || info || lastStop?.message || ''
   }
   function hoverThrottle(g: LandingReading) {
@@ -229,6 +234,7 @@ export function createLanding(
     return trim > 0 && trim <= 1 ? trim : 0
   }
   function override(thrustPressed = false) {
+    pending = null
     if (!controlled() || ship.landed) return
     const throttle = nav.controls.throttle
     const steering = throttle === 0 && !thrustPressed
@@ -242,6 +248,7 @@ export function createLanding(
   }
   function command(c: LandingCommand) {
     if (disposed) return
+    pending = null
     if (field.display) {
       field.command(c, time)
       if (!field.display) info = 'Back aboard · ready for launch'
@@ -330,8 +337,13 @@ export function createLanding(
     ) {
       if (requested === 'approach' && !body.atmosphere && d.reading.gap > 5000 && computer) {
         // engage takes ownership only on success, including any active burn.
-        const reason = computer.engage({ program: 'descend', clearance: 250 }, time)
-        if (reason) return refuse(reason)
+        const result = computer.engage({ program: 'descend', clearance: 250 }, time, !!controlled())
+        if (typeof result === 'function') {
+          refusal = ''
+          pending = result
+          return
+        }
+        if (result) return refuse(result)
         setMode('approach', true)
         return
       }
@@ -380,6 +392,7 @@ export function createLanding(
   function updateClock(now: number) {
     time = now
     if (body.id !== ship.frameId) {
+      pending = null
       body = source(ship.frameId).body
       prepared = ''
       preparation++
@@ -393,6 +406,14 @@ export function createLanding(
   // Read the committed state before either solver can spend a tick.
   function prepare(now: number, level: number) {
     updateClock(now)
+    if (pending) {
+      const issue = pending(now, level)
+      if (issue !== null) {
+        pending = null
+        if (issue) refuse(issue)
+        else setMode('approach', true)
+      }
+    }
     clearStaleNotice()
     engine = level
     aim = null
@@ -604,6 +625,8 @@ export function createLanding(
       return display?.mode === 'manual' && manual > 0 && ship.fuel > 0
     },
     get pace() {
+      // An accelerated frame must not run multiple planning slices.
+      if (pending || (descending && computer?.display.phase === 'planning')) return 1
       return display?.pace ?? 1
     },
     get failure() {
@@ -634,6 +657,7 @@ export function createLanding(
       landingPilot: pilot.stats(),
     }),
     dispose() {
+      pending = null
       disposed = true
       field.dispose()
       gear.dispose()
