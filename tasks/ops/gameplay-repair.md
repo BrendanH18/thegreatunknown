@@ -393,3 +393,5 @@ and run non-browser checks on their respective Boats.
 | OP37 | `bx_329k3mbp` | Recheck G93 after OP35 findings on interrupted offline pilots and loss of a recovery key to another tab |
 | OP34 | `bx_64t6tnp7` | Check the combined G85 and G90–G92 lesson corrections, masks and projected cockpit checks with the offered Moon coast |
 | OP38 | `bx_59s62v3r` | Check G96 against spent, new and deliberately selected targets at Jupiter and the shield trade in both starts |
+| G98 | `bx_ce7y96wc` | Verify and correct the remaining 471–760 × 511+ split-screen lesson presentation against the physical display |
+| OP39 | `bx_st4r56gn` | Verify whether Sandbox can still afford an outbound capture after refilling, including the old Mars test |
