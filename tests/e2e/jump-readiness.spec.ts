@@ -13,14 +13,14 @@ async function capture(page: Page, name: string) {
     })
 }
 
-test.beforeEach(async ({ page }) => {
+async function start(page: Page) {
   test.setTimeout(180_000)
   page.on('pageerror', (error) => {
     throw error
   })
   await open(page)
   await expect(page.locator('#space')).toBeFocused()
-})
+}
 
 async function earnDrive(page: Page) {
   await button(page, /^Scan/).click()
@@ -36,6 +36,43 @@ async function earnDrive(page: Page) {
 }
 
 test('a paid jump survives a reload before the arrival finishes saving', async ({ page }) => {
+  await start(page)
+  await interruptedJump(page)
+})
+
+test('a paid jump survives a failed launch check and recovery database open', async ({ page }) => {
+  await page.addInitScript(() => {
+    if (sessionStorage.getItem('failed-check')) return
+    const factory = indexedDB
+    const open = factory.open
+    factory.open = function (name, version) {
+      if (name !== 'thegreatunknown-archive') return open.call(this, name, version)
+      // Only the initial recovery probe fails. Later reads work again.
+      factory.open = open
+      sessionStorage.setItem('failed-check', 'true')
+      throw new DOMException('Slow archive', 'TimeoutError')
+    }
+    // In an empty browser the warm open is the first to create the store.
+    // Fail that open too, then let the ordinary departure saves succeed.
+    const proto = IDBDatabase.prototype
+    const create = proto.createObjectStore
+    proto.createObjectStore = function (name, options) {
+      if (this.name !== 'thegreatunknown-archive') return create.call(this, name, options)
+      proto.createObjectStore = create
+      sessionStorage.setItem('failed-open', 'true')
+      throw new DOMException('Recovery open failed', 'UnknownError')
+    }
+  })
+  await start(page)
+  await interruptedJump(page)
+  expect(
+    await page.evaluate(() =>
+      ['failed-check', 'failed-open'].map((key) => sessionStorage.getItem(key)),
+    ),
+  ).toEqual(['true', 'true'])
+})
+
+async function interruptedJump(page: Page) {
   const read = () => flightStorage(page, 'sol')
   await earnDrive(page)
   await page.keyboard.press('g')
@@ -87,11 +124,12 @@ test('a paid jump survives a reload before the arrival finishes saving', async (
   await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', ready)
   await expect(page.locator('.mass')).toHaveText('17500 kg')
   await expect.poll(read, ready).toMatchObject({ slot: arrival, auto: null })
-})
+}
 
 test('an Unknown pilot can budget multiple burns and review a paused, warped jump to Sol', async ({
   page,
 }) => {
+  await start(page)
   await button(page, 'Flights').click()
   await button(page, 'New & saved flights').click()
   await button(page, 'New flight').click()
@@ -160,6 +198,7 @@ test('an Unknown pilot can budget multiple burns and review a paused, warped jum
 test('manual thrust that puts a burn over budget blocks review without resuming flight', async ({
   page,
 }) => {
+  await start(page)
   await earnDrive(page)
   await page.keyboard.press('m')
   const chart = page.getByRole('dialog', { name: 'Orbit planner' })
@@ -190,6 +229,7 @@ test('manual thrust that puts a burn over budget blocks review without resuming 
 test('Fly to keeps two jump fares for Mars and clears the estimate on a refused route', async ({
   page,
 }) => {
+  await start(page)
   await page.keyboard.press('m')
   const chart = page.getByRole('dialog', { name: 'Orbit planner' })
   await chart.locator('input[name=prograde]').fill('6000')

@@ -27,7 +27,11 @@ vi.mock('../src/cloud/player', () => ({
   createPlayer: () => ({
     archive: { inspect: async () => ({ revision: 0 }) },
     current: () => true,
-    autosave: { protectExisting: vi.fn(), read: async () => device.autosave },
+    autosave: {
+      protectExisting: vi.fn(),
+      prepare: async () => null,
+      read: async () => device.autosave,
+    },
     dispose() {},
   }),
 }))

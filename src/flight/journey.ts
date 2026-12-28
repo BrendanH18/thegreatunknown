@@ -7,6 +7,7 @@ import {
 import { retired as finishJourney, refuseTransfer } from '../../tools/flight/orbit-transfer/index'
 import { mountFlightSound, type FlightSoundTicket } from '../audio/flightSound'
 import { createJobs, createRandom } from '../core'
+import { untilAborted } from '../core/untilAborted'
 import { starterLayout, type OpeningSpot, type FlightSpot } from '../core/spot'
 import type { Key } from '../observatory/contracts'
 import { currentRecord, verifyFlight } from '../game/flightRecord'
@@ -462,6 +463,19 @@ export async function openGame(
       } finally {
         stopWaiting?.()
       }
+      // A slow launch check need not disable recovery for the entire flight.
+      // Once the device slot is readable, check again before taking over.
+      // A recovery below has its own exact ID check and claim.
+      pending.throwIfAborted()
+      if (
+        next.kind !== 'recover' &&
+        !opened.progress?.unreadable &&
+        player.autosave.reserved === 'unavailable'
+      )
+        await player.autosave.protectExisting(pending)
+      // The original connection may have timed out or closed in flight.
+      // A jump or refit must be able to queue its copy in the reveal task.
+      if (!fresh && !player.autosave.reserved) await untilAborted(pending, player.autosave.prepare)
       // Adoption claims this copy. Never claim one that another tab has replaced.
       if (
         next.kind === 'recover' &&
