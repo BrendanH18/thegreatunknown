@@ -285,3 +285,4 @@ and run non-browser checks on their respective Boats.
 | OP22 | `bx_dur2dgrr` | OP07 and OP20 range rate, docking protection, held landing thrust, braking cue, OP17 heading modal readings and focus |
 | OP23 | `bx_u64cz7nb` | G77 and G78 plus landing preview, earlier checkpoint and shared URL adoption, jump and service refresh, active transfer guidance, routes and refusals after the last fare |
 | OP25 | `bx_kczfggp3` | G82, Hyperion climbing departure, full tank limits, no-brake quote and follow-up review of flight and capture economics |
+| Lead | `bx_zqxw3n6k` | Check the warning during a dangerous control transition, safe hover, on-screen feedback and the last visible controls |
