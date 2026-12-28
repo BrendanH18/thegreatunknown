@@ -313,7 +313,7 @@ it('keeps the same steep crossing as the fuel warning appears', async () => {
   expect(lowFuelCue(low, budget(25))).toBe('Low fuel · Zero rates to stop')
 })
 
-it('allows the Rate lean only while crossing rough ground above the low hover window', async () => {
+it('allows the Rate lean only while crossing rough ground above 5 m', async () => {
   const { rate, step, play } = await approach('moon', 60)
   rate(0, 1)
   const display = step()
@@ -324,9 +324,12 @@ it('allows the Rate lean only while crossing rough ground above the low hover wi
       const crossing = { ...display, siteHazard, reading: { ...reading, tilt } }
       expect(lowRateCue(crossing)).toBe('Zero rates once clear')
       expect(lowFuelCue(crossing, flight)).toBe('Low fuel · Zero rates once clear')
+      const near = { ...crossing, reading: { ...reading, tilt, gap: 5.1 } }
+      expect(lowRateCue(near)).toBe('Zero rates once clear')
+      expect(lowFuelCue(near, flight)).toBe('Low fuel · Zero rates once clear')
       for (const change of [
         { siteHazard: '' },
-        { reading: { ...reading, tilt, gap: 5.2 } },
+        { reading: { ...reading, tilt, gap: 5 } },
         { reading: { ...reading, tilt, gap: 40.01 } },
         { vertical: -0.5 },
         { east: 0 },

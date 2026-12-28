@@ -107,17 +107,13 @@ function atApproachHover({ mode, reading }: LandingDisplay) {
   )
 }
 
-// Allow 0.2 m for the first reading and drift before the 3.5 m stop limit.
-function roughHeight(seconds: number) {
-  return descentGap + seconds * settleSpeed + 0.2
-}
-
 function lowRateHeight(
   { phase, reading }: LandingDisplay,
   hazard: string,
   seconds = settleSeconds,
 ) {
-  const limit = hazard === 'Uneven ground' ? roughHeight(seconds) : lowGap
+  // Allow 0.2 m for the first reading and drift before the 3.5 m stop limit.
+  const limit = hazard === 'Uneven ground' ? descentGap + seconds * settleSpeed + 0.2 : lowGap
   return phase === 'free' && reading.gap <= limit
 }
 
@@ -378,9 +374,8 @@ function lowRateAction(display: LandingDisplay) {
   const crossing = roughSite(gap, hazard) && gap > lowGap && target > 0 && vertical === 0
   if (hazard && hazard !== 'Uneven ground' && !crossing) return ''
   // Rate can aim up to atan(0.5) ≈ 26.6° from vertical on a light moon.
-  // Allow that turn above the low hover window with enough vertical thrust.
-  const tiltLimit = crossing && gap > roughHeight(settleSeconds) ? 27 : 10
-  if (!slowTraverse(target, drift, tilt, tiltLimit)) return ''
+  // Allow that turn where we offer the move, with enough vertical thrust.
+  if (!slowTraverse(target, drift, tilt, crossing ? 27 : 10)) return ''
   if (crossing && hover >= Math.cos((tilt * Math.PI) / 180)) return ''
   const descending = slowDescent(display)
   const low = lowRateHeight(display, hazard, descending ? roughStopSeconds : settleSeconds)
