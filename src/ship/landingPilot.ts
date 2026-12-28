@@ -12,14 +12,15 @@ function clamp(value: number, limit: number) {
   return Math.max(-limit, Math.min(limit, value))
 }
 
-/** The slope of the speed profile gives the feed-forward acceleration
- * needed to stay on it. Round off the braking curve into a slow flare. */
+/** Budget both stopping distance and time to take over before the hover.
+ * Solve distance = speed² / (2 * brake) + reaction * speed. The slope
+ * of this profile gives the acceleration needed to follow it. */
 function approach(error: number, vertical: number, brake: number) {
-  const slope = 0.45
-  const knee = brake / (slope * slope)
+  const reaction = 2.25
   const distance = Math.abs(error)
-  const speed = distance < knee ? slope * distance : Math.sqrt(brake * (2 * distance - knee))
-  const gain = distance < knee ? slope : brake / speed
+  const duration = Math.sqrt(reaction * reaction + (2 * distance) / brake)
+  const speed = (2 * distance) / (duration + reaction)
+  const gain = 1 / duration
   return 1.5 * (Math.sign(error) * speed - vertical) - gain * vertical
 }
 

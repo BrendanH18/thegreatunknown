@@ -695,7 +695,17 @@ export function createLandingPanel(
     if (tick.hidden !== match.disabled) tick.hidden = match.disabled
     tick.style.left = percent(hoverLevel)
     const final = flying && ground.gap < 40 && ground.vertical <= 0
-    const fast = final && ground.vertical < -0.7,
+    const canBrake =
+      hasFuel && hoverLevel > 0 && hoverLevel < 1 && (mode === 'manual' || mode === 'level')
+    // Hover trim holds the current descent speed. Above the final 40 m,
+    // leave ten seconds to see the warning and select Rate in addition
+    // to the best-case upright braking distance at this mass.
+    const down = -ground.vertical
+    const earlyBrake =
+      canBrake &&
+      ground.gap <= 5000 &&
+      ground.gap <= down * 10 + (down * down) / (2 * ground.gravity * (1 / hoverLevel - 1))
+    const fast = flying && down > 0.7 && (final || earlyBrake),
       sideways = final && drift >= 0.5
     const tipped = final && ground.tilt >= 5
     vertical.value.classList.toggle('ldCaution', fast)
@@ -703,7 +713,7 @@ export function createLandingPanel(
     tilt.classList.toggle('ldCaution', tipped)
     deck.classList.toggle('ldCritical', critical)
     const advice = fast
-      ? hasFuel && hoverLevel < 1 && (mode === 'manual' || mode === 'level')
+      ? canBrake
         ? 'Fast descent · Rate to brake'
         : 'Slow descent to 0.5 m/s'
       : sideways

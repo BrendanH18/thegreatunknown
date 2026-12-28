@@ -1097,7 +1097,13 @@ alongside Exploration when loading, transferring or replacing a save.
   current mass. Keeping the last braking command could send the ship
   back up. Carrying a momentary coast into Manual could drop it onto
   the surface. Level can steady the ship at the pilot's trim. Point
-  the pilot to Rate if a fast descent still needs braking.
+  the pilot to Rate if a fast descent still needs braking. On a fast
+  local approach the last 40 m can be too late. Warn at the upright
+  stopping distance plus ten seconds of travel at the present descent
+  rate, or immediately on takeover inside that range. Reserve 2.25
+  seconds of travel in the local Approach speed profile itself.
+  Warning alone left too little time to brake after taking control
+  above Mars. Tilt, reaction time and terrain still matter.
 - Reassess the capture reserve with the fuel actually left at the planet.
   Corrections can be cheaper than the departure estimate. Reopening a
   flight must not be the way to keep a jump fare. Avoid a high point

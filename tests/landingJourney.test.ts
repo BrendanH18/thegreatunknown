@@ -496,6 +496,12 @@ it('delivers a sample to Far Lantern on the stock Sol ship after flying from Mer
   accept('delivery')
   await lowerOrbit()
   await approach()
+  // The gentler flare ends a little east of the rough patch. Fly to
+  // its edge and let Approach assess the site before settling.
+  landing.command({ type: 'rate', vertical: 0, east: -0.35, north: 0 })
+  await until(() => !!landing.view()!.reading.hazard, 30)
+  landing.command({ type: 'mode', mode: 'approach' })
+  await until(() => landing.view()!.message.startsWith('Hover'), 30)
   expect(landing.view()!.reading.hazard).toBe('Uneven ground')
   expect(landing.view()!.message).toContain('Rate')
   // Translate clear using the same Rate and Zero rates controls as the pilot.
@@ -955,6 +961,33 @@ it.each([
   expect(Math.abs(deck().reading.vertical - vertical)).toBeLessThan(0.2)
   expect(fuel - ship.fuel).toBeGreaterThan(40)
 })
+
+it.each(['moon', 'mars'])(
+  'Rate can arrest a fast %s Approach after a steering takeover',
+  async (body) => {
+    const { landing, t, play, step, until } = await flight(body)
+    const ground = () => landing.view()!.reading
+    landing.command({ type: 'rate', vertical: 10, east: 0, north: 0 })
+    await until(() => ground().gap >= 280)
+    landing.command({ type: 'rate', vertical: 0, east: 0, north: 0 })
+    await until(() => Math.abs(ground().vertical) < 0.05)
+    landing.command({ type: 'mode', mode: 'approach' })
+    await until(() => ground().gap <= 100)
+    expect(ground().vertical).toBeLessThan(-15)
+    play.dispatch({ type: 'control', axis: 'pitch', value: axis(0.2) })
+    for (let i = 0; i < 15; i++) step()
+    play.release()
+    expect(landing.view()!.mode).toBe('manual')
+    // Leave three seconds from takeover to act on the warning.
+    // Hover trim balances weight but does not arrest the descent.
+    for (let i = 15; i < 180; i++) step()
+    expect(ground().vertical).toBeLessThan(-15)
+    landing.command({ type: 'mode', mode: 'rate' })
+    await until(() => Math.abs(ground().vertical) < 0.05)
+    expect(ground().gap).toBeGreaterThan(5)
+    expect(t.endCause).toBe('')
+  },
+)
 
 it.each(['manual', 'level'] as const)(
   'selecting %s during the last braking correction uses fresh hover trim',

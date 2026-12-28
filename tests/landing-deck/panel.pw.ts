@@ -3,6 +3,32 @@ import { button, last, mount, publish } from './fixture'
 
 test.beforeEach(mount)
 
+test('steering out of a fast Approach warns while Rate can still brake', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const warning = page.locator('.ldWarn')
+  const ground = await page.evaluate(() => window.display.reading)
+  const reading = {
+    ...ground,
+    bodyId: 'mars',
+    name: 'Mars',
+    gravity: 3.71,
+    gap: 100,
+    vertical: -25.3,
+  }
+  await publish(page, { mode: 'approach', reading, hover: 0.37 })
+  await expect(warning).toBeEmpty()
+  await publish(page, { mode: 'manual', throttle: 0.37 })
+  await expect(warning).toHaveText('Fast descent · Rate to brake')
+  await expect(warning).toBeInViewport({ ratio: 0.99 })
+  await expect(button(page, 'Rate')).toBeEnabled()
+  await publish(page, { mode: 'level', reading: { ...reading, gap: 200, vertical: -26.5 } })
+  await expect(warning).toHaveText('Fast descent · Rate to brake')
+  await publish(page, { mode: 'rate' })
+  await expect(warning).toBeEmpty()
+  await publish(page, { mode: 'level', reading: { ...reading, gap: 100, vertical: -1 } })
+  await expect(warning).toBeEmpty()
+})
+
 test('rate advice follows the requested motion as the ship lifts, hovers and settles', async ({
   page,
 }) => {

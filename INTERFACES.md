@@ -1404,7 +1404,10 @@ planetocentric degrees in [−90,90]. Slopes and tilt are degrees.
   A command returns a borrowed solution for the next tick. Manual uses
   the pilot's controls. Level keeps manual throttle. Rate damps surface
   drift and tracks the requested velocities. Approach flies to a low
-  hover for the pilot. Ascent aims for a safe orbit. Ship attitude, engine,
+  hover for the pilot. Its local target speed `v` in m/s satisfies
+  `distance = v² / (2 × brake) + 2.25 × v` with distance to the target
+  height in metres and braking acceleration in m/s². The extra distance
+  gives the pilot time to act after a takeover. Ascent aims for a safe orbit. Ship attitude, engine,
   propellant and heating remain part of the simulation. A non-null aim is
   an inertial direction for target hold. No assistance invents fuel.
   Steering takes over immediately. Retain the manual trim from Level.
