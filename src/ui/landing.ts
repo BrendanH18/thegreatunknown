@@ -233,6 +233,7 @@ export function createLandingPanel(
     autoMenu = false
   let body = '',
     hazard = '',
+    lastAssignment = '',
     lat = 0,
     lon = 0,
     targetLat = NaN,
@@ -376,6 +377,8 @@ export function createLandingPanel(
     writeReading(night, nightOn ? 'Night ' + rings + '\u00a0m' : 'Night view')
     night.ariaDescription = nightOn ? 'Range rings every ' + rings + ' metres' : ''
     outside.hidden = launch.hidden = !enabled || phase !== 'supported' || edit
+    launch.disabled = !hasFuel
+    launch.ariaDescription = hasFuel ? '' : 'No fuel for liftoff'
     if (!adjust.hidden) syncTrim()
     writeReading(help, guidance())
   }
@@ -695,7 +698,7 @@ export function createLandingPanel(
       changed ||
       pauseChanged ||
       hasFuel !== fuelAvailable ||
-      missionText.textContent !== instruction ||
+      lastAssignment !== assignment ||
       settling !== display.settling ||
       deck.hidden ||
       near !== nearGround ||
@@ -734,6 +737,7 @@ export function createLandingPanel(
     phase = display.phase
     body = ground.bodyId
     hazard = siteHazard
+    lastAssignment = assignment
     roughApproach = roughSite(ground.gap, hazard)
     enabled = ready
     flying = ready && phase !== 'supported'
@@ -833,7 +837,16 @@ export function createLandingPanel(
     if (phase === 'crashed' || phase === 'fault') caution = display.message || phases[phase]
     else if (!hasFuel) {
       const empty = throttleDemand > 0 ? 'No fuel · Thrust off' : 'Fuel exhausted'
-      caution = caution ? caution + ' · ' + empty : empty
+      // On the pads the mission can pair the empty tank warning with
+      // an action the pilot can still take, such as Scan. Keep one line.
+      if (
+        phase === 'supported' &&
+        !caution &&
+        !throttleDemand &&
+        assignment.startsWith('Out of fuel · ')
+      )
+        caution = assignment
+      else caution = caution ? caution + ' · ' + empty : empty
     }
     if (
       !critical &&

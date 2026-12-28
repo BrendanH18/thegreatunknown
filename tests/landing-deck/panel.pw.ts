@@ -117,6 +117,17 @@ test('a short phone has room for the mission and both choices after touchdown', 
       }
       await reachable(button(page, 'Step outside'))
       await reachable(button(page, 'Launch'))
+      await expect(button(page, 'Launch')).toBeEnabled({ enabled: fuel > 0 })
+      if (!fuel) {
+        const action = 'Out of fuel · Close panel → Scan'
+        await publish(page, {}, true, action)
+        await expect(page.locator('.ldWarn')).toHaveText(action)
+        await expect(page.locator('.ldWarn')).toBeInViewport({ ratio: 0.99 })
+        await expect(button(page, 'Launch')).toHaveAccessibleDescription('No fuel for liftoff')
+        await reachable(button(page, 'Step outside'))
+        await publish(page, { phase: 'free' }, true, action)
+        await expect(page.locator('.ldWarn')).toHaveText('Fuel exhausted')
+      }
     }
   }
 })

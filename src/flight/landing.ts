@@ -292,7 +292,7 @@ export function createLanding(
       return
     if (field.display) {
       field.command(c, time)
-      if (!field.display) info = 'Back aboard · ready for launch'
+      if (!field.display) info = 'Back aboard'
       return
     }
     if (c.type === 'disembark') {
