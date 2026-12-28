@@ -1,16 +1,19 @@
 import { readFileSync } from 'node:fs'
 import { expect, it } from 'vitest'
-import { cockpit } from '../../tests/autopilot/flight'
+import { cockpit, system } from '../../tests/autopilot/flight'
 import { highOrbit } from '../../tests/autopilot/stormwatch'
-import { parked } from '../../tests/autopilot/transferFlight'
+import { parked, type Pilot } from '../../tests/autopilot/transferFlight'
 import { approachTo, finish, situationAt } from '../autopilot/arrival.fixture'
 import { createTransfer } from '../autopilot/transfer'
 import type { FlightRecord } from '../core/contracts'
+import { portPose } from '../core/ports'
 import { arrivalTime } from '../flight/arrival'
 import { telemetry, zeroControls } from '../flight/telemetry'
 import { createProgression } from '../game'
-import { kepler } from '../physics/kepler'
-import { vec } from '../physics/vectors'
+import { apsisSpeed, kepler } from '../physics/kepler'
+import { planMeeting } from '../physics/meeting'
+import { makePort, seatShip } from '../physics/ports'
+import { times, unit, vec } from '../physics/vectors'
 import { sample } from '../render/precision/route'
 import { createShip } from '../ship'
 import { engineExhaust } from '../ship/burn'
@@ -218,6 +221,113 @@ it.each([
   const advice = transferAlternative(c.play.read(), targetId, draft)
   expect(advice).toMatch(/Stormwatch changes your orbit.*full tank.*fall short/)
   expect(advice).not.toMatch(/Check for fuel|Quote high orbit/)
+})
+
+// Use the quoted tow arrival, then allow two minutes for approach and
+// construct the serviced ship at the moving berth.
+function afterService(c: Pilot) {
+  const port = makePort(system, c.ship.frameId)!
+  const level = c.game.journal.upgrades.engine
+  const approach = planMeeting(system, port, c.ship, c.now(), level)
+  if (!approach.ok) throw new Error(approach.message)
+  expect(approach.trip.tow).toBeDefined()
+  const time = approach.trip.arrival + 120
+  const pose = portPose()
+  port.sample(time, pose)
+  const ship = createShip(port.bodyId, pose)
+  seatShip(ship, pose)
+  return { port, ship, time }
+}
+
+it.each([
+  ['hyperion', 3000, 'refused'],
+  ['tethys', 1000, 'refused'],
+  ['dione', 1000, 'refused'],
+  ['rhea', 1000, 'refused'],
+  ['titan', 1000, 'ready'],
+  ['iapetus', 1000, 'ready'],
+  ['phoebe', 1000, 'ready'],
+] as const)(
+  'checks the Shepherd fuel advice against a fresh quote to %s',
+  (targetId, fuel, state) => {
+    const start = (fuel: number) =>
+      cockpit(parked('saturn', 12_000, { height: 600_000_000, fuel, over: [0, 0, 90] }), {
+        level: 3,
+      })
+    const c = start(fuel)
+    const request = { program: 'transfer', targetId } as const
+    const draft = c.quote(request)
+    expect(draft).toMatchObject({ state: 'refused', needsFuel: true })
+    expect(start(18_000).quote(request).state).toBe('ready')
+    const sandbox = { flight: c.flight(), journal: createProgression('sandbox', 1).journal }
+    expect(transferAlternative(sandbox, targetId, draft)).toContain('Service → Refuel')
+
+    const next = cockpit(afterService(c), { level: 3 }).quote(request)
+    expect(next.state).toBe(state)
+    const advice = transferAlternative(c.play.read(), targetId, draft)
+    if (state === 'ready') expect(advice).toMatch(/Check for fuel at Shepherd.*Review/)
+    else {
+      expect(next.needsFuel).toBe(true)
+      expect(advice).toMatch(/Shepherd changes your orbit.*full tank.*fall short/)
+      expect(advice).not.toContain('Check for fuel')
+    }
+  },
+)
+
+it.each([
+  ['callisto', 0],
+  ['callisto', 1],
+  ['callisto', 2],
+  ['ganymede', 3],
+] as const)('checks the Stormwatch tow, lift and new %s quote at engine %i', (targetId, level) => {
+  const stretched = targetId === 'ganymede'
+  const start = parked('jupiter', arrivalTime + 12_000, {
+    height: stretched ? 3_000_000 : 360_000_000,
+    fuel: stretched ? 11_000 : 12_000,
+    over: [0, 0, 90],
+  })
+  if (stretched) {
+    const { mu, radius } = system.bodies.find((body) => body.id === 'jupiter')!
+    const speed = apsisSpeed(mu, radius + 3_000_000, radius + 300_000_000)
+    start.ship.velocity = times(unit(start.ship.velocity), speed)
+  }
+  const c = cockpit(start, { level })
+  const request = { program: 'transfer', targetId } as const
+  const draft = c.quote(request)
+  expect(draft).toMatchObject({ state: 'refused', needsFuel: true })
+  const full = cockpit({ ...start, ship: { ...start.ship, fuel: 18_000 } }, { level })
+  expect(full.quote(request)).toMatchObject({ state: 'refused', needsFuel: true })
+
+  const { port, ship, time } = afterService(c)
+  const lift = planMeeting(system, port, ship, time, level, 'highOrbit')
+  if (!lift.ok) throw new Error(lift.message)
+  const { trip } = lift
+  const released = createShip(port.bodyId, trip)
+  released.fuel = ship.fuel - trip.fuel
+  const high = cockpit({ time: trip.arrival, ship: released }, { level })
+  expect(high.quote(request).state).toBe('ready')
+  expect(transferAlternative(c.play.read(), targetId, draft)).toMatch(
+    /Dock at Stormwatch.*Service ship → Quote high orbit.*Recheck/,
+  )
+})
+
+it('keeps the full-tank warning on unsafe or incoming paths and close encounters with Io', () => {
+  const c = cockpit(parked('jupiter', arrivalTime + 12_000, { height: 360_000_000, fuel: 12_000 }))
+  const { flight, journal } = c.play.read()
+  const { orbit, ship, primary } = flight
+  const io = flight.sources.find(({ body }) => body.id === 'io')!
+  const position = times(unit(io.frame.position), orbit.periapsis)
+  const advice = (change: Partial<typeof flight>) =>
+    transferAlternative({ flight: { ...flight, ...change }, journal }, 'callisto', {
+      needsFuel: true,
+      shortfallDeltaV: 2000,
+    })
+  const warning = ' · Even a full tank falls short of this estimate.'
+  expect(advice({ ship: { ...ship, position } })).toBe(warning)
+  expect(advice({ orbit: { ...orbit, apoapsis: null } })).toBe(warning)
+  expect(advice({ orbit: { ...orbit, periapsis: primary.body.radius } })).toBe(warning)
+  const crossing = { ...orbit, periapsis: primary.body.radius + 4_000_000, eccentricity: 0.7 }
+  expect(advice({ orbit: crossing })).toBe(warning)
 })
 
 it('keeps navigation failures, in-place refills and depleted high orbits separate from a lift', () => {

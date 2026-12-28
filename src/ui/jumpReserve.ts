@@ -1,5 +1,5 @@
 import { floorRadius } from '../autopilot/orbits'
-import type { Session, TransferShortfall } from '../core/contracts'
+import type { Flight, Session, TransferShortfall } from '../core/contracts'
 import { highOrbitFeeKg, portIds, portNames } from '../core/ports'
 import {
   considerDetour,
@@ -18,6 +18,27 @@ const service = 'Flights → New & saved flights → Service → Refuel.'
 const stormwatchDeparture =
   ' · Dock at Stormwatch via Flights → Space stations. Service ship → Quote high orbit. Recheck the route from there.'
 const tankKg = 18_000
+// These moons priced above a full tank from Shepherd even at engine 3.
+const shortFromShepherd = new Set(['tethys', 'dione', 'rhea', 'hyperion'])
+
+// The escape budget says little about a moon transfer. Keep the lift
+// hint below the moons or in a circular orbit at Io's distance, well
+// clear of Io itself. A pass through the band can be an incoming ship.
+function lowJupiterOrbit({ orbit, primary, sources, ship }: Flight) {
+  const high = orbit.apoapsis
+  if (!high || high >= primary.soi) return false
+  return sources.every(({ body, frame, soi }) => {
+    if (body.parentId !== primary.body.id) return true
+    if (!body.orbit) return false
+    const { periapsis, eccentricity } = body.orbit
+    if (high < periapsis - soi) return true
+    if (body.id !== 'io' || orbit.eccentricity >= 1e-4) return false
+    const far = (periapsis * (1 + eccentricity)) / (1 - eccentricity)
+    const { x, y, z } = frame.position
+    const p = ship.position
+    return high <= far + soi && Math.hypot(p.x - x, p.y - y, p.z - z) > 2 * soi
+  })
+}
 
 /** Keep a navigation refusal focused on the next hop or orbit change.
  * Only point to fuel when the solver priced a route and found a shortfall. */
@@ -73,25 +94,13 @@ export function transferAlternative(
       // A refill here would cover the estimate, but the station moves
       // the ship. Only the two outer moons fit the tested lift budget.
       if (canSuggestLift) return stormwatchDeparture
-      if (jovianMoon)
-        return ' · Docking at Stormwatch changes your orbit. Even a full tank there may fall short.'
+      if (jovianMoon || (port === 'saturn' && shortFromShepherd.has(target)))
+        return ` · Docking at ${portNames[port]} changes your orbit. Even a full tank there may fall short.`
       const stop = lift ? 'fuel and high orbit' : 'fuel'
       return ` · Check for ${stop} at ${portNames[port]} via Flights → Space stations. Review the route again after service.`
     }
   }
-  // A depleted ship can fail the escape check even in high orbit. Keep
-  // this departure tip below the moons, away from incoming encounters.
-  const high = orbit.apoapsis
-  if (
-    canSuggestLift &&
-    shortfallDeltaV > 0 &&
-    !fits &&
-    high &&
-    needsStormwatchLift(flight) &&
-    flight.sources.every(
-      ({ body, soi }) => body.parentId !== id || (body.orbit && high < body.orbit.periapsis - soi),
-    )
-  )
+  if (canSuggestLift && shortfallDeltaV > 0 && !fits && lowJupiterOrbit(flight))
     return stormwatchDeparture
   // A round trip through the Atlas always returns to Earth, even when
   // the unaffordable departure from Jupiter was for a different planet.
