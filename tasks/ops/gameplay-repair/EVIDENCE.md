@@ -9,6 +9,31 @@ the local handoff describes that assignment’s own captures.
 
 ## How to read the comparisons
 
+* In a first flight, scan Earth, collect dust, switch to the cockpit
+  and use Maps → Orbit to arm a 20 m/s prograde burn. Try this during
+  the tutorial and with its invitation unanswered. At 471 × 511 the
+  [original Abort tap](G111/before/busy-tapped.png) hid tips and left
+  the burn armed. The [same tap](G111/after/busy-tapped.png) now
+  stops guidance. [Hide tips and Replay](G113/HANDOFF.md) remain
+  separate actions.
+* OP54 identified the same layout risk outside split screens. On a
+  portrait tablet the flight log covered the target and low point
+  [before](lead/custom/before/busy-armed-768x1024.png). The
+  [revised layout](lead/custom/after/busy-armed-768x1024.png) puts
+  guidance and the lesson above the instruments and the log below.
+  Compare [landscape before](lead/custom/before/busy-armed-1024x768.png)
+  and [after](lead/custom/after/busy-armed-1024x768.png), or
+  [Replay before](lead/custom/before/offer-hidden-1280x720.png)
+  and [after](lead/custom/after/offer-hidden-1280x720.png). Check
+  the [short laptop](lead/custom/after/offer-armed-800x540.png)
+  and the [tablet after the log fades](lead/custom/after/busy-objective-768x1024.png).
+  The [Chromium measurements](lead/custom/custom.csv) cover the lead's
+  original three large sizes on `b1af0058` and five with the CSS from
+  `942ee209`. Nine of 18 earlier frames failed at least one check.
+  All 40 later frames kept the projected instrument face clear and
+  stayed under the 15% limit. The columns distinguish an active lesson
+  (`busy`) from the unanswered invitation (`offer`). The log can expire
+  while guidance is still armed (`objective`).
 * The [split-screen run](G98/HANDOFF.md) includes touch, pointer,
   daylight and the expanded sound controls. At full thrust with the
   pointer over [Inspect](G98/hover-after/burning-inspect-471x511.png),
