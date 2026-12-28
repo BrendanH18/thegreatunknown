@@ -321,3 +321,5 @@ and run non-browser checks on their respective Boats.
 | OP28 | `bx_bxhgmh2x` | Recheck G79–81 and G85 cockpit messages, descent, heading refusals and short lesson feedback, controls, measurements and test coverage |
 | Lead | `bx_ctxqrmav` | Build one integrated candidate for the full browser matrix, missions, account fixtures and release checks |
 | OP31 | `bx_bwqkarn7` | Check both Exploration starts before a trade, the outer capture limit, a reachable survey, and G86 sky worker startup cancellation |
+| G87 | `bx_zzfu85cj` | Check G83 against a late 953 kg Sandbox Jupiter pass and distinguish a useful refill from a missed window |
+| Lead | `bx_np383bwj` | Preserve relevant survey options after upgrading the engine twice and revisiting Jupiter or a sampled moon |
