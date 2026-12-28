@@ -243,3 +243,141 @@
     }
   }
 }
+
+/* On split screens the overhead display stays centred. Keep the burn
+   readings above it, with feedback and sound either side of the sight. */
+@media (471px <= width <= 760px) and (height > 510px) {
+  #hud:not(:has(dialog[open])):has(
+      > div:not([hidden])
+        > .tgu.cockpit.with-entry:not(.paused, .landingOpen, .stationOpen, [hidden])
+        > .guidance:not([data-auto])
+        ~ .lesson:is(
+          [data-stage='countdown'],
+          [data-stage='firing'],
+          [data-stage='check'],
+          [data-stage='orbit'],
+          [data-stage='stopped'],
+          [data-stage='done']
+        )
+        ~ section[hidden]
+    ) {
+    & .tgu {
+      & > .guidance,
+      & > .lesson {
+        position: absolute;
+        top: 58px;
+        margin: 0;
+        background: none;
+        text-shadow: var(--outline);
+        line-height: 1.2;
+        padding: 4px 8px;
+      }
+      & > .guidance {
+        width: min(420px, 100% - 2 * var(--edge));
+        grid-template-columns: repeat(4, auto) max-content;
+        & .phase {
+          grid-column: 1 / 5;
+        }
+        & .abort {
+          grid-area: 1/5/3;
+          text-shadow: inherit;
+        }
+      }
+      & > .lesson {
+        inset-inline: var(--edge);
+        max-width: 520px;
+        display: flex;
+        & .brief {
+          padding: 0;
+          border: 0;
+          & small {
+            display: inline;
+            letter-spacing: normal;
+          }
+        }
+        &:is([data-stage='countdown'], [data-stage='firing']) {
+          top: calc(50% + 50px);
+        }
+        & button:not(:active, :hover, :focus-visible) {
+          color: var(--signal);
+          background: none;
+          box-shadow: none;
+          text-shadow: inherit;
+          text-decoration: underline;
+          text-underline-offset: 3px;
+        }
+        & .lessonMoon:is(:active, :hover, :focus-visible) {
+          background: #0a2135;
+        }
+      }
+      & > .mission.feedback {
+        position: absolute;
+        top: 45%;
+        margin: 0;
+        max-width: calc(50% - var(--edge) - 32px);
+        line-height: 1.2;
+      }
+      &:has(> .lesson:is([data-stage='orbit'], [data-stage='check'])) .maps {
+        box-shadow: 0 0 0 2px #ffc477;
+      }
+    }
+    & > .flight-sound:not([hidden]) {
+      /* Replace the sound strip's separate guidance and result offsets. */
+      top: 45% !important;
+      &:has([aria-expanded='true']) {
+        width: 190px;
+        padding: 0;
+      }
+    }
+    /* On small windows use the same outlined labels as compact flight.
+       Keep the fuel and save backings and all 44 px hit areas. */
+    @media (width < 720px) and (height < 640px) {
+      & .tgu {
+        & > .mission.feedback {
+          font-size: 12px;
+          & :is(svg, small) {
+            display: none;
+          }
+        }
+        & .guidance {
+          font-size: 13px;
+        }
+        & .flight .fuel {
+          box-shadow: none;
+        }
+        & :is(.scan, .frameTarget) svg {
+          display: none;
+        }
+        & :is(.flights, .frameTarget, .scan, .controls):not(:active, :hover, :focus-visible) {
+          background: none;
+          box-shadow: none;
+          border-color: transparent;
+        }
+        & :is(.flights, .frameTarget, .scan:enabled .surveyAction span) {
+          text-decoration: underline;
+          text-underline-offset: 3px;
+        }
+        & .scan:enabled:not(:active, :hover, :focus-visible) :is(.surveyAction, .surveyLimit) {
+          background: none;
+        }
+      }
+      & > .flight-sound:has([aria-expanded='false']) {
+        &::before {
+          content: none;
+        }
+        & span,
+        & button:not(.soundOptions) {
+          text-shadow:
+            1px 0 var(--ink),
+            -1px 0 var(--ink),
+            0 1px var(--ink),
+            0 -1px var(--ink);
+        }
+        & button:not(.soundOptions) {
+          text-decoration: underline;
+          text-underline-offset: 3px;
+        }
+      }
+    }
+  }
+}
