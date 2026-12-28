@@ -96,7 +96,11 @@ test('a shared approach and rejected links leave the existing campaign intact', 
       )
         writes.push(req.method())
     })
-    await openTaggedSpot(page, '/play?seed=42&body=moon&lat=0&lon=0', 'fbclid=example')
+    await openTaggedSpot(
+      page,
+      '/play?seed=42&body=moon&lat=0&lon=0',
+      'fbclid=example&igshid=photo&mibextid=share&twclid=post',
+    )
     await expect(page.locator('.landingDeck:visible .ldBody')).toHaveText('Moon', ready)
     await capture(page, 'approach')
     await inspect(page, 'Sandbox', 42)
@@ -121,6 +125,8 @@ test('a shared approach and rejected links leave the existing campaign intact', 
       '?body=earth&seed=4&lat=0&lon=-150',
       '?seed=42&body=moon&sound=choice#picture',
       '?seed=42&body=moon&fbclid=example&token=private',
+      '?seed=42&body=moon&msclkid=a&msclkid=b',
+      '?seed=42&body=moon&mc_cid=a&mc_unknown=b',
     ]) {
       await page.goto(base + query)
       await flight(page)
@@ -258,7 +264,11 @@ test('a seeded home shares a fresh orbit and autosaves after the pilot takes con
   await inspect(page, 'Sandbox', 42)
   await expect(menu(page).locator('.autosave')).toContainText('Autosaved on this device', ready)
   const original = await slots(page)
-  await openTaggedSpot(page, '/play?seed=7&body=saturn', 'gclid=example#pilot')
+  await openTaggedSpot(
+    page,
+    '/play?seed=7&body=saturn',
+    'gclid=example&msclkid=ad&gbraid=app&wbraid=web#pilot',
+  )
   await expect(page.getByRole('dialog', { name: 'Fly here?' })).toContainText('Sandbox', ready)
   await capture(page, 'shared-review')
   await button(page, 'Fly here').click()
@@ -280,7 +290,11 @@ test('leaving a shared Observatory view protects the existing Earth survey', asy
   await inspect(page, 'Exploration · Earth')
   await expect(menu(page).locator('.autosave')).toContainText('Autosaved on this device', ready)
   const original = await slots(page)
-  await openTaggedSpot(page, '/play?observatory=sun', 'utm_source=chat&fbclid=example#pilot')
+  await openTaggedSpot(
+    page,
+    '/play?observatory=sun',
+    'utm_source=chat&fbclid=example&_gl=a%26pilot%3Dguest&mc_cid=email#pilot',
+  )
   const view = page.getByRole('dialog', { name: 'Observatory', exact: true })
   await expect(view).toHaveAttribute('data-phase', 'ready', ready)
   await expect(view).toHaveAttribute('data-target', 'sun')

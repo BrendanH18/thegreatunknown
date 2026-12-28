@@ -3,6 +3,18 @@ import { targets } from '../observatory/contracts'
 import { parseSpot, spotLink, untaggedSpot } from './spot'
 
 describe('shared location links', () => {
+  it.each(['msclkid', 'igshid', 'twclid', 'gbraid', 'wbraid', '_gl', 'mc_cid', 'mibextid'])(
+    'offers a clean orbit only for a unique, exact %s tag',
+    (tag) => {
+      const orbit = '?seed=42&body=saturn'
+      const tagged = orbit + '&' + tag + '=private%26mode%3Dsol'
+      expect(parseSpot('/play', tagged)).toBeUndefined()
+      expect(untaggedSpot('/play', tagged)).toBe('/play' + orbit)
+      expect(untaggedSpot('/play', tagged + '&' + tag + '=again')).toBeUndefined()
+      expect(untaggedSpot('/play', tagged + '&' + tag + '_extra=x')).toBeUndefined()
+    },
+  )
+
   it.each([
     ['?seed=42&body=saturn&gclid=example', '?seed=42&body=saturn'],
     ['?seed=1&body=moon&lat=15&lon=112&fbclid=example', '?seed=1&body=moon&lat=15&lon=112'],
@@ -15,6 +27,9 @@ describe('shared location links', () => {
   it('never uses click IDs to recover an ambiguous or unrelated link', () => {
     for (const search of [
       '?fbclid=x',
+      '?observatory=sun&_gl=a&%5Fgl=b',
+      '?seed=1&body=moon&mc_cid=a&mode=unknown',
+      '?seed=1&body=moon&igshid=a&mode=galaxy',
       '?seed=1&body=moon&fbclid=x&%66bclid=y',
       '?observatory=sun&gclid=x&gclid=y',
       '?seed=1&body=moon&gclid=x&token=private',

@@ -64,6 +64,14 @@ const tags = new Set([
   'utm_term',
   'fbclid',
   'gclid',
+  'msclkid',
+  'igshid',
+  'twclid',
+  'gbraid',
+  'wbraid',
+  '_gl',
+  'mc_cid',
+  'mibextid',
 ])
 export function untaggedSpot(path: string, search: string) {
   if (path !== '/play' || search.length > 256 || !search.startsWith('?')) return
