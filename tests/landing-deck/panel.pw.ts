@@ -954,6 +954,17 @@ test('an active mission stays beside the flight instruments without replacing wa
   await expect(hint).toBeHidden()
 })
 
+test('recovery keeps the landing cues below mean radius through gear contact', async ({ page }) => {
+  const hint = page.locator('.ldMission')
+  const climb = 'Climb above the mean surface'
+  await publish(page, { mode: 'approach' }, true, climb)
+  await expect(hint).toBeHidden()
+  await publish(page, { phase: 'contact', settling: true, mode: 'manual' }, true, climb)
+  await expect(hint).toBeHidden()
+  await publish(page, { phase: 'supported', settling: false }, true, 'Launch → Rate')
+  await expect(hint).toContainText('Launch → Rate')
+})
+
 test('compact screens keep throttle and touchdown actions reachable with a finger', async ({
   page,
 }) => {
@@ -1319,7 +1330,7 @@ test('low fuel keeps the instructions to leave a rough site', async ({ page }) =
   await show(0, null, { ...hover, eastTarget: 0.3, east: 0.3 })
   await expect(warning).toHaveText('Low fuel · Zero rates once clear')
 
-  const low = { ...hover, gap: 4, fuel: 40 }
+  const low = { ...hover, gap: 4, fuel: 52 }
   await show(0, null, low)
   await expect(warning).toHaveText('Low fuel · Rough · East or North ±1 m/s')
   await expect(warning).toBeInViewport({ ratio: 0.99 })
@@ -1338,6 +1349,10 @@ test('low fuel keeps the instructions to leave a rough site', async ({ page }) =
   await tap(zero)
   expect(await last(page)).toEqual({ type: 'rate', vertical: 0, east: 0, north: 0 })
   await show(0, null, { ...low, east: 0.7 })
+  await expect(warning).toHaveText('Low fuel · Stopping drift')
+  await expect(warning).toBeInViewport({ ratio: 0.99 })
+  await page.screenshot({ path: test.info().outputPath('rough-braking.png') })
+  await show(0, null, { ...low, fuel: 40, east: 0.02 })
   await expect(warning).toHaveText('Low fuel · Settle −0.5 now')
   await reachable(button(page, /Settle/))
 })
