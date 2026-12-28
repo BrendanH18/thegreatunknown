@@ -1312,10 +1312,11 @@ test('signed-in edits sync with no menus, survive an outage and resume on a seco
     await page.route(pilot.origin + '/api/saves**', (route) => route.abort())
     await target('Mars')
     await expect.poll(local, ready).toMatchObject({ target: 'mars', pending: expect.any(String) })
-    // Reading the new row can beat the writer's completion callback. In
-    // that gap, reloading correctly takes the interruption path tested
-    // above. Background the device and wait for the verified save and
-    // retirement of any exit copy before checking ordinary resume.
+    // We have seen the offline edit autosave in flight. Pause so a new
+    // 30-second coast save cannot start between verification and reload.
+    // An exit during commit correctly takes the interruption path above.
+    await button(page, 'Pause').click()
+    await expect(page.locator('.factor')).toHaveText('Paused')
     await hide(page)
     await expect
       .poll(() => flightStorage(page, 'sol', true), ready)
