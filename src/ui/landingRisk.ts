@@ -9,7 +9,6 @@ const finalGap = 40
 const hoverGap = 8
 const lowGap = 5
 const gearGap = 3
-const sidestepGap = gearGap + 0.2
 const descentGap = gearGap + 0.5
 const settleSpeed = 0.5
 const switchSeconds = 5
@@ -107,13 +106,10 @@ function atApproachHover({ mode, reading }: LandingDisplay) {
   )
 }
 
-function lowRateHeight({ phase, reading, vertical }: LandingDisplay, hazard: string) {
+function lowRateHeight({ phase, reading }: LandingDisplay, hazard: string) {
   // At −0.5 m/s the 5 m warning leaves exactly three seconds to tap
   // Zero rates before 3.5 m. Allow 0.2 m for the first reading and drift.
-  const limit =
-    vertical === -settleSpeed && hazard === 'Uneven ground'
-      ? descentGap + settleSeconds * settleSpeed + 0.2
-      : lowGap
+  const limit = hazard === 'Uneven ground' ? descentGap + settleSeconds * settleSpeed + 0.2 : lowGap
   return phase === 'free' && reading.gap <= limit
 }
 
@@ -327,6 +323,65 @@ export function roughSite(gap: number, hazard: string) {
   return gap <= finalGap && (hazard === 'Uneven ground' || hazard === 'Slope too steep')
 }
 
+function slowTraverse(target: number, drift: number, tilt: number) {
+  return target <= 1 && drift <= 1.1 && tilt < 10
+}
+
+function slowDescent(display: LandingDisplay) {
+  const { vertical } = display.reading
+  return (
+    display.mode === 'rate' &&
+    display.vertical >= -settleSpeed &&
+    display.vertical < 0 &&
+    vertical >= -0.7 &&
+    vertical < settleSpeed
+  )
+}
+
+const rateCues = {
+  arrest: 'Rough · Zero rates',
+  move: 'Rough · East or North ±1 m/s',
+  cross: 'Zero rates once clear',
+  stop: 'Zero rates to stop',
+  braking: 'Stopping drift',
+}
+
+// Choose the manoeuvre independently of the fuel warning. A short
+// reserve can still change when to brake or rule out a new move.
+function lowRateAction(display: LandingDisplay) {
+  const { reading, mode, throttle, hover, vertical } = display
+  const { gap, tilt } = reading
+  const hazard = display.siteHazard || reading.hazard
+  if (
+    mode !== 'rate' ||
+    !lowRateHeight(display, hazard) ||
+    !reading.eligible ||
+    !display.canFly ||
+    display.settling ||
+    !(display.fuel > 0 && throttle > 0 && hover >= 0 && hover < 1) ||
+    gap <= gearGap ||
+    (hazard && hazard !== 'Uneven ground')
+  )
+    return ''
+
+  const target = Math.hypot(display.east, display.north)
+  const drift = Math.hypot(reading.east, reading.north)
+  if (!slowTraverse(target, drift, tilt)) return ''
+  // Interrupt Settle with half a metre left for braking. Once Zero rates
+  // is selected, use the remaining fall at Rate's 1.5/s damping instead.
+  if (slowDescent(display) && gap >= descentGap && hazard) return 'arrest'
+  if (vertical !== 0 || Math.abs(reading.vertical) >= settleSpeed) return ''
+  if (gap + reading.vertical / 1.5 <= gearGap) return ''
+  if (hazard) return target ? 'cross' : 'move'
+  if (target) return 'stop'
+  return drift >= 0.08 ? 'braking' : ''
+}
+
+export function lowRateCue(display: LandingDisplay) {
+  const action = lowRateAction(display)
+  return action ? rateCues[action] : ''
+}
+
 // Keep the action in the warning itself. The pilot's low-fuel message
 // replaces its hover message, and the note can be below the fold.
 export function lowFuelCue(
@@ -352,41 +407,29 @@ export function lowFuelCue(
 
   const rough = roughSite(gap, hazard)
   const closeAuto = short ? 'Low fuel · Back to Modes' : 'Low fuel · Close Auto'
+  const action = lowRateAction(display)
   const drift = Math.hypot(ground.east, ground.north)
   const rate = mode === 'rate'
   const target = rate ? Math.hypot(display.east, display.north) : 0
   const level = Math.abs(vertical) < settleSpeed
   const holding = rate && display.vertical === 0 && level
-  const settling =
-    rate &&
-    display.vertical === -settleSpeed &&
-    !target &&
-    vertical >= -0.7 &&
-    vertical < settleSpeed
+  const settling = slowDescent(display) && display.vertical === -settleSpeed && !target
   const approachHover = atApproachHover(display)
 
   // Settle zeroes both lateral targets. Low over clear ground, keep a
   // separate stop until even the vertical drop alone leaves less than
   // one command's worth of hover. Check drift too before promising power.
-  const slow = target <= 1 && drift <= 1.1 && tilt < 10
+  const slow = slowTraverse(target, drift, tilt)
   const hold = (gravity * gap) / settleSpeed
   const lastTap = flight.ship.deltaV < hold + settleSeconds * gravity
-  // Keep half a metre above gear handover when descending. Zero rates
-  // arrests a Settle over another ~0.3 m. Rate damps vertical speed at
-  // 1.5/s, so check where it will stop before suggesting a level move.
-  const lowMove = slow && gap >= sidestepGap && lowRateHeight(display, hazard)
-  const traverse = (gap > lowGap && slow) || (lowMove && gap >= descentGap && !hazard && lastTap)
-  const sidestep =
-    lowMove &&
-    hazard === 'Uneven ground' &&
-    (gap >= descentGap || (holding && display.throttle > 0 && gap + vertical / 1.5 > gearGap))
-  if (settling && sidestep) return autoMenu ? closeAuto : 'Low fuel · Rough · Zero rates'
+  const traverse =
+    slow && (gap > lowGap || (display.phase === 'free' && gap >= descentGap && !hazard && lastTap))
+  if (action === 'arrest') return autoMenu ? closeAuto : 'Low fuel · ' + rateCues.arrest
   if (holding && target && (!traverse || rough)) {
     if (autoMenu) return closeAuto
-    if (sidestep && lastTap) return 'Low fuel · Move until clear'
-    return (traverse && rough) || sidestep
-      ? 'Low fuel · Zero rates once clear'
-      : 'Low fuel · Zero rates to stop'
+    if (action === 'cross' && lastTap) return 'Low fuel · Move until clear'
+    const crossing = action === 'cross' || (traverse && rough)
+    return 'Low fuel · ' + (crossing ? rateCues.cross : rateCues.stop)
   }
   if (!level && !settling) return risk
   if ((mode === 'approach' && !approachHover) || (rate && !holding && !settling)) return risk
@@ -400,18 +443,10 @@ export function lowFuelCue(
     (gap > 1.5 ? tilt < tiltLimit : settling && tilt < 6) &&
     drift <= Math.min(1.5, 0.75 + (0.09 * gravity * gap) / settleSpeed)
   const affordable = flight.ship.deltaV >= hold + drift
-  // After Zero rates a brief clear patch can still pass under the pads.
-  // Wait while the stop and descent still leave the ordinary reserve.
-  // Once we need that reserve, let Settle finish braking on the way down.
-  if (
-    lowMove &&
-    holding &&
-    !target &&
-    !hazard &&
-    drift >= 0.08 &&
-    flight.ship.deltaV >= hold + drift + reserveSeconds * gravity
-  )
-    return 'Low fuel · Stopping drift'
+  // A brief clear patch can pass under the pads during braking. Wait
+  // while the usual reserve lasts, then let Settle finish the stop.
+  if (action === 'braking' && flight.ship.deltaV >= hold + drift + reserveSeconds * gravity)
+    return 'Low fuel · ' + rateCues.braking
   if (!(rate && traverse) && !correcting && (drift >= 0.5 || tilt >= 5)) {
     // After Zero rates the ship can still be turning as drift crosses
     // 0.5 m/s. Keep the braking status until it levels enough to descend.
@@ -424,20 +459,19 @@ export function lowFuelCue(
       (drift >= 0.5 || levelling) &&
       display.throttle > 0
     )
-      return 'Low fuel · Stopping drift'
+      return 'Low fuel · ' + rateCues.braking
     return risk
   }
 
   if (hazard) {
     if (!affordable) return risk
     if (rough && approachHover) return 'Low fuel · Rough · Rate to move'
-    if (rough && holding && gap <= lowGap) {
-      // Before starting a move, budget both Zero rates and Settle.
-      // Once moving, the pilot still needs to know when to stop.
-      if (!sidestep || flight.ship.deltaV < hold + drift + 2 * settleSeconds * gravity) return risk
-      return autoMenu ? closeAuto : 'Low fuel · Rough · East or North ±1 m/s'
+    if (action === 'move') {
+      // Budget both Zero rates and Settle before starting a new move.
+      if (flight.ship.deltaV < hold + drift + 2 * settleSeconds * gravity) return risk
+      return autoMenu ? closeAuto : 'Low fuel · ' + rateCues.move
     }
-    if (rough && holding && drift < 0.08)
+    if (rough && holding && gap > lowGap && drift < 0.08)
       return autoMenu ? closeAuto : 'Low fuel · Rough · Adjust East or North'
     return risk
   }

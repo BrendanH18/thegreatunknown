@@ -14,6 +14,7 @@ import {
   canBrake,
   fuelAdvice,
   lowFuelCue,
+  lowRateCue,
   panelDescentAdvice,
   roughSite,
   thrustAdvice,
@@ -890,11 +891,14 @@ export function createLandingPanel(
       phase === 'free' &&
       !notice &&
       hasFuel &&
+      descent !== fuelAdvice &&
       !display.message.startsWith('Low fuel')
     ) {
       const rough = roughApproach && caution === hazard
       const translating = mode === 'rate' && (demand.east || demand.north)
-      if (
+      const lowRate = lowRateCue(display)
+      if (lowRate) caution = lowRate
+      else if (
         mode === 'rate' &&
         ground.gap <= 5 &&
         !hoverUnavailable &&

@@ -3,7 +3,7 @@ import { nearSurfaceStart } from '../src/flight/landingStart'
 import { practiceGap } from '../src/flight/practiceWorlds'
 import { landingRuntime } from '../src/physics/landingContact'
 import { add, unit } from '../src/physics/vectors'
-import { fuelAdvice, lowFuelCue, panelDescentAdvice } from '../src/ui/landingRisk'
+import { fuelAdvice, lowFuelCue, lowRateCue, panelDescentAdvice } from '../src/ui/landingRisk'
 import { solarSystem } from '../src/universe'
 import { openJourney } from './fixtures/journey'
 
@@ -167,6 +167,7 @@ it('allows three seconds to stop a Settle before reaching the descent limit', as
     if (i) display = step(0.1)
     const rough = { ...display, siteHazard: 'Uneven ground' }
     const session = play.present(1, 0)
+    expect(lowRateCue(rough)).toBe('Rough · Zero rates')
     expect(panelDescentAdvice(rough, session)).toBe(fuelAdvice)
     expect(lowFuelCue(rough, session.flight)).toBe('Low fuel · Rough · Zero rates')
   }
@@ -180,33 +181,52 @@ it('allows three seconds to stop a Settle before reaching the descent limit', as
   ).toContain('East or North ±1 m/s')
 })
 
-it('keeps the low-fuel sidestep while Zero rates arrests the last part of a Settle', async () => {
+it('keeps the same manoeuvre as the fuel warning changes during a low sidestep', async () => {
   const { rate, step, play } = await approach('io', 70)
   rate(0)
   const display = step()
   const session = play.present(1, 0)
   const { gravity } = display.reading
-  // Enough for the ordinary landing reserve, too little for a climb and a retry.
-  const flight = { ...session.flight, ship: { ...session.flight.ship, deltaV: 31 * gravity } }
-  const advice = (view: typeof display) => panelDescentAdvice(view, { ...session, flight })
+  const budget = (seconds: number) => ({
+    ...session.flight,
+    ship: { ...session.flight.ship, deltaV: seconds * gravity },
+  })
+  const ample = budget(45)
+  const short = budget(27)
+  function check(view: typeof display, cue: string) {
+    expect(panelDescentAdvice(view, { ...session, flight: ample })).toBe('')
+    expect(lowRateCue(view)).toBe(cue)
+    expect(panelDescentAdvice(view, { ...session, flight: short })).toBe(fuelAdvice)
+    expect(lowFuelCue(view, short)).toBe('Low fuel · ' + cue)
+  }
   const rough = { ...display, siteHazard: 'Uneven ground' }
+  for (const gap of [5.2, 4.96, 3.5]) {
+    const reading = { ...display.reading, gap, vertical: -0.5 }
+    check({ ...rough, reading, vertical: -0.5 }, 'Rough · Zero rates')
+  }
+  // A slower descent on the sliders can also be interrupted with Zero rates.
+  const sliding = { ...display.reading, gap: 4.96, vertical: -0.3, east: 0.4 }
+  check({ ...rough, reading: sliding, vertical: -0.3, east: 0.5 }, 'Rough · Zero rates')
   for (const [gap, vertical] of [
     [3.67, -0.43],
     [3.49, -0.15],
     [3.4, -0.01],
     [3.2, 0],
+    [3.1, -0.04],
+    [3.1, 0],
   ] as const) {
     const reading = { ...display.reading, gap, vertical }
     const braking = { ...rough, reading }
-    expect(advice(braking)).toBe(fuelAdvice)
-    expect(lowFuelCue(braking, flight)).toBe('Low fuel · Rough · East or North ±1 m/s')
-    expect(lowFuelCue({ ...braking, north: 1 }, flight)).toBe('Low fuel · Zero rates once clear')
+    check(braking, 'Rough · East or North ±1 m/s')
+    check({ ...braking, north: 1 }, 'Zero rates once clear')
   }
-  const reading = { ...display.reading, gap: 3.4, north: 0.6 }
+  const reading = { ...display.reading, gap: 3.1, north: 0.6 }
   const clear = { ...display, reading }
-  expect(advice(clear)).toBe(fuelAdvice)
-  expect(lowFuelCue(clear, flight)).toBe('Low fuel · Stopping drift')
-  expect(advice({ ...clear, reading: { ...reading, north: 0 } })).toBe('')
+  check({ ...clear, north: 1 }, 'Zero rates to stop')
+  check(clear, 'Stopping drift')
+  const stopped = { ...clear, reading: { ...reading, north: 0 } }
+  expect(lowRateCue(stopped)).toBe('')
+  expect(panelDescentAdvice(stopped, { ...session, flight: short })).toBe('')
 })
 
 it('keeps the hazard without directing a turn into the gear handover', async () => {
@@ -223,13 +243,17 @@ it('keeps the hazard without directing a turn into the gear handover', async () 
   for (const view of [
     { ...rough, vertical: -0.5 },
     { ...rough, throttle: 0 },
-    { ...rough, reading: { ...reading, gap: 3.1 } },
+    { ...rough, reading: { ...reading, gap: 3 } },
+    { ...rough, reading: { ...reading, gap: 3.1, vertical: -0.2 } },
     // After Zero rates, a 0.45 m/s fall still needs about 0.3 m to stop.
     { ...rough, reading: { ...reading, gap: 3.25, vertical: -0.45 } },
   ]) {
+    expect(lowRateCue(view)).toBe('')
     expect(panelDescentAdvice(view, { ...session, flight })).toBe(fuelAdvice)
     expect(lowFuelCue(view, flight)).toBe('Low fuel · Uneven ground')
   }
+  expect(lowRateCue({ ...rough, phase: 'contact' })).toBe('')
+  expect(lowRateCue({ ...rough, siteHazard: 'Slope too steep' })).toBe('')
   expect(lowFuelCue({ ...rough, phase: 'contact' }, flight)).toBe('Low fuel · Uneven ground')
   expect(lowFuelCue({ ...rough, siteHazard: 'Slope too steep' }, flight)).toBe(
     'Low fuel · Slope too steep',
@@ -244,11 +268,14 @@ it('keeps a low sidestep within the slow Rate and clearance limits', async () =>
   const reading = { ...display.reading, gap: 4, hazard: 'Uneven ground' }
   const hover = { ...display, reading }
   const moving = { ...hover, north: -1 }
+  expect(lowRateCue(moving)).toBe('Zero rates once clear')
+  expect(lowRateCue({ ...moving, east: 1 })).toBe('')
   expect(lowFuelCue(moving, flight)).toContain('Zero rates once clear')
   expect(lowFuelCue(moving, flight, true, true)).toContain('Back to Modes')
   expect(lowFuelCue({ ...moving, east: 1 }, flight)).toContain('Zero rates to stop')
   for (const change of [{ gap: 3 }, { tilt: 10 }, { north: 1.2 }, { hazard: 'Slope too steep' }]) {
     const ground = { ...reading, ...change }
+    expect(lowRateCue({ ...moving, reading: ground })).toBe('')
     expect(lowFuelCue({ ...moving, reading: ground }, flight)).toContain('Zero rates to stop')
     expect(lowFuelCue({ ...hover, reading: ground }, flight)).toBe('Low fuel · ' + ground.hazard)
   }
