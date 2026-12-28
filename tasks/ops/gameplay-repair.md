@@ -134,3 +134,16 @@ files and sends each change through independent Claude review.
 | RA31 | `bx_msz8pdpt` | Check guest and account recovery directions, transfer consent and duplicate evidence |
 | RA28 | `bx_t56pxpfj` | Verify repeated refresh after Continue, Earth Return restart and stale recovery receipts on the same build |
 | G51 | `bx_vnx9ndzk` | Recognise an unfired lesson plan corrected after an intervening custom edit and preserve rejection of custom thrust |
+| Lead | `bx_tn7b9ab3` | Chromium · Stock Moon survey, paid jumps, Meridian service |
+| Lead | `bx_7wkbh9ya` | Chromium · Inbound Mars flight reload, capture and tow |
+| Lead | `bx_xfn7gbv2` | WebKit · Stock Moon survey, paid jumps, Meridian service |
+| Lead | `bx_esuh2nhj` | Earth Return full flight, landing, takeoff and recovery on desktop |
+| Lead | `bx_7vyustak` | Earth Return full flight, landing, takeoff and recovery on phone |
+| Lead | `bx_2jhcktpa` | WebKit · Inbound Mars flight reload, capture and tow |
+| Lead | `bx_kz7baffw` | Chromium · Survey before and after a verified Moon departure save |
+| Lead | `bx_6jakgp3a` | Chromium · First lift, departure intervals and Shepherd mission |
+| Lead | `bx_evpej26v` | WebKit · Survey before and after a verified Moon departure save |
+| Lead | `bx_gxjvpp6b` | WebKit · First lift, departure intervals and Shepherd mission |
+| Lead | `bx_7s38gpn4` | Verify and correct Rate coasting and the final metres of Approach before the hover prompt |
+| RA32 | `bx_3am9eua5` | Recheck Stormwatch and Earth fuel directions, and updated Mars re-entry assertions after RA26 and RA30 |
+| G52 | `bx_nuzpy83b` | Reconcile inbound catch and braking after an actual resume in the 14,400 kg Mars journey and check estimates |
