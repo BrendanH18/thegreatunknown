@@ -3,6 +3,7 @@ import type { QuoteResult, Situation, State } from '../core/contracts'
 import { arrive } from '../flight/arrival'
 import { apsisSpeed, conic, kepler } from '../physics/kepler'
 import { add, norm, times, unit, vec } from '../physics/vectors'
+import { engineExhaust } from '../ship/burn'
 import { solarSystem } from '../universe'
 import { available, reserve } from './arrival'
 import {
@@ -270,6 +271,7 @@ describe('closed loop', () => {
     const ahead = add(times(back, Math.sin(angle)), side, Math.cos(angle))
     const state = kepler({ position: times(low, r), velocity: times(ahead, speed) }, mu, 3000)
     const { quote, flight } = travel(situationAt('moon', state, time, 12_000), 'earth')
+    expect(quote.underway).toBe(true)
     expect(quote.legs.map(({ label }) => label)).toEqual([
       'Set the approach to Earth',
       'Capture at Earth',
@@ -288,6 +290,54 @@ describe('closed loop', () => {
     expect(last.quote.legs.at(-3)!.label).toBe('Capture at Mars')
     expect(last.flight.end.kind).toBe('done')
     expect(total(last.flight)).toBeLessThan(last.quote.deltaV)
+  })
+
+  it('warns when a correction could make the last jump fare unsafe to keep', () => {
+    const mars = sourceOf(start.tree, 'mars')
+    const { mu } = mars.body
+    const r = parkingRadius(mars, terrain)!
+    const pass = { position: vec(r), velocity: vec(0, Math.sqrt((2 * mu) / r + 3000 ** 2)) }
+    const inbound = (fuel: number) => situationAt('mars', kepler(pass, mu, -3600), 3e7, fuel)
+    // Both ships can keep a fare on the ideal approach. Only the second
+    // can still do so after a 50 m/s correction without escaping Mars.
+    for (const fuel of [2050, 2100]) {
+      const from = inbound(fuel)
+      const { quote, flight } = travel(from, 'mars')
+      expect(flight.end.kind).toBe('done')
+      expect(flight.situation.ship.fuel).toBeGreaterThan(500)
+      const margin = quote.legs.find(({ label }) => label === 'Corrections')!.deltaV
+      expect(margin).toBeCloseTo(50, 1)
+      const after = from.ship.dryMass * Math.expm1((available(from) - margin) / engineExhaust(0))
+      const program = flyTo('mars')
+      const corrected = fly((s) => program.next(s), inbound(after))
+      expect(corrected.end.kind).toBe('done')
+      expect(corrected.situation.ship.fuel).toBeGreaterThan(quote.fuelAfter!)
+      expect(corrected.situation.ship.fuel < 500).toBe(fuel === 2050)
+      expect(quote.fuelAfter! < 500).toBe(fuel === 2050)
+    }
+    // Do not refuse a last chance to capture when the full contingency
+    // no longer fits, or offer one when even the minimum burn cannot fit.
+    const last = travel(inbound(1400), 'mars')
+    expect(last.flight.end.kind).toBe('done')
+    expect(last.quote.fuelAfter).toBeLessThan(1)
+    expect(last.quote.deltaV).toBeLessThanOrEqual(available(inbound(1400)))
+    expect(reason(finish(flyTo('mars').quote(inbound(1300))))).toMatch(/Staying at Mars needs/)
+  })
+
+  it('covers a late capture followed by a trim that would be skipped with less fuel', () => {
+    const r = parkingRadius(sourceOf(start.tree, 'earth'), terrain)!
+    const pass = { position: vec(r), velocity: vec(0, Math.sqrt((2 * earth.mu) / r + 400 ** 2)) }
+    const late = situationAt('earth', kepler(pass, earth.mu, 60), 3e7, 10_000)
+    const { flight, quote } = travel(late, 'earth')
+    expect(flight.end.kind).toBe('done')
+    expect(quote.legs.map(({ label }) => label)).toEqual([
+      'Late capture at Earth',
+      'Circularize at Earth',
+      'Steering reserve',
+    ])
+    expect(quote.arrival).toBeCloseTo(flight.situation.time, 1)
+    expect(quote.deltaV).toBeCloseTo(total(flight) + reserve, 5)
+    expect(quote.fuelAfter).toBeLessThan(flight.situation.ship.fuel)
   })
 
   it('prices a late capture by the burns that it really takes', () => {

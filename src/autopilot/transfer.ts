@@ -10,7 +10,7 @@ import type {
   State,
 } from '../core/contracts'
 import { baseJumpFuelKg, onwardFuelKg } from '../game/payload'
-import { apsisSpeed, conic, kepler, nextApoapsis, nextPeriapsis } from '../physics/kepler'
+import { conic, kepler, nextApoapsis, nextPeriapsis } from '../physics/kepler'
 import { add, inner, norm, sub } from '../physics/vectors'
 import { burnVector } from '../ship/burn'
 import {
@@ -182,6 +182,7 @@ function corrected({ plan, ahead }: Approach, target: GravitySource, { time, del
 
 /** Burns flown on paper, and where they lead. */
 interface Flown {
+  readonly start: Situation
   readonly legs: QuoteLeg[]
   readonly end: Situation
 }
@@ -280,13 +281,6 @@ function inbound(situation: Situation, target: GravitySource): RoutePlan {
   }
 }
 
-/** Far side of an orbit after a braking burn at periapsis this much smaller. */
-function farther(mu: number, periapsis: number, apoapsis: number, deltaV: number) {
-  const speed = apsisSpeed(mu, periapsis, apoapsis) + deltaV
-  const energy = (speed * speed) / 2 - mu / periapsis
-  return energy < 0 ? -mu / energy - periapsis : Infinity
-}
-
 /** In an orbit that this program would be content to end in. */
 function settled({ ship, terrain, tree }: Situation, source: GravitySource) {
   const { periapsis, apoapsis } = conic(ship, source.body.mu)
@@ -330,7 +324,7 @@ function* rehearse(
   for (;;) {
     const leg = yield* program.next(end)
     if (leg.kind === 'stop') return leg.reason
-    if (leg.kind === 'done' || leg.kind === 'steer') return { legs, end }
+    if (leg.kind === 'done' || leg.kind === 'steer') return { start: situation, legs, end }
     const { ship, time } = end
     const { body, soi } = sourceOf(end.tree, ship.frameId)
     const { mu } = body
@@ -357,6 +351,8 @@ export function createTransfer(
   bodies: readonly Body[],
   /** A flight already on its way. */
   resumed: RoutePlan | null = null,
+  /** In a quote only, price the capture if corrections use this much Δv. */
+  correctionMargin = 0,
 ): AutopilotProgram {
   const { targetId } = request
   const name = bodies.find((body) => body.id === targetId)?.name ?? targetId
@@ -375,7 +371,7 @@ export function createTransfer(
   // Every loop is finite. Give up honestly rather than go round for ever.
   const left = { legs: 120, searches: 3, pushes: 4, approaches: 6, brakes: 6 }
 
-  const resume = (route: RoutePlan) => createTransfer(request, bodies, route)
+  const resume = (route: RoutePlan, margin = 0) => createTransfer(request, bodies, route, margin)
 
   /** Δv set aside for corrections from where the ship is now. */
   function allowanceOf(situation: Situation) {
@@ -451,6 +447,12 @@ export function createTransfer(
     const total = available(situation)
     const allowance = allowanceOf(situation)
     const { radius, mu } = target.body
+    // The moon that the ship has just left may be the target and take it back.
+    const free = letGo(situation)!
+    const inside = free.ship.frameId === targetId
+    const path = inside ? null : yield* takeUp(situation, target, allowance, resume)
+    if (typeof path === 'string') return refuse(path)
+    const underway = inside || path !== null
     const result = (
       legs: QuoteLeg[],
       margin: number,
@@ -471,38 +473,39 @@ export function createTransfer(
       const summary =
         `Orbit ${size.includes('×') ? '' : 'at '}about ${size} · ${timing}` +
         (fuelAfter < 0.5 ? ' · uses all fuel' : '')
-      return { ok: true, quote: { deltaV, arrival, legs, summary, fuelAfter } }
+      return { ok: true, quote: { deltaV, arrival, legs, summary, fuelAfter, underway } }
     }
-    // The moon that the ship has just left may be the target and take it back.
-    const free = letGo(situation)!
-    const inside = free.ship.frameId === targetId
-    const path = inside ? null : yield* takeUp(situation, target, allowance, resume)
-    if (typeof path === 'string') return refuse(path)
-    const flown = inside
-      ? ((yield* rehearse(
-          resume(inbound(ship.frameId === targetId ? situation : free, target)),
-          free,
-        )) ?? `Path leaves ${name} · slow down first`)
+    const entry = inside ? inbound(ship.frameId === targetId ? situation : free, target) : null
+    const flown = entry
+      ? ((yield* rehearse(resume(entry), free)) ?? `Path leaves ${name} · slow down first`)
       : (path?.flown ?? null)
     if (typeof flown === 'string') return refuse(flown)
     if (flown) {
-      const { legs, end } = flown
-      if (!legs.length) return refuse(already)
-      const spare = total - reserve - legs.reduce((sum, leg) => sum + leg.deltaV, 0)
+      if (!flown.legs.length) return refuse(already)
       // The moon that it leaves still bends a path down to the planet.
       const wanted = inside ? allowance : allowances.moons
-      const margin = Math.min(wanted, spare)
+      // Rehearse both ends of the range. If the whole allowance is needed,
+      // a shorter braking burn can buy a wider orbit and keep the same fare.
+      // Let the flight solver check that orbit and fall back to a lower fare
+      // when necessary. The real ship still has the full braking budget.
+      const limited = yield* rehearse(resume(entry ?? path!.plan, wanted), flown.start)
+      // Keep a last chance to capture even if the full allowance does not fit.
+      const fallback = limited && typeof limited !== 'string' ? limited : flown
+      // A shorter capture can also skip a later trim. Show that burn and
+      // its time if the uncorrected flight takes it. Cover the more costly
+      // of the two flights, with steering still in hand in either case.
+      const cost = ({ legs }: Flown) => legs.reduce((sum, leg) => sum + leg.deltaV, 0)
+      const most = Math.min(total - reserve, Math.max(cost(flown), cost(fallback) + wanted))
+      const priced = fallback.legs.length < flown.legs.length ? flown : fallback
+      const { legs, end } = priced
+      const margin = most - cost(priced)
       const timing = 'in ' + duration(end.time - situation.time)
-      const { periapsis, apoapsis } = conic(end.ship, mu)
-      const nearest = apoapsis!
-      const drained = spare < wanted
-      // What those pulls cost over the margin comes out of the capture.
-      const bent = path ?? leftBehind(situation)
-      const far = bent && drained ? farther(mu, periapsis, nearest, wanted - margin) : nearest
+      const { periapsis, apoapsis } = conic(flown.end.ship, mu)
+      const other = conic(fallback.end.ship, mu).apoapsis!
       const orbit = {
         periapsis,
-        apoapsis: Math.min(far, Math.max(nearest, target.soi / 2)),
-        nearest,
+        apoapsis: Math.max(apoapsis!, other),
+        nearest: Math.min(apoapsis!, other),
       }
       return result(legs, margin, end.time, orbit, timing)
     }
@@ -620,7 +623,7 @@ export function createTransfer(
     let leg: AutopilotLeg | undefined
     for (const kg of onwardFuel) {
       if (kg > fuelGoal) continue
-      leg = yield* capture(situation, targetId, onwardSpeed(situation, kg))
+      leg = yield* capture(situation, targetId, onwardSpeed(situation, kg) + correctionMargin)
       if (leg.kind !== 'stop' || kg === 0) {
         fuelGoal = kg
         break

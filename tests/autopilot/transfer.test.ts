@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { arrivalTime } from '../../src/flight/arrival'
+import { engineExhaust } from '../../src/ship/burn'
 import { cockpit } from './flight'
 import {
   body,
@@ -206,6 +207,91 @@ describe('transfers through the real flight', { timeout: 60_000 }, () => {
     const out = journey(c, 'pluto')
     expect(out.quote.quote!.summary).toMatch(/^Orbit at about 290 km · /)
     check(c, out, 'pluto', { shape: 0.05, late: 4 * hour, corrections: 30 })
+  })
+})
+
+describe('transfers after reopening a flight', { timeout: 60_000 }, () => {
+  // Only the ship and time survive. Rebuild the computer with no program,
+  // previous burn or fuel goal, as on loading a stock flight.
+  const reopen = (c: Pilot) => cockpit({ ship: structuredClone(c.ship), time: c.now() })
+
+  function flyUntil(c: Pilot, reached: () => boolean) {
+    for (let i = 0; i < 200_000 && c.display().engaged && !reached(); i++) c.step()
+    expect(reached(), c.last()).toBe(true)
+  }
+
+  it.each([
+    { targetId: 'mars', fuel: 15_500, goal: 500, margin: 50 },
+    { targetId: 'mars', fuel: 18_000, goal: 1100, margin: 50 },
+    { targetId: 'mars', fuel: 14_000, goal: 0, margin: 50 },
+    { targetId: 'earth', fuel: 18_000, goal: 1100, margin: 140 },
+  ])('re-quotes at $targetId after starting with $fuel kg', ({ targetId, fuel, goal, margin }) => {
+    const c = cockpit()
+    c.ship.fuel = fuel
+    if (targetId === 'earth') journey(c, 'moon')
+    const request = { program: 'transfer', targetId } as const
+    expect(c.engage(request).quote).toMatchObject({ underway: false, fuelAfter: goal })
+    if (targetId === 'mars') {
+      flyUntil(c, () => c.ship.frameId === 'sun')
+      expect(reopen(c).quote(request).quote).toMatchObject({ underway: true, fuelAfter: goal })
+    }
+    flyUntil(c, () => c.ship.frameId === targetId)
+    const resumed = reopen(c)
+    const transfer = journey(resumed, targetId)
+    const quote = transfer.quote.quote!
+    expect(quote.underway).toBe(true)
+    expect(quote.legs.at(-2)!.label).toBe('Corrections')
+    expect(quote.legs.at(-2)!.deltaV).toBeCloseTo(margin, 1)
+    expect(quote.legs.at(-1)).toMatchObject({ label: 'Steering reserve', deltaV: 25 })
+    expect(quote.deltaV).toBeCloseTo(
+      quote.legs.reduce((sum, leg) => sum + leg.deltaV, 0),
+      8,
+    )
+    const remaining = deltaVLeft(c.ship) - quote.deltaV
+    expect(quote.fuelAfter).toBeCloseTo(
+      c.ship.dryMass * Math.expm1(remaining / engineExhaust(0)),
+      5,
+    )
+    expect(quote.fuelAfter).toBeGreaterThanOrEqual(goal)
+    expect(quote.fuelAfter).toBeLessThan(goal + 1)
+    expect(quote.summary.includes('uses all fuel')).toBe(goal === 0)
+    expect(transfer.message).toMatch(/^In orbit/)
+    expect(transfer.used).toBeLessThan(quote.deltaV)
+    expect(resumed.ship.fuel).toBeGreaterThan(quote.fuelAfter!)
+    expect(resumed.ship.fuel).toBeLessThan(goal + 50)
+    const { near, high } = promised(quote.summary)
+    const height = (resumed.flight().orbit.apoapsis! - body(targetId).radius) / 1000
+    expect(height).toBeGreaterThan(near * 0.98)
+    expect(height).toBeLessThan(high)
+
+    // An unused correction allowance can still lower the far side in flight.
+    // Re-quoting must not change the propellant spent on the same approach.
+    flyUntil(c, () => !c.display().engaged)
+    expect(c.last()).toMatch(/^In orbit/)
+    expect(resumed.ship.fuel).toBeCloseTo(c.ship.fuel, 1)
+  })
+
+  it('replans the remaining braking after cutting a Mars capture partway through', () => {
+    const c = cockpit()
+    c.ship.fuel = 15_500
+    const request = { program: 'transfer', targetId: 'mars' } as const
+    c.engage(request)
+    flyUntil(c, () => c.ship.frameId === 'mars')
+    const entry = reopen(c).quote(request).quote!
+    const halfway = (c.ship.fuel + entry.fuelAfter!) / 2
+    flyUntil(c, () => c.ship.fuel < halfway)
+    expect(c.display()).toMatchObject({ phase: 'burning', label: 'Capture at Mars' })
+    c.dispatch({ type: 'disengage' })
+    const partial = reopen(c)
+    const trip = journey(partial, 'mars')
+    const quote = trip.quote.quote!
+    expect(quote.underway).toBe(true)
+    expect(quote.legs[0]!.label).toBe('Late capture at Mars')
+    expect(quote.deltaV).toBeLessThan(entry.deltaV * 0.7)
+    expect(quote.fuelAfter).toBeGreaterThanOrEqual(500)
+    expect(quote.fuelAfter).toBeLessThan(partial.ship.fuel)
+    expect(trip.used).toBeLessThan(quote.deltaV)
+    expect(trip.message).toMatch(/^In orbit/)
   })
 })
 
