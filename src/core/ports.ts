@@ -8,6 +8,9 @@ export const portNames: Readonly<Record<PortId, string>> = {
   saturn: 'Shepherd',
 }
 export const portIds = Object.keys(portNames) as PortId[]
+/** Stormwatch's outbound assist. Metres above Jupiter and kg paid to the tug. */
+export const highOrbitAltitude = 6_000_000_000
+export const highOrbitFeeKg = 500
 export const finishes = ['ivory', 'cobalt', 'vermilion', 'graphite'] as const
 export const payloads = ['standard', 'spectrometer', 'relay'] as const
 

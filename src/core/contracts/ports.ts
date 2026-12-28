@@ -101,6 +101,8 @@ export interface Meeting extends State {
   fuel: number
   /** Unassisted budget in m/s, including the approach, and kg supplied at staging. */
   tow?: { required: number; available: number; supply: number }
+  /** Outbound tug from Stormwatch. Fuel is the explicit service charge. */
+  highOrbit?: true
   deltaV: number
   periapsis: number
 }
@@ -110,6 +112,7 @@ export type PlanMeeting = (
   ship: Borrowed<Ship>,
   time: number,
   level: number,
+  departure?: 'highOrbit',
 ) => { ok: true; trip: Meeting } | { ok: false; message: string }
 
 /** Borrowed by the camera and renderer only while this station is in range. */
@@ -143,7 +146,7 @@ export interface PortDisplay {
 }
 export type PortCommand =
   | { type: 'pause' | 'flights' | 'close' | 'align' | 'pace' | 'capture' | 'depart' | 'service' }
-  | { type: 'quote' | 'confirm' | 'confirmTow' | 'cancel' }
+  | { type: 'quote' | 'confirm' | 'confirmTow' | 'quoteHigh' | 'confirmHigh' | 'cancel' }
   | { type: 'mode'; mode: DockMode }
   | ({ type: 'move' } & DockInput)
   | { type: 'fit'; outfit: Outfit }
