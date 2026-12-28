@@ -76,3 +76,5 @@ files and sends each change through independent Claude review.
 | G27 | `bx_rv75up3j` | Review and file a completed docking mission from the berth |
 | Lead | `bx_wwn3enwq` | Unit and lunar route checks before final integration |
 | G28 | `bx_gdfy3spz` | Distinguish competing autosaves and cloud copies with known dates and seeds |
+| G29 | `bx_se4meep9` | Play from Start tutorial through Preview Moon trip and the return leg |
+| G30 | `bx_yn2syueh` | Check a new Mars flight through paid service or emergency recovery |
