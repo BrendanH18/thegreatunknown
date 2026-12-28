@@ -112,7 +112,11 @@ export function* searchDeparture(
     const have = number.format(Math.max(0, Math.floor(budget)))
     // The budget is what is left after the reserve and the correction
     // allowance, so it is less than the ship's whole Δv. Say so.
-    return { ok: false, reason: `Needs ${needs} m/s · ${have} available after margins` }
+    return {
+      ok: false,
+      needsFuel: true,
+      reason: `Needs ${needs} m/s · ${have} available after margins`,
+    }
   }
   return { ok: true, plan: planOf(course, choice) }
 }

@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import { sample } from '../render/precision/route'
-import { jumpReserve, reserveWarning, transferReserve } from './jumpReserve'
+import { jumpReserve, reserveWarning, transferAlternative, transferReserve } from './jumpReserve'
 
 function pilot(jump: number, engine = 0, fuel = 18_000) {
   const { journal, flight } = sample(400_000).session
@@ -43,6 +43,20 @@ it('distinguishes the 500 kg reserve from the fitted fare after rank and relay s
   expect(reserveWarning(reserve, spendTo(159))).toMatch(/Low fuel.*160 kg/)
 })
 
+it('only suggests a fuel stop for a shortfall and directs Sandbox to its own service', () => {
+  const { flight, journal } = pilot(0, 0, 1000)
+  const primary = { ...flight.primary, body: { ...flight.primary.body, id: 'moon' } }
+  const lunar = { ...flight, primary, orbit: { ...flight.orbit, apoapsis: 2_000_000 } }
+  const sandbox = { flight: lunar, journal: { ...journal, mode: 'sandbox' as const } }
+  const pilotAtMoon = { flight: lunar, journal }
+  for (const session of [pilotAtMoon, sandbox]) {
+    expect(transferAlternative(session, 'mars', false)).toBe('')
+    expect(transferAlternative(session, 'earth', false)).toBe('')
+  }
+  expect(transferAlternative(pilotAtMoon, 'earth', true)).toContain('Far Lantern')
+  expect(transferAlternative(sandbox, 'earth', true)).toContain('Service → Refuel')
+})
+
 it('compares transfer margins with the real fare, even before buying a drive', () => {
   const { flight, journal } = pilot(0)
   expect(transferReserve({ flight, journal }, 499.99)).toMatchObject({
@@ -57,6 +71,19 @@ it('compares transfer margins with the real fare, even before buying a drive', (
     warning: expect.stringMatching(/one jump only.*Your drive.*160 kg/),
   })
   expect(transferReserve(fitted, 320)).toEqual({ confirm: false, warning: '' })
+})
+
+it('never sends a full ship or a just-released Stormwatch pilot back for the same fuel', () => {
+  expect(transferReserve(pilot(1), 0).warning).not.toContain('Before leaving')
+  const { flight, journal } = pilot(1, 3, 17_500)
+  const primary = { ...flight.primary, body: { ...flight.primary.body, id: 'jupiter' } }
+  const released = { flight: { ...flight, primary }, journal }
+  expect(transferReserve(released, 0)).toMatchObject({
+    confirm: true,
+    warning: expect.stringContaining('stranded'),
+  })
+  expect(transferReserve(released, 0).warning).not.toContain('Stormwatch')
+  expect(transferReserve(released, 0, 'saturn').warning).toContain('Shepherd')
 })
 
 it('suggests a lunar fuel stop before departure and gives Sandbox its own service path', () => {

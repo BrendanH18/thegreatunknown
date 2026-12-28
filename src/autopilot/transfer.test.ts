@@ -161,7 +161,7 @@ describe('whole flights', () => {
     const from = { ...start, ship: { ...start.ship, fuel } }
     const { quote, flight } = travel(from, 'mars')
     expect(quote.fuelAfter).toBe(goal)
-    expect(quote.summary.includes('uses all fuel')).toBe(goal === 0)
+    expect(quote.summary.includes('may use all fuel')).toBe(goal === 0)
     expect(flight.end.kind).toBe('done')
     expect(flight.situation.ship.fuel).toBeGreaterThan(goal)
     expect(flight.situation.ship.fuel).toBeLessThan(goal + 100)

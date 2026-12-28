@@ -45,4 +45,5 @@ export interface RoutePlan {
 }
 
 export type RouteResult =
-  { readonly ok: true; readonly plan: RoutePlan } | { readonly ok: false; readonly reason: string }
+  | { readonly ok: true; readonly plan: RoutePlan }
+  | { readonly ok: false; readonly reason: string; readonly needsFuel?: true }

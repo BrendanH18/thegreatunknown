@@ -9,7 +9,7 @@ test.use({ hasTouch: true, viewport: { width: 390, height: 844 } })
 
 for (const [days, summary, fuel] of [
   [0, /Orbit about 3,494 × [\d,]+–[\d,]+ km/, '1,100 kg'],
-  [1600, /Capture at risk.*too little fuel to brake.*uses all fuel/, '0 kg'],
+  [1600, /Capture at risk.*too little fuel to brake.*later departure.*may use all fuel/, '0 kg'],
   [7800, /High point uncertain.*may cost a jump/, '500 kg'],
 ] as const) {
   test(`review the Saturn capture on a phone after ${days} days`, async ({ page }) => {
@@ -25,6 +25,7 @@ for (const [days, summary, fuel] of [
     const risk = panel.getByRole('checkbox', { name: /risk of being stranded/ })
     await expect(verdict).toContainText(summary, { timeout: 60_000 })
     await expect(panel.locator('#route-fuel b')).toHaveText(fuel)
+    await expect(panel.locator('.jumpReserve')).not.toContainText('Before leaving')
     for (const part of [verdict, panel.locator('#route-fuel'), engage])
       await expect(part).toBeInViewport({ ratio: 1 })
     await snap(page, 'capture-' + days)

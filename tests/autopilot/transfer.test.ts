@@ -253,7 +253,9 @@ describe('interplanetary corrections leaving high orbit', { timeout: 60_000 }, (
   it('warns when even an all-fuel capture cannot cover the corrections', () => {
     const c = start(1600)
     const quote = c.quote(request).quote!
-    expect(quote.summary).toMatch(/Capture at risk.*too little fuel to brake.*uses all fuel/)
+    expect(quote.summary).toMatch(
+      /Capture at risk.*too little fuel to brake.*later departure.*may use all fuel/,
+    )
     expect(quote.summary).not.toContain('×')
     expect(quote.fuelAfter).toBe(0)
     expect(quote.legs.at(-1)).toMatchObject({ label: 'Steering reserve', deltaV: 25 })
@@ -319,7 +321,7 @@ describe('transfers after reopening a flight', { timeout: 60_000 }, () => {
     )
     expect(quote.fuelAfter).toBeGreaterThanOrEqual(goal)
     expect(quote.fuelAfter).toBeLessThan(goal + 1)
-    expect(quote.summary.includes('uses all fuel')).toBe(goal === 0)
+    expect(quote.summary.includes('may use all fuel')).toBe(goal === 0)
     expect(transfer.message).toMatch(/^In orbit/)
     expect(transfer.used).toBeLessThan(quote.deltaV)
     expect(resumed.ship.fuel).toBeGreaterThan(quote.fuelAfter!)
@@ -383,6 +385,7 @@ describe('refusals through the dialog', { timeout: 20_000 }, () => {
     const draft = c.quote(request)
     expect(draft.state).toBe('refused')
     expect(draft.reason).toMatch(reason)
+    expect(!!draft.needsFuel).toBe(from === 'low' || to === 'mercury')
     expect(draft.quote).toBeNull()
     c.dispatch({ type: 'engage', request })
     expect(c.display().engaged).toBe(false)

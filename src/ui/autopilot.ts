@@ -73,8 +73,9 @@ const markup = `
     faster. Slower flight feels every body. The computer plans again after every leg and corrects
     on the way. Close to the moons of a giant planet, slower warp can change the time and Δv of a
     flight.</p>
-    <p>Transfer estimates set aside fuel for corrections and steering. Course changes can take
-    the final orbit outside the estimated range. Reaching a station depends on your orbit.
+    <p>Transfer estimates set aside fuel for corrections and steering. You may arrive with
+    more fuel if the ship needs fewer corrections. Course changes can take the final orbit
+    outside the estimated range. Reaching a station depends on your orbit.
     To jump, you also need a drive
     from Flights → Upgrades.</p>
     <p>Burns and the hover run at 1×, burns after about a minute to align. Use the warp arrows
@@ -109,7 +110,7 @@ const markup = `
     <div class="sums">
       <div class="totals"><span>Δv with margins</span><span class="needed"></span></div>
       <div class="bar" aria-hidden="true"><i></i></div>
-      <div class="totals"><span>Arrival</span><span class="arrival"></span></div>
+      <div class="totals"><span>Est. arrival</span><span class="arrival"></span></div>
       <div class="totals" id="route-fuel" hidden><span></span><b></b></div>
     </div>
     <div class="jumpReserve" id="route-reserve" role="status"></div>
@@ -448,7 +449,9 @@ export function createAutopilot(
           : state === 'refused'
             ? 'Unavailable · ' +
               (current!.reason || 'No plan found') +
-              (request.program === 'transfer' ? transferAlternative(flight, request.targetId) : '')
+              (request.program === 'transfer'
+                ? transferAlternative(session, request.targetId, !!current!.needsFuel)
+                : '')
             : searching[request.program],
     )
     hide(table, !ready?.legs.length)

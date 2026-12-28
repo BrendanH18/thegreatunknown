@@ -95,7 +95,7 @@ export interface AutopilotQuote {
 
 export type QuoteResult =
   | { readonly ok: true; readonly quote: AutopilotQuote }
-  | { readonly ok: false; readonly reason: string }
+  | { readonly ok: false; readonly reason: string; readonly needsFuel?: true }
 
 /** One instance per request. It may remember its own search between calls.
  * Both generators yield between small steps of work, hold no resources and
@@ -114,6 +114,8 @@ export interface AutopilotDraft {
   readonly quote: AutopilotQuote | null
   /** Why the program is not available. Empty unless refused. */
   readonly reason: string
+  /** A route was found, but exceeds the current departure or capture budget. */
+  readonly needsFuel?: true
 }
 
 /** Borrowed until the next frame. Reused between frames. */

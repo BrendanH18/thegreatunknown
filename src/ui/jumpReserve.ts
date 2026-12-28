@@ -1,19 +1,27 @@
-import type { Flight, Session } from '../core/contracts'
-import { portIds, portNames } from '../core/ports'
+import type { Session } from '../core/contracts'
+import { highOrbitFeeKg, portIds, portNames } from '../core/ports'
 import { fuelLabel } from '../game/jump'
 import { needsStormwatchLift } from '../game/missionBrief'
 import { baseJumpFuelKg, jumpCost } from '../game/payload'
 import { engineExhaust } from '../ship/burn'
 
-/** A way forward from a refused departure, only while still in a local orbit. */
-export function transferAlternative(flight: Flight, target: string) {
+const service = 'Flights → New & saved flights → Service → Refuel.'
+
+/** Keep a navigation refusal focused on the next hop or orbit change.
+ * Only point to fuel when the solver priced a route and found a shortfall. */
+export function transferAlternative(
+  { flight, journal }: Pick<Session, 'flight' | 'journal'>,
+  target: string,
+  needsFuel: boolean,
+) {
   const { primary, ship, orbit } = flight
+  if (target === 'saturn' && needsStormwatchLift(flight) && !ship.landed)
+    return ' · For high orbit, dock at Stormwatch via Flights → Space stations.'
+  if (!needsFuel || ship.fuel >= 9000) return ''
+  if (journal.mode === 'sandbox') return ' · ' + service
   const port = portIds.find((id) => id === primary.body.id)
   if (!port || port === target || ship.landed || !orbit.apoapsis || orbit.apoapsis >= primary.soi)
     return ''
-  if (target === 'saturn' && needsStormwatchLift(flight))
-    return ' · For high orbit, dock at Stormwatch via Flights → Space stations.'
-  if (ship.fuel >= 9000) return ''
   return ` · Check for fuel at ${portNames[port]} via Flights → Space stations.`
 }
 
@@ -30,15 +38,21 @@ export function transferReserve(
   if (journal.mode === 'sandbox')
     return {
       confirm: false,
-      warning: limited ? 'Low fuel · Flights → New & saved flights → Service → Refuel.' : '',
+      warning: limited ? 'Low fuel · ' + service : '',
     }
 
   // Once the ship is on its way, a departure stop is no longer an option.
   const port = portIds.find((id) => id === (arrivingAt ?? flight.primary.body.id))
-  const stop = port
-    ? (arrivingAt ? 'After capture' : 'Before leaving') +
-      `, check if you can refuel at ${portNames[port]} via Flights → Space stations.`
-    : (arrivingAt ? '' : 'Consider a cheaper route. ') + 'Only Sol stations offer refuelling.'
+  // The ship leaves Stormwatch's tug with the fee already paid. Returning
+  // for service and another lift cannot improve that departure budget.
+  const full = flight.ship.fuel >= 18_000 - (port === 'jupiter' ? highOrbitFeeKg : 0)
+  const stop =
+    !arrivingAt && full
+      ? ''
+      : port
+        ? (arrivingAt ? 'After capture' : 'Before leaving') +
+          `, check if you can refuel at ${portNames[port]} via Flights → Space stations.`
+        : (arrivingAt ? '' : 'Consider a cheaper route. ') + 'Only Sol stations offer refuelling.'
   // A stock lunar return can cover the two basic fares with little to spare.
   if (!limited)
     return {
@@ -52,7 +66,7 @@ export function transferReserve(
   const risk = confirm
     ? `You could be stranded. ${drive} needs ${fare} per jump.`
     : `Fuel for one jump only. ${drive} needs ${fare} each way.`
-  return { confirm, warning: risk + ' ' + stop }
+  return { confirm, warning: stop ? risk + ' ' + stop : risk }
 }
 
 // Snapshot the two Δv limits while the planner is paused. A draft can

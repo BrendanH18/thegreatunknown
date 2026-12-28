@@ -77,7 +77,13 @@ export function mount(departure: Departure, flying = false) {
     const result = finish(createTransfer(request, bodies).quote(start))
     autopilot.draft = result.ok
       ? { request, state: 'ready', quote: result.quote, reason: '' }
-      : { request, state: 'refused', quote: null, reason: result.reason }
+      : {
+          request,
+          state: 'refused',
+          quote: null,
+          reason: result.reason,
+          ...(result.needsFuel && { needsFuel: true }),
+        }
   }
   const panel = createAutopilot(dialog, dispatch, () => dialog.close(), refresh)
   function refresh() {

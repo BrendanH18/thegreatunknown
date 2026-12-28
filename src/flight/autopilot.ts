@@ -513,8 +513,10 @@ export function createAutopilot({ ship, nav, planning, system, terrain, rates, r
     try {
       const result = slice(draft.work, Math.min(paused, budget))
       if (!result) return
-      if (!result.value.ok) refuse(view, result.value.reason)
-      else {
+      if (!result.value.ok) {
+        if (result.value.needsFuel) view.needsFuel = true
+        refuse(view, result.value.reason)
+      } else {
         if (!sound(result.value.quote)) throw Error('invalid estimate')
         view.quote = result.value.quote
         view.state = 'ready'

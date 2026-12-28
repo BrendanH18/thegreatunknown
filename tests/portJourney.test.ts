@@ -352,8 +352,11 @@ it('holds motion and the fuel debit at a quote, including cancel and stale confi
   expect(a.ports.display.message).toContain('changed')
   a.command({ type: 'quote' })
   expect(a.ports.frozen).toBe(true)
-  expect(a.ports.display.message).toContain('Have 0 m/s')
-  expect(a.ports.display.quote?.tow?.supply).toBe(40)
+  const tow = a.ports.display.quote?.tow
+  expect(tow).toMatchObject({ available: 0, supply: 40 })
+  expect(a.ports.display.message).toBe(
+    `Flight held · Ship has 0 of ${Math.ceil(tow!.required)} m/s`,
+  )
   a.command({ type: 'confirm' })
   expect(a.ports.frozen).toBe(true)
   expect(a.ship).toEqual({ ...saved, fuel: 0 })

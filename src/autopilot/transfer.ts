@@ -492,7 +492,7 @@ export function createTransfer(
         const size = orbitSize(radius, orbit.periapsis, orbit.apoapsis, orbit.nearest)
         outcome = `Orbit ${size.includes('×') ? '' : 'at '}about ${size}`
       }
-      const summary = `${outcome} · ${timing}` + (fuelAfter < 0.5 ? ' · uses all fuel' : '')
+      const summary = `${outcome} · ${timing}` + (fuelAfter < 0.5 ? ' · may use all fuel' : '')
       return { ok: true, quote: { deltaV, arrival, legs, summary, fuelAfter, underway } }
     }
     const entry = inside ? inbound(ship.frameId === targetId ? situation : free, target) : null
@@ -534,7 +534,7 @@ export function createTransfer(
     else if (plan && !departed && current(situation, plan)) route = plan
     else {
       const found = yield* searchDeparture(free, targetId, total - reserve - allowance)
-      if (!found.ok) return refuse(found.reason)
+      if (!found.ok) return found
       route = keep(free, found.plan)
     }
     // A planet pulls in a ship that drifts beside it, sooner and less neatly
@@ -554,9 +554,12 @@ export function createTransfer(
     }
     const base = price(aside)
     if (!base)
-      return refuse(
-        'This ' + shortfall(situation, spent + aside + captureFloor(situation, targetId, excess)),
-      )
+      return {
+        ok: false,
+        needsFuel: true,
+        reason:
+          'This ' + shortfall(situation, spent + aside + captureFloor(situation, targetId, excess)),
+      }
     // Keep the original flight's best affordable fuel goal. Price the wider
     // ellipse separately so that a precaution cannot spend a fare in flight.
     // A resumed path has already priced its next push from the actual state.
@@ -589,7 +592,8 @@ export function createTransfer(
     if (!priced || priced.kg !== fuelGoal) {
       const risk = priced
         ? 'High point uncertain · corrections may cost a jump'
-        : 'Capture at risk · corrections may leave too little fuel to brake'
+        : 'Capture at risk · You may fly past with too little fuel to brake' +
+          (path ? '' : '. Try a later departure')
       return result(legs, margin, arrival, risk, timing)
     }
     // If corrections cost less than allowed, we can bring the far side down.
