@@ -921,3 +921,4 @@ and run non-browser checks on their respective Boats.
 | OP121 | `bx_4kjygqn6` | Opus 5.6 High Recheck the paused countdown, steering and takeover notice alongside panel restoration after OP119. |
 | Lead | `bx_bzt6k8ep` | Check a guest lesson from the homepage on default graphics, including turning the phone, reading the planner, and returning after autosave. |
 | Lead | `bx_bwu223rf` | Reproduce and correct the paused countdown and takeover notice in the default camera, then recheck the cockpit after OP121. |
+| OP122 | `bx_2txc3yvz` | Opus 5.6 High Recheck chase and cockpit during paused countdown and manual takeover after OP121. |
