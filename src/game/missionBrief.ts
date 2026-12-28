@@ -2,6 +2,7 @@ import type {
   Body,
   Discovery,
   FieldSample,
+  Flight,
   Mission,
   MissionBoard,
   MissionBrief,
@@ -24,7 +25,8 @@ import {
   sampleAngle,
   transectDegrees,
 } from '../core/missions'
-import { pilotRange, portNames } from '../core/ports'
+import { highOrbitAltitude, highOrbitFeeKg, pilotRange, portNames } from '../core/ports'
+import { apsisSpeed } from '../physics/kepler'
 import { canScanAboveAir, missionOffers, needsReturnPlan } from './missionOffers'
 import { dustRange, relayDiscountPercent, scanRange, spectrometerBonusPercent } from './payload'
 
@@ -78,6 +80,23 @@ function stepBody(order: MissionOrder, index: number, first?: MissionProof) {
   }
   return order.bodyId
 }
+
+// An ordinary release leaves the pilot deep in Jupiter's gravity well.
+// Even an ideal impulse at periapsis must lift the far side to the SOI.
+// This can rule out a direct transfer, never promise an affordable one.
+function needsStormwatchLift({ primary, orbit, ship }: Flight) {
+  const { body, soi } = primary
+  const { periapsis, apoapsis } = orbit
+  if (body.id !== 'jupiter' || !apoapsis || apoapsis >= soi) return false
+  return (
+    apsisSpeed(body.mu, periapsis, soi) - apsisSpeed(body.mu, periapsis, apoapsis) > ship.deltaV
+  )
+}
+
+const liftKm = (highOrbitAltitude / 1000).toLocaleString('en-CA')
+const stormwatchPlan =
+  'A full tank won’t reach Saturn from Stormwatch. Choose Service ship → Quote high orbit → Confirm departure. ' +
+  `The tug charges ${highOrbitFeeKg} kg of fuel to reach ${liftKm} km above Jupiter. The flight to Saturn can take over an hour at maximum warp.`
 
 function instruction(
   order: MissionOrder,
@@ -150,11 +169,13 @@ function instruction(
       }
     case 'dock': {
       const port = portNames[stepBody(order, index) as PortId]
+      const approach =
+        kind === 'circuit' && order.bodyId === 'jupiter'
+          ? 'If distant, choose Quote transfer and confirm the transfer or tow. Use Guided approach, then Capture when ready.'
+          : 'Use Quote transfer if distant, then Guided approach. Choose Capture when ready.'
       return {
         label: `Dock at ${port}`,
-        hint:
-          travel +
-          'Flights → Space stations. Use Quote transfer if distant, then Guided approach. Choose Capture when ready.',
+        hint: travel + 'Flights → Space stations. ' + approach,
       }
     }
     case 'depart':
@@ -303,6 +324,11 @@ export function buildMissionBoard(
     const m = 'proofs' in order ? order : undefined
     const completed = m?.proofs.length ?? 0
     const done = m && missionDone(m)
+    const lift =
+      kind === 'circuit' &&
+      bodyId === 'jupiter' &&
+      !done &&
+      (!completed || needsStormwatchLift(flight))
     const place = places.get(bodyId)
     const system = place?.systemId === systemId ? place.system : systemId === 'sun' ? 'Sol' : ''
     const reference =
@@ -327,6 +353,12 @@ export function buildMissionBoard(
         id ? localBodies.get(id) : undefined,
         reference,
       )
+      if (lift && i === 1)
+        return {
+          ...step,
+          hint: 'After the lift, check the estimate in Autopilot → Fly to… → Saturn.',
+          ...(m && completed === 1 && { detail: missionHint(scene) }),
+        }
       if (proof && m) return { ...step, detail: measurement(proof, scene, name(proof.bodyId), m) }
       if (m && i === completed) return { ...step, detail: missionHint(scene) }
       return step
@@ -353,7 +385,9 @@ export function buildMissionBoard(
         ' Refuel at Meridian and move clear before flying to the Moon. Lunar field missions are available there.'
     const summary = done ? result(m, scene, discoveries.get(bodyId)?.time) : undefined
     const link =
-      done && !('filed' in order) ? undefined : route(order, done ? 0 : completed, m?.proofs[0])
+      (done && !('filed' in order)) || (lift && completed === 1)
+        ? undefined
+        : route(order, done ? 0 : completed, m?.proofs[0])
     return {
       kind,
       bodyId,
@@ -362,7 +396,7 @@ export function buildMissionBoard(
       destination,
       ...(kind === 'return' && catalogueName && catalogueName !== destination && { catalogueName }),
       system,
-      description: purpose[kind] + warning,
+      description: lift ? stormwatchPlan : purpose[kind] + warning,
       reward: plan.reward,
       steps,
       completed,
@@ -473,16 +507,23 @@ export function missionHint(scene: MissionScene): string {
   const id = stepBody(m, index, m.proofs[0])!
   const here = id === primary.body.id
   const homeSystem = flight.sources[0]?.body.id === m.systemId
+  const forShepherd = m.kind === 'circuit' && m.bodyId === 'jupiter' && index === 1
   if (shipLog.berth) {
     if (next === 'depart' && shipLog.berth.bodyId === id)
       return shipLog.outfit.payload === 'standard'
         ? 'Fit Spectrometer or Relay, then Depart'
         : 'Depart with your instrument'
     if (next === 'sample' && here && id === 'moon') return 'Service ship → Depart → Move clear'
+    if (forShepherd && shipLog.berth.bodyId === 'jupiter')
+      return ship.fuel < 18_000
+        ? 'Service ship → Quote high orbit'
+        : 'Quote high orbit → Confirm departure'
     return 'Depart the station'
   }
   if (flight.station?.selected && here && next === 'sample' && id === 'moon')
     return 'Move clear before lowering orbit'
+  if (forShepherd && flight.station?.selected && flight.station.id === 'jupiter')
+    return dockHint(scene, 'jupiter')
   if (flight.station?.selected && !(here && (next === 'dock' || next === 'depart')))
     return 'Close station to use flight controls'
   if (next !== 'sample' || !here) {
@@ -505,6 +546,8 @@ export function missionHint(scene: MissionScene): string {
     return 'Missions · Find the return system in Galaxy'
   }
   if (!here) {
+    if (forShepherd && needsStormwatchLift(flight))
+      return 'Space stations · Dock again at Stormwatch'
     if (next === 'dock')
       return (
         'Fly to ' + id[0]!.toUpperCase() + id.slice(1) + ' · Dock at ' + portNames[id as PortId]

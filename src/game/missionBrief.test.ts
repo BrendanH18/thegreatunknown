@@ -12,9 +12,17 @@ import type {
   ReturnTarget,
 } from '../core/contracts'
 import { missionKinds, missionPlans, nextPort, reportLimit } from '../core/missions'
-import { emptyShipLog, pilotRange, portIds, portNames, portPose } from '../core/ports'
+import {
+  emptyShipLog,
+  highOrbitAltitude,
+  pilotRange,
+  portIds,
+  portNames,
+  portPose,
+} from '../core/ports'
 import { telemetry, zeroControls } from '../flight/telemetry'
 import { createEphemeris } from '../physics'
+import { makePort } from '../physics/ports'
 import { createShip } from '../ship'
 import { solarSystem } from '../universe'
 import { createProgression } from './index'
@@ -452,7 +460,7 @@ it('follows every ordered port pair and times the two captures independently of 
     const other = nextPort[id]
     const first = { ...dock, bodyId: id }
     const active = { ...mission('circuit', first), bodyId: id, fromId: id }
-    const s = scene(active, orbit(id))
+    const s = scene(active, orbit(id, id === 'jupiter' ? highOrbitAltitude : undefined))
     expect(board(s).active?.route?.bodyId).toBe(other)
     expect(missionHint(s)).toContain(portNames[other])
     const done = { ...active, proofs: [first, { ...dock, bodyId: other, time: 3701 }] }
@@ -461,6 +469,59 @@ it('follows every ordered port pair and times the two captures independently of 
     )
   }
 })
+
+it.each(['sol', 'sandbox'] as const)(
+  'guides the %s circuit through Stormwatch’s high orbit departure',
+  (mode) => {
+    const bodyId = 'jupiter'
+    const port = makePort(system, bodyId)!
+    const low = orbit(bodyId, port.radius - system.bodies.find((b) => b.id === bodyId)!.radius)
+    const start = scene(null, low)
+    const game = createProgression(mode, 1)
+    game.advance(low, 0)
+    const crew = { ...start, journal: game.journal, merit: 2 }
+    const offer = board(crew).offers.find((job) => job.kind === 'circuit')!
+    expect(offer.description).toContain('500 kg')
+    expect(offer.description).toContain('6,000,000 km')
+    expect(offer.description).toContain('Service ship → Quote high orbit → Confirm departure')
+    expect(offer.description).toContain('maximum warp')
+    expect(offer.steps.map((step) => step.label)).toEqual([
+      'Dock at Stormwatch',
+      'Dock at Shepherd',
+    ])
+
+    const first = { ...dock, bodyId }
+    const active = { ...mission('circuit', first), bodyId, fromId: bodyId }
+    const released = { ...crew, ledger: { active, reports: [] } }
+    const berthed = {
+      ...released,
+      shipLog: { ...crew.shipLog, berth: { bodyId, time: first.time } },
+    } as const
+    expect(
+      missionHint({ ...berthed, flight: { ...low, ship: { ...low.ship, fuel: 1100 } } }),
+    ).toContain('Service ship')
+    expect(missionHint(berthed)).toBe('Quote high orbit → Confirm departure')
+    expect(board(berthed).active?.route).toBeUndefined()
+    expect(missionHint(released)).toContain('Dock again at Stormwatch')
+    expect(board(released).active?.route).toBeUndefined()
+    expect(board(released).active?.steps[1]?.hint).toContain('After the lift')
+    expect(
+      missionHint({
+        ...released,
+        flight: { ...low, station: { ...station, id: bodyId, ready: true } },
+      }),
+    ).toBe('Capture at Stormwatch')
+
+    const high = { ...released, flight: orbit(bodyId, highOrbitAltitude) }
+    expect(missionHint(high)).toBe('Fly to Saturn · Dock at Shepherd')
+    expect(board(high).active?.description).not.toContain('Quote high orbit')
+    expect(board(high).active?.route?.bodyId).toBe('saturn')
+    const arrived = { ...released, flight: orbit('saturn', 3_494_000) }
+    expect(missionHint(arrived)).toContain('Space stations')
+    expect(board(arrived).active?.steps[1]?.hint).toContain('transfer or tow')
+    game.dispose()
+  },
+)
 
 function onFoot(longitude: number, patch: Partial<ExcursionDisplay> = {}): Flight {
   const f = orbit()
