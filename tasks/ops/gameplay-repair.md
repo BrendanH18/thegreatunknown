@@ -149,3 +149,7 @@ files and sends each change through independent Claude review.
 | G52 | `bx_nuzpy83b` | Reconcile inbound catch and braking after an actual resume in the 14,400 kg Mars journey and check estimates |
 | RA33 | `bx_4euyvf38` | Recheck G43 and G51 plan corrections from abort and paused edit through real first burn and reload |
 | RA35 | `bx_sxzzdc4k` | Review G50 full manual Moon flight from planning through paid sampling and guest export |
+| Lead | `bx_xekwx38w` | Full Earth Return on desktop with Mesa, unchanged clocks and deadlines |
+| Lead | `bx_5axnvayk` | Distinguish a pause before scanning from an earned reward at risk and recheck the capture advice |
+| RA34 | `bx_6whfmg9a` | Recheck landing takeover before hover confirmation and while coasting after liftoff |
+| RA36 | `bx_5auzyah3` | Recheck capture reserves on either side of a jump fare with a saved flight and no reload |
