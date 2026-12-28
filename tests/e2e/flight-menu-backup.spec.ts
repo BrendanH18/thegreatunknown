@@ -73,8 +73,147 @@ test.describe('local recovery on a landscape phone', () => {
     await expect(page.locator('[data-slot=sandbox] .restoreRetry')).toBeFocused()
     expect((await flightStorage(page, 'sol'))?.slot.digest).toBeUndefined()
     expect((await flightStorage(page, 'sandbox'))?.slot.digest).toBeUndefined()
+
+    // A different slot's restore leaves this Sandbox flight playable.
+    await tap('Restore previous local save · Exploration · Earth')
+    await tap('Restore save')
+    await expect(page.locator('.flight-menu .notice')).toContainText('Earth restored', ready)
+    await expect(page.getByRole('button', { name: 'Load Exploration · Earth' })).toBeFocused()
+    await tap('Return to flight')
+    await tap('Select target')
+    await tap('Mars')
+    await tap('Flights')
+    await tap('New & saved flights')
+    expect(await autosaved(page, 'sandbox')).toMatchObject({ target: 'mars' })
+    expect((await flightStorage(page, 'sol'))?.slot.surveys).toBe(1)
   })
 })
+
+test('Account keeps the ship paused through a cloud replacement, including Escape during download', async ({
+  page,
+}) => {
+  test.setTimeout(150_000)
+  const pilot = await testPilot()
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  const choose = (name: string) => button(name).click()
+  const panel = page.locator('.flight-cloud')
+  const endpoint = '**/api/saves/sol/*'
+  let release!: () => void
+  const held = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  async function save(target: string) {
+    await choose('Select target')
+    await choose(target)
+    await choose('Flights')
+    await choose('New & saved flights')
+    const saved = await autosaved(page, 'sol', true)
+    await choose('Return to flight')
+    return saved
+  }
+  try {
+    await lowDetail(page)
+    await enter(page, false, pilot)
+    await save('Moon')
+    const mars = await save('Mars')
+    await choose('Account')
+    await panel.locator('summary').click()
+    await button('Restore this version').first().click()
+    await expect(panel.locator('.transfer-review')).toContainText('ends your active flight')
+    const abandoned = await button('Replace local save').elementHandle()
+    await choose('Cancel')
+    await button('Restore this version').first().click()
+    await abandoned!.evaluate((button: HTMLButtonElement) => button.click())
+    await expect(button('Replace local save')).toBeEnabled()
+    await page.route(endpoint, (route) => route.fulfill({ status: 503 }), { times: 1 })
+    await choose('Replace local save')
+    await expect(panel).toContainText('Could not verify this flight', ready)
+    await expect(button('Return to flight')).toBeEnabled()
+    expect((await flightStorage(page, 'sol', true))?.slot).toEqual(mars)
+    await button('Restore this version').first().click()
+    const download = page.waitForRequest(endpoint)
+    await page.route(
+      endpoint,
+      async (route) => {
+        await held
+        await route.continue()
+      },
+      { times: 1 },
+    )
+    await choose('Replace local save')
+    await download
+    await page.keyboard.press('Escape')
+    await expect(button('Return to flight')).toBeDisabled()
+    release()
+    await expect(button('Review flights')).toBeEnabled(ready)
+    await page.keyboard.press('Escape')
+    await expect(button('Load restored flight')).toBeEnabled(ready)
+    await expect(button('Return to flight')).toHaveCount(0)
+    await choose('Load restored flight')
+    await expect(button('Select target')).toHaveAccessibleDescription('Moon', ready)
+    expect((await flightStorage(page, 'sol', true))?.backup).toBe(mars.digest)
+  } finally {
+    release()
+    await pilot.close()
+  }
+})
+
+async function newerWrite(page: Page, duringConfirmation: boolean) {
+  test.setTimeout(150_000)
+  const button = (p: Page, name: string) => p.getByRole('button', { name, exact: true })
+  await open(page)
+  await button(page, 'Flights').click()
+  await button(page, 'New & saved flights').click()
+  await button(page, 'Import & restore').click()
+  await page.locator('.flight-cloud input[type=file]').setInputFiles({
+    name: 'earth.json',
+    mimeType: 'application/json',
+    buffer: readFileSync('tests/fixtures/archive/flight-v3.txt'),
+  })
+  await expect(button(page, 'Replace local save')).toBeEnabled(ready)
+  if (!duringConfirmation) {
+    await button(page, 'Replace local save').click()
+    await expect(page.locator('.transfer-message')).toContainText('saved.', ready)
+    await page.keyboard.press('Escape')
+    await expect(button(page, 'Load restored flight')).toBeEnabled(ready)
+    await button(page, 'Load Exploration · Earth').click()
+  }
+  const other = await page.context().newPage()
+  try {
+    await open(other, '/play')
+    await button(other, 'Select target').click()
+    await button(other, 'Mars').click()
+    await button(other, 'Flights').click()
+    await button(other, 'New & saved flights').click()
+    const latest = await autosaved(other, 'sol')
+    await page.bringToFront()
+    if (duringConfirmation) {
+      await button(page, 'Replace local save').click()
+      await expect(page.locator('.transfer-message')).toContainText('A save changed', ready)
+      await page.keyboard.press('Escape')
+    } else if (await button(page, 'Load flight').isVisible()) {
+      // A visibility refresh can retire the stale confirmation first.
+      await button(page, 'Load flight').click()
+    }
+    await expect(button(page, 'Review current save')).toBeEnabled(ready)
+    await page.keyboard.press('Escape')
+    await expect(button(page, 'Return to flight')).toHaveCount(0)
+    await expect(button(page, 'Load restored flight')).toHaveCount(0)
+    expect((await flightStorage(page, 'sol'))?.slot).toEqual(latest)
+    await button(page, 'Review current save').click()
+    await button(page, 'Load flight').click()
+    await expect(button(page, 'Select target')).toHaveAccessibleDescription('Mars', ready)
+  } finally {
+    await other.close()
+  }
+}
+
+test('a newer write during file confirmation blocks both replacement and stale play', async ({
+  page,
+}) => newerWrite(page, true))
+
+test('a newer write after a file restore requires a new review before loading', async ({ page }) =>
+  newerWrite(page, false))
 
 for (const signedIn of [false, true]) {
   test.describe(signedIn ? 'pilot on touch' : 'guest on keyboard', () => {
@@ -169,12 +308,12 @@ for (const signedIn of [false, true]) {
 
         await use(restore)
         await choose('Replace local save')
-        await expect(menu.locator('.autosave')).toContainText(
-          'restored. Choose Load to play it',
-          ready,
-        )
-        await expect(menu.locator('.autosave')).toContainText('Autosave is paused')
-        await expect(button('Load Exploration · Earth')).toBeFocused()
+        const restored = button('Load restored flight')
+        await expect(restored).toBeFocused(ready)
+        await expect(menu.locator('.autosave')).toContainText('Earth restored')
+        await expect(button('Return to flight')).toHaveCount(0)
+        await expect(button('Galaxy atlas')).toHaveCount(0)
+        await expect(button('Copy link')).toHaveCount(0)
         await expect(earth.locator('.record')).toContainText('1 world surveyed', ready)
         await shot('restored')
         expect(await read()).toMatchObject({
@@ -182,8 +321,29 @@ for (const signedIn of [false, true]) {
           backup: replacement.digest,
         })
         await choose('Load Exploration · Earth')
-        await choose('Load flight')
+        await page.keyboard.press('Escape')
+        await page.keyboard.press('Escape')
+        await expect(restored).toBeFocused()
+        await use(earth.locator('.listPreserved'))
+        await choose('Close')
+        await expect(restored).toBeEnabled()
+        await use(restored)
         await expect(button('Select target')).toHaveAccessibleDescription('Moon', ready)
+        await choose('Select target')
+        await choose('Earth')
+        await choose(/^Collect/)
+        await expect(button(/^Inspect/)).toBeEnabled(ready)
+        await choose('Flights')
+        await choose('New & saved flights')
+        const earned = await autosaved(page, 'sol', signedIn)
+        expect(earned).toMatchObject({ target: 'earth', surveys: 1 })
+        expect((await read())?.backup).toBe(replacement.digest)
+        await page.reload()
+        await expect(button(/^Inspect/)).toBeEnabled(ready)
+        await choose('Flights')
+        await choose('Upgrades')
+        await expect(page.locator('.flight-journal .funds')).toHaveText('4 data · 2 resources')
+        await shot('reloaded')
       } finally {
         await pilot?.close()
       }

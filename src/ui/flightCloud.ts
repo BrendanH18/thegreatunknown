@@ -1,5 +1,5 @@
 import type { Dispatch, Mode, SlotHeader } from '../core/contracts'
-import { isMode, saveModes } from '../core/cloudProtocol'
+import { isMode, saveModes, transferTimeoutMs } from '../core/cloudProtocol'
 import { statusText, type FlightPlayer, type TransferOffer } from '../cloud/player'
 import { configuration, connectClerk, selectedPlayer, SessionChanged } from '../cloud/clerk'
 import { ArchiveConflict } from '../game/archiveStorage'
@@ -11,6 +11,17 @@ import { tabCycle } from './tabCycle'
 export interface TransferMenu {
   player: FlightPlayer
   refresh(): void
+  guard?: RestoreGuard
+}
+
+// Owned by the running scene. Closing a transfer dialog or refreshing the
+// menu must never give a replaced flight its controls back.
+export interface RestoreGuard {
+  readonly mode: Mode
+  readonly revision: number | undefined
+  writing: boolean
+  /** A batch transfer or a conflict can change the slot without returning a header. */
+  replacement?: SlotHeader | 'check'
 }
 
 type LocalCopy = { type: 'backup' } | { type: 'retry'; digest: string }
@@ -45,7 +56,15 @@ export function attachTransfers(
   return {
     button,
     open(mode: Mode, source = button, copy?: DirectRestore) {
-      openPanel(root, player, mode, lifetime, { button: source, refresh: controls.refresh }, copy)
+      openPanel(
+        root,
+        player,
+        mode,
+        lifetime,
+        { button: source, refresh: controls.refresh },
+        controls.guard,
+        copy,
+      )
     },
   }
 }
@@ -56,8 +75,9 @@ export function openFlightAccount(
   initial: Mode,
   dispatch: Dispatch,
   owner: AbortSignal,
+  guard?: RestoreGuard,
 ) {
-  openPanel(root, player, initial, owner, { dispatch })
+  openPanel(root, player, initial, owner, { dispatch }, guard)
 }
 
 function openPanel(
@@ -66,6 +86,7 @@ function openPanel(
   initial: Mode,
   owner: AbortSignal,
   origin: { button: HTMLButtonElement; refresh(): void } | { dispatch: Dispatch },
+  guard?: RestoreGuard,
   copy?: DirectRestore,
 ) {
   const lifetime = new AbortController()
@@ -135,7 +156,8 @@ function openPanel(
     dialog.close()
     dialog.remove()
     if (!owner.aborted) {
-      if ('dispatch' in origin) origin.dispatch({ type: 'panel', panel: 'flight' })
+      if ('dispatch' in origin)
+        origin.dispatch({ type: 'panel', panel: guard?.replacement ? 'menu' : 'flight' })
       else {
         origin.button.focus()
         if (changed) origin.refresh()
@@ -155,8 +177,35 @@ function openPanel(
     void showSaves()
   }
   function back() {
+    if (guard?.writing) return
     if (!direct && !review.hidden && !working) showBody()
     else end()
+  }
+
+  async function replacing<T>(work: () => Promise<T>) {
+    if (!guard) return work()
+    guard.writing = close.disabled = true
+    try {
+      return await work()
+    } catch (error) {
+      if (error instanceof ArchiveConflict) {
+        // The restore failed, but the intervening writer may have
+        // displaced this ship while the pilot read the confirmation.
+        changed = true
+        guard.replacement ??= 'check'
+      }
+      throw error
+    } finally {
+      // A change confined to other slots leaves this flight playable.
+      // On a failed read, Saved flights will check the cursor again.
+      if (guard.replacement === 'check' && !signal.aborted) {
+        const until = AbortSignal.any([signal, AbortSignal.timeout(5000)])
+        const state = await player.state(guard.mode, until).catch(() => undefined)
+        if (state && state.revision === guard.revision) delete guard.replacement
+      }
+      guard.writing = close.disabled = false
+      if (guard.replacement && 'dispatch' in origin) close.textContent = 'Review flights'
+    }
   }
 
   async function perform(work: () => Promise<void>, account = false) {
@@ -199,7 +248,8 @@ function openPanel(
   ) {
     const button = element('button', label, primary ? 'primary' : '')
     button.onclick = () => {
-      if (!working) void handle()
+      if (!working && dialog.open && dialog.contains(button) && !button.closest('[hidden]'))
+        void handle()
     }
     parent.append(button)
     return button
@@ -249,10 +299,23 @@ function openPanel(
         (player.signedIn && kind !== 'latest'
           ? 'This flight will also sync to your account. '
           : '') +
-        'Your active flight will continue until you load the save.',
+        (mode === guard?.mode
+          ? 'This ends your active flight. Load the restored flight or choose another save.'
+          : 'Your active flight will continue until you load the save.'),
       revision ? 'Replace local save' : local ? 'Restore save' : 'Import save',
       async () => {
-        const saved = await offer.apply(signal)
+        // Don't let Escape retire the owner between the transaction
+        // committing and the archive handing back its verified selection.
+        const saved =
+          guard?.mode === mode
+            ? await replacing(async () => {
+                const header = await offer.apply(
+                  AbortSignal.any([signal, AbortSignal.timeout(transferTimeoutMs)]),
+                )
+                guard.replacement = header
+                return header
+              })
+            : await offer.apply(signal)
         changed = true
         if (signal.aborted) {
           if (!owner.aborted && 'refresh' in origin) origin.refresh()
@@ -491,24 +554,29 @@ function openPanel(
         if (!config || !pilot || !player.current()) throw new SessionChanged()
         const { showTransfer } = await import('../cloud/transferDialog')
         const clerk = await connectClerk(config)
-        if (!clerk.session || !player.current() || clerk.user?.id !== pilot)
-          throw new SessionChanged()
+        const session = clerk.session
+        if (!session || !player.current() || clerk.user?.id !== pilot) throw new SessionChanged()
         let transferred = false
-        await showTransfer(
-          { config, clerk, session: clerk.session, owner: pilot, previous: pilot },
-          signal,
-          () => {
-            transferred = changed = true
-            if (signal.aborted && !owner.aborted && 'refresh' in origin) origin.refresh()
-          },
-        )
+        await replacing(async () => {
+          await showTransfer(
+            { config, clerk, session, owner: pilot, previous: pilot },
+            signal,
+            () => {
+              transferred = changed = true
+              if (guard) guard.replacement ??= 'check'
+              if (signal.aborted && !owner.aborted && 'refresh' in origin) origin.refresh()
+            },
+          )
+        })
         if (signal.aborted) return
         report(
-          transferred
-            ? 'dispatch' in origin
-              ? 'Your current flight is still open. Choose Saved flights, then Load to play a transferred flight.'
-              : 'Your current flight is still open. Go back to Saved flights and choose Load to play a transferred flight.'
-            : '',
+          transferred && guard?.replacement
+            ? 'Check Saved flights and load a flight to continue.'
+            : transferred
+              ? 'dispatch' in origin
+                ? 'Your current flight is still open. Choose Saved flights, then Load to play a transferred flight.'
+                : 'Your current flight is still open. Go back to Saved flights and choose Load to play a transferred flight.'
+              : '',
         )
         void player.refresh()
         void showSaves()

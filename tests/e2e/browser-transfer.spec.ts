@@ -1059,10 +1059,48 @@ test('Account & saves transfers one copy of identical browser and recovery fligh
     await expect(button(page, transfer)).toBeFocused()
     await expect(page.locator('.flight-cloud')).toContainText('Your current flight is still open')
     await expect(page.locator('.flight-cloud')).toContainText('Saved flights, then Load')
+    await expect(button(page, 'Return to flight')).toBeEnabled()
     await page.getByLabel('Save slot').selectOption('sandbox')
     await expect(page.locator('.flight-cloud')).toContainText('Docked at Meridian')
     expect(await pilot.files('sandbox')).toEqual([legacy(6)])
     expect((await flightStorage(page, 'sandbox', true))?.slot.stamp?.savedAt).toBe(savedAt + 1)
+  } finally {
+    await pilot.close()
+  }
+})
+
+test('a browser transfer replacing the open account flight requires a reviewed load', async ({
+  page,
+}) => {
+  test.setTimeout(120000)
+  const pilot = await setup(page)
+  const ready = { timeout: 60000 }
+  try {
+    await lowDetail(page)
+    await seed(page, [{ text: legacy(3) }])
+    await page.evaluate(({ selection, user }) => localStorage.setItem(selection, user), {
+      selection,
+      user: pilot.user,
+    })
+    await page.goto(pilot.origin + '/play?mode=sol')
+    await button(page, 'Select target').click(ready)
+    await button(page, 'Mars').click()
+    await button(page, 'Account').click()
+    await expect(page.locator('.flight-cloud header p')).toHaveText('Cloud up to date', ready)
+    const outgoing = (await flightStorage(page, 'sol', true))!.slot
+    expect(outgoing.target).toBe('mars')
+    await button(page, transfer).click()
+    await button(page, 'Replace account flights').click()
+    await expect(panel(page)).toContainText('1 flight uploaded.', ready)
+    await button(page, 'Done').click()
+    await button(page, 'Review flights').click()
+    await expect(button(page, 'Review current save')).toBeEnabled(ready)
+    await page.keyboard.press('Escape')
+    await expect(button(page, 'Return to flight')).toHaveCount(0)
+    await button(page, 'Review current save').click()
+    await button(page, 'Load flight').click()
+    await expect(button(page, 'Select target')).toHaveAccessibleDescription('First Light', ready)
+    expect((await flightStorage(page, 'sol', true))?.backup).toBe(outgoing.digest)
   } finally {
     await pilot.close()
   }

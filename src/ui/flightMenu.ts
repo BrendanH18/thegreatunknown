@@ -417,6 +417,7 @@ export function createFlightMenu(
   const lifetime = new AbortController()
   const { signal } = lifetime
   let sample: MenuSample
+  const guard = transfers?.guard
   const entry = transfers && attachTransfers(root, find('section'), transfers, signal)
   if (entry) click(entry.button, () => entry.open(sample.mode))
   let updates = 0
@@ -432,6 +433,18 @@ export function createFlightMenu(
 
   function restored(header: SlotHeader, separate: boolean) {
     restoredCopy = { header, separate }
+  }
+
+  function verifiedRestore() {
+    const saved = guard?.replacement
+    return saved &&
+      saved !== 'check' &&
+      saved.mode === sample.mode &&
+      !sample.canRecover &&
+      transfers?.player.current() &&
+      !detailsChanged(saved, slotFor(sample, saved.mode))
+      ? saved
+      : undefined
   }
 
   // A backup or saved retry can outlive the current slot. Ask the archive
@@ -613,8 +626,22 @@ export function createFlightMenu(
     dismiss()
     send(action)
   })
-  const close = () => send({ type: 'panel', panel: 'flight' })
-  click(back, close)
+  const close = () => {
+    if (guard?.writing) return
+    if (guard?.replacement) back.focus()
+    else send({ type: 'panel', panel: 'flight' })
+  }
+  click(back, () => {
+    if (!guard?.replacement) return close()
+    const saved = verifiedRestore()
+    if (saved) send({ type: 'resumeVoyage', mode: saved.mode })
+    else {
+      const load = rows.find((row) => row.mode === sample.mode)!.load
+      selectTab(0)
+      if (load.disabled || load.hidden) transfers?.refresh()
+      else load.click()
+    }
+  })
   const cancelService = () => {
     if (servicing && sample.busy) send({ type: 'panel', panel: 'menu' })
   }
@@ -783,7 +810,6 @@ export function createFlightMenu(
   if (ended) {
     find('header small').textContent = 'Flight ended'
     back.textContent = 'Back'
-    find('header .line:last-of-type').hidden = true
     selectTab(1)
   }
   tabs.forEach((tab, index) =>
@@ -874,9 +900,11 @@ export function createFlightMenu(
       if (stale && pending) dismiss()
       sample = value
       if (!value.busy || changed) servicing = false
+      const replaced = guard?.replacement
+      const restoredSlot = verifiedRestore()
       if (service) {
-        tab.hidden = value.mode !== 'sandbox'
-        if (changed && !bay.hidden) {
+        tab.hidden = value.mode !== 'sandbox' || !!replaced
+        if ((changed || replaced) && !bay.hidden) {
           bay.hidden = true
           tab.ariaPressed = 'false'
           button('nav button').ariaPressed = 'true'
@@ -895,9 +923,17 @@ export function createFlightMenu(
         labelOrbit()
       }
       find('h2').textContent = names[value.mode]
-      find('.current').textContent =
-        (ended ? 'Last flight' : 'Active flight') + ' · Seed ' + value.seed
-      write(autosave, value.autosave ?? '')
+      find('.current').textContent = restoredSlot
+        ? 'Restored flight · Seed ' + restoredSlot.seed
+        : (ended || replaced ? 'Last flight' : 'Active flight') + ' · Seed ' + value.seed
+      write(
+        autosave,
+        restoredSlot
+          ? names[value.mode] + ' restored. Load it or choose another flight.'
+          : replaced
+            ? 'Your open flight can no longer save. Check Saved flights or start a new flight.'
+            : (value.autosave ?? ''),
+      )
       const busy = value.busy
       seed.disabled = busy
       modePicker.disabled = busy
@@ -906,10 +942,9 @@ export function createFlightMenu(
       for (const control of menu.querySelectorAll('button')) {
         if (!collection?.dialog.contains(control)) control.disabled = busy
       }
-      if (service) {
-        back.textContent = servicing ? 'Cancel service' : 'Return to flight'
-        if (servicing) back.disabled = false
-      }
+      if (servicing) back.disabled = false
+      // Both the atlas and Copy link describe the outgoing ship.
+      find('header .line:last-of-type').hidden = ended || !!replaced
       atlas.disabled = busy || !value.canTravel
       if (transfers && !busy && inspected !== value.slots)
         void inspectCopies(transfers.player, value.slots)
@@ -935,7 +970,7 @@ export function createFlightMenu(
         active.hidden = ended || mode !== value.mode
         row.ariaCurrent = active.hidden ? null : 'true'
         row.classList.toggle('empty', empty)
-        prepare.hidden = !damaged || !recoveryTarget(value)
+        prepare.hidden = !!replaced || !damaged || !recoveryTarget(value)
         prepare.disabled = busy || prepare.hidden || !!value.recovery
         prepare.ariaDescription = names[mode] + ' · Unreadable save'
         load.hidden = empty || !prepare.hidden
@@ -958,6 +993,18 @@ export function createFlightMenu(
         backup.disabled = busy || empty
         load.ariaDescription = backup.ariaDescription = record.textContent
       }
+      if (replaced) {
+        const load = rows.find((row) => row.mode === value.mode)!.load
+        back.textContent = restoredSlot
+          ? 'Load restored flight'
+          : load.disabled || load.hidden
+            ? 'Check saves again'
+            : 'Review current save'
+        back.classList.add('primary')
+      } else if (!ended) {
+        back.classList.remove('primary')
+        back.textContent = servicing ? 'Cancel service' : 'Return to flight'
+      }
       validate()
       notice.textContent = [
         busy && 'Working…',
@@ -975,17 +1022,16 @@ export function createFlightMenu(
         restoredCopy = undefined
         const source = rows.find((item) => item.mode === header.mode)!.load
         if (!source.disabled && !detailsChanged(header, slotFor(value, header.mode))) {
-          const activeSlot = !ended && header.mode === value.mode && transfers?.player.current()
           const message = `${names[header.mode]} restored. Choose Load to play it.`
-          if (activeSlot) write(autosave, message + ' Autosave is paused for the open flight.')
           notice.textContent = [
-            !activeSlot && message,
+            header !== restoredSlot && message,
             separate && 'Your backup is unchanged. Your previous flight is in Preserved copies.',
             value.notice,
           ]
             .filter(Boolean)
             .join(' ')
-          source.focus()
+          if (header === restoredSlot) back.focus()
+          else source.focus()
           return
         }
       }
