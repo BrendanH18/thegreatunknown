@@ -53,7 +53,7 @@ async function flight(bodyId: string, gap: number, fuel: number, vertical: numbe
   const status = () => `${ship.fuel.toFixed(1)} kg at ${deck.view()!.reading.gap.toFixed(1)} m`
   function waitForFuel(seconds: number, warned = () => advice() === fuelAdvice) {
     // Read twice a second while the real pilot flies at 60 Hz.
-    for (let s = 0; s < seconds && ship.fuel > 0; s += 0.5) {
+    for (let s = 0; s < seconds && ship.fuel > 0 && ship.integrity > 0; s += 0.5) {
       const display = step()
       if (warned()) return display
     }
@@ -85,14 +85,21 @@ async function flight(bodyId: string, gap: number, fuel: number, vertical: numbe
     expect(display.siteHazard, alert).toBe('')
   }
 
-  async function settle() {
-    const alert = status()
-    // Gear preparation suspends the simulation clock.
+  async function flySettle(checkFuel?: () => void) {
     await landingRuntime()
     rate(-0.5)
-    for (let s = 0; s < 60 && !ship.landed && ship.integrity > 0; s += 0.5) {
+    // Gear preparation suspends the simulation clock.
+    for (let s = 0; s < 90 && !ship.landed && ship.fuel > 0; s += 0.5) {
       if (step().phase === 'preparing') await new Promise<void>((resolve) => setImmediate(resolve))
+      if (ship.fuel > 0) checkFuel?.()
     }
+  }
+  async function selectRateAndLand() {
+    const alert = status()
+    // The panel reveals Settle after the pilot selects Rate.
+    deck.command({ type: 'mode', mode: 'rate' })
+    expect(step().mode, alert).toBe('rate')
+    await flySettle()
     expect(deck.view()!.phase, alert).toBe('supported')
     expect(ship.integrity).toBe(1)
     expect(ship.fuel, alert).toBeGreaterThan(0)
@@ -108,7 +115,8 @@ async function flight(bodyId: string, gap: number, fuel: number, vertical: numbe
     suggestsApproach,
     waitForFuel,
     approach,
-    settle,
+    flySettle,
+    selectRateAndLand,
     status,
   }
 }
@@ -132,7 +140,7 @@ it.each([
   async (mode, body, gap, fuel, vertical) => {
     const pilot = await flight(body, gap, fuel, vertical)
     pilot.approach(mode)
-    await pilot.settle()
+    await pilot.selectRateAndLand()
   },
 )
 
@@ -148,7 +156,8 @@ it.each([
     expect(display.mode).toBe('approach')
     expect(display.reading.gap).toBeCloseTo(8, 0)
     pilot.step(3)
-    await pilot.settle()
+    expect(pilot.advice(), pilot.status()).toBe(fuelAdvice)
+    await pilot.selectRateAndLand()
   },
 )
 
@@ -164,26 +173,30 @@ it.each([
     const { reading } = pilot.step(3)
     expect(reading.vertical).toBeGreaterThan(0)
     expect(pilot.advice(), pilot.status()).toBe(fuelAdvice)
-    await pilot.settle()
+    await pilot.selectRateAndLand()
   },
 )
 
-it('keeps the fuel caution below 40 m and through an unaffordable Settle', async () => {
-  const { ship, step, rate, advice, status } = await flight('moon', 150, 90, -5)
-  let display = step()
-  expect(advice()).toBe(fuelAdvice)
-  for (let s = 0; s < 35 && display.reading.gap >= 40; s += 0.5) display = step()
-  expect(display.reading.gap).toBeLessThan(40)
-  expect(advice(), status()).toBe(fuelAdvice)
-  step(1)
-  rate(-0.5)
-  for (let s = 0; s < 30 && ship.fuel > 0; s += 0.5) {
-    step()
-    if (ship.fuel > 0) expect(advice(), status()).toBe(fuelAdvice)
-  }
-  expect(ship.fuel).toBe(0)
-  expect(ship.landed).toBe(false)
-})
+it.each([
+  [90, true],
+  [400, false],
+] as const)(
+  'checks fuel throughout the final 40 m and Settle with %i kg on the Moon',
+  async (fuel, short) => {
+    const { ship, step, flySettle, advice, status } = await flight('moon', 150, fuel, -5)
+    const checkFuel = () => expect(advice() === fuelAdvice, status()).toBe(short)
+    let display = step()
+    checkFuel()
+    for (let s = 0; s < 35 && display.reading.gap >= 40; s += 0.5) display = step()
+    expect(display.reading.gap).toBeLessThan(40)
+    checkFuel()
+    // Follow the usual slowdown after one second, even if warned.
+    step(1)
+    await flySettle(checkFuel)
+    expect(ship.fuel > 0).toBe(!short)
+    expect(ship.landed).toBe(!short)
+  },
+)
 
 it.each(['manual', 'level'] as const)(
   'keeps warning through the slow upward drift on inherited %s trim',
