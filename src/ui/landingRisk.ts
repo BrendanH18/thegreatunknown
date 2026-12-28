@@ -422,6 +422,32 @@ export function lowRateCue(display: LandingDisplay) {
   return action ? rateCues[action] : ''
 }
 
+// Changing the command just as the pilot reaches for Zero rates can
+// carry the pads straight across a narrow clear patch. Allow the extra
+// tap only when the stop and the slow drop still fit the reserve.
+export function canFinishStop(display: LandingDisplay, flight: Flight) {
+  const { reading } = display
+  const { gap, gravity, east, north, tilt } = reading
+  const drift = Math.hypot(east, north)
+  const target = Math.hypot(display.east, display.north)
+  return (
+    gap > lowGap &&
+    gap < finalGap &&
+    !display.siteHazard &&
+    !reading.hazard &&
+    reading.eligible &&
+    display.canFly &&
+    display.throttle > 0 &&
+    display.hover >= 0 &&
+    display.hover < 1 &&
+    display.vertical === 0 &&
+    Math.abs(reading.vertical) < settleSpeed &&
+    target > 0 &&
+    slowTraverse(target, drift, tilt) &&
+    flight.ship.deltaV >= gravity * (gap / settleSpeed + 2 * settleSeconds) + drift
+  )
+}
+
 // Keep the action in the warning itself. The pilot's low-fuel message
 // replaces its hover message, and the note can be below the fold.
 export function lowFuelCue(
@@ -468,7 +494,8 @@ export function lowFuelCue(
   if (action === 'climb' || action === 'hover') {
     // Stop once the sidestep is available instead of spending the last
     // reserve on the climb. Do not offer a hover at an unaffordable site.
-    if (gap <= lowGap || flight.ship.deltaV < hold + drift + 2 * settleSeconds * gravity) return risk
+    if (gap <= lowGap || flight.ship.deltaV < hold + drift + 2 * settleSeconds * gravity)
+      return risk
     return autoMenu ? closeAuto : 'Low fuel · Zero rates to hover'
   }
   if (holding && target && (!traverse || rough)) {

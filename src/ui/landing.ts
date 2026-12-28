@@ -12,6 +12,7 @@ import { createExpedition } from './expedition'
 import {
   brakeAdvice,
   canBrake,
+  canFinishStop,
   fuelAdvice,
   lowFuelCue,
   lowRateCue,
@@ -249,6 +250,7 @@ export function createLandingPanel(
     ticks = 1,
     nearGround = false,
     inFinalApproach = false,
+    stopPending = false,
     roughApproach = false,
     settling = false,
     nightOn = false,
@@ -737,6 +739,7 @@ export function createLandingPanel(
     samples++
     next = now + 100
     if (changed || deck.hidden) {
+      stopPending = false
       // A fuel check can outlast the repeat window. Time the replacement
       // from when the direct keys actually return under the pilot's finger.
       if (deck.hidden) lastChoice = undefined
@@ -868,6 +871,7 @@ export function createLandingPanel(
         instruction = ''
       } else caution = caution ? caution + ' · ' + empty : empty
     }
+    let showStop = false
     if (
       !critical &&
       flying &&
@@ -876,8 +880,20 @@ export function createLandingPanel(
       !settling &&
       mode !== 'ascent' &&
       (descent === fuelAdvice || (!descent && display.message.startsWith('Low fuel')))
-    )
-      caution = lowFuelCue(display, session?.flight, autoMenu, short?.matches)
+    ) {
+      showStop =
+        stopPending &&
+        mode === 'rate' &&
+        phase === 'free' &&
+        !paused &&
+        !autoMenu &&
+        !notice &&
+        !!session &&
+        canFinishStop(display, session.flight)
+      caution = showStop
+        ? 'Low fuel · Zero rates to stop'
+        : lowFuelCue(display, session?.flight, autoMenu, short?.matches)
+    }
     // The mission below the gauges can be unrelated to the landing.
     // Rate holds altitude. Keep the next step visible over falling terrain
     // and warn in time to stop a sideways move into rising ground.
@@ -919,8 +935,10 @@ export function createLandingPanel(
         if (rough) caution += ' · Zero rates to stop'
         else if (caution === driftAdvice && power > 0 && !hoverUnavailable) caution = stop
         else landingStep = stop
+        showStop = !hazard && (!caution || caution === stop)
       }
     }
+    stopPending = showStop
     // Short phones have space for one line above the thrust readout.
     const heavy =
       caution === thrustAdvice && display.refused && display.message === 'Too heavy to hover'
