@@ -43,7 +43,7 @@ it('shows the same two-fare condition in the Survey guide before leaving Jupiter
       reason: expect.stringMatching(/Fly to… → Callisto.*two fares.*500 kg.*Scan and collect dust/),
     })
   }
-  expect(guide('europa')?.targetId).toBe('europa')
+  for (const id of ['europa', 'moon']) expect(guide(id)?.targetId).toBe(id)
   expect(c.ship.fuel).toBe(17_500)
 })
 
@@ -126,13 +126,20 @@ it('keeps the survey plan after the Earth return or a spent Callisto visit', () 
     const target = f.sources.find((s) => s.body.id === id)!
     return campaignHint({ ...session, flight: { ...f, target }, journal }, signals)
   }
-  for (const id of ['jupiter', 'earth'])
+  for (const id of ['jupiter', 'earth', 'moon'])
     expect(guide(id)).toMatchObject({
       targetId: 'callisto',
       reason: expect.stringMatching(/two fares.*Scan for Jump drive 1/),
     })
   expect(guide('callisto', afterCallisto(c).journal)?.targetId).toBe('ganymede')
   for (const id of ['mars', 'europa']) expect(guide(id)?.targetId).toBe(id)
+  const low = stock(0, 10_000)
+  low.dispatch({ type: 'target', id: 'moon' })
+  expect(low.flight().target?.body.id).toBe('moon')
+  expect(campaignHint({ ...low.play.read(), journal: earthReturn.journal }, signals)).toMatchObject({
+    title: 'Review the Stormwatch lift',
+    reason: expect.stringMatching(/Stormwatch.*Service ship.*Quote high orbit/),
+  })
   const passing = {
     ...f,
     target: f.primary,

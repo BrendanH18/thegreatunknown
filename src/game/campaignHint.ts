@@ -358,10 +358,7 @@ function nextStep(f: Flight, j: Journal, o: Observations, atHome: boolean, hasSt
       const route = jupiterDetour(f, j)
       const target = f.target?.body.id
       const returning =
-        !target ||
-        target === 'earth' ||
-        target === 'jupiter' ||
-        (f.target?.body.parentId === 'jupiter' && j.sampled.includes(target))
+        !target || target === 'earth' || target === 'jupiter' || j.sampled.includes(target)
       if (route === 'lift' && returning)
         return hint(
           'Review the Stormwatch lift',
