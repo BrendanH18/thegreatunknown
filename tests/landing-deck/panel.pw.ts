@@ -187,6 +187,8 @@ function surfaceSample(page: Page, paused = true) {
       dryMass = 6000,
       east = 0,
       eastTarget = 0,
+      north = 0,
+      northTarget = 0,
       body = moon,
       rate = -10,
       phase = 'free' as GearPhase,
@@ -200,10 +202,11 @@ function surfaceSample(page: Page, paused = true) {
       fuel,
       throttle,
       east: eastTarget,
+      north: northTarget,
       vertical: mode === 'rate' ? rate : 0,
     }
     await page.evaluate(
-      ({ vertical, program, gap, tilt, dryMass, east, body, controls, paused }) => {
+      ({ vertical, program, gap, tilt, dryMass, east, north, body, controls, paused }) => {
         const { fuel } = controls
         const altitude = gap + 8
         const radius = body.radius + altitude
@@ -218,7 +221,7 @@ function surfaceSample(page: Page, paused = true) {
             ship: {
               frameId: body.id,
               position: { x: radius, y: 0, z: 0 },
-              velocity: { x: vertical, y: east, z: 0 },
+              velocity: { x: vertical, y: east, z: north },
               dryMass,
               fuel,
               deltaV: 495 * 9.80665 * Math.log1p(fuel / dryMass),
@@ -239,7 +242,7 @@ function surfaceSample(page: Page, paused = true) {
           tilt,
           vertical,
           east,
-          north: 0,
+          north,
           gravity,
         }
         const display = {
@@ -250,7 +253,7 @@ function surfaceSample(page: Page, paused = true) {
         }
         window.deck.update(display, true, '', paused, '', session)
       },
-      { vertical, program, gap, tilt, dryMass, east, body, controls, paused },
+      { vertical, program, gap, tilt, dryMass, east, north, body, controls, paused },
     )
   }
 }
@@ -1356,6 +1359,88 @@ test('low fuel keeps the instructions to leave a rough site', async ({ page }) =
   await expect(warning).toHaveText('Low fuel · Settle −0.5 now')
   await reachable(button(page, /Settle/))
 })
+
+// Rounded kg from the Io approach in roughRecovery.test.ts. The first two
+// starts have 57 s and 53.6 s of hover at 8 m. The third stays above reserve.
+const lowFuel = 'Low fuel · '
+for (const [start, prefix, late, fuel] of [
+  [
+    127.9,
+    '',
+    lowFuel,
+    { descent: 85.16, braking: 77.89, hover: 71.75, moving: 64.45, clear: 38.5 },
+  ],
+  [
+    120.2,
+    lowFuel,
+    lowFuel,
+    { descent: 77.51, braking: 70.24, hover: 64.12, moving: 56.83, clear: 30.91 },
+  ],
+  [200, '', '', { descent: 156.8, braking: 149.43, hover: 143.23, moving: 135.86, clear: 109.61 }],
+] as const) {
+  test(`Io keeps the sidestep on a short phone after a late stop starting with ${start} kg`, async ({
+    page,
+  }) => {
+    await page.clock.install()
+    await page.setViewportSize({ width: 320, height: 480 })
+    const show = surfaceSample(page, false)
+    const rate = {
+      body: { id: 'io', name: 'Io', radius: 1_821_490, mu: 5.959915466e12 },
+      mode: 'rate',
+      rate: 0,
+      throttle: 0.0457,
+      east: 0.01,
+    } as const
+    const warning = page.locator('.ldWarn')
+    const zero = button(page, 'Zero rates')
+    const north = button(page, /^North/)
+    async function cue(text: string, control: Locator, shot: string) {
+      await control.scrollIntoViewIfNeeded()
+      await reachable(control)
+      await expect(warning).toHaveText(text)
+      await expect(warning).toBeInViewport({ ratio: 0.99 })
+      await expect(page.locator('.ldPilot')).toBeEmpty()
+      let bottom = 0
+      for (const row of [page.locator('.ldMotion'), warning, page.locator('.ldFuel'), control]) {
+        const { y, height } = (await row.boundingBox())!
+        expect(Math.round(y), String(row)).toBeGreaterThanOrEqual(Math.round(bottom))
+        bottom = y + height
+      }
+      await page.screenshot({ path: test.info().outputPath(shot + '.png') })
+    }
+
+    await page.evaluate(() => {
+      window.display = { ...window.display, siteHazard: 'Uneven ground' }
+    })
+    await show(-0.498, null, { ...rate, rate: -0.5, gap: 4.96, fuel: fuel.descent })
+    await cue(prefix + 'Rough · Zero rates', zero, 'stop')
+    await tap(zero)
+    expect(await last(page)).toEqual({ type: 'rate', vertical: 0, east: 0, north: 0 })
+    // Sample the first reading after a late tap at 3.42 m, then the powered hover.
+    await show(-0.428, null, { ...rate, throttle: 0.062, gap: 3.37, fuel: fuel.braking })
+    await expect(warning).toHaveText(prefix + 'Rough · East or North ±1 m/s')
+
+    await show(-0.008, null, { ...rate, gap: 3.1, fuel: fuel.hover })
+    await cue(late + 'Rough · East or North ±1 m/s', north, 'sidestep')
+    await reachable(button(page, /^East/))
+    await tap(north)
+    const more = button(page, 'Increase north velocity')
+    await reachable(more)
+    for (let i = 0; i < 10; i++) await tap(more)
+    expect(await last(page)).toEqual({ type: 'rate', vertical: 0, east: 0, north: 1 })
+    await expect(north).toContainText('+1.0 m/s')
+    const traverse = { ...rate, northTarget: 1 }
+    await show(0, null, { ...traverse, gap: 3.12, fuel: fuel.moving, north: 0.47, tilt: 8.07 })
+    await cue(late + 'Zero rates once clear', zero, 'moving')
+    await page.evaluate(() => {
+      window.display = { ...window.display, siteHazard: '' }
+    })
+    await show(0, null, { ...traverse, gap: 3.53, fuel: fuel.clear, north: 1 })
+    await cue(late + 'Zero rates to stop', zero, 'clear')
+    await tap(zero)
+    expect(await last(page)).toEqual({ type: 'rate', vertical: 0, east: 0, north: 0 })
+  })
+}
 
 test('low fuel never sends the pilot to Settle on rough or fast approaches', async ({ page }) => {
   await page.clock.install()
