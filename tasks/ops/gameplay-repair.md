@@ -843,3 +843,5 @@ and run non-browser checks on their respective Boats.
 | Lead | `bx_kt3sg6cm` | Combined · Measure offered lesson, cockpit, first ignition and feedback in webkit including the unfinished tutorial |
 | Lead | `bx_h3vgjyzx` | Make the mission board, the scanner and the flight strip agree on the safe route after a first reading. |
 | G162 | `bx_mhdrjcm5` | Keep the low-fuel sidestep open 4–5 m up and verify a real landing on rough Mars and Moon terrain. |
+| G163 | `bx_mkfzt83g` | Provide an editable sideways burn estimate for a rising small moon flight after the first bearing. Verify against real flight examples. |
+| G164 | `bx_nkdryzdq` | Exercise the new survey draft alongside existing lunar editing in a small desktop and touch planner. Check the summary and verify a real second scan. |
