@@ -8,7 +8,7 @@ import type {
 } from '../core/contracts'
 import { flightWarning } from '../game/guide'
 import { createExpedition } from './expedition'
-import { brakeAdvice, canBrake, panelDescentAdvice, thrustAdvice } from './landingRisk'
+import { brakeAdvice, canBrake, fuelAdvice, panelDescentAdvice, thrustAdvice } from './landingRisk'
 import { focusFlight } from './menus'
 import { modal } from './movementKeys'
 import { measure, writeReading } from './readings'
@@ -836,7 +836,7 @@ export function createLandingPanel(
         : local) &&
       canBrake(pausedFlight, display, local ? 'local' : 'orbital')
     // Pausing can retain the last local burn even when it will run dry.
-    const conditional = guided || (!local && power > 0)
+    const conditional = guided || (!local && power > 0 && descent !== fuelAdvice)
     const prediction =
       pausedFlight && !settling && phase !== 'supported'
         ? (flightWarning(pausedFlight, conditional ? 'powered' : 'unpowered') ?? '')

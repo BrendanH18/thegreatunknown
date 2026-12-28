@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import type { LandingMode, Session } from '../../src/core/contracts'
+import type { GearPhase, LandingMode, Session } from '../../src/core/contracts'
 import { reachable } from '../m6-onboarding/view'
 import { button, last, mount, publish } from './fixture'
 
@@ -63,7 +63,10 @@ test('a two-line orbital refusal fits between the readings and both rows of keys
   await reachable(page.locator('.ldAuto'))
 })
 
-function pausedSurface(page: Page) {
+const moon = { id: 'moon', name: 'Moon', radius: 1_737_400, mu: 4.9e12 }
+const mercury = { id: 'mercury', name: 'Mercury', radius: 2_439_700, mu: 2.2032e13 }
+
+function surfaceSample(page: Page, paused = true) {
   return async (
     vertical: number,
     program: 'descend' | 'ascend' | 'coast' | 'circularize' | null,
@@ -76,22 +79,23 @@ function pausedSurface(page: Page) {
       throttle = 0,
       dryMass = 6000,
       east = 0,
-      mars = false,
+      body = moon,
+      rate = -10,
+      phase = 'free' as GearPhase,
     } = {},
   ) => {
     await page.clock.fastForward(120)
+    const controls = { mode, phase, message, fuel, throttle, vertical: mode === 'rate' ? rate : 0 }
     await page.evaluate(
-      ({ vertical, fuel, program, mode, gap, tilt, message, throttle, dryMass, east, mars }) => {
-        const body = mars
-          ? { id: 'mars', radius: 3_389_500, mu: 4.283e13, atmosphere: { top: 130_000 } }
-          : { id: 'moon', radius: 1_737_400, mu: 4.9e12 }
+      ({ vertical, program, gap, tilt, dryMass, east, body, controls, paused }) => {
+        const { fuel } = controls
         const altitude = gap + 8
         const radius = body.radius + altitude
         const gravity = body.mu / (radius * radius)
         const session = {
           flight: {
             time: 1,
-            paused: true,
+            paused,
             altitude,
             primary: { body },
             orbit: { energy: -1, periapsis: 0 },
@@ -114,7 +118,7 @@ function pausedSurface(page: Page) {
         const reading = {
           ...window.display.reading,
           bodyId: body.id,
-          name: mars ? 'Mars' : 'Moon',
+          name: body.name,
           gap,
           tilt,
           vertical,
@@ -124,17 +128,13 @@ function pausedSurface(page: Page) {
         }
         const display = {
           ...window.display,
+          ...controls,
           reading,
-          mode,
-          fuel,
-          message,
-          vertical: mode === 'rate' ? -10 : 0,
-          throttle,
           hover: ((dryMass + fuel) * gravity) / 240_000,
         }
-        window.deck.update(display, true, '', true, '', session)
+        window.deck.update(display, true, '', paused, '', session)
       },
-      { vertical, fuel, program, mode, gap, tilt, message, throttle, dryMass, east, mars },
+      { vertical, program, gap, tilt, dryMass, east, body, controls, paused },
     )
   }
 }
@@ -145,7 +145,7 @@ test('paused surface guidance distinguishes a coast forecast from loss of brakin
   await page.clock.install()
   const forecast = page.locator('.ldForecast')
   const warning = page.locator('.ldWarn')
-  const show = pausedSurface(page)
+  const show = surfaceSample(page)
   for (const vertical of [-25, 0, 10]) {
     await show(vertical, vertical > 0 ? 'ascend' : 'descend')
     await expect(page.locator('.ldStatus')).toHaveText('Autopilot')
@@ -873,7 +873,7 @@ test('the instrument samples at 10 Hz and surfaces mode changes and hazards imme
 test('paused local coasts require guidance and room to brake', async ({ page }) => {
   await page.clock.install()
   const forecast = page.locator('.ldForecast')
-  const show = pausedSurface(page)
+  const show = surfaceSample(page)
   for (const [mode, gap, vertical, tilt] of [
     ['approach', 1618, -97, 0],
     ['ascent', 34000, 110, 90],
@@ -908,12 +908,135 @@ test('paused local coasts require guidance and room to brake', async ({ page }) 
   }
 })
 
+test('paused Settle and liftoff need no turn at a clear site with the gear down', async ({
+  page,
+}) => {
+  await page.clock.install()
+  const show = surfaceSample(page)
+  const forecast = page.locator('.ldForecast')
+  const settle = {
+    mode: 'rate',
+    phase: 'contact',
+    rate: -0.5,
+    throttle: 0.16,
+    gap: 0.2,
+    fuel: 17600,
+  } as const
+  for (const gap of [1.5, 1, 0.2]) {
+    await show(-0.5, null, { ...settle, gap })
+    await expect(forecast).toHaveText('Impact risk without thrust')
+    await expect(forecast).not.toHaveClass(/ldCaution/)
+  }
+  await show(0.08, null, {
+    ...settle,
+    body: mercury,
+    phase: 'lifting',
+    gap: -0.01,
+    rate: 3,
+    throttle: 0.79,
+  })
+  await expect(forecast).toHaveText('Impact risk without thrust')
+  await expect(forecast).not.toHaveClass(/ldCaution/)
+  for (const change of [{ tilt: 6 }, { east: 0.6 }, { rate: -2 }, { fuel: 1 }, { throttle: 0 }]) {
+    await show(-0.5, null, { ...settle, ...change })
+    await expect(forecast).toHaveClass(/ldCaution/)
+  }
+  await show(-2, null, settle)
+  await expect(forecast).toHaveText('Impact risk · Check thrust')
+  await expect(forecast).toHaveClass(/ldCaution/)
+  await show(-0.5, null, { ...settle, message: 'Impact risk · little room to brake' })
+  await expect(forecast).toHaveClass(/ldCaution/)
+})
+
+test('live fuel advice warns before the hover reserve only for a clear shortfall', async ({
+  page,
+}) => {
+  await page.clock.install()
+  await page.setViewportSize({ width: 320, height: 480 })
+  const show = surfaceSample(page, false)
+  const warning = page.locator('.ldWarn')
+  const low = { gap: 3500, fuel: 100, throttle: 0.041, rate: 0 }
+  for (const mode of ['approach', 'rate', 'level', 'manual'] as const) {
+    const sample = { ...low, mode, throttle: mode === 'approach' ? 0 : low.throttle }
+    await show(0, null, sample)
+    await expect(warning).toHaveText('Low fuel · Impact risk')
+    await expect(warning).toBeInViewport({ ratio: 0.99 })
+    await show(0, null, { ...sample, fuel: 300 })
+    await expect(warning).toBeEmpty()
+  }
+  await show(-97, null, { ...low, gap: 1600, mode: 'level', throttle: 1 })
+  await expect(warning).toHaveText('Low fuel · Impact risk')
+  await show(0, null, { ...low, mode: 'rate', rate: -10, fuel: 300 })
+  await expect(warning).toBeEmpty()
+  await show(0, null, { ...low, mode: 'rate', rate: 3 })
+  await expect(warning).toBeEmpty()
+  await show(3, null, { ...low, mode: 'level' })
+  await expect(warning).toBeEmpty()
+  await show(0, null, { ...low, mode: 'ascent' })
+  await expect(warning).toBeEmpty()
+  await show(0, 'descend', low)
+  await expect(warning).toBeEmpty()
+})
+
+test('paused Rate budgets the drop from hover and the time holding a descent rate', async ({
+  page,
+}) => {
+  await page.clock.install()
+  const show = surfaceSample(page)
+  const forecast = page.locator('.ldForecast')
+  for (const [body, gap, vertical, rate, fuel] of [
+    [moon, 3500, 0, 0, 100],
+    [moon, 3500, 0, -10, 100],
+    [moon, 3500, 0, -10, 300],
+    [moon, 3500, 0, -10, 600],
+    [moon, 1600, -97, -10, 175],
+    [mercury, 3500, 0, -10, 200],
+  ] as const) {
+    const sample = { body, gap, rate, fuel, mode: 'rate' } as const
+    await show(vertical, null, { ...sample, throttle: 0.13 })
+    await expect(forecast).toHaveText('Impact risk · Check thrust')
+    await expect(forecast).toHaveClass(/ldCaution/)
+    await show(vertical, null, { ...sample, fuel: 18000 })
+    await expect(forecast).toHaveText('Impact risk without thrust')
+    await expect(forecast).not.toHaveClass(/ldCaution/)
+  }
+  await show(-3, null, { mode: 'rate', gap: 3497, fuel: 100 })
+  await expect(forecast).toHaveText('Impact risk · Thrust off')
+  await expect(forecast).toHaveClass(/ldCaution/)
+  await show(0, null, { mode: 'rate', rate: 0, gap: 3500, fuel: 300, throttle: 0.042 })
+  await expect(forecast).toHaveText('Impact risk without thrust')
+  await expect(forecast).not.toHaveClass(/ldCaution/)
+  await show(3, null, { mode: 'rate', rate: 3, gap: 3500, fuel: 100, throttle: 0.05 })
+  await expect(forecast).not.toHaveClass(/ldCaution/)
+})
+
+test('paused Level and Manual distinguish a fuel shortfall from a powered climb', async ({
+  page,
+}) => {
+  await page.clock.install()
+  const show = surfaceSample(page)
+  const forecast = page.locator('.ldForecast')
+  for (const mode of ['level', 'manual'] as const) {
+    for (const throttle of [0.13, 1]) {
+      const sample = { mode, throttle, gap: 1600, fuel: 100 }
+      await show(-97, null, sample)
+      await expect(forecast).toHaveText('Impact risk · Check thrust')
+      await expect(forecast).toHaveClass(/ldCaution/)
+      await show(-97, null, { ...sample, fuel: 300 })
+      await expect(forecast).toHaveText('Impact risk without thrust')
+      await expect(forecast).not.toHaveClass(/ldCaution/)
+      await show(3, null, sample)
+      await expect(forecast).not.toHaveClass(/ldCaution/)
+    }
+  }
+})
+
 test('paused Approach budgets the fall, braking burn and drift before trusting the pilot', async ({
   page,
 }) => {
   await page.clock.install()
   const forecast = page.locator('.ldForecast')
-  const show = pausedSurface(page)
+  const show = surfaceSample(page)
   for (const [gap, vertical, fuel, east] of [
     [3500, 0, 150, 0],
     [1251, -85.8, 100, 0],
@@ -938,8 +1061,15 @@ test('paused Mars ascent coasts above the air while Cut and scheduled burns keep
 }) => {
   await page.clock.install()
   const forecast = page.locator('.ldForecast')
-  const show = pausedSurface(page)
-  const coast = { mars: true, gap: 150000, tilt: 90, east: 1800, fuel: 7800 }
+  const show = surfaceSample(page)
+  const body = {
+    id: 'mars',
+    name: 'Mars',
+    radius: 3_389_500,
+    mu: 4.283e13,
+    atmosphere: { top: 130_000 },
+  }
+  const coast = { body, gap: 150000, tilt: 90, east: 1800, fuel: 7800 }
   await show(410, null, { ...coast, mode: 'ascent' })
   await expect(forecast).toHaveText('Impact risk without thrust')
   await expect(forecast).not.toHaveClass(/ldCaution/)

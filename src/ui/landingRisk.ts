@@ -6,6 +6,46 @@ import { thrust } from '../ship/burn'
 
 const localRange = 5000
 
+// A ship already flying within the deck's touchdown limits doesn't need
+// three seconds to turn and stop. Loaded pads can also start slightly
+// below the nominal ground plane on the first powered tick of liftoff.
+function controlledGearMotion(landing: LandingDisplay) {
+  const { phase, reading, throttle, vertical } = landing
+  return (
+    landing.mode === 'rate' &&
+    throttle > 0 &&
+    reading.gap >= -0.5 &&
+    reading.eligible &&
+    !reading.hazard &&
+    reading.tilt < 5 &&
+    Math.hypot(reading.east, reading.north) < 0.5 &&
+    ((phase === 'contact' && vertical >= -0.7 && reading.vertical >= -0.7) ||
+      (phase === 'lifting' && vertical > 0 && reading.vertical > 0))
+  )
+}
+
+// Split the drop into free fall and braking. For peak speed v and
+// net braking acceleration a, v² + 2g(v² / 2a) = down² + 2g·gap.
+// The burn costs v(1 + g/a) including gravity during the burn.
+function fallCost(down: number, gap: number, gravity: number, brake: number) {
+  return Math.sqrt((down * down + 2 * gravity * Math.max(0, gap)) * (1 + gravity / brake))
+}
+
+// Warn in flight only if even coasting to the pads and stopping
+// instantly looks unaffordable. Allow 5 m/s for uncertainty and gear
+// contact. Use the current gravity and credit sideways motion for the
+// radial support it would provide at the bottom of the fall.
+function landingFuelRisk(flight: Flight, reading: LandingReading) {
+  const { ship, primary } = flight
+  const { gravity, gap, vertical } = reading
+  if (gap < 40 || gap > localRange || vertical >= 0.08 || primary.body.atmosphere) return false
+  const radius = primary.body.radius + flight.altitude
+  const pads = radius - gap
+  const tangent2 = Math.max(0, inner(ship.velocity, ship.velocity) - vertical * vertical)
+  const load = gravity - (tangent2 * (radius / pads) ** 2) / pads
+  return vertical * vertical + 2 * load * gap > (ship.deltaV + 5) ** 2
+}
+
 // Orbital Descend (from Approach or the Autopilot panel) coasts and
 // brakes sideways before turning upright. Check that the ship could
 // still stop vertically, allowing the controller's three seconds to turn.
@@ -29,7 +69,9 @@ export function canBrake(
   const full = thrust / (ship.dryMass + ship.fuel)
   const brake = full - gravity
   const turn = 3
-  if (!(brake > 0 && gap > turn * down + (down * down) / (2 * brake))) return false
+  if (!(brake > 0)) return false
+  const stopping = (down * down) / (2 * brake)
+  if (!(gap > turn * down + stopping) && !(local && controlledGearMotion(local))) return false
 
   // Rate and orbital guidance need enough Δv to arrest the current fall.
   // Keep the pilot's 15 seconds of hover for settling and corrections.
@@ -48,13 +90,16 @@ export function canBrake(
     )
       return false
     if (local.mode === 'approach') {
-      // Split the drop to the 8 m hover into free fall and braking at
-      // the landing pilot's capped acceleration. For a peak speed v,
-      // v² + 2g(v² / 2a) = fallSpeed² and the burn costs v(1 + g/a).
-      // Allow for turning in addition to the slow final approach.
+      // Approach targets an 8 m hover and caps its braking acceleration.
       const arrest = Math.min(4, 0.6 * brake)
-      const fallSpeed2 = vertical * vertical + 2 * gravity * Math.max(0, gap - 8)
-      need = Math.sqrt(fallSpeed2 * (1 + gravity / arrest)) + turn * gravity
+      need = fallCost(vertical, gap - 8, gravity, arrest) + turn * gravity
+    } else if (local.mode === 'rate' && local.vertical <= 0) {
+      // Rate brakes to the requested speed. Subtract the distance spent
+      // braking (including the final stop), then budget gravity for the
+      // rest of the descent. Even a hover needs fuel to get down later.
+      const remaining = Math.max(0, gap - stopping)
+      const hold = local.vertical < 0 ? (gravity * remaining) / -local.vertical : 0
+      need += Math.max(hold, fallCost(0, remaining, gravity, brake))
     }
     need += Math.hypot(east, north)
   }
@@ -147,14 +192,26 @@ export function unassistedRisk(flight: Flight) {
 
 export const brakeAdvice = 'Fast descent · Rate to brake'
 export const thrustAdvice = 'Impact risk · Check thrust'
+export const fuelAdvice = 'Low fuel · Impact risk'
 
 export function panelDescentAdvice(
   landing: LandingDisplay,
-  session?: Pick<Session, 'flight' | 'autopilot'>,
+  session?: Pick<Session, 'flight' | 'autopilot' | 'planner'>,
 ) {
   const { reading, mode, fuel, hover, throttle } = landing
   const { gap, vertical } = reading
-  if (vertical > 0 || landing.settling) return ''
+  if (landing.settling) return ''
+  if (
+    session &&
+    !session.autopilot?.engaged &&
+    !session.planner?.guidance &&
+    fuel > 0 &&
+    mode !== 'ascent' &&
+    !(mode === 'rate' && landing.vertical > 0) &&
+    landingFuelRisk(session.flight, reading)
+  )
+    return fuelAdvice
+  if (vertical > 0) return ''
   const fast = vertical < -0.7
   // Descend started outside the deck leaves its mode set to Manual.
   const auto = session?.autopilot
