@@ -399,7 +399,7 @@ export function createPortControl(
         d.quote = structuredClone(result.trip)
         const tow = result.trip.tow
         d.message = tow
-          ? `Flight held · Transfer and approach need ${Math.ceil(tow.required)} m/s. Your ship has ${Math.floor(tow.available)} m/s.`
+          ? `Flight held · Need ${Math.ceil(tow.required)} m/s · Have ${Math.floor(tow.available)} m/s`
           : 'Flight held · confirm the two burns and coast'
       } else d.message = result.message
       return

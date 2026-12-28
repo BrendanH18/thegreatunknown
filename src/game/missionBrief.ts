@@ -96,7 +96,7 @@ function needsStormwatchLift({ primary, orbit, ship }: Flight) {
 const liftKm = (highOrbitAltitude / 1000).toLocaleString('en-CA')
 const stormwatchPlan =
   'A full tank won’t reach Saturn from Stormwatch. Choose Service ship → Quote high orbit → Confirm departure. ' +
-  `The tug charges ${highOrbitFeeKg} kg of fuel to reach ${liftKm} km above Jupiter. The flight to Saturn can take over an hour at maximum warp.`
+  `The tug charges ${highOrbitFeeKg} kg of fuel to reach ${liftKm} km above Jupiter. Saturn can take over two hours at maximum warp. Choose Fast → to shorten long coasts.`
 
 function instruction(
   order: MissionOrder,

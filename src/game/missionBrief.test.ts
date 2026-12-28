@@ -493,6 +493,7 @@ it.each(['sol', 'sandbox'] as const)(
     expect(offer.description).toContain('6,000,000 km')
     expect(offer.description).toContain('Service ship → Quote high orbit → Confirm departure')
     expect(offer.description).toContain('maximum warp')
+    expect(offer.description).toContain('Fast →')
     expect(offer.steps.map((step) => step.label)).toEqual([
       'Dock at Stormwatch',
       'Dock at Shepherd',

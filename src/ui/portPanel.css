@@ -361,6 +361,7 @@
     }
   }
   & .dpCost {
+    grid-template-columns: 1.2fr 1fr;
     margin-block: 12px;
     padding-block: 10px;
     border-block: 1px solid var(--line);
@@ -460,7 +461,6 @@
       padding: 0;
     }
     & .dpCost {
-      grid-template-columns: 1.2fr 1fr;
       gap: var(--gap);
       margin-block: var(--gap) 0;
     }
@@ -754,19 +754,19 @@
   }
   /* Keep the held departure and both choices together on short screens. */
   @media (orientation: portrait) and (height < 800px), (height < 400px) {
-    &.highOrbit .dpCost {
+    & .dpCost {
       gap: 2px;
       & b {
         white-space: nowrap;
       }
     }
-    &.highOrbit .dpTransfer button {
+    & .dpTransfer button {
       padding-inline: 2px;
       font-size: 13px;
     }
   }
   @media (orientation: portrait) and (height < 640px) {
-    &.highOrbit .dpHeader {
+    &:has(.dpCost:not([hidden])) .dpHeader {
       padding-block: 1px;
       & svg {
         display: none;

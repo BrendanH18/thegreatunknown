@@ -51,9 +51,10 @@ const modeLabels: Record<PortDisplay['mode'], string> = {
 }
 const clearHint = 'Uses fuel to move 125\u00a0m sideways and brake.'
 const readyHint = 'Ready to dock. Press Capture.'
-const transferHint = `Two-body assist · skip the coast to ${stagingRange} m. Fly the last leg with your jets.`
-const towHint = `A free tug powers both burns. Skip the coast, then fly the last ${stagingRange} m and dock for service.`
+const transferHint = `Two-body assist · Skip to ${stagingRange} m, then dock.`
+const towHint = `Free tow · Skip to ${stagingRange} m, then dock.`
 const quantity = new Intl.NumberFormat('en-CA')
+const approachFuel = new Intl.NumberFormat('en-CA', { maximumFractionDigits: 2 })
 const highOffer = `Tug for long transfers · ${highOrbitFeeKg}\u00a0kg fee. Full tank required.`
 const highTitle = `${quantity.format(highOrbitAltitude / 1000)} km above Jupiter`
 const highHint = 'Two-body tug · Skip the coast, then plan a transfer to Saturn.'
@@ -310,7 +311,6 @@ export function createPortPanel(
     route = find('Route'),
     fuelLabel = find('FuelLabel'),
     deltaLabel = find('DeltaLabel'),
-    remaining = find('Remaining'),
     cost = find('Cost'),
     values = cost.querySelectorAll('b')
   const align = button('align'),
@@ -550,9 +550,9 @@ export function createPortPanel(
         remote.hidden = near || atBay
         orbit.hidden = high
         deck.classList.toggle('highOrbit', high)
-        remaining.hidden = confirmHigh.hidden = !high
+        confirmHigh.hidden = !high
         cancel.hidden = cost.hidden = !trip
-        if (high) cancel.setAttribute('aria-describedby', 'port-trip port-message')
+        if (trip) cancel.setAttribute('aria-describedby', 'port-trip port-message')
         else cancel.removeAttribute('aria-describedby')
         confirm.hidden = !trip || !!trip.tow || !!trip.highOrbit
         confirmTow.hidden = !trip?.tow || !!trip.highOrbit
@@ -584,7 +584,7 @@ export function createPortPanel(
         writeReading(activeMode, 'Flight held')
         writeReading(state, 'High orbit')
         message.classList.remove('confirmed')
-        writeReading(message, 'No free service in high orbit.')
+        writeReading(message, 'There is no station in high orbit.')
       } else {
         // A fraction short of a full tank still needs service at Stormwatch.
         const kg = stormwatch ? Math.floor(data.fuel) : Math.round(data.fuel)
@@ -658,7 +658,9 @@ export function createPortPanel(
               ' kg',
           )
           writeReading(values[2]!, measure(trip.deltaV, true))
-          if (high) writeReading(values[3]!, quantity.format(data.fuel - trip.fuel) + ' kg')
+          // The quote ends at staging. The jets still need fuel to dock.
+          const left = data.fuel - trip.fuel + (supply ?? 0)
+          writeReading(values[3]!, approachFuel.format(left) + ' kg')
         }
       }
       // The host may present synchronously inside a click. Never let a held

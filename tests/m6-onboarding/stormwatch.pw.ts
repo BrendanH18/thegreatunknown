@@ -56,6 +56,8 @@ test('a returning pilot can leave Stormwatch, fly to Shepherd and file for six m
     await expect(page.locator('.dpRemaining b')).toHaveText('17,500 kg')
     await snap(page, 'quote')
     await click('Confirm departure')
+    await expect(page.locator('.mission')).toContainText(/Jupiter high orbit · 18\.\d days elapsed/)
+    await snap(page, 'release')
     await expect(fuel).toHaveText('17500 kg')
     await expect
       .poll(slot, ready)
@@ -139,7 +141,9 @@ test('a returning pilot can leave Stormwatch, fly to Shepherd and file for six m
   })
 
   await test.step('File from the berth and reopen the saved report', async () => {
-    await missions()
+    await expect(page.locator('.dpMissions')).toHaveAccessibleDescription('File report')
+    await page.locator('.dpMissions').click()
+    await expect(office).toBeVisible(ready)
     await expect(office).toContainText('Station to station')
     await expect(office).toContainText('Ready to file')
     await expect(office.locator('.standing')).toHaveText('Surveyor · 2 merit')

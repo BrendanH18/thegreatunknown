@@ -290,8 +290,12 @@ export function createPlay({
       return
     }
     // The drive cooldown and scans count real seconds, not the transfer coast.
-    if (t.portCommand(c, game.journal.upgrades.engine, game.journal.upgrades.shield))
+    const elapsed = t.portCommand(c, game.journal.upgrades.engine, game.journal.upgrades.shield)
+    if (elapsed) {
       game.advance(t.current(), 0)
+      if (c.type === 'confirmHigh')
+        actions.note(`Jupiter high orbit · ${(elapsed / 86400).toFixed(1)} days elapsed`)
+    }
     if (c.type !== 'move') journey?.observe()
     if (!t.ports.active) {
       actions.release()

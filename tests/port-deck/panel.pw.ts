@@ -363,6 +363,7 @@ test('quoted time and fuel, refusal and no confirmation on presentation', async 
   expect(await last(page)).toEqual({ type: 'quote' })
   await expect(page.getByText('01:01:28')).toBeVisible()
   await expect(page.getByText('49.25 kg')).toBeVisible()
+  await expect(page.locator('.dpRemaining')).toHaveText('Fuel left14,931.75 kg')
   await expect(button(page, 'Abort')).toBeHidden()
   await expect(button(page, 'Move clear')).toBeHidden()
   await capture(page, 'quote')
@@ -429,12 +430,13 @@ test('emergency tow discloses jet fuel and requires its own confirmation', async
       position: v,
       velocity: v,
     },
-    message: 'Flight held · Transfer and approach need 4852 m/s. Your ship has 23 m/s.',
+    message: 'Flight held · Need 4852 m/s · Have 23 m/s',
   }
   for (const [width, height] of [
     [1280, 800],
     [390, 844],
     [320, 568],
+    [568, 320],
   ] as const) {
     await page.setViewportSize({ width, height })
     await present(page, far)
@@ -447,12 +449,18 @@ test('emergency tow discloses jet fuel and requires its own confirmation', async
     await expect(page.locator('.dpRoute')).toContainText('160 m')
     await expect(page.locator('.dpCost')).toContainText('Fuel added')
     await expect(page.locator('.dpCost')).toContainText('+8.00 kg')
+    await expect(page.locator('.dpRemaining')).toHaveText('Fuel left40 kg')
     await expect(page.locator('.dpCost')).toContainText('04:00:40')
     await expect(page.locator('.dpCost')).toContainText('4.827 km/s')
     expect(
       await page.locator('.dpBody').evaluate((body) => body.scrollWidth <= body.clientWidth),
     ).toBe(true)
     await capture(page, 'tow-' + width)
+    for (const name of ['Cancel tow', 'Confirm tow']) {
+      const control = button(page, name)
+      await expect(control).toBeInViewport({ ratio: 0.99, timeout: 1000 })
+      expect((await control.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+    }
     await button(page, 'Cancel tow').tap()
     expect(await last(page)).toEqual({ type: 'cancel' })
     await present(page, far)
@@ -506,7 +514,7 @@ test('Stormwatch keeps keyboard focus on Cancel and ignores held Enter', async (
   await page.keyboard.down('Enter')
   await expect(button(page, 'Cancel')).toBeFocused()
   await expect(button(page, 'Cancel')).toHaveAccessibleDescription(
-    /6,000,000 km.*18 d 01:01:28.*500 kg.*17,500 kg.*No free service/,
+    /6,000,000 km.*18 d 01:01:28.*500 kg.*17,500 kg.*no station in high orbit/i,
   )
   await page.keyboard.down('Enter')
   await page.keyboard.press('Tab')
@@ -550,7 +558,7 @@ test('Stormwatch reviews a paid high orbit separately from transfers and tows', 
     await expect(page.locator('.dpHeader')).toContainText('Flight held · High orbit')
     await expect(page.locator('.dpTrip')).toHaveText('6,000,000 km above Jupiter')
     await expect(page.locator('.dpRoute')).toContainText(/Two-body tug.*Saturn/)
-    await expect(page.locator('.dpMessage')).toHaveText('No free service in high orbit.')
+    await expect(page.locator('.dpMessage')).toHaveText('There is no station in high orbit.')
     await expect(page.locator('.dpCost > div')).toHaveText([
       'Elapsed time18 d 01:01:28',
       'Fuel cost500 kg',
@@ -584,7 +592,7 @@ test('Stormwatch reviews a paid high orbit separately from transfers and tows', 
   await button(page, 'Quote transfer').tap()
   await present(page, { quote: longTrip, canTransfer: false })
   await expect(page.getByRole('button')).toHaveText(['Cancel transfer', 'Confirm transfer'])
-  await expect(page.locator('.dpRemaining')).toBeHidden()
+  await expect(page.locator('.dpRemaining')).toHaveText('Fuel left17,500 kg')
   await expect(page.locator('.dpOrbit')).toBeVisible()
   await button(page, 'Confirm transfer').tap()
   expect(await last(page)).toEqual({ type: 'confirm' })
