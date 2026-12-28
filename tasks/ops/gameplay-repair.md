@@ -922,3 +922,4 @@ and run non-browser checks on their respective Boats.
 | Lead | `bx_bzt6k8ep` | Check a guest lesson from the homepage on default graphics, including turning the phone, reading the planner, and returning after autosave. |
 | Lead | `bx_bwu223rf` | Reproduce and correct the paused countdown and takeover notice in the default camera, then recheck the cockpit after OP121. |
 | OP122 | `bx_2txc3yvz` | Opus 5.6 High Recheck chase and cockpit during paused countdown and manual takeover after OP121. |
+| OP123 | `bx_2mync876` | Opus 5.6 High Check the earlier stop over known rough ground against the Io and other matched approaches in G177 after OP120. |
