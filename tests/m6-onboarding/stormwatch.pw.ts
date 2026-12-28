@@ -154,7 +154,7 @@ test('a returning pilot can leave Stormwatch, fly to Shepherd and file for six m
     expect((await slot())!.fuel).toBeLessThan(remaining)
     await click('Service ship')
     await expect.poll(slot, ready).toMatchObject({ berth: 'saturn', surveys: 5, fuel: 18000 })
-    await expect(page.locator('.dpState')).toHaveText('Fuel 18000 kg')
+    await expect(page.locator('.dpState')).toHaveText('Fuel 18,000 kg')
     await snap(page, 'serviced')
   })
 
@@ -175,7 +175,7 @@ test('a returning pilot can leave Stormwatch, fly to Shepherd and file for six m
       .toBeGreaterThan(serviced!.revision!)
     await reload()
     await expect(page.locator('.dpName')).toHaveText('Shepherd')
-    await expect(page.locator('.dpState')).toHaveText('Fuel 18000 kg')
+    await expect(page.locator('.dpState')).toHaveText('Fuel 18,000 kg')
     await missions()
     await expect(office.locator('.standing')).toHaveText('Navigator · 8 merit')
     await expect(button('Active')).toBeHidden()

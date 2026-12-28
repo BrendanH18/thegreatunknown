@@ -153,7 +153,9 @@ test('a stock Earth pilot can survey the Moon, jump, resume and reach Meridian w
     await click('Quote transfer')
     await expect(button('Confirm transfer')).toBeEnabled(ready)
     await expect(button('Confirm tow')).toBeHidden()
-    const cost = parseFloat(await page.locator('.dpFuelLabel + b').innerText())
+    const cost = parseFloat(
+      (await page.locator('.dpFuelLabel + b').innerText()).replaceAll(',', ''),
+    )
     expect(cost).toBeGreaterThan(0)
     await snap(page, 'meridian')
     await click('Confirm transfer')
@@ -162,7 +164,7 @@ test('a stock Earth pilot can survey the Moon, jump, resume and reach Meridian w
     const atStation = home - 1000 - cost
     const tank = page.locator('.dpState')
     await expect(button('Guided approach')).toBeEnabled()
-    const shown = Number((await tank.innerText()).match(/\d+/)?.[0])
+    const shown = Number((await tank.innerText()).replaceAll(',', '').match(/\d+/)?.[0])
     expect(Math.abs(shown - atStation)).toBeLessThanOrEqual(0.505)
     await expect(button('Capture')).toBeDisabled()
     await click('Guided approach')
@@ -178,7 +180,7 @@ test('a stock Earth pilot can survey the Moon, jump, resume and reach Meridian w
     expect((await slot())!.fuel).toBeLessThan(atStation)
     await click('Service ship')
     await expect.poll(slot, ready).toMatchObject({ berth: 'earth', fuel: 18000, surveys: 2 })
-    await expect(tank).toHaveText('Fuel 18000 kg')
+    await expect(tank).toHaveText('Fuel 18,000 kg')
     await snap(page, 'serviced')
   })
 })

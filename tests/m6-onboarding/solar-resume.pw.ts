@@ -153,7 +153,7 @@ test('resume the first solar coast from 12,900 kg at Earth and pay for Mars capt
   await expect.poll(slot, ready).toMatchObject({ berth: 'mars', fuel: 18_000 })
   await page.reload()
   await expect(page.locator('.dpName')).toHaveText('Aster Vale', ready)
-  await expect(page.locator('.dpState')).toHaveText('Fuel 18000 kg')
+  await expect(page.locator('.dpState')).toHaveText('Fuel 18,000 kg')
   await snap(page, 'serviced')
   await writeFile(
     test.info().outputPath('solar.json'),

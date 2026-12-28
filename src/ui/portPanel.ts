@@ -55,6 +55,9 @@ const transferHint = `Two-body assist · Skip to ${stagingRange} m, then dock.`
 const towHint = `Free tow · Skip to ${stagingRange} m, then dock.`
 const quantity = new Intl.NumberFormat('en-CA')
 const approachFuel = new Intl.NumberFormat('en-CA', { maximumFractionDigits: 2 })
+// Keep the units and precision chosen by measure and the exact hundredths on a quote.
+const groupDigits = (digits: string) => quantity.format(Number(digits))
+const grouped = (reading: string) => reading.replace(/^-?\d{4,}/, groupDigits)
 const highOffer = `Tug for long transfers · ${highOrbitFeeKg}\u00a0kg fee. Full tank required.`
 const highTitle = `${quantity.format(highOrbitAltitude / 1000)} km above Jupiter`
 const highHint = 'Two-body tug · Skip the coast, then plan a transfer to Saturn.'
@@ -69,7 +72,7 @@ const seconds = (value: number) => {
   const clock = [Math.floor(total / 3600) % 24, Math.floor(total / 60) % 60, total % 60]
     .map((n) => String(n).padStart(2, '0'))
     .join(':')
-  return days ? days + ' d ' + clock : clock
+  return days ? quantity.format(days) + ' d ' + clock : clock
 }
 
 // The pilot plans before the next step. Use the current capture gate even
@@ -329,13 +332,13 @@ export function createPortPanel(
     confirmHigh = button('confirmHigh')
   let enableConfirmation = 0
   function guardConfirmation() {
-    // On a phone, Confirm can appear directly under the finger that asked
-    // for a quote. A second tap must not spend fuel or accept a long tow.
+    // Touch hit testing can reach Confirm even just outside its bounds,
+    // including below Quote high orbit on a compact phone.
     // Cancel stays available and telemetry updates never restart the delay.
     clearTimeout(enableConfirmation)
-    confirm.disabled = confirmTow.disabled = true
+    confirm.disabled = confirmTow.disabled = confirmHigh.disabled = true
     enableConfirmation = window.setTimeout(() => {
-      confirm.disabled = confirmTow.disabled = false
+      confirm.disabled = confirmTow.disabled = confirmHigh.disabled = false
     }, 450)
   }
   const close = button('close'),
@@ -567,7 +570,7 @@ export function createPortPanel(
         else cancel.removeAttribute('aria-describedby')
         confirm.hidden = !trip || !!trip.tow || !!trip.highOrbit
         confirmTow.hidden = !trip?.tow || !!trip.highOrbit
-        if (trip && !high) guardConfirmation()
+        if (trip) guardConfirmation()
         writeReading(cancel, high ? 'Cancel' : trip?.tow ? 'Cancel tow' : 'Cancel transfer')
         writeReading(tripTitle, high ? highTitle : trip?.tow ? 'Station tow' : 'Two-burn transfer')
         writeReading(route, high ? highHint : trip?.tow ? towHint : transferHint)
@@ -580,7 +583,7 @@ export function createPortPanel(
               ' orbit · ' +
               measure(Math.sqrt(port.mu / port.radius), true) +
               ' · ' +
-              Math.round(port.period / 60) +
+              quantity.format(Math.round(port.period / 60)) +
               ' min',
           )
       }
@@ -597,7 +600,7 @@ export function createPortPanel(
       } else {
         // A fraction short of a full tank still needs service at Stormwatch.
         const kg = stormwatch ? Math.floor(data.fuel) : Math.round(data.fuel)
-        const fuel = (data.fuel > 0 && data.fuel < 1 ? '<1' : kg) + '\u00a0kg'
+        const fuel = (data.fuel > 0 && data.fuel < 1 ? '<1' : quantity.format(kg)) + '\u00a0kg'
         writeReading(
           activeMode,
           berth ? 'Berthed' : near ? modeLabels[data.mode] : (port?.world ?? 'Station'),
@@ -637,7 +640,7 @@ export function createPortPanel(
         mission.classList.toggle('ready', reportReady)
         if (controlsChanged) {
           const count = data.calls.find((call) => call.bodyId === station)?.count
-          writeReading(visits, count ? 'Visit ' + count : '')
+          writeReading(visits, count ? 'Visit ' + quantity.format(count) : '')
           service.disabled = !data.canService
           depart.disabled = !data.canDepart
           quoteHigh.disabled = !canQuoteHigh
@@ -652,7 +655,10 @@ export function createPortPanel(
         writeReading(
           orbit,
           port && reading
-            ? 'Range ' + measure(reading.range) + ' · Closing ' + measure(reading.closing, true)
+            ? 'Range ' +
+                grouped(measure(reading.range)) +
+                ' · Closing ' +
+                measure(reading.closing, true)
             : 'Local guidance begins within ' + measure(pilotRange) + '.',
         )
         transit.hidden = !canTransfer && !trip
@@ -663,8 +669,9 @@ export function createPortPanel(
           writeReading(fuelLabel, supply ? 'Fuel added' : 'Fuel cost')
           writeReading(
             values[1]!,
-            (kg > 0 && kg < 0.01 ? '<0.01' : (supply ? '+' : '') + kg.toFixed(high ? 0 : 2)) +
-              ' kg',
+            (kg > 0 && kg < 0.01
+              ? '<0.01'
+              : (supply ? '+' : '') + grouped(kg.toFixed(high ? 0 : 2))) + ' kg',
           )
           writeReading(values[2]!, measure(trip.deltaV, true))
           // The quote ends at staging. The jets still need fuel to dock.

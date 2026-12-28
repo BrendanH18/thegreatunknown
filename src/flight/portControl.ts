@@ -398,9 +398,11 @@ export function createPortControl(
       } else if (result.ok) {
         d.quote = structuredClone(result.trip)
         const tow = result.trip.tow
-        d.message = tow
-          ? `Flight held · Ship has ${Math.floor(tow.available)} of ${Math.ceil(tow.required)} m/s`
-          : 'Flight held · confirm the two burns and coast'
+        if (tow) {
+          const available = Math.floor(tow.available).toLocaleString('en-CA')
+          const required = Math.ceil(tow.required).toLocaleString('en-CA')
+          d.message = `Flight held · Ship has ${available} of ${required} m/s`
+        } else d.message = 'Flight held · confirm the two burns and coast'
       } else d.message = result.message
       return
     }
