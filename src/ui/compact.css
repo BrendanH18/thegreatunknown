@@ -680,6 +680,333 @@
   }
 }
 
+/* On a short landscape screen the overhead panel is on the right.
+   Stack the guidance and lesson to its left and put flight messages
+   below the instrument, across the sight from the lesson. */
+@media (width >= 471px) and (height <= 510px) {
+  #hud:not(:has(dialog[open])):has(
+      > div:not([hidden])
+        > .tgu.with-entry:not(.paused, .landingOpen, .stationOpen, [hidden])
+        > :is(.lesson, .guidance:not([hidden]))
+        ~ section[hidden]
+    ) {
+    & .tgu.with-entry:not([hidden]):has(> section[hidden]) {
+      --lesson-width: min(375px, 42% - var(--edge));
+      & > .guidance:not([hidden]) {
+        top: 54px;
+        width: var(--lesson-width);
+        background: none;
+        border: 0;
+        padding: 0;
+        gap: 2px;
+        grid-template-columns: auto auto max-content;
+        font-size: 12px;
+        line-height: 1.1;
+        text-shadow: var(--outline);
+        & .phase {
+          grid-area: 1/1/2/-1;
+        }
+        & > div {
+          grid-row: auto;
+        }
+        & .abort {
+          grid-area: 2/3/4;
+          width: 60px;
+          padding: 0;
+          text-shadow: inherit;
+        }
+        /* Time warp moves into guidance on a coast. Keep the arrows in
+         their original header row, clear of the countdown. */
+        & .warp {
+          left: 0;
+          top: -46px;
+          @media (width > 600px) {
+            left: 52px;
+          }
+          transform: none;
+          border: none;
+          & div {
+            min-width: 68px;
+          }
+          & small {
+            letter-spacing: normal;
+          }
+          & b {
+            font-size: 15px;
+          }
+        }
+        &:has(> .warp) {
+          grid-template-columns: 1fr auto;
+          & .abort {
+            grid-area: 2/2/4;
+            width: auto;
+            padding-inline: 4px;
+          }
+        }
+        & ~ .lesson {
+          top: 134px;
+        }
+      }
+      & > .lesson {
+        position: absolute;
+        inset: 58px auto auto var(--edge);
+        width: var(--lesson-width);
+        max-width: none;
+        min-height: 0;
+        display: flex;
+        margin: 0;
+        background: none;
+        text-shadow: var(--outline);
+        font-size: 12px;
+        line-height: 1.15;
+        gap: 0 4px;
+        padding: 0 0 0 5px;
+        border: 0;
+        border-left: 2px solid var(--signal);
+        & .brief {
+          position: static;
+          order: 0;
+          clip-path: none;
+          width: auto;
+          height: auto;
+          background: none;
+          box-shadow: none;
+          padding: 0;
+          border: 0;
+          text-wrap: pretty;
+        }
+        & .brief small {
+          display: inline;
+          font-family: inherit;
+          text-transform: none;
+          letter-spacing: normal;
+        }
+        & b {
+          font-size: 13px;
+          margin-right: 4px;
+        }
+        & button {
+          padding: 0 3px;
+          max-width: none;
+        }
+        & button:not(:active, :hover, :focus-visible) {
+          color: var(--signal);
+          text-shadow: inherit;
+          background: none;
+          text-decoration: underline;
+          text-underline-offset: 3px;
+          border-color: transparent;
+          box-shadow: none;
+        }
+        & .lessonMoon:is(:active, :hover, :focus-visible) {
+          background: #0a2135;
+        }
+        &:has(:is(.lessonStart, .lessonMoon):not([hidden])) {
+          flex-wrap: wrap;
+          & .brief {
+            flex-basis: 100%;
+          }
+        }
+      }
+      & > .guidance ~ .mission,
+      & > .guidance ~ .lesson[data-guidance] ~ .mission {
+        position: absolute;
+        inset: 44% 58px auto auto;
+        margin: 0;
+        box-sizing: border-box;
+        max-width: min(360px, 50% - 96px);
+        font-size: 12px;
+        line-height: 1.15;
+        & svg {
+          display: none;
+        }
+      }
+      /* With both sound choices visible on the right, use the space under
+       the lesson for the receipt instead. */
+      @media (width > 760px) and (height > 350px) {
+        & > .guidance[hidden] ~ .mission {
+          inset: 46% auto auto var(--edge);
+          max-width: var(--lesson-width);
+        }
+      }
+      /* The canopy display moves to the middle on squarer screens. */
+      @media (aspect-ratio <= 7/5) {
+        &.cockpit > .guidance:not([hidden]) {
+          grid-template-columns: repeat(4, auto) max-content;
+          width: calc(100% - 2 * var(--edge));
+          & .phase {
+            grid-area: 1/1/2/5;
+          }
+          & .abort {
+            grid-area: 1/5/3;
+            width: auto;
+            padding: 0 4px;
+          }
+          & > div:not(.warp) {
+            grid-row: 2;
+          }
+        }
+        &.cockpit > .guidance ~ .lesson[data-stage] {
+          top: 46%;
+        }
+      }
+      &:has(> .lesson:is([data-stage='scan'], [data-stage='collect'])) .scan:enabled,
+      &:has(> .lesson:is([data-stage='orbit'], [data-stage='check'], [data-stage='stopped']))
+        .maps {
+        box-shadow: 0 0 0 2px #ffc477;
+      }
+      @media (width < 700px), (height <= 350px) {
+        & :is(.flight, .target, .guidance) small,
+        & .flight .fuel {
+          font-family: inherit;
+          font-size: 11px;
+          font-weight: 650;
+          letter-spacing: normal;
+          text-transform: none;
+        }
+        & .flight .state small {
+          text-transform: capitalize;
+        }
+        & .flight .fuel {
+          line-height: 1.15;
+          gap: 2px;
+          padding-inline: 2px;
+          box-shadow: none;
+          justify-self: end;
+        }
+        & .flight .mass {
+          font-size: 14px;
+          line-height: 1.05;
+        }
+        & .flight :is(.alt, .speed) {
+          font-size: 16px;
+        }
+        & nav svg {
+          width: 18px;
+          height: 18px;
+        }
+        & :is(.controls, .scan, .frameTarget) svg {
+          display: none;
+        }
+        &
+          :is(.frameTarget, .flights, .controls, .scan:enabled, .entry:has(strong:empty)):not(
+            :active,
+            :hover,
+            :focus-visible
+          ) {
+          background: none;
+          border-color: transparent;
+        }
+        & :is(.frameTarget, .flights, .controls):not(:active, :hover, :focus-visible),
+        & .scan:enabled:not(:active, :hover, :focus-visible) .surveyAction span {
+          text-decoration: underline;
+          text-underline-offset: 3px;
+        }
+        & .flight :is(.altUnit, .speedUnit),
+        & .scan:enabled:not(:active, :hover, :focus-visible) :is(.surveyAction, .surveyLimit) {
+          background: none;
+          box-shadow: none;
+        }
+        & :is(.entry, .range, .surveyLimit, .mission.feedback:not(.critical)) {
+          font-size: 11px;
+        }
+        & :is(.target .name, .flight .thrust, .controls, .frameTarget, .flights, .guidance .abort) {
+          font-size: 12px;
+        }
+      }
+      @media (width < 600px) and (height <= 350px) {
+        & .bore {
+          filter: drop-shadow(1px 0 var(--key)) drop-shadow(-1px 0 var(--key))
+            drop-shadow(0 1px var(--key)) drop-shadow(0 -1px var(--key));
+        }
+        & > .guidance:not([hidden]),
+        & > .lesson {
+          font-size: 11px;
+        }
+        & .mission.feedback:not(.critical) {
+          letter-spacing: -0.02em;
+        }
+        & .lesson .brief b {
+          font-size: 12px;
+        }
+        & .saveWait {
+          font-size: 11px;
+          line-height: 1;
+        }
+
+        & .scan:has(+ .saveWait:not(:empty)) {
+          font-size: 12px;
+        }
+        & .scan:has(+ .saveWait:not(:empty)) em {
+          font-size: 11px;
+        }
+        & .guidance:not([hidden]) .abort {
+          font-size: 11px;
+        }
+        & .lesson[data-stage='offer'] {
+          border: 0;
+          padding: 0;
+        }
+
+        & .flight .fuel {
+          line-height: 1;
+        }
+        & .flight .mass {
+          line-height: 1;
+        }
+
+        /* As in portrait, prioritise height and the unsaved receipt during
+         an Autopilot burn. Inspect still describes distance and temperature. */
+        &
+          > .guidance[data-auto='burning']
+          ~ .mission.feedback:not([hidden], .warning)
+          ~ footer
+          .target:has(.temperature:not(:empty))
+          :is(.centre, .centreLabel, .temperature) {
+          position: absolute;
+          clip-path: inset(50%);
+        }
+      }
+    }
+    /* Use the existing sound disclosure when two live columns leave no
+     room for inline choices. Keep its menu away from the message. */
+    & > .flight-sound:not([hidden]):has(.soundOptions) {
+      @media (width <= 760px), (height <= 350px) {
+        & .soundOptions {
+          display: block;
+        }
+        &:has([aria-expanded='false']) {
+          top: 44%;
+          width: 44px;
+          padding: 0;
+          &::before,
+          & button:not(.soundOptions) {
+            display: none;
+          }
+          & span {
+            position: absolute;
+            clip-path: inset(50%);
+            width: 1px;
+            height: 1px;
+            overflow: hidden;
+          }
+        }
+      }
+      &:has([aria-expanded='true']) {
+        top: calc(env(safe-area-inset-top) + 56px);
+        width: max-content;
+        flex-wrap: nowrap;
+        padding: 0 2px;
+        gap: 0;
+        & span {
+          width: auto;
+          margin-inline: 5px;
+        }
+      }
+    }
+  }
+}
+
 /* The burn lesson shares the navigation row with Abort on short phones.
    Keep its readings outlined over the sky in both portrait layouts. */
 @media (max-width: 470px) and (min-height: 480px) {

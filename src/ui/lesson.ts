@@ -64,7 +64,7 @@ const offers = {
   guiding: ['Guidance active', 'Hiding tips keeps the burn armed.'],
 } as const satisfies Record<Invitation, readonly [string, string]>
 
-// In short portrait flight the action and its shortcut sit beside the tip.
+// In compact flight the action and its shortcut sit beside the tip.
 // Keep the live region and button descriptions intact on rotation.
 type Tip = readonly [string, string]
 const shortTips: Partial<Record<Invitation | Hint['stage'] | 'replay', Tip>> = {
@@ -154,6 +154,7 @@ export function lessonView(
   const lifetime = new AbortController()
   const pointer = globalThis.matchMedia?.('(pointer: coarse)')
   const portrait = globalThis.matchMedia?.('(width < 388px) and (480px <= height <= 600px)')
+  const landscape = globalThis.matchMedia?.('(471px <= width < 600px) and (height <= 350px)')
   const box = document.createElement('div')
   box.className = 'lesson'
   box.setAttribute('role', 'group')
@@ -285,7 +286,11 @@ export function lessonView(
         : name === 'stopped' && currentPlan === 'saved'
           ? 'review'
           : name
-    const tip = host === hud && portrait?.matches ? shortTips[tipName] : undefined
+    // On a short landscape phone the burn and its reminder share a column.
+    // Keep the full survey instructions and steering warning before ignition.
+    const compact =
+      portrait?.matches || (landscape?.matches && (tipName === 'guiding' || tipName === 'firing'))
+    const tip = host === hud && compact ? shortTips[tipName] : undefined
     const copy = tip ?? (invitation && offers[invitation])
     const headline = copy?.[0] ?? hint?.title ?? ''
     const action = hint?.action
