@@ -1223,3 +1223,40 @@ alongside Exploration when loading, transferring or replacing a save.
   can already afford, including trade-ins and both jump fares. A
   return to Sol comes out at Earth. Keep any unfinished mission
   at another world active.
+- Keep a local Two bearings assignment on its moon when the ship has
+  a jump drive. The pilot needs a sideways component for the second
+  reading. Offer an editable turn on a suitable rising coast and check
+  the orbit before suggesting time warp. Keep the first reading through
+  a return to the ground or an interruption.
+- Include 3.25 seconds of thrust for a paid climb to allow for Cut and
+  the display update. Check the cost with the engine left after any
+  proposed equipment trade. A later Cut can still spend the fare.
+- Give an active To orbit climb priority over pre-launch cost estimates.
+  An ascent already under way can have less fuel than a new start needs.
+- Keep the next action in the impact warning after the first survey
+  reading. Give the pilot time to open the landing controls after
+  missing a turn. Do not light the engine on the pilot's behalf.
+- In low Rate flight on rough ground, allow time for a sideways move
+  and a stop. Keep the pilot's choice of direction. Moving downhill or
+  toward rougher ground can still use more fuel than the estimate.
+- Slow a missed survey turn on final descent. A vertical escape gets
+  a warning and a choice to speed up again. Leave a deliberate
+  departure with a clear periapsis under pilot control. Keep scan
+  instructions to climb out of a valley off the deck during recovery.
+- Allow drift to stop before recommending Settle when the pilot has
+  the usual 15 seconds of hover to spare. Keep the low fuel warning
+  through a slow crossing onto rough ground, even after selecting
+  Settle. A late pilot can still brake and descend together.
+- Give the pilot three seconds to stop a slow Settle on uneven ground.
+  A pilot who already asked to hover can finish braking below 3.5 m
+  if the estimated stop stays clear of the gear. Keep the warning
+  about fuel active through that change.
+- Ignore internal triangle seams when computing pad contact normals.
+  Retain the need for three supporting feet and a stable hold. A ship
+  balanced on two pads does not get a landing, a save or a free push.
+- Clear a refusal as soon as the next warp request succeeds. Keep other
+  flight notices and the acknowledgement of a risky departure separate.
+- Keep 44 px steering keys and the artificial horizon stationary on
+  short phones. While those keys cover the side instruments, put
+  periapsis, heat and remaining Δv in the gap below the sight. The
+  ordinary flight strip already gives fuel, throttle and the target.

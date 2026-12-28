@@ -223,8 +223,13 @@ for the observer.
   the file and resolve the warning. Storage failure, unsafe flight
   and an occupied interruption slot can all prevent a new checkpoint.
 - On the smallest phones, the [open steering keys](EVIDENCE.md#steering-with-a-burn-armed)
-  can hide some side readings, including periapsis. Closing Controls
-  restores them. The keys retain their 44 px touch targets.
+  take up the side panels. At 320 × 480, Pe, heat and Δv move between
+  the keys, which retain 44 px touch targets. Closing Controls restores
+  the panel. Check readability with a real pilot's thumbs on the glass.
+- Three supporting feet take time on uneven ground. A rare [diagonal
+  landing](EVIDENCE.md#a-landing-that-never-finished-on-mars) took a
+  minute on Mars and one took 203 simulated seconds on Deimos. Pace
+  can speed up the wait. The ship still needs to settle before saving.
 - The controlled runs used isolated Boat profiles, software rendering,
   emulated touch, simulated controller input and test accounts. Linux
   WebKit does not establish native Safari behaviour. Live account sync,

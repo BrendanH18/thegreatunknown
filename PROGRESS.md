@@ -1864,3 +1864,54 @@ reloaded at Earth with 1,308 kg and scanned again. The separate task
 to dock at Mars was still active. The [controller checks](tasks/ops/gameplay-repair/G157/HANDOFF.md)
 also covered regaining a clear site on Mars with just 11.7 kg left
 after landing.
+
+[Two bearings](tasks/ops/gameplay-repair/EVIDENCE.md#a-second-reading-on-enceladus)
+now has a route past the first scan on Enceladus, Miranda, Mimas and
+Deimos. The four controller flights filed and restored with both
+reports. On Enceladus the 320 × 480 flight reached 45.7° separation.
+The fresh browser checks included reuse of the chart and the Moon
+draft across Chrome, Chromium and Linux WebKit. The survey turn remains
+a suggestion that the pilot can edit before executing.
+
+The [missed turn](tasks/ops/gameplay-repair/EVIDENCE.md#missing-the-survey-turn)
+also has a way home. The 320 × 480 flight returned to 1× during the
+final descent and the pilot selected Approach after six seconds.
+The controller continued through touchdown with a full hull and the
+first bearing intact. The first fix also slowed deliberate departures.
+The repeat left Enceladus at 100× and recovered a vertical flight
+on Deimos after acknowledging the escape warning.
+
+The [drift tests](tasks/ops/gameplay-repair/G169/HANDOFF.md) now follow
+seven flights with a delay at each tap. A separate replay of 534
+marginal starts recovered 18 of the 22 ships that had received
+contradictory instructions. Four other pilots had to reverse their
+next sidestep to land. On [Triton](tasks/ops/gameplay-repair/G165/HANDOFF.md)
+a pilot who cut 3.2 seconds after the cue still had enough fuel for
+two jumps. An assisted climb on Titania, Pluto or Triton keeps its
+own cue until it finishes or the pilot takes control.
+
+The last low-fuel cases were distinct. On Io the pilot selected Zero
+rates on time, crossed 3.5 m during braking and was then told to climb.
+[Allowing time to react](tasks/ops/gameplay-repair/G170/HANDOFF.md)
+and guiding the remaining hover let that flight land with 1.10 kg
+left. On Mars the feet could catch a shared triangle edge. Using the
+adjoining faces for contact let the [same ship](tasks/ops/gameplay-repair/G173/HANDOFF.md)
+settle on three pads, save, reload and launch at full integrity.
+
+On a survey climb, trying to speed up with Rate flying, steering held
+or the flight paused now explains the refusal. An accepted retry drops
+that message immediately. The [Deimos flight](tests/bearingRecovery.test.ts)
+also checks a fresh warning on a second departure.
+
+Opus checked 598 parked ships on twelve worlds against the new contact
+normals. Each restored and launched. All 1,363 paired hard arrivals and
+obstructions kept the same outcome. Rare diagonal poses can take a
+minute on Mars or longer on Deimos. The pilot can increase Pace while
+the feet settle. On Io, repeating the flight with 57 seconds of fuel
+revealed another instruction to climb. G174–176 check both fuel levels
+and an already powered hover just over the gear.
+
+On a short phone, Controls carries Pe, heat and remaining Δv between
+the hand controls. The horizon and sight remain clear. The lead checked
+the actual ignition countdown, sound choices, takeover and view change
+in Chromium and Linux WebKit. The ten control tests passed.

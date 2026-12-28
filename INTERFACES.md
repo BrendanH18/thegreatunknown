@@ -2347,3 +2347,59 @@ balance and the engine the pilot will have after the trade. For two
 jumps allow space for both arrivals and a new planet in the journal.
 The first bearing on a small moon can come from a climb in scanner
 range even if the moon has no room for assisted orbit.
+
+`Session.firstBearing` exposes the first recorded proof while Two bearings
+awaits its second scan. It is borrowed for display. The proof already
+travels in the mission ledger. Restoring it requires no new save field.
+
+On small airless moons without room for assisted ascent, the mission
+checks launch latitude and a conservative fuel reserve for the turn.
+During a rising coast, `surveyCourse` checks the body, angle, clearances,
+remaining time to point, and the predicted apsides after the rounded
+impulse. **Survey course** in the paused Orbit chart can fill an empty
+draft. The pilot still chooses Add burn and confirms execution. The
+forecast is an estimate. Tides and finite thrust change the actual path.
+The board and scanner reserve their time-warp advice for a clear, bound
+orbit with the engine off and no queued burn.
+
+`MissionScene.ascending` is true while the surface pilot is in To orbit.
+The mission office reads the mode even with the panel closed. The board
+and the flight strip describe the active climb until the controller
+finishes or releases it. The pre-launch estimate still sets the offer
+before the pilot chooses a mode.
+
+When a pilot has one reading on a small moon, the impact warning can
+carry the next survey action. An unassisted flight there with no
+queued burn, clear orbit or clear departure has a 100× ceiling. It
+returns to 1× when falling within 4.5 km of the ground. A vertical
+escape prompts a check once. A second warp request can resume that
+coast. A departing path with periapsis above the terrain can keep
+its speed, even if the ship is still descending toward periapsis.
+The pilot chooses when to use Approach. An active engine fault or
+a need for immediate braking takes priority.
+
+At a free Rate hover from 3.5 to 5 m, uneven ground or a sideways
+move can add 11 seconds to the fuel warning. Keep this allowance
+through a low Settle while moving or over uneven ground. Over a clear
+site, keep the separate stop until the drop alone would leave less
+than three seconds of hover fuel. After Zero rates, show Stopping drift
+while at least 15 seconds of hover remain beyond descent and braking
+and drift is at least 0.08 m/s. With less time, Settle can combine
+braking a slow drift with descent. Gear limits and fuel use are unchanged.
+
+For a low-fuel Settle at −0.5 m/s on uneven ground, show the stop
+instruction from 5.2 m. That includes 0.2 m for sampling and changes
+in clearance. Keep 3.5 m as the minimum to interrupt descent. After
+the pilot requests zero vertical speed, a slow sidestep remains
+available down to 3.2 m if the engines are firing and the projected
+stop clears 3 m. Landing contact uses Rapier’s internal edge correction
+on the terrain. It leaves the terrain heights, three-pad test,
+120-tick hold, crash limits and saved footprint unchanged.
+
+The optional Session.trayInstruments flag moves the side readouts into
+the steering tray in an active cockpit on a phone up to 470 px wide and
+480 to under 640 px high. The controller, fuel and temperatures use the
+same live flight as the physical display. Pe is the orbital periapsis
+minus the radius of the primary. A uniform masks the old legends, leaving
+the horizon in place. No new texture is needed. Closing Controls restores
+the physical legends. The flag is presentation state and is never saved.

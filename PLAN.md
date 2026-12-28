@@ -483,6 +483,11 @@ Before recommending promotion, check all of the following on the combined build.
 - Finish the first survey on the ground. Check what the pilot can do
   with the data and resources just earned, including buying a drive
   before launch and getting back to Earth with both fares paid.
+- Turn a first bearing from a vertical climb into a second reading
+  at least 45° away. Check the actual burn, terrain, recovery and
+  saved report on small moons with and without a drive.
+- Allow the pilot time for each control. Check changes of direction
+  over uneven ground and the transition from a paid climb to Galaxy.
 
 Record the outcomes in the [repair handoff](tasks/ops/gameplay-repair/HANDOFF.md)
 and [Opus 5.6 High log](reviews/LOG.md#integrated-gameplay-reviews--opus-56-high).

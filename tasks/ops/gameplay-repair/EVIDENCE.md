@@ -370,11 +370,23 @@ during alignment from 23,820 to 21,877 of 153,600 pixels. The
 ordinary view and the explicitly opened drawer separately.
 
 The [short portrait](G120/HANDOFF.md) and [landscape](G121/HANDOFF.md)
-checks cover the invitation and guidance on phones. With
-[Controls open at 320 × 480](G122/HANDOFF.md) the keys can still cover
-some side readings, including periapsis (Pe), which the HUD does not
-repeat. The horizon, sight and flight controls stay visible. Closing
-the tray restores the full instrument display.
+checks cover the invitation and guidance on phones. The next check
+with [Controls open at 320 × 480](G122/HANDOFF.md) showed that the
+keys still covered the side readings. Pe was missing everywhere else.
+
+In the [original cockpit](lead/steering/keys-before.png) the pitch keys
+covered the periapsis label. The [revised cockpit](lead/steering/keys-after.png)
+gives Pe, heat and remaining Δv their own space below the sight. The
+keys stay fixed and at least 44 px across. The physical horizon stays
+visible. [Closing Controls](lead/steering/keys-closed.png) restores both
+side displays. The other strip already shows fuel and throttle.
+
+These are Chromium frames from the lead's before and after runs. In
+Linux WebKit, [sound choices during alignment](lead/steering/keys-sound-webkit.png)
+also cleared the horizon, as did the [320 × 536 layout](lead/steering/keys-mid-webkit.png).
+The two engines passed ten [control tests](../../../tests/e2e/control-tray.spec.ts)
+including a real interruption of the burn, taking manual control,
+switching camera and opening and closing the tray.
 
 ## Just clear of Shepherd
 
@@ -864,3 +876,176 @@ Waiting in place until the fuel was gone lost the ship. The pilot
 chooses the direction. The controller checks also cover a handover from
 Approach to Rate or directly from Rate to Settle at 8 m on Mars and Io.
 All four ships reached support with the hull intact.
+
+## A second reading on Enceladus
+
+The [first tests](G159/HANDOFF.md) found a way to reach the second reading
+on Enceladus, Miranda, Mimas and Deimos. Simply speeding up a vertical
+flight had ended in a crash on every one. The [four controller
+flights](../../../tests/surfaceSurvey.test.ts) now use the planner's own
+estimate. Each restores with the first reading, flies the turn, checks
+the low point against terrain, files the second reading and restores
+with both reports and 5 merit. A pilot who needs to land instead can
+[keep the reading through touchdown](G160/HANDOFF.md).
+
+The [browser flight](G164/HANDOFF.md) starts at the saved first reading.
+The captures use a 320 × 480 touch viewport. The same journey ran at
+1280 × 800 with a pointer.
+
+| The pilot's decision | What is visible |
+| --- | --- |
+| [Respond to a collision warning](G164/phone-first.png) | The warning points to Orbit → Survey course. The ship has 17,455 kg of fuel. |
+| [Inspect the proposed turn](G164/phone-review.png) | The current path ends on the surface. The planner explains the sideways burn. |
+| [Fill the draft](G164/phone-survey-course.png) | The suggestion gives the time and Normal component. The numbers are editable. |
+| [Review the burn](G164/phone-survey-burn.png) | The preview covers the burn. Normal 153.04 m/s and T+1159 s remain above the command to coast and execute. |
+| [Return to 1×](G164/phone-second.png) | At 45.2° the ship has 16,653 kg left and the next action is Scan. |
+| [Check the report](G164/phone-report.png) | The readings are 45.7° apart and the star has dropped below the horizon. |
+| [File both readings](G164/phone-filed.png) | The pilot moves from Surveyor to Navigator with 5 merit. |
+
+The [desktop chart](G164/desktop-review.png) and
+[burn confirmation](G164/desktop-survey-burn.png) show the same route.
+The [estimate](G163/HANDOFF.md) accounts for a short survey pass.
+A high-latitude launch with little room can leave a ship on an unsafe
+path within one revolution. The planner withholds the suggestion there.
+No estimate guarantees that the ship remains in orbit indefinitely.
+
+## Missing the survey turn
+
+On Enceladus, add the proposed burn but leave the chart before choosing
+Execute. In the earlier flight at 100× the game crossed the last 4 km
+in less than half a second. Even a pilot who knew where to find the
+landing controls could run out of time.
+
+The [short phone test](../../../tests/e2e/manual-coast.spec.ts) starts
+from a saved first reading. These Chromium captures show three decisions.
+
+1. [Review the queued burn](lead/landing/survey-review.png). The warning
+   names the action even when it replaces the mission objective.
+2. Let the burn pass, then return to 100×. [Below 4.5 km on descent](lead/landing/survey-approach.png)
+   the game drops to 1×. After six seconds the pilot still has 3.485 km
+   of altitude. The warning points to Landing → Approach.
+3. Open Flights → Landing controls → Auto and select Approach.
+   [At handover](lead/landing/survey-recovery.png) the deck shows
+   Approach, with the ship 3.409 km above the site. It no longer
+   instructs the pilot to start the assist again.
+
+Both the missed and successful turns passed in Chrome, Chromium and
+Linux WebKit with a controlled animation clock. The missed-turn test
+ends at handover. The [controller flight](../../../tests/surfaceSurvey.test.ts)
+continues from the same archive through hover and Settle. The hull
+and the first reading survived. A separate descent at 127 m/s on
+Enceladus still reached hover after 25 seconds at 1×. A 30-second
+delay lost the ship. See [OP110](../../../reviews/LOG.md#integrated-gameplay-reviews--opus-56-high).
+
+## Departing with a reading
+
+The first safeguard also held an intentional departure at 1× for
+1,451 seconds on Enceladus. It could say Prepare to land just after
+a successful prograde burn because the ship was still descending
+slightly. The [new flight](../../../tests/surfaceSurvey.test.ts) turns
+for the survey and then executes a 150 m/s prograde burn. The path
+clears the terrain. A single request for 100× carries the ship out
+of Enceladus's sphere of influence within 30 seconds of pilot time.
+
+On a steep climb that risks leaving the moon, the pilot gets a warning
+and can ask for time warp again. The [Deimos flight](../../../tests/bearingRecovery.test.ts)
+chooses 100× briefly, returns to 1×, brakes and lands. The pilot can
+still recover the first reading on reload. A further check found that
+the prompt to press again remained after the pilot had already selected
+100×. It also failed to appear for a second steep ascent after landing.
+Both behaviours reproduced on `0977cfe1`. The [same flight](../../../tests/bearingRecovery.test.ts)
+now checks that the prompt clears and the next takeoff gets its own
+warning.
+
+Closing the landing panel leaves Rate in control. A request for warp
+while Rate was active sounded an alert but lost its explanation on
+the next frame. A paused warp request could even count as accepting
+an escape. In the [repeat flight](../../../tests/bearingRecovery.test.ts)
+the pilot requests warp twice with Rate active, twice while steering
+and once while paused. The clock stays at 1×. The pilot can still
+ask for 100× after releasing the controls and acknowledging the risk.
+This check reads the message from the instrument display model.
+On the landing deck, Approach and gear contact suppress a climb
+instruction from the scan objective at sites below the mean radius.
+
+## Fuel for braking and the next departure
+
+At a low hover on rough terrain, a climb can spend the last of the
+landing reserve. The [sideways move](lead/landing/rough-sidestep.png)
+starts the pilot toward a different site. After Zero rates, the
+[braking status](lead/landing/rough-braking.png) lets the pilot wait
+for drift to stop if enough fuel remains. These two captures isolate
+the landing panel on a 320 × 480 test surface.
+
+The [first low passes](G162/HANDOFF.md) identified the cost of the climb.
+[An earlier warning](G166/HANDOFF.md) gave pilots more time to move.
+[Delayed responses](G167/HANDOFF.md) and a second set of moving starts
+showed that selecting Settle too early could carry the ship over
+another rough patch. The [repeat](G168/HANDOFF.md) kept the warning
+through braking. Of the 22 affected starts, 18 landed intact, up from
+three. No pilot in that set was told to climb after selecting Settle.
+On four other starts the original northward retry failed. Reversing
+south landed all four. The [flight tests](G169/HANDOFF.md) include an
+early Settle on Io and a Mercury touchdown with no fuel left.
+
+With Jump drive 1 fitted, the pilot needs 1,000 kg for two 500 kg jumps.
+The [first three climbs](G161/HANDOFF.md) and [Triton](G165/HANDOFF.md)
+use the lowest whole-kilogram launch offer at 0°, 0° and another
+3.2 seconds of full throttle after the Cut cue. These flights stop at
+the quote. The [5,000 kg departure from Mars](G156/HANDOFF.md) includes
+both paid jumps.
+
+| Launch site | Fuel at launch | Fuel when checking the quote |
+| --- | ---: | ---: |
+| Mars | 3,495 kg | 1,028.80 kg |
+| Moon | 1,729 kg | 1,013.51 kg |
+| Io | 2,315 kg | 1,015.94 kg |
+| Triton | 2,264 kg | 1,010.00 kg |
+
+An extra second can still cost the fare. Cutting after four seconds
+on Triton left 966.49 kg and triggered the low fuel warning.
+When the pilot selects To orbit instead, the [assisted climb](../../../tests/surfaceSurvey.test.ts)
+keeps its own instructions. The mission stops pricing a fresh launch
+while the computer is flying.
+
+## A late stop on Io
+
+The initial [correction for drift](G169/HANDOFF.md) still left a gap.
+At 8 m on Io with 53.6 seconds of hover fuel, a pilot following **Rough ·
+Zero rates** could descend another 0.3 m while the engines arrested the
+fall. Crossing 3.5 m replaced a workable sidestep with a climb. The
+original flight crashed at 53.9 s. Calling for the stop at 5.2 m and
+checking the predicted clearance while braking kept the pilot in control.
+A stop at 19.8 s and one at 20.2 s both landed with 1.10 kg. Heading south
+and taking three seconds per warning left 27.12 kg.
+
+[Three replays](G171/HANDOFF.md) failed on the earlier build and passed
+with the correction. The [paired runs](G170/HANDOFF.md) kept all previous
+successes on two sets of selected difficult flights. Four more ships
+landed across 668 starts. The original reviewer’s full set of 481 traces
+was unavailable. This does not establish a general landing success rate.
+
+## A landing that never finished on Mars
+
+After a 1 m/s westward move and a stop, the ship remained perched on two
+diagonally opposite feet for more than two minutes. A shared edge in the
+terrain mesh caught a rounded foot. Using the normals of the [adjacent
+faces](G172/HANDOFF.md) allowed the ship to roll naturally onto a third
+pad. The original three-pad and 120-tick stability tests still apply.
+A perfectly balanced artificial saddle can still hold just two feet.
+
+The [Mars journey](G173/HANDOFF.md) reached support at 33.60 seconds with
+103.37 kg. The streamed save was checked, transferred in memory and
+restored onto fresh gear. Launch released the pads at 4.04 m and
+accelerated to 2.99 m/s with 80.27 kg remaining. This exercise tested
+the reader, verifier and simulation. Separate browser runs test storage.
+
+## A refused warp followed by a successful one
+
+Opus repeated the Deimos departure on both builds. Rate remained at
+3 m/s while the controls explained the 1× lock. All six held axes
+asked the pilot to release the controls. The original pause message
+could stay visible at 2× for four seconds. The [retry test](../../../src/flight/actions.test.ts)
+now checks that a successful tap immediately clears its own refusal
+and preserves newer, unrelated information. The focused actions,
+autopilot and survey run passed all 99 tests.
