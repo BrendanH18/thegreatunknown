@@ -1,0 +1,108 @@
+import { afterEach, expect, it, onTestFinished, vi } from 'vitest'
+import { nearSurfaceStart } from '../src/flight/landingStart'
+import { practiceGap } from '../src/flight/practiceWorlds'
+import { landingRuntime } from '../src/physics/landingContact'
+import { add, unit } from '../src/physics/vectors'
+import { fuelAdvice, lowFuelCue, panelDescentAdvice } from '../src/ui/landingRisk'
+import { solarSystem } from '../src/universe'
+import { openJourney } from './fixtures/journey'
+
+const system = solarSystem()
+afterEach(() => vi.unstubAllGlobals())
+
+async function approach(bodyId: string, fuel: number) {
+  await landingRuntime()
+  const start = await nearSurfaceStart(
+    system,
+    1,
+    { bodyId, site: null },
+    undefined,
+    new AbortController().signal,
+  )
+  const { ship } = start
+  ship.position = add(ship.position, unit(ship.position), 5.5 - practiceGap)
+  ship.fuel = fuel
+  const { t, play, close } = openJourney(system, 1, 'sandbox', start)
+  onTestFinished(close)
+  const deck = t.landing!
+  const rate = (vertical: number, east = 0) =>
+    deck.command({ type: 'rate', vertical, east, north: 0 })
+  function step(seconds = 0.5) {
+    for (let i = 0; i < 60 * seconds; i++) play.step(1 / 60)
+    return deck.view()!
+  }
+  function cue() {
+    const display = deck.view()!
+    const session = play.present(1, 0)
+    const advice = panelDescentAdvice(display, session)
+    return advice === fuelAdvice || (!advice && display.message.startsWith('Low fuel'))
+      ? lowFuelCue(display, session.flight)
+      : ''
+  }
+  return { ship, deck, play, rate, step, cue }
+}
+
+it.each([
+  ['europa', 56, 1],
+  ['ganymede', 61, 1],
+  ['callisto', 52, 1],
+  ['moon', 52, 2],
+] as const)(
+  'keeps Settle active through the braking turn on %s with %i kg and East %i m/s',
+  async (bodyId, fuel, east) => {
+    const { ship, deck, rate, step, cue } = await approach(bodyId, fuel)
+    rate(0, east)
+    step()
+    for (let s = 0.5; s < 10 && !cue(); s += 0.5) step()
+    if (east === 2) {
+      step(1)
+      expect(cue()).toContain('Zero rates')
+      rate(0)
+      step()
+      expect(cue()).toContain('Stopping drift')
+      for (let s = 0.5; s < 6 && cue().includes('Stopping drift'); s += 0.5) step()
+      step(1)
+    } else step(3)
+    expect(cue()).toContain('Settle −0.5 now')
+    rate(-0.5)
+    let peakTilt = 0
+    for (let s = 0; s < 20 && !ship.landed && ship.integrity > 0; s += 0.5) {
+      const { phase, settling, reading } = step()
+      if (phase === 'preparing') await new Promise<void>((resolve) => setImmediate(resolve))
+      if (settling || (phase !== 'free' && phase !== 'contact')) continue
+      peakTilt = Math.max(peakTilt, reading.tilt)
+      expect(cue()).toBe('Low fuel · Settle −0.5 active')
+    }
+    expect(peakTilt).toBeGreaterThan(10)
+    expect(deck.view()!.phase).toBe('supported')
+    expect(ship.integrity).toBe(1)
+    expect(ship.fuel).toBeGreaterThan(0)
+  },
+)
+
+it('allows the braking lean only during a powered Settle with room to level', async () => {
+  const { rate, step, play } = await approach('callisto', 52)
+  rate(0, 1)
+  step(9)
+  rate(-0.5)
+  const display = step(2)
+  const { reading } = display
+  const { flight } = play.present(1, 0)
+  expect(reading.tilt).toBeGreaterThan(10)
+  expect(lowFuelCue(display, flight)).toContain('Settle −0.5 active')
+  expect(lowFuelCue({ ...display, throttle: 0 }, flight)).toBe(fuelAdvice)
+  for (const change of [{ gap: 2 }, { tilt: 18 }, { east: 2 }, { vertical: -1 }]) {
+    expect(lowFuelCue({ ...display, reading: { ...reading, ...change } }, flight)).toBe(fuelAdvice)
+  }
+  const hover = {
+    ...display,
+    vertical: 0,
+    reading: { ...reading, gap: 5.5, east: 0.4, vertical: 0 },
+  }
+  expect(lowFuelCue(hover, flight)).toContain('Stopping drift')
+  expect(lowFuelCue({ ...hover, east: 1 }, flight)).toContain('Zero rates')
+  expect(lowFuelCue({ ...hover, siteHazard: 'Uneven ground' }, flight)).toContain('Uneven ground')
+  const depleted = { ...flight, ship: { ...flight.ship, deltaV: 1 } }
+  expect(lowFuelCue(hover, depleted)).toBe(fuelAdvice)
+  expect(lowFuelCue(display, depleted)).toBe(fuelAdvice)
+})

@@ -344,22 +344,32 @@ export function lowFuelCue(
   if (!level && !settling) return risk
   if ((mode === 'approach' && !approachHover) || (rate && !holding && !settling)) return risk
 
-  // With no sideways demand the Rate pilot is already braking. It
-  // leans up to 0.09 rad near the pads. Allow it to level during the
-  // remaining drop instead of repeatedly asking for another stop.
+  // Rate can lean past 10° while braking before its 3 m tilt cap.
+  // Allow that turn on a powered Settle only after the pilot selects it.
+  const tiltLimit = settling && gap >= 3 && display.throttle > 0 ? 15 : 10
   const correcting =
     rate &&
     !target &&
-    (gap > 1.5 ? tilt < 10 : settling && tilt < 6) &&
+    (gap > 1.5 ? tilt < tiltLimit : settling && tilt < 6) &&
     drift <= Math.min(1.5, 0.75 + (0.09 * gravity * gap) / settleSpeed)
+  const hold = (gravity * gap) / settleSpeed
+  const affordable = flight.ship.deltaV >= hold + drift
   if (!(rate && traverse) && !correcting && (drift >= 0.5 || tilt >= 5)) {
-    if (holding && !target && !hazard && gap > 1.5 && drift >= 0.5 && display.throttle > 0)
+    // After Zero rates the ship can still be turning as drift crosses
+    // 0.5 m/s. Keep the braking status until it levels enough to descend.
+    const levelling = gap >= 3 && tilt < 20 && drift >= 0.08 && affordable
+    if (
+      holding &&
+      !target &&
+      !hazard &&
+      gap > 1.5 &&
+      (drift >= 0.5 || levelling) &&
+      display.throttle > 0
+    )
       return 'Low fuel · Stopping drift'
     return risk
   }
 
-  const hold = (gravity * gap) / settleSpeed
-  const affordable = flight.ship.deltaV >= hold + drift
   if (hazard) {
     if (!affordable) return risk
     if (rough && approachHover) return 'Low fuel · Rough · Rate to move'
