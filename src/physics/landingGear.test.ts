@@ -6,6 +6,7 @@ import { createPilot, createShip } from '../ship'
 import { engineExhaust, thrust } from '../ship/burn'
 import { solarSystem } from '../universe/sol'
 import { createLandingGear, restoreLandingGear } from './landingGear'
+import { verifyParkedSupport } from './parkedSupport'
 import { createOrbitStepper } from './stepper'
 import { norm, sub, vec } from './vectors'
 
@@ -166,6 +167,67 @@ it.each(['moon', 'earth', 'mars', 'titan', 'enceladus', 'venus', 'deimos'])(
   },
   15000,
 )
+
+// The patch under the gear after braking westward on Mars. Start the
+// final drop with the residual tilt from Rate and no engine input.
+function marsTouchdown(vertical: number) {
+  const f = approach('mars', vertical, 0, 103.4, -20.205171652340994, 163.43548281907854)
+  f.pose.position.z = 8.3
+  const half = (0.085 * Math.PI) / 360
+  Object.assign(f.pose.attitude, { x: 0, y: Math.cos(half), z: Math.sin(half) })
+  f.bridge.toInertial(f.pose, f.ship)
+  return f
+}
+
+it('rolls off a loaded diagonal on Mars before accepting support or a saved landing', async () => {
+  const f = marsTouchdown(-0.5)
+  const { gear, ship, body, surface } = f
+  try {
+    gear.enter(body, start)
+    await ready(gear)
+    for (let i = 0; i < 240; i++) f.step()
+    expect(gear.stats()).toMatchObject({ settling: true, loadedMask: 9, nearPads: 2, streak: 0 })
+    expect(ship.landed).toBe(false)
+
+    // Even at rest, the diagonal alone cannot validate an imported flight.
+    const claimed = structuredClone(ship)
+    claimed.landed = true
+    f.bridge.toInertial({ ...f.pose, velocity: vec(), angularVelocity: vec() }, claimed)
+    expect(() => verifyParkedSupport(body, claimed, surface, f.time)).toThrow('Unsupported landing')
+    await expect(
+      restoreLandingGear(claimed, surface, body, f.time, new AbortController().signal),
+    ).rejects.toThrow(/does not match the ground/)
+
+    for (let i = 0; i < 60 * 30 && gear.phase === 'contact'; i++) f.step()
+    expect(gear.phase, gear.message).toBe('supported')
+    expect(gear.stats().nearPads).toBeGreaterThanOrEqual(3)
+    expect(gear.stats().streak).toBeGreaterThanOrEqual(120)
+    expect(gear.stats().bearing).toBeGreaterThanOrEqual(60)
+    expect(ship).toMatchObject({ landed: true, integrity: 1, fuel: 103.4 })
+    verifyParkedSupport(body, ship, surface, f.time)
+    for (let i = 0; i < 120 && gear.phase !== 'free'; i++) f.step(full, true)
+    expect(gear.phase).toBe('free')
+    expect(gear.stats().releaseGap).toBeGreaterThan(4)
+    expect(ship.fuel).toBeLessThan(103.4)
+    expect(f.pose.velocity.z).toBeGreaterThan(0)
+  } finally {
+    gear.dispose()
+  }
+})
+
+it('still registers a hard impact on the same Mars terrain', async () => {
+  const f = marsTouchdown(-3)
+  try {
+    f.gear.enter(f.body, start)
+    await ready(f.gear)
+    for (let i = 0; i < 60 && f.gear.phase === 'contact'; i++) f.step()
+    expect(f.gear.phase).toBe('crashed')
+    expect(f.gear.stats().peakImpact).toBeGreaterThan(2)
+    expect(f.ship).toMatchObject({ landed: false, integrity: 0 })
+  } finally {
+    f.gear.dispose()
+  }
+})
 
 it('moves the terrain patch under a lateral hover without replaying time or impulse', async () => {
   const f = approach('moon', 0, 0.49)
