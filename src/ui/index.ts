@@ -97,6 +97,7 @@ export function createHud(
   const readGuidance = guidanceBox(guidance)
   let phase: BurnPhase | undefined
   let stage: AutopilotDisplay['phase'] | undefined
+  let coastSpeed: AutopilotDisplay['fastCoast']
   let leg: string | undefined
   let command: 'abortBurn' | 'disengage' | undefined
   const pilot = controls(find('.axes'), dispatch, lifetime.signal)
@@ -474,6 +475,7 @@ export function createHud(
     command = offered
     phase = burn?.phase
     stage = auto?.phase
+    coastSpeed = auto?.fastCoast
     leg = auto?.label
     readGuidance(session)
     placeWarp(
@@ -740,6 +742,7 @@ export function createHud(
         paused === session.flight.paused &&
         phase === session.planner?.guidance?.phase &&
         stage === engaged(session.autopilot)?.phase &&
+        coastSpeed === engaged(session.autopilot)?.fastCoast &&
         leg === engaged(session.autopilot)?.label
       )
         return
