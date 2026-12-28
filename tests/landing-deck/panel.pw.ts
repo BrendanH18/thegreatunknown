@@ -5,6 +5,80 @@ import { button, last, mount, publish } from './fixture'
 
 test.beforeEach(mount)
 
+test('paused surface guidance distinguishes a coast forecast from loss of braking', async ({
+  page,
+}) => {
+  await page.clock.install()
+  const forecast = page.locator('.ldForecast')
+  const warning = page.locator('.ldWarn')
+  const show = async (
+    vertical: number,
+    program: 'descend' | 'ascend' | 'coast' | null,
+    fuel = 15000,
+  ) => {
+    await page.clock.fastForward(120)
+    await page.evaluate(
+      ({ vertical, fuel, program }) => {
+        const radius = 1_737_400
+        const altitude = 500
+        const session = {
+          flight: {
+            time: 1,
+            paused: true,
+            altitude,
+            primary: { body: { id: 'moon', radius, mu: 4.9e12 } },
+            orbit: { energy: -1, periapsis: 0 },
+            ship: {
+              frameId: 'moon',
+              position: { x: radius + altitude, y: 0, z: 0 },
+              velocity: { x: vertical, y: 0, z: 0 },
+              dryMass: 6000,
+              fuel,
+              integrity: 1,
+            },
+          },
+          autopilot: {
+            engaged: !!program,
+            request: { program },
+            phase: program === 'coast' ? 'coasting' : 'steering',
+          },
+        } as Session
+        const reading = {
+          ...window.display.reading,
+          bodyId: 'moon',
+          name: 'Moon',
+          gap: altitude - 8,
+          vertical,
+          gravity: 1.62,
+        }
+        const display = { ...window.display, reading, mode: 'manual', fuel, throttle: 0 } as const
+        window.deck.update(display, true, '', true, '', session)
+      },
+      { vertical, fuel, program },
+    )
+  }
+  for (const vertical of [-25, 0, 10]) {
+    await show(vertical, vertical > 0 ? 'ascend' : 'descend')
+    await expect(page.locator('.ldStatus')).toHaveText('Autopilot')
+    await expect(page.locator('.ldPower')).toHaveText('0.0%')
+    await expect(forecast).toHaveText('Impact risk without thrust')
+    await expect(forecast).not.toHaveClass(/ldCaution/)
+    await expect(warning).toBeEmpty()
+  }
+  await show(-150, 'descend')
+  await expect(warning).toHaveText('Impact risk · Check thrust')
+  await expect(forecast).toHaveClass(/ldCaution/)
+  await show(0, 'descend', 0)
+  await expect(warning).toContainText('Fuel exhausted')
+  await expect(forecast).toHaveText('Impact risk · Thrust off')
+  await show(0, 'coast')
+  await expect(forecast).toHaveText('Impact risk · Thrust off')
+  await show(0, null)
+  await expect(page.locator('.ldStatus')).toHaveText('Manual')
+  await expect(forecast).toHaveText('Impact risk · Thrust off')
+  await expect(forecast).toHaveClass(/ldCaution/)
+})
+
 test('Manual can take over external guidance even at zero thrust', async ({ page }) => {
   const manual = button(page, 'Manual')
   const status = page.locator('.ldStatus')

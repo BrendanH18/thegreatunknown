@@ -8,7 +8,7 @@ import type {
 } from '../core/contracts'
 import { flightWarning } from '../game/guide'
 import { createExpedition } from './expedition'
-import { brakeAdvice, panelDescentAdvice, thrustAdvice } from './landingRisk'
+import { brakeAdvice, canBrake, panelDescentAdvice, thrustAdvice } from './landingRisk'
 import { focusFlight } from './menus'
 import { modal } from './movementKeys'
 import { measure, writeReading } from './readings'
@@ -761,13 +761,25 @@ export function createLandingPanel(
         ? display.message
         : (!critical && !caution && holdHint) || (paused ? note.textContent : ''),
     )
-    writeReading(
-      forecast,
+    // Pause clears the live throttle. Descend and the powered climb can
+    // still steer on resume. A scheduled burn alone promises no braking.
+    const auto = session?.autopilot
+    const guided =
+      pausedFlight &&
+      auto?.engaged &&
+      (auto.request?.program === 'descend' ||
+        (auto.request?.program === 'ascend' && auto.phase === 'steering')) &&
+      canBrake(pausedFlight, display)
+    const prediction =
       pausedFlight && !settling && phase !== 'supported'
-        ? (flightWarning(pausedFlight, power > 0 ? 'powered' : 'unpowered') ?? '')
-        : '',
+        ? (flightWarning(pausedFlight, power > 0 || guided ? 'powered' : 'unpowered') ?? '')
+        : ''
+    writeReading(forecast, prediction)
+    // Keep independent alerts (e.g. a collision with another body) amber.
+    forecast.classList.toggle(
+      'ldCaution',
+      paused && !power && !prediction.endsWith('without thrust'),
     )
-    forecast.classList.toggle('ldCaution', paused && !power)
     writeReading(location, 'Here · ' + coordinates(lat, lon))
     if (remove.hidden !== (display.target === null)) remove.hidden = display.target === null
     writeReading(
