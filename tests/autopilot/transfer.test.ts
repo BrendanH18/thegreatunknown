@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { arrivalTime } from '../../src/flight/arrival'
 import { engineExhaust } from '../../src/ship/burn'
 import { cockpit } from './flight'
+import { highOrbit } from './stormwatch'
 import {
   body,
   day,
@@ -207,6 +208,70 @@ describe('transfers through the real flight', { timeout: 60_000 }, () => {
     const out = journey(c, 'pluto')
     expect(out.quote.quote!.summary).toMatch(/^Orbit at about 290 km · /)
     check(c, out, 'pluto', { shape: 0.05, late: 4 * hour, corrections: 30 })
+  })
+})
+
+describe('interplanetary corrections leaving high orbit', { timeout: 60_000 }, () => {
+  const request = { program: 'transfer', targetId: 'saturn' } as const
+  function start(days: number) {
+    const snapshot = highOrbit(days).voyage.snapshot
+    return cockpit(snapshot, { level: snapshot.journal.upgrades.engine })
+  }
+
+  it('covers the flown corrections and high point without spending the onward fuel', () => {
+    const c = start(0)
+    const out = journey(c, request.targetId, 600_000)
+    const quote = out.quote.quote!
+    expect(out.message).toMatch(/^In orbit .* at Saturn$/)
+    const { near, high } = promised(quote.summary)
+    const height = (c.flight().orbit.apoapsis! - body('saturn').radius) / 1000
+    expect(height).toBeGreaterThan(near)
+    expect(height).toBeLessThan(high)
+    expect(split(out.burns).corrections).toBeLessThan(quote.legs.at(-2)!.deltaV)
+    expect(quote.fuelAfter).toBe(1100)
+    expect(c.ship.fuel).toBeGreaterThan(1100)
+    expect(out.used).toBeLessThan(quote.deltaV)
+    expect(Math.abs(out.ended - quote.arrival)).toBeLessThan(2 * day)
+  })
+
+  // Independent whole-flight measurements in km. Avoid replaying decades
+  // of ticks for every departure window on every test run.
+  it.each([
+    [900, 7_730_411],
+    [2500, 337_805],
+    [4500, 206_323],
+    [6500, 898_981],
+  ])('includes the observed high point after %i days', (days, height) => {
+    const quote = start(days).quote(request).quote!
+    const { near, high } = promised(quote.summary)
+    expect(height).toBeGreaterThan(near)
+    expect(height).toBeLessThan(high)
+    expect(quote.fuelAfter).toBe(1100)
+    expect(quote.legs.at(-1)).toMatchObject({ label: 'Steering reserve', deltaV: 25 })
+  })
+
+  it('warns when even an all-fuel capture cannot cover the corrections', () => {
+    const c = start(1600)
+    const quote = c.quote(request).quote!
+    expect(quote.summary).toMatch(/Capture at risk.*too little fuel to brake.*uses all fuel/)
+    expect(quote.summary).not.toContain('×')
+    expect(quote.fuelAfter).toBe(0)
+    expect(quote.legs.at(-1)).toMatchObject({ label: 'Steering reserve', deltaV: 25 })
+    expect(quote.deltaV).toBeCloseTo(deltaVLeft(c.ship, c.game.journal.upgrades.engine), 6)
+  })
+
+  it('quotes the fare at risk but still flies for both fares when braking allows', () => {
+    const c = start(7800)
+    const level = c.game.journal.upgrades.engine
+    const budget = deltaVLeft(c.ship, level) - deltaVLeft({ ...c.ship, fuel: 500 }, level)
+    const out = journey(c, request.targetId, 600_000)
+    const quote = out.quote.quote!
+    expect(quote.summary).toMatch(/High point uncertain.*may cost a jump/)
+    expect(quote.summary).not.toContain('×')
+    expect(quote.fuelAfter).toBe(500)
+    expect(quote.deltaV).toBeCloseTo(budget, 6)
+    expect(out.message).toMatch(/^In orbit .* at Saturn$/)
+    expect(c.ship.fuel).toBeGreaterThan(1100)
   })
 })
 
