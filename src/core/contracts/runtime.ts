@@ -255,7 +255,7 @@ export interface Session {
   readonly journal: Journal
   readonly scanProgress: number
   readonly message: string
-  /** Routine thermal or landing status can yield to a critical flight warning. */
+  /** Thermal and landing status, including trim changes, yield to critical flight warnings. */
   readonly messageIsStatus?: boolean
   readonly debug: Readonly<Record<string, Stats>> | null
 }

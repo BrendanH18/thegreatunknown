@@ -533,11 +533,23 @@ export function createHud(
     )
     const collision = !!hazard && (hazard.startsWith('Impact ') || hazard.startsWith('Terrain '))
     const emptyTank = dry && demand > 0 && !flight.excursion
-    const warning = emptyTank && !collision ? emptyFuel : hazard
     const critical =
       emptyTank ||
       (collision &&
         (!landing || hazard.startsWith('Impact forecast') || !controlledLanding(landing)))
+    // During the last metres of a manual descent the trim itself can
+    // be insufficient. The ship is already firing, so say what to check.
+    const lowTrim =
+      critical &&
+      (landing?.mode === 'manual' || landing?.mode === 'level') &&
+      delivered > 0 &&
+      !dry &&
+      hazard?.startsWith('Impact risk')
+    const warning = lowTrim
+      ? 'Impact risk · Check thrust'
+      : emptyTank && !collision
+        ? emptyFuel
+        : hazard
     const message = session.messageIsStatus && critical ? '' : session.message
     displayedView = view
     firing = Boolean(controls.throttle)

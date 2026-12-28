@@ -98,7 +98,7 @@ async function lunarHover() {
   return rig(false, false, false, start)
 }
 
-it('distinguishes routine trim from pilot feedback through a closed-deck lunar burnout', async () => {
+it('keeps a critical warning eligible through closed-deck trim, burnout and Cut', async () => {
   const { t, ship, play, run } = await lunarHover()
   const deck = t.landing!
   run()
@@ -118,7 +118,7 @@ it('distinguishes routine trim from pilot feedback through a closed-deck lunar b
   play.dispatch({ type: 'abortBurn' })
   expect(run()).toMatchObject({
     message: 'Landing controls released · engines off',
-    messageIsStatus: false,
+    messageIsStatus: true,
   })
   expect(deck.instruments()).toBeNull()
   play.dispose()

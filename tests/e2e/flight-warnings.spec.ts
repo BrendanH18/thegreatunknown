@@ -49,7 +49,7 @@ async function burnLastFuel(page: Page, orbit: boolean) {
   await expect(page.locator('.thrust')).toHaveText('3%')
   await expect(page.locator('.mass')).toHaveText('<1 kg')
   if (orbit) await expect(log(page)).toContainText('Throttle set')
-  else await warning(page, 'Impact risk without thrust', 'low')
+  else await warning(page, 'Impact risk · Check thrust', 'low')
   await advance(page, 48)
   await expect(page.locator('.thrust')).toHaveText('0%')
   await expect(page.locator('.dial small')).toHaveText('No fuel')
@@ -69,7 +69,9 @@ test('a closed deck reports dry trim in safe orbit until Cut', async ({ page }) 
   await expect(log(page)).not.toHaveClass(/warning/)
 })
 
-test('safe surface control and temporary acknowledgements keep their place', async ({ page }) => {
+test('safe trim keeps its reminder but levelling cannot mask an impact warning', async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/play?seed=1&body=moon&lat=15&lon=112')
   await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', ready)
@@ -98,13 +100,14 @@ test('safe surface control and temporary acknowledgements keep their place', asy
   await trim(page)
   await advance(page, 48)
   await expect(page.locator('.thrust')).toHaveText('3%')
-  await warning(page, 'Impact risk without thrust', 'moon')
+  await warning(page, 'Impact risk · Check thrust', 'moon')
   await page.keyboard.press('z')
   await advance(page, 8)
-  await expect(log(page)).toContainText('Level on · Throttle unchanged')
-  await expect(log(page)).not.toHaveClass(/warning/)
+  await expect(page.locator('.state small:last-child')).toHaveText('level')
+  await expect(page.locator('.thrust')).toHaveText('3%')
+  await warning(page, 'Impact risk · Check thrust', 'level-now')
   await advance(page, 246)
-  await warning(page, 'Impact risk without thrust', 'level')
+  await warning(page, 'Impact risk · Check thrust', 'level')
 })
 
 test('dry thrust outranks drag and cooling but releasing it restores the readout', async ({

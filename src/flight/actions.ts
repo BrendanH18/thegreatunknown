@@ -131,6 +131,13 @@ export function createActions(t: Ticks, io: IO) {
     session.messageIsStatus = false
     audio.cue(cue)
   }
+  // Level or trim can leave too little power to slow a descent. Keep
+  // the acknowledgement for the deck, but let the HUD show the danger
+  // immediately. The state and throttle gauges confirm the command.
+  function landingStatus(text: string, cue: 'select' | 'alert' = 'select') {
+    note(text, cue)
+    session.messageIsStatus = true
+  }
   function pause(value: boolean) {
     release()
     if (value) {
@@ -291,7 +298,7 @@ export function createActions(t: Ticks, io: IO) {
       if (t.landing?.assisted) {
         t.landing.command({ type: 'cut' })
         extra.throttle = 0
-        return note('Landing controls released · engines off', 'alert')
+        return landingStatus('Landing controls released · engines off', 'alert')
       }
       const engaged = t.autopilot?.engaged
       if (engaged || (planning.display.guidance && a.type === 'abortBurn')) {
@@ -482,7 +489,7 @@ export function createActions(t: Ticks, io: IO) {
             return note(landingHold, 'alert')
           if (a.hold !== 'damp') return note(trimmedHold, 'alert')
           landing.command({ type: 'mode', mode: 'level' })
-          return note(levelNotice)
+          return landingStatus(levelNotice)
         }
         if (!t.hold(a.hold)) return note('Attitude hold unavailable', 'alert')
         const aborted = planning.message()
@@ -526,7 +533,7 @@ export function createActions(t: Ticks, io: IO) {
       if (extra[axis] || keyboard[axis]) override = true
       controls[axis] = Math.max(axis === 'throttle' ? 0 : -1, Math.min(1, value))
     }
-    if (override && t.landing?.override(pressed === 'throttle')) note(trimNotice)
+    if (override && t.landing?.override(pressed === 'throttle')) landingStatus(trimNotice)
     pressed = null
     if (override && (t.autopilot?.engaged || t.planning.display.guidance)) {
       const throttle = controls.throttle
