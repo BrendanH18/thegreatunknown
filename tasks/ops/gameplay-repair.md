@@ -862,3 +862,4 @@ and run non-browser checks on their respective Boats.
 | G169 | `bx_unvzxhxv` | Follow the actual low-fuel cues through drift, braking onto a rough site and final Settle. Reproduce OP109 and add player regressions. |
 | Lead | `bx_2qr3q645` | Check OP110 departures, warnings and panel instructions. Verify G168 in the cockpit panel. |
 | OP112 | `bx_7fscwaxa` | Opus 5.6 High recheck leaving a survey moon at 100×, preserving the chance to brake, touchdown cues and planned departure after OP110. |
+| OP113 | `bx_pmqwqxf6` | Opus 5.6 High recheck OP109 hazardous drift through braking and touchdown with the G168 and G169 changes. Include late and last-tap cases. |
