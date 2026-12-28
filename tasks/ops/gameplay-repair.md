@@ -389,3 +389,5 @@ and run non-browser checks on their respective Boats.
 | Lead | `bx_hp8v5rb7` | webkit · Verify the physical instrument view in the large cases |
 | Lead | `bx_fhf37xma` | webkit · Verify the physical instrument view in the portrait cases |
 | G97 | `bx_76j5243r` | Check and correct OP32 outbound late-capture advice where refuelling still succeeds. Use real closed-loop voyages to distinguish missed passes from late captures |
+| OP36 | `bx_7nur45pv` | Check combined G94 and G95 including OP33 Mars and Moon warnings in the integrated HUD and real descents |
+| OP37 | `bx_329k3mbp` | Recheck G93 after OP35 findings on interrupted offline pilots and loss of a recovery key to another tab |
