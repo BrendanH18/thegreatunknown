@@ -98,8 +98,14 @@ test('Approach from Damp at 100× shows how to land from the lunar hover', async
       await east.tap()
       for (let i = 0; i < 3; i++) await more.tap()
       await advance(page, 60)
+      const site = deck.locator('.ldSite')
+      if ((await site.textContent()) === 'Check site') {
+        await expect(warning).toHaveText('Zero rates once clear')
+        await expect(warning).toBeInViewport({ ratio: 0.99 })
+        await advance(page, 45 * 60, '.ldSite', 'Clear site')
+      }
+      await expect(site).toContainText('Clear site')
       await expect(deck.locator('.ldReadings')).toContainText('Zero rates to stop')
-      await advance(page, 45 * 60, '.ldSite', 'Clear site')
       await zero.tap()
       await advance(page, 10 * 60)
     }
