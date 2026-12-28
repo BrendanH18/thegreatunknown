@@ -854,3 +854,4 @@ and run non-browser checks on their respective Boats.
 | G167 | `bx_b9vac7eq` | Fly real hover and braking sequences with three seconds per control on different terrain and test the remaining trade-offs. Tests only. |
 | Lead | `bx_9v9sk6ye` | Show the immediate survey or recovery action in a live impact warning and verify a missed burn in flight. |
 | OP108 | `bx_a2gpvxnc` | Opus 5.6 High check the two Triton departures, paid ascent through Galaxy, the other climbs and the To orbit recommendation. |
+| OP109 | `bx_ecdqj4q9` | Opus 5.6 High recheck the low-fuel warning through the first clear approach, movement and braking with delayed responses. |
