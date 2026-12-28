@@ -481,3 +481,5 @@ and run non-browser checks on their respective Boats.
 | OP54 | `bx_b7fhmvvf` | Recheck OP49 centred tap and flight readability for custom burns and OP44 controls across the integrated cockpit |
 | G113 | `bx_vac7z399` | Check the cockpit when a pilot deliberately hides the tips and the burn stays armed, including Abort and the instrument readings |
 | OP53 | `bx_eh7yxuhh` | Recheck the two low-fuel moon passes after interrupted flight and the fallback to a cheaper departure |
+| OP55 | `bx_4a3s3k9u` | Check the fuel left for the pilot after fast arrivals and consent on the combined moon and solar fixes |
+| OP56 | `bx_gsnca96s` | Verify that interrupted and clean offline reloads remain distinct and that a scheduled coast save cannot make the check race |
