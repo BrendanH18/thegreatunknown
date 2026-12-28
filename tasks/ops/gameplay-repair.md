@@ -197,3 +197,4 @@ files and sends each change through independent Claude review.
 | Lead | `bx_7jn28zft` | Prevent an engine cut throughout the upright local approach and offer a visible descent recovery control |
 | RA40 | `bx_87kmmmwz` | Combined station physics, emergency recovery, paid actions and Stormwatch service recheck |
 | RA41 | `bx_ubvhesag` | First flight, Orbit lesson credit, chart edits, burn execution, timing and recovery including G53 |
+| G54 | `bx_b2p6rcfg` | Restore a marginal Mars or Venus transfer in solar orbit without double charging the correction reserve or concealing capture risk |
