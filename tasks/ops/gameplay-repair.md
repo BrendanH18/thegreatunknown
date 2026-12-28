@@ -328,3 +328,39 @@ and run non-browser checks on their respective Boats.
 | G90 | `bx_ncq63s9y` | Check Burn complete, Inspect and warp messages with the lesson in a 360 px cockpit and short portrait through firing. Verify controls, contrast and hit targets |
 | OP32 | `bx_r7x7n7ry` | Recheck OP29 and OP31. Verify G87 braking, spent targets, both starts and surveys on outbound, low and returning passes |
 | Lead | `bx_6446aydm` | Build the combined game with source revision and frozen dependencies for the final browser and simulation suites |
+| Lead | `bx_fvzjtpb7` | Final · chromium · production flight and interface checks 1 of 4 |
+| Lead | `bx_cpcg7ven` | Final · chromium · production flight and interface checks 2 of 4 |
+| Lead | `bx_vukjjzny` | Final · chromium · production flight and interface checks 3 of 4 |
+| Lead | `bx_mkt6mmgk` | Final · chromium · production flight and interface checks 4 of 4 |
+| Lead | `bx_d7pnb75a` | Final · chrome · production flight and interface checks 1 of 4 |
+| Lead | `bx_uweezqe2` | Final · chrome · production flight and interface checks 2 of 4 |
+| Lead | `bx_bxm8exbn` | Final · chrome · production flight and interface checks 3 of 4 |
+| Lead | `bx_6w3grb3m` | Final · chrome · production flight and interface checks 4 of 4 |
+| Lead | `bx_d494cvkf` | Final · webkit · production flight and interface checks 1 of 4 |
+| Lead | `bx_uhrpdwem` | Final · webkit · production flight and interface checks 2 of 4 |
+| Lead | `bx_3yjb36mh` | Final · webkit · production flight and interface checks 3 of 4 |
+| Lead | `bx_7rt9j68n` | Final · webkit · production flight and interface checks 4 of 4 |
+| Lead | `bx_h3hbdsxc` | Final · Cold start, controls and device reporting in five desktop browsers |
+| Lead | `bx_fuh7crqd` | Final · Renderer pixels, idle and recovery, loopback HTTPS and Observatory revisit |
+| Lead | `bx_kv7ceq42` | Final · Full lunar and transfer sweeps, style, static checks and local HTTP |
+| Lead | `bx_uecd95hm` | Final · Disposable PostgreSQL 16 and local archive verification, notices and shipped assets |
+| Lead | `bx_y86kfvup` | Final · Original Earth Return deorbit check with the first burn setting |
+| Lead | `bx_abu29tq8` | Final · chromium · interrupted input, sound, landing, station and mission controls |
+| Lead | `bx_8dpaba5s` | Final · firefox · interrupted input, sound, landing, station and mission controls |
+| Lead | `bx_5mhr4e9u` | Final · webkit · interrupted input, sound, landing, station and mission controls |
+| Lead | `bx_ahuxgdw8` | Recheck shield, fuel, warp refusals, survey and burn result coverage during a landscape rotation in a live active cockpit |
+| Lead | `bx_jwmd5e82` | Final · Chromium · Survey before and after a verified Moon departure save on the revised capture and warning build |
+| Lead | `bx_jgn8sv7w` | Final · Chromium · Inbound Mars flight reload, capture and tow on the revised capture and warning build |
+| Lead | `bx_grgxzr65` | Final · WebKit · Survey before and after a verified Moon departure save on the revised capture and warning build |
+| Lead | `bx_63hkjxbb` | Final · WebKit · Inbound Mars flight reload, capture and tow on the revised capture and warning build |
+| Lead | `bx_f79fuzhp` | Final · Chromium · Stock Moon survey, paid jumps, Meridian service on the revised capture and warning build |
+| Lead | `bx_2sj3qxkg` | Final · Chromium · First lift, departure intervals and Shepherd mission on the revised capture and warning build |
+| Lead | `bx_5rs45rvb` | Final · WebKit · Stock Moon survey, paid jumps, Meridian service on the revised capture and warning build |
+| Lead | `bx_7e4eu8ey` | Final · WebKit · First lift, departure intervals and Shepherd mission on the revised capture and warning build |
+| Lead | `bx_hmh9z4g8` | Final · Chromium · Teaching and flying freely across screen sizes |
+| Lead | `bx_gyrdmwja` | Final · WebKit · four timed lunar burns, orbital sampling and guest export |
+| Lead | `bx_g49ra76z` | Final · First burn, elapsed time and Moon course |
+| Lead | `bx_zwmr3pwr` | Final · WebKit · Teaching and flying freely across screen sizes |
+| G91 | `bx_kpfpq8j9` | Correct the landscape HUD on short phones with the log, first burn, lesson and cockpit readings all live |
+| G92 | `bx_36ujxfsz` | Measure the active lesson and its result on a laptop and touch tablet, identify and fix any desktop overlap |
+| OP33 | `bx_32q6w5mm` | Check OP28 warning corrections with G88 and G89 near the ground, after assist releases and through survey and pause |
