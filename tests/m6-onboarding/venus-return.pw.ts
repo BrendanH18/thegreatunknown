@@ -35,7 +35,9 @@ async function returnFromVenus(page: Page, engineFirst: boolean) {
   const guidance = page.locator('.guidance')
   const log = page.locator('.objectiveText')
   const atlas = page.getByRole('dialog', { name: 'Galaxy atlas' })
-  const evidence: Record<string, number | string> = {}
+  const evidence: Record<string, number | string> = {
+    route: engineFirst ? 'Engine first, then trade for drive' : 'Drive first',
+  }
 
   async function openMap(name: RegExp) {
     await click('Open map')

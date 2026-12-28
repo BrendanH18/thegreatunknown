@@ -33,7 +33,10 @@ the local handoff describes that assignment’s own captures.
   On the trade route the ship had 639.31 kg after jumping to Lalande
   21185 and 139.31 after Sol. The [transfer to Meridian](lead/venus-meridian.png)
   cost 3.66 kg. The [flight record](lead/venus-readings.json) contains the
-  two balances and the fuel at docking. The earlier station display
+  two balances and the fuel at docking. It came from the WebKit
+  engine-first test directory alongside these trade, guide and Meridian
+  images. The two routes have the same balances. Later runs label the
+  chosen route in the JSON itself. The earlier station display
   could show a negative closing speed. It now says Opening when the
   range increases and shows a positive speed. The
   [later campaign](G70/HANDOFF.md) checks when the pilot can keep the
@@ -61,7 +64,9 @@ the local handoff describes that assignment’s own captures.
 | [Rate arrests the descent](lead/approach-recovered.png) | 390 × 844 | `0b97f9ff` |
 | [Chromium · Manual hold warning during burn alignment](lead/choose-hold.png) | 375 × 667 | `3fe54453` |
 | [Chromium · Alignment and four readings](lead/holds-burning.png) | 320 × 480 | `3fe54453` |
-| [Chromium · Coast countdown and actual warp](lead/holds-coasting.png) | 320 × 480 | `3fe54453` |
+| [Chromium · Coast countdown and actual warp after tapping Holds](lead/holds-coasting.png) | 320 × 480 | `e47691ed` |
+| [Chromium · Untouched Moon approach, before the first survey](lead/preview-hover.png) | 390 × 720 | `a3335aed` |
+| [Chromium · Reload warning after collecting in the same hover](lead/preview-sample.png) | 390 × 720 | `a3335aed` |
 | [Chromium · Steering clearance and speeds](lead/holds-steering.png) | 320 × 480 | `3fe54453` |
 | [Chromium · Field instruction during ascent](lead/chromium-phone-climb.png) | 390 × 844 | `cb53ae24` |
 | [Fast coast from Jupiter to Saturn, early desktop layout](lead/desktop.png) | 1152 × 736 | `3087607f` |

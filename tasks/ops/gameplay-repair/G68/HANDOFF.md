@@ -1,5 +1,8 @@
 # G68 · Moon departure in short portrait flight
 
+The invitation and early tutorial measurements below describe this
+revision. [G75](../G75/HANDOFF.md) closes those gaps through Collect.
+
 On the [G64 route](../G64/HANDOFF.md), Chromium went from
 [29,751 pixels](../G64/burn.png) (19.37%) to [22,907](chromium/burn.png)
 (14.91%) at tick 6,576. The limit at 320 × 480 is 23,040 pixels.

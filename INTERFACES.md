@@ -937,12 +937,23 @@ after capture from a stop before leaving. An estimate cannot guarantee
 the final orbit or fuel. The legs and totals scroll together. A compact
 display can fold the legs without hiding the decision behind them.
 The optional `needsFuel` flag on a refused route, quote or draft means
-the solver found a route with a departure or capture shortfall. Keep
-navigation failures separate. Check mode and situation before sending
-a pilot to a particular station. Sandbox offers free service in Flights.
-For a priced departure, suggest a fuel stop only if it could add at
-least the 100 kg approach allowance. Account for Stormwatch's lift fee.
-This hint does not affect the actual fuel, fare, estimate or consent.
+the solver found a departure or capture shortfall. `shortfallDeltaV`
+records the unrounded deficit in m/s including required margins. Only
+suggest fuel if a refill could cover it and add at least 100 kg. Use the
+fitted engine and allow for the shield mass restored at a station and
+Stormwatch's lift fee when applicable. The orbit and time change on a
+station visit, so ask for a new estimate. Sandbox offers free in-place
+refuelling in Flights. A navigation failure alone never requests fuel.
+
+After a reload, `moonReturn` recognises a safe bound approach whose high
+point is in a moon's orbital band and low point is within 4% of parking
+radius. During the last 30 minutes of a climb the picker can offer the
+planet for review and explain that the pilot must coast past apoapsis.
+This is a hint based on the current orbit. No prior program is restored.
+Only a descending ship can accept a quote. Both rehearsals must lower
+the high point by at least 10% before the next apoapsis. When no such
+burn fits, one additional estimate with a full tank can distinguish a
+fuel shortfall from a missed pass. This does not change the live flight.
 
 Inside the target's sphere the approach is
 corrected to end up as quoted while the tank still holds the whole capture.
@@ -1847,8 +1858,11 @@ the actual mode and seed for this history entry. `pendingQuery` allows
 non-default Earth and Sandbox seeds here. Public launch links accept
 a galaxy only for The Great Unknown. For a canonical request in history,
 sign-in keeps the slot even if the public URL must omit a private seed.
-A verified device copy can also carry
-its local write ID as `startCommit.continued`. Check again on every
+A verified device copy can also carry its local write ID as
+`startCommit.continued`. An explicit Earlier checkpoint choice adds
+`startCommit.checkpoint`. Reopen only the earlier snapshot belonging to
+that exact local write, subject to the archive's usual checks. A jump or
+Sandbox service keeps the current choice until a verified save. Check again on every
 reload. An unrelated write, a recovery choice, a future date, an account
 warning or missing proof can require another decision. A verified new
 save, replacement of the active slot or switch to guest clears the
@@ -1858,6 +1872,11 @@ before booting the new flight. Neither field authorises replacement.
 The one-use Earth Return restart needs both the current entry's
 `earthRestart` flag and `#fresh-orbit`. A copied fragment alone confers
 no authority to start over.
+
+Opening or cancelling a review preserves a shared location. Accepting
+Load or New in Flights supersedes the preview. Committing Transfer into
+Earth Return ends it too, even without a Fresh orbit decision. Preserve
+unrelated tags and fragments.
 
 When switching to another slot, name the flight being left and explain
 that the saves are independent. Only describe a replacement in the
