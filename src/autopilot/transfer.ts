@@ -15,6 +15,7 @@ import { add, inner, norm, sub } from '../physics/vectors'
 import { burnVector } from '../ship/burn'
 import {
   available,
+  canBrake,
   capture,
   captureEstimate,
   captureFloor,
@@ -716,6 +717,16 @@ export function createTransfer(
       ? (drifting ? 'in up to ' : 'in ') + duration(flight)
       : duration(flight) + ' after departure'
     if (!priced) return result(legs, margin, arrival, 'capture', timing)
+    // On a resumed solar coast the approach is known, but the quoted
+    // orbit still assumes an approximate braking loss. Keep the price
+    // and pilot's choice even if guidance cannot fly that capture.
+    if (
+      path &&
+      !drifting &&
+      sourceOf(tree, ship.frameId).body.kind === 'star' &&
+      !(yield* canBrake(situation, target, priced.end.periapsis, excess, margin))
+    )
+      return result(legs, margin, arrival, 'capture', timing)
     // If corrections cost less than allowed, we may keep another fare
     // instead of bringing the far side down. Include any known push either way.
     const best = required === push ? base : price(push)

@@ -6,7 +6,7 @@ import type {
   Vec3,
 } from '../core/contracts'
 import { apsisSpeed, conic, kepler, nextApoapsis, nextPeriapsis } from '../physics/kepler'
-import { add, cross, inner, norm, times, unit } from '../physics/vectors'
+import { add, cross, inner, norm, times, unit, vec } from '../physics/vectors'
 import { aim, lowest, passage, surplus } from './arrivalPath'
 import { flyBurn } from './finiteBurn'
 import { approach, engineOf, ignitionOf, lead, towards } from './legs'
@@ -311,6 +311,32 @@ export function captureFloor(situation: Situation, targetId: string, excess: num
   const arrival = speedAt(mu, parking, excess)
   const least = Math.max(0, arrival - apsisSpeed(mu, parking, ceiling))
   return least * (1 + turnLoss(situation, least, arrival / parking))
+}
+
+/** A long braking burn can cost more than turnLoss predicts. Check the
+ * nominal unbound approach once with the flight solver, allowing it to
+ * spend even the onward fuel before we warn that capture may fail. */
+export function* canBrake(
+  situation: Situation,
+  { body, soi }: GravitySource,
+  periapsis: number,
+  excess: number,
+  corrections: number,
+) {
+  // At sphere entry, energy fixes the speed and angular momentum fixes
+  // its transverse component. The plane is immaterial to a two-body burn.
+  const across = (periapsis * speedAt(body.mu, periapsis, excess)) / soi
+  const inward = Math.sqrt(speedAt(body.mu, soi, excess) ** 2 - across ** 2)
+  const { mass, exhaust } = engineOf(situation)
+  const ship = {
+    ...situation.ship,
+    frameId: body.id,
+    position: vec(soi),
+    velocity: vec(-inward, across),
+    fuel: mass * Math.exp(-corrections / exhaust) - situation.ship.dryMass,
+  }
+  const leg = yield* capture({ ...situation, ship }, body.id)
+  return leg.kind !== 'stop'
 }
 
 /** Climb clear of the target before braking there. */
