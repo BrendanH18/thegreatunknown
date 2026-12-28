@@ -1,11 +1,23 @@
 import { readFileSync } from 'node:fs'
 import { afterEach, expect, it, onTestFinished, vi } from 'vitest'
-import type { Passage } from '../src/flight/journey'
-import { restoredShip } from '../src/flight/journeyOrbit'
+import { defaultSettings } from '../src/core'
+import type { FlightRecord } from '../src/core/contracts'
+import { createActions } from '../src/flight/actions'
+import { openGame, type Passage } from '../src/flight/journey'
+import { flightSurface, restoredShip } from '../src/flight/journeyOrbit'
+import { trackFlight } from '../src/flight/journeyRecord'
 import { serviceFlight, verifiedService } from '../src/flight/journeyService'
+import { createLanding } from '../src/flight/landing'
 import { nearSurfaceStart } from '../src/flight/landingStart'
+import type { SceneLease } from '../src/flight/sceneBudget'
+import { createTicks } from '../src/flight/ticks'
+import { createProgression } from '../src/game'
 import { currentRecord, verifyFlight } from '../src/game/flightRecord'
 import { quoteJump } from '../src/game/jump'
+import { buildMissionBoard } from '../src/game/missionBrief'
+import { createMissionTracker } from '../src/game/missionTracker'
+import { createOrbitStepper } from '../src/physics'
+import { createPilot } from '../src/ship'
 import { solarSystem } from '../src/universe'
 import { openJourney } from './fixtures/journey'
 import { openVoyage } from './fixtures/voyage'
@@ -31,11 +43,10 @@ async function land(bodyId: string, mode: 'sol' | 'sandbox', fuel: number, latit
   // journey supplies the real upgrades, mission tracker and gear contact.
   const site = { latitude, longitude: 0 }
   const start = await nearSurfaceStart(system, seed, { bodyId, site }, undefined, signal)
-  const { t, ship, play, game, log, close } = openJourney(system, seed, mode, start)
-  onTestFinished(close)
-  const deck = t.landing!
-  const reading = () => deck.view()!.reading
-  const rate = (vertical: number) => deck.command({ type: 'rate', vertical, east: 0, north: 0 })
+  const flight = openJourney(system, seed, mode, start)
+  onTestFinished(flight.close)
+  const { t, ship, play, game } = flight
+  const controls = flightControls(flight)
   const missions = t.missions!
   const kind = mode === 'sol' ? 'survey' : 'shakedown'
   const order = { bodyId, systemId: 'sun', kind } as const
@@ -43,6 +54,23 @@ async function land(bodyId: string, mode: 'sol' | 'sandbox', fuel: number, latit
   missions.accept(order, t.current(), game.journal, t.ports!.log, [])
   expect(missions.ledger.active).toMatchObject({ ...order, proofs: [] })
   expect(game.journal.upgrades.engine).toBe(mode === 'sol' ? 0 : 3)
+  controls.rate(-0.5)
+  await controls.until(() => ship.landed, 60)
+  // Set the tank once on stable support. Every later kg is flown.
+  ship.fuel = fuel
+  t.refresh(game.journal.upgrades.engine)
+  return controls
+}
+
+type FlightRun = Pick<ReturnType<typeof openJourney>, 't' | 'ship' | 'play' | 'game' | 'log'>
+
+function flightControls(flight: FlightRun) {
+  const { t, play, game, log } = flight
+  const bodyId = flight.ship.frameId
+  const deck = t.landing!
+  const reading = () => deck.view()!.reading
+  const rate = (vertical: number) => deck.command({ type: 'rate', vertical, east: 0, north: 0 })
+  const missions = t.missions!
 
   async function until(done: () => boolean, seconds: number) {
     for (let i = 0; i < seconds / dt && !done() && !t.nav.paused; i++) {
@@ -65,20 +93,23 @@ async function land(bodyId: string, mode: 'sol' | 'sandbox', fuel: number, latit
     expect(deck.view()).toMatchObject({ phase: 'free', mode: 'rate', vertical: 3 })
     deck.command({ type: 'mode', mode: 'ascent' })
     expect(deck.view()).toMatchObject({ refused: true, mode: 'rate' })
+    return deck.view()!.message
   }
 
   async function climb(speed: number) {
-    await launch()
+    const refusal = await launch()
     deck.command({ type: 'mode', mode: 'level' })
+    expect(deck.view()?.mode).toBe('level')
     deck.command({ type: 'throttle', value: 1 })
     await until(() => reading().vertical >= speed, 60)
     deck.command({ type: 'cut' })
+    return refusal
   }
 
   async function survey() {
     deck.command({ type: 'close' })
     play.dispatch({ type: 'scan' })
-    expect(game.stats().scanning).toBe(bodyId)
+    expect(game.stats().scanning, play.read().message).toBe(bodyId)
     await until(() => missions.ledger.active?.proofs.length === 1, 5)
     play.dispatch({ type: 'collect' })
     log.observe()
@@ -86,12 +117,44 @@ async function land(bodyId: string, mode: 'sol' | 'sandbox', fuel: number, latit
     deck.command({ type: 'toggle' })
   }
 
-  rate(-0.5)
-  await until(() => ship.landed, 60)
-  // Set the depleted tank once on stable support. Every later kg is flown.
-  ship.fuel = fuel
-  t.refresh(game.journal.upgrades.engine)
-  return { t, ship, play, game, log, deck, reading, rate, until, launch, climb, survey }
+  async function nextMission(kind: 'shakedown' | 'baseline') {
+    await survey()
+    expect(missions.file(t.current().time)).toContain('+2 merit')
+    const scene = {
+      flight: t.current(),
+      journal: game.journal,
+      shipLog: t.ports!.log,
+      samples: deck.field.samples,
+      ledger: missions.ledger,
+      merit: missions.merit,
+      landingOpen: deck.active,
+    }
+    const offer = buildMissionBoard(scene, [], '', false).offers.find((row) => row.kind === kind)!
+    expect(offer).toMatchObject({ bodyId, systemId: 'sun' })
+    missions.accept(offer, scene.flight, scene.journal, scene.shipLog, scene.samples)
+    expect(missions.ledger.active).toMatchObject({ kind, bodyId, proofs: [] })
+  }
+
+  async function leaveMars() {
+    deck.command({ type: 'close' })
+    play.dispatch({ type: 'panel', panel: 'upgrades' })
+    play.dispatch({ type: 'upgrade', item: 'jump' })
+    play.dispatch({ type: 'panel', panel: 'flight' })
+    expect(game.journal).toMatchObject({ data: 2, resources: 1, upgrades: { jump: 1 } })
+    expect(t.ship.landed).toBe(true)
+    deck.command({ type: 'toggle' })
+    await climb(1000)
+    const atCut = t.ship.fuel
+    expect(t.current().density).toBeGreaterThan(0)
+    await until(() => reading().gap >= 131000, 180)
+    expect(t.ship.fuel).toBe(atCut)
+    expect(t.current().density).toBe(0)
+    expect(t.current().altitude).toBeGreaterThan(t.current().reliefBound!)
+    expect(log.problem()).toBe('')
+    deck.command({ type: 'close' })
+  }
+
+  return { ...flight, deck, reading, rate, until, launch, climb, survey, nextMission, leaveMars }
 }
 
 it.each(['mars', 'io'])('surveys %s from the pads even when To orbit refuses', async (bodyId) => {
@@ -144,22 +207,9 @@ it.each([
 ] as const)(
   'buys a drive on Mars and checks the return fare after launching with %d kg',
   async (fuel, canReturn) => {
-    const { t, play, game, log, deck, reading, until, climb, survey } = await land(
-      'mars',
-      'sol',
-      fuel,
-    )
+    const { play, game, log, leaveMars, survey } = await land('mars', 'sol', fuel)
     await survey()
-    deck.command({ type: 'close' })
-    play.dispatch({ type: 'panel', panel: 'upgrades' })
-    play.dispatch({ type: 'upgrade', item: 'jump' })
-    play.dispatch({ type: 'panel', panel: 'flight' })
-    expect(game.journal.upgrades.jump).toBe(1)
-    deck.command({ type: 'toggle' })
-    await climb(1000)
-    await until(() => reading().gap >= 131000, 180)
-    expect(t.current().density).toBe(0)
-    expect(log.problem()).toBe('')
+    await leaveMars()
     const { star, voyage } = await jumpRoute('sol')
     await verifyFlight(log.snapshot(), voyage.authority, signal)
     const quote = quoteJump(star, game.journal, play.preview())
@@ -168,6 +218,196 @@ it.each([
   },
   15000,
 )
+
+// Run the real journey exchange and arrival debit. Replace the devices,
+// graphics and storage so the test can fly the adopted journey directly.
+vi.mock('../src/cloud/player', () => ({
+  createPlayer: () => ({
+    current: () => true,
+    archive: { inspect: async () => ({ revision: 0 }) },
+    autosave: {
+      protectExisting() {},
+      prepare: async () => null,
+      read: async () => ({ id: 'flight' }),
+    },
+    dispose() {},
+  }),
+}))
+vi.mock('../src/audio/flightSound', () => ({
+  mountFlightSound: () => ({
+    prepare: () => ({ audio: { dispose() {} }, commit() {} }),
+    dispose() {},
+  }),
+}))
+vi.mock('../src/flight/earthStream', () => ({ earthDecoder: () => ({ dispose() {} }) }))
+vi.mock('../src/flight/view', () => ({
+  taskWorker: vi.fn(),
+  flightDisplay: () => ({ compact: false, settings: defaultSettings() }),
+  openView: async (
+    _route: unknown,
+    _signal: unknown,
+    _fail: unknown,
+    passage: Passage,
+    _display: unknown,
+    lease: SceneLease,
+  ) => {
+    lease.ticket.cancel()
+    return flightView(passage)
+  },
+}))
+
+let current: FlightRun & { passage: Passage }
+function flightView(passage: Passage) {
+  const { system, ship, time, landing } = passage
+  const record = passage.record && currentRecord(passage.record)
+  const missions = createMissionTracker(record?.missions)
+  const { mode, seed } = passage.voyage.authority
+  const game = createProgression(mode, seed, record?.voyage.snapshot.journal, missions)
+  const surface = flightSurface(seed)
+  const stepper = () => createOrbitStepper(system, surface)
+  const t = createTicks(
+    ship,
+    time,
+    stepper(),
+    stepper(),
+    createPilot(),
+    game.journal.upgrades.engine,
+    undefined,
+    record && {
+      temperatureK: record.temperatureK,
+      shieldKg: record.shieldKg,
+      integrity: ship.integrity,
+    },
+    surface,
+    system,
+    {
+      createLanding,
+      ...landing,
+      seed,
+      missions,
+      journal: game.journal,
+      ...(record && { shipLog: record.shipLog, expedition: record.expedition }),
+    },
+  )
+  if (passage.departure) t.select(null)
+  else if (record) t.select(record.voyage.snapshot.targetId)
+  const play = createActions(t, {
+    game,
+    settings: defaultSettings(),
+    isolated: false,
+    input: { read: vi.fn(), rebind: vi.fn(), stats: () => ({}), dispose() {} },
+    audio: { update() {}, cue() {}, unlock: vi.fn(), stats: () => ({}), dispose() {} },
+    focus() {},
+    store: () => true,
+    diagnostics: () => ({}),
+  })
+  const log = trackFlight(passage, game, t, play)
+  return {
+    play,
+    ready: () => true,
+    canvas: { focus() {} },
+    activate() {
+      log.adopt()
+      current = { passage, ship, game, t, play, log }
+    },
+    dispose() {
+      log.dispose()
+      play.dispose()
+    },
+    redraw() {},
+  }
+}
+
+async function openFlight(record: FlightRecord) {
+  vi.stubGlobal(
+    'document',
+    Object.assign(new EventTarget(), { hidden: false, querySelector: () => ({ style: {} }) }),
+  )
+  vi.stubGlobal('fetch', async () => new Response(readFileSync('public/catalogue/hyg-4.4.bin')))
+  const app = await openGame(signal, (error) => {
+    throw error
+  })
+  onTestFinished(app.dispose)
+  return resume(record)
+}
+
+async function resume(record: FlightRecord) {
+  const autosave = { id: 'flight', savedAt: Date.now(), record: structuredClone(record) }
+  await current.passage.exchange({ kind: 'recover', autosave }, signal)
+  return flightControls(current)
+}
+
+async function jumpAndResume(id: string) {
+  const { passage, ship, play, log } = current
+  const fuel = ship.fuel
+  play.dispatch({ type: 'panel', panel: 'galaxy' })
+  expect(play.read().panel).toBe('galaxy')
+  expect(log.problem()).toBe('')
+  const record = await verifyFlight(log.snapshot(), passage.voyage.authority, signal)
+  await passage.exchange({ kind: 'jump', id, record, departure: play.preview }, signal)
+  expect(current.passage.system.star.id).toBe(id)
+  expect(current.ship.fuel).toBe(fuel - 500)
+  expect(current.game.journal.cooldown).toBe(60)
+  return resume(current.log.snapshot())
+}
+
+it('flies from First light on Mars to Earth with Sea trials active and 5000 kg at launch', async () => {
+  const mars = await land('mars', 'sol', 5000)
+  await mars.nextMission('shakedown')
+  const parked = currentRecord(mars.log.snapshot())
+  expect(parked.voyage.snapshot.journal).toMatchObject({
+    data: 4,
+    resources: 2,
+    upgrades: { jump: 0 },
+  })
+  const restored = await openFlight(parked)
+  expect(restored.ship).toMatchObject({ frameId: 'mars', landed: true, fuel: 5000 })
+  await restored.leaveMars()
+  const fuel = restored.ship.fuel
+  const abroad = await jumpAndResume('hyg/16496')
+  expect(abroad.ship.fuel).toBe(fuel - 500)
+  expect(abroad.game.journal.cooldown).toBe(60)
+  await abroad.until(() => abroad.game.journal.cooldown === 0, 61)
+  const home = await jumpAndResume('sun')
+  expect(home.ship).toMatchObject({ frameId: 'earth', integrity: 1, fuel: fuel - 1000 })
+  expect(home.t.missions!.ledger).toEqual(parked.missions)
+  expect(home.t.missions!.merit).toBe(2)
+  home.play.dispatch({ type: 'target', id: 'earth' })
+  home.play.dispatch({ type: 'scan' })
+  await home.until(() => home.game.journal.discoveries.length === 2, 5)
+  const saved = await verifyFlight(home.log.snapshot(), current.passage.voyage.authority, signal)
+  expect(saved.voyage.events.filter((e) => e.kind === 'arrival').map((e) => e.systemId)).toEqual([
+    'hyg/16496',
+    'sun',
+  ])
+  expect(saved.voyage.snapshot.journal.discoveries.map((d) => d.bodyId)).toEqual(['mars', 'earth'])
+}, 15000)
+
+it('takes the first Two bearings reading above Enceladus without an assisted orbit', async () => {
+  const moon = await land('enceladus', 'sol', 18000, -30)
+  await moon.nextMission('baseline')
+  const { deck, play, t, log, ship, game, climb, until, reading } = await openFlight(
+    moon.log.snapshot(),
+  )
+  expect(ship).toMatchObject({ landed: true, fuel: 18000 })
+  deck.command({ type: 'close' })
+  play.dispatch({ type: 'scan' })
+  expect(game.stats().scanning).toBe('')
+  expect(t.missions!.ledger.active?.proofs).toEqual([])
+  deck.command({ type: 'toggle' })
+  expect(await climb(100)).toContain('No room for a safe orbit')
+  await until(() => reading().gap >= 3000, 60)
+  deck.command({ type: 'close' })
+  play.dispatch({ type: 'scan' })
+  expect(game.stats().scanning).toBe('enceladus')
+  await until(() => t.missions!.ledger.active?.proofs.length === 1, 5)
+  const restored = await resume(log.snapshot())
+  expect(restored.game.journal.discoveries).toHaveLength(1)
+  expect(restored.t.missions!.ledger.active).toMatchObject({
+    kind: 'baseline',
+    proofs: [{ type: 'reading', bodyId: 'enceladus' }],
+  })
+}, 15000)
 
 it.each([600, 1000, 2600])(
   'coasts to free Sandbox service from the Moon with %d kg and Sea trials active',
