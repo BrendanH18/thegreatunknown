@@ -89,3 +89,6 @@ files and sends each change through independent Claude review.
 | G33 | `bx_6vwjhz9x` | Reconcile resumed capture fuel estimates with reserves and consent |
 | Lead | `bx_aq5kd3cx` | Earth and Mars service directions and Stormwatch access after a refused route |
 | RA12 | `bx_6j9v94rh` | Autopilot leg, risk and engagement review on small screens |
+| G34 | `bx_bhv8apcf` | Correct the order of a slot and its interruption after a clock correction on transfer |
+| G35 | `bx_a9w6tmvw` | Preserve a valid explicit launch through a sign-in detour |
+| RA13 | `bx_az6rs6ah` | Verify the real Stormwatch mission, post-service reporting and station quote layout |
