@@ -241,6 +241,12 @@ function requiredCorrections(
   return here.body.kind === 'star' && excess >= 0 ? push : push + allowance
 }
 
+type EstimateStop = ArrivalStop & {
+  solarCoast?: true
+  moonPass?: true
+  highOrbit?: true
+}
+
 /** The way down to a planet for a ship that is leaving one of its moons, or why
  * its path does not lead there. */
 function* fallHome(
@@ -248,7 +254,7 @@ function* fallHome(
   target: GravitySource,
   { plan, ahead }: Approach,
   program: AutopilotProgram,
-): Generator<void, Resumed | ArrivalStop, void> {
+): Generator<void, Resumed | EstimateStop, void> {
   const { ship, terrain, tree } = situation
   const { body } = target
   const flown = yield* rehearse(program, ahead)
@@ -256,10 +262,18 @@ function* fallHome(
   const parking = parkingRadius(target, terrain)!
   const floor = floorRadius(body, terrain)
   if (!flown || conic(flown.end.ship, body.mu).periapsis > 1.1 * parking) {
+    // With little fuel the approach correction can be skipped entirely.
+    // A safe high orbit needs no detour back to the moon. Check whether
+    // refuelling would let the ship reach the usual low pass.
+    if (flown && !flown.legs.length && settledOrbit(ahead, target))
+      return {
+        ...stop(`On course for high orbit around ${body.name}`),
+        highOrbit: true,
+        brakingShortfall: null,
+      }
     const from = sourceOf(tree, ship.frameId)
     const problem = stop(escaping(from, floorRadius(from.body, terrain)))
-    // A tight budget can buy a burn but leave the planet's low point
-    // out of reach. Check only an actual attempt, never a coast alone.
+    // A tight budget can also buy a burn but leave the low point out of reach.
     return flown?.legs.length ? { ...problem, brakingShortfall: null } : problem
   }
   const { legs, end } = flown
@@ -275,6 +289,12 @@ function* fallHome(
   return { plan, push: 0, arrival: end.time, flown }
 }
 
+/** Try a new departure first, keeping the cost of a real incoming moon
+ * encounter in case that encounter itself blocks departure. */
+interface Waiting {
+  readonly shortfall: ArrivalStop
+}
+
 /** The rest of an interrupted flight with the delta-v of its next correction,
  * null when there is none to take up, or why it cannot be completed. */
 function* takeUp(
@@ -284,7 +304,7 @@ function* takeUp(
   allowance: number,
   /** The program that would fly the rest of it. */
   resume: (plan: RoutePlan) => AutopilotProgram,
-): Generator<void, Resumed | ArrivalStop | null, void> {
+): Generator<void, Resumed | EstimateStop | Waiting | null, void> {
   const path = underway(situation, target)
   yield
   if (!path) return null
@@ -304,12 +324,20 @@ function* takeUp(
     (body.parentId !== null || !path.enters) &&
     free !== null &&
     typeof plot(free, id) !== 'string'
-  if ('kind' in found) return waits ? null : found
+  if ('kind' in found) {
+    if (!waits) return found
+    return path.enters && found.needsFuel ? { shortfall: found } : null
+  }
   const { arrival, excess } = corrected(path, target, found)
   const least =
     requiredCorrections(situation, excess, found.cost, allowance) +
     captureFloor(situation, id, excess)
-  if (waits && (found.cost > 400 || least > available(situation) - reserve)) return null
+  if (waits && found.cost > 400) return null
+  if (waits && least > available(situation) - reserve) {
+    if (!path.enters) return null
+    const minimum = least + (excess < 0 ? allowances.moons - allowance : 0)
+    return { shortfall: fuelStop(situation, 'Capturing at ' + target.body.name, minimum) }
+  }
   return { plan: { ...path.plan, excess }, push: found.cost, arrival, flown: null }
 }
 
@@ -509,7 +537,7 @@ export function createTransfer(
     const have = available(situation)
     const gain = available(refilled) - have
     if (problem?.solarCoast && priced && priced > gain) return fallback
-    const check = yield* estimate(refilled)
+    const check = yield* estimate(refilled, problem?.moonPass)
     const full = check && 'ok' in check ? check : refuse(check ?? already)
     if (!full.ok) {
       // Preserve a missed pass on a bound orbit. Never quote the heavier
@@ -529,11 +557,10 @@ export function createTransfer(
     const braking = problem?.brakingShortfall
     const shortfallDeltaV = braking && braking <= gain ? braking : full.quote.deltaV - have
     if (!(shortfallDeltaV > 0)) return fallback
-    const reason = problem?.solarCoast
-      ? problem.reason
-      : problem
-        ? `Too little fuel to brake at ${name}`
-        : `Already orbiting ${name} · no further braking within fuel margins`
+    let reason = `Too little fuel to brake at ${name}`
+    if (!problem) reason = `Already orbiting ${name} · no further braking within fuel margins`
+    else if (problem.solarCoast) reason = problem.reason
+    else if (problem.highOrbit) reason = problem.reason + ' · too little fuel to lower it'
     return { ok: false, reason, needsFuel: true, shortfallDeltaV }
   }
 
@@ -541,7 +568,8 @@ export function createTransfer(
   // bound return skipped braking without a price. Other results are final.
   function* estimate(
     situation: Situation,
-  ): Generator<void, QuoteResult | (ArrivalStop & { solarCoast?: true }) | null, void> {
+    moonPassOnly = false,
+  ): Generator<void, QuoteResult | EstimateStop | null, void> {
     const problem = refusal(situation)
     yield
     if (problem) return refuse(problem)
@@ -553,8 +581,11 @@ export function createTransfer(
     // The moon that the ship has just left may be the target and take it back.
     const free = letGo(situation)!
     const inside = free.ship.frameId === targetId
-    const path = inside ? null : yield* takeUp(situation, target, allowance, resume)
-    if (path && 'kind' in path) return path
+    const attempt = inside ? null : yield* takeUp(situation, target, allowance, resume)
+    if (attempt && 'kind' in attempt) return attempt
+    const path = attempt && 'plan' in attempt ? attempt : null
+    // A refill must work on this pass. Never repeat the departure search.
+    if (moonPassOnly && !path) return refuse('No capture on this pass')
     const underway = inside || path !== null
     // Round to milligrams so inverting the rocket equation does not
     // report an exact fare as a fraction of a gram short.
@@ -660,7 +691,11 @@ export function createTransfer(
     else if (plan && !departed && current(situation, plan)) route = plan
     else {
       const found = yield* searchDeparture(free, targetId, total - reserve - allowance)
-      if (!found.ok) return found
+      if (!found.ok) {
+        if (!found.needsFuel && attempt && 'shortfall' in attempt)
+          return { ...attempt.shortfall, moonPass: true }
+        return found
+      }
       route = keep(free, found.plan)
     }
     // A planet pulls in a ship that drifts beside it, sooner and less neatly
@@ -841,7 +876,7 @@ export function createTransfer(
       const held = ship.frameId === targetId || (plan !== null && current(situation, plan))
       const path = held ? null : yield* takeUp(situation, target, allowanceOf(situation), resume)
       if (path && 'kind' in path) return path
-      if (path) {
+      if (path && 'plan' in path) {
         plan = path.plan
         departed = true
       } else if (ship.frameId !== targetId) return yield* depart(situation)
