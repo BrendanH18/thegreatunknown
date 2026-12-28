@@ -880,9 +880,9 @@ Ring particles have no mass, so orbits may cross rings. `parkingRadius` is
 the usual low circular orbit, or null where none fits. `descentRadius` is the
 highest apoapsis to descend from. It only applies before the descent begins. Transfers and the climb to orbit keep a
 25 m/s reserve for guidance errors, listed as its own leg. Margins come
-after the burns with a null `QuoteLeg.time`, shown as "if needed". Quotes say "uses
-all fuel" when a capture spends the rest, and give the far side as a range
-when corrections that go unused would bring it down. A climb left with too
+after the burns with a null `QuoteLeg.time`, shown as "if needed". Quotes say
+"may use all fuel" when a capture could spend the rest. Show the far side
+as a range when both rehearsals preserve the same reserve tier. A climb left with too
 little for its goal raises periapsis as far as it can, and stops if that does
 not clear the ground. `RoutePlan.excess` is signed,
 negative on a path already bound to the target, and counted as `arriving` does. Inside the target's sphere
@@ -908,7 +908,10 @@ when the wider allowance puts a fare or capture at risk. Omit an
 unreliable high point.
 
 Prefer a safe capture retaining 1,100 kg, then 500 kg, then a capture
-using the remaining budget. `fuelAfter` estimates kg after margins.
+using the remaining budget. Reconsider all three choices from the actual
+approach before braking, whether or not the player reloaded. Corrections
+that could change the reserve tier make the high point uncertain. Keep
+the fuel warning and omit the range. `fuelAfter` estimates kg after margins.
 Compare against the current jump fare or the first drive's fare,
 including fitted discounts. Warn below two fares. In Exploration require
 specific consent below one fare. `underway` distinguishes refuelling
@@ -1869,6 +1872,10 @@ whole. `problem()` keeps the full checks for service and travel.
 
 `Session.surveySave()` reports whether local progress is ready, blocked,
 pending, stale, unable to use storage or belongs to a changed pilot.
+`blocked` warns that autosave is paused. `blockedWithRewards` means the
+pilot has already earned a discovery or sample missing from the last
+verified checkpoint. A safe flight with an outstanding reward write is
+`pending`.
 The HUD asks without taking a checkpoint. A reward earned when the ship
 cannot save gets an unsaved receipt. Keep the warning until the local
 writer verifies a snapshot at or after the latest reward generation.

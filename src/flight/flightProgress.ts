@@ -449,7 +449,7 @@ export function flightProgress(
       if (conflict) return 'stale'
       if (changedPilot) return 'pilot'
       if (error || slot.unreadable) return 'storage'
-      if (log.saveProblem()) return 'blocked'
+      if (log.saveProblem()) return rewardGeneration ? 'blockedWithRewards' : 'blocked'
       return rewardGeneration ? 'pending' : 'ready'
     },
     inspected(header: SlotHeader) {

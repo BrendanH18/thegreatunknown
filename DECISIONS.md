@@ -1097,3 +1097,10 @@ alongside Exploration when loading, transferring or replacing a save.
   throttle at the current mass. Keeping the last braking command could
   send the ship back up. Carrying a momentary coast into Manual could
   drop it onto the surface. Level can steady the ship at the pilot's trim.
+- Reassess the capture reserve with the fuel actually left at the planet.
+  Corrections can be cheaper than the departure estimate. Reopening a
+  flight must not be the way to keep a jump fare. Avoid a high point
+  estimate when different corrections could change the fuel choice.
+- Show that autosave has paused before a survey. Warn of losing earned
+  rewards only when the checkpoint actually lacks them. The flight
+  writer knows that even after the collection message has faded.

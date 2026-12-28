@@ -102,7 +102,7 @@ test('keyboard survey and dust during a lunar hover stay marked on the open deck
   const warning = page.locator('.saveWait')
   await expect(page.locator('.landingDeck:visible .ldBody')).toHaveText('Moon', ready)
   await expect(warning).toBeInViewport({ ratio: 1 })
-  await expect(warning).toContainText('Reload loses rewards')
+  await expect(warning).toHaveText('Autosave paused · Wait to reload')
   await page.locator('#space').focus()
   await page.keyboard.press('f')
   await advance(page, 5 * 60)

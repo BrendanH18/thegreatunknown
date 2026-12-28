@@ -72,14 +72,21 @@ for (const initial of [15_500, 14_400]) {
         await expect(plan.locator('#route-reserve')).not.toContainText('Before leaving')
         await snap(page, 'capture-quote')
       }
+      let highPoints: number[] = []
       if (oneJump) {
         expect(kg).toBeGreaterThanOrEqual(500)
         expect(kg).toBeLessThan(501)
+        if (resumed) {
+          const range = /Orbit about 209 × ([\d,]+)–([\d,]+) km/.exec(await plan.innerText())
+          expect(range).toBeTruthy()
+          highPoints = range!.slice(1).map((s) => Number(s.replaceAll(',', '')))
+        }
         await expect(engage).toHaveAccessibleDescription(/one jump only.*basic drive.*500 kg/)
         await expect(risk).toBeHidden()
       } else {
         expect(kg).toBeGreaterThanOrEqual(0)
         expect(kg).toBeLessThan(1)
+        await expect(plan).toContainText('High point uncertain · corrections may cost a jump')
         await expect(plan).toContainText('may use all fuel')
         await expect(risk).toHaveAccessibleDescription(/stranded.*500 kg.*After capture/)
         await expect(risk).not.toBeChecked()
@@ -89,7 +96,7 @@ for (const initial of [15_500, 14_400]) {
       await expect(engage).toBeEnabled()
       await engage.click()
       await expect(guidance).toBeVisible()
-      return kg
+      return { kg, highPoints }
     }
 
     // The fixtures end in the Sun's frame, still outside the encounter.
@@ -105,7 +112,7 @@ for (const initial of [15_500, 14_400]) {
     await advance(page, 2_000, '.guidance .program', 'Set the approach to Mars')
     await expect(primary).toHaveText('Mars')
     await expect(guidance).toContainText('Set the approach to Mars')
-    await expect(page.locator('.saveWait')).toHaveText('Reload loses rewards Wait for autosave')
+    await expect(page.locator('.saveWait')).toHaveText('Autosave paused New rewards at risk')
     await expect(page.locator('.scan')).toHaveAccessibleDescription(/Autosave paused/)
     if (oneJump) {
       // Save before the first correction, while the entry quote still applies.
@@ -122,13 +129,13 @@ for (const initial of [15_500, 14_400]) {
     await snap(page, 'saved-approach')
 
     await reloadMars(approach)
-    const quoted = await flyToMars(true)
+    const { kg: quoted, highPoints } = await flyToMars(true)
     await advance(page, 40_000, '.guidance[data-auto="burning"] .program', 'Capture at Mars')
     await expect(guidance).toContainText('Capture at Mars')
     await advance(page, 12_000, '.guidance .ignition', 'Firing')
     await expect(guidance).toContainText('Firing')
     await expect(factor).toHaveText('1×')
-    await expect(page.locator('.saveWait')).toHaveText('Reload loses rewards Wait for autosave')
+    await expect(page.locator('.saveWait')).toHaveText('Autosave paused New rewards at risk')
     await expect(page.locator('.scan')).toHaveAccessibleDescription(/Autosave paused/)
     await advance(page, 30_000, '.guidance[hidden]')
     await expect(page.locator('.guidance')).toBeHidden()
@@ -136,6 +143,13 @@ for (const initial of [15_500, 14_400]) {
     await expect(primary).toHaveText('Mars')
     await expect(factor).toHaveText('1×')
     const orbit = await objective.innerText()
+    if (oneJump) {
+      const km = /× ([\d,]+) km/.exec(orbit)
+      expect(km).toBeTruthy()
+      const high = Number(km![1]!.replaceAll(',', ''))
+      expect(high).toBeGreaterThanOrEqual(highPoints[0]!)
+      expect(high).toBeLessThanOrEqual(highPoints[1]!)
+    }
     await snap(page, 'arrival')
     await advance(page, 6 * 60)
     await expect(objective).toContainText('Low fuel · Flights → Space stations')
@@ -144,6 +158,7 @@ for (const initial of [15_500, 14_400]) {
     expect(arrived.fuel).toBeGreaterThanOrEqual(quoted)
     // The risk quote allows a deeper capture. Taking the wider orbit can
     // preserve a fare even on the 14,400 kg flight.
+    expect(arrived.fuel).toBeGreaterThanOrEqual(500)
     expect(arrived.fuel).toBeLessThan(550)
     const result = { initial, approach: approach.fuel, quoted, arrived: arrived.fuel, orbit }
     await writeFile(test.info().outputPath('capture.json'), JSON.stringify(result))

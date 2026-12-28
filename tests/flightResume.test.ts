@@ -698,6 +698,9 @@ test('survey warnings follow the last earned change through delayed commits, eve
   journal.discoveries = ['earth']
   progress.observe()
   expect(progress.surveySave()).toBe('pending')
+  saveProblem.mockReturnValue('In the atmosphere')
+  expect(progress.surveySave()).toBe('blockedWithRewards')
+  saveProblem.mockReturnValue('')
   journal.sampled = ['earth']
   progress.observe()
   pending[0]!({ ...slot.header, revision: 2 })
@@ -710,6 +713,8 @@ test('survey warnings follow the last earned change through delayed commits, eve
   await vi.advanceTimersByTimeAsync(0)
   expect(progress.stats()).toEqual({ unsaved: true, checkpoints: 2 })
   expect(progress.surveySave()).toBe('ready')
+  saveProblem.mockReturnValue('In the atmosphere')
+  expect(progress.surveySave()).toBe('blocked')
 })
 
 test('focus checks the local revision without advancing the selection or trusting another tab', async () => {
