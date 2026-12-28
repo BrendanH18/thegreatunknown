@@ -118,6 +118,9 @@ export interface LandingDisplay extends LandingDemand {
   /** Resolve a row only when the pilot opens the log. Earlier systems can be unloaded. */
   readonly sampleReport?: (sample: FieldSample) => { world: string; finding: string } | undefined
   readonly reading: LandingReading
+  /** Low approach advice includes the space needed as the pads settle.
+   * Contact and support still use the actual footprint in reading.hazard. */
+  readonly siteHazard?: string
   readonly phase: GearPhase
   readonly settling: boolean
   readonly active: boolean

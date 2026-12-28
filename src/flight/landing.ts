@@ -23,7 +23,7 @@ import { createLandingPilot, descentRequired } from '../ship/landingPilot'
 import { checkingDescent, type createAutopilot, type DescentCheck } from './autopilot'
 import { createExpedition, type FieldOptions } from './expedition'
 import type { createPlanning } from './planning'
-import { inspectApproach } from './practiceWorlds'
+import { createSiteSurvey, inspectApproach } from './practiceWorlds'
 import { type Navigation, type Terrain, translation, zeroControls } from './telemetry'
 
 type Mutable<T> = { -readonly [P in keyof T]: T[P] }
@@ -81,6 +81,7 @@ export function createLanding(
   computer: ReturnType<typeof createAutopilot> | null,
 ) {
   const map = options.map ?? createLandingMap(surface)
+  const survey = createSiteSurvey(map)
   const seed = options.seed ?? 1
   const field = createExpedition(surface, map, options)
   const gear = options.gear ?? createLandingGear(ship, surface)
@@ -601,6 +602,10 @@ export function createLanding(
     d.excursion = field.display
     d.samples = field.samples
     d.canFly = !failure && !field.display && ship.integrity > 0 && d.reading.eligible
+    d.siteHazard =
+      visible && d.canFly && !ship.landed && !d.settling && d.reading.gap <= 40
+        ? survey(body, d.reading)
+        : d.reading.hazard
     d.hover = hoverThrottle(d.reading)
     const cancelled = cancellationNotice()
     d.message =
@@ -608,6 +613,8 @@ export function createLanding(
       (ship.landed && (info || (nav.paused && 'Stable support'))) ||
       (local() && gear.message) ||
       pilotMessage(d.hover, cancelled)
+    if (d.siteHazard && d.message === 'Hover · take control to land')
+      d.message = 'Hover · use Rate to move sideways'
     d.approachNotice = d.message === checkingDescent || (!!cancelled && d.message === cancelled)
     d.refused =
       (!!refusal && d.message === refusal) || (!!lastStop?.failed && d.message === lastStop.message)
