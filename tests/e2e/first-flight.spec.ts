@@ -171,6 +171,7 @@ test('a remembered pilot with an expired session can sign in from Continue playi
     await page.goto(origin)
     await page.evaluate((key) => localStorage.setItem(key, 'user_Pilot'), playerSelection(issuer))
     await page.reload()
+    await expect(page.locator('.hero-note')).toHaveText('Cloud saves sync while signed in.')
     await page.getByRole('link', { name: 'Continue playing' }).first().click()
     await expect(button('Sign in')).toBeVisible({ timeout: 15000 })
     await expect(button('Check saves again')).toHaveCount(0)
@@ -876,10 +877,12 @@ test('a pilot selected in another tab cannot inherit the guest’s launch', asyn
     ).toBeNull()
     const header = page.locator('header [data-account]')
     await expect(header).toHaveAttribute('href', '/account?manage')
+    await expect(page.locator('.hero-note')).toHaveText('Cloud saves sync while signed in.')
     await other.evaluate((key) => localStorage.removeItem(key), playerSelection(issuer))
     await expect(header).toHaveText('Sign in')
     await expect(header).toHaveAttribute('href', '/account')
     await expect(page.locator('.actions a:first-child')).toHaveText(['Get started', 'Get started'])
+    await expect(page.locator('.hero-note')).toHaveText('Cloud saves for signed-in pilots.')
     expect(requests).toEqual([])
     expect(errors).toEqual([])
   } finally {
@@ -937,7 +940,7 @@ test('a new pilot launches the real tutorial, surveys Earth and can replay the l
     await page.route('**/home-session.js', (route) => route.abort())
     await page.goto(origin)
     const note = page.locator('.intro .actions + [data-cloud]')
-    await expect(note).toContainText('Cloud saves')
+    await expect(note).toHaveText('Cloud saves for signed-in pilots.')
     await expect(note).toBeInViewport({ ratio: 1 })
     expect(
       await note.evaluate((element) => {

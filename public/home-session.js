@@ -5,6 +5,8 @@
   const key = document.currentScript.dataset.selection
   const header = document.querySelector('header [data-account]')
   const groups = document.querySelectorAll('.actions')
+  const hero = document.querySelector('.hero-note')
+  const defaultHero = hero?.textContent
   const note = document.querySelector('.launch-note')
   const hints = document.querySelectorAll('[data-guest-slot]')
   const database = 'thegreatunknown-archive'
@@ -84,6 +86,13 @@
         else actions.prepend(first)
       }
     }
+    // A remembered account doesn't tell us whether it is still signed in.
+    if (hero && key)
+      hero.textContent = selected
+        ? 'Cloud saves sync while signed in.'
+        : returning
+          ? 'Guest saves stay in this browser.'
+          : defaultHero
     if (note)
       note.textContent = selected
         ? 'Flights autosave here. Cloud sync needs an internet connection and an active sign-in.'
