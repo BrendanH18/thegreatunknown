@@ -252,10 +252,13 @@
         > .tgu.cockpit.with-entry:not(.paused, .landingOpen, .stationOpen, [hidden])
         > .guidance:not([data-auto])
         ~ .lesson:is(
+          [data-stage='scan'],
+          [data-stage='scanning'],
+          [data-stage='collect'],
+          [data-stage='orbit'],
           [data-stage='countdown'],
           [data-stage='firing'],
           [data-stage='check'],
-          [data-stage='orbit'],
           [data-stage='stopped'],
           [data-stage='done']
         )
@@ -317,9 +320,6 @@
         max-width: calc(50% - var(--edge) - 32px);
         line-height: 1.2;
       }
-      &:has(> .lesson:is([data-stage='orbit'], [data-stage='check'])) .maps {
-        box-shadow: 0 0 0 2px #ffc477;
-      }
     }
     & > .flight-sound:not([hidden]) {
       /* Replace the sound strip's separate guidance and result offsets. */
@@ -378,6 +378,10 @@
           text-underline-offset: 3px;
         }
       }
+    }
+    & .tgu:has(> .lesson:is([data-stage='scan'], [data-stage='collect'])) .scan:enabled,
+    & .tgu:has(> .lesson:is([data-stage='orbit'], [data-stage='check'])) .maps {
+      box-shadow: 0 0 0 2px #ffc477;
     }
   }
 }
