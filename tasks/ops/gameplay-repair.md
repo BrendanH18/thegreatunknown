@@ -266,3 +266,5 @@ and run non-browser checks on their respective Boats.
 | G74 | `bx_s2m8k48s` | Reproduce Titan to Saturn reload and provide an achievable manual or guided continuation for a bound arrival |
 | G75 | `bx_fhkac5kc` | First flight invitation and guided lesson on short phones, preserve controls, contrast and active flight visibility |
 | G76 | `bx_ggbzfmxh` | Recover a prior checkpoint from Flights and refresh while the verified replacement is still pending |
+| OP13 | `bx_4s64k8ye` | All G01–19 handoffs, retained captures, data and changed expectations |
+| OP17 | `bx_pecpbump` | Recheck first flight learning and correction, guidance and saved holds, landing Rate and Level, mission deck and control recovery |
