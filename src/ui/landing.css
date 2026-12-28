@@ -409,6 +409,10 @@
         & .ldTools {
           min-height: 46px;
         }
+        /* Keep the fuel reading clear of whichever command row is visible. */
+        & :is(.ldWarn, .ldPilot) {
+          padding-bottom: 2px;
+        }
       }
       & .ldReadings {
         display: grid;
