@@ -497,7 +497,12 @@ export function createActions(t: Ticks, io: IO) {
       note(t.endCause, 'alert')
     } else if (t.stats().reason === 'station contact') {
       release()
-      note('Station contact · Thrust off · Space stations → Move clear', 'alert')
+      note(
+        t.nav.nodes.length
+          ? 'Station contact · Orbit → Clear all burns before Move clear'
+          : 'Station contact · Thrust off · Space stations → Move clear',
+        'alert',
+      )
     } else if (supported !== t.ship.landed) {
       note(t.ship.landed ? 'Touchdown · stable support' : 'Liftoff · powered ascent', 'select')
     } else if (message) note(message, message.startsWith('Burn complete') ? 'select' : 'alert')
