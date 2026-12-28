@@ -8,7 +8,7 @@ import { opening, reachable, snap } from './view'
 
 test.use(touchViewport(320, 480))
 
-async function survey(page: Page) {
+async function survey(page: Page, offered = false) {
   const button = (name: string) => page.getByRole('button', { name, exact: true })
   const lesson = page.locator('.lesson')
   const chart = page.getByRole('dialog', { name: 'Orbit planner' })
@@ -25,7 +25,9 @@ async function survey(page: Page) {
     if (await guidance.isVisible()) {
       await reachable(button('Abort burn'))
       await expect(button('Hide tips')).toHaveAccessibleDescription(
-        /Guidance continues.*Abort burn/,
+        offered || (await lesson.getAttribute('data-stage')) === 'busy'
+          ? 'Guidance continues when you hide these tips.'
+          : /Guidance continues.*Abort burn/,
       )
       for (const reading of ['ignition', 'duration', 'pointing', 'remaining'])
         await expect(guidance.locator('.' + reading)).toBeInViewport({ ratio: 1 })
@@ -43,15 +45,15 @@ async function survey(page: Page) {
 
   await lowDetail(page)
   await page.addInitScript(installClock)
-  await page.goto('/play')
-  await button('Start tutorial').tap()
+  await page.goto(offered ? '/play?mode=sol' : '/play')
+  if (!offered) await button('Start tutorial').tap()
   await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', { timeout: 60_000 })
   await page.locator('.scan').tap()
   await advance(page, 260)
-  await stage('collect')
+  await stage(offered ? 'offer' : 'collect')
   await page.locator('.scan').tap()
   await advance(page, 8)
-  await stage('orbit')
+  await stage(offered ? 'offer' : 'orbit')
   await expect(lesson).toContainText('Dust collected')
   await expect(feedback).toContainText('Earth orbital dust')
   return { button, lesson, chart, guidance, feedback, stage, frame, portraits }
@@ -254,6 +256,46 @@ async function cockpitLesson(page: Page, profile: keyof typeof screens) {
     profile === 'portrait' ? [...views, narrow] : views,
   )
 }
+
+for (const state of ['busy', 'offer'] as const)
+  test(`Abort stops a custom burn in the split-screen cockpit · ${state}`, async ({ page }) => {
+    const split = { width: 471, height: 511 }
+    await page.setViewportSize(split)
+    const { button, chart, lesson, guidance, stage, frame, feedback } = await survey(
+      page,
+      state === 'offer',
+    )
+    await page.locator('.cycleView').tap()
+    await advance(page, 8)
+    await expect(page.locator('.tgu')).toHaveClass(/cockpit/)
+    // Go through Maps so the invitation can stay unanswered.
+    await button('Open map').tap()
+    await page.getByRole('button', { name: /^Orbit/ }).tap()
+    await chart.locator('[name=prograde]').fill('20')
+    await button('Add burn').tap()
+    await button('Execute next burn').tap()
+    await advance(page, 120)
+    await stage(state)
+    await expect(lesson).toContainText('Hiding tips keeps the burn armed.')
+    if (state === 'offer') await expect(button('Start lesson')).toBeVisible()
+    for (const { width, height } of [
+      { width: 600, height: 800 },
+      { width: 720, height: 540 },
+      split,
+    ]) {
+      await page.setViewportSize({ width, height })
+      await advance(page, 8)
+      await expect(guidance).toBeVisible()
+      await frame(`${state}-${width}x${height}`, instrumentFace(width, height))
+    }
+    const abort = (await button('Abort burn').boundingBox())!
+    await page.touchscreen.tap(abort.x + abort.width / 2, abort.y + abort.height / 2)
+    await advance(page, 8)
+    await expect(guidance).toBeHidden()
+    await expect(feedback).toContainText('Burn aborted')
+    await reachable(button('Inspect plan'))
+    await frame(`${state}-tapped`, instrumentFace(split.width, split.height))
+  })
 
 test('time warp, a saved burn and missed ignition leave the split-screen cockpit clear', async ({
   page,

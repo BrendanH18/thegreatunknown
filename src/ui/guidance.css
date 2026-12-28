@@ -297,9 +297,6 @@
             letter-spacing: normal;
           }
         }
-        &:is([data-stage='countdown'], [data-stage='firing']) {
-          top: calc(50% + 50px);
-        }
         & button:not(:active, :hover, :focus-visible) {
           color: var(--signal);
           background: none;
@@ -311,6 +308,10 @@
         & .lessonMoon:is(:active, :hover, :focus-visible) {
           background: #0a2135;
         }
+      }
+      /* A pilot's own burn also needs the top row for guidance and Abort. */
+      & > .guidance:not([hidden]) ~ .lesson {
+        top: calc(50% + 50px);
       }
       & > .mission.feedback {
         position: absolute;
