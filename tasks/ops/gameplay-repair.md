@@ -804,3 +804,5 @@ and run non-browser checks on their respective Boats.
 | Lead | `bx_8h3g3np6` | Build the combined game after the short phone touchdown, mission survey and slow storage checks. Prepare clean copies for verification. |
 | G150 | `bx_ybvzmjc9` | Follow actual deck prompts during a late crossing, a 5.5 m Settle and a 3 m braking hover. Verify OP94 on the controller and gear. |
 | Lead | `bx_w3mvr9hm` | Exercise the same fuel advice on real control rows, keep a safe action visible through braking and verify abort priority. |
+| G151 | `bx_pt5chcnf` | Correct OP95's false choice between launch and a previous save. Use reachable survey actions, affordable ascent and existing Sandbox service. |
+| G152 | `bx_wtd272qn` | Fly OP95's low Mars or Io and below-mean Moon cases, including the existing Sandbox return to service. Supply real control and cost evidence. |
