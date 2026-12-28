@@ -286,3 +286,7 @@ and run non-browser checks on their respective Boats.
 | OP23 | `bx_u64cz7nb` | G77 and G78 plus landing preview, earlier checkpoint and shared URL adoption, jump and service refresh, active transfer guidance, routes and refusals after the last fare |
 | OP25 | `bx_kczfggp3` | G82, Hyperion climbing departure, full tank limits, no-brake quote and follow-up review of flight and capture economics |
 | Lead | `bx_zqxw3n6k` | Check the warning during a dangerous control transition, safe hover, on-screen feedback and the last visible controls |
+| OP24 | `bx_apua72ew` | OP12 cockpit, flight warnings, short lesson, heading menu, touch feedback and controls including G79–81 and lead warning priority |
+| OP26 | `bx_k828p7ya` | OP23 survey receipts while hovering and coasting guidance without a planet selected, integration, evidence and test audit |
+| Lead | `bx_59mgn8w2` | Combined small-screen lesson from first survey to comparison, cockpit feedback in both browser engines and HUD masks |
+| Lead | `bx_bx9w4qup` | Check rewards during a landing, return via autosave, and a lost or changed Autopilot destination |
