@@ -19,7 +19,7 @@ import { controls } from './controls'
 import { entryInstruments, type EntrySource } from './entry'
 import { glass } from './glass'
 import { engaged, guidanceBox } from './guidance'
-import { localRange, trimRisk, unassistedRisk } from './landingRisk'
+import { inLandingRange, trimRisk, unassistedRisk } from './landingRisk'
 import { lessonView, closedEditor, type LessonAdapter } from './lesson'
 import { focusFlight, menus } from './menus'
 import { disable, key, measure, write as writeText, writeReading } from './readings'
@@ -125,7 +125,7 @@ export function createFlightAlert() {
       !flight.paused &&
       !ship.landed &&
       ship.integrity > 0 &&
-      (landing ? landing.reading.gap <= localRange && landingRisk : unassistedRisk(flight))
+      (landing ? landingRisk && inLandingRange(flight, landing) : unassistedRisk(flight))
     const collision = !!hazard && (hazard.startsWith('Impact ') || hazard.startsWith('Terrain '))
     const emptyTank = dry && demand > 0 && !flight.excursion
     const critical =
