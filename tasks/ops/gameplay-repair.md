@@ -78,3 +78,5 @@ files and sends each change through independent Claude review.
 | G28 | `bx_gdfy3spz` | Distinguish competing autosaves and cloud copies with known dates and seeds |
 | G29 | `bx_se4meep9` | Play from Start tutorial through Preview Moon trip and the return leg |
 | G30 | `bx_yn2syueh` | Check a new Mars flight through paid service or emergency recovery |
+| RA8 | `bx_yvyed33h` | Earth Return transition, clock and game integration |
+| Lead | `bx_nsszm53b` | Verify release feedback and station actions in play |
