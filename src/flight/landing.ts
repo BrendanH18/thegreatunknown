@@ -405,7 +405,8 @@ export function createLanding(
     if (descending) {
       if (!computer?.engaged) {
         setMode('manual')
-        info = 'Orbital descent ended · check your trajectory'
+        if (computer?.stopAlert) refuse(computer.stopAlert)
+        else info = 'Orbital descent ended · check your trajectory'
       } else if (g.gap < 280 && Math.hypot(g.east, g.north) < 1 && Math.abs(g.vertical) < 1) {
         computer.disengage('')
         descending = false

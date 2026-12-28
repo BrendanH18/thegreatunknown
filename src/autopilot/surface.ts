@@ -9,7 +9,7 @@ import {
   type Conic,
 } from '../physics/kepler'
 import { across, add, cross, inner, norm, times, unit } from '../physics/vectors'
-import { engineExhaust } from '../ship/burn'
+import { engineExhaust, thrust } from '../ship/burn'
 import type {
   AutopilotLeg,
   AutopilotProgram,
@@ -285,6 +285,29 @@ export function descentSite(
   return site
 }
 
+/** The quote's quick Δv check before rehearsing the braking and climb. */
+function minimumVisit({ body, source, terrain }: Site, start: Borrowed<State>, full: number) {
+  const { mu, radius } = body
+  const fall = Math.max(0, 2 * mu * (1 / radius - 1 / norm(start.position)))
+  const brake = Math.sqrt(norm(start.velocity) ** 2 + fall)
+  const hover = visit * (mu / radius ** 2)
+  const climb = climbCost(mu, radius, parkingRadius(source, terrain)!, 0, 0, full)
+  return brake + hover + climb
+}
+
+/** A direct Approach must decide before taking control, without searching for a pass. */
+export function descentProblem(situation: SurfaceState, clearance: number) {
+  const site = descentSite(situation, clearance)
+  if (typeof site === 'string') return site
+  const { ship } = situation
+  // Coasting conserves the predicted speed at the surface. Lowering periapsis
+  // can reduce it by at most the Δv spent. Give the climb the best possible
+  // acceleration (dry mass) so this check stays on the optimistic side.
+  return ship.deltaV < minimumVisit(site, ship, thrust / ship.dryMass)
+    ? 'Not enough fuel to hover and return'
+    : ''
+}
+
 function createHover(clearance: number): AutopilotProgram {
   const memory = fresh()
   let begun = false
@@ -373,22 +396,8 @@ function createHover(clearance: number): AutopilotProgram {
       const from = Math.max(epoch, ignition - align)
       const start = spend(copyShip(ship, kepler(state, mu, from - epoch)), level, lower)
 
-      // A quick lower bound before flying the whole approach. The fall adds
-      // speed down to the ground.
       const hover = visit * gravity
-      const fall = Math.max(0, 2 * mu * (1 / radius - 1 / norm(start.position)))
-      const least =
-        lower +
-        Math.sqrt(norm(start.velocity) ** 2 + fall) +
-        hover +
-        climbCost(
-          mu,
-          radius,
-          parkingRadius(site.source, site.terrain)!,
-          0,
-          0,
-          accelerationOf(start),
-        )
+      const least = lower + minimumVisit(site, start, accelerationOf(start))
       if (have < least) return short(1.05 * least)
 
       const before = budget(start, level)

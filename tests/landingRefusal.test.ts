@@ -22,8 +22,8 @@ function practice(bodyId: string) {
   )
 }
 
-function fly(start: { ship: Ship; time: number }) {
-  const { t, ship, play, close } = openJourney(system, 1, 'sandbox', start)
+function fly(start: { ship: Ship; time: number }, mode: 'sandbox' | 'sol' = 'sandbox') {
+  const { t, ship, play, close } = openJourney(system, 1, mode, start)
   onTestFinished(close)
   const deck = t.landing!
   function step(ticks = 1) {
@@ -193,3 +193,92 @@ it('checks the lunar orbit before giving up thrust to orbital Approach', () => {
     message: expect.stringContaining('Lower the orbit first'),
   })
 })
+
+function lunarArrival(fuel: number, mode: 'sol' | 'sandbox' = 'sol') {
+  const moon = system.bodies.find((b) => b.id === 'moon')!
+  const ship = circularStart(moon, arrivalTime, 107_000, 0, 0, 90)
+  ship.fuel = fuel
+  const run = fly({ ship, time: arrivalTime }, mode)
+  run.deck.command({ type: 'toggle' })
+  return run
+}
+
+it('refuses Approach at the stock lunar arrival before spending fuel to lower periapsis', () => {
+  const { deck, ship, t, step } = lunarArrival(3908)
+  deck.command({ type: 'mode', mode: 'approach' })
+  expect(deck.view()).toMatchObject({
+    mode: 'manual',
+    refused: true,
+    message: expect.stringContaining('hover and return'),
+  })
+  expect(t.autopilot!.engaged).toBe(false)
+  // Past the first periapsis-lowering burn that used to fire at T+55 s.
+  step(70 * 60)
+  expect(t.autopilot!.stats).toMatchObject({ programs: 0, slices: 0, burns: 0 })
+  expect(ship.fuel).toBe(3908)
+})
+
+it('keeps the existing throttle after a low-fuel orbital Approach refusal', () => {
+  const { deck, step, t } = lunarArrival(3800)
+  deck.command({ type: 'throttle', value: 0.4 })
+  step()
+  deck.command({ type: 'mode', mode: 'approach' })
+  expect(t.nav.controls.throttle).toBe(0.4)
+  expect(step()).toMatchObject({ mode: 'manual', throttle: 0.4, refused: true })
+})
+
+it.each(['sol', 'sandbox'] as const)(
+  'accounts for the fitted engine at the same lunar fuel load in %s',
+  (mode) => {
+    const { deck, play, t } = lunarArrival(7300, mode)
+    const computer = t.autopilot!
+    play.dispatch({ type: 'panel', panel: 'autopilot' })
+    play.dispatch({ type: 'quote', request: { program: 'descend', clearance: 250 } })
+    const draft = computer.display.draft!
+    for (let i = 0; i < 1000 && draft.state === 'computing'; i++) computer.estimate()
+    const upgraded = mode === 'sandbox'
+    expect(draft.state).toBe(upgraded ? 'ready' : 'refused')
+    // Discard the quote. The deck must reach its decision independently.
+    play.dispatch({ type: 'panel', panel: 'flight' })
+    expect(computer.display.draft).toBeNull()
+    deck.command({ type: 'mode', mode: 'approach' })
+    expect(computer.engaged).toBe(upgraded)
+    expect(deck.view()?.refused).toBe(!upgraded)
+  },
+)
+
+it('leaves the pilot’s burn armed when the hover and return are unaffordable', () => {
+  const { deck, play, step, t } = lunarArrival(3908)
+  const nodes = [{ time: arrivalTime + 60, prograde: 20, normal: 0, radial: 0 }]
+  play.dispatch({ type: 'panel', panel: 'orbit' })
+  play.dispatch({ type: 'burn', nodes })
+  for (let i = 0; i < 1000 && t.planning.display.state === 'computing'; i++) t.planning.slice(0)
+  play.dispatch({ type: 'execute' })
+  step()
+  const { guidance } = t.planning.display
+  expect(guidance).not.toBeNull()
+  deck.command({ type: 'mode', mode: 'approach' })
+  expect(step()).toMatchObject({ mode: 'manual', refused: true })
+  expect(t.planning.display.guidance).toBe(guidance)
+  expect(t.nav.nodes).toEqual(nodes)
+  expect(t.autopilot!.engaged).toBe(false)
+})
+
+it('explains a later missed hover on the deck after the flight message was read', () => {
+  const { deck, play, ship, step, t } = lunarArrival(18_000)
+  const computer = t.autopilot!
+  deck.command({ type: 'mode', mode: 'approach' })
+  for (let i = 0; i < 120 * 60 && !computer.stats.burns; i++) play.step(dt)
+  expect(computer.stats.burns).toBe(1)
+  // Force the real reassessment after the first burn to find a shortfall.
+  ship.fuel = 3800
+  t.refresh(0)
+  for (let i = 0; i < 600 * 60 && computer.engaged; i++) play.step(dt)
+  expect(computer.engaged).toBe(false)
+  expect(play.read().message).toContain('Too little Δv left to hover')
+  expect(step()).toMatchObject({
+    mode: 'manual',
+    refused: true,
+    message: expect.stringContaining('Too little Δv left to hover'),
+  })
+}, 20_000)

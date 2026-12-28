@@ -1,7 +1,7 @@
 import { createProgram } from '../autopilot'
 import { troubleAhead } from '../autopilot/flightPlan'
 import { hazardRadius, sourceOf } from '../autopilot/orbits'
-import { descentSite } from '../autopilot/surface'
+import { descentProblem } from '../autopilot/surface'
 import type {
   AutopilotDisplay,
   AutopilotDraft,
@@ -169,6 +169,7 @@ export function createAutopilot({ ship, nav, planning, system, terrain, rates, r
   let look = 0
   let rate = 1
   let notice = ''
+  let stopAlert = ''
   let tone: Tone = 'alert'
 
   function say(text: string, cue: Tone) {
@@ -224,6 +225,7 @@ export function createAutopilot({ ship, nav, planning, system, terrain, rates, r
   function reset() {
     transfers.length = 0
     program = work = steering = burn = null
+    stopAlert = ''
     rate = 1
     display.engaged = false
     display.fastCoast = undefined
@@ -271,6 +273,8 @@ export function createAutopilot({ ship, nav, planning, system, terrain, rates, r
     nav.rails = false
     ship.hold = still() ? 'manual' : 'damp'
     say(text + warning, warning ? 'alert' : cue)
+    // Flight consumes message() this tick. The landing deck sees the stop next tick.
+    if (tone === 'alert') stopAlert = notice
   }
 
   function fault(error: unknown) {
@@ -552,11 +556,11 @@ export function createAutopilot({ ship, nav, planning, system, terrain, rates, r
     let chosen: AutopilotProgram
     try {
       // The deck can ask for a descent without first opening a quote.
-      // Reject an unsuitable orbit before cancelling the current controls.
+      // Check the orbit and fuel before cancelling the current controls.
       if (request.program === 'descend') {
         tree ??= createEphemeris(system)
-        const site = descentSite({ tree, ship, terrain }, request.clearance)
-        if (typeof site === 'string') return site
+        const problem = descentProblem({ tree, ship, terrain }, request.clearance)
+        if (problem) return problem
       }
       // The same instance still knows what it searched for the estimate.
       chosen = ready?.program ?? createProgram(request, system.bodies)
@@ -635,6 +639,9 @@ export function createAutopilot({ ship, nav, planning, system, terrain, rates, r
     },
     get cue() {
       return tone
+    },
+    get stopAlert() {
+      return stopAlert
     },
     quote,
     estimate,
