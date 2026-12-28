@@ -1010,3 +1010,6 @@ and run non-browser checks on their respective Boats.
 | Lead | `bx_j6xrjgk2` | Combined · Flight controls, survey coverage and sound capacity |
 | Lead | `bx_kbhkhh5h` | Verify safe tilt above 5 m, the real lunar handoff at 100× and a return to hover after a low climb. |
 | G185 | `bx_ceu2ane5` | Reproduce the climb from a steep Settle on Io, test the hover instruction and compare low fuel, manual ascent and launch. |
+| G186 | `bx_s6jvkbra` | Trace and repair the WebKit loss after an immediate reload during Collect. Own the storage code and unit regressions. |
+| G187 | `bx_dkybjcch` | Reproduce and isolate the 2700 s interrupted reload on WebKit. Own browser checks for the restored sample and rewards. |
+| G188 | `bx_87bzxkqz` | Compare a clear-site stop with Settle while drifting under low fuel on Mercury, and seek a safe rule for the panel across the same worlds. |
