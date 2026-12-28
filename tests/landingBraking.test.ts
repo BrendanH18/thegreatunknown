@@ -127,4 +127,17 @@ it('keeps a low sidestep within the slow Rate and clearance limits', async () =>
   const short = { ...flight, ship: { ...flight.ship, deltaV: 12 * reading.gravity } }
   expect(lowFuelCue(hover, short)).toBe('Low fuel · Uneven ground')
   expect(lowFuelCue(moving, short)).toContain('Zero rates once clear')
+  // With less than three seconds to spare, wait for a clear footprint,
+  // then use Settle itself to brake a slow traverse.
+  const last = { ...flight, ship: { ...flight.ship, deltaV: 9 * reading.gravity } }
+  const clear = { ...moving, reading: { ...reading, hazard: '', north: -1 } }
+  expect(lowFuelCue(moving, last)).toBe('Low fuel · Move until clear')
+  expect(lowFuelCue(clear, last)).toContain('Settle −0.5 now')
+  expect(lowFuelCue({ ...clear, phase: 'contact' }, last)).toContain('Zero rates to stop')
+  expect(lowFuelCue({ ...clear, east: 1 }, last)).toContain('Zero rates to stop')
+  for (const change of [{ gap: 3.4 }, { tilt: 10 }, { north: -1.2 }]) {
+    expect(lowFuelCue({ ...clear, reading: { ...clear.reading, ...change } }, last)).toContain(
+      'Zero rates to stop',
+    )
+  }
 })

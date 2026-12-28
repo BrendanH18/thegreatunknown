@@ -384,23 +384,22 @@ it.each([
   await pilot.settleAndLand('powered')
 })
 
-async function sidestepAndLand(
-  pilot: Awaited<ReturnType<typeof flight>>,
-  east: number,
-  delay: number,
-) {
+function moveUntilClear(pilot: Awaited<ReturnType<typeof flight>>, east: number, delay: number) {
   const { deck, step, fuelCue, rate, status, react } = pilot
   react('East or North ±1 m/s', delay)
   rate(0, east)
-  for (let i = 0; i < 100 && deck.view()!.siteHazard; i++) {
-    expect(fuelCue(), status()).toBe('Low fuel · Zero rates once clear')
+  for (let i = 0; i < 200 && deck.view()!.siteHazard; i++) {
+    expect(fuelCue(), status()).toMatch(/^Low fuel · (Zero rates once clear|Move until clear)$/)
     step(0.1)
   }
   expect(deck.view()!.siteHazard).toBe('')
-  react('Zero rates to stop', delay)
-  rate(0)
-  step(0.1)
-  react('Settle −0.5 now', delay)
+}
+
+async function stopAndLand(pilot: Awaited<ReturnType<typeof flight>>, delay: number) {
+  pilot.react('Zero rates to stop', delay)
+  pilot.rate(0)
+  pilot.step(0.1)
+  pilot.react('Settle −0.5 now', delay)
   await pilot.settleAndLand()
 }
 
@@ -414,17 +413,48 @@ it.each([
     const pilot = await flight(body, gap, fuel, 0, site)
     const display = pilot.waitForFuel(15, () => !!pilot.fuelCue(), 0.1)
     expect(display.siteHazard).toBe('Uneven ground')
-    await sidestepAndLand(pilot, east, 3)
+    moveUntilClear(pilot, east, 3)
+    await stopAndLand(pilot, 3)
   },
 )
+
+it('warns early enough to cross the long uneven lunar site and stop before Settle', async () => {
+  const pilot = await flight('moon', 4, 70, 0, roughMoon)
+  expect(pilot.step().siteHazard).toBe('Uneven ground')
+  expect(pilot.fuelCue()).toBe('')
+  pilot.waitForFuel(4, () => !!pilot.fuelCue(), 0.1)
+  moveUntilClear(pilot, -1, 3)
+  expect(pilot.deck.view()!.reading.east).toBeLessThan(-0.9)
+  await stopAndLand(pilot, 3)
+})
+
+it('brakes during Settle when there is only one tap left after crossing the lunar site', async () => {
+  const pilot = await flight('moon', 4, 58, 0, roughMoon)
+  pilot.step(0.1)
+  moveUntilClear(pilot, -1, 3)
+  pilot.react('Settle −0.5', 3)
+  await pilot.settleAndLand('last chance')
+})
+
+it.each([
+  [4.5, 154],
+  [4.8, 154],
+  [4.8, 160],
+])('warns while still clear of rough Mars ground at %f m with %i kg', async (gap, fuel) => {
+  const pilot = await flight('mars', gap, fuel, 0)
+  pilot.rate(0, 1)
+  expect(pilot.waitForFuel(2, () => !!pilot.fuelCue(), 0.1).siteHazard).toBe('')
+  await stopAndLand(pilot, 2)
+})
 
 it.each([4.5, 4.8])(
   'recovers when braking carries the ship onto rough Mars ground from %f m',
   async (gap) => {
     const pilot = await flight('mars', gap, 154, 0)
-    const { rate, step, waitForFuel, fuelCue, react } = pilot
+    const { rate, step, fuelCue, react } = pilot
     rate(0, 1)
-    expect(waitForFuel(15, () => !!fuelCue(), 0.1).siteHazard).toBe('')
+    // A late response at the old warning position still needs to work.
+    expect(step(gap === 4.8 ? 8 : 8.7).siteHazard).toBe('')
     react('Zero rates to stop', 2)
     rate(0)
     step(0.1)
@@ -443,7 +473,8 @@ it.each([4.5, 4.8])(
       rate(0)
       step(0.1)
     }
-    await sidestepAndLand(pilot, -1, 2)
+    moveUntilClear(pilot, -1, 2)
+    await stopAndLand(pilot, 2)
   },
 )
 

@@ -12,6 +12,7 @@ const sidestepGap = 3.5
 const settleSpeed = 0.5
 const switchSeconds = 5
 const settleSeconds = 3
+const sidestepSeconds = 2 * settleSeconds + 5
 
 // A ship already flying within the deck's touchdown limits doesn't need
 // three seconds to turn and stop. Loaded pads can also start slightly
@@ -103,6 +104,10 @@ function atApproachHover({ mode, reading }: LandingDisplay) {
   )
 }
 
+function sidestepHeight({ phase, reading }: LandingDisplay) {
+  return phase === 'free' && reading.gap >= sidestepGap && reading.gap <= lowGap
+}
+
 function landingFuelRisk(flight: Flight, landing: LandingDisplay) {
   const { ship, primary, orbit } = flight
   const { reading, mode } = landing
@@ -137,9 +142,17 @@ function landingFuelRisk(flight: Flight, landing: LandingDisplay) {
   if (drift <= 80 && arrest > 0) {
     if (mode === 'approach')
       return ship.deltaV < approachCost(reading, arrest) + (switchSeconds + settleSeconds) * gravity
-    // Below the final cue the pilot can go straight to the pads. Do
-    // not charge a ship already settling for climbing back to hover.
-    const reserve = 15 * gravity
+    // Allow three seconds per tap to start and stop, and about five to
+    // reach 1 m/s. A clear sample can be brief. Keep the extra allowance
+    // through crossings and braking until drift subsides.
+    const moving = landing.east !== 0 || landing.north !== 0 || drift >= 0.08
+    const sidestep =
+      mode === 'rate' &&
+      landing.vertical === 0 &&
+      sidestepHeight(landing) &&
+      (moving || (landing.siteHazard || reading.hazard) === 'Uneven ground')
+    const reserve = (15 + (sidestep ? sidestepSeconds : 0)) * gravity
+    // Do not charge a ship already settling for climbing back to hover.
     if (gap > finalGap && ship.deltaV < approachCost(reading, arrest) + reserve) return true
     if (gap > finalGap && (mode !== 'rate' || landing.vertical >= 0))
       return ship.deltaV < (gravity * finalGap) / settleSpeed + drift + reserve
@@ -340,22 +353,22 @@ export function lowFuelCue(
     vertical < settleSpeed
   const approachHover = atApproachHover(display)
 
-  // Settle zeroes both lateral targets. Reserve a separate stop for
-  // faster moves and for a traverse already close to the ground.
+  // Settle zeroes both lateral targets. Low over clear ground, keep a
+  // separate stop until even the vertical drop alone leaves less than
+  // one command's worth of hover. Check drift too before promising power.
   const slow = target <= 1 && drift <= 1.1 && tilt < 10
-  const traverse = gap > lowGap && slow
+  const hold = (gravity * gap) / settleSpeed
+  const lastTap = flight.ship.deltaV < hold + settleSeconds * gravity
+  const lowMove = slow && sidestepHeight(display)
+  const traverse = (gap > lowGap && slow) || (lowMove && !hazard && lastTap)
   // A climb costs time and lengthens the descent. On uneven ground
   // leave half a metre above gear handover for a slow sideways move.
   // If braking drift already carried Settle onto it, stop the descent first.
-  const sidestep =
-    slow &&
-    gap >= sidestepGap &&
-    gap <= lowGap &&
-    display.phase === 'free' &&
-    hazard === 'Uneven ground'
+  const sidestep = lowMove && hazard === 'Uneven ground'
   if (settling && sidestep) return autoMenu ? closeAuto : 'Low fuel · Rough · Zero rates'
   if (holding && target && (!traverse || rough)) {
     if (autoMenu) return closeAuto
+    if (sidestep && lastTap) return 'Low fuel · Move until clear'
     return (traverse && rough) || sidestep
       ? 'Low fuel · Zero rates once clear'
       : 'Low fuel · Zero rates to stop'
@@ -371,7 +384,6 @@ export function lowFuelCue(
     !target &&
     (gap > 1.5 ? tilt < tiltLimit : settling && tilt < 6) &&
     drift <= Math.min(1.5, 0.75 + (0.09 * gravity * gap) / settleSpeed)
-  const hold = (gravity * gap) / settleSpeed
   const affordable = flight.ship.deltaV >= hold + drift
   if (!(rate && traverse) && !correcting && (drift >= 0.5 || tilt >= 5)) {
     // After Zero rates the ship can still be turning as drift crosses
