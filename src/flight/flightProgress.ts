@@ -313,6 +313,7 @@ export function flightProgress(
         preserved = undefined
         if (dirty) report('Recovery unavailable · check browser storage')
       })
+    return commitId
   }
 
   // Decoding, validation and hashing may outlive the closing page. Queue
@@ -326,20 +327,20 @@ export function flightProgress(
     // Two tabs can recover the same copy. Hiding an untouched recovery
     // must not displace a newer edit in the other tab.
     if (claimed?.generation === generation) return
-    if (preserved?.generation === generation && preserved.revision === slot.revision) return
+    if (preserved?.generation === generation && preserved.revision === slot.revision)
+      return preserved.commitId
     try {
-      capture(log.checkpoint(), pendingCommit ?? crypto.randomUUID())
+      return capture(log.checkpoint(), pendingCommit ?? crypto.randomUUID())
     } catch {
       // No restorable state right now. Leave the last good copy intact.
     }
   }
 
   function leaving() {
-    preserve()
+    const commitId = preserve()
     // The callback can arrive after navigation, even when another tab
     // already owns the recovery key. A queued write is not a receipt.
-    if (preserved?.generation === generation && preserved.revision === slot.revision)
-      rememberStartCommit(preserved.commitId)
+    if (commitId) rememberStartCommit(commitId)
   }
 
   function visibility() {
@@ -444,7 +445,9 @@ export function flightProgress(
 
   return {
     observe,
-    preserve,
+    // pagehide can be the only exit event before the scene is disposed.
+    // Hand off the same write ID as beforeunload, even after a hidden flush.
+    preserve: leaving,
     flush,
     wait,
     saved,

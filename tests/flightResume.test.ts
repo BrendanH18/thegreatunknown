@@ -1098,6 +1098,42 @@ test('a hidden tab captures a synchronous fallback and a newer edit wins over an
   expect(slot.revision).toBe(3)
 })
 
+test.each(['during commit', 'after hiding'])(
+  'pagehide without beforeunload remembers the active replacement %s',
+  async (timing) => {
+    const { ticks, progress, autosave, write, hide, slot } = setup()
+    const state = { pendingStart: 'mode=sol', flightStarted: true }
+    const history = { state, replaceState: vi.fn() }
+    vi.stubGlobal('history', history)
+    Object.assign(window, { history })
+    slot.replacing = true
+    write.mockImplementationOnce(async (parent) => {
+      progress.preserve()
+      progress.dispose()
+      return { ...parent, revision: parent.revision + 1 }
+    })
+    ticks.nav.target = 'mars'
+    progress.observe()
+    if (timing === 'after hiding') hide()
+    expect(history.replaceState).not.toHaveBeenCalled()
+    await progress.flush()
+    const commitId = write.mock.calls[0]![4]!.commitId
+    expect(commitId).toBeTruthy()
+    expect(autosave.write).toHaveBeenCalledExactlyOnceWith(
+      { target: 'mars' },
+      1,
+      true,
+      commitId,
+      undefined,
+      {},
+    )
+    expect(history.replaceState).toHaveBeenCalledExactlyOnceWith(
+      { ...state, startCommit: commitId },
+      '',
+    )
+  },
+)
+
 test('a hidden tab reserves the commit before starting the write', async () => {
   const { ticks, progress, autosave, write, hide } = setup()
   ticks.nav.target = 'moon'
