@@ -12,8 +12,10 @@ import type {
   Ship,
   StarSystem,
 } from '../core/contracts'
+import { stagingRange } from '../core/ports'
 import { createEphemeris } from '../physics'
 import { flightGround, flightReliefBound } from '../planet/flightGround'
+import { copyAttitude, rotate } from '../ship/attitude'
 import { arrivalTime, circularStart } from './arrival'
 import { translation } from './telemetry'
 
@@ -85,6 +87,25 @@ export function approaching(
   return danger === null ? 'unchecked' : danger !== ''
 }
 
+function earthArrival(body: Body, time: number, height: number) {
+  const ship = circularStart(body, arrivalTime, height, 35, -79, 47)
+  if (time === arrivalTime) return ship
+
+  // Meridian trails the coastal dawn start by stagingRange. Advance that
+  // orbit in inertial space, leaving a 20 km arc ahead of the collar for
+  // a paid transfer. Equal radii keep the gap open during a two-body coast.
+  const radius = body.radius + height
+  const rate = Math.sqrt(body.mu / radius) / radius
+  const period = (2 * Math.PI) / rate
+  const phase = ((time - arrivalTime) % period) * rate + (20_000 - stagingRange) / radius
+  const normal = new Vector3().crossVectors(ship.position, ship.velocity).normalize()
+  const turn = new Quaternion().setFromAxisAngle(normal, phase)
+  rotate(turn, ship.position, ship.position)
+  rotate(turn, ship.velocity, ship.velocity)
+  copyAttitude(ship.attitude, new Quaternion().copy(ship.attitude).premultiply(turn).normalize())
+  return ship
+}
+
 // A jump is an explicit assisted insertion. Prefer a planet with a
 // conservative, ring-free orbit. Empty systems use a stellar parking orbit
 // inside the first planet's periapsis. Arrival never consumes simulation time.
@@ -110,16 +131,16 @@ export function insertion(system: StarSystem, destination: Destination, time = a
       )
     )
       continue
-    // Keep the original coastal dawn for Sol. Elsewhere choose a daytime
-    // orbit 35° west of the substellar meridian, in body-fixed coordinates.
-    let latitude = 35,
-      longitude = -79
-    if (system.star.id !== 'sun') {
+    let ship: Ship
+    if (system.star.id === 'sun') ship = earthArrival(body, time, height)
+    else {
+      // Choose a daytime orbit 35° west of the substellar meridian.
       const direction = starlight(body, host.frame, source.frame, time)
-      latitude = (Math.atan2(direction.z, Math.hypot(direction.x, direction.y)) * 180) / Math.PI
-      longitude = (Math.atan2(direction.y, direction.x) * 180) / Math.PI - 35
+      const latitude =
+        (Math.atan2(direction.z, Math.hypot(direction.x, direction.y)) * 180) / Math.PI
+      const longitude = (Math.atan2(direction.y, direction.x) * 180) / Math.PI - 35
+      ship = circularStart(body, time, height, latitude, longitude, 47)
     }
-    const ship = circularStart(body, time, height, latitude, longitude, 47)
     checkOrbit(system, ship, time)
     return ship
   }

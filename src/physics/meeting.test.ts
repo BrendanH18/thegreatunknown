@@ -2,8 +2,8 @@ import { expect, it } from 'vitest'
 import type { Body, Meeting, Port, PortId, Ship, Vec3 } from '../core/contracts'
 import { dockReading, portIds, portPose, stagingRange } from '../core/ports'
 import { arrivalTime as time, arrive } from '../flight/arrival'
-import { checkOrbit } from '../flight/journeyOrbit'
-import { createShip } from '../ship'
+import { checkOrbit, insertion } from '../flight/journeyOrbit'
+import { createPilot, createShip } from '../ship'
 import { solarSystem } from '../universe'
 import { createEphemeris } from './ephemeris'
 import { conic, kepler } from './kepler'
@@ -60,6 +60,29 @@ it.each(portIds)('rejoins a moving %s port from beyond visual range', (id) => {
   expect(trip.position).not.toBe(ship.position)
   expect(trip.velocity).not.toBe(ship.velocity)
   expect(trip.deltaV).toBeLessThan(15)
+})
+
+it('can pay to meet Meridian after a return jump throughout a sidereal day', () => {
+  const port = makePort(sol, 'earth')!
+  const destination = {
+    star: sol.star,
+    label: 'Sol',
+    available: true,
+    startId: null,
+    estimates: undefined,
+  }
+  const pilot = createPilot()
+  const day = (2 * Math.PI) / earth.spinRate
+  for (let i = 0; i < 96; i++) {
+    const epoch = time + 60 + (i * day) / 96
+    const ship = insertion(sol, destination, epoch)
+    ship.fuel = 3054 // After two 500 kg jumps on the Moon survey round trip.
+    pilot.refresh(ship, 0)
+    const trip = quote(port, ship, epoch)
+    expect(trip.deltaV).toBeLessThan(10)
+    expect(ship.fuel - trip.fuel).toBeGreaterThan(3000)
+  }
+  pilot.dispose()
 })
 
 it('replans from a late Earth pass and refuses an invalid future port pose', () => {
