@@ -4,6 +4,8 @@ import { rankFor } from '../core/missions'
 export const spectrometerBonusPercent = 50
 export const relayDiscountPercent = 20
 export const baseJumpFuelKg = 500
+/** Preferred after transfer. A basic outward and return jump plus an approach. */
+export const onwardFuelKg = 2 * baseJumpFuelKg + 100
 export const baseScanSeconds = 4
 const baseScanMetres = 1_000_000
 export const baseDustMetres = 500_000

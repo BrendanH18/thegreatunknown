@@ -9,7 +9,7 @@ import type {
   Situation,
   State,
 } from '../core/contracts'
-import { baseJumpFuelKg } from '../game/payload'
+import { baseJumpFuelKg, onwardFuelKg } from '../game/payload'
 import { apsisSpeed, conic, kepler, nextApoapsis, nextPeriapsis } from '../physics/kepler'
 import { add, inner, norm, sub } from '../physics/vectors'
 import { burnVector } from '../ship/burn'
@@ -64,7 +64,7 @@ const allowances = { planets: 50, moons: 140 }
 // A basic drive needs a fare out and a fare home. Leave another 100 kg
 // for approaching the station. If the wider ellipse would not hold, try
 // a single jump home, then prioritise getting into a safe orbit at all.
-const onwardFuel = [2 * baseJumpFuelKg + 100, baseJumpFuelKg, 0] as const
+const onwardFuel = [onwardFuelKg, baseJumpFuelKg, 0] as const
 
 function onwardSpeed(situation: Situation, kg: number) {
   return engineOf(situation).exhaust * Math.log1p(kg / situation.ship.dryMass)

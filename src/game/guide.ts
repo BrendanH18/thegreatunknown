@@ -1,7 +1,7 @@
 import { floorRadius } from '../autopilot/orbits'
 import type { Flight, Journal, PortId, Session } from '../core/contracts'
 import { pilotRange, portIds } from '../core/ports'
-import { baseJumpFuelKg, dustRange } from './payload'
+import { dustRange, onwardFuelKg } from './payload'
 import { driveTrade } from './upgradeCosts'
 
 export const complete = 'Survey complete · Explore another world'
@@ -150,10 +150,6 @@ export type GuideSession = Pick<
   'flight' | 'journal' | 'panel' | 'assignment' | 'planner' | 'autopilot' | 'scanProgress'
 >
 
-// Match the transfer's preferred onward reserve. A stock lunar arrival
-// usually has more, so suggest checking the return leg below half a tank.
-const onwardFuel = 2 * baseJumpFuelKg + 100
-
 export function fuelStation(s: GuideSession): PortId | 'beforeEarth' | undefined {
   const { flight: f, journal: j, planner, autopilot } = s
   if (
@@ -170,6 +166,8 @@ export function fuelStation(s: GuideSession): PortId | 'beforeEarth' | undefined
     return
   const { ship, primary, orbit, station, controls } = f
   const id = primary?.body.id as PortId
+  // A stock lunar arrival usually has more than the onward reserve.
+  // Suggest checking the return leg below half a tank.
   if (!(ship?.fuel >= 0 && ship.fuel < 9000) || !portIds.includes(id)) return
   const returning =
     id === 'moon' &&
@@ -177,7 +175,7 @@ export function fuelStation(s: GuideSession): PortId | 'beforeEarth' | undefined
     j.objective !== complete &&
     j.sampled?.includes('earth') &&
     j.sampled.includes('moon')
-  if (!returning && ship.fuel >= onwardFuel) return
+  if (!returning && ship.fuel >= onwardFuelKg) return
 
   // The pose drops out beyond 30 km. A local station can still quote a
   // transfer there. Neither a safe orbit nor a quote guarantees a docking.

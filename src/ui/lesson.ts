@@ -407,6 +407,7 @@ export function lessonView(
   }
   return {
     refresh: () => update(),
+    instructing: () => host === hud && stage !== '' && stage !== 'replay',
     explainsBurn: () => host === hud && (stage === 'countdown' || stage === 'frozen'),
     display(bindings: Bindings, parent?: HTMLElement) {
       keys = bindings

@@ -9,7 +9,7 @@ import type {
   Mode,
   Session,
 } from '../core/contracts'
-import { burnArmed, flightWarning } from '../game/guide'
+import { burnArmed, flightWarning, stationHint } from '../game/guide'
 import { targetName } from '../game/targetName'
 import { controls } from './controls'
 import { entryInstruments, type EntrySource } from './entry'
@@ -498,7 +498,15 @@ export function createHud(
     const warning =
       flightWarning(flight, landing ? (demand > 0 && !dry ? 'powered' : 'unpowered') : undefined) ||
       (dry && demand > 0 && !flight.excursion ? 'Fuel empty · No thrust' : '')
-    const objective = warning || session.assignment || journal.objective
+    const objective =
+      warning ||
+      session.assignment ||
+      (!landing &&
+        !hud.classList.contains('landingOpen') &&
+        !hud.classList.contains('stationOpen') &&
+        !guide?.instructing() &&
+        stationHint(session)) ||
+      journal.objective
     write(
       '.mission small',
       message
