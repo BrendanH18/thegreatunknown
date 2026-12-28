@@ -107,3 +107,6 @@ files and sends each change through independent Claude review.
 | RA18 | `bx_vqzzery5` | Review integrated transfer selection, clock ordering and identity at registration and during play |
 | Lead | `bx_xr625acp` | Keep flight legs and fuel totals in one scrolling view on short laptop windows |
 | RA19 | `bx_76fvp8rf` | Recheck Earth Return restart, expired pilot handoff, offline resume and read errors |
+| Lead | `bx_mdwv4dhy` | Recheck edited lesson burns after Review saved burn and correct Fast cancellation during burns |
+| G42 | `bx_zg5ud7tb` | Carry actual writer state through survey and collection, including interruption risks and stale tabs |
+| RA20 | `bx_cwz2xgru` | Review revised planetary capture estimates, marginal departures, station assistance and full approach |
