@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
 import { reachable } from '../m6-onboarding/view'
-import { autosaved } from './flightAutosave'
+import { autosaved, savedTime } from './flightAutosave'
 import { flightStorage } from './flightStorage'
 import { litArea } from './litArea'
 import { open } from './lowDetail'
@@ -446,7 +446,9 @@ test('a pilot lands a fresh Sandbox flight, resumes on a phone and takes off', a
     await tap('Flights')
     await tap('New & saved flights')
     await tap('Load Sandbox')
-    await expect(resumed.getByRole('alertdialog')).toContainText(/Landed on Moon .*Saved today/)
+    await expect(resumed.getByRole('alertdialog')).toContainText(
+      new RegExp('Landed on Moon .*' + (await savedTime(resumed, 'sandbox'))),
+    )
     await tap('Load flight')
     await expect(button(resumed, 'Launch')).toBeVisible(ready)
     const panel = deck(resumed)

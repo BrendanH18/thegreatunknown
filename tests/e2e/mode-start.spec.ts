@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { playerSelection } from '../../src/core/cloudProtocol.ts'
 import { issuer } from '../cloudFixture.ts'
+import { loadableSlot, savedTime } from './flightAutosave'
 import { flightStorage } from './flightStorage'
 import { lowDetail } from './lowDetail'
 import { testPilot } from './testPilot.ts'
@@ -184,12 +185,12 @@ test('a guest archive bypasses the briefing and stays separate from the fresh fl
   await lowDetail(page)
   await page.goto('/play?mode=sandbox')
   await activeFlight(page, names.sandbox)
+  const before = await loadableSlot(page, 'sandbox')
   await expect(button(page, 'Load Sandbox')).toHaveAccessibleDescription(
-    /Earth orbit .*Saved today/,
+    new RegExp('Earth orbit .*' + (await savedTime(page, 'sandbox'))),
     ready,
   )
   // A higher revision in a different mode must not win over a newer save.
-  const before = (await flightStorage(page, 'sandbox'))!.slot.revision!
   await button(page, 'Return to flight').click()
   await button(page, 'Select target').click()
   await button(page, 'Moon').click()
@@ -197,7 +198,7 @@ test('a guest archive bypasses the briefing and stays separate from the fresh fl
   await expect
     .poll(async () => (await flightStorage(page, 'sandbox'))?.slot.target, ready)
     .toBe('moon')
-  expect((await flightStorage(page, 'sandbox'))?.slot.revision).toBeGreaterThan(before)
+  expect((await flightStorage(page, 'sandbox'))?.slot.revision).toBeGreaterThan(before.revision!)
   await button(page, 'New flight').click()
   await page.getByLabel('Seed', { exact: true }).fill('42')
   await page.locator('.launch[data-mode=unknown]').click()
@@ -209,8 +210,13 @@ test('a guest archive bypasses the briefing and stays separate from the fresh fl
     ready,
   )
   const saved = button(page, 'Load Exploration · The Great Unknown')
-  await expect(saved).toHaveAccessibleDescription(/World 1 orbit .*0 worlds surveyed · Saved today/)
-  const description = await saved.getAttribute('aria-description')
+  const original = await loadableSlot(page, 'unknown')
+  // Keep the generated system name stable across the launch and reload.
+  const location = (await saved.getAttribute('aria-description'))?.split(' · 0 worlds surveyed')[0]
+  expect(location).toMatch(/^World 1 orbit · .+/)
+  const description = async () =>
+    location + ' · 0 worlds surveyed · ' + (await savedTime(page, 'unknown'))
+  await expect(saved).toHaveAccessibleDescription(await description())
   expect(await page.evaluate(() => localStorage.getItem('tgu.firstOrbit.dismissed.v1'))).toBeNull()
   // Reload a discarded phone tab while choosing an older slot. Resume
   // would otherwise silently open the more recent distant flight.
@@ -228,7 +234,7 @@ test('a guest archive bypasses the briefing and stays separate from the fresh fl
   await expect(button(page, 'Select target')).toHaveAccessibleDescription('World 1', ready)
   await page.goto('/play?intro=1&mode=unknown')
   await expect(button(page, 'Continue ' + unknownFlight)).toHaveAccessibleDescription(
-    'On this device · ' + description + ' · Seed 42',
+    'On this device · ' + (await description()) + ' · Seed 42',
     ready,
   )
   await expect(button(page, 'Continue Sandbox')).toHaveCount(0)
@@ -236,20 +242,21 @@ test('a guest archive bypasses the briefing and stays separate from the fresh fl
   await expect(button(page, 'Cancel')).toBeFocused()
   await expect(page.locator('#status')).toContainText('Seed 1')
   await expect(button(page, 'Start flight')).toHaveAccessibleDescription(
-    'Replacing · ' + description + ' · Seed 42',
+    'Replacing · ' + (await description()) + ' · Seed 42',
   )
   await button(page, 'Start flight').click()
   await activeFlight(page, unknownFlight)
   await expect(page).toHaveURL('/play')
-  await expect(saved).toHaveAttribute('aria-description', description + ' · Seed 42')
+  await expect(saved).toHaveAttribute('aria-description', (await description()) + ' · Seed 42')
   await page.goto('/')
   const resume = page.getByRole('link', { name: 'Continue playing' })
   await expect(resume).toHaveCount(2)
   await resume.first().click()
   await activeFlight(page, unknownFlight, 42)
-  await expect(saved).toHaveAttribute('aria-description', description!)
+  await expect(saved).toHaveAttribute('aria-description', await description())
+  expect(await loadableSlot(page, 'unknown')).toEqual(original)
   await expect(button(page, 'Load Sandbox')).toHaveAccessibleDescription(
-    /Earth orbit .*Saved today/,
+    new RegExp('Earth orbit .*' + (await savedTime(page, 'sandbox'))),
   )
 })
 

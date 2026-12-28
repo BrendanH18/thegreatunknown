@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
 import { digest } from '../../tools/cloud/storage'
+import { savedTime } from './flightAutosave'
 import { enter, testPilot } from './testPilot'
 import { flightStorage } from './flightStorage'
 import { lowDetail } from './lowDetail'
@@ -87,7 +88,7 @@ test('a guest scan and target autosave without opening Flights, and reload witho
   await expect(button(page, 'Save flight')).toHaveCount(0)
   await expect(button(page, 'Replace save')).toHaveCount(0)
   await expect(button(page, 'Load Exploration · Earth')).toHaveAccessibleDescription(
-    /Earth orbit · 1 world surveyed · Saved today at \d\d:\d\d/,
+    'Earth orbit · 1 world surveyed · ' + (await savedTime(page, 'sol')),
     ready,
   )
   await capture(page, 'guest-autosave')
@@ -711,7 +712,7 @@ test('let a pilot choose when one release save has no reliable date without rewr
   await page.goto('/')
   await page.getByRole('link', { name: 'Continue playing' }).first().click()
   await expect(button(page, 'Continue Sandbox')).toHaveAccessibleDescription(
-    /Docked at Meridian .*Saved today/,
+    new RegExp('Docked at Meridian .*' + (await savedTime(page, 'sandbox'))),
     ready,
   )
   const choice = button(page, 'Continue Exploration · Earth')
@@ -723,7 +724,7 @@ test('let a pilot choose when one release save has no reliable date without rewr
   await expect(button(page, /^Inspect/)).toBeEnabled(ready)
   await flights(page)
   await expect(button(page, 'Load Sandbox')).toHaveAccessibleDescription(
-    /Docked at Meridian .*Saved today/,
+    new RegExp('Docked at Meridian .*' + (await savedTime(page, 'sandbox'))),
   )
   expect((await flightStorage(page, 'sol'))?.slot).toEqual(sol)
   expect((await flightStorage(page, 'sandbox'))?.slot).toEqual(sandbox)
