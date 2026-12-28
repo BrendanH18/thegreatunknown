@@ -2218,3 +2218,11 @@ The flight sound strip can remain visible when the options toggle
 is closed. Account for starting, playing, interrupted and failed
 audio while positioning the log and the steering tray. Muting must
 leave an armed burn intact.
+
+While the landing deck is open it owns the lesson's space. Closing
+it restores the same pending invitation. Landing mode `manual` means
+that no local landing assist is active. Use the session's Autopilot
+and burn guidance state to identify who is actually flying. A Manual
+tap under external guidance hands control back at zero thrust, even
+when the local mode already reads `manual`. The deck's own Approach
+and To orbit controls keep their names during computer-assisted legs.

@@ -47,7 +47,7 @@ async function cockpit(page: Page, landing: boolean) {
 
 for (const program of ['Climb to orbit', 'Descend and hover']) {
   test(`steering leaves the short cockpit display clear · ${program}`, async ({ page }) => {
-    const { button, picker, guidance, check, stop } = await cockpit(page, true)
+    const { button, picker, guidance, check } = await cockpit(page, true)
     await picker.getByRole('button', { name: /^Autopilot/ }).tap()
     await page.getByText(program, { exact: true }).tap()
     await button('Engage').tap()
@@ -105,9 +105,68 @@ for (const program of ['Climb to orbit', 'Descend and hover']) {
       await speaker.tap()
       if (tray) await button('Controls').tap()
     }
-    await stop()
+    // The shared approach began with a Cut. The acknowledgement must
+    // disappear when the flight computer starts powering the ship.
+    const deck = page.locator('.landingDeck:visible')
+    const manual = deck.locator('.ldManual')
+    await expect(deck.locator('.ldStatus')).toHaveText('Autopilot')
+    await expect(manual).toHaveAttribute('aria-pressed', 'false')
+    await expect(deck).not.toContainText('Engines off')
+    expect(parseFloat(await deck.locator('.ldPower').innerText())).toBeGreaterThan(0)
+    await reachable(manual)
+    await manual.tap()
+    await advance(page, 12)
+    await expect(guidance).toBeHidden()
+    await expect(deck.locator('.ldStatus')).toHaveText('Manual')
+    await expect(manual).toHaveAttribute('aria-pressed', 'true')
+    await expect(deck.locator('.ldPower')).toHaveText('0.0%')
+    await snap(page, 'manual')
   })
 }
+
+test('the invitation returns after the landing deck closes without covering the cockpit', async ({
+  page,
+}) => {
+  const width = 390
+  const height = 844
+  const face = instrumentFace(width, height)
+  await page.setViewportSize({ width, height })
+  const { button, picker, guidance, stop } = await cockpit(page, false)
+  await picker.getByRole('button', { name: /^Autopilot/ }).tap()
+  await page.getByRole('radio', { name: 'Moon', exact: true }).tap()
+  await button('Engage').tap()
+  await advance(page, 40)
+  await expect(guidance).toHaveAttribute('data-auto', 'coasting')
+  const lesson = page.locator('.lesson')
+  const speaker = page.locator('.flight-sound .soundOptions')
+  for (const guided of [true, false]) {
+    if (!guided) await stop()
+    await expect(lesson).toHaveAttribute('data-stage', 'offer')
+    await button('Flights').tap()
+    await button('Landing controls').tap()
+    await advance(page, 12)
+    await expect(lesson).toBeHidden()
+    await button('Controls').tap()
+    await advance(page, 8)
+    await expect(lesson).toBeHidden()
+    if (guided) {
+      await speaker.tap()
+      await reachable(button('Disengage'))
+    }
+    await reachable(button('Pause'))
+    await reachable(button('Enable sound'))
+    await reachable(button('Fly silent'))
+    const sound = (await page.locator('.flight-sound').boundingBox())!
+    expect(sound.y + sound.height).toBeLessThanOrEqual(face.top * height)
+    await snap(page, guided ? 'offer-coast' : 'offer-idle')
+    if (guided) await speaker.tap()
+    await button('Controls').tap()
+    await button('Close surface flight').tap()
+    await advance(page, 8)
+    await reachable(button('Start lesson'))
+    await snap(page, guided ? 'back-coast' : 'back-idle')
+  }
+})
 
 for (const automatic of [true, false]) {
   test(`unanswered invitation during a short portrait coast · ${automatic ? 'Moon' : 'manual'}`, async ({

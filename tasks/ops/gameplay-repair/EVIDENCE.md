@@ -490,9 +490,28 @@ ends in addition to checking the tap targets.
 Compare [lunar descent](lead/landing/tall-descent.png), [climb](lead/landing/tall-climb.png)
 and [alignment for the departure burn](lead/landing/tall-burn.png) with
 the shorter views above. The five scenarios passed in each browser on
-the layout committed in `1229e8bf`. These images show an additional
-issue under investigation in G126. The landing deck retained “Engines
-off” from a previous Cut while the tray indicated thrust.
+the layout committed in `1229e8bf`. These images also show a problem
+with the controls. The landing deck retained “Engines off” from a
+previous Cut while the tray indicated thrust.
+
+### Who has the controls
+
+In [G126](G126/HANDOFF.md) the two throttle gauges agreed. The selected
+Manual button and the old message were both wrong. Tapping Manual
+could leave the computer in charge. Now the [guided descent](lead/landing/guided-descent.png)
+shows Autopilot and 90% thrust. [Tapping Manual](lead/landing/manual-descent.png)
+takes control and cuts power. Compare [guided climb](lead/landing/guided-climb.png)
+and [the same takeover on the way up](lead/landing/manual-climb.png).
+
+OP71 also predicted that an [unanswered invitation](lead/landing/offer-before.png)
+could push the sound choices onto the cockpit display. I reproduced the
+overlap on a 390 × 844 phone. The deck now keeps the invitation hidden
+while open, both [in orbit](lead/landing/offer-idle.png) and
+[during transfer](lead/landing/offer-coast.png). Closing the deck
+brings back the [original offer](lead/landing/back-idle.png) or
+[the invitation with guidance](lead/landing/back-coast.png).
+The two takeovers and the invitation check passed in both Chromium
+and Linux WebKit.
 
 ### Fuel for the first lunar descent
 

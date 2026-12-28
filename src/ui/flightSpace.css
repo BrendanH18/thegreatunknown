@@ -1384,15 +1384,10 @@
         }
       }
     }
-    /* The landing deck lifts the tray further. When a tall phone still
-       shows the invitation, use the space just above the steering keys. */
+    /* The landing deck takes the lesson's place. Keep sound above
+       the instruments when the steering keys are up. */
     &:has(.tgu.landingOpen > section:not([hidden])) > .flight-sound:not([hidden]) {
       top: calc(env(safe-area-inset-top) + 118px);
-      @media (min-height: 781px) {
-        :has(.tgu.landingOpen > .lesson[data-stage='offer']) > & {
-          top: calc(63dvh - 244px);
-        }
-      }
     }
     @media (height > 740px) {
       /* Steering and burns can fill two rows of readings. Keep the whole

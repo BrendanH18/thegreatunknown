@@ -65,6 +65,8 @@ belong to the revisions identified there.
    and return to orbit before it takes the controls. On the [stock Moon
    flight](EVIDENCE.md#fuel-for-the-first-lunar-descent) this saved the
    pilot two futile burns.
+   Under external guidance the deck identifies the computer and
+   [Manual hands control back at zero thrust](EVIDENCE.md#who-has-the-controls).
 
 ## Other routes and recovery
 

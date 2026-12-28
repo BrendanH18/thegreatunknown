@@ -115,7 +115,7 @@ for (const automatic of [true, false]) {
       const burn = (await guidance.boundingBox())!
       const sound = (await page.locator('.flight-sound').boundingBox())!
       expect(sound.y).toBeGreaterThanOrEqual(burn.y + burn.height)
-      for (const control of [speaker, button('Enable sound'), button('Fly silent'), stop])
+      for (const control of [pause, speaker, button('Enable sound'), button('Fly silent'), stop])
         await reachable(control)
       await speaker.tap()
     }

@@ -677,3 +677,5 @@ and run non-browser checks on their respective Boats.
 | Lead | `bx_4andnnn6` | Recheck the open interaction tray and the sound bar on a tall cockpit with the first invitation unanswered. |
 | OP70 | `bx_qnx72zv4` | Independent Opus 5.6 High recheck of G124 orbital descent fuel budgeting, handover and the real stock lunar route |
 | G127 | `bx_mupr8pxv` | Prevent a fresh lunar pilot commanding an immediate retrograde altitude change through Far Lantern without a Move clear prompt. Keep viable departures and station physics. |
+| Lead | `bx_hmw8kydc` | Check approach choices and fuel after the combined panel changes, cockpit invitation recovery and powered Manual handover in both browser engines. |
+| OP73 | `bx_58rewrsm` | Opus 5.6 High recheck of the unanswered invitation, deck and sound placement, powered Manual handover and the OP71 follow-ups. |
