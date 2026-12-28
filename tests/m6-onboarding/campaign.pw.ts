@@ -84,14 +84,29 @@ test('a stock Earth pilot can survey the Moon, jump, resume and reach Meridian w
     const hint = page.locator('.objectiveText')
     await expect(hint).toBeVisible()
     await expect(hint).toContainText(/Earth.*Space stations/)
+    await expect(page.locator('.mission small')).toHaveText('Objective')
     await snap(page, 'moon')
   })
 
   const home = await test.step('Fly directly home and buy the jump drive', async () => {
     await flyTo('Earth')
+    await expect(page.locator('.mission small')).toHaveText('Flight log')
     await advance(page, 5 * 60)
-    await expect(page.locator('.objectiveText')).toContainText('Flights → Space stations')
-    await snap(page, 'home')
+    for (const [name, width, height] of [
+      ['home', 1152, 736],
+      ['home-portrait', 320, 480],
+      ['home-landscape', 568, 320],
+    ] as const) {
+      await page.setViewportSize({ width, height })
+      const label = page.locator('.mission small')
+      const hint = page.locator('.objectiveText')
+      await expect(label).toHaveText('Survey complete')
+      await expect(label).toBeInViewport({ ratio: 0.99 })
+      await expect(hint).toHaveText('Low fuel · Flights → Space stations')
+      await expect(hint).toBeInViewport({ ratio: 0.99 })
+      await snap(page, name)
+    }
+    await page.setViewportSize({ width: 1152, height: 736 })
     await click('Flights')
     await click('Upgrades')
     const funds = page.locator('.funds')

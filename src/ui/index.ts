@@ -10,7 +10,7 @@ import type {
   Session,
   SurveySave,
 } from '../core/contracts'
-import { burnArmed, flightWarning, stationHint } from '../game/guide'
+import { burnArmed, complete, flightWarning, stationHint } from '../game/guide'
 import { targetName } from '../game/targetName'
 import { controls } from './controls'
 import { entryInstruments, type EntrySource } from './entry'
@@ -562,15 +562,19 @@ export function createHud(
     const warning =
       flightWarning(flight, landing ? (demand > 0 && !dry ? 'powered' : 'unpowered') : undefined) ||
       (dry && demand > 0 && !flight.excursion ? 'Fuel empty · No thrust' : '')
-    const objective =
-      warning ||
-      session.assignment ||
-      (!landing &&
-        !hud.classList.contains('landingOpen') &&
-        !hud.classList.contains('stationOpen') &&
-        !guide?.instructing() &&
-        stationHint(session)) ||
-      journal.objective
+    const fuelHint =
+      !message &&
+      !warning &&
+      !session.assignment &&
+      !landing &&
+      !hud.classList.contains('landingOpen') &&
+      !hud.classList.contains('stationOpen') &&
+      !guide?.instructing() &&
+      stationHint(session)
+    const objective = warning || session.assignment || fuelHint || journal.objective
+    const homecoming = !!fuelHint && primary.body.id === 'earth' && journal.objective === complete
+    const objectiveLabel = homecoming ? 'Survey complete' : 'Objective'
+    mission.classList.toggle('homecoming', homecoming)
     write(
       '.mission small',
       message
@@ -580,7 +584,7 @@ export function createHud(
           : session.assignment
             ? 'Mission'
             : objective
-              ? 'Objective'
+              ? objectiveLabel
               : '',
     )
     // Keep the complete status announcement even when the compact Cancel

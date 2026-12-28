@@ -460,6 +460,21 @@
   }
 }
 
+/* On the shortest portrait phones keep both the survey result and
+   the refuelling directions, leaving the decorative diamond out. */
+@media (max-width: 350px) and (max-height: 535px) {
+  .tgu .mission.homecoming {
+    font-size: 12px;
+    & svg {
+      display: none;
+    }
+    & small {
+      letter-spacing: normal;
+      text-transform: none;
+    }
+  }
+}
+
 @media (max-width: 370px), (max-height: 340px) {
   .tgu {
     & .brand {
