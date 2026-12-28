@@ -1,0 +1,13 @@
+case stage mode | throttle | hover | fuel | help | hint | gap (m) | vertical speed magnitude (m/s) | drift (m/s)
+settle-stick before Rate assist | 16.2% | 16.2% | 17945 kg | Rate · tracking surface speeds |  | 23.5 | 0.50 | 0.00
+settle-stick manual Manual | 16.2% | 16.2% | 17917 kg | Manual control | Manual · Throttle set · Cut stops thrust | 21.8 | 0.50 | 0.01
+settle-stick later Manual | 16.2% | 16.1% | 17864 kg | Manual control |  | 18.5 | 0.49 | 0.34
+settle-stick cut Manual | 0.0% | 16.1% | 17850 kg | Engines off |  | 15.1 | 2.94 | 0.49
+brake-button before Rate assist | 17.0% | 16.2% | 17928 kg | Rate · tracking surface speeds |  | 23.0 | 0.05 | 0.00
+brake-button manual Manual | 16.2% | 16.2% | 17902 kg |  |  | 23.0 | 0.01 | 0.00
+brake-button later Manual | 16.2% | 16.1% | 17850 kg |  |  | 23.0 | 0.01 | 0.00
+brake-button cut Manual | 0.0% | 16.1% | 17835 kg | Engines off |  | 20.6 | 2.82 | 0.00
+approach-stick before Approach | 16.3% | 16.1% | 17860 kg | Hover · take control to land |  | 8.09 | 0.04 | 0.00
+approach-stick manual Manual | 16.1% | 16.1% | 17840 kg | Manual control | Manual · Throttle set · Cut stops thrust | 8.02 | 0.02 | 0.01
+approach-stick later Manual | 16.1% | 16.1% | 17794 kg | Manual control |  | 7.91 | 0.01 | 0.18
+approach-stick cut Manual | 0.0% | 16.1% | 17784 kg | Engines off |  | 6.91 | 1.79 | 0.24

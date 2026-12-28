@@ -93,7 +93,7 @@ export function createLanding(
   let warnedOffline = false
   let descending = false
   let manual = 0
-  let hoverThrottle = 0
+  let poweredForHandover = false
   let info = ''
   let failure = ''
   let aim: Readonly<Vec3> | null = null
@@ -169,23 +169,40 @@ export function createLanding(
     d.mode = mode
     d.vertical = d.east = d.north = 0
     d.pace = 1
-    manual = hoverThrottle = 0
+    manual = 0
+    poweredForHandover = false
     nav.warp = 1
     nav.rails = false
     ship.hold = 'manual'
     info = ''
+  }
+  function hoverThrottle(g: LandingReading) {
+    return ((ship.dryMass + ship.fuel) * g.gravity) / thrust
+  }
+  function canFire(settling: boolean) {
+    return (
+      ship.fuel > 0 &&
+      (!local() || gear.phase === 'lifting' || (gear.phase === 'contact' && !settling))
+    )
+  }
+  function takeoverTrim() {
+    if (computer?.engaged || planning.display.guidance) return 0
+    if (!canFire(gear.phase === 'contact' && Boolean(gear.stats().settling))) return 0
+    // Pause clears the control sample, but the pilot's trim is still selected.
+    if (display?.mode === 'manual' || display?.mode === 'level')
+      return manual || nav.controls.throttle
+    if (!poweredForHandover) return 0
+    // Match Set hover throttle at the current mass. The pilot now owns tilt
+    // and velocity, so don't lock in a turn, climb or braking correction.
+    const trim = hoverThrottle(read().reading)
+    return trim > 0 && trim <= 1 ? trim : 0
   }
   function override(thrustPressed = false) {
     if (!controlled() || ship.landed) return
     const throttle = nav.controls.throttle
     const steering = throttle === 0 && !thrustPressed
     if (display?.mode === 'manual' && steering) return
-    // The input sampler has already replaced the previous controls. Keep
-    // Level's pilot trim or a steady Rate tick, never a guidance burn.
-    const trim =
-      steering && ship.fuel > 0 && !local() && !computer?.engaged && !planning.display.guidance
-        ? manual || hoverThrottle
-        : 0
+    const trim = steering ? takeoverTrim() : 0
     setMode('manual')
     manual = trim
     nav.controls.throttle = throttle
@@ -290,13 +307,12 @@ export function createLanding(
       d.vertical = limit(c.vertical, 10)
       d.east = limit(c.east, 5)
       d.north = limit(c.north, 5)
-      if (!hovering()) hoverThrottle = 0
       return
     }
     if (c.type !== 'mode') return
-    const previous = nav.controls.throttle
+    const trim = c.mode === 'level' || c.mode === 'manual' ? takeoverTrim() : 0
     setMode(c.mode)
-    if (c.mode === 'level' || c.mode === 'manual') manual = previous
+    manual = nav.controls.throttle = trim
     if (c.mode === 'approach' && !body.atmosphere && d.reading.gap > 5000 && computer) {
       const refusal = computer.engage({ program: 'descend', clearance: 250 }, time)
       if (refusal) {
@@ -325,7 +341,7 @@ export function createLanding(
   function prepare(now: number, level: number) {
     updateClock(now)
     aim = null
-    hoverThrottle = 0
+    poweredForHandover = false
     const p = ship.position
     if (
       !visible &&
@@ -399,17 +415,12 @@ export function createLanding(
     } else {
       aim = solution.aim
       ship.hold = aim ? 'target' : 'manual'
-      // Match the deck's hover limits. Zero targets alone also occur
-      // during hard braking, when the throttle must not latch.
-      if (
-        hovering() &&
-        !launching &&
-        gear.phase === 'free' &&
-        Math.abs(g.vertical) < 0.08 &&
-        Math.hypot(g.east, g.north) < 0.08 &&
-        g.tilt < 5
-      )
-        hoverThrottle = nav.controls.throttle
+      // The next input sample overwrites throttle before override runs.
+      // Remember only whether Rate or a terminal Approach was firing.
+      poweredForHandover =
+        nav.controls.throttle > 0 &&
+        gear.phase !== 'preparing' &&
+        (d.mode === 'rate' || (d.mode === 'approach' && solution.outcome === 'hold'))
       if (solution.outcome === 'hold') d.pace = 1
     }
     info = message
@@ -470,14 +481,10 @@ export function createLanding(
       (descending && computer?.display.label) ||
       info
     d.fuel = ship.fuel
-    d.hover = ((ship.dryMass + ship.fuel) * d.reading.gravity) / thrust
+    d.hover = hoverThrottle(d.reading)
     // Pause clears physical input. The panel can still show the last
     // assisted setting or trim without feeding it back to the controls.
-    if (
-      ship.fuel <= 0 ||
-      (local() && gear.phase !== 'lifting' && !(gear.phase === 'contact' && !d.settling))
-    )
-      d.throttle = 0
+    if (!canFire(d.settling)) d.throttle = 0
     else if (!nav.paused || !controlled()) d.throttle = nav.controls.throttle
     // Keep the slider on the requested trim even when the engine cannot fire.
     // Cut clears both manual trim and the current control sample.
@@ -520,6 +527,7 @@ export function createLanding(
       if (visible || descending) return ''
       if (gear.phase === 'offline') return 'Landing gear offline · open Flights to retry'
       if (ship.landed) return 'Landed · open Flights for landing controls'
+      if (display?.mode === 'level') return 'Level on · open Flights for landing controls'
       if (manual > 0) return 'Throttle set · open Flights for landing controls'
       if (controlled()) return 'Surface assist on · open Flights for landing controls'
       return ''

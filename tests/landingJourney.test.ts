@@ -4,6 +4,7 @@ import { receive } from '../tools/cloud/api'
 import { digest } from '../tools/cloud/storage'
 import { afterEach, expect, it, vi } from 'vitest'
 import type { FlightRecord, PortCommand } from '../src/core/contracts'
+import { axis } from '../src/core/input-pads'
 import { serialize } from '../src/game/archiveCodec'
 import { assembler, authorize, pieces } from '../src/game/chunkedCodec'
 import { currentRecord } from '../src/game/flightRecord'
@@ -11,6 +12,7 @@ import { createEphemeris } from '../src/physics'
 import * as contact from '../src/physics/landingContact'
 import * as terrain from '../src/planet/landingMap'
 import { createDockPilot } from '../src/ship/dockPilot'
+import { thrust } from '../src/ship/burn'
 import { planMeeting } from '../src/physics/meeting'
 import { solarSystem } from '../src/universe'
 import {
@@ -895,8 +897,123 @@ it('steering takes priority over a rate command in the very same tick', async ()
   expect(ship.landed).toBe(false)
 })
 
-it.each(['approach', 'descent', 'settle', 'braking', 'launch', 'ascent'] as const)(
-  'drops automatic thrust when steering during %s',
+it.each([
+  ['moon', 'settle'],
+  ['mars', 'settle'],
+  ['moon', 'drift'],
+  ['moon', 'braking'],
+  ['moon', 'lifting'],
+  ['moon', 'climb'],
+  ['moon', 'low hover'],
+  ['mars', 'low hover'],
+] as const)('hands a powered %s %s to the stick at upright hover trim', async (body, stage) => {
+  const { t, landing, ship, play, step, until } = await flight(body)
+  const deck = () => landing.view()!
+  if (stage === 'low hover') {
+    landing.command({ type: 'mode', mode: 'approach' })
+    await until(() => deck().message === 'Hover · take control to land')
+  } else if (stage === 'drift') {
+    landing.command({ type: 'rate', vertical: 0, east: 2, north: 0 })
+    await until(() => deck().reading.east >= 1.95)
+    expect(deck().reading.tilt).toBeGreaterThan(1)
+  } else {
+    landing.command({ type: 'rate', vertical: -0.5, east: 0, north: 0 })
+    if (stage === 'settle') await until(() => deck().reading.gap <= 12)
+    else if (stage === 'braking') {
+      await until(() => deck().reading.vertical < -0.48)
+      landing.command({ type: 'rate', vertical: 0, east: 0, north: 0 })
+      step()
+      expect(deck().throttle).toBeGreaterThan(deck().hover + 0.05)
+    } else {
+      await until(() => ship.landed)
+      landing.command({ type: 'launch' })
+      await until(() => deck().reading.gap > (stage === 'lifting' ? 2 : 9))
+      expect(landing.local).toBe(stage === 'lifting')
+    }
+  }
+  const { fuel } = ship
+  const {
+    hover,
+    throttle,
+    reading: { vertical, gravity },
+  } = deck()
+  expect(throttle).toBeGreaterThan(0)
+  expect(hover).toBe(((ship.dryMass + fuel) * gravity) / thrust)
+  const pitch = axis(0.2)
+  play.dispatch({ type: 'control', axis: 'pitch', value: pitch })
+  step()
+  expect(t.nav.controls).toMatchObject({ pitch, throttle: hover })
+  expect(ship.hold).toBe('manual')
+  expect(landing.aim).toBeNull()
+  expect(deck().mode).toBe('manual')
+  for (let i = 1; i < 15; i++) step()
+  play.dispatch({ type: 'control', axis: 'pitch', value: 0 })
+  for (let i = 15; i < 360; i++) step()
+  expect(t.endCause).toBe('')
+  expect(deck().throttle).toBe(hover)
+  expect(deck().reading.gap).toBeGreaterThan(7)
+  expect(Math.abs(deck().reading.vertical - vertical)).toBeLessThan(0.2)
+  expect(fuel - ship.fuel).toBeGreaterThan(40)
+})
+
+it.each(['manual', 'level'] as const)(
+  'selecting %s during the last braking correction uses fresh hover trim',
+  async (mode) => {
+    const { landing, step, until } = await flight()
+    landing.command({ type: 'rate', vertical: -0.5, east: 0, north: 0 })
+    await until(() => landing.view()!.reading.vertical < -0.48)
+    landing.command({ type: 'rate', vertical: 0, east: 0, north: 0 })
+    await until(() => landing.view()!.reading.vertical > -0.08)
+    step()
+    const { hover, throttle } = landing.view()!
+    expect(throttle).toBeGreaterThan(hover + 0.01)
+    landing.command({ type: 'mode', mode })
+    expect(landing.view()?.throttle).toBe(hover)
+    landing.command({ type: 'close' })
+    step()
+    expect(landing.view()).toMatchObject({ mode, throttle: hover })
+    expect(landing.reminder).toContain(mode === 'level' ? 'Level on' : 'Throttle set')
+  },
+)
+
+it('hands off above the pads but keeps the engines off once the gear takes the load', async () => {
+  const { landing, ship, play, step, until } = await flight()
+  landing.command({ type: 'rate', vertical: -0.5, east: 0, north: 0 })
+  await until(() => landing.view()!.reading.gap < 2)
+  expect(landing.view()).toMatchObject({ phase: 'contact', settling: false })
+  const { hover } = landing.view()!
+  play.dispatch({ type: 'control', axis: 'roll', value: 0.1 })
+  step()
+  expect(landing.view()).toMatchObject({ mode: 'manual', throttle: hover })
+  play.release()
+  landing.command({ type: 'rate', vertical: -0.5, east: 0, north: 0 })
+  await until(() => landing.view()!.settling)
+  const { fuel } = ship
+  play.dispatch({ type: 'control', axis: 'roll', value: 0.1 })
+  step()
+  expect(landing.trimmed).toBe(false)
+  expect(landing.view()?.throttle).toBe(0)
+  await until(() => ship.landed)
+  expect(ship.fuel).toBe(fuel)
+})
+
+it('selecting Manual cannot start the engine while Rate turns upright with thrust off', async () => {
+  const { landing, play, step, until } = await flight()
+  landing.command({ type: 'cut' })
+  play.dispatch({ type: 'control', axis: 'pitch', value: 1 })
+  await until(() => landing.view()!.reading.tilt > 60, 5)
+  play.release()
+  landing.command({ type: 'mode', mode: 'rate' })
+  step()
+  expect(landing.view()?.message).toContain('thrust off')
+  landing.command({ type: 'mode', mode: 'manual' })
+  step()
+  expect(landing.view()).toMatchObject({ mode: 'manual', throttle: 0 })
+  expect(landing.trimmed).toBe(false)
+})
+
+it.each(['approach', 'descent', 'ascent', 'coast'] as const)(
+  'leaves thrust off when steering during %s',
   async (stage) => {
     const { t, landing, ship, play, step, until } = await flight(
       'moon',
@@ -909,28 +1026,21 @@ it.each(['approach', 'descent', 'settle', 'braking', 'launch', 'ascent'] as cons
       step()
       await until(() => t.nav.controls.throttle > 0)
       expect(t.autopilot?.engaged).toBe(stage === 'descent')
-    } else if (stage === 'settle' || stage === 'braking') {
-      landing.command({ type: 'rate', vertical: -0.5, east: 0, north: 0 })
+      if (stage === 'approach') expect(landing.view()!.reading.gap).toBeGreaterThan(10)
+    } else if (stage === 'coast') {
+      landing.command({ type: 'rate', vertical: -5, east: 0, north: 0 })
       step()
-      if (stage === 'braking') {
-        await until(() => landing.view()!.reading.vertical < -0.4)
-        landing.command({ type: 'rate', vertical: 0, east: 0, north: 0 })
-        step()
-        expect(t.nav.controls.throttle).toBeGreaterThan(landing.view()!.hover)
-      }
+      expect(landing.view()?.message).toContain('coasting')
     } else {
       landing.command({ type: 'rate', vertical: -0.5, east: 0, north: 0 })
       await until(() => ship.landed)
       landing.command({ type: 'launch' })
-      await until(() => !ship.landed)
-      if (stage === 'ascent') {
-        await until(() => !landing.local)
-        landing.command({ type: 'mode', mode: 'ascent' })
-        step()
-        await until(() => t.nav.controls.throttle > 0)
-      } else expect(landing.local).toBe(true)
+      await until(() => !landing.local)
+      landing.command({ type: 'mode', mode: 'ascent' })
+      step()
+      await until(() => t.nav.controls.throttle > 0)
     }
-    expect(t.nav.controls.throttle).toBeGreaterThan(0)
+    expect(t.nav.controls.throttle > 0).toBe(stage !== 'coast')
     play.dispatch({ type: 'control', axis: 'roll', value: 0.25 })
     step()
     expect(t.nav.controls).toMatchObject({ roll: 0.25, throttle: 0 })
