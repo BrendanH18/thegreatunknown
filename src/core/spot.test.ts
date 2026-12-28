@@ -3,6 +3,29 @@ import { targets } from '../observatory/contracts'
 import { parseSpot, spotLink, untaggedSpot } from './spot'
 
 describe('shared location links', () => {
+  it.each([
+    ['?seed=42&body=saturn&gclid=example', '?seed=42&body=saturn'],
+    ['?seed=1&body=moon&lat=15&lon=112&fbclid=example', '?seed=1&body=moon&lat=15&lon=112'],
+    ['?fbclid=a&observatory=sun&utm_source=chat&gclid=b%26c', '?observatory=sun'],
+  ])('offers only the clean destination for %s', (tagged, clean) => {
+    expect(parseSpot('/play', tagged)).toBeUndefined()
+    expect(untaggedSpot('/play', tagged)).toBe('/play' + clean)
+  })
+
+  it('never uses click IDs to recover an ambiguous or unrelated link', () => {
+    for (const search of [
+      '?fbclid=x',
+      '?seed=1&body=moon&fbclid=x&%66bclid=y',
+      '?observatory=sun&gclid=x&gclid=y',
+      '?seed=1&body=moon&gclid=x&token=private',
+      '?observatory=sun&fbclid=x&ref=friend',
+      '?seed=1&body=moon&gclid_extra=x',
+      '?seed=1&body=moon&fbclid=x&observatory=sun',
+      '?seed=1&body=moon&lat=0&gclid=x',
+    ])
+      expect(untaggedSpot('/play', search), search).toBeUndefined()
+  })
+
   it('only offers an explicit retry for a complete location with unique campaign tags', () => {
     const clean = '?seed=1&body=moon&lat=15&lon=112'
     const tagged = clean + '&utm_source=launch&utm_medium=social'

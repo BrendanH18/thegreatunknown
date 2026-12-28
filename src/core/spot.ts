@@ -56,7 +56,15 @@ export function parseSpot(path: string, search: string): Spot | undefined {
 // A campaign tag still invalidates a location. Offer a separate, explicit
 // navigation only when removing known tags leaves a complete valid link.
 // The destination still goes through the normal world and terrain checks.
-const tags = new Set(['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term'])
+const tags = new Set([
+  'utm_source',
+  'utm_medium',
+  'utm_campaign',
+  'utm_content',
+  'utm_term',
+  'fbclid',
+  'gclid',
+])
 export function untaggedSpot(path: string, search: string) {
   if (path !== '/play' || search.length > 256 || !search.startsWith('?')) return
   const query = new URLSearchParams(search)
