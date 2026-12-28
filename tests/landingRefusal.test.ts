@@ -51,6 +51,7 @@ it.each([
   expect(t.nav.controls.throttle).toBe(throttle)
   expect(ship.hold).toBe('target')
   const first = step()
+  expect(first.refused).toBe(true)
   expect(first.message).toContain(reason)
   expect(first.throttle).toBeCloseTo(throttle, 3)
   // Without lift the pads hit within six seconds on all four worlds.
@@ -138,7 +139,11 @@ it('returns to the live Approach message and still cuts on a subsequent loss of 
   deck.command({ type: 'mode', mode: 'ascent' })
   expect(step().message).toContain('Δv')
   clock.mockReturnValue(6100)
-  expect(step()).toMatchObject({ mode: 'approach', message: expect.stringContaining('Hover') })
+  expect(step()).toMatchObject({
+    mode: 'approach',
+    refused: false,
+    message: expect.stringContaining('Hover'),
+  })
   ship.fuel = 0
   expect(step()).toMatchObject({ mode: 'manual', throttle: 0, message: 'Out of propellant' })
 })
@@ -152,6 +157,7 @@ it('does not mask an urgent braking warning with a refusal', async () => {
   expect(step()).toMatchObject({
     mode: 'rate',
     throttle: 1,
+    refused: false,
     message: expect.stringMatching(/^Impact risk/),
   })
 })

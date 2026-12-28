@@ -93,7 +93,7 @@ export function createLandingPanel(
       <div class="ldLine"><span>Tilt <b class="ldTilt"></b></span><span>Slope <b class="ldSlope"></b></span><b class="ldSite"></b></div>
       <div class="ldLine"><span>Throttle <b class="ldPower"></b></span><span>Hover <b class="ldHover"></b></span><span>Fuel <b class="ldFuel"></b></span></div>
       <div class="ldGauge" aria-hidden="true"><i></i><span></span></div>
-      <div class="ldPilot"></div>
+      <div class="ldPilot" role="status"></div>
       <div class="ldForecast" role="status"></div>
       <div class="ldMission" role="status" hidden>Mission · <span></span></div>
       <div class="ldBearing"></div>
@@ -723,10 +723,16 @@ export function createLandingPanel(
     // Keep mission instructions separate from terrain and gear warnings.
     writeReading(missionText, instruction)
     if (mission.hidden === !!instruction) mission.hidden = !instruction
-    writeReading(note, display.message === warning.textContent ? '' : display.message)
-    // The live controls normally contain the pilot's message. Keep it
-    // distinct from the unpowered forecast and local terrain warnings.
-    writeReading(pilot, (!critical && !caution && holdHint) || (paused ? note.textContent : ''))
+    // On short phones the Auto buttons can scroll the note out of view.
+    // Show a refusal once beside the instruments, behind safety warnings.
+    const refusal = !critical && !caution && display.refused
+    writeReading(note, refusal || display.message === warning.textContent ? '' : display.message)
+    writeReading(
+      pilot,
+      refusal
+        ? display.message
+        : (!critical && !caution && holdHint) || (paused ? note.textContent : ''),
+    )
     writeReading(
       forecast,
       pausedFlight && !settling && phase !== 'supported'

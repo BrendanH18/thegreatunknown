@@ -504,6 +504,7 @@ export function createLanding(
       (ship.landed && (info || (nav.paused && 'Stable support'))) ||
       (local() && gear.message) ||
       pilotMessage()
+    d.refused = !!refusal && d.message === refusal
     d.fuel = ship.fuel
     d.hover = hoverThrottle(d.reading)
     // Pause clears physical input. The panel can still show the last

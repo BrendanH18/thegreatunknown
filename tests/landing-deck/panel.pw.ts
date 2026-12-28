@@ -3,6 +3,31 @@ import { button, last, mount, publish } from './fixture'
 
 test.beforeEach(mount)
 
+test('shows a refusal once above the Auto buttons without displacing a braking warning', async ({
+  page,
+}) => {
+  await page.clock.install()
+  const pilot = page.locator('.ldPilot')
+  const note = page.locator('.ldNote')
+  const message = 'Orbit needs ≥3397 m/s Δv · 2923 left'
+  await page.setViewportSize({ width: 320, height: 568 })
+  await button(page, /Auto/).tap()
+  await button(page, 'To orbit').tap()
+  await page.clock.fastForward(120)
+  await publish(page, { refused: true, message })
+  await expect(pilot).toHaveText(message)
+  await expect(pilot).toBeInViewport({ ratio: 0.99 })
+  await expect(note).toBeEmpty()
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await expect(pilot).toBeInViewport({ ratio: 0.99 })
+  await expect(page.getByText(message, { exact: true })).toHaveCount(1)
+  const ground = await page.evaluate(() => window.display.reading)
+  await publish(page, { mode: 'level', reading: { ...ground, vertical: -20 } })
+  await expect(page.locator('.ldWarn')).toHaveText('Fast descent · Rate to brake')
+  await expect(pilot).toBeEmpty()
+  await expect(note).toHaveText(message)
+})
+
 test('steering out of a fast Approach warns while Rate can still brake', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   const warning = page.locator('.ldWarn')
