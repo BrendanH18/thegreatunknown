@@ -121,6 +121,19 @@ that flight in Flights and verifies the order before the jump. OP60
 also checked 716 simulated schedules. The original saves retained the
 other flight's interruption in every case.
 
+## What to watch in a playtest
+
+Use the [session plan](../flight-polish/PLAYTEST.md) with a preview of
+this revision. Give the player the prompt alone. Keep the other column
+for the observer.
+
+| Prompt | What would hold up promotion |
+| --- | --- |
+| “Take your time reading the burn plan. Try the burn when you're ready.” | They have to restart a lesson after a delay or cannot tell whether the engine is armed. |
+| “Collect a sample while waiting for the burn. Come back to the flight.” | A confirmed save loses the sample, opens another start or ignites without another command. |
+| “Turn off the sound without stopping your flight. Now stop the burn.” | A sound control interrupts guidance, or the player cannot reach Abort, Disengage or Pause. Repeat after rotating the phone. |
+| “Get home from the Moon and set out again.” | They have no way to judge the fuel cost, obtain service or recover a usable flight. |
+
 ## Limits before promotion
 
 - A station tow requires a viable local approach. Outcomes vary with

@@ -594,3 +594,4 @@ and run non-browser checks on their respective Boats.
 | G123 | `bx_q5mvk4f3` | Reproduce OP65 active lesson versus Pause during coasts on short portrait phones. Fix and test the real touch targets. |
 | OP67 | `bx_raktp9w3` | Verify the sound controls, log and instrument face with the steering keys open in a guided and independent flight. |
 | Lead | `bx_k4r69dvj` | Check the player evidence links and the completeness of the review index against the combined diff. |
+| Lead | `bx_c46c2e7u` | Verify access to guidance, Pause and Mute while switching from chase to cockpit with the hand controls open. |
