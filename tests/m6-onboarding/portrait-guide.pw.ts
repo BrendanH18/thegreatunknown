@@ -71,6 +71,32 @@ for (const program of ['Climb to orbit', 'Descend and hover']) {
       await advance(page, 1000)
       await check('steering', 'climbing')
     }
+    await button('Flights').tap()
+    await button('Landing controls').tap()
+    for (const size of [
+      { width: 320, height: 480 },
+      { width: 375, height: 553 },
+    ]) {
+      await page.setViewportSize(size)
+      await advance(page, 8)
+      await expect(guidance).toHaveAttribute('data-auto', 'steering')
+      const panel = (await guidance.boundingBox())!
+      const face = instrumentFace(size.width, size.height)
+      expect(panel.y + panel.height).toBeLessThanOrEqual(face.top * size.height)
+      await reachable(speaker)
+      await speaker.tap()
+      await snap(page, 'landing-' + size.width)
+      for (const action of [
+        'Pause',
+        'Disengage',
+        'Enable sound',
+        'Fly silent',
+        'Controls',
+        'Cut thrust',
+      ])
+        await reachable(button(action))
+      await speaker.tap()
+    }
     await stop()
   })
 }

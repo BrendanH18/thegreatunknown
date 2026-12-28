@@ -461,8 +461,9 @@
   }
 }
 @media (max-width: 387px) and (max-height: 580px) {
-  /* In a narrow cockpit the usable gap is below the sight. */
-  .tgu.cockpit:not(.paused):has(> section[hidden]):has(> .guidance[hidden]) {
+  /* The landing deck uses the area below the sight for entry data.
+     With the lesson out of view, warp can stay above the display. */
+  .tgu.cockpit:not(.paused, .landingOpen):has(> section[hidden]):has(> .guidance[hidden]) {
     & .warp {
       top: calc(50% + 15px);
     }
@@ -1187,6 +1188,14 @@
         }
       }
     }
+    /* There is room above the instruments once the landing deck has
+       replaced the lesson. Keep both choices above the entry row. */
+    @media (388px <= width < 436px) and (height <= 600px) {
+      &:has(.tgu.cockpit.landingOpen:not(.walking) > .guidance[hidden] ~ section[hidden])
+        > .flight-sound:not([hidden]) {
+        top: calc(env(safe-area-inset-top) + 98px);
+      }
+    }
     &:has(.tgu > section[hidden]):has(.guidance:not([hidden]) ~ .lesson[data-guidance]) {
       & > .flight-sound:not([hidden]) {
         top: calc(180px + env(safe-area-inset-top));
@@ -1238,7 +1247,7 @@
     /* Keep sound below the physical display through Hide tips. An active
        lesson also needs the full width above the sight in chase view. */
     &:has(
-        .tgu
+        .tgu:not(.landingOpen)
           > .guidance[data-auto]:not([hidden])
           ~ .lesson:not([data-stage='offer'], [data-stage='replay'])
           ~ section[hidden],
@@ -1246,7 +1255,11 @@
           > .guidance:not([hidden], [data-auto])
           ~ .lesson:not([hidden])
           ~ section[hidden],
-        .tgu.cockpit > .guidance:not([hidden]) ~ .lesson:not([hidden], [data-tip]) ~ section[hidden]
+        .tgu.cockpit
+          > .guidance:not([hidden])
+          ~ .lesson:not([hidden], [data-tip])
+          ~ section[hidden],
+        .tgu.cockpit.landingOpen:not(.walking) > .guidance:not([hidden]) ~ section[hidden]
       )
       > .flight-sound:not([hidden]) {
       top: calc(45% - 22px);
@@ -1255,7 +1268,7 @@
       /* On short screens the sight cuts through a full sound row.
            Split the choices around it, keeping the speaker on the right. */
       @media (height <= 680px) {
-        top: calc(50% - 28px);
+        top: min(50% - 28px, var(--sound-limit, 100%));
         & .soundOptions {
           position: static;
         }
@@ -1280,6 +1293,40 @@
             margin-right: auto;
           }
         }
+      }
+    }
+    /* The entry row starts 54px above the landing deck. Allow another
+       44px for sound and keep the choices on either side of the sight. */
+    &:has(.tgu.landingOpen) {
+      --sound-limit: calc(63dvh - 99px);
+    }
+    @media (width < 388px) and (height <= 600px) {
+      &:has(.tgu.cockpit.landingOpen:not(.walking) > .guidance[hidden] ~ section[hidden])
+        > .flight-sound:not([hidden]) {
+        top: min(50% - 28px, var(--sound-limit));
+        padding: 0;
+        flex-wrap: nowrap;
+        width: auto;
+        left: 8px;
+        right: 8px;
+        & .soundOptions {
+          position: fixed;
+          inset: calc(env(safe-area-inset-top) + 4px) auto auto 8px;
+        }
+        & span {
+          width: auto;
+        }
+        & button:first-of-type,
+        & span:has(+ [hidden]) {
+          margin-right: auto;
+        }
+      }
+      /* Disengage takes the left end of the header when steering.
+         Keep the speaker beside the choices even while expanded. */
+      &:has(.tgu.landingOpen > .guidance:not([hidden]) ~ section:not([hidden]))
+        > .flight-sound:not([hidden])
+        .soundOptions {
+        position: static;
       }
     }
   }
@@ -1345,6 +1392,12 @@
         :has(.tgu.landingOpen > .lesson[data-stage='offer']) > & {
           top: calc(63dvh - 244px);
         }
+      }
+    }
+    @media (height > 740px) {
+      &:has(.tgu.landingOpen > .guidance:not([hidden]) ~ section:not([hidden]))
+        > .flight-sound:not([hidden]) {
+        top: calc(env(safe-area-inset-top) + 154px);
       }
     }
   }

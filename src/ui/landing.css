@@ -185,6 +185,12 @@
      including when a warning and a bearing wrap onto several lines. */
   &:has(.ldTools:not([hidden], [inert])) .ldReadings {
     max-height: max(0px, var(--available) - 110px);
+    /* Leave the header and the four mode buttons a full row each.
+       Use the spare space for the fuel and throttle figures when a
+       site warning adds a line on a short phone. */
+    @media (width < 540px) and (height < 640px) {
+      max-height: max(0px, var(--available) - 96px);
+    }
   }
   /* A short browser window has room for only one full row under the
      header. Use one scrolling area with Cut pinned above it. */
@@ -417,6 +423,16 @@
     }
     & .ldGauge {
       margin: 3px 0 4px;
+    }
+    /* Fit the gauge and the first row of commands at 320 × 480,
+       without taking space from a warning or shrinking a button. */
+    @media (width < 540px) and (height < 550px) {
+      & .ldLine {
+        line-height: 1.25;
+      }
+      & .ldGauge {
+        margin-block: 2px;
+      }
     }
     & .ldCommands:has(button:not([hidden])) {
       margin-block: 2px;

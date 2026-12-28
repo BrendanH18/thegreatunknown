@@ -1116,8 +1116,12 @@
         text-shadow: inherit;
       }
     }
-    /* Keep guidance below Pause. A pilot can also start a transfer or
-       arm a custom coast while the tutorial is still in progress. */
+  }
+  /* The lesson and the landing deck both leave the row below Pause for
+     guidance. Keep Lateral and Disengage above the cockpit instruments
+     even when the deck has hidden a lesson that's still underway. */
+  #hud .tgu.with-entry:not(.paused):has(> section[hidden]) {
+    &.landingOpen:has(> .guidance[data-auto]:not([hidden])),
     &:has(
       > .guidance[data-auto]:not([hidden])
         ~ .lesson:not([data-stage='offer'], [data-stage='replay'])
@@ -1176,6 +1180,7 @@
     }
     /* Warp shares a row with the countdown and command. Steering needs
        three readings here. Burns keep the four-column layout above. */
+    &.landingOpen:has(> .guidance[data-auto]:not([hidden])),
     &:has(
       > .guidance[data-auto]:not([hidden])
         ~ .lesson:not([data-stage='offer'], [data-stage='replay'])
@@ -1232,6 +1237,8 @@
         }
       }
     }
+  }
+  #hud .tgu.with-entry:not(.paused, .landingOpen):has(> section[hidden]) {
     /* Put the lesson below the sight and give the log the row above
        the instruments. On a narrow, short phone warp uses the lower row. */
     @media (height > 600px), (width >= 388px) {
