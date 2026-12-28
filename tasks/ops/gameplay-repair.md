@@ -529,3 +529,5 @@ and run non-browser checks on their respective Boats.
 | Lead | `bx_475thbhb` | Check Earth cockpit Autopilot and replay on local and long coast flights and preserve Space station actions on smaller screens |
 | G118 | `bx_cu7mexwm` | Fix the two OP59 advice gaps for Hyperion from Shepherd and Callisto and Ganymede at intermediate fuel and heights |
 | OP60 | `bx_ydf53r9z` | Verify stricter multi-tab timed save and paid jump setup from G117 including the 30-second callback boundary |
+| Lead | `bx_q8pzwknt` | Confirm Shepherd and Stormwatch advice and fuel before docking on compact screens in G118 |
+| OP61 | `bx_sy97agch` | Review the Callisto, Ganymede and Shepherd service suggestions including the wider moon survey in G118 |

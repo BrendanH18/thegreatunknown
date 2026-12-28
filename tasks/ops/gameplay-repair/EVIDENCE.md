@@ -291,3 +291,19 @@ projected instrument face.
 | [WebKit · Same Io orbit and fuel, total and available Δv](lead/lift/after-Io.png) | 568 × 320 | `1c87b138` |
 | [Chromium · Caution before leaving a high orbit for Europa](lead/lift/Europa.png) | 320 × 568 | `1c87b138` |
 | [WebKit · Low fuel and lift option for Callisto](lead/lift/Callisto.png) | 390 × 640 | `1c87b138` |
+| [WebKit · From inside Io's band toward Callisto](lead/lift/service-Callisto.png) | 390 × 640 | `c95586c5` |
+| [WebKit · A full tank at Shepherd can still fall short of Hyperion](lead/lift/service-Hyperion.png) | 320 × 568 | `c95586c5` |
+| [WebKit · Dione from a 600,000 km orbit](lead/lift/service-Dione.png) | 568 × 320 | `c95586c5` |
+| [Chromium · Shepherd is still an option for Titan](lead/lift/service-Titan.png) | 1024 × 641 | `c95586c5` |
+
+The [G118](G118/HANDOFF.md) browser follow-up used the same orbit
+heights with prograde equatorial starts. For Callisto the lead set the
+ship state and epoch on a fresh Earth guest record with the stock engine.
+For Saturn the lead used the engine and epoch of G16's earned record.
+The first Callisto setup changed an earned engine without its history.
+The game declined to load it, so that setup was discarded. In both
+browsers all four corrected cases loaded through the interruption flow,
+showed the warning or route with the available and total Δv, omitted a
+speculative arrival and kept Engage disabled. These are eight estimate
+checks at fixed times. The separately simulated docking and lift are
+documented in G118.
