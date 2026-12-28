@@ -29,12 +29,16 @@ function lunar(fuel: number, altitude = 107_000) {
     expect(t.endCause).toBe('')
     return deck.view()!
   }
-  function quote() {
+  function quote({ clearance = 250, engage = false } = {}) {
+    const request = { program: 'descend', clearance } as const
     play.dispatch({ type: 'panel', panel: 'autopilot' })
-    play.dispatch({ type: 'quote', request: { program: 'descend', clearance: 250 } })
+    play.dispatch({ type: 'quote', request })
     const draft = computer.display.draft!
     for (let i = 0; i < 1000 && draft.state === 'computing'; i++) computer.estimate()
-    play.dispatch({ type: 'panel', panel: 'flight' })
+    if (engage) {
+      expect(draft.state).toBe('ready')
+      play.dispatch({ type: 'engage', request })
+    } else play.dispatch({ type: 'panel', panel: 'flight' })
     expect(computer.display.draft).toBeNull()
     return draft
   }
@@ -73,6 +77,59 @@ it.each([
   clock.mockRestore()
   expect(step(300)).toMatchObject({ mode: 'approach', refused: false })
   expect(computer.display.phase).toBe('burning')
+})
+
+it.each([12_000, 7900])('keeps checking %i kg on Damp through Night, Mark and Pace', (fuel) => {
+  const { deck, t, play, ship, step, computer } = lunar(fuel)
+  play.dispatch({ type: 'hold', hold: 'damp' })
+  step(120)
+  const clock = singleBatch()
+  deck.command(approach)
+  const site = { latitude: 10, longitude: 30 }
+  for (const command of [{ type: 'night' }, { type: 'mark', site }, { type: 'pace' }] as const) {
+    step(20)
+    deck.command(command)
+    expect(deck.view()?.message).toContain('Checking')
+    expect(ship.hold).toBe('damp')
+    expect(computer.engaged).toBe(false)
+    expect(deck.pace).toBe(1)
+  }
+  expect(deck.view()).toMatchObject({ night: true, target: site })
+  pacedSteps(t, play.step, undefined, dt)
+  expect(computer.stats.slices).toBe(61)
+  clock.mockRestore()
+  const view = step(300)
+  if (fuel === 7900) {
+    expect(view.message).toContain('hover and return')
+    expect(ship.hold).toBe('damp')
+    expect(ship.fuel).toBe(fuel)
+    expect(computer.stats.programs).toBe(0)
+  } else {
+    expect(view).toMatchObject({ mode: 'approach', refused: false })
+    expect(computer.display.phase).toBe('burning')
+    expect(computer.stats.programs).toBe(1)
+  }
+})
+
+it.each(['close', 'toggle'] as const)('announces a pending cancellation on %s', (type) => {
+  const { deck, play, ship, step, computer } = lunar(12_000)
+  play.dispatch({ type: 'hold', hold: 'damp' })
+  step(120)
+  const clock = singleBatch()
+  deck.command(approach)
+  expect(step(20).message).toContain('Checking')
+  clock.mockReturnValue(1000)
+  deck.command({ type })
+  expect(deck.active).toBe(false)
+  const alert = createFlightAlert()
+  // The HUD gives the previous hold acknowledgement its four seconds.
+  const hud = alert(play.present(1, 4), deck.active, deck.instruments())
+  expect(hud.message).toContain('Approach check cancelled')
+  clock.mockReturnValue(6100)
+  expect(play.present(1, dt).message).not.toContain('cancelled')
+  step(600)
+  expect(ship.hold).toBe('damp')
+  expect(computer.stats.programs).toBe(0)
 })
 
 it.each([7900, 14_000])('protects a distant plan at 100× until the %i kg decision', (fuel) => {
@@ -170,6 +227,75 @@ it('ignores a second Approach tap while the first is planning', () => {
   expect(step(300)).toMatchObject({ mode: 'approach', refused: false })
   expect(computer.display.phase).toBe('burning')
   expect(computer.stats.programs).toBe(1)
+})
+
+it('keeps an idle pilot’s accepted Approach running through display changes and Close', () => {
+  const { deck, step, computer } = lunar(12_000)
+  const clock = singleBatch()
+  deck.command(approach)
+  step(20)
+  deck.command({ type: 'night' })
+  deck.command({ type: 'mark', site: null })
+  deck.command({ type: 'pace' })
+  deck.command({ type: 'close' })
+  expect(deck.reminder).toBe('')
+  expect(computer.display.phase).toBe('planning')
+  clock.mockRestore()
+  expect(step(300)).toMatchObject({ active: false, mode: 'approach', refused: false })
+  expect(computer.display.phase).toBe('burning')
+  expect(computer.stats.programs).toBe(1)
+})
+
+it.each([250, 500])(
+  'keeps the quoted %i m hover in charge when Approach is tapped from orbit',
+  (clearance) => {
+    const { deck, step, computer, quote, play } = lunar(12_000)
+    quote({ clearance, engage: true })
+    const clock = singleBatch()
+    step()
+    const request = computer.display.request
+    expect(request).toEqual({ program: 'descend', clearance })
+    deck.command(approach)
+    expect(deck.view()?.message).toContain(`Hover at ${clearance} m`)
+    const view = step(90)
+    expect(view).toMatchObject({ mode: 'manual', refused: true })
+    expect(view.message).toContain(`Hover at ${clearance} m`)
+    expect(view.message).toContain('Approach')
+    expect(computer.display.request).toBe(request)
+    expect(computer.stats.programs).toBe(1)
+    expect(computer.display.phase).toBe('burning')
+    deck.command(approach)
+    const slices = computer.stats.slices
+    step(90)
+    expect(computer.stats.slices).toBe(slices)
+    clock.mockRestore()
+    if (clearance === 500) {
+      deck.command({ type: 'cut' })
+      expect(step()).toMatchObject({ throttle: 0, message: 'Engines off' })
+      expect(computer.engaged).toBe(false)
+      return
+    }
+    for (let i = 0; i < 600 * 60 && !computer.display.steering?.phase.startsWith('Hover'); i++)
+      play.step(dt)
+    step(60)
+    expect(computer.display.steering?.clearance).toBeCloseTo(250, 0)
+    expect(computer.display.request).toBe(request)
+    deck.command(approach)
+    expect(computer.engaged).toBe(false)
+    expect(step(60 * 60).reading.gap).toBeCloseTo(8, 0)
+  },
+  20_000,
+)
+
+it('retires the hover instruction on a pilot override of the quoted descent', () => {
+  const { deck, step, computer, quote, play } = lunar(12_000)
+  quote({ engage: true })
+  step()
+  deck.command(approach)
+  expect(deck.view()?.message).toContain('Hover at 250 m')
+  play.dispatch({ type: 'abortBurn' })
+  expect(computer.engaged).toBe(false)
+  expect(step()).toMatchObject({ refused: false, message: '', throttle: 0 })
 })
 
 it.each([7900, 8300])('finishes the %i kg fuel check at one batch per tick', (fuel) => {

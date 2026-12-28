@@ -1,4 +1,5 @@
 import type {
+  AutopilotRequest,
   Body,
   Coordinates,
   GravitySource,
@@ -94,6 +95,7 @@ export function createLanding(
   let warnedOffline = false
   let descending = false
   let pending: DescentCheck | null = null
+  let cancelledUntil = 0
   let manual = 0
   let canTrim = false
   let engine = 0
@@ -103,6 +105,7 @@ export function createLanding(
   let lastStop: { message: string; failed: boolean } | null = null
   let refusal = ''
   let refusalUntil = 0
+  let refusalRequest: AutopilotRequest | null = null
   let failure = ''
   let aim: Readonly<Vec3> | null = null
   let display: Mutable<LandingDisplay> | null = null
@@ -169,6 +172,7 @@ export function createLanding(
   }
   function resetNotices() {
     pending = null
+    cancelledUntil = 0
     info = ''
     lastStop = null
     refusal = ''
@@ -190,9 +194,10 @@ export function createLanding(
     nav.rails = false
     if (!descending) ship.hold = 'manual'
   }
-  function refuse(reason: string) {
+  function refuse(reason: string, request: AutopilotRequest | null = null) {
     // Keep the reason through normal pilot updates, even at accelerated pace.
     refusal = reason
+    refusalRequest = request
     refusalUntil = performance.now() + 5000
   }
   function clearStaleNotice() {
@@ -207,6 +212,7 @@ export function createLanding(
   function pilotMessage(hover: number) {
     // Burning fuel can restore enough lift before the refusal expires.
     if (hover < 1 && refusal === 'Too heavy to hover') refusal = ''
+    if (refusalRequest && computer?.display.request !== refusalRequest) refusal = ''
     if (refusal && performance.now() >= refusalUntil) refusal = ''
     // The HUD relies on the live impact warning even with the deck closed.
     if (!info.startsWith('Impact ') && !info.startsWith('Low fuel')) {
@@ -259,7 +265,6 @@ export function createLanding(
       (pending || (descending && computer?.display.request?.program === 'descend'))
     )
       return
-    pending = null
     if (field.display) {
       field.command(c, time)
       if (!field.display) info = 'Back aboard · ready for launch'
@@ -281,10 +286,18 @@ export function createLanding(
     if (c.type === 'toggle' || c.type === 'close') {
       visible = c.type === 'toggle' && !visible
       if (visible) {
+        cancelledUntil = 0
         prepared = ''
         if (info === terrainWarning) info = ''
         read()
-      } else if (display) display.pace = 1
+      } else {
+        // Closing withdraws a pending request. An engaged descent keeps flying.
+        if (pending) {
+          pending = null
+          cancelledUntil = performance.now() + 5000
+        }
+        if (display) display.pace = 1
+      }
       return
     }
     const d = read()
@@ -335,6 +348,8 @@ export function createLanding(
         d.pace = d.pace === 1 ? 4 : d.pace === 4 ? 16 : 1
       return
     }
+    // Night, Mark and Pace leave the current controls and fuel check intact.
+    pending = null
     if (!d.reading.eligible && !(c.type === 'mode' && c.mode === 'manual')) {
       info = d.reading.hazard || 'No solid ground here'
       return
@@ -347,6 +362,11 @@ export function createLanding(
       (requested === 'rate' && d.mode !== 'rate')
     ) {
       if (requested === 'approach' && !body.atmosphere && d.reading.gap > 5000 && computer) {
+        // A dialog descent holds its quoted height. The pilot can still
+        // choose the deck's lower hover once local Approach is available.
+        const { request, title } = computer.display
+        if (request?.program === 'descend')
+          return refuse(`${title} active · try Approach at hover`, request)
         // engage takes ownership only on success, including any active burn.
         const result = computer.engage({ program: 'descend', clearance: 250 }, time, !!controlled())
         if (typeof result === 'function') {
@@ -617,6 +637,8 @@ export function createLanding(
       if (visible || descending) return ''
       if (gear.phase === 'offline') return 'Landing gear offline · open Flights to retry'
       if (ship.landed) return 'Landed · open Flights for landing controls'
+      if (cancelledUntil && performance.now() < cancelledUntil)
+        return manual > 0 ? 'Approach check cancelled · throttle set' : 'Approach check cancelled'
       if (display?.mode === 'level') return 'Level on · open Flights for landing controls'
       if (manual > 0) return 'Throttle set · open Flights for landing controls'
       if (controlled()) return 'Surface assist on · open Flights for landing controls'
