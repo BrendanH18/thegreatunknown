@@ -249,3 +249,6 @@ and run non-browser checks on their respective Boats.
 | OP03 | `bx_mpq79tpc` | Launch and refresh, guest or account choices, shared links, device and backup decisions |
 | OP04 | `bx_uaregqm3` | Tutorial, first flight, lesson timing and recovery, corrected burns and chart interactions |
 | OP05 | `bx_69utmj2r` | Manual flight, forecast, Fast, countdown, elapsed time, pilot takeover and execution |
+| OP06 | `bx_j57x4znr` | Exploration, objectives, voyage guide and upgrade recovery including G61 and G62 |
+| OP07 | `bx_gnrxwn6u` | Surface, landing control and braking, trim, touchdown, Engine, ascent and recovery |
+| Lead | `bx_662arh4w` | Missed orbit confirmation, route cues, production solar return and phone transfer tests |
