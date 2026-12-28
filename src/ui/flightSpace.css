@@ -1177,6 +1177,12 @@
           margin-top: 178px;
         }
       }
+      /* The cockpit display scales with the viewport. Keep sound in
+         the gap below its thrust bar and above the active lesson. */
+      &:has(.tgu.cockpit > .lesson:is([data-stage='countdown'], [data-stage='firing']))
+        > .flight-sound:not([hidden]) {
+        top: calc(45% - 22px);
+      }
     }
   }
 
