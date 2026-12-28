@@ -131,3 +131,4 @@ files and sends each change through independent Claude review.
 | RA29 | `bx_gugaeyyd` | Recheck powered landing takeover and Stop rotation after G47 and G48 with G42 |
 | RA30 | `bx_j8k9z7zs` | Review the combined survey result, on-screen reward risk and real arrival autosave test |
 | Lead | `bx_4b6xh6hk` | Prepare an isolated, pinned production build and stopped snapshot for the combined regression pass |
+| RA31 | `bx_msz8pdpt` | Check guest and account recovery directions, transfer consent and duplicate evidence |
