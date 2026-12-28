@@ -438,7 +438,7 @@ it('prices all upgrades, both fares and the event log before offering Ground tru
   expect(advice(4, 2, 1, 1).detail).toContain('Check saved flights')
   expect(advice(4, 2, 2, 1).detail).toContain('Check saved flights')
   expect(advice(4, 2, 2).detail).toMatch(/Launch.*Jump/)
-  const tight = { ...crew, flight: landed(2600, 821, bodyId) }
+  const tight = { ...crew, flight: landed(2650, 821, bodyId) }
   const journal = {
     ...crew.journal,
     data: 6,
@@ -484,9 +484,9 @@ it.each(['engine', 'shield'] as const)(
       journal,
     }
     expect(currentStep(crew).hint).toMatch(/Jump drive 1.*Review trade-in → Confirm trade-in/)
-    // At this mass Main engine 1 would cover the climb and both fares.
+    // Main engine 1 covers the climb, a delayed Cut and both fares.
     // A trade removes that engine before the first burn.
-    const low = { ...crew, flight: landed(3300, 821, bodyId, journal.upgrades.engine) }
+    const low = { ...crew, flight: landed(3450, 821, bodyId, journal.upgrades.engine) }
     expect(currentStep(low).detail).toContain('Check saved flights')
     if (item === 'engine')
       expect(

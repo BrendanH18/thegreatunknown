@@ -96,6 +96,7 @@ function boostFuel(
   { flight, journal }: MissionScene,
   speed: number,
   up = 3,
+  paid = false,
   engine = journal.upgrades.engine,
 ) {
   const { ship, primary, altitude } = flight
@@ -106,6 +107,9 @@ function boostFuel(
   if (accelerationOf(ship) <= g) return -1
   const exhaust = engineExhaust(engine)
   const rate = thrust / exhaust
+  // A paid climb must leave the fares even if the pilot takes three
+  // seconds to react. Allow a quarter second for the 5 Hz strip and input.
+  const allowance = rate * (paid ? 3.25 : 1)
   let mass = ship.dryMass + ship.fuel
   if (ship.landed) mass *= Math.exp(-(3 + 6 * g) / exhaust)
   const air = airSample()
@@ -114,9 +118,8 @@ function boostFuel(
   const goal = ship.landed ? r + gapKm(flight) * 1000 : radius + openHeight(flight)
   for (let second = 0; second < 600 && up > 0; second++) {
     if (up >= speed) cut = true
-    if (cut && r >= goal) return mass - ship.dryMass - rate
+    if (cut && r >= goal) return mass - ship.dryMass - allowance
     const burn = cut ? 0 : rate
-    if (mass - burn < ship.dryMass + rate) return -1
     if (body.atmosphere) {
       const { position: p, velocity: v } = trial
       p.x = pole.x * r
@@ -127,10 +130,15 @@ function boostFuel(
       v.z = pole.z * up
       evaluateAir(body, trial, mass, air)
     }
+    // Price only the fraction of the last second needed to reach the
+    // cue. Rounding up a whole second on every update makes a marginal
+    // reserve appear and disappear while the engine burns continuously.
     const change = (cut ? 0 : thrust / mass) - mu / (r * r) - air.dragRate * up
-    r += up + change / 2
-    up += change
-    mass -= burn
+    const dt = paid && !cut && up + change >= speed ? (speed - up) / change : 1
+    r += dt * (up + (change * dt) / 2)
+    up += change * dt
+    mass -= burn * dt
+    if (mass < ship.dryMass + allowance) return -1
   }
   return -1
 }
@@ -292,11 +300,20 @@ function climbAdvice(
     return
   }
   const sandbox = scene.journal.mode === 'sandbox'
-  if (!sandbox && (!reserve || ship.fuel < reserve || remainingEvents(scene.journal) < jumps))
-    return
+  if (!sandbox && (!reserve || remainingEvents(scene.journal) < jumps)) return
   const clear = altitude > openHeight(flight) && !flight.density
   if (clear && sandbox && ship.fuel === 18000) return
   const speed = cutSpeed(flight)
+  // Once the cue is due, judge the tank itself. The pilot is already
+  // spending the reaction allowance. Keep Cut even if a fare is lost.
+  if (!sandbox && ship.fuel < reserve)
+    return {
+      detail:
+        controls.throttle && (clear || up >= speed)
+          ? 'Cut thrust · Low fuel'
+          : 'Low fuel · Check saved flights',
+      hint: `The trip needs ${Math.ceil(reserve)} kg. Check Flights → New & saved flights for an earlier checkpoint.`,
+    }
   const route = sandbox
     ? service
     : jumps === 2
@@ -318,7 +335,14 @@ function climbAdvice(
       detail: 'Coast clear · ' + (sandbox ? 'Service → Refuel' : 'Check jump fares'),
       hint: 'Keep thrust off. Once clear at 1×, use ' + route + '.',
     }
-  if (!landingOpen || (up < speed && boostFuel(scene, speed, up) < (sandbox ? 0 : reserve))) return
+  if (!landingOpen && (sandbox || !controls.throttle)) return
+  if (up < speed && boostFuel(scene, speed, up, !sandbox) < (sandbox ? 0 : reserve)) {
+    if (sandbox) return
+    return {
+      detail: `Low fuel · Keep ${Math.ceil(reserve)} kg for fares`,
+      hint: 'The full climb may leave too little fuel. Check Flights → New & saved flights for an earlier checkpoint.',
+    }
+  }
   const detail =
     up >= speed ? 'Cut thrust · Coast clear' : 'Level · Full throttle to Up ' + upLabel(speed)
   return { detail, hint: 'Cut at Up ' + upLabel(speed) + '. Once clear at 1×, use ' + route + '.' }
@@ -391,7 +415,8 @@ export function launchAdvice(
   const speed = cutSpeed(flight)
   if (sandbox || remainingEvents(journal) >= jumps) {
     const trade = driveTrade(journal)
-    const left = boostFuel(scene, speed, 3, trade?.item === 'engine' ? 0 : journal.upgrades.engine)
+    const engine = trade?.item === 'engine' ? 0 : journal.upgrades.engine
+    const left = boostFuel(scene, speed, 3, !sandbox, engine)
     if (!sandbox && (!reserve || left < reserve)) {
       const purchase = driveAdvice(scene, jumps, left, trade)
       if (purchase) return purchase
