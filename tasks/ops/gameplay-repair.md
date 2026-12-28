@@ -815,3 +815,6 @@ and run non-browser checks on their respective Boats.
 | G156 | `bx_qn74e6ea` | Verify the route from landing and the first report to the next mission, drive purchase and a real return trip. Check Two bearings on a small moon. |
 | OP100 | `bx_sdbsx373` | Opus 5.6 High recheck of OP97 in the combined G153 and G154 guidance. Repeat an Io gear-down hover and a braking Settle. Preserve the safety of a clear landing. |
 | OP99 | `bx_cwnrdgvx` | Opus 5.6 High independent review of the short phone controls, dry Mars and valley flights. Verify the ground survey, climb and landing from player evidence. |
+| Lead | `bx_2edcvugr` | File First light on a short phone and test the steps to buy a drive on the Mars landing. Compare them with the flight after the purchase. |
+| G157 | `bx_adwxwg26` | Keep needed warnings above rough Mars ground and through the last eight metres of an atmospheric hover. Recheck actual Settle costs. |
+| G158 | `bx_ybj9ncwb` | Identify and fix the intermittent WebKit timeout before the isolated panel appears. Verify with the real two flight control cases. |
