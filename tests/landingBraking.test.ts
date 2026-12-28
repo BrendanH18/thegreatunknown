@@ -106,3 +106,25 @@ it('allows the braking lean only during a powered Settle with room to level', as
   expect(lowFuelCue(hover, depleted)).toBe(fuelAdvice)
   expect(lowFuelCue(display, depleted)).toBe(fuelAdvice)
 })
+
+it('keeps a low sidestep within the slow Rate and clearance limits', async () => {
+  const { rate, step, play } = await approach('moon', 40)
+  rate(0)
+  const display = step()
+  const { flight } = play.present(1, 0)
+  const reading = { ...display.reading, gap: 4, hazard: 'Uneven ground' }
+  const hover = { ...display, reading }
+  const moving = { ...hover, north: -1 }
+  expect(lowFuelCue(moving, flight)).toContain('Zero rates once clear')
+  expect(lowFuelCue(moving, flight, true, true)).toContain('Back to Modes')
+  expect(lowFuelCue({ ...moving, east: 1 }, flight)).toContain('Zero rates to stop')
+  for (const change of [{ gap: 3 }, { tilt: 10 }, { north: 1.2 }, { hazard: 'Slope too steep' }]) {
+    const ground = { ...reading, ...change }
+    expect(lowFuelCue({ ...moving, reading: ground }, flight)).toContain('Zero rates to stop')
+    expect(lowFuelCue({ ...hover, reading: ground }, flight)).toBe('Low fuel · ' + ground.hazard)
+  }
+  // Enough to settle 4 m but short of the time for two controls.
+  const short = { ...flight, ship: { ...flight.ship, deltaV: 12 * reading.gravity } }
+  expect(lowFuelCue(hover, short)).toBe('Low fuel · Uneven ground')
+  expect(lowFuelCue(moving, short)).toContain('Zero rates once clear')
+})

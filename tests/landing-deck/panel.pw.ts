@@ -1318,10 +1318,28 @@ test('low fuel keeps the instructions to leave a rough site', async ({ page }) =
   await page.screenshot({ path: test.info().outputPath('rough-hover.png') })
   await show(0, null, { ...hover, eastTarget: 0.3, east: 0.3 })
   await expect(warning).toHaveText('Low fuel · Zero rates once clear')
-  await show(0, null, { ...hover, eastTarget: 0.3, east: 0.3, gap: 4, fuel: 40 })
-  await expect(warning).toHaveText('Low fuel · Zero rates, then climb')
-  await show(0, null, { ...hover, gap: 4, fuel: 40 })
-  await expect(warning).toHaveText('Low fuel · Rough · Raise Vertical')
+
+  const low = { ...hover, gap: 4, fuel: 40 }
+  await show(0, null, low)
+  await expect(warning).toHaveText('Low fuel · Rough · East or North ±1 m/s')
+  await expect(warning).toBeInViewport({ ratio: 0.99 })
+  await page.screenshot({ path: test.info().outputPath('rough-sidestep.png') })
+  const moving = { ...low, eastTarget: 1, east: 0.7 }
+  await show(0, null, moving)
+  await expect(warning).toHaveText('Low fuel · Zero rates once clear')
+  await page.evaluate(() => {
+    window.display = { ...window.display, siteHazard: '' }
+  })
+  await show(0, null, moving)
+  await expect(warning).toHaveText('Low fuel · Zero rates to stop')
+  const zero = button(page, 'Zero rates')
+  await zero.scrollIntoViewIfNeeded()
+  await reachable(zero)
+  await tap(zero)
+  expect(await last(page)).toEqual({ type: 'rate', vertical: 0, east: 0, north: 0 })
+  await show(0, null, { ...low, east: 0.7 })
+  await expect(warning).toHaveText('Low fuel · Settle −0.5 now')
+  await reachable(button(page, /Settle/))
 })
 
 test('low fuel never sends the pilot to Settle on rough or fast approaches', async ({ page }) => {

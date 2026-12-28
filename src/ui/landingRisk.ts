@@ -8,6 +8,7 @@ const localRange = 5000
 const finalGap = 40
 const hoverGap = 8
 const lowGap = 5
+const sidestepGap = 3.5
 const settleSpeed = 0.5
 const switchSeconds = 5
 const settleSeconds = 3
@@ -341,20 +342,23 @@ export function lowFuelCue(
 
   // Settle zeroes both lateral targets. Reserve a separate stop for
   // faster moves and for a traverse already close to the ground.
-  const traverse = gap > lowGap && target <= 1 && drift <= 1.1 && tilt < 10
-  if (holding && rough && gap <= lowGap) {
-    // Before advising a climb, allow time to change rates and settle
-    // again from at least the clearance needed for a sideways move.
-    const reserve = gravity * (switchSeconds + settleSeconds + lowGap / settleSpeed) + drift
-    if (flight.ship.deltaV >= reserve) {
-      if (autoMenu) return closeAuto
-      return target ? 'Low fuel · Zero rates, then climb' : 'Low fuel · Rough · Raise Vertical'
-    }
-    if (!target) return risk
-  }
+  const slow = target <= 1 && drift <= 1.1 && tilt < 10
+  const traverse = gap > lowGap && slow
+  // A climb costs time and lengthens the descent. On uneven ground
+  // leave half a metre above gear handover for a slow sideways move.
+  // If braking drift already carried Settle onto it, stop the descent first.
+  const sidestep =
+    slow &&
+    gap >= sidestepGap &&
+    gap <= lowGap &&
+    display.phase === 'free' &&
+    hazard === 'Uneven ground'
+  if (settling && sidestep) return autoMenu ? closeAuto : 'Low fuel · Rough · Zero rates'
   if (holding && target && (!traverse || rough)) {
     if (autoMenu) return closeAuto
-    return traverse && rough ? 'Low fuel · Zero rates once clear' : 'Low fuel · Zero rates to stop'
+    return (traverse && rough) || sidestep
+      ? 'Low fuel · Zero rates once clear'
+      : 'Low fuel · Zero rates to stop'
   }
   if (!level && !settling) return risk
   if ((mode === 'approach' && !approachHover) || (rate && !holding && !settling)) return risk
@@ -388,6 +392,12 @@ export function lowFuelCue(
   if (hazard) {
     if (!affordable) return risk
     if (rough && approachHover) return 'Low fuel · Rough · Rate to move'
+    if (rough && holding && gap <= lowGap) {
+      // Before starting a move, budget both Zero rates and Settle.
+      // Once moving, the pilot still needs to know when to stop.
+      if (!sidestep || flight.ship.deltaV < hold + drift + 2 * settleSeconds * gravity) return risk
+      return autoMenu ? closeAuto : 'Low fuel · Rough · East or North ±1 m/s'
+    }
     if (rough && holding && drift < 0.08)
       return autoMenu ? closeAuto : 'Low fuel · Rough · Adjust East or North'
     return risk

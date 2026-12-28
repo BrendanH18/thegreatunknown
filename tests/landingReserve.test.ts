@@ -17,6 +17,8 @@ import { solarSystem } from '../src/universe'
 import { openJourney } from './fixtures/journey'
 
 const system = solarSystem()
+const roughMars = { latitude: -14.999999751731089, longitude: 145.00015976064276 }
+const roughMoon = { latitude: 23.221735527505416, longitude: -79.31661128997803 }
 afterEach(() => {
   vi.unstubAllGlobals()
 })
@@ -104,13 +106,20 @@ async function flight(
     return risk
   }
   const status = () => `${ship.fuel.toFixed(1)} kg at ${deck.view()!.reading.gap.toFixed(1)} m`
-  function waitForFuel(seconds: number, warned = () => advice() === fuelAdvice) {
-    // Read twice a second while the real pilot flies at 60 Hz.
-    for (let s = 0; s < seconds && ship.fuel > 0 && ship.integrity > 0; s += 0.5) {
-      const display = step()
+  function waitForFuel(seconds: number, warned = () => advice() === fuelAdvice, interval = 0.5) {
+    for (let s = 0; s < seconds && ship.fuel > 0 && ship.integrity > 0; s += interval) {
+      const display = step(interval)
       if (warned()) return display
     }
     throw Error(`No fuel caution by ${status()}`)
+  }
+  // Sample the footprint at 10 Hz while the pilot reacts to the cue.
+  function react(cue: string, seconds: number) {
+    for (let i = 0; i < seconds * 10; i++) {
+      expect(fuelCue(), status()).toContain(cue)
+      step(0.1)
+    }
+    expect(fuelCue(), status()).toContain(cue)
   }
   function approach(mode: 'rate' | 'manual' | 'level' | 'paused') {
     if (mode === 'manual' || mode === 'level') trim(mode)
@@ -184,6 +193,7 @@ async function flight(
     pausedRisk,
     suggestsApproach,
     waitForFuel,
+    react,
     approach,
     flySettle,
     settleAndLand,
@@ -253,7 +263,7 @@ it.each([
 
 it.each([
   ['clear', 56, undefined],
-  ['uneven', 60, { latitude: 23.221735527505416, longitude: -79.31661128997803 }],
+  ['uneven', 60, roughMoon],
 ] as const)(
   'keeps Settle available on the last fuel after crossing %s lunar ground',
   async (_, fuel, site) => {
@@ -373,6 +383,69 @@ it.each([
   pilot.step(3)
   await pilot.settleAndLand('powered')
 })
+
+async function sidestepAndLand(
+  pilot: Awaited<ReturnType<typeof flight>>,
+  east: number,
+  delay: number,
+) {
+  const { deck, step, fuelCue, rate, status, react } = pilot
+  react('East or North ±1 m/s', delay)
+  rate(0, east)
+  for (let i = 0; i < 100 && deck.view()!.siteHazard; i++) {
+    expect(fuelCue(), status()).toBe('Low fuel · Zero rates once clear')
+    step(0.1)
+  }
+  expect(deck.view()!.siteHazard).toBe('')
+  react('Zero rates to stop', delay)
+  rate(0)
+  step(0.1)
+  react('Settle −0.5 now', delay)
+  await pilot.settleAndLand()
+}
+
+it.each([
+  ['mars', 4.5, 132, 1, roughMars],
+  ['mars', 4.9, 160, -1, roughMars],
+  ['moon', 4, 58, 1, roughMoon],
+] as const)(
+  'can move clear of uneven ground and land on %s at %f m with %i kg and East %i m/s',
+  async (body, gap, fuel, east, site) => {
+    const pilot = await flight(body, gap, fuel, 0, site)
+    const display = pilot.waitForFuel(15, () => !!pilot.fuelCue(), 0.1)
+    expect(display.siteHazard).toBe('Uneven ground')
+    await sidestepAndLand(pilot, east, 3)
+  },
+)
+
+it.each([4.5, 4.8])(
+  'recovers when braking carries the ship onto rough Mars ground from %f m',
+  async (gap) => {
+    const pilot = await flight('mars', gap, 154, 0)
+    const { rate, step, waitForFuel, fuelCue, react } = pilot
+    rate(0, 1)
+    expect(waitForFuel(15, () => !!fuelCue(), 0.1).siteHazard).toBe('')
+    react('Zero rates to stop', 2)
+    rate(0)
+    step(0.1)
+    expect(fuelCue()).toContain('Settle −0.5 now')
+    // At 4.8 m the footprint changes just after the two seconds to select Settle.
+    if (gap === 4.8) {
+      react('Settle −0.5 now', 2)
+      rate(-0.5)
+    }
+    let crossing = step(0.1)
+    for (let i = 1; i < 20 && !crossing.siteHazard; i++) crossing = step(0.1)
+    expect(crossing.siteHazard).toBe('Uneven ground')
+    expect(crossing.reading.east).toBeGreaterThan(0.5)
+    if (gap === 4.8) {
+      react('Rough · Zero rates', 2)
+      rate(0)
+      step(0.1)
+    }
+    await sidestepAndLand(pilot, -1, 2)
+  },
+)
 
 it('keeps the fuel warning when braking brings the pads over uneven Mars ground', async () => {
   const pilot = await flight('mars', 3, 130, 0)
