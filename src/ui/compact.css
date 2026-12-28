@@ -435,3 +435,67 @@
     }
   }
 }
+
+/* In short portrait flight use the instrument keyline across the guidance
+   row, including the nested warp controls. Keep the full plates for the
+   tray, lessons in progress, alerts and keyboard focus. */
+@media (width < 388px) and (480px <= height <= 600px) {
+  #hud
+    .tgu.with-entry:not(.paused, .landingOpen):has(> section[hidden]):has(
+      > .guidance[data-auto]:not([hidden]) ~ .lesson:is([data-stage='offer'], [data-stage='replay'])
+    ) {
+    & > .guidance div {
+      background: none;
+    }
+    & :is(.bore, .guidance .warp svg) {
+      filter: drop-shadow(1px 0 var(--key)) drop-shadow(-1px 0 var(--key))
+        drop-shadow(0 1px var(--key)) drop-shadow(0 -1px var(--key));
+    }
+    /* Use the same face as the readings, with larger mixed-case labels. */
+    & :is(.flight, .target, .guidance) small,
+    & .flight .fuel {
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 650;
+      letter-spacing: normal;
+      text-transform: none;
+    }
+    & .flight .state small {
+      text-transform: capitalize;
+    }
+    & .flight .fuel {
+      padding: 0 2px;
+      gap: 4px;
+    }
+    & .flight .mass {
+      line-height: 1.05;
+    }
+    /* As on short landscape phones, keep the text and full hit boxes. */
+    & :is(.scan, .frameTarget) svg {
+      display: none;
+    }
+    &
+      :is(.frameTarget, .flights, .lesson[data-stage='replay'] .lessonStart):not(
+        :active,
+        :hover,
+        :focus-visible
+      ) {
+      background: none;
+      border-color: transparent;
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+    & .lesson[data-stage='replay'] .lessonStart {
+      max-width: none;
+    }
+    /* Match the two range readings above. The save warning and action
+       keep separate backings within Scan. */
+    & .scan:enabled:not(:active, :hover, :focus-visible) .surveyLimit {
+      background: none;
+    }
+    & > .guidance .abort {
+      width: max-content;
+      padding: 0 4px;
+    }
+  }
+}
