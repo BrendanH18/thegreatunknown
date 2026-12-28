@@ -254,3 +254,7 @@ and run non-browser checks on their respective Boats.
 | Lead | `bx_662arh4w` | Missed orbit confirmation, route cues, production solar return and phone transfer tests |
 | G67 | `bx_8x8c3ggt` | Correct a tracked tutorial burn after arming, abort, steering and countdown edits, preserve partial and custom safeguards |
 | G68 | `bx_86sr5423` | Screen coverage and legible controls at 320 × 480 during guided flight, including critical feedback and autosave |
+| G69 | `bx_jtjs2c7d` | Refresh after switching from a shared or rejected preview to a live flight and confirming Earth Return |
+| OP09 | `bx_wpj73c2w` | Stations, high orbit, tow and approach confirmation, station journey evidence and fuel economics |
+| OP10 | `bx_vxuh5f9b` | Input, keyboard, touch, gamepad, on-foot and field collection across session changes |
+| OP11 | `bx_aqwvn6ur` | Earth Return challenge, introduction, settings, design and instrumentation |
