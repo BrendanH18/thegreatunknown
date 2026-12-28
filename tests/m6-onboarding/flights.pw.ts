@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { autosaved } from '../e2e/flightAutosave'
+import { autosaved, savedTime } from '../e2e/flightAutosave'
 import { flightStorage } from '../e2e/flightStorage'
 import { advance, installClock } from '../lunar/clock'
 import { opening, reachable, snap } from './view'
@@ -186,7 +186,9 @@ for (const [profile, width, height, touch] of [
       await choose('Cancel')
       await expect(load).toBeFocused()
       expect((await flightStorage(page, 'sol'))?.slot).toEqual(slot)
-      await expect(menu(page).locator('[data-slot=sol]')).toContainText('Saved today')
+      await expect(menu(page).locator('[data-slot=sol]')).toContainText(
+        await savedTime(page, 'sol'),
+      )
       await press(back)
       await expect(page.locator('#space')).toBeFocused()
       await expect(page.locator('.mass')).toHaveText('18000 kg')

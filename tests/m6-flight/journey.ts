@@ -1,7 +1,7 @@
 import { readFile, writeFile } from 'node:fs/promises'
 import { expect, test, type Locator } from '@playwright/test'
 import type { FlightRecord, SlotHeader } from '../../src/core/contracts'
-import { autosaved } from '../e2e/flightAutosave'
+import { autosaved, savedTime } from '../e2e/flightAutosave'
 import { flightStorage } from '../e2e/flightStorage'
 import { away, earth, home, journalChecks, ocean, rock } from './journal'
 
@@ -112,7 +112,7 @@ test('survey Sol, earn an Unknown expedition and refuel in Sandbox', async ({ pa
     await expect(menu.getByRole('heading', { level: 2 })).toHaveText(modes[mode])
     const { version, revision } = await autosaved(page, mode)
     await expect(button('Load ' + modes[mode])).toHaveAccessibleDescription(
-      /worlds? surveyed · Saved today/,
+      new RegExp('worlds? surveyed · ' + (await savedTime(page, mode))),
     )
     // The ordinary Export button gives the pilot exact, unrounded evidence.
     const [file] = await Promise.all([
@@ -141,7 +141,12 @@ test('survey Sol, earn an Unknown expedition and refuel in Sandbox', async ({ pa
   async function load(mode: Mode) {
     await flights()
     await choose('Load ' + modes[mode])
-    await expect(alert).toContainText(/worlds? surveyed · Saved today/)
+    const when = await savedTime(page, mode)
+    await expect(alert).toContainText(new RegExp('worlds? surveyed · ' + when))
+    if (touch && mode === 'sol') {
+      expect(when).not.toContain('today')
+      await capture('next-day', await alert.innerText())
+    }
     await choose('Cancel')
     await expect(button('Load ' + modes[mode])).toBeFocused()
     await choose('Load ' + modes[mode])
@@ -357,6 +362,9 @@ test('survey Sol, earn an Unknown expedition and refuel in Sandbox', async ({ pa
       .poll(async () => (await flightStorage(page, 'sandbox'))?.slot, ready)
       .toMatchObject({ version: 7, system: sandboxStar, fuel: 18000 })
 
+    // Come back to Earth the next day on touch. Advance only the calendar
+    // after the real-time cooldown and refuelling checks have finished.
+    if (touch) await page.clock.setFixedTime((await page.evaluate(() => Date.now())) + 86_400_000)
     await load('sol')
     await flight('restored-sol', 'sun', 18000, 'Blue Harbour')
     await flights('Flight journal')

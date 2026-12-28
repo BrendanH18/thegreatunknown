@@ -1,6 +1,6 @@
 import { writeFile } from 'node:fs/promises'
 import { expect, test, type Locator } from '@playwright/test'
-import { autosaved } from '../e2e/flightAutosave'
+import { autosaved, savedTime } from '../e2e/flightAutosave'
 
 test('Flights offers advice for this pilot, target and saved voyage only', async ({
   page,
@@ -196,7 +196,9 @@ test('Flights offers advice for this pilot, target and saved voyage only', async
     await flying('Moon')
     await expect(button('Start lesson')).toBeVisible()
     await open('Select Earth')
-    await expect(menu.locator('[data-slot=sol] .record')).toContainText('Saved today')
+    await expect(menu.locator('[data-slot=sol] .record')).toContainText(
+      await savedTime(page, 'sol'),
+    )
     await capture('04-restored')
     await choose('Return to flight')
     await flying('Moon')
