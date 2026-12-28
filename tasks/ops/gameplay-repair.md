@@ -215,3 +215,6 @@ files and sends each change through independent Claude review.
 | RA48 | `bx_cww9ub3p` | Recheck opening choices, Flights refresh and the archive, protected writes and conflicting or unreadable slots |
 | Lead | `bx_u2zgqret` | Measure the high-speed descent after taking over from Approach and show braking advice before the stopping distance |
 | RA49 | `bx_v3v8duy2` | Recheck walking and flight commands, keyboard and gamepad authority, trim and collection |
+| G61 | `bx_mjhh2ezp` | Direct the unfinished Sol survey to a feasible way back when the Earth flight would be refused |
+| G62 | `bx_5rswbmy5` | Exercise an early Venus trip in a stock ship, including earning and using a drive at a world without a station |
+| RA50 | `bx_tnmjebvy` | Recheck the solar coast fixture, remaining campaign tests and combined high-cost flight evidence |
