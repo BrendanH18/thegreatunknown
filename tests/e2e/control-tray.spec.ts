@@ -146,6 +146,29 @@ test.describe('touch tray', () => {
     await expect(readings.locator('dt')).toHaveText(['Pe', 'Heat', 'Δv'])
     await expect(readings.locator('dd')).toHaveText(['400.0 km', '0%', /^\d\.\d{3} km\/s$/])
 
+    const pause = page.locator('.tgu .pause')
+    const pausedTray = async () => {
+      await expect(readings).toBeVisible()
+      const result = await page.evaluate(layout)
+      // Sound and credits can scroll below the paused flight. Inside
+      // the flight, no key may cover a figure or a message.
+      expect(result.issues.filter((issue) => issue.includes(' / '))).toEqual([])
+      expect((await readings.boundingBox())!.y).toBeGreaterThan(result.reticle.bottom)
+    }
+    await pause.tap()
+    await expect(pause).toHaveAccessibleName('Resume')
+    for (const [width, height] of [
+      [320, 480],
+      [320, 568],
+      [375, 750],
+    ] as const) {
+      await page.setViewportSize({ width, height })
+      await pausedTray()
+    }
+    await page.setViewportSize({ width: 320, height: 480 })
+    await pause.tap()
+    await expect(pause).toHaveAccessibleName('Pause')
+
     const speaker = page.locator('.flight-sound .soundOptions')
     const spot = (await speaker.boundingBox())!
     await speaker.tap()
@@ -180,6 +203,11 @@ test.describe('touch tray', () => {
     await expect(page.locator('.state small:last-child')).toHaveText('manual')
     expect(await positions()).toEqual(before)
     await expect(readings).toBeVisible()
+    await pause.tap()
+    await expect(pause).toHaveAccessibleName('Resume')
+    await pausedTray()
+    await pause.tap()
+    await expect(pause).toHaveAccessibleName('Pause')
     await button('Controls').tap()
     await expect(readings).toBeHidden()
     await button('Controls').tap()

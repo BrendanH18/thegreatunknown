@@ -710,10 +710,7 @@ export function createActions(t: Ticks, io: IO) {
         : null
     session.flight = t.present(alpha)
     session.trayInstruments =
-      trayInstruments &&
-      session.view === 'cockpit' &&
-      session.panel === 'flight' &&
-      !session.flight.paused
+      trayInstruments && session.view === 'cockpit' && session.panel === 'flight'
     // The camera takes its bearing once, from the first presented pose.
     // At high warp this can be far from the tick that received the command.
     if (frameTime !== undefined) {

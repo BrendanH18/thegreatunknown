@@ -230,7 +230,7 @@ export function createHud(
   surface?: () => LandingDisplay | null,
   rejectedLocation?: Mode,
 ): Hud & {
-  readonly trayInstruments: boolean
+  trayInstruments(paused: boolean): boolean
   dismissPanel(): void
   landingVisible(visible: boolean): void
   stationVisible(visible: boolean): void
@@ -300,6 +300,8 @@ export function createHud(
   const navigation = find('header nav')
   const narrow = matchMedia('(max-width: 470px)')
   const short = matchMedia('(480px <= height < 640px)')
+  // Credits and sound take the bottom of the paused view, raising the keys.
+  const shortPause = matchMedia('(480px <= height <= 830px)')
   const detail = find('.detail')
   // On phones guidance occupies the normal warp row. Replace its duplicate
   // rate with the same controls, keeping their tab order ahead of Disengage.
@@ -896,9 +898,12 @@ export function createHud(
 
   return {
     dismissPanel,
-    get trayInstruments() {
+    trayInstruments(paused) {
       return (
-        !tray.hidden && narrow.matches && short.matches && !hud.classList.contains('landingOpen')
+        !tray.hidden &&
+        narrow.matches &&
+        (paused ? shortPause : short).matches &&
+        !hud.classList.contains('landingOpen')
       )
     },
     stationVisible(visible) {

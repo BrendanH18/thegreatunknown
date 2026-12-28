@@ -219,6 +219,7 @@ export function instruments() {
       }
     },
     stats: () => ({
+      cockpitSideReadings: Boolean(legends.value),
       atlasUpdates,
       digitUpdates,
       ...(canvas && {

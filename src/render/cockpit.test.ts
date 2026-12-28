@@ -100,11 +100,25 @@ test('decodes signed altitude above the reference surface, mass, normalized heat
   expect(read(7, 5)).toBe('   10')
   expect(read(12, 3)).toBe('100')
   expect(read(15, 3)).toBe(' 73')
-  expect(panel.stats()).toEqual({ atlasUpdates: 1, digitUpdates: 2 })
+  expect(panel.stats()).toEqual({ cockpitSideReadings: true, atlasUpdates: 1, digitUpdates: 2 })
   orbit.periapsis = radius + 203
   panel.update(session)
   expect(read(0, 7)).toBe('    203')
   expect(panel.stats().atlasUpdates).toBe(2)
+  panel.dispose()
+})
+
+test('opening and closing the steering tray masks and restores the side readings without repainting', () => {
+  const panel = instruments()
+  const { session } = setup()
+  for (const trayInstruments of [false, true, false]) {
+    panel.update({ ...session, trayInstruments })
+    expect(panel.stats()).toEqual({
+      cockpitSideReadings: !trayInstruments,
+      atlasUpdates: 1,
+      digitUpdates: 1,
+    })
+  }
   panel.dispose()
 })
 
@@ -151,7 +165,7 @@ test('coast and sub-digit changes reuse all glyphs, target and rename refresh on
     flight.ship.fuel -= 0.00001
     panel.update(session)
   }
-  expect(panel.stats()).toEqual({ atlasUpdates: 1, digitUpdates: 1 })
+  expect(panel.stats()).toEqual({ cockpitSideReadings: true, atlasUpdates: 1, digitUpdates: 1 })
   const target = { ...flight, target: flight.primary }
   panel.update({ ...session, flight: target })
   const discovery = { bodyId: 'earth', time: 42, first: true, name: 'Home' }
@@ -160,7 +174,7 @@ test('coast and sub-digit changes reuse all glyphs, target and rename refresh on
     flight: target,
     journal: { ...session.journal, discoveries: [discovery] },
   })
-  expect(panel.stats()).toEqual({ atlasUpdates: 3, digitUpdates: 1 })
+  expect(panel.stats()).toEqual({ cockpitSideReadings: true, atlasUpdates: 3, digitUpdates: 1 })
   expect(uv.version).toBe(version)
   panel.dispose()
 })

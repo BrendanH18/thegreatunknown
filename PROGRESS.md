@@ -1908,10 +1908,17 @@ normals. Each restored and launched. All 1,363 paired hard arrivals and
 obstructions kept the same outcome. Rare diagonal poses can take a
 minute on Mars or longer on Deimos. The pilot can increase Pace while
 the feet settle. On Io, repeating the flight with 57 seconds of fuel
-revealed another instruction to climb. G174–176 check both fuel levels
-and an already powered hover just over the gear.
+revealed another instruction to climb. [The revised cue](tasks/ops/gameplay-repair/EVIDENCE.md#when-adding-fuel-changed-the-instruction)
+helped the northbound pilot land with 8.98 kg. Opus repeated the
+approach with 3.4 seconds to react. All four directions worked.
 
 On a short phone, Controls carries Pe, heat and remaining Δv between
 the hand controls. The horizon and sight remain clear. The lead checked
 the actual ignition countdown, sound choices, takeover and view change
 in Chromium and Linux WebKit. The ten control tests passed.
+
+[Pausing during alignment](tasks/ops/gameplay-repair/EVIDENCE.md#pausing-with-the-steering-keys-open)
+used to put those keys back over the readings and sometimes the timer.
+They now leave the timer and manual takeover notice clear. All 14
+steering and pause checks passed in each browser. Swiping on the
+paused keys still scrolls back to Resume from the sound row.

@@ -1025,6 +1025,24 @@ successes on two sets of selected difficult flights. Four more ships
 landed across 668 starts. The original reviewer’s full set of 481 traces
 was unavailable. This does not establish a general landing success rate.
 
+### When adding fuel changed the instruction
+
+Repeating the same approach with 57 seconds of hover exposed a problem
+in the ordinary landing instructions. The deck called for a climb over
+uneven ground. A pilot who climbed to 8 m and continued north ran dry
+and crashed at 58.3 s. [The deck now calls for the same stop](G174/HANDOFF.md)
+on both sides of the fuel warning. The [northbound replay](G175/HANDOFF.md)
+landed with 8.98 kg. Flying west after a 3.4 s delay on the original
+tank left 27.83 kg at touchdown. The [phone panel](G176/HANDOFF.md)
+shows how the advice changes while stopping, moving and braking again.
+
+In 15 paired flights, 11 landed on the earlier build and all 15
+landed after this change. Opus independently repeated the delayed
+stop. All four headings landed after 3.4 seconds. At 3.8 seconds
+the ship could already be over the gear at 2.94 m. The warning then
+stays on the hazard. The pilot must decide how to land or climb.
+The game cannot guarantee a clear patch in any given direction.
+
 ## A landing that never finished on Mars
 
 After a 1 m/s westward move and a stop, the ship remained perched on two
@@ -1049,3 +1067,29 @@ could stay visible at 2× for four seconds. The [retry test](../../../src/flight
 now checks that a successful tap immediately clears its own refusal
 and preserves newer, unrelated information. The focused actions,
 autopilot and survey run passed all 99 tests.
+
+## Pausing with the steering keys open
+
+Arm 20 m/s prograde in the cockpit on the distant start, open
+**Controls**, then pause during alignment. At 320 × 568 the disabled
+keys [covered the timer](lead/steering/pause-before.png) and the
+physical readings. The [new view](lead/steering/pause-after.png)
+keeps the countdown above the keys. Pe, heat and remaining Δv sit
+between the keys on [short](lead/steering/pause-paused.png) and
+[taller](lead/steering/pause-end.png) phones. Swipe up on the
+disabled keys to reach sound and credits if they fall below the fold.
+
+Resume, tap Pitch and pause again. At 320 × 480 the
+[old notice](lead/steering/pause-manual-before.png) ran through
+the keys. The [new notice](lead/steering/pause-manual.png) says
+who stopped the burn and how much remained. The same layout kept the
+sight clear with a [20 px root font in WebKit](lead/steering/pause-large-webkit.png).
+
+The lead captured the Chromium comparisons against `d131bc65` and
+that build with the pause changes applied. The touch checks in
+[control tray](../../../tests/e2e/control-tray.spec.ts) and
+[pause and credits](../../../tests/e2e/pause-credits.spec.ts)
+passed on Chromium and Linux WebKit, 14 each. A separate Chromium
+swipe test returned from sound to the header. All 51 flight action
+and cockpit unit tests passed, including restoring the physical
+display. These checks used simulated touch on Boat.

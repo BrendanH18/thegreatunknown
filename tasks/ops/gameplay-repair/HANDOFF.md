@@ -3,7 +3,7 @@
 The [earlier review](../basic-play/HANDOFF.md) found five ways to lose a
 first flight or lose confidence in the controls. This pass starts from
 `28e6e9c2`. The [assignment list](../gameplay-repair.md) and
-[review log](../../../reviews/LOG.md#gameplay-repairs--28-december-2026-utc)
+[Opus review log](../../../reviews/LOG.md#integrated-gameplay-reviews--opus-56-high)
 record the work that followed. The [flight captures](EVIDENCE.md) show
 what changed on screen. Earlier screenshots in individual handoffs
 belong to the revisions identified there.
@@ -97,7 +97,10 @@ belong to the revisions identified there.
    Earth and scanned again. At a [dry landing](lead/landing/dry-report.png)
    the ship can still file the report after a reload. At 8 m in air
    the [reserve warning](G157/HANDOFF.md) allows for changing modes
-   and keeps the low fuel cue over rough ground.
+   and keeps the low fuel cue over rough ground. On [Io](EVIDENCE.md#when-adding-fuel-changed-the-instruction),
+   stopping and moving sideways worked even when the pilot took
+   3.4 seconds to react. Adding fuel no longer redirected the pilot
+   into a costly climb.
 
 ## Other routes and recovery
 
@@ -225,7 +228,9 @@ for the observer.
 - On the smallest phones, the [open steering keys](EVIDENCE.md#steering-with-a-burn-armed)
   take up the side panels. At 320 × 480, Pe, heat and Δv move between
   the keys, which retain 44 px touch targets. Closing Controls restores
-  the panel. Check readability with a real pilot's thumbs on the glass.
+  the panel. [Pause](EVIDENCE.md#pausing-with-the-steering-keys-open)
+  keeps the ignition countdown and the last control message clear.
+  Check readability with a real pilot's thumbs on the glass.
 - Three supporting feet take time on uneven ground. A rare [diagonal
   landing](EVIDENCE.md#a-landing-that-never-finished-on-mars) took a
   minute on Mars and one took 203 simulated seconds on Deimos. Pace

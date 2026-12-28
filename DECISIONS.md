@@ -1262,3 +1262,6 @@ alongside Exploration when loading, transferring or replacing a save.
   short phones. While those keys cover the side instruments, put
   periapsis, heat and remaining Δv in the gap below the sight. The
   ordinary flight strip already gives fuel, throttle and the target.
+  Apply that layout while paused on taller phones too. The sound
+  row and credits move the keys up, into the space the instruments
+  would normally use. Keep the countdown above the keys.

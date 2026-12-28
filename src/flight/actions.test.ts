@@ -695,6 +695,25 @@ it('keeps all diagnostics and sterile changes in memory, including reset and man
   expect(store).not.toHaveBeenCalled()
 })
 
+it('uses the steering tray readings only in the cockpit, including a paused flight', () => {
+  const { dispatch, play } = rig()
+  const inset = (open = true) => play.present(1, 0, open).trayInstruments
+  expect(inset()).toBe(false)
+  dispatch({ type: 'cycleView' })
+  expect(inset()).toBe(true)
+  dispatch({ type: 'pause' })
+  expect(inset()).toBe(true)
+  expect(inset(false)).toBe(false)
+  dispatch({ type: 'panel', panel: 'settings' })
+  expect(inset()).toBe(false)
+  dispatch({ type: 'panel', panel: 'flight' })
+  expect(inset()).toBe(true)
+  dispatch({ type: 'pause' })
+  expect(inset()).toBe(true)
+  dispatch({ type: 'cycleView' })
+  expect(inset()).toBe(false)
+})
+
 it('routes camera changes without changing attitude and remembers a manual pause across settings', () => {
   const { dispatch, play, ship, run, store } = rig()
   const q = { ...ship.attitude }

@@ -2403,9 +2403,12 @@ on the terrain. It leaves the terrain heights, three-pad test,
 120-tick hold, crash limits and saved footprint unchanged.
 
 The optional Session.trayInstruments flag moves the side readouts into
-the steering tray in an active cockpit on a phone up to 470 px wide and
-480 to under 640 px high. The controller, fuel and temperatures use the
-same live flight as the physical display. Pe is the orbital periapsis
+the steering tray in the cockpit on a phone up to 470 px wide and
+480 to under 640 px high. During Pause the keys move up to make room
+for sound and credits, so the same layout applies through 830 px high.
+Returning to flight restores the active layout. The landing panel and
+exterior camera keep their own layouts. The readings use the same live
+flight as the physical display. Pe is the orbital periapsis
 minus the radius of the primary. A uniform masks the old legends, leaving
 the horizon in place. No new texture is needed. Closing Controls restores
 the physical legends. The flag is presentation state and is never saved.
