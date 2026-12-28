@@ -321,7 +321,7 @@
         top: 45%;
         margin: 0;
         max-width: calc(50% - var(--edge) - 32px);
-        line-height: 1.2;
+        line-height: 1.25;
       }
     }
     & > .flight-sound:not([hidden]) {
