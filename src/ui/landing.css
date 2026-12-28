@@ -267,6 +267,18 @@
     font-weight: 600;
     overflow-wrap: anywhere;
   }
+  /* On short phones keep the takeover note beside the numeric throttle
+     and leave a full row for the Level button. */
+  @media (width < 540px) and (height < 640px) {
+    &:not(.ldPaused) .ldGauge:has(+ .ldPilot:not(:empty)) {
+      display: none;
+    }
+    &:not(.ldPaused) .ldPilot {
+      font-size: 12px;
+      line-height: 16px;
+      padding-bottom: 2px;
+    }
+  }
   & .ldWarn,
   & .ldError,
   & .ldForecast.ldCaution,

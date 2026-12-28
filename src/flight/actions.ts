@@ -34,6 +34,8 @@ const axes = Object.keys(zeroControls()) as (keyof Controls)[]
 const maxPitch = (89 * Math.PI) / 180
 const pausedHold = 'Heading holds locked while paused'
 const landingHold = 'Landing controls active · Heading holds off'
+const trimmedHold = 'Heading holds off · Level stops spin'
+const trimNotice = 'Manual · Throttle set · Cut stops thrust'
 
 function applyPatch(before: Settings, patch: Partial<Settings>): Settings | null {
   const next = { ...before, ...patch }
@@ -110,14 +112,14 @@ export function createActions(t: Ticks, io: IO) {
   let thermalIn = 0
   let status = ''
   let warning = ''
-  /** A touch control was pressed since the last tick, if only for a moment. */
-  let pressed = false
+  /** Remember even a brief touch. A thrust tap must also release trim. */
+  let pressed: keyof Controls | null = null
 
   function release() {
     t.landing?.field.release()
     t.ports?.release()
     for (const axis of axes) extra[axis] = keyboard[axis] = controls[axis] = 0
-    pressed = false
+    pressed = null
     input.rebind(settings.bindings)
   }
   function note(text: string, cue: Parameters<CockpitAudio['cue']>[0] = 'select') {
@@ -366,7 +368,7 @@ export function createActions(t: Ticks, io: IO) {
       case 'control': {
         if (!t.nav.paused && axes.includes(a.axis) && Number.isFinite(a.value)) {
           extra[a.axis] = Math.max(a.axis === 'throttle' ? 0 : -1, Math.min(1, a.value))
-          if (extra[a.axis]) pressed = true
+          if (extra[a.axis] && pressed !== 'throttle') pressed = a.axis
         }
         return
       }
@@ -461,7 +463,7 @@ export function createActions(t: Ticks, io: IO) {
         // A heading command must never release a landing assist or a
         // manually trimmed throttle, even with the deck closed.
         if (t.nav.paused) return note(pausedHold, 'alert')
-        if (t.landing?.assisted) return note(landingHold, 'alert')
+        if (t.landing?.assisted) return note(t.landing.trimmed ? trimmedHold : landingHold, 'alert')
         if (!t.hold(a.hold)) return note('Attitude hold unavailable', 'alert')
         const aborted = planning.message()
         const stopped = t.autopilot?.message() || aborted
@@ -494,8 +496,7 @@ export function createActions(t: Ticks, io: IO) {
     if (!t.ports?.active || t.nav.paused) input.read(keyboard)
     if (t.nav.paused) return
     const outside = !!t.landing?.field.display || !!t.ports?.active
-    let override = !outside && pressed
-    pressed = false
+    let override = !outside && pressed !== null
     for (const axis of axes) {
       if (outside) {
         controls[axis] = 0
@@ -505,7 +506,8 @@ export function createActions(t: Ticks, io: IO) {
       if (extra[axis] || keyboard[axis]) override = true
       controls[axis] = Math.max(axis === 'throttle' ? 0 : -1, Math.min(1, value))
     }
-    if (override) t.landing?.override()
+    if (override && t.landing?.override(pressed === 'throttle')) note(trimNotice)
+    pressed = null
     if (override && (t.autopilot?.engaged || t.planning.display.guidance)) {
       const throttle = controls.throttle
       if (t.autopilot?.engaged) t.autopilot.disengage()
@@ -560,7 +562,9 @@ export function createActions(t: Ticks, io: IO) {
     timeout -= seconds
     if (
       (session.message === pausedHold && !t.nav.paused) ||
-      (session.message === landingHold && (t.nav.paused || !t.landing?.assisted))
+      (session.message === landingHold && (t.nav.paused || !t.landing?.assisted)) ||
+      ((session.message === trimmedHold || session.message === trimNotice) &&
+        (t.nav.paused || !t.landing?.trimmed))
     )
       timeout = 0
     if (timeout <= 0) {
@@ -662,8 +666,13 @@ export function createActions(t: Ticks, io: IO) {
     framing,
     read: (): Session => session,
     // The surface deck replaces the ordinary flight log.
-    landingHint: () =>
-      session.message === (t.nav.paused ? pausedHold : landingHold) ? session.message : '',
+    landingHint() {
+      const { message } = session
+      if (t.nav.paused) return message === pausedHold ? message : ''
+      if (message === trimmedHold || message === trimNotice)
+        return t.landing?.trimmed ? message : ''
+      return message === landingHold ? message : ''
+    },
     assign(hint: string) {
       session.assignment = hint
     },

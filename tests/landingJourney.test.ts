@@ -895,6 +895,73 @@ it('steering takes priority over a rate command in the very same tick', async ()
   expect(ship.landed).toBe(false)
 })
 
+it.each(['approach', 'descent', 'settle', 'braking', 'launch', 'ascent'] as const)(
+  'drops automatic thrust when steering during %s',
+  async (stage) => {
+    const { t, landing, ship, play, step, until } = await flight(
+      'moon',
+      undefined,
+      stage === 'descent' ? 'orbit' : undefined,
+    )
+    step()
+    if (stage === 'descent' || stage === 'approach') {
+      landing.command({ type: 'mode', mode: 'approach' })
+      step()
+      await until(() => t.nav.controls.throttle > 0)
+      expect(t.autopilot?.engaged).toBe(stage === 'descent')
+    } else if (stage === 'settle' || stage === 'braking') {
+      landing.command({ type: 'rate', vertical: -0.5, east: 0, north: 0 })
+      step()
+      if (stage === 'braking') {
+        await until(() => landing.view()!.reading.vertical < -0.4)
+        landing.command({ type: 'rate', vertical: 0, east: 0, north: 0 })
+        step()
+        expect(t.nav.controls.throttle).toBeGreaterThan(landing.view()!.hover)
+      }
+    } else {
+      landing.command({ type: 'rate', vertical: -0.5, east: 0, north: 0 })
+      await until(() => ship.landed)
+      landing.command({ type: 'launch' })
+      await until(() => !ship.landed)
+      if (stage === 'ascent') {
+        await until(() => !landing.local)
+        landing.command({ type: 'mode', mode: 'ascent' })
+        step()
+        await until(() => t.nav.controls.throttle > 0)
+      } else expect(landing.local).toBe(true)
+    }
+    expect(t.nav.controls.throttle).toBeGreaterThan(0)
+    play.dispatch({ type: 'control', axis: 'roll', value: 0.25 })
+    step()
+    expect(t.nav.controls).toMatchObject({ roll: 0.25, throttle: 0 })
+    expect(t.autopilot?.engaged).toBe(false)
+    expect(t.planning.display.guidance).toBeNull()
+    expect(landing.assisted).toBe(false)
+  },
+)
+
+it('does not restore hover power after a quick thrust tap or the last fuel is spent', async () => {
+  const { t, landing, ship, play, step } = await flight()
+  step()
+  play.dispatch({ type: 'control', axis: 'throttle', value: 1 })
+  play.dispatch({ type: 'control', axis: 'throttle', value: 0 })
+  play.dispatch({ type: 'control', axis: 'pitch', value: 0.1 })
+  step()
+  expect(t.nav.controls).toMatchObject({ pitch: 0.1, throttle: 0 })
+  expect(landing.assisted).toBe(false)
+
+  play.release()
+  landing.command({ type: 'mode', mode: 'rate' })
+  ship.fuel = 0.001
+  t.refresh(3)
+  step()
+  expect(ship.fuel).toBe(0)
+  play.dispatch({ type: 'control', axis: 'roll', value: 0.25 })
+  step()
+  expect(landing.view()).toMatchObject({ mode: 'manual', throttleDemand: 0, throttle: 0 })
+  expect(landing.assisted).toBe(false)
+})
+
 it('allows manual steering while trimmed and cuts even with a hidden panel', async () => {
   const { t, play, step, landing } = await flight()
   landing.command({ type: 'mode', mode: 'manual' })

@@ -288,7 +288,7 @@ export function createLandingPanel(
       return 'Hover uses fuel. Choose Settle −0.5 to land on clear ground.' + rateKeys
     }
     return (
-      (mode === 'level' ? 'Level keeps you upright. ' : 'Steer with flight controls. ') +
+      (mode === 'level' ? 'Level keeps you upright. ' : 'Choose Level to stop spinning. ') +
       '↑↓ trim thrust. Hover balances weight when upright.'
     )
   }

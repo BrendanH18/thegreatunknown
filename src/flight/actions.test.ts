@@ -86,7 +86,7 @@ function rig(
   }
 }
 
-it('protects Rate and manual trim from heading commands even after closing the deck', async () => {
+async function lunarHover() {
   const start = await nearSurfaceStart(
     system,
     1,
@@ -94,7 +94,104 @@ it('protects Rate and manual trim from heading commands even after closing the d
     undefined,
     new AbortController().signal,
   )
-  const { dispatch, play, run, ship, t, keys } = rig(false, false, false, start)
+  return rig(false, false, false, start)
+}
+
+it('hands a steady Rate hover to the pilot at the delivered throttle, with real drift and fuel use', async () => {
+  const { dispatch, play, run, ship, t, keys } = await lunarHover()
+  const deck = t.landing!
+  const { time } = run(120).flight
+  const { fuel } = ship
+  const { throttle } = t.nav.controls
+  expect(throttle).toBeCloseTo(0.162, 3)
+  deck.command({ type: 'pace' })
+  // Left stick 0.20 with the standard 0.15 dead zone, held for 250 ms.
+  keys.pitch = (0.2 - 0.15) / 0.85
+  expect(run().flight.controls).toMatchObject({ pitch: keys.pitch, throttle })
+  expect(ship.hold).toBe('manual')
+  expect(deck.view()?.mode).toBe('manual')
+  expect(deck.pace).toBe(1)
+  expect(t.warp(2)).toBe(false)
+  expect(play.landingHint()).toContain('Cut')
+  run(14)
+  keys.pitch = 0
+  const spin = ship.angularVelocity.x
+  expect(spin).toBeGreaterThan(0.003)
+  run(345)
+  expect(t.current().time - time).toBeCloseTo(6, 6)
+  expect(t.endCause).toBe('')
+  expect(t.nav.controls.throttle).toBe(throttle)
+  expect(fuel - ship.fuel).toBeGreaterThan(40)
+  expect(ship.angularVelocity.x).toBeCloseTo(spin, 6)
+  const { gap, vertical, tilt, east, north } = deck.view()!.reading
+  expect(gap).toBeCloseTo(25, 1)
+  expect(Math.abs(vertical)).toBeLessThan(0.02)
+  expect(tilt).toBeGreaterThan(1)
+  expect(Math.hypot(east, north)).toBeGreaterThan(0.09)
+
+  dispatch({ type: 'hold', hold: 'damp' })
+  expect(play.landingHint()).toContain('Level')
+  deck.command({ type: 'mode', mode: 'level' })
+  expect(play.landingHint()).toBe('')
+  // Level first turns back towards the vertical and brakes the drift.
+  run(600)
+  expect(Math.abs(ship.angularVelocity.x)).toBeLessThan(0.001)
+  expect(deck.view()!.reading.tilt).toBeLessThan(0.2)
+  expect(t.nav.controls.throttle).toBe(throttle)
+  play.dispose()
+})
+
+it.each(['rate', 'level'] as const)(
+  'keeps %s trim on steering but yields to thrust or Cut',
+  async (mode) => {
+    const { dispatch, play, run, t, keys } = await lunarHover()
+    const deck = t.landing!
+    run(30)
+    if (mode === 'level') {
+      deck.command({ type: 'mode', mode })
+      deck.command({ type: 'throttle', value: 0.187 })
+      run()
+    }
+    const { throttle } = t.nav.controls
+    deck.command({ type: 'close' })
+    play.pause(true)
+    run()
+    play.pause(false)
+    keys.yaw = 1
+    expect(run().flight.controls).toMatchObject({ yaw: 1, throttle })
+    expect(deck.view()?.mode).toBe('manual')
+    expect(play.read().message).toMatch(/Manual.*Throttle.*Cut/)
+    keys.throttle = 0.42
+    expect(run().flight.controls.throttle).toBe(0.42)
+    keys.throttle = keys.yaw = 0
+    expect(run().flight.controls.throttle).toBe(0)
+    expect(play.landingHint()).toBe('')
+
+    deck.command({ type: 'mode', mode })
+    if (mode === 'level') deck.command({ type: 'throttle', value: throttle })
+    expect(run().flight.controls.throttle).toBeGreaterThan(0)
+    keys.roll = 1
+    dispatch({ type: 'abortBurn' })
+    expect(run().flight.controls).toMatchObject({ roll: 1, throttle: 0 })
+    expect(deck.assisted).toBe(false)
+    play.dispose()
+  },
+)
+
+it('treats simultaneous steering and direct thrust as a momentary burn', async () => {
+  const { keys, play, run, t } = await lunarHover()
+  run(30)
+  keys.pitch = 0.15
+  keys.throttle = 0.31
+  expect(run().flight.controls).toMatchObject({ pitch: 0.15, throttle: 0.31 })
+  keys.throttle = 0
+  expect(run().flight.controls).toMatchObject({ pitch: 0.15, throttle: 0 })
+  expect(t.landing?.assisted).toBe(false)
+  play.dispose()
+})
+
+it('protects Rate and manual trim from heading commands even after closing the deck', async () => {
+  const { dispatch, play, run, ship, t, keys } = await lunarHover()
   const deck = t.landing!
   run()
   for (const mode of ['rate', 'manual'] as const) {

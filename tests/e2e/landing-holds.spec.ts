@@ -26,20 +26,49 @@ async function connectPad(page: Page) {
         return [pad]
       },
     })
-    return (index: number, pressed: boolean) =>
+    return (index: number, pressed: boolean, pitch: number) =>
       new Promise<void>((resolve) => {
         buttons[index] = { pressed, value: Number(pressed) }
+        pad.axes[1] = pitch
         sampled = resolve
       })
   })
-  const set = (index: number, pressed: boolean) =>
-    sample.evaluate((poll, input) => poll(input.index, input.pressed), { index, pressed })
-  return async (index: number) => {
+  const set = (index: number, pressed: boolean, pitch = 0) =>
+    sample.evaluate((poll, input) => poll(input.index, input.pressed, input.pitch), {
+      index,
+      pressed,
+      pitch,
+    })
+  return async (index: number, pitch = 0) => {
     await set(index, false)
-    await set(index, true)
+    await set(index, true, pitch)
     await set(index, false)
   }
 }
+
+test('steering with the keyboard keeps Level trim until direct thrust takes over', async ({
+  page,
+}, info) => {
+  test.setTimeout(120_000)
+  await open(page, approach)
+  const deck = page.locator('.landingDeck:visible')
+  const power = deck.locator('.ldPower')
+  await expect(power).toHaveText(/1[56]\.\d%/, ready)
+  await deck.getByRole('button', { name: 'Level' }).click()
+  await expect(deck.locator('.ldStatus')).toHaveText('Level assist')
+  const trim = await power.innerText()
+  await page.locator('#space').focus()
+  await page.keyboard.press('w')
+  await expect(deck.locator('.ldStatus')).toHaveText('Manual')
+  await expect(deck.locator('.ldPilot')).toContainText('Cut')
+  await expect(power).toHaveText(trim)
+  await page.screenshot({ path: info.outputPath('keyboard-trim.png') })
+  await page.keyboard.down('Space')
+  await expect(power).toHaveText('100.0%')
+  await page.keyboard.up('Space')
+  await expect(power).toHaveText('0.0%')
+  await expect(deck.locator('.ldPilot')).toBeHidden()
+})
 
 test('pad holds and keyboard Damp leave a lunar Rate hover powered', async ({ page }, info) => {
   test.setTimeout(120_000)
@@ -75,6 +104,38 @@ test('pad holds and keyboard Damp leave a lunar Rate hover powered', async ({ pa
 
 test.describe('touch landing controls', () => {
   test.use({ hasTouch: true, viewport: { width: 390, height: 844 } })
+  test('a stick deflection with L3 keeps hover power and Level is reachable', async ({
+    page,
+  }, info) => {
+    test.setTimeout(120_000)
+    await page.setViewportSize({ width: 320, height: 568 })
+    await open(page, approach)
+    const deck = page.locator('.landingDeck:visible')
+    const power = deck.locator('.ldPower')
+    const hint = deck.locator('.ldPilot')
+    await expect(power).toHaveText(/1[56]\.\d%/, ready)
+    const trim = await power.innerText()
+    const tap = await connectPad(page)
+    await tap(10, -0.2)
+    await expect(deck.locator('.ldStatus')).toHaveText('Manual')
+    await expect(power).toHaveText(trim)
+    await expect(hint).toHaveText(/Manual.*Throttle.*Cut/)
+    await expect(hint).toBeInViewport({ ratio: 0.99 })
+    await page.screenshot({ path: info.outputPath('phone-stick.png') })
+    await tap(6)
+    await expect(hint).toContainText('Level')
+    await expect(hint).toBeInViewport({ ratio: 0.99 })
+    await page.screenshot({ path: info.outputPath('phone-level.png') })
+    await deck.getByRole('button', { name: 'Level' }).tap()
+    await expect(deck.locator('.ldStatus')).toHaveText('Level assist')
+    await expect(hint).toBeHidden()
+    await expect(power).toHaveText(trim)
+    await tap(1, -0.2)
+    await expect(deck.locator('.ldStatus')).toHaveText('Manual')
+    await expect(power).toHaveText('0.0%')
+    await expect(hint).toBeHidden()
+  })
+
   test('manual hover trim survives Damp and pause until the pilot cuts thrust', async ({
     page,
   }, info) => {
