@@ -895,3 +895,12 @@ and run non-browser checks on their respective Boats.
 | G171 | `bx_k4tgbfhx` | Verify Io with 2.5 seconds per tap and test the below-threshold recovery on rough terrain. |
 | G172 | `bx_v2zubxq5` | Resolve the stable two-pad Mars landing that blocks takeoff, keeping contact and impact rules intact. |
 | G173 | `bx_cc9uyavz` | Reproduce the stuck Mars landing and verify support, save, reload and a clean powered takeoff. |
+| Lead | `bx_mmt7t96f` | Combined · webkit · production flight and interface checks 1 of 4 |
+| Lead | `bx_wtnx5c26` | Combined · webkit · production flight and interface checks 2 of 4 |
+| Lead | `bx_95ks59w8` | Combined · webkit · production flight and interface checks 3 of 4 |
+| Lead | `bx_hpyu54jd` | Combined · webkit · production flight and interface checks 4 of 4 |
+| Lead | `bx_8z3rfugg` | Combined · Check active tutorial, abort and comparison against HUD budget in chromium |
+| Lead | `bx_rz4fxvyf` | Combined · Check active tutorial, abort and comparison against HUD budget in webkit |
+| Lead | `bx_4jetpfd5` | Combined · Measure offered lesson, cockpit, first ignition and feedback in chromium including the unfinished tutorial |
+| Lead | `bx_38bhkdt9` | Combined · Measure offered lesson, cockpit, first ignition and feedback in webkit including the unfinished tutorial |
+| Lead | `bx_q9nhpphb` | Reproduce OP114 with Rate and steering held before a survey warp. Check refusal, release, acknowledgement and coast. |

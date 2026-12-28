@@ -41,6 +41,8 @@ const trimmedHold = 'Heading holds off · Try Stop rotation'
 const levelNotice = 'Level on · Throttle unchanged'
 const trimNotice = 'Manual · Throttle set · Cut stops thrust'
 const escapePrompt = 'Leaving moon · Press again to warp'
+const assistLock = 'Landing controls · Warp locked at 1×'
+const steeringLock = 'Release flight controls to warp'
 
 function applyPatch(before: Settings, patch: Partial<Settings>): Settings | null {
   const next = { ...before, ...patch }
@@ -136,6 +138,9 @@ export function createActions(t: Ticks, io: IO) {
     session.message = text
     session.messageIsStatus = false
     audio.cue(cue)
+  }
+  function steering() {
+    return pressed !== null || axes.some((axis) => extra[axis] || keyboard[axis])
   }
   // A vertical launch may leave a moon before the planned turn. Give the
   // pilot one chance to brake, then honour a deliberate outbound coast.
@@ -464,13 +469,18 @@ export function createActions(t: Ticks, io: IO) {
         }
         if (rate > 1 && planning.coastLeft(t.current().time) <= 0)
           return note('Approaching burn · execute or clear the plan', 'alert')
+        // An unavailable rate must not count as accepting the risk of escape.
+        if (t.nav.paused) return note('Warp unavailable', 'alert')
+        if (rate > 1 && t.landing?.assisted) return note(assistLock, 'alert')
         if (rate > 1 && session.firstBearing && !planning.display.guidance) {
+          if (t.landing?.local) return note('Landing gear · Warp locked at 1×', 'alert')
+          if (steering()) return note(steeringLock, 'alert')
           const limit = checkSurveyCoast(session.firstBearing)
           if (limit === 'escape') return note(escapePrompt, 'alert')
           if (rate > limit) return note('Check survey path · Warp limit ' + limit + '×', 'alert')
         }
         const hold = t.ship.hold
-        if (t.nav.paused || !t.warp(rate, true)) return note('Warp unavailable', 'alert')
+        if (!t.warp(rate, true)) return note('Warp unavailable', 'alert')
         if (t.ship.hold !== hold)
           return note(
             'Attitude hold released · ' + (rate >= 1000 ? 'Kepler coast' : 'Manual control'),
@@ -628,6 +638,8 @@ export function createActions(t: Ticks, io: IO) {
     if (
       (!t.autopilot?.engaged && session.message.startsWith(engagementNotice)) ||
       (session.message === escapePrompt && (t.nav.warp > 1 || !escapeNoticeFor)) ||
+      (session.message === assistLock && !t.landing?.assisted) ||
+      (session.message === steeringLock && !steering()) ||
       (session.message === pausedHold && !t.nav.paused) ||
       (session.message === landingHold && (t.nav.paused || !t.landing?.assisted)) ||
       (session.message === levelNotice && (t.nav.paused || t.landing?.view()?.mode !== 'level')) ||

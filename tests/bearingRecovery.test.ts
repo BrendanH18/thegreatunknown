@@ -116,14 +116,40 @@ it.each([
     })
     if (bodyId === 'deimos') {
       // A new takeoff gets its own warning even with the same bearing.
+      play.dispatch({ type: 'faster' })
+      expect(t.nav.warp).toBe(1)
+      expect(play.read().message).toContain('Warp locked at 1×')
       deck.command({ type: 'launch' })
       await until(() => reading().gap >= gap, 60)
-      deck.command({ type: 'cut' })
       deck.command({ type: 'close' })
+      // Closing the panel leaves Rate flying. A rejected press must
+      // explain why and must not acknowledge a future escape.
+      async function blocked(reason: string) {
+        for (let i = 0; i < 2; i++) {
+          play.dispatch({ type: 'faster' })
+          const now = t.current().time
+          await until(() => t.current().time >= now + 0.2, 1)
+          expect(t.nav.warp).toBe(1)
+          expect(alert(play.read(), false, deck.instruments()).message).toBe(reason)
+        }
+      }
+      await blocked('Landing controls · Warp locked at 1×')
+      expect(deck.assisted).toBe(true)
+      play.dispatch({ type: 'disengage' })
+      expect(deck.assisted).toBe(false)
+      play.dispatch({ type: 'control', axis: 'roll', value: 1 })
+      await blocked('Release flight controls to warp')
+      play.dispatch({ type: 'control', axis: 'roll', value: 0 })
       await until(() => reading().gap >= gap + 10, 10)
+      play.dispatch({ type: 'pause' })
+      play.dispatch({ type: 'faster' })
+      expect(play.read().message).toBe('Warp unavailable')
+      play.dispatch({ type: 'pause' })
       play.dispatch({ type: 'warp', factor: 100 })
       expect(t.nav.warp).toBe(1)
       expect(play.read().message).toContain('Press again to warp')
+      play.dispatch({ type: 'warp', factor: 100 })
+      expect(t.nav.warp).toBe(100)
     }
   },
   30_000,
