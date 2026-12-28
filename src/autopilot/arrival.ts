@@ -515,10 +515,10 @@ export function* capture(
       return towards(situation, 'Late capture at ' + name, at, deltaV)
     at += approach - (ignitionOf(situation, at, burn).ignition - time)
   }
-  // The instantaneous minimum can fit even when the actual burn does
-  // not. Only report that deficit after exhausting the late alternatives.
+  // Keep a failed outbound flyby as a missed pass. Only check a refill
+  // for a pass still ahead, after exhausting the late alternatives.
   const missed = stop('Flying past ' + name + ' too fast to stop')
-  if (rejectedCost === Infinity) return missed
+  if (toLow === null || !comes || rejectedCost === Infinity) return missed
   const failure: ArrivalStop = { ...missed, brakingShortfall: rejectedCost - afterReserves }
   return failure
 }
