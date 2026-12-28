@@ -257,27 +257,31 @@ async function cockpitLesson(page: Page, profile: keyof typeof screens) {
   )
 }
 
-for (const state of ['busy', 'offer'] as const)
+const split = { width: 471, height: 511 }
+
+async function armCustomBurn(page: Page, state: 'busy' | 'offer') {
+  await page.setViewportSize(split)
+  const flight = await survey(page, state === 'offer')
+  const { button, chart, lesson, stage } = flight
+  await page.locator('.cycleView').tap()
+  await advance(page, 8)
+  await expect(page.locator('.tgu')).toHaveClass(/cockpit/)
+  // Go through Maps so the invitation can stay unanswered.
+  await button('Open map').tap()
+  await page.getByRole('button', { name: /^Orbit/ }).tap()
+  await chart.locator('[name=prograde]').fill('20')
+  await button('Add burn').tap()
+  await button('Execute next burn').tap()
+  await advance(page, 120)
+  await stage(state)
+  await expect(lesson).toContainText('Hiding tips keeps the burn armed.')
+  if (state === 'offer') await expect(button('Start lesson')).toBeVisible()
+  return flight
+}
+
+for (const state of ['busy', 'offer'] as const) {
   test(`Abort stops a custom burn in the split-screen cockpit · ${state}`, async ({ page }) => {
-    const split = { width: 471, height: 511 }
-    await page.setViewportSize(split)
-    const { button, chart, lesson, guidance, stage, frame, feedback } = await survey(
-      page,
-      state === 'offer',
-    )
-    await page.locator('.cycleView').tap()
-    await advance(page, 8)
-    await expect(page.locator('.tgu')).toHaveClass(/cockpit/)
-    // Go through Maps so the invitation can stay unanswered.
-    await button('Open map').tap()
-    await page.getByRole('button', { name: /^Orbit/ }).tap()
-    await chart.locator('[name=prograde]').fill('20')
-    await button('Add burn').tap()
-    await button('Execute next burn').tap()
-    await advance(page, 120)
-    await stage(state)
-    await expect(lesson).toContainText('Hiding tips keeps the burn armed.')
-    if (state === 'offer') await expect(button('Start lesson')).toBeVisible()
+    const { button, guidance, frame, feedback } = await armCustomBurn(page, state)
     for (const { width, height } of [
       { width: 600, height: 800 },
       { width: 720, height: 540 },
@@ -296,6 +300,43 @@ for (const state of ['busy', 'offer'] as const)
     await reachable(button('Inspect plan'))
     await frame(`${state}-tapped`, instrumentFace(split.width, split.height))
   })
+
+  test(`Hide tips keeps the armed cockpit clear until Abort · ${state}`, async ({ page }) => {
+    const { button, guidance, stage, feedback, frame } = await armCustomBurn(page, state)
+    const face = instrumentFace(split.width, split.height)
+    async function replayFrame(name: string) {
+      await stage('replay')
+      await reachable(button('Replay lesson'))
+      await reachable(button('Pause'))
+      await opening(page, `${state}-${name}`, true, face)
+      expect((await page.evaluate(layout)).issues, name).toEqual([])
+    }
+
+    await button('Hide tips').tap()
+    await advance(page, 8)
+    await expect(feedback).toBeVisible()
+    await expect(feedback).toContainText('Burn armed')
+    await expect(guidance.locator('.remaining')).toHaveText('20.00 m/s')
+    await reachable(button('Abort burn'))
+    await replayFrame('hidden')
+
+    await button('Abort burn').tap()
+    await advance(page, 8)
+    await expect(guidance).toBeHidden()
+    await expect(feedback).toBeVisible()
+    await expect(feedback).toContainText('Burn aborted')
+    await replayFrame('aborted')
+    await advance(page, 360)
+    await expect(page.locator('.mission:not(.feedback) .objective')).toBeVisible()
+    await replayFrame('coast')
+
+    await button('Replay lesson').tap()
+    await advance(page, 8)
+    await stage('busy')
+    await reachable(button('Inspect plan'))
+    await frame(`${state}-replayed`, face)
+  })
+}
 
 test('time warp, a saved burn and missed ignition leave the split-screen cockpit clear', async ({
   page,

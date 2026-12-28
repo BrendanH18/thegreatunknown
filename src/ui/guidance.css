@@ -254,13 +254,14 @@
 }
 
 /* On split screens the overhead display stays centred. Keep the burn
-   readings above it, with feedback and sound either side of the sight. */
+   readings above it and the log and sound either side of the sight,
+   even when Hide tips replaces the lesson with Replay. */
 @media (471px <= width <= 760px) and (height > 510px) {
   #hud:not(:has(dialog[open])):has(
       > div:not([hidden])
         > .tgu.cockpit.with-entry:not(.paused, .landingOpen, .stationOpen, [hidden])
         > .guidance:not([data-auto])
-        ~ .lesson:not([hidden], [data-stage='replay'])
+        ~ .lesson:not([hidden])
         ~ section[hidden]
     ) {
     & .tgu {
@@ -313,7 +314,8 @@
       & > .guidance:not([hidden]) ~ .lesson {
         top: calc(50% + 50px);
       }
-      & > .mission.feedback {
+      /* After the log clears, Replay leaves the objective visible here. */
+      & > .mission {
         position: absolute;
         top: 45%;
         margin: 0;
@@ -333,7 +335,7 @@
        Keep the fuel and save backings and all 44 px hit areas. */
     @media (width < 720px) and (height < 640px) {
       & .tgu {
-        & > .mission.feedback {
+        & > .mission {
           font-size: 12px;
           & :is(svg, small) {
             display: none;
