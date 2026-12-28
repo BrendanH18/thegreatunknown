@@ -561,3 +561,7 @@ and run non-browser checks on their respective Boats.
 | Lead | `bx_4uu9cbad` | Combined · Buy an engine and trade it for the drive on reload at Venus in chromium |
 | Lead | `bx_4gbn9ra6` | Combined · Read and fly a restored solar coast in webkit |
 | G119 | `bx_m5npacg9` | Give pilots a useful next stop on viable Saturn departures that need a different orbit, and check the safe limits on eccentric Jupiter hints |
+| Lead | `bx_ppfhkk4h` | Combined · First survey from Venus all the way home in webkit |
+| Lead | `bx_ex695bt9` | Combined · Buy an engine and trade it for the drive on reload at Venus in webkit |
+| Lead | `bx_gtuna23c` | Reproduce when Controls returns over cockpit guidance on a short tablet or a pilot leaves an offer open |
+| G120 | `bx_nmvh7xf3` | Reproduce OP62 steering, short portrait offer and cockpit instrument clearance without Controls during coasts and powered flight |
