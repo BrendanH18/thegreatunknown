@@ -53,6 +53,10 @@ test('world relief stays detailed through motion and retargeting', async ({ page
     await choose('Pause')
     await choose('Flights')
     await choose('Observatory')
+    // Measure completed views throughout the sequence, including the opening
+    // target. Switching during sky worker startup can cancel its script load
+    // before Chromium publishes a terminal network event to the receipt.
+    await expect(deck).toHaveAttribute('data-phase', 'ready', ready)
     for (const [key, name] of [
       ['ring', 'Ringed world'],
       ['ocean', 'Eyeball world'],

@@ -151,10 +151,16 @@ test('a held lookup cannot publish over a visit or affect the next purchase', as
   await expect(comparison(page)).toHaveCount(0)
   await expect(page.locator('.facts')).toBeEmpty()
   await button(page, /^Surveyed /).click()
+  // This system already has a World 2. The journal allocates a distinct
+  // alias for the second survey, and aliases must be unique ignoring case.
+  const second = page.locator('.results button strong').nth(1)
+  await expect(second).toHaveText('Survey 2')
+  const taken = await second.innerText()
   await first.click()
   await expect(comparison(page)).toContainText('Earth reference')
   await button(page, 'Rename').click()
-  await page.getByLabel('New alias').fill('world 2')
+  await page.getByLabel('New alias').fill(taken.toLowerCase())
+  await expect(page.getByLabel('New alias')).toHaveAttribute('aria-invalid', 'true')
   await expect(button(page, 'Apply alias')).toBeDisabled()
   await page.keyboard.press('Escape')
   await expect(button(page, 'Rename')).toBeFocused()
