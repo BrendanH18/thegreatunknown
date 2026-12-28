@@ -107,13 +107,17 @@ function atApproachHover({ mode, reading }: LandingDisplay) {
   )
 }
 
+// Allow 0.2 m for the first reading and drift before the 3.5 m stop limit.
+function roughHeight(seconds: number) {
+  return descentGap + seconds * settleSpeed + 0.2
+}
+
 function lowRateHeight(
   { phase, reading }: LandingDisplay,
   hazard: string,
   seconds = settleSeconds,
 ) {
-  // Allow 0.2 m for the first reading and drift before the 3.5 m stop limit.
-  const limit = hazard === 'Uneven ground' ? descentGap + seconds * settleSpeed + 0.2 : lowGap
+  const limit = hazard === 'Uneven ground' ? roughHeight(seconds) : lowGap
   return phase === 'free' && reading.gap <= limit
 }
 
@@ -327,8 +331,8 @@ export function roughSite(gap: number, hazard: string) {
   return gap <= finalGap && (hazard === 'Uneven ground' || hazard === 'Slope too steep')
 }
 
-function slowTraverse(target: number, drift: number, tilt: number) {
-  return target <= 1 && drift <= 1.1 && tilt < 10
+function slowTraverse(target: number, drift: number, tilt: number, tiltLimit = 10) {
+  return target <= 1 && drift <= 1.1 && tilt < tiltLimit
 }
 
 function slowDescent(display: LandingDisplay) {
@@ -363,14 +367,20 @@ function lowRateAction(display: LandingDisplay) {
     !reading.eligible ||
     !display.canFly ||
     display.settling ||
-    !(display.fuel > 0 && throttle > 0 && hover >= 0 && hover < 1) ||
-    (hazard && hazard !== 'Uneven ground')
+    !(display.fuel > 0 && throttle > 0 && hover >= 0 && hover < 1)
   )
     return ''
 
   const target = Math.hypot(display.east, display.north)
   const drift = Math.hypot(reading.east, reading.north)
-  if (!slowTraverse(target, drift, tilt)) return ''
+  // Rate can aim up to atan(0.5) ≈ 26.6° from vertical on a light moon.
+  // Allow that turn only during a powered crossing above the low hover
+  // window, with enough vertical thrust to hold the ship at this tilt.
+  const crossing =
+    roughSite(gap, hazard) && gap > roughHeight(settleSeconds) && target > 0 && vertical === 0
+  if (hazard && hazard !== 'Uneven ground' && !crossing) return ''
+  if (!slowTraverse(target, drift, tilt, crossing ? 27 : 10)) return ''
+  if (crossing && hover >= Math.cos((tilt * Math.PI) / 180)) return ''
   const descending = slowDescent(display)
   const low = lowRateHeight(display, hazard, descending ? roughStopSeconds : settleSeconds)
   // Interrupt Settle with half a metre left for braking. Once Zero rates
@@ -378,8 +388,7 @@ function lowRateAction(display: LandingDisplay) {
   if (low && descending && gap >= descentGap && hazard) return 'arrest'
   if (vertical !== 0 || Math.abs(reading.vertical) >= settleSpeed) return ''
   if (gap + reading.vertical / 1.5 <= gearGap) return ''
-  // Keep an active sidestep going across known uneven ground even
-  // above the low hover window. Stop as soon as the footprint clears.
+  // Keep the sidestep going until the footprint clears.
   if (hazard && target) return 'cross'
   if (!low) return ''
   if (hazard) return 'move'
