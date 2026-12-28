@@ -33,6 +33,51 @@ for (const [program, name] of [
   })
 }
 
+for (const takeover of ['distinct tap', 'keyboard', 'later tap'] as const) {
+  test('slow Approach ignores repeats but allows Manual by ' + takeover, async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 553 })
+    await page.clock.install({ time: new Date(0) })
+    await page.clock.pauseAt(new Date(10_000))
+    const reading = await page.evaluate(() => window.display.reading)
+    await publish(page, {
+      mode: 'manual',
+      reading: { ...reading, gap: 107_000, vertical: 0, east: 1625 },
+      fuel: 14_000,
+      throttle: 0,
+    })
+    await tap(page.locator('.ldAuto'))
+    const { x, y, width, height } = (await button(page, 'Approach').boundingBox())!
+    const point = { x: x + width / 2, y: y + height / 2 }
+    const repeat = () => page.touchscreen.tap(point.x, point.y)
+    await repeat()
+    await publish(page, { approachNotice: true, message: 'Checking fuel' })
+    await page.clock.fastForward(500)
+    await publish(page, { mode: 'approach', approachNotice: false, message: '' })
+    const manual = button(page, 'Manual')
+    expect(
+      await manual.evaluate((el, p) => el.contains(document.elementFromPoint(p.x, p.y)), point),
+    ).toBe(true)
+    // Tap at 900 ms and 1100 ms. The third tap is still part of the burst
+    // even though Manual has now been under the finger for 600 ms.
+    await page.clock.fastForward(400)
+    await repeat()
+    await page.clock.fastForward(200)
+    await repeat()
+    expect(await page.evaluate(() => window.commands)).toEqual([{ type: 'mode', mode: 'approach' }])
+    if (takeover === 'keyboard') await manual.press('Enter')
+    else if (takeover === 'distinct tap') {
+      // The centres are only 10 px apart. Aim for the left half of Manual.
+      const box = (await manual.boundingBox())!
+      await page.touchscreen.tap(box.x + box.width / 4, box.y + box.height / 2)
+    } else {
+      await page.clock.fastForward(600)
+      await publish(page, { pace: 2 })
+      await repeat()
+    }
+    expect(await last(page)).toEqual({ type: 'mode', mode: 'manual' })
+  })
+}
+
 test('the edge of Modes cannot hand control to Rate on a repeated tap', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 553 })
   await publish(page, { mode: 'manual' })

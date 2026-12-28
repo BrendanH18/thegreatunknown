@@ -384,7 +384,7 @@ export function createLandingPanel(
       syncTrim()
     }
   // On a short phone the direct keys replace the Auto choices in place.
-  // Quick repeat taps still belong to the original choice.
+  // Quick repeats stay with the original spot, even in a burst of taps.
   // Leave Cut, keyboard input and taps elsewhere available immediately.
   let lastChoice: { x: number; y: number; at: number } | undefined
   function rememberChoice(event: MouseEvent) {
@@ -396,10 +396,12 @@ export function createLandingPanel(
       if (
         lastChoice &&
         event.detail > 0 &&
-        event.timeStamp - lastChoice.at < 300 &&
+        event.timeStamp - lastChoice.at < 500 &&
         Math.hypot(event.clientX - lastChoice.x, event.clientY - lastChoice.y) <= 12
-      )
+      ) {
+        lastChoice.at = event.timeStamp
         return
+      }
       lastChoice = undefined
       autoMenu = false
       if (key !== mode || external) issue({ type: 'mode', mode: key })
@@ -670,6 +672,11 @@ export function createLandingPanel(
     samples++
     next = now + 100
     if (changed || deck.hidden) {
+      // A fuel check can outlast the repeat window. Time the replacement
+      // from when the direct keys actually return under the pilot's finger.
+      if (deck.hidden) lastChoice = undefined
+      else if (autoMenu && lastChoice && (display.mode === 'approach' || display.mode === 'ascent'))
+        lastChoice.at = now
       if (returning || deck.hidden || !ready || body !== ground.bodyId || phase !== display.phase) {
         form.hidden = true
         if (returning || deck.hidden || phase !== display.phase) tools.hidden = false
