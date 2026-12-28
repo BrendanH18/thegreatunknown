@@ -96,6 +96,7 @@ export function submitted(
   current: () => boolean,
   seconds: number,
   mapWidth: Width | undefined,
+  slowDisplay: boolean,
 ) {
   if (!controller || canvas.id !== 'space') return
   const source = sources.get(canvas)
@@ -105,7 +106,7 @@ export function submitted(
     source.slow = Math.max(0, Math.min(6, source.slow + (seconds > 0.1 ? 1 : -1)))
   }
   const stamp = frame.flight.paused ? read(canvas, frame, current) : undefined
-  controller.update(stamp, source, frame, mapWidth)
+  controller.update(stamp, source, frame, mapWidth, slowDisplay)
 }
 
 export function mount(stop: () => void, signal: AbortSignal) {
@@ -386,7 +387,7 @@ function install(stop: (() => void) | undefined, signal: AbortSignal) {
         failed(error)
     }
   }
-  function cross(offer: Offer, settings: Session['settings']) {
+  function cross(offer: Offer, settings: Session['settings'], slowDisplay: boolean) {
     if (!offer.ticket || offer.controller.signal.aborted || offer.owner.signal.aborted)
       return clear()
     const root = offer.root
@@ -414,7 +415,7 @@ function install(stop: (() => void) | undefined, signal: AbortSignal) {
         !(['webgl2', 'webgpu'] as readonly (typeof view)[]).includes(view)
       )
         throw Error('Retired source')
-      const quality = offer.owner.slow >= 3 ? 'slow' : settings.preset
+      const quality = slowDisplay || offer.owner.slow >= 3 ? 'slow' : settings.preset
       const { scale, reducedMotion } = settings
       stop()
       stop = undefined
@@ -514,6 +515,7 @@ function install(stop: (() => void) | undefined, signal: AbortSignal) {
     owner: Source | undefined,
     frame: Session,
     mapWidth: Width | undefined,
+    slowDisplay: boolean,
   ) {
     if (closed || transferring || session) return
     dirty = false
@@ -577,7 +579,7 @@ function install(stop: (() => void) | undefined, signal: AbortSignal) {
     )
       return clear()
     if (!offer?.ticket) return
-    if (action === 'claim' && stage === 'prepared') cross(offer, frame.settings)
+    if (action === 'claim' && stage === 'prepared') cross(offer, frame.settings, slowDisplay)
     else
       show(
         'prepared',
