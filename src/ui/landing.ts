@@ -134,6 +134,7 @@ export function createLandingPanel(
         ${axes.map((axis) => `<button title="Adjust ${axis} speed target"><small>${names[axis]}</small><b></b> m/s</button>`).join('')}
       </div>
       <button class="ldMore">+</button>
+      <span class="ldTrim" aria-hidden="true"></span>
       <input type="range">
     </div>
     <form hidden>
@@ -195,6 +196,7 @@ export function createLandingPanel(
     auto = button('Auto')
   const direct = { manual: button('Manual'), level: button('Level'), rate: button('Rate') }
   const adjust = find('.ldAdjust'),
+    trimLabel = find('.ldTrim'),
     choices = find('.ldAxes')
   const targets = [...choices.querySelectorAll('button')].map((node, index) => ({
     node,
@@ -277,7 +279,9 @@ export function createLandingPanel(
     range.max = String(rate ? limit : 1)
     range.step = rate ? '0.1' : '0.001'
     range.value = String(rate ? demand[axis] : throttleDemand)
-    range.ariaValueText = rate ? signed(demand[axis]) + ' m/s' : percent(throttleDemand)
+    const value = rate ? signed(demand[axis]) + ' m/s' : percent(throttleDemand)
+    range.ariaValueText = value
+    if (rate) writeReading(trimLabel, names[axis] + '\n' + value)
     for (const target of targets) {
       target.node.ariaPressed = String(target.axis === axis)
       writeReading(target.value, signed(demand[target.axis]))

@@ -744,6 +744,29 @@ test('an empty tank shows the requested trim, zero thrust and the terrain warnin
   await expect(page.locator('.ldWarn')).toContainText('Fuel exhausted')
 })
 
+test('a short phone keeps the chosen speed target beside its slider', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 480 })
+  const label = page.locator('.ldTrim')
+  const slider = page.getByRole('slider')
+  for (const [axis, key, value] of [
+    ['East', 'End', '+5.0'],
+    ['North', 'Home', '-5.0'],
+    ['Vertical', 'End', '+10.0'],
+  ] as const) {
+    await button(page, new RegExp('^' + axis)).tap()
+    await expect(slider).toHaveAccessibleName(axis + ' velocity')
+    await slider.scrollIntoViewIfNeeded()
+    await reachable(slider)
+    await slider.press(key)
+    await expect(label).toHaveText(axis + ' ' + value + ' m/s')
+    await expect(label).toBeInViewport({ ratio: 0.99 })
+    await expect(page.locator('.ldMotion')).toBeInViewport({ ratio: 0.99 })
+  }
+  await publish(page, { mode: 'manual' })
+  await expect(label).toBeHidden()
+  await expect(slider).toHaveAccessibleName('Throttle')
+})
+
 test('fine adjustments keep the other axes and use real downward and lateral speeds', async ({
   page,
 }) => {
@@ -1207,6 +1230,9 @@ test('the last fuel warning keeps the landing step and both taps in reach', asyn
   await show(0, null, { ...late, gap: 6, mode: 'rate', rate: 0 })
   await expect(warning).toHaveText('Low fuel · Close Auto')
   await page.setViewportSize({ width: 320, height: 480 })
+  // This isolated panel receives one frame per show(). Wait for the
+  // short layout before sending its next flight reading after a resize.
+  await expect(page.locator('.ldAuto span:last-child')).toBeVisible()
   await show(0, null, { ...late, gap: 6, mode: 'rate', rate: 0 })
   await expect(warning).toHaveText('Low fuel · Back to Modes')
   await expect(page.locator('.ldAuto')).toContainText('Modes')
