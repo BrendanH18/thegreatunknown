@@ -377,6 +377,7 @@ describe('closed loop', () => {
       ok: false,
       reason: 'Reaching Earth needs 295 m/s · 215 m/s left',
       needsFuel: true,
+      shortfallDeltaV: expect.closeTo(79.6, 1),
     })
     const { quote, flight } = travel(situationAt('moon', state, time, 12_000), 'earth')
     expect(quote.underway).toBe(true)

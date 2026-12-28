@@ -1,4 +1,4 @@
-import type { Session } from '../core/contracts'
+import type { Session, TransferShortfall } from '../core/contracts'
 import { highOrbitFeeKg, portIds, portNames } from '../core/ports'
 import { returnViaStar } from '../game/guide'
 import { fuelLabel } from '../game/jump'
@@ -7,31 +7,50 @@ import { baseJumpFuelKg, dustRange, jumpCost, stationApproachFuelKg } from '../g
 import { engineExhaust } from '../ship/burn'
 
 const service = 'Flights → New & saved flights → Service → Refuel.'
+const tankKg = 18_000
 
 /** Keep a navigation refusal focused on the next hop or orbit change.
  * Only point to fuel when the solver priced a route and found a shortfall. */
 export function transferAlternative(
   { flight, journal }: Pick<Session, 'flight' | 'journal'>,
   target: string,
-  needsFuel: boolean,
+  { needsFuel, shortfallDeltaV = 0 }: TransferShortfall,
 ) {
   const { primary, ship, orbit } = flight
-  if (target === 'saturn' && needsStormwatchLift(flight) && !ship.landed)
-    return ' · For high orbit, dock at Stormwatch via Flights → Space stations.'
-  if (!needsFuel || ship.landed) return ''
-  if (journal.mode === 'sandbox' && ship.fuel < 9000) return ' · ' + service
-  const port = portIds.find((id) => id === primary.body.id)
-  const local = orbit.apoapsis && orbit.apoapsis < primary.soi
-  if (
-    port &&
-    port !== target &&
-    local &&
-    (ship.fuel < 9000 ||
-      (port === 'mars' && target === 'earth' && ship.fuel <= 18_000 - stationApproachFuelKg))
-  )
-    return ` · Check for fuel at ${portNames[port]} via Flights → Space stations.`
+  if (ship.landed) return ''
+  // A refill can only add the difference between the two rocket-equation
+  // budgets. Compare with the unrounded deficit on this course. A station
+  // visit changes the orbit and time, so the pilot must check a fresh quote.
+  const sandbox = journal.mode === 'sandbox'
   const { id, parentId } = primary.body
-  if (target !== 'earth' || id === target || (id !== 'sun' && parentId !== 'sun')) return ''
+  const lift =
+    !sandbox &&
+    id === 'jupiter' &&
+    flight.sources.some(({ body }) => body.id === target && body.parentId === parentId)
+  const refill = tankKg - (lift ? highOrbitFeeKg : 0)
+  const extra = refill - ship.fuel
+  // Station service also replaces the ablator. Sandbox Refuel leaves it alone.
+  const servicedMass = sandbox ? ship.dryMass : 6000
+  const gain =
+    engineExhaust(journal.upgrades.engine) *
+    (Math.log1p(refill / servicedMass) - Math.log1p(ship.fuel / ship.dryMass))
+  const fits = needsFuel && shortfallDeltaV > 0 && shortfallDeltaV <= gain
+  if (target === 'saturn' && !fits && needsStormwatchLift(flight))
+    return ' · For high orbit, dock at Stormwatch via Flights → Space stations.'
+  if (!needsFuel) return ''
+  const port = portIds.find((port) => port === id)
+  const local = orbit.apoapsis && orbit.apoapsis < primary.soi
+  if (fits && extra >= stationApproachFuelKg) {
+    if (sandbox) return ' · ' + service
+    if (port && port !== target && local) {
+      const stop = lift ? 'fuel and high orbit' : 'fuel'
+      return ` · Check for ${stop} at ${portNames[port]} via Flights → Space stations. Review the route again after service.`
+    }
+  }
+  if (target !== 'earth' || id === target || (id !== 'sun' && parentId !== 'sun'))
+    return !lift && extra >= stationApproachFuelKg && shortfallDeltaV > gain
+      ? ' · Even a full tank falls short of this estimate.'
+      : ''
 
   const via = returnViaStar(flight, journal)
   if (via === 'jump') {
@@ -84,7 +103,7 @@ export function transferReserve(
   // Damping spends fuel on the first tick. Only recommend another stop
   // if it could add at least the station approach allowance to the tank.
   // At Stormwatch the same high departure would also cost another lift.
-  const departureFuel = 18_000 - (port === 'jupiter' ? highOrbitFeeKg : 0)
+  const departureFuel = tankKg - (port === 'jupiter' ? highOrbitFeeKg : 0)
   const nearFull = departureFuel - flight.ship.fuel < stationApproachFuelKg
   const after = captureRisk ? 'If you reach orbit' : 'After capture'
   const stop =

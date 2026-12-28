@@ -1,9 +1,12 @@
 import { readFileSync } from 'node:fs'
 import { expect, it } from 'vitest'
 import { cockpit } from '../../tests/autopilot/flight'
+import { highOrbit } from '../../tests/autopilot/stormwatch'
+import { parked } from '../../tests/autopilot/transferFlight'
 import { approachTo, finish, situationAt } from '../autopilot/arrival.fixture'
 import { createTransfer } from '../autopilot/transfer'
 import type { FlightRecord } from '../core/contracts'
+import { arrivalTime } from '../flight/arrival'
 import { telemetry, zeroControls } from '../flight/telemetry'
 import { createProgression } from '../game'
 import { kepler } from '../physics/kepler'
@@ -55,18 +58,67 @@ it('distinguishes the 500 kg reserve from the fitted fare after rank and relay s
   expect(reserveWarning(reserve, spendTo(159))).toMatch(/Low fuel.*160 kg/)
 })
 
-it('only suggests a fuel stop for a shortfall and directs Sandbox to its own service', () => {
+const shortfall = { needsFuel: true, shortfallDeltaV: 100 } as const
+
+it('only suggests a fuel stop for a priced shortfall and directs Sandbox to its own service', () => {
   const { flight, journal } = pilot(0, 0, 1000)
-  const primary = { ...flight.primary, body: { ...flight.primary.body, id: 'moon' } }
+  const primary = situationAt('moon', flight.ship, 100).tree.sources.find(
+    (s) => s.body.id === 'moon',
+  )!
   const lunar = { ...flight, primary, orbit: { ...flight.orbit, apoapsis: 2_000_000 } }
   const sandbox = { flight: lunar, journal: { ...journal, mode: 'sandbox' as const } }
   const pilotAtMoon = { flight: lunar, journal }
   for (const session of [pilotAtMoon, sandbox]) {
-    expect(transferAlternative(session, 'mars', false)).toBe('')
-    expect(transferAlternative(session, 'earth', false)).toBe('')
+    expect(transferAlternative(session, 'mars', {})).toBe('')
+    expect(transferAlternative(session, 'earth', {})).toBe('')
+    expect(transferAlternative(session, 'earth', { needsFuel: true })).toBe('')
   }
-  expect(transferAlternative(pilotAtMoon, 'earth', true)).toContain('Far Lantern')
-  expect(transferAlternative(sandbox, 'earth', true)).toContain('Service → Refuel')
+  expect(transferAlternative(pilotAtMoon, 'earth', shortfall)).toContain('Far Lantern')
+  expect(transferAlternative(sandbox, 'earth', shortfall)).toContain('Service → Refuel')
+})
+
+it.each([
+  ['mars', 11_000, 'ready'],
+  ['jupiter', 1000, 'refused'],
+  ['saturn', 1000, 'refused'],
+] as const)('compares the Sandbox %s advice with a full-tank quote', (targetId, fuel, state) => {
+  const { journal } = createProgression('sandbox', 1)
+  const fromEarth = (fuel: number) =>
+    cockpit(parked('earth', arrivalTime, { fuel }), { level: journal.upgrades.engine })
+  const c = fromEarth(fuel)
+  const request = { program: 'transfer', targetId } as const
+  const draft = c.quote(request)
+  expect(draft).toMatchObject({ state: 'refused', needsFuel: true })
+  if (targetId === 'mars') {
+    expect(draft.reason).toBe('Needs 5,190 m/s · 4,980 available after margins')
+    expect(draft.shortfallDeltaV).toBeGreaterThan(199)
+    expect(draft.shortfallDeltaV).toBeLessThan(210)
+  }
+  const advice = transferAlternative({ flight: c.flight(), journal }, targetId, draft)
+  expect(advice.includes('Service → Refuel')).toBe(state === 'ready')
+  expect(c.ship.fuel).toBe(fuel)
+  expect(fromEarth(18_000).quote(request).state).toBe(state)
+})
+
+it('uses fitted mass and engine, less the cost of repeating a high departure', () => {
+  const { ship, time } = highOrbit(0).voyage.snapshot
+  const c = cockpit({ ship: { ...ship, fuel: 11_000 }, time }, { level: 3 })
+  const { flight, journal } = c.play.read()
+  const start = { flight: { ...flight, ship: { ...flight.ship, dryMass: 5980 } }, journal }
+  const gain = engineExhaust(3) * (Math.log1p(17_500 / 6000) - Math.log1p(11_000 / 5980))
+  const advise = (shortfallDeltaV: number) =>
+    transferAlternative(start, 'mars', { needsFuel: true, shortfallDeltaV })
+  expect(advise(gain - 0.01)).toMatch(/fuel and high orbit at Stormwatch.*Review/)
+  expect(advise(gain + 0.01)).toBe('')
+  // A local moon flight does not require the tug.
+  expect(
+    transferAlternative(start, 'io', { needsFuel: true, shortfallDeltaV: gain + 1 }),
+  ).toContain('fuel at Stormwatch')
+  const sandbox = { flight: start.flight, journal: createProgression('sandbox', 1).journal }
+  const inPlace = engineExhaust(3) * Math.log((5980 + 18_000) / (5980 + 11_000))
+  expect(
+    transferAlternative(sandbox, 'mars', { needsFuel: true, shortfallDeltaV: inPlace - 0.01 }),
+  ).toContain('Service → Refuel')
 })
 
 it.each([
@@ -88,9 +140,9 @@ it.each([
     const draft = c.quote({ program: 'transfer', targetId: 'mars' })
     expect(draft).toMatchObject({ state: 'refused', reason })
     expect(!!draft.needsFuel).toBe(fuel)
-    const advice = transferAlternative({ flight: c.flight(), journal }, 'mars', !!draft.needsFuel)
+    const advice = transferAlternative({ flight: c.flight(), journal }, 'mars', draft)
     expect(advice).toBe(fuel ? ' · Flights → New & saved flights → Service → Refuel.' : '')
-    expect(transferAlternative(c.play.read(), 'mars', !!draft.needsFuel)).toBe('')
+    expect(transferAlternative(c.play.read(), 'mars', draft)).toBe('')
   },
 )
 
@@ -119,6 +171,7 @@ it.each(['ordinary-release', 'high-orbit'])(
     const program = createTransfer({ program: 'transfer', targetId: 'earth' }, solarSystem().bodies)
     const result = finish(program.quote(start))
     expect(result).toMatchObject({ ok: false, needsFuel: true })
+    if (result.ok) throw new Error('Expected an Earth refusal')
     start.tree.sample(time)
     const flight = telemetry(
       start.tree,
@@ -138,16 +191,31 @@ it.each(['ordinary-release', 'high-orbit'])(
     for (let attempt = 0; attempt < 2; attempt++) {
       p.advance(flight, 0)
       expect(p.journal.objective).toMatch(/Galaxy.*another star.*Sol/)
-      const advice = transferAlternative(session, 'earth', !result.ok && !!result.needsFuel)
+      const advice = transferAlternative(session, 'earth', result)
       expect(advice).toMatch(/Maps → Galaxy.*another star.*Sol.*500 kg each way/)
       expect(advice).not.toMatch(/refuel|Stormwatch|high orbit/)
     }
-    expect(transferAlternative(session, 'earth', false)).toBe('')
-    expect(transferAlternative(session, 'saturn', false).includes('Stormwatch')).toBe(
+    expect(transferAlternative(session, 'earth', {})).toBe('')
+    expect(transferAlternative(session, 'saturn', {}).includes('Stormwatch')).toBe(
       name === 'ordinary-release',
     )
     const sandbox = { ...session, journal: createProgression('sandbox', 1).journal }
-    expect(transferAlternative(sandbox, 'earth', true)).toContain('another star')
+    expect(transferAlternative(sandbox, 'earth', result)).toContain('another star')
+
+    // Low fuel also prevents escape from high orbit. In Sandbox only the
+    // ordinary release needs a lift. The other ship can refuel in place.
+    const low = cockpit(
+      { ship: { ...ship, fuel: 1000 }, time },
+      { level: sandbox.journal.upgrades.engine },
+    )
+    const draft = low.quote({ program: 'transfer', targetId: 'saturn' })
+    expect(draft).toMatchObject({ state: 'refused', needsFuel: true })
+    const hint = transferAlternative(
+      { flight: low.flight(), journal: sandbox.journal },
+      'saturn',
+      draft,
+    )
+    expect(hint).toContain(name === 'ordinary-release' ? 'dock at Stormwatch' : 'Service → Refuel')
   },
 )
 
@@ -173,33 +241,40 @@ it('uses each fitted fare, local survey and station only while it can help after
         },
       },
       'earth',
-      true,
+      shortfall,
     )
   expect(advice(320)).toMatch(/back to Sol.*160 kg each way/)
   expect(advice(319.99)).not.toContain('back to Sol')
-  expect(transferAlternative({ flight: venus, journal: fresh }, 'earth', true)).toMatch(
+  expect(transferAlternative({ flight: venus, journal: fresh }, 'earth', shortfall)).toMatch(
     /Scan Venus.*dust.*periapsis/,
   )
   expect(
     transferAlternative(
       { flight: venus, journal: { ...fresh, data: 2, resources: 1 } },
       'earth',
-      true,
+      shortfall,
     ),
   ).toContain('Jump drive 1')
-  expect(transferAlternative({ flight: at('mars'), journal: fresh }, 'earth', true)).toContain(
+  expect(transferAlternative({ flight: at('mars'), journal: fresh }, 'earth', shortfall)).toContain(
     'Aster Vale',
   )
   expect(
-    transferAlternative({ flight: at('mars', 12_000), journal: fresh }, 'earth', true),
+    transferAlternative({ flight: at('mars', 12_000), journal: fresh }, 'earth', shortfall),
   ).toContain('Aster Vale')
+  for (const fuel of [17_900, 17_901]) {
+    const stop = transferAlternative({ flight: at('mars', fuel), journal: fresh }, 'earth', {
+      needsFuel: true,
+      shortfallDeltaV: 1,
+    })
+    expect(stop.includes('Aster Vale')).toBe(fuel === 17_900)
+  }
   const saturn = at('saturn', 17_953)
-  expect(transferAlternative({ flight: saturn, journal: fresh }, 'earth', true)).toContain(
+  expect(transferAlternative({ flight: saturn, journal: fresh }, 'earth', shortfall)).toContain(
     'Jupiter',
   )
   const sandbox = { flight: venus, journal: createProgression('sandbox', 1).journal }
-  expect(transferAlternative(sandbox, 'earth', true)).toContain('Service → Refuel')
-  expect(transferAlternative(sandbox, 'earth', false)).toBe('')
+  expect(transferAlternative(sandbox, 'earth', shortfall)).toContain('Service → Refuel')
+  expect(transferAlternative(sandbox, 'earth', {})).toBe('')
 })
 
 it('warns about a tight two-fare reserve only at unserviced Sol destinations', () => {

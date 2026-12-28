@@ -464,7 +464,7 @@ export function createAutopilot(
             ? 'Unavailable · ' +
               (current!.reason || 'No plan found') +
               (request.program === 'transfer'
-                ? transferAlternative(session, request.targetId, !!current!.needsFuel)
+                ? transferAlternative(session, request.targetId, current!)
                 : '')
             : searching[request.program],
     )

@@ -83,6 +83,7 @@ export function mount(departure: Departure, flying = false) {
           quote: null,
           reason: result.reason,
           ...(result.needsFuel && { needsFuel: true }),
+          ...(result.shortfallDeltaV !== undefined && { shortfallDeltaV: result.shortfallDeltaV }),
         }
   }
   const panel = createAutopilot(dialog, dispatch, () => dialog.close(), refresh)

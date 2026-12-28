@@ -515,6 +515,8 @@ export function createAutopilot({ ship, nav, planning, system, terrain, rates, r
       if (!result) return
       if (!result.value.ok) {
         if (result.value.needsFuel) view.needsFuel = true
+        if (result.value.shortfallDeltaV !== undefined)
+          view.shortfallDeltaV = result.value.shortfallDeltaV
         refuse(view, result.value.reason)
       } else {
         if (!sound(result.value.quote)) throw Error('invalid estimate')

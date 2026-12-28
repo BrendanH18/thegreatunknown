@@ -1,4 +1,10 @@
-import type { AutopilotLeg, GravitySource, Situation, Vec3 } from '../core/contracts'
+import type {
+  AutopilotLeg,
+  GravitySource,
+  Situation,
+  TransferShortfall,
+  Vec3,
+} from '../core/contracts'
 import { apsisSpeed, conic, kepler, nextApoapsis, nextPeriapsis } from '../physics/kepler'
 import { add, cross, inner, norm, times, unit } from '../physics/vectors'
 import { aim, lowest, passage, surplus } from './arrivalPath'
@@ -14,7 +20,7 @@ const round = 0.01
 
 const whole = new Intl.NumberFormat('en', { maximumFractionDigits: 0 })
 /** Keep the cause of a stop through the transfer quote's rehearsal. */
-export type ArrivalStop = Extract<AutopilotLeg, { kind: 'stop' }> & { readonly needsFuel?: true }
+export type ArrivalStop = Extract<AutopilotLeg, { kind: 'stop' }> & TransferShortfall
 export const stop = (reason: string): ArrivalStop => ({ kind: 'stop', reason })
 
 /** Delta-v left in the tank. */
@@ -24,16 +30,16 @@ export function available(situation: Situation) {
 }
 
 /** Both numbers of a refusal, e.g. "needs 812 m/s · 540 m/s left". */
-export function shortfall(situation: Situation, deltaV: number) {
+export function fuelStop(situation: Situation, action: string, deltaV: number): ArrivalStop {
   const have = available(situation)
   const left = whole.format(Math.floor(have)) + ' m/s left'
+  const shortfallDeltaV = deltaV + reserve - have
   // A lower bound under what the tank holds would contradict the refusal.
-  if (deltaV + reserve <= have) return 'needs more than the ' + left
-  return `needs ${whole.format(Math.ceil(deltaV + reserve))} m/s · ${left}`
-}
-
-export function fuelStop(situation: Situation, action: string, deltaV: number): ArrivalStop {
-  return { kind: 'stop', reason: action + ' ' + shortfall(situation, deltaV), needsFuel: true }
+  const reason =
+    shortfallDeltaV > 0
+      ? `${action} needs ${whole.format(Math.ceil(deltaV + reserve))} m/s · ${left}`
+      : action + ' needs more than the ' + left
+  return { kind: 'stop', reason, needsFuel: true, ...(shortfallDeltaV > 0 && { shortfallDeltaV }) }
 }
 
 /** Altitudes in km, as in "104 km" or "104 × 33,012 km". With a nearest far

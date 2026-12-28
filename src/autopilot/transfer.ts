@@ -24,7 +24,6 @@ import {
   fuelStop,
   orbitSize,
   reserve,
-  shortfall,
   stop,
   type ArrivalStop,
   type Correction,
@@ -105,7 +104,13 @@ const leave = ({ body }: { body: { kind: string; name: string } }, to: string) =
   body.kind === 'star' ? 'Depart for ' + to : 'Leave ' + body.name
 function refuse(problem: string | ArrivalStop): QuoteResult {
   if (typeof problem === 'string') return { ok: false, reason: problem }
-  return { ok: false, reason: problem.reason, ...(problem.needsFuel && { needsFuel: true }) }
+  const { reason, needsFuel, shortfallDeltaV } = problem
+  return {
+    ok: false,
+    reason,
+    ...(needsFuel && { needsFuel }),
+    ...(shortfallDeltaV !== undefined && { shortfallDeltaV }),
+  }
 }
 
 /** Whether a coast of this length stays above the lowest safe radius. */
@@ -482,6 +487,22 @@ export function createTransfer(
     )
   }
 
+  // A safe moon return can skip braking without pricing a burn. Check
+  // once at full mass, inside the sliced estimate, so a missed pass or
+  // an insignificant trim cannot send a Sandbox pilot to Service.
+  function* noBrake(situation: Situation): Generator<void, QuoteResult, void> {
+    const reason = `Already orbiting ${name} · no further braking within fuel margins`
+    const { ship } = situation
+    if (ship.fuel < 18_000) {
+      const full = yield* quote({ ...situation, ship: { ...ship, fuel: 18_000 } })
+      if (full.ok) {
+        const shortfallDeltaV = full.quote.deltaV - available(situation)
+        if (shortfallDeltaV > 0) return { ok: false, reason, needsFuel: true, shortfallDeltaV }
+      }
+    }
+    return refuse(reason)
+  }
+
   function* quote(situation: Situation): Generator<void, QuoteResult, void> {
     const problem = refusal(situation)
     yield
@@ -547,8 +568,7 @@ export function createTransfer(
     if (flown && 'kind' in flown) return refuse(flown)
     if (flown) {
       const orbitNow = ship.frameId === targetId && settledOrbit(situation, target)
-      const noBrake = `Already orbiting ${name} · no further braking within fuel margins`
-      if (!flown.legs.length) return refuse(orbitNow ? noBrake : already)
+      if (!flown.legs.length) return orbitNow ? yield* noBrake(situation) : refuse(already)
       // The moon that it leaves still bends a path down to the planet.
       const wanted = inside ? allowance : allowances.moons
       // Rehearse both ends of the range. If the whole allowance is needed,
@@ -569,7 +589,7 @@ export function createTransfer(
           return refuse(`Too late to brake at ${name} on this pass`)
         const lowers = (trial: Flown) =>
           (conic(trial.end.ship, mu).apoapsis ?? Infinity) <= 0.9 * orbitNow.apoapsis!
-        if (!covered || !lowers(flown) || !lowers(fallback)) return refuse(noBrake)
+        if (!covered || !lowers(flown) || !lowers(fallback)) return yield* noBrake(situation)
       }
       // A shorter capture can also skip a later trim. Show that burn and
       // its time if the uncorrected flight takes it. Cover the more costly
@@ -623,14 +643,10 @@ export function createTransfer(
     const push = path?.push ?? 0
     const required = path ? requiredCorrections(situation, excess, push, contingency) : allowance
     const base = price(required)
-    if (!base)
-      return {
-        ok: false,
-        needsFuel: true,
-        reason:
-          'This ' +
-          shortfall(situation, spent + required + captureFloor(situation, targetId, excess)),
-      }
+    if (!base) {
+      const minimum = spent + required + captureFloor(situation, targetId, excess)
+      return refuse(fuelStop(situation, 'This', minimum))
+    }
     // A resumed path has already priced its next push from the actual state.
     const wanted = path ? push + contingency : Math.max(allowance, departureAllowance(free, route))
     const priced = wanted === required ? base : price(wanted)

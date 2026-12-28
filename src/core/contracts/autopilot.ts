@@ -95,9 +95,16 @@ export interface AutopilotQuote {
   readonly summary: string
 }
 
+export interface TransferShortfall {
+  /** The solver found a route with a departure or capture shortfall. */
+  readonly needsFuel?: true
+  /** Extra m/s needed for the priced manoeuvre, including required margins. */
+  readonly shortfallDeltaV?: number
+}
+
 export type QuoteResult =
   | { readonly ok: true; readonly quote: AutopilotQuote }
-  | { readonly ok: false; readonly reason: string; readonly needsFuel?: true }
+  | ({ readonly ok: false; readonly reason: string } & TransferShortfall)
 
 /** One instance per request. It may remember its own search between calls.
  * Both generators yield between small steps of work, hold no resources and
@@ -110,14 +117,12 @@ export interface AutopilotProgram {
   next(situation: Situation): Generator<void, AutopilotLeg, void>
 }
 
-export interface AutopilotDraft {
+export interface AutopilotDraft extends TransferShortfall {
   readonly request: AutopilotRequest
   readonly state: 'computing' | 'ready' | 'refused'
   readonly quote: AutopilotQuote | null
   /** Why the program is not available. Empty unless refused. */
   readonly reason: string
-  /** A route was found, but exceeds the current departure or capture budget. */
-  readonly needsFuel?: true
 }
 
 /** Borrowed until the next frame. Reused between frames. */

@@ -115,6 +115,7 @@ export function* searchDeparture(
     return {
       ok: false,
       needsFuel: true,
+      shortfallDeltaV: cheapest - budget,
       reason: `Needs ${needs} m/s · ${have} available after margins`,
     }
   }

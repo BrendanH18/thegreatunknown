@@ -3,11 +3,12 @@ import { arrivalTime } from '../../src/flight/arrival'
 import type { Passage } from '../../src/flight/journey'
 import { restoredShip } from '../../src/flight/journeyOrbit'
 import { trackFlight } from '../../src/flight/journeyRecord'
+import { createProgression } from '../../src/game'
 import { apsisSpeed, kepler } from '../../src/physics/kepler'
 import { vec } from '../../src/physics/vectors'
 import { engineExhaust } from '../../src/ship/burn'
 import { compose, destinations, initialChoice } from '../../src/ui/autopilotPrograms'
-import { transferReserve } from '../../src/ui/jumpReserve'
+import { transferAlternative, transferReserve } from '../../src/ui/jumpReserve'
 import { cockpit, system } from './flight'
 import { highOrbit } from './stormwatch'
 import {
@@ -111,6 +112,18 @@ describe('transfers through the real flight', { timeout: 60_000 }, () => {
     expect(back.quote.quote!.fuelAfter).toBeCloseTo(1100, 4)
     expect(c.ship.fuel).toBeGreaterThanOrEqual(1100)
     expect(deltaVLeft(c.ship)).toBeGreaterThan(740)
+
+    // Meridian can fill the tank, but even that cannot cover the direct
+    // Jupiter departure from the actual stock return orbit.
+    const request = { program: 'transfer', targetId: 'jupiter' } as const
+    const draft = c.quote(request)
+    expect(draft).toMatchObject({ state: 'refused', needsFuel: true })
+    expect(draft.shortfallDeltaV).toBeGreaterThan(
+      deltaVLeft({ ...c.ship, fuel: 18_000 }) - deltaVLeft(c.ship),
+    )
+    expect(transferAlternative(c.play.read(), 'jupiter', draft)).toContain('full tank falls short')
+    const full = cockpit({ time: c.now(), ship: { ...structuredClone(c.ship), fuel: 18_000 } })
+    expect(full.quote(request)).toMatchObject({ state: 'refused', needsFuel: true })
   })
 
   it('flies home from the Moon to a low circle on a full tank', () => {
@@ -367,13 +380,30 @@ describe('transfers after reopening a flight', { timeout: 60_000 }, () => {
 
     // Only the approach correction fits, either up front or once the
     // full allowance for corrections is reserved.
+    const { journal } = createProgression('sandbox', 1)
     for (const fuel of [1100, 1450]) {
-      const low = cockpit({ ship: restoredShip(system, entry), time: entry.voyage.snapshot.time })
-      low.ship.fuel = fuel
-      expect(low.quote(request).reason).toMatch(/no further braking/)
+      const ship = { ...restoredShip(system, entry), fuel }
+      const time = entry.voyage.snapshot.time
+      const low = cockpit({ ship, time })
+      const draft = low.quote(request)
+      expect(draft.reason).toMatch(/no further braking/)
+      expect(draft.needsFuel).toBe(true)
+      // A station visit would take the ship off this approach.
+      expect(transferAlternative(low.play.read(), 'saturn', draft)).toBe('')
       low.dispatch({ type: 'engage', request })
       expect(low.display().engaged).toBe(false)
       expect(low.ship.fuel).toBe(fuel)
+
+      const level = journal.upgrades.engine
+      const sandbox = cockpit({ ship: structuredClone(ship), time }, { level })
+      const refusal = sandbox.quote(request)
+      expect(refusal.reason).toMatch(/no further braking/)
+      const advice = transferAlternative({ flight: sandbox.flight(), journal }, 'saturn', refusal)
+      expect(advice).toContain('Service → Refuel')
+      const full = cockpit({ ship: { ...structuredClone(ship), fuel: 18_000 }, time }, { level })
+      const next = full.quote(request)
+      expect(next.state).toBe('ready')
+      expect(refusal.shortfallDeltaV).toBeCloseTo(next.quote!.deltaV - deltaVLeft(ship, level))
     }
   })
 
@@ -424,6 +454,12 @@ describe('transfers after reopening a flight', { timeout: 60_000 }, () => {
     expect(inbound.quote(request).quote?.underway).toBe(true)
     const halfPeriod = Math.PI * Math.sqrt(((low + high) / 2) ** 3 / mu)
     expect(orbit(low, high, halfPeriod - 10).quote(request).reason).toMatch(/Too late to brake/)
+    const late = orbit(low, high, halfPeriod - 10)
+    late.ship.fuel = 1100
+    const missed = late.quote(request)
+    expect(missed.reason).toMatch(/no further braking/)
+    expect(missed.needsFuel).toBeUndefined()
+    expect(missed.shortfallDeltaV).toBeUndefined()
     for (const c of [
       orbit(low, high, -hour),
       orbit(low, high / 2, hour),

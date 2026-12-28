@@ -90,6 +90,19 @@ test('a short laptop window keeps the flight legs visible when replacing a runni
   expect(await actions()).toEqual([])
 })
 
+test('the same tank can justify a fuel stop for Mars but not Jupiter', async ({ page }) => {
+  const { choose, engage } = await open(page, 11_000)
+  const verdict = page.locator('.verdict')
+  await expect(verdict).toContainText(/Needs .*m\/s.*Meridian.*Review the route again/)
+  await expect(engage).toBeDisabled()
+  await capture(page, 'mars-refuel')
+  await choose('Jupiter').click()
+  await expect(verdict).toContainText(/Needs .*m\/s.*after margins.*full tank falls short/)
+  await expect(verdict).not.toContainText(/Meridian|fuel/)
+  await expect(engage).toBeDisabled()
+  await capture(page, 'jupiter-refused')
+})
+
 test('a stranded pilot gets directions to Aster Vale on a refused Earth quote', async ({
   page,
 }) => {
