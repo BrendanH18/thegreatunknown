@@ -293,7 +293,7 @@ test('leaving a shared Observatory view protects the existing Earth survey', asy
   await openTaggedSpot(
     page,
     '/play?observatory=sun',
-    'utm_source=chat&fbclid=example&_gl=a%26pilot%3Dguest&mc_cid=email#pilot',
+    'utm_source=chat&fbclid=example&_gl=a%26pilot%3Dguest&mc_cid=email&mc_eid=reader#pilot',
   )
   const view = page.getByRole('dialog', { name: 'Observatory', exact: true })
   await expect(view).toHaveAttribute('data-phase', 'ready', ready)

@@ -346,7 +346,7 @@ export function createPlayer(openWorld: OpenTransferWorld) {
     openAccount() {
       // A guest opening Account in flight isn't resuming a pilot launch.
       const pending = session?.current() ? window.history.state?.pendingStart : undefined
-      location.assign(accountLinks(pending).signInUrl)
+      location.assign(accountLinks(pending, 'history').signInUrl)
     },
     firstOrbit: namespace ? firstOrbit(namespace) : guestOrbit,
     configured: !!config,

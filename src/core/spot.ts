@@ -71,15 +71,23 @@ const tags = new Set([
   'wbraid',
   '_gl',
   'mc_cid',
+  'mc_eid',
   'mibextid',
 ])
 export function untaggedSpot(path: string, search: string) {
-  if (path !== '/play' || search.length > 256 || !search.startsWith('?')) return
+  // An identifier added by the sender can be longer than the location.
+  // Give the discarded tags their own allowance for this explicit retry.
+  if (path !== '/play' || search.length > 512 || !search.startsWith('?')) return
   const query = new URLSearchParams(search)
   if (query.size !== search.split('&').length || new Set(query.keys()).size !== query.size) return
-  const size = query.size
-  for (const tag of tags) query.delete(tag)
-  if (query.size === size) return
+  const removed = new URLSearchParams()
+  for (const tag of tags) {
+    const value = query.get(tag)
+    if (value === null) continue
+    removed.set(tag, value)
+    query.delete(tag)
+  }
+  if (!removed.size || removed.toString().length > 256) return
   const clean = '?' + query
   if (parseSpot(path, clean)) return '/play' + clean
 }

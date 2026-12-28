@@ -1,5 +1,5 @@
 import { clerkOrigin, clerkUser, playerSelection } from '../core/cloudProtocol'
-import { launchQuery, readLaunch } from '../core/flightStart'
+import { launchQuery, pendingQuery, readPendingLaunch } from '../core/flightStart'
 
 interface FormOptions {
   routing: 'hash'
@@ -28,13 +28,14 @@ export interface Clerk {
 
 export class SessionChanged extends Error {}
 
-// Carry only a canonical pending start through sign-in. readLaunch alone
-// would turn malformed or unrelated queries into an explicit Earth start.
-export function accountLinks(pending: unknown) {
+// History can carry a custom seed for any slot. Sign-in keeps the selected
+// slot, but only a distant start can include a seed in its public URL.
+export function accountLinks(pending: unknown, source: 'url' | 'history' = 'url') {
   let start = ''
   if (typeof pending === 'string' && pending) {
-    const query = launchQuery(readLaunch(new URLSearchParams(pending))).toString()
-    if (query === pending) start = query
+    const choice = readPendingLaunch(new URLSearchParams(pending))
+    const canonical = source === 'history' ? pendingQuery : launchQuery
+    if (canonical(choice).toString() === pending) start = launchQuery(choice).toString()
   }
   return {
     signInUrl: start ? '/account?' + start : '/account',

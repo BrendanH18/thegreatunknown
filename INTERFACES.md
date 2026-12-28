@@ -1707,10 +1707,13 @@ the last flight.
 
 Known campaign tags (`utm_source`, `utm_medium`, `utm_campaign`,
 `utm_content`, `utm_term`, `fbclid`, `gclid`, `msclkid`, `igshid`, `twclid`,
-`gbraid`, `wbraid`, `_gl`, `mc_cid` and `mibextid`) still invalidate an
+`gbraid`, `wbraid`, `_gl`, `mc_cid`, `mc_eid` and `mibextid`) still invalidate an
 incoming location.
 `untaggedSpot` may offer **Open clean link** only if every key is unique
-and removing just those tags yields a valid location. The pilot must
+and removing just those tags yields a valid location. For this retry
+alone, inspect at most 512 characters. The discarded tags have a
+separate limit of 256 serialized characters. The clean location still
+has to pass the original 256-character limit. The pilot must
 choose the clean URL and it must pass the usual world and terrain checks.
 
 Resolve bodies through the seeded authority. Share a circular orbit
@@ -1821,8 +1824,9 @@ slot and the write failed, keep the requested start.
 After Continue or a successful New flight or Load from Flights, retain
 the actual mode and seed for this history entry. `pendingQuery` allows
 non-default Earth and Sandbox seeds here. Public launch links accept
-a galaxy only for The Great Unknown. Leave a shared URL in charge until
-the pilot flies it. A verified device copy can also carry
+a galaxy only for The Great Unknown. For a canonical request in history,
+sign-in keeps the slot even if the public URL must omit a private seed.
+A verified device copy can also carry
 its local write ID as `startCommit.continued`. Check again on every
 reload. An unrelated write, a recovery choice, a future date, an account
 warning or missing proof can require another decision. A verified new

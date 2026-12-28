@@ -1,6 +1,18 @@
 import { expect, it } from 'vitest'
 import { accountLinks } from './clerk'
 
+it('returns a pilot to the chosen slot without publishing a private seed', () => {
+  for (const mode of ['sol', 'sandbox']) {
+    const entry = 'mode=' + mode + '&galaxy=42'
+    expect(accountLinks(entry, 'history')).toEqual(accountLinks('mode=' + mode))
+    expect(accountLinks(entry)).toEqual(accountLinks(undefined))
+    for (const suffix of ['&mode=unknown', '&owner=pilot', 'x', '0000000000'])
+      expect(accountLinks(entry + suffix, 'history')).toEqual(accountLinks(undefined))
+  }
+  const distant = 'mode=unknown&galaxy=42'
+  expect(accountLinks(distant, 'history')).toEqual(accountLinks(distant))
+})
+
 it('keeps only a canonical pending start on the account and flight paths', () => {
   for (const start of [
     'mode=sol',

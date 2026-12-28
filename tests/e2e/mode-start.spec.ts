@@ -698,6 +698,13 @@ test('an expired sign-in keeps the requested flight through the account redirect
     expect((await flightStorage(page, 'sol', true))?.slot).toEqual(earth)
 
     await expire('mode=sandbox')
+    // A prior in-game choice can have a private seed. It must still
+    // return to Sandbox without publishing that seed in the account URL.
+    await page.evaluate(() =>
+      history.replaceState({ ...history.state, pendingStart: 'mode=sandbox&galaxy=42' }, ''),
+    )
+    await page.reload()
+    await expect(button(page, 'Sign in')).toBeFocused(ready)
     await button(page, 'Sign in').click()
     await expect(page).toHaveURL(pilot.origin + '/account?mode=sandbox')
     await button(page, 'Switch to guest').click()
