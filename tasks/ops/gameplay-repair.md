@@ -198,3 +198,7 @@ files and sends each change through independent Claude review.
 | RA40 | `bx_87kmmmwz` | Combined station physics, emergency recovery, paid actions and Stormwatch service recheck |
 | RA41 | `bx_ubvhesag` | First flight, Orbit lesson credit, chart edits, burn execution, timing and recovery including G53 |
 | G54 | `bx_b2p6rcfg` | Restore a marginal Mars or Venus transfer in solar orbit without double charging the correction reserve or concealing capture risk |
+| G55 | `bx_ks5bhrba` | Reproduce and protect a deliberate flight switch through a refresh before the first local write |
+| G56 | `bx_wf754sme` | Reach Collect on a standard gamepad and while walking briskly without firing flight commands on foot |
+| G57 | `bx_gpje5dx5` | Make a browser transfer's effect on the open flight clear at the point of choice |
+| G58 | `bx_w92q2sfq` | Offer a clean shared destination for common tagged promotion links while retaining exact save and launch separation |
