@@ -1,5 +1,5 @@
 import type { Dispatch, Mode, SlotHeader } from '../core/contracts'
-import { isMode, saveModes, transferTimeoutMs } from '../core/cloudProtocol'
+import { isMode, saveModes, transferTimeoutMs, type CloudSave } from '../core/cloudProtocol'
 import { clearPendingStart } from '../core/flightStart'
 import { statusText, type FlightPlayer, type TransferOffer } from '../cloud/player'
 import { configuration, connectClerk, selectedPlayer, SessionChanged } from '../cloud/clerk'
@@ -33,16 +33,33 @@ export interface RestoreGuard {
 
 type LocalCopy = { type: 'backup' } | { type: 'retry'; digest: string }
 type DirectRestore = LocalCopy & { restored(header: SlotHeader, separate: boolean): void }
+type CloudChoice = {
+  label: string
+  latest: boolean
+  versions: CloudSave[]
+  deviceAlternatives: CloudSave[]
+}
 
-function cloudComparison(
+function compareSaves(
   mode: Mode,
-  cloud: TransferOffer['source'],
-  device: TransferOffer['source'],
+  source: TransferOffer['source'],
+  device?: TransferOffer['source'],
+  cloud?: CloudChoice,
 ) {
   const now = new Date()
-  const remote = choiceDescription(mode, cloud, [device], now)
-  const local = choiceDescription(mode, device, [cloud], now)
-  return { remote, local, note: remote === local ? '\n\n' + matchingPreviews : '' }
+  // Carry the other versions shown at selection into the review. The two
+  // earlier saves can share a minute even when the device save does not.
+  const versions = cloud?.versions ?? []
+  const peers = device ? [device, ...versions] : versions
+  const incoming = choiceDescription(mode, source, peers, now)
+  const local =
+    device && choiceDescription(mode, device, cloud?.deviceAlternatives ?? [source], now)
+  const matchesHistory =
+    cloud &&
+    !cloud.latest &&
+    versions.some((other) => choiceDescription(mode, other, [source], now) === incoming)
+  const note = incoming === local || matchesHistory ? '\n\n' + matchingPreviews : ''
+  return { incoming, local, note }
 }
 
 function element<K extends keyof HTMLElementTagNameMap>(tag: K, text = '', className = '') {
@@ -294,37 +311,37 @@ function openPanel(
     review.replaceChildren(element('strong', heading), element('p', detail), choices)
     const cancel = action(choices, 'Cancel', direct ? end : showBody)
     cancel.ariaDescription = heading + ' ' + detail
-    action(choices, label, () => perform(apply, account), true)
+    action(choices, label, () => perform(apply, account), true).ariaDescription = detail
     dialog.scrollTop = 0
     cancel.focus()
   }
 
-  async function propose(offer: TransferOffer, kind?: LocalCopy['type'] | 'latest') {
+  async function propose(offer: TransferOffer, kind: LocalCopy['type'] | 'file' | CloudChoice) {
     const { mode, source, revision } = offer
-    const previous = revision && (await player.deviceSlot(mode, signal))
+    const previous = revision ? await player.deviceSlot(mode, signal) : undefined
     signal.throwIfAborted()
     if (previous && previous.revision !== revision) throw new ArchiveConflict()
     const local = kind === 'backup' || kind === 'retry'
     const heading = local ? 'Restore ' : revision ? 'Replace ' : 'Import '
-    const incoming =
-      kind === 'backup' ? 'Previous local save' : kind === 'retry' ? 'Saved retry' : 'Incoming'
-    const comparison =
-      kind === 'latest' && previous ? cloudComparison(mode, source, previous) : undefined
+    const cloud = typeof kind === 'object' ? kind : undefined
+    const label =
+      cloud?.label ??
+      (kind === 'backup' ? 'Previous local save' : kind === 'retry' ? 'Saved retry' : 'Incoming')
+    const { incoming, local: current, note } = compareSaves(mode, source, previous, cloud)
     confirm(
       heading + labels[mode] + '?',
-      (comparison ? 'Cloud · ' : previous || local ? incoming + ' · ' : '') +
-        (comparison?.remote ?? describe(source)) +
+      label +
+        ' · ' +
+        incoming +
+        (current ? '\n\nReplacing · ' + (cloud ? 'Device · ' : '') + current : '') +
+        note +
         '\n\n' +
         (previous
-          ? 'Replacing · ' +
-            (comparison ? 'Device · ' + comparison.local + comparison.note : describe(previous)) +
-            (kind === 'backup'
-              ? '\n\nThe save you replace becomes the backup if it can be verified. '
-              : '\n\nYou can restore one previous flight per slot on this device. Replacing a save can overwrite an older local backup. ')
+          ? kind === 'backup'
+            ? 'The save you replace becomes the backup if it can be verified. '
+            : 'You can restore one previous flight per slot on this device. Replacing a save can overwrite an older local backup. '
           : '') +
-        (player.signedIn && kind !== 'latest'
-          ? 'This flight will also sync to your account. '
-          : '') +
+        (player.signedIn && !cloud?.latest ? 'This flight will also sync to your account. ' : '') +
         (mode === guard?.mode
           ? 'This ends your active flight. Load the restored flight or choose another save.'
           : 'Your active flight will continue until you load the save.'),
@@ -423,23 +440,27 @@ function openPanel(
       const day = new Date().toDateString()
       const next = JSON.stringify([mode, state, backup, slot, retry, list, empty, day])
       if (next === drawn) return
+      const earlier = list.slice(1)
+      const diverged = head && head.id !== state.base
+      // A synced cloud head and its device slot are the same choice.
+      const canRestoreHead = head && (diverged || state.pending)
+      const deviceAlternatives = canRestoreHead ? list : earlier
       const local = slot?.revision
-        ? describe(slot)
+        ? choiceDescription(mode, slot, [...deviceAlternatives, ...(retry ? [retry] : [])])
         : state.revision || !slot
           ? 'Check Saved flights for this device'
           : 'No local save'
       const result = document.createDocumentFragment()
       if (player.signedIn) {
-        const diverged = head && head.id !== state.base
         const choice = diverged && state.pending
         // The queue and the inspected slot can come from different revisions.
         // Only compare seeds from the checked archive headers.
+        const device = slot?.revision && slot.revision === state.revision ? slot : undefined
+        const latest = { label: 'Cloud', versions: earlier, latest: true, deviceAlternatives }
         const comparison =
-          choice && slot?.revision === choice.revision
-            ? cloudComparison(mode, head, slot)
-            : undefined
-        const details = head
-          ? (comparison?.remote ?? describe(head))
+          head && compareSaves(mode, head, canRestoreHead ? device : undefined, latest)
+        const details = comparison
+          ? comparison.incoming
           : player.attention(mode) === 'missing'
             ? state.pending
               ? 'The previous cloud copy is missing. Your device save is still queued.'
@@ -459,7 +480,7 @@ function openPanel(
                 '\n\nDevice · ' +
                 (comparison?.local ?? describe(choice)) +
                 (comparison?.note ?? '')
-            : details,
+            : details + (comparison?.note ?? ''),
         )
         if (!head && state.pending && player.attention(mode) === 'missing')
           action(current.controls, 'Create cloud copy', () =>
@@ -474,7 +495,7 @@ function openPanel(
               },
             ),
           )
-        if (head && (diverged || state.pending)) {
+        if (canRestoreHead) {
           action(
             current.controls,
             choice ? 'Use cloud save' : 'Restore from cloud',
@@ -482,7 +503,7 @@ function openPanel(
               perform(async () => {
                 // A sync can add a newer head before these cards are redrawn.
                 if (player.history(mode)[0]?.id !== head.id) throw new ArchiveConflict()
-                await propose(player.fromCloud(mode, state, head), 'latest')
+                await propose(player.fromCloud(mode, state, head), latest)
               }),
             !choice,
           )
@@ -511,14 +532,24 @@ function openPanel(
         if (list.length > 1) {
           const previous = element('details')
           previous.open = !!cards.querySelector('details[open]')
-          previous.append(element('summary', 'Earlier cloud saves (' + (list.length - 1) + ')'))
-          for (const save of list.slice(1)) {
-            const row = card(labels[mode], describe(save))
+          const summary = element('summary', 'Earlier cloud saves (' + earlier.length + ')')
+          previous.append(summary)
+          let matching = false
+          for (const [index, save] of earlier.entries()) {
+            const versions = list.filter((other) => other !== save)
+            const label =
+              'Earlier cloud save' +
+              (earlier.length > 1 ? ` ${index + 1} of ${earlier.length}` : '')
+            const version = { label, versions, latest: false, deviceAlternatives }
+            const { incoming, note } = compareSaves(mode, save, device, version)
+            if (note) matching = true
+            const row = card(label, incoming)
             action(row.controls, 'Restore this version', () =>
-              perform(async () => propose(player.fromCloud(mode, state, save))),
-            )
+              perform(async () => propose(player.fromCloud(mode, state, save), version)),
+            ).ariaDescription = label + ' · ' + incoming
             previous.append(row.block)
           }
+          if (matching) summary.after(element('p', matchingPreviews))
           result.append(previous)
         }
       }
@@ -529,7 +560,11 @@ function openPanel(
         )
       result.append(device.block)
       if (retry) {
-        const attempt = card('Latest retry with progress', describe(retry))
+        const detail = choiceDescription(mode, retry, slot?.revision ? [slot] : [])
+        const attempt = card(
+          'Latest retry with progress',
+          detail + (detail === local ? '\n\n' + matchingPreviews : ''),
+        )
         action(attempt.controls, 'Restore saved retry', () =>
           restore(mode, { type: 'retry', digest: retry.digest }),
         )
@@ -651,7 +686,7 @@ function openPanel(
   file.onchange = () => {
     const picked = file.files?.[0]
     file.value = ''
-    if (picked) void perform(async () => propose(await player.fromFile(picked, signal)))
+    if (picked) void perform(async () => propose(await player.fromFile(picked, signal), 'file'))
   }
   const help = element(
     'p',

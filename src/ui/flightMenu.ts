@@ -16,7 +16,12 @@ import styles from './flightMenu.css?inline'
 import { attachSpotCopy } from './copySpot'
 import { attachTransfers, type TransferMenu } from './flightCloud'
 import { write } from './readings'
-import { flightNames as names, saveDescription } from './saveDescription'
+import {
+  choiceDescription,
+  flightNames as names,
+  matchingPreviews,
+  saveDescription,
+} from './saveDescription'
 import { tabCycle } from './tabCycle'
 import { preservedDialog } from './flightMenuPreserved'
 import {
@@ -471,7 +476,18 @@ export function createFlightMenu(
       restore.ariaLabel = restore.textContent + ' · ' + names[mode]
       row.retryDigest = attempt?.digest
       retry.hidden = !attempt
-      retry.ariaDescription = attempt ? saveDescription(attempt) : null
+      retry.ariaDescription = null
+      if (attempt) {
+        const slot = slotFor({ slots }, mode)
+        const device = slot?.revision ? { ...player.details(slot), seed: slot.seed } : undefined
+        const now = new Date()
+        const saved = choiceDescription(mode, attempt, device ? [device] : [], now)
+        const current = device && choiceDescription(mode, device, [attempt], now)
+        retry.ariaDescription =
+          saved +
+          (current ? '. Current save · ' + current : '') +
+          (saved === current ? '. ' + matchingPreviews : '')
+      }
     }
   }
 

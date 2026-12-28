@@ -22,6 +22,8 @@ test.describe('local recovery on a landscape phone', () => {
   test.use(touchViewport(844, 390))
   test('an empty slot can still have a previous save or a saved retry', async ({ page }) => {
     test.setTimeout(120_000)
+    const minute = Math.floor(Date.now() / 60_000) * 60_000 - 60_000
+    await page.clock.setFixedTime(minute + 11000)
     const file = (version: number) => {
       const data = readFileSync(`tests/fixtures/archive/flight-v${version}.txt`)
       return { text: data.toString(), digest: digest(data) }
@@ -62,10 +64,12 @@ test.describe('local recovery on a landscape phone', () => {
     const review = page.locator('.transfer-review')
     await tap('Restore previous local save · Exploration · Earth')
     await expect(review).toContainText(/Previous local save · .*1 world surveyed/)
+    await expect(review).toContainText('Save date unavailable')
     await expect(review).not.toContainText('Replacing')
     await tap('Cancel')
     await tap('Restore saved retry · Sandbox')
     await expect(review).toContainText('Saved retry · Exploring Moon')
+    await expect(review).toContainText(/Saved today at \d\d:\d\d\s+This ends your active flight/)
     await expect(review.getByRole('button', { name: 'Restore save' })).toBeEnabled()
     await expect(page.getByRole('button', { name: 'Cancel' })).toBeInViewport({ ratio: 1 })
     await capture(page, 'landscape-retry')
@@ -79,6 +83,7 @@ test.describe('local recovery on a landscape phone', () => {
     await tap('Restore save')
     await expect(page.locator('.flight-menu .notice')).toContainText('Earth restored', ready)
     await expect(page.getByRole('button', { name: 'Load Exploration · Earth' })).toBeFocused()
+    await page.clock.setFixedTime(minute + 31000)
     await tap('Return to flight')
     await tap('Select target')
     await tap('Mars')
@@ -86,6 +91,24 @@ test.describe('local recovery on a landscape phone', () => {
     await tap('New & saved flights')
     expect(await autosaved(page, 'sandbox')).toMatchObject({ target: 'mars' })
     expect((await flightStorage(page, 'sol'))?.slot.surveys).toBe(1)
+    const before = await flightStorage(page, 'sandbox')
+    await expect(page.locator('[data-slot=sandbox] .restoreRetry')).toHaveAccessibleDescription(
+      /at \d\d:\d\d:11.*Current save · .*at \d\d:\d\d:31/,
+    )
+    await tap('Restore saved retry · Sandbox')
+    await expect(review).toContainText(/Saved retry · Exploring Moon .*:11\s+Replacing · .*:31/)
+    await expect(review).not.toContainText('Seed')
+    await expect(review).toContainText('ends your active flight')
+    await capture(page, 'landscape-compare-retry')
+    await tap('Cancel')
+    await tap('Import & restore')
+    const panel = page.locator('.flight-cloud')
+    await expect(panel.getByText('Latest retry with progress').locator('..')).toContainText(/:11/)
+    await expect(panel.getByText('On this device').locator('..')).toContainText(/:31/)
+    await tap('Restore saved retry')
+    await expect(review).toContainText(/Saved retry · Exploring Moon .*:11\s+Replacing · .*:31/)
+    await tap('Cancel')
+    expect(await flightStorage(page, 'sandbox')).toEqual(before)
   })
 })
 
@@ -113,13 +136,21 @@ test('Account keeps the ship paused through a cloud replacement, including Escap
   }
   try {
     await lowDetail(page)
+    // The visible orbit, survey count and even the second can match despite
+    // different targets. Keep the chosen row identifiable through review.
+    await page.clock.setFixedTime(Date.now() - 60_000)
     await enter(page, false, pilot)
     await save('Moon')
     const mars = await save('Mars')
     await choose('Account')
     await panel.locator('summary').click()
+    await expect(panel.locator('details')).toContainText('Matching previews')
+    await expect(panel.locator('details')).not.toContainText('Seed')
     await button('Restore this version').first().click()
     await expect(panel.locator('.transfer-review')).toContainText('ends your active flight')
+    await expect(panel.locator('.transfer-review')).toContainText('Earlier cloud save')
+    await expect(panel.locator('.transfer-review')).toContainText('Matching previews')
+    await capture(page, 'matching-cloud')
     const abandoned = await button('Replace local save').elementHandle()
     await choose('Cancel')
     await button('Restore this version').first().click()
@@ -156,6 +187,113 @@ test('Account keeps the ship paused through a cloud replacement, including Escap
     release()
     await pilot.close()
   }
+})
+
+test.describe('comparing distant saves on a phone', () => {
+  test.use(touchViewport(390, 844))
+  test('cloud history and the previous local save keep seconds and seeds through review', async ({
+    page,
+  }) => {
+    test.setTimeout(180_000)
+    const pilot = await testPilot()
+    const minute = Math.floor(Date.now() / 60_000) * 60_000 - 120_000
+    const button = (name: string | RegExp) =>
+      page.getByRole('button', { name, exact: typeof name === 'string' })
+    const tap = (name: string | RegExp) => button(name).tap()
+    const panel = page.locator('.flight-cloud')
+    const review = panel.locator('.transfer-review')
+    const opened = () =>
+      expect(page.locator('body')).toHaveAttribute('data-flight', 'active', ready)
+    async function pauseAfter(action: RegExp, next: RegExp) {
+      await tap(action)
+      await expect(button(next)).toBeEnabled(ready)
+      await tap('Flights')
+      await tap('New & saved flights')
+      return autosaved(page, 'unknown', true)
+    }
+    try {
+      await lowDetail(page)
+      await page.clock.setFixedTime(minute + 3000)
+      await enter(page, false, pilot)
+      await page.goto(pilot.origin + '/play?mode=unknown&galaxy=42')
+      await opened()
+      await pauseAfter(/^Scan/, /^Collect/)
+      await page.clock.setFixedTime(minute + 23000)
+      await tap('Return to flight')
+      const old = await pauseAfter(/^Collect/, /^Inspect/)
+      await tap('New flight')
+      await page.getByLabel('Seed', { exact: true }).fill('7')
+      await page.locator('.launch[data-mode=unknown]').tap()
+      await page.clock.setFixedTime(minute + 43000)
+      await tap('Start flight')
+      await expect(page.locator('.flight-menu')).toHaveCount(0, ready)
+      const current = await pauseAfter(/^Scan/, /^Collect/)
+      const before = await flightStorage(page, 'unknown', true)
+      expect(before?.backup).toBe(old.digest)
+      const cloud = await pilot.saved('unknown', current.digest)
+      const downloads: string[] = []
+      page.on('request', (request) => {
+        if (request.url().startsWith(pilot.origin + '/api/saves/unknown/'))
+          downloads.push(request.url())
+      })
+      await tap('Account & saves')
+      await panel.locator('summary').tap()
+      const rows = panel.locator('details .transfer-card')
+      await expect(rows).toHaveCount(2)
+      await expect(rows.first()).toContainText(/at \d\d:\d\d:23 · Seed 42/)
+      await expect(rows.last()).toContainText(/at \d\d:\d\d:03 · Seed 42/)
+      await expect(panel).not.toContainText('Matching previews')
+      await expect(panel.getByText('Latest cloud save').locator('..')).toContainText(/:43 · Seed 7/)
+      await rows.last().scrollIntoViewIfNeeded()
+      await capture(page, 'distant-history')
+      const restore = button('Restore this version').last()
+      await expect(restore).toHaveAccessibleDescription(/2 of 2 .*:03 · Seed 42/)
+      await restore.tap()
+      const selection =
+        /Earlier cloud save 2 of 2 · .*:03 · Seed 42\s+Replacing · Device · .*:43 · Seed 7/
+      await expect(review).toContainText(selection)
+      await expect(button('Replace local save')).toHaveAccessibleDescription(selection)
+      await expect(review).toContainText('ends your active flight')
+      await expect(button('Cancel')).toBeFocused()
+      await expect(button('Replace local save')).toBeInViewport({ ratio: 1 })
+      expect(await panel.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+      await capture(page, 'distant-cloud')
+      await tap('Cancel')
+      await tap('Back to flights')
+      await tap('Restore previous local save · Exploration · The Great Unknown')
+      await expect(review).toContainText(
+        /Previous local save · .*:23 · Seed 42\s+Replacing · .*:43 · Seed 7/,
+      )
+      await expect(review).not.toContainText('Matching previews')
+      await capture(page, 'distant-backup')
+      await tap('Cancel')
+      expect(downloads).toEqual([])
+      expect(await flightStorage(page, 'unknown', true)).toEqual(before)
+      expect(await pilot.saved('unknown', current.digest)).toEqual(cloud)
+
+      // Only the two earlier versions now share a minute. Keep their
+      // seconds when one of them is compared with the later device save.
+      await page.clock.setFixedTime(minute + 63000)
+      await tap('Return to flight')
+      await pauseAfter(/^Collect/, /^Inspect/)
+      await tap('Account & saves')
+      await panel.locator('summary').tap()
+      await expect(rows.first()).toContainText(/at \d\d:\d\d:43 · Seed 7/)
+      await expect(rows.last()).toContainText(/at \d\d:\d\d:23 · Seed 42/)
+      await expect(panel.getByText('On this device').locator('..')).toContainText(
+        /at \d\d:\d\d · Seed 7/,
+      )
+      await restore.tap()
+      await expect(review).toContainText(
+        /Earlier cloud save 2 of 2 · .*:23 · Seed 42\s+Replacing · Device · .*at \d\d:\d\d · Seed 7/,
+      )
+      await capture(page, 'distant-next-minute')
+      await tap('Cancel')
+      expect(downloads).toEqual([])
+    } finally {
+      await pilot.close()
+    }
+  })
 })
 
 async function newerWrite(page: Page, duringConfirmation: boolean) {
