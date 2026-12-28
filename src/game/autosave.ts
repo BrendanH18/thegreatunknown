@@ -3,6 +3,8 @@ import type { FlightRecord, Mode, SlotHeader } from '../core/contracts'
 import { absent, connections, hasKey, recoveryKey, transact } from './archiveStorage'
 import { flightEnvelope } from './flightRecord'
 
+const prepareTimeout = 5000
+
 // Native structured cloning preserves signed zero and avoids encoding a large
 // journal or waiting for a catalogue worker while the page is going away.
 export interface RecoveryContext {
@@ -114,7 +116,7 @@ export function recoverySlot(
   // An adopted flight warms its connection before the pilot takes over.
   // This lets pagehide queue a final put without waiting for IndexedDB.
   function prepare() {
-    return (connection ??= open(true, AbortSignal.timeout(5000))
+    return (connection ??= open(true, AbortSignal.timeout(prepareTimeout))
       .then((db) => {
         if (db) {
           ready = db
@@ -145,7 +147,10 @@ export function recoverySlot(
       signal.throwIfAborted()
       owned = Promise.resolve(undefined)
       try {
-        const check = AbortSignal.any([signal, AbortSignal.timeout(3000)])
+        // Keep the initial probe short. A retry should allow the same slow
+        // storage that can still open in time for a recovery write.
+        const timeout = reserved === 'unavailable' ? prepareTimeout : 3000
+        const check = AbortSignal.any([signal, AbortSignal.timeout(timeout)])
         const found = await hasKey(open, recoveryKey, check)
         signal.throwIfAborted()
         // Another tab may have retired the copy since the previous retry.

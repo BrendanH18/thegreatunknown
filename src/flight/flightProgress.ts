@@ -17,6 +17,7 @@ import type { Ticks } from './ticks'
 const editDelay = 900
 const continuousDelay = 4000
 const coastInterval = 30000
+const recoveryUnavailable = 'Recovery unavailable · check browser storage'
 type Capture = ReturnType<ReturnType<typeof trackFlight>['checkpoint']>
 
 // A candidate scene must not own storage until it has actually been adopted.
@@ -48,6 +49,7 @@ export function flightProgress(
   let preserved: { generation: number; revision: number; commitId: string } | undefined
   let claimed: { generation: number; commitId: string | undefined } | undefined
   let timer: ReturnType<typeof setTimeout> | undefined
+  let recoveryWarning: ReturnType<typeof setTimeout> | undefined
   let error = ''
   let conflict = false
   let changedPilot = !player.current()
@@ -161,6 +163,7 @@ export function flightProgress(
   // Advance the cursor only after the row, stamp and (for a pilot) pending
   // cloud request have all committed. Never adopt an intervening writer.
   async function saved(header: SlotHeader, version = generation) {
+    clearTimeout(recoveryWarning)
     // An older scene can finish committing after the pilot has switched
     // flights. Only the active scene owns the current history entry.
     if (!signal.aborted) clearPendingStart()
@@ -316,7 +319,7 @@ export function flightProgress(
       .catch(() => {
         if (preserved !== copy) return
         preserved = undefined
-        if (dirty) report('Recovery unavailable · check browser storage')
+        if (dirty) report(recoveryUnavailable)
       })
     return commitId
   }
@@ -455,6 +458,12 @@ export function flightProgress(
     edited()
     if (passage.recovered) claimed = { generation, commitId: passage.recovered.pendingCommit }
     void flush()
+    // An unavailable check skips capture entirely. Give a quick verified
+    // save time to finish before warning about the missing interruption copy.
+    if (saveOnAdoption && player.autosave.reserved === 'unavailable')
+      recoveryWarning = setTimeout(() => {
+        if (active && !error && player.current()) report(recoveryUnavailable)
+      }, editDelay)
   }
 
   return {
@@ -504,6 +513,7 @@ export function flightProgress(
       channel?.close()
       channel = undefined
       clearTimeout(timer)
+      clearTimeout(recoveryWarning)
       clearInterval(coast)
     },
   }

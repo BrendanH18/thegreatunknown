@@ -705,7 +705,8 @@ function setup({
   preview = false,
   recovered = '',
   checkpoint = false,
-  reserved = false,
+  reserved = undefined as FlightPlayer['autosave']['reserved'],
+  writeDelay = 0,
 } = {}) {
   vi.useFakeTimers()
   const doc = Object.assign(new EventTarget(), { hidden: false })
@@ -736,11 +737,10 @@ function setup({
   }
   const header: SlotHeader = { mode: 'sol', seed: 1, time: 10, revision: 1 }
   const slot = { header, revision: 1, replacing: false }
-  const write = vi.fn<FlightPlayer['archive']['write']>().mockImplementation(async (prior) => ({
-    ...header,
-    time: 12,
-    revision: prior.revision + 1,
-  }))
+  const write = vi.fn<FlightPlayer['archive']['write']>().mockImplementation(async (prior) => {
+    if (writeDelay) await new Promise((resolve) => setTimeout(resolve, writeDelay))
+    return { ...header, time: 12, revision: prior.revision + 1 }
+  })
   const player = {
     autosave,
     archive: { write },
@@ -1043,7 +1043,7 @@ test('a recovery is verified automatically and an unrelated reserved copy is nev
   await progress.flush()
   expect(write).toHaveBeenCalledOnce()
   expect(autosave.clear).toHaveBeenCalledWith('sol')
-  autosave.reserved = true
+  autosave.reserved = 'existing'
   ticks.ship.landed = true
   progress.observe()
   await progress.flush()
@@ -1087,18 +1087,47 @@ test('a newly adopted scene protects its first save before verification or page 
 })
 
 test('a new scene leaves a reserved interruption with its original flight', async () => {
-  const { progress, autosave, write, hide } = setup({ checkpoint: true, reserved: true })
+  const { progress, autosave, write, hide, failed } = setup({
+    checkpoint: true,
+    reserved: 'existing',
+    writeDelay: 2000,
+  })
   hide()
+  await vi.advanceTimersByTimeAsync(2000)
   await progress.flush()
+  expect(failed).not.toHaveBeenCalled()
   expect(write).toHaveBeenCalledOnce()
   expect(autosave.write).not.toHaveBeenCalled()
   expect(autosave.clear).not.toHaveBeenCalled()
 })
 
+test('an unavailable recovery check warns only while the adoption save is pending', async () => {
+  const { progress, autosave, failed } = setup({
+    checkpoint: true,
+    reserved: 'unavailable',
+    writeDelay: 2000,
+  })
+  await vi.advanceTimersByTimeAsync(1000)
+  expect(failed).toHaveBeenCalledExactlyOnceWith('Recovery unavailable · check browser storage')
+  expect(progress.status()).toBe('Recovery unavailable · check browser storage')
+  expect(autosave.write).not.toHaveBeenCalled()
+  await vi.advanceTimersByTimeAsync(1000)
+  expect(progress.status()).toBe('Autosaved on this device')
+  expect(autosave.clear).not.toHaveBeenCalled()
+})
+
+test('a prompt verified adoption needs no delayed recovery warning', async () => {
+  const { progress, failed } = setup({ checkpoint: true, reserved: 'unavailable' })
+  await progress.flush()
+  await vi.advanceTimersByTimeAsync(5000)
+  expect(progress.status()).toBe('Autosaved on this device')
+  expect(failed).not.toHaveBeenCalled()
+})
+
 test.each(['pagehide', 'beforeunload', 'edit', 'continue', 'no write'])(
   'a recovery key reserved at launch leaves the right receipt on %s',
   async (event) => {
-    const { progress, autosave, write, ticks } = setup({ reserved: true })
+    const { progress, autosave, write, ticks } = setup({ reserved: 'existing' })
     const state = {
       pendingStart: 'mode=sol',
       ...(event === 'continue' && { startCommit: { continued: 'selected' } }),
@@ -1238,7 +1267,7 @@ test.each(['beforeunload', 'pagehide', 'stale', 'disposed', 'changed pilot', 'la
     hide()
     const saving = progress.flush()
     const [parent, , , , options] = write.mock.calls[0]!
-    autosave.reserved = true
+    autosave.reserved = 'existing'
     if (event === 'stale') progress.inspected({ ...parent, revision: parent.revision + 1 })
     if (event === 'disposed') progress.dispose()
     if (event === 'changed pilot') player.current.mockReturnValue(false)

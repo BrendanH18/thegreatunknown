@@ -40,6 +40,34 @@ test('a paid jump survives a reload before the arrival finishes saving', async (
   await interruptedJump(page)
 })
 
+test('a paid jump survives repeated slow archive opens', async ({ page }) => {
+  await page.addInitScript(() => {
+    if (sessionStorage.getItem('slow-opens')) return
+    const open = IDBFactory.prototype.open
+    let delayed = 0
+    IDBFactory.prototype.open = function (name, version) {
+      const request = open.call(this, name, version)
+      // Leave the independent, unversioned reads at reveal untouched.
+      // The archive also gets an error event when probing an absent store.
+      if (name === 'thegreatunknown-archive' && version === 1) {
+        for (const type of ['success', 'error'] as const)
+          request.addEventListener(type, (event) => {
+            event.stopImmediatePropagation()
+            setTimeout(() => {
+              sessionStorage.setItem('slow-opens', String(++delayed))
+              const handler = type === 'success' ? request.onsuccess : request.onerror
+              handler?.call(request, event)
+            }, 3500)
+          })
+      }
+      return request
+    }
+  })
+  await start(page)
+  await interruptedJump(page)
+  expect(await page.evaluate(() => Number(sessionStorage.getItem('slow-opens')))).toBeGreaterThan(2)
+})
+
 test('a paid jump survives a failed launch check and recovery database open', async ({ page }) => {
   await page.addInitScript(() => {
     if (sessionStorage.getItem('failed-check')) return

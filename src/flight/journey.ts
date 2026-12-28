@@ -467,15 +467,18 @@ export async function openGame(
       // Once the device slot is readable, check again before taking over.
       // A recovery below has its own exact ID check and claim.
       pending.throwIfAborted()
-      if (
+      const recheck =
         next.kind !== 'recover' &&
         !opened.progress?.unreadable &&
         player.autosave.reserved === 'unavailable'
-      )
-        await player.autosave.protectExisting(pending)
-      // The original connection may have timed out or closed in flight.
-      // A jump or refit must be able to queue its copy in the reveal task.
-      if (!fresh && !player.autosave.reserved) await untilAborted(pending, player.autosave.prepare)
+      // Warm the jump or refit writer alongside any retry so the two opens
+      // share one wait. Only a successful check permits an insert at reveal.
+      const warm = !fresh && (recheck || !player.autosave.reserved)
+      if (recheck || warm)
+        await Promise.all([
+          recheck && player.autosave.protectExisting(pending),
+          warm && untilAborted(pending, player.autosave.prepare),
+        ])
       // Adoption claims this copy. Never claim one that another tab has replaced.
       if (
         next.kind === 'recover' &&
