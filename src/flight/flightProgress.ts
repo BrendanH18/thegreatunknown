@@ -159,7 +159,9 @@ export function flightProgress(
   // Advance the cursor only after the row, stamp and (for a pilot) pending
   // cloud request have all committed. Never adopt an intervening writer.
   async function saved(header: SlotHeader, version = generation) {
-    clearPendingStart()
+    // An older scene can finish committing after the pilot has switched
+    // flights. Only the active scene owns the current history entry.
+    if (!signal.aborted) clearPendingStart()
     slot.header = header
     slot.revision = header.revision
     slot.replacing = false

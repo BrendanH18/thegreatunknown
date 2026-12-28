@@ -687,6 +687,30 @@ function setup({
   }
 }
 
+test('an old flight finishing a write leaves the new flight’s refresh choice alone', async () => {
+  const { progress, ticks, write, slot } = setup()
+  let finish!: (header: SlotHeader) => void
+  write.mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        finish = resolve
+      }),
+  )
+  ticks.nav.target = 'moon'
+  progress.observe()
+  const saving = progress.flush()
+  expect(write).toHaveBeenCalledOnce()
+  progress.dispose()
+
+  const choice = { pendingStart: 'mode=unknown&galaxy=42', startCommit: { continued: 'new' } }
+  const history = { state: choice, replaceState: vi.fn() }
+  vi.stubGlobal('history', history)
+  Object.assign(window, { history })
+  finish({ ...slot.header, revision: 2 })
+  await saving
+  expect(history.replaceState).not.toHaveBeenCalled()
+})
+
 test('survey warnings follow the last earned change through delayed commits, even under thrust', async () => {
   const { progress, ticks, journal, write, slot, snapshot, saveProblem } = setup()
   saveProblem.mockReturnValue('In the atmosphere')

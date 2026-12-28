@@ -58,8 +58,8 @@ export function clearStartCommit() {
   }
 }
 
-// A verified save, a loaded flight or a switch in Flights supersedes the
-// original request. Keep unrelated navigation and tutorial state intact.
+// Retire this choice without touching unrelated navigation or tutorial
+// state. A new choice in Flights has its own request and write identity.
 export function clearPendingStart() {
   try {
     if (!window.history?.state?.pendingStart && !window.history?.state?.startCommit) return
