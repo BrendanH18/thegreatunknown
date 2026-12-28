@@ -126,3 +126,5 @@ files and sends each change through independent Claude review.
 | RA25 | `bx_hdwefren` | Verify the local reward warnings through busy manoeuvres, exit, stale ownership and storage failures |
 | Lead | `bx_vm2by8hb` | Repeat the first burn tutorial and both Moon drafts with exact times, dirty edits and unambiguous consent |
 | G50 | `bx_72sfnfxt` | Fly the manual Moon route with real clocks from first departure to saved dust and verify exact epochs |
+| RA26 | `bx_w9xn9pbv` | Verify risk, capture and refuelling decisions, long route limits and corrected tow shortfall test |
+| RA27 | `bx_9zrbgk7h` | Recheck legible time edits, exact committed epochs and tutorial credit after changing a paused plan |
