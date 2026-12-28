@@ -1672,11 +1672,11 @@
       &:has(> .guidance:not([hidden])) {
         min-height: 480px;
       }
-      /* Keep the disabled keys below the paused timer. Allow room for
-         the readouts between the sight and the bottom row of keys. */
-      &.cockpit:has(> section:not([hidden]) .insetReadings) {
-        min-height: min(100dvh, 528px);
-        & section {
+      /* Leave room above the disabled keys for the timer or the last
+         flight message. Chase also needs a row for the tray summary. */
+      &:not(.landingOpen):has(> section:not([hidden])) {
+        min-height: clamp(480px, 100dvh, 528px);
+        & > section {
           bottom: 176px;
           padding: 0;
           border: 0;

@@ -123,6 +123,50 @@ test('keyboard navigation skips an unavailable target and keeps Space local to f
 
 test.describe('touch tray', () => {
   test.use({ hasTouch: true })
+
+  async function armWithControls(page: Page) {
+    const button = (name: string) => page.getByRole('button', { name, exact: true })
+    await button('Open map').tap()
+    await page.getByRole('button', { name: /^Orbit/ }).tap()
+    const chart = page.getByRole('dialog', { name: 'Orbit planner' })
+    await chart.locator('[name=prograde]').fill('20')
+    await button('Add burn').tap()
+    await button('Execute next burn').tap()
+    await button('Controls').tap()
+    await expect(page.locator('.guidance .remaining')).toHaveText('20.00 m/s')
+  }
+
+  async function pausedLayout(page: Page) {
+    await expect(page.locator('.tgu .pause')).toHaveAccessibleName('Resume')
+    const result = await page.evaluate(layout)
+    // Sound and credits can scroll below the paused flight. Inside
+    // the flight, no key or summary may cover a figure or a message.
+    expect(result.issues.filter((issue) => issue.includes(' / '))).toEqual([])
+    return result
+  }
+
+  test('paused chase keeps the timer and takeover notice clear of the steering summary', async ({
+    page,
+  }) => {
+    test.setTimeout(120_000)
+    await page.setViewportSize({ width: 320, height: 568 })
+    await open(page, '/play?mode=unknown&galaxy=42')
+    await armWithControls(page)
+    const pause = page.locator('.tgu .pause')
+    await pause.tap()
+    await expect(page.locator('.guidance .remaining')).toBeVisible()
+    await expect(page.locator('.traySummary')).toBeVisible()
+    await pausedLayout(page)
+    await pause.tap()
+    await expect(pause).toHaveAccessibleName('Pause')
+    await page.getByRole('button', { name: /Pitch ↑/ }).tap()
+    await pause.tap()
+    await expect(page.locator('.objective')).toContainText('Burn aborted by pilot')
+    await pausedLayout(page)
+    await page.setViewportSize({ width: 375, height: 553 })
+    await pausedLayout(page)
+  })
+
   test('cockpit sound stays separate from Abort and steering takes over in place', async ({
     page,
   }) => {
@@ -132,14 +176,7 @@ test.describe('touch tray', () => {
     const button = (name: string) => page.getByRole('button', { name, exact: true })
     await page.locator('.cycleView').tap()
     await expect(page.locator('.tgu')).toHaveClass(/cockpit/)
-    await button('Open map').tap()
-    await page.getByRole('button', { name: /^Orbit/ }).tap()
-    const chart = page.getByRole('dialog', { name: 'Orbit planner' })
-    await chart.locator('[name=prograde]').fill('20')
-    await button('Add burn').tap()
-    await button('Execute next burn').tap()
-    await button('Controls').tap()
-    await expect(page.locator('.guidance .remaining')).toHaveText('20.00 m/s')
+    await armWithControls(page)
     await checkTray(page, false)
     const readings = page.locator('.detail dl')
     await expect(readings).toBeVisible()
@@ -149,10 +186,7 @@ test.describe('touch tray', () => {
     const pause = page.locator('.tgu .pause')
     const pausedTray = async () => {
       await expect(readings).toBeVisible()
-      const result = await page.evaluate(layout)
-      // Sound and credits can scroll below the paused flight. Inside
-      // the flight, no key may cover a figure or a message.
-      expect(result.issues.filter((issue) => issue.includes(' / '))).toEqual([])
+      const result = await pausedLayout(page)
       expect((await readings.boundingBox())!.y).toBeGreaterThan(result.reticle.bottom)
     }
     await pause.tap()
