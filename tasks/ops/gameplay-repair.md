@@ -364,3 +364,15 @@ and run non-browser checks on their respective Boats.
 | G91 | `bx_kpfpq8j9` | Correct the landscape HUD on short phones with the log, first burn, lesson and cockpit readings all live |
 | G92 | `bx_36ujxfsz` | Measure the active lesson and its result on a laptop and touch tablet, identify and fix any desktop overlap |
 | OP33 | `bx_32q6w5mm` | Check OP28 warning corrections with G88 and G89 near the ground, after assist releases and through survey and pause |
+| Lead | `bx_kjjkg4t4` | Final · Earth Return full flight, landing, takeoff and recovery on desktop with Mesa |
+| Lead | `bx_7qjk2crh` | Final · Both independent Exploration flights and saves |
+| Lead | `bx_qx83qpdf` | Final · Flight controls, survey coverage and sound capacity |
+| Lead | `bx_q9s7ekbj` | Final · Observatory return and opening guidance |
+| Lead | `bx_aky62xg8` | Final · First survey from Venus all the way home in chromium |
+| Lead | `bx_krab7wdj` | Final · Read and fly a restored solar coast in chromium |
+| Lead | `bx_k8r2xvwe` | Final · Buy an engine and trade it for the drive on reload at Venus in chromium |
+| Lead | `bx_fp8q5qew` | Final · Earth Return full flight, landing, takeoff and recovery on phone with Mesa |
+| Lead | `bx_c7wjfmzm` | Final · First survey from Venus all the way home in webkit |
+| Lead | `bx_8yh77ryd` | Final · Read and fly a restored solar coast in webkit |
+| Lead | `bx_j4ghxvfs` | Final · Buy an engine and trade it for the drive on reload at Venus in webkit |
+| G93 | `bx_rjm5q83u` | Interpret the Chromium interruption trace on 36f2aca2 and verify the reason for a recovery prompt during a replacement commit |
