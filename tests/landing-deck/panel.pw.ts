@@ -628,8 +628,8 @@ test('Rate follows the full footprint across falling and rising ground', async (
 
   await publish(page, { reading: { ...reading, east: 1.3, hazard: 'Uneven ground' }, east: 0.3 })
   await expect(warning).toHaveText('Uneven ground · Zero rates to stop')
-  await publish(page, { reading: { ...reading, east: 0.3, hazard: 'Slope too steep' } })
-  await expect(warning).toHaveText('Slope too steep · Zero rates to stop')
+  await publish(page, { reading: { ...reading, east: 0.3, slope: 6, hazard: 'Slope too steep' } })
+  await expect(warning).toHaveText('Zero rates once clear')
   await publish(page, { reading: { ...reading, gap: 2.9, east: 0.3, hazard: 'Uneven ground' } })
   await expect(warning).toHaveText('Low gap · Zero rates, then climb')
   await publish(page, {
@@ -1455,6 +1455,108 @@ test('low fuel keeps the instructions to leave a rough site', async ({ page }) =
   await expect(warning).toHaveText('Low fuel · Settle −0.5 now')
   await reachable(button(page, /Settle/))
 })
+
+// Rounded readings from seed 1, going east from an 8 m hover. Io's
+// centre clears before its footprint. Dione leans into the move.
+for (const [width, height] of [
+  [320, 480],
+  [375, 667],
+] as const) {
+  for (const [body, hazard, crossing] of [
+    [
+      { id: 'io', name: 'Io', radius: 1_821_490, mu: 5.959915466e12 },
+      'Slope too steep',
+      { gap: 7.83, fuel: 44.29, throttle: 0.0451, east: 1, tilt: 0.54, slope: 4.99 },
+    ],
+    [
+      { id: 'dione', name: 'Dione', radius: 561_400, mu: 7.311607172e10 },
+      'Uneven ground',
+      { gap: 8.03, fuel: 8.03, throttle: 0.0065, east: 0.62, tilt: 26.52, slope: 0.52 },
+    ],
+  ] as const) {
+    test(`low fuel on ${body.name} keeps the 1 m/s crossing at ${width} × ${height}`, async ({
+      page,
+    }) => {
+      await page.clock.install()
+      await page.setViewportSize({ width, height })
+      const show = surfaceSample(page, false)
+      const warning = page.locator('.ldWarn')
+      const site = page.locator('.ldSite')
+      const zero = button(page, 'Zero rates')
+      const settle = button(page, /Settle/)
+      async function cue(text: string) {
+        await expect(warning).toHaveText('Low fuel · ' + text)
+        await expect(warning).toBeInViewport({ ratio: 0.99 })
+        await expect(page.locator('.ldPilot')).toBeEmpty()
+      }
+      const rate = { mode: 'rate', rate: 0, body, ...crossing } as const
+      const moving = { ...rate, eastTarget: 1 }
+      await publish(page, {
+        siteHazard: hazard,
+        reading: { ...(await hoverReading(page)), slope: crossing.slope },
+      })
+      await show(0, null, { ...rate, tilt: 0, east: 0 })
+      await cue('Rough · Adjust East or North')
+      const east = button(page, /^East/)
+      await east.scrollIntoViewIfNeeded()
+      await reachable(east)
+      await tap(east)
+      const more = button(page, 'Increase east velocity')
+      await reachable(more)
+      for (let i = 0; i < 10; i++) await tap(more)
+      expect(await last(page)).toEqual({ type: 'rate', vertical: 0, east: 1, north: 0 })
+      await show(0, null, moving)
+      await zero.scrollIntoViewIfNeeded()
+      await reachable(zero)
+      await expect(site).toHaveText('Check site')
+      await page.screenshot({ path: test.info().outputPath(body.id + '-crossing.png') })
+      await cue('Zero rates once clear')
+
+      if (body.id === 'io') {
+        // A steep site still offers a move just above the 5 m climb warning.
+        await show(0, null, { ...moving, gap: 5.1 })
+        await cue('Zero rates once clear')
+        await show(0, null, { ...moving, gap: 5 })
+        await cue('Zero rates to stop')
+      } else {
+        // Check the same powered lean against a steep footprint too.
+        await page.evaluate(() => {
+          window.display = { ...window.display, siteHazard: 'Slope too steep' }
+        })
+        await show(0, null, moving)
+        await cue('Zero rates once clear')
+        await show(0, null, { ...moving, tilt: 27 })
+        await cue('Zero rates to stop')
+      }
+      await show(0, null, { ...moving, gap: 8, throttle: 0 })
+      await cue('Zero rates to stop')
+      await show(0, null, { ...moving, gap: 8 })
+      await cue('Zero rates once clear')
+      await page.evaluate(() => {
+        window.display = { ...window.display, siteHazard: '' }
+      })
+      if (body.id === 'dione') {
+        // The site clears while still leaning. Stop and let Rate turn back.
+        await show(0, null, { ...moving, east: 0.89, tilt: 17.7, fuel: 6.71 })
+        await cue('Zero rates to stop')
+        await reachable(zero)
+        await tap(zero)
+        expect(await last(page)).toEqual({ type: 'rate', vertical: 0, east: 0, north: 0 })
+        await show(0, null, { ...rate, east: 0.95, tilt: 10.94, fuel: 6.26 })
+        await cue('Stopping drift')
+      } else {
+        // With little fuel and a level ship, Settle brakes as it descends.
+        await show(0, null, { ...moving, gap: 7.82, fuel: 44.06 })
+        await settle.scrollIntoViewIfNeeded()
+        await cue('Settle −0.5 now')
+        await reachable(settle)
+        await tap(settle)
+        expect(await last(page)).toEqual({ type: 'rate', vertical: -0.5, east: 0, north: 0 })
+      }
+      await expect(site).toHaveText('✓ Clear site')
+    })
+  }
+}
 
 // Rounded kg from the Io approach in roughRecovery.test.ts. The first two
 // starts have 57 s and 53.6 s of hover at 8 m. The third stays above reserve.
