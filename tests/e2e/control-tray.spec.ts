@@ -157,6 +157,9 @@ test.describe('touch tray', () => {
     await expect(page.locator('.guidance .remaining')).toBeVisible()
     await expect(page.locator('.traySummary')).toBeVisible()
     await pausedLayout(page)
+    await page.setViewportSize({ width: 375, height: 667 })
+    await pausedLayout(page)
+    await page.setViewportSize({ width: 320, height: 568 })
     await pause.tap()
     await expect(pause).toHaveAccessibleName('Pause')
     await page.getByRole('button', { name: /Pitch ↑/ }).tap()
@@ -194,6 +197,7 @@ test.describe('touch tray', () => {
     for (const [width, height] of [
       [320, 480],
       [320, 568],
+      [375, 667],
       [375, 750],
     ] as const) {
       await page.setViewportSize({ width, height })
