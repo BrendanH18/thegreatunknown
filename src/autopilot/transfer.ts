@@ -502,18 +502,24 @@ export function createTransfer(
     const priced = problem?.shortfallDeltaV
     if (ship.fuel >= 18_000 || (problem && 18_000 - ship.fuel < stationApproachFuelKg))
       return fallback
-    if (problem && !priced && problem.brakingShortfall === undefined) return fallback
+    if (problem && !priced && !problem.solarCoast && problem.brakingShortfall === undefined)
+      return fallback
     const refilled = { ...situation, ship: { ...ship, fuel: 18_000 } }
-    const check = yield* estimate(refilled)
-    const full = check && 'ok' in check ? check : refuse(check ?? already)
     const have = available(situation)
     const gain = available(refilled) - have
+    if (problem?.solarCoast && priced && priced > gain) return fallback
+    const check = yield* estimate(refilled)
+    const full = check && 'ok' in check ? check : refuse(check ?? already)
     if (!full.ok) {
       // Preserve a missed pass on a bound orbit. Never quote the heavier
       // ship's fuel readings as if they belonged to the current one.
       if (!problem && !full.needsFuel) return full
-      if (problem && priced && priced <= gain)
-        return refuse(problem.reason + ' · No capture found with a full tank')
+      if (problem && priced && priced <= gain) {
+        const reason = problem.reason + ' · No capture found with a full tank'
+        // Keep the jump alternative for a solar return, without a deficit
+        // that would also suggest refuelling in place.
+        return problem.solarCoast ? { ok: false, reason, needsFuel: true } : refuse(reason)
+      }
       return fallback
     }
     // A heavier ship may fly a different approach. Keep the original
@@ -522,9 +528,11 @@ export function createTransfer(
     const braking = problem?.brakingShortfall
     const shortfallDeltaV = braking && braking <= gain ? braking : full.quote.deltaV - have
     if (!(shortfallDeltaV > 0)) return fallback
-    const reason = problem
-      ? `Too little fuel to brake at ${name}`
-      : `Already orbiting ${name} · no further braking within fuel margins`
+    const reason = problem?.solarCoast
+      ? problem.reason
+      : problem
+        ? `Too little fuel to brake at ${name}`
+        : `Already orbiting ${name} · no further braking within fuel margins`
     return { ok: false, reason, needsFuel: true, shortfallDeltaV }
   }
 
@@ -532,7 +540,7 @@ export function createTransfer(
   // bound return skipped braking without a price. Other results are final.
   function* estimate(
     situation: Situation,
-  ): Generator<void, QuoteResult | ArrivalStop | null, void> {
+  ): Generator<void, QuoteResult | (ArrivalStop & { solarCoast?: true }) | null, void> {
     const problem = refusal(situation)
     yield
     if (problem) return refuse(problem)
@@ -674,7 +682,12 @@ export function createTransfer(
     const base = price(required)
     if (!base) {
       const minimum = spent + required + captureFloor(situation, targetId, excess)
-      return refuse(fuelStop(situation, 'This', minimum))
+      const failure = fuelStop(situation, 'This', minimum)
+      // On a solar coast, a heavier ship may need a longer capture burn
+      // and a different correction. Leave fresh departure searches final.
+      return path && sourceOf(tree, ship.frameId).body.kind === 'star'
+        ? { ...failure, solarCoast: true }
+        : refuse(failure)
     }
     // A resumed path has already priced its next push from the actual state.
     const wanted = path ? push + contingency : Math.max(allowance, departureAllowance(free, route))
