@@ -344,6 +344,8 @@ function slowDescent(display: LandingDisplay) {
 
 const rateCues = {
   arrest: 'Rough · Zero rates',
+  climb: 'Rough · Zero rates at 7 m',
+  hover: 'Rough · Zero rates to hover',
   move: 'Rough · East or North ±1 m/s',
   cross: 'Zero rates once clear',
   stop: 'Zero rates to stop',
@@ -369,6 +371,22 @@ function lowRateAction(display: LandingDisplay) {
 
   const target = Math.hypot(display.east, display.north)
   const drift = Math.hypot(reading.east, reading.north)
+  // A small vertical trim out of a low gap keeps climbing indefinitely.
+  // Leave a second at +1 m/s to stop near the 8 m approach hover.
+  // Launch commands +3 m/s and has its own departure guidance.
+  if (
+    roughSite(gap, hazard) &&
+    vertical > 0 &&
+    vertical <= 1 &&
+    reading.vertical > 0 &&
+    reading.vertical <= 1.1 &&
+    !target &&
+    drift < 0.5 &&
+    tilt < 10 &&
+    hover < Math.cos((tilt * Math.PI) / 180)
+  )
+    return gap < hoverGap - 1 ? 'climb' : 'hover'
+
   // The deck offers a move over steep slopes above 5 m. Only uneven
   // ground also allows a low sidestep or an interrupted descent.
   const crossing = roughSite(gap, hazard) && gap > lowGap && target > 0 && vertical === 0
@@ -440,6 +458,12 @@ export function lowFuelCue(
   const traverse =
     slow && (gap > lowGap || (display.phase === 'free' && gap >= descentGap && !hazard && lastTap))
   if (action === 'arrest') return autoMenu ? closeAuto : 'Low fuel · ' + rateCues.arrest
+  if (action === 'climb' || action === 'hover') {
+    // Stop once the sidestep is available instead of spending the last
+    // reserve on the climb. Do not offer a hover at an unaffordable site.
+    if (gap <= lowGap || flight.ship.deltaV < hold + drift + 2 * settleSeconds * gravity) return risk
+    return autoMenu ? closeAuto : 'Low fuel · Zero rates to hover'
+  }
   if (holding && target && (!traverse || rough)) {
     if (autoMenu) return closeAuto
     if (action === 'cross' && lastTap) return 'Low fuel · Move until clear'
