@@ -2051,8 +2051,14 @@ the ordinary archive read. If another checkpoint is still saving,
 protect the edit against that write and rebase it only on success.
 A refresh must still own the same pending commit, or the same claimed
 record ID in the same mode on an older copy without a pending commit.
-Without an owner use an insert. Failed replacement or retirement
-retains the earlier identity. An occupied slot remains protected.
+Without an owner use an insert. A queued refresh follows the last
+confirmed copy if a prior transaction failed. A superseded request is
+not proof of ownership. An occupied slot remains protected.
+After the latest write commits, let retirement of its interruption
+copy finish before clearing the reward warning and notifying other
+tabs. While it retires, a new collection still checks the previous ID.
+A failed retirement retains that ownership check. It does not undo the
+verified save or suppress the cross-tab notification.
 Neither a queued write nor a fresh safe orbit proves the reward was
 saved. A cross-tab notification prompts a revision check. It carries
 no flight data and grants no write authority. Cloud sync has its own

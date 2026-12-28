@@ -35,9 +35,9 @@ function readDuringReload() {
   )
 }
 
-// The slot is verified when the game broadcasts the save. The previous
-// recovery copy can still be retiring. Dispatch both actions in that task
-// without a Playwright round trip or a storage read in between.
+// A receipt sent before retiring the survey copy used to cost the next
+// reward. Dispatch both actions in the receipt task without a Playwright
+// round trip or a storage read in between.
 function collectOnSurveyReceipt() {
   const saved = new BroadcastChannel('thegreatunknown.flight.sol')
   saved.onmessage = () => {

@@ -1232,7 +1232,8 @@ process kill will let IndexedDB finish.
 
 ## Stopping over rough or clear ground
 
-At 375 × 553 on Linux WebKit, a Moon flight stopped at 8.19 m.
+Before the correction, a Moon flight stopped at 8.19 m on Linux
+WebKit at 375 × 553.
 The deck said to [choose Settle](lead/stop/missing-settle.png)
 but showed only Zero rates and Pace. The panel used the 4 m
 ground warning to decide when to reveal Settle. Approach normally
@@ -1286,4 +1287,19 @@ landings and two losses in 1,975 selected flights. On the two lost
 routes, stopping still carried the ship onto rough ground. The
 panel reads the current footprint. It cannot tell whether a clear
 patch will still be there after a slow tap and a braking manoeuvre.
-These selected routes measure how timing affects these cases. They do not predict player success rates.
+Opus also checked 624 approaches with the stop held and released.
+Keeping the stop visible avoids changing commands during a tap.
+It did not improve landing rates across the other sites tested.
+The suspected hidden stop during a critical alert could not be set.
+It requires a free, fuelled ship, which excludes each critical state.
+
+The climb speed used to disappear when the pilot tapped + once
+and reached +0.1 m/s. On 64 selected approaches, Opus found three
+lost landings when pilots stopped adjusting at that point. Both
+short Chromium panels reproduced the immediate change from a speed
+to **Slope too steep**. On `030478d5` pilots see +1 m/s through the
+intermediate taps until they reach +0.8 m/s or come within a metre
+of the stop height. Low fuel keeps its own instructions. The
+[new test](../../../tests/landing-deck/panel.pw.ts) updates the
+readings between taps. All 27 browser checks and 104 targeted
+simulation and panel tests passed.

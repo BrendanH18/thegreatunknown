@@ -955,6 +955,7 @@ test('Collect during retirement compares the old ID and keeps its own new reserv
   await vi.advanceTimersByTimeAsync(0)
   expect(autosave.clear).toHaveBeenCalledOnce()
   const survey = write.mock.calls[0]![4]!.commitId
+  expect(progress.surveySave()).toBe('pending')
   journal.sampled = ['earth']
   progress.observe()
   const collection = autosave.write.mock.calls[1]![3]
@@ -973,10 +974,11 @@ test('Collect during retirement compares the old ID and keeps its own new reserv
   expect(write.mock.calls[1]![4]!.commitId).toBe(collection)
   expect(autosave.write).toHaveBeenCalledTimes(2)
   expect(autosave.clear).toHaveBeenCalledTimes(2)
+  expect(progress.surveySave()).toBe('ready')
 })
 
 test('a timed-out deletion and failed refresh still require the survey ID on retry', async () => {
-  const { progress, journal, autosave, write } = setup()
+  const { progress, journal, autosave, write, announce } = setup()
   const timeout = new DOMException('Timed out', 'TimeoutError')
   autosave.clear.mockRejectedValueOnce(timeout)
   journal.discoveries = ['earth']
@@ -985,6 +987,7 @@ test('a timed-out deletion and failed refresh still require the survey ID on ret
   const survey = write.mock.calls[0]![4]!.commitId
   expect(survey).toBeTruthy()
   expect(progress.surveySave()).toBe('ready')
+  expect(announce).toHaveBeenCalledExactlyOnceWith(null)
 
   autosave.write.mockRejectedValueOnce(timeout)
   write.mockRejectedValueOnce(timeout)
