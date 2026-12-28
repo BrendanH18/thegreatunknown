@@ -469,7 +469,7 @@ describe('transfers after reopening a flight', { timeout: 60_000 }, () => {
     const late = orbit(low, high, halfPeriod - 10)
     late.ship.fuel = 1100
     const missed = late.quote(request)
-    expect(missed.reason).toMatch(/no further braking/)
+    expect(missed.reason).toBe('Too late to brake at Jupiter on this pass')
     expect(missed.needsFuel).toBeUndefined()
     expect(missed.shortfallDeltaV).toBeUndefined()
     for (const c of [
