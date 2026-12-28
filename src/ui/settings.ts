@@ -87,10 +87,12 @@ const markup = `
       <dt>Right trigger</dt><dd>Main thrust</dd>
       <dt>East button</dt><dd>Cut thrust</dd>
       <dt>South button</dt><dd>Scan</dd>
+      <dt>Back / Select</dt><dd>Collect orbital dust</dd>
       <dt>West button</dt><dd>Change view</dd>
       <dt>North button</dt><dd>Orbit map</dd>
       <dt>Start / Menu</dt><dd>Pause / resume</dd>
     </dl>
+    <p>On foot, use the left stick to walk, the right stick to turn and the right trigger for brisk pace. Use the shoulder buttons to switch targets. Press D-pad up to face the target and down to collect a sample or board.</p>
     <p>Use touch, a mouse or the keyboard for menus.</p>
   </div>
   <aside role="status"></aside>

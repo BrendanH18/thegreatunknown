@@ -489,7 +489,7 @@ export function createPlay({
   let displayed: ReturnType<typeof diagnostics> | null = null
   function activate() {
     if (automated) return
-    physical = createInput(canvas, human, settings)
+    physical = createInput(canvas, human, settings, () => !!t.landing?.field.display)
     journey?.adopt()
     if (campaign) {
       campaign.live = true

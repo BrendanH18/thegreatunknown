@@ -68,6 +68,37 @@ test('walk to an outcrop, restore the autosaved excursion on another device and 
     await expect(sample).toBeDisabled()
     await expect(sample).toHaveAttribute('aria-keyshortcuts', collect)
     await expect(sample.locator('kbd')).toHaveText(collect)
+    // Pressing a stick or the left trigger while walking must not leave a
+    // flight warning behind the deck. Brisk pace confirms a real pad poll.
+    const pad = await page.evaluateHandle(() => {
+      const buttons = Array.from({ length: 17 }, () => ({ value: 0, pressed: false }))
+      const pad = {
+        index: 0,
+        id: 'test',
+        connected: true,
+        mapping: 'standard',
+        axes: [0, 0, 0, 0],
+        buttons,
+      }
+      Object.defineProperty(navigator, 'getGamepads', { value: () => [pad] })
+      return (pressed: number[]) => {
+        buttons.forEach((button, index) => {
+          button.pressed = pressed.includes(index)
+          button.value = Number(button.pressed)
+        })
+      }
+    })
+    const brisk = button(page, 'Brisk pace')
+    await page.keyboard.press('Backquote')
+    await expect(page.locator('.telemetry')).toContainText('padStatus ready', ready)
+    await pad.evaluate((set) => set([6, 7, 8, 10, 11]))
+    await expect(brisk).toHaveAttribute('aria-pressed', 'true')
+    await expect(page.locator('.telemetry')).toContainText('padIndex 0')
+    expect(await page.locator('.objectiveText').textContent()).not.toContain('Board the ship')
+    await expect(walking(page).locator('.ldHint')).toContainText('Walk within 2.5 m')
+    await pad.evaluate((set) => set([]))
+    await expect(brisk).toHaveAttribute('aria-pressed', 'false')
+    await page.keyboard.press('Backquote')
     await page.keyboard.press(collect.toLowerCase())
     await expect(walking(page).locator('.ldHint')).toContainText('Move within 2.5 m')
     await capture(page, 'out-of-reach')
@@ -92,14 +123,21 @@ test('walk to an outcrop, restore the autosaved excursion on another device and 
     await capture(page, 'in-reach')
     if (pilot) await sample.click()
     else {
-      await page.keyboard.press('Escape')
+      await pad.evaluate((set) => set([9]))
       await expect(walking(page)).toBeHidden()
+      await pad.evaluate((set) => set([]))
       await page.keyboard.press(collect.toLowerCase())
+      await page.keyboard.press('Shift+' + collect.toLowerCase())
       await page.keyboard.press('Escape')
       await expect(sample).toBeEnabled()
       if (collect !== 'C') await page.keyboard.press('c')
       await expect(button(page, 'Field log')).toContainText('0/4 sites')
-      await page.keyboard.press(collect.toLowerCase())
+      await page.keyboard.down('Shift')
+      await expect(brisk).toHaveAttribute('aria-pressed', 'true')
+      await page.keyboard.down(collect.toLowerCase())
+      await page.keyboard.down(collect.toLowerCase())
+      await page.keyboard.up(collect.toLowerCase())
+      await page.keyboard.up('Shift')
     }
     await expect(sample).toBeDisabled()
     await expect(button(page, 'Field log')).toContainText('1/4 sites')
