@@ -357,8 +357,12 @@
           text-decoration: underline;
           text-underline-offset: 3px;
         }
-        & .scan:enabled:not(:active, :hover, :focus-visible) :is(.surveyAction, .surveyLimit) {
+        /* Hover outlines Inspect without filling its entire hit area. */
+        & .scan:enabled:not(:active, :focus-visible) {
           background: none;
+          & :is(.surveyAction, .surveyLimit) {
+            background: none;
+          }
         }
       }
       & > .flight-sound:has([aria-expanded='false']) {
