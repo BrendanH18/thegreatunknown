@@ -452,3 +452,6 @@ and run non-browser checks on their respective Boats.
 | OP48 | `bx_ampeykqd` | Verify G103 and G104 together through four paid Venus returns and stretched low-fuel dust passes |
 | G107 | `bx_hmgc97qu` | Check a whole solar coast before recommending a Sandbox refill on a nearly full fare |
 | G108 | `bx_49w3usfq` | Replay plausible solar departures and check accepted extreme approaches against their promised outcome |
+| OP49 | `bx_3nq2fq3w` | Verify OP44 fixes against G98 and the new pictures for Finish, Inspect, time warp, a saved burn and missed ignition |
+| OP50 | `bx_2xmmr4xs` | Recheck reserved-key commits on exit and the two offline launch paths in the Chromium fixture |
+| Lead | `bx_4m3f938y` | Build the complete cockpit and return guide candidate for fresh flight checks |
