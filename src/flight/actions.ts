@@ -40,6 +40,7 @@ const landingHold = 'Landing controls active · Heading holds off'
 const trimmedHold = 'Heading holds off · Try Stop rotation'
 const levelNotice = 'Level on · Throttle unchanged'
 const trimNotice = 'Manual · Throttle set · Cut stops thrust'
+const escapePrompt = 'Leaving moon · Press again to warp'
 
 function applyPatch(before: Settings, patch: Partial<Settings>): Settings | null {
   const next = { ...before, ...patch }
@@ -465,7 +466,7 @@ export function createActions(t: Ticks, io: IO) {
           return note('Approaching burn · execute or clear the plan', 'alert')
         if (rate > 1 && session.firstBearing && !planning.display.guidance) {
           const limit = checkSurveyCoast(session.firstBearing)
-          if (limit === 'escape') return note('Leaving moon · Press again to warp', 'alert')
+          if (limit === 'escape') return note(escapePrompt, 'alert')
           if (rate > limit) return note('Check survey path · Warp limit ' + limit + '×', 'alert')
         }
         const hold = t.ship.hold
@@ -572,7 +573,14 @@ export function createActions(t: Ticks, io: IO) {
         if (t.warp(1)) note('Leaving moon · Check survey path', 'alert')
       } else if (t.nav.warp > limit && t.warp(limit))
         note('Back to ' + limit + '× · Check survey path', 'alert')
-    } else if (automatic || guiding || controls.throttle || !session.firstBearing) {
+    } else if (
+      automatic ||
+      guiding ||
+      override ||
+      supported ||
+      t.landing?.assisted ||
+      !session.firstBearing
+    ) {
       escapeNoticeFor = null
     }
     t.tick(dt, game.journal.upgrades.engine, game.journal.upgrades.shield)
@@ -619,6 +627,7 @@ export function createActions(t: Ticks, io: IO) {
     timeout -= seconds
     if (
       (!t.autopilot?.engaged && session.message.startsWith(engagementNotice)) ||
+      (session.message === escapePrompt && (t.nav.warp > 1 || !escapeNoticeFor)) ||
       (session.message === pausedHold && !t.nav.paused) ||
       (session.message === landingHold && (t.nav.paused || !t.landing?.assisted)) ||
       (session.message === levelNotice && (t.nav.paused || t.landing?.view()?.mode !== 'level')) ||

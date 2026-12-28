@@ -864,3 +864,20 @@ and run non-browser checks on their respective Boats.
 | OP112 | `bx_7fscwaxa` | Opus 5.6 High recheck leaving a survey moon at 100×, preserving the chance to brake, touchdown cues and planned departure after OP110. |
 | OP113 | `bx_pmqwqxf6` | Opus 5.6 High recheck OP109 hazardous drift through braking and touchdown with the G168 and G169 changes. Include late and last-tap cases. |
 | Lead | `bx_39vrkxku` | Build the integrated game after the surface guidance changes and prepare clean copies for all release checks. |
+| Lead | `bx_a97hrzga` | Combined · chromium · production flight and interface checks 1 of 4 |
+| Lead | `bx_dtqjstx7` | Combined · chromium · production flight and interface checks 2 of 4 |
+| Lead | `bx_sk4zmjdg` | Combined · chromium · production flight and interface checks 3 of 4 |
+| Lead | `bx_hvhmhuuh` | Combined · chromium · production flight and interface checks 4 of 4 |
+| Lead | `bx_ws9gt5ej` | Combined · chrome · production flight and interface checks 1 of 4 |
+| Lead | `bx_uqg6nbdn` | Combined · chrome · production flight and interface checks 2 of 4 |
+| Lead | `bx_qye44f7r` | Check that the pilot sees a fresh flight instruction once an escape warning is acknowledged. |
+| Lead | `bx_thh64bdz` | Combined · chrome · production flight and interface checks 3 of 4 |
+| Lead | `bx_pbv7qtan` | Combined · chrome · production flight and interface checks 4 of 4 |
+| Lead | `bx_3c2bmqqr` | Combined · webkit · production flight and interface checks 1 of 4 |
+| Lead | `bx_ubpcg4tz` | Combined · webkit · production flight and interface checks 2 of 4 |
+| Lead | `bx_rr88tbyg` | Combined · webkit · production flight and interface checks 3 of 4 |
+| Lead | `bx_whgdmc6d` | Combined · webkit · production flight and interface checks 4 of 4 |
+| Lead | `bx_n2u8bxt4` | Combined · Check active tutorial, abort and comparison against HUD budget in chromium |
+| Lead | `bx_b4kdcax9` | Combined · Check active tutorial, abort and comparison against HUD budget in webkit |
+| Lead | `bx_vjf9qab7` | Combined · Measure offered lesson, cockpit, first ignition and feedback in chromium including the unfinished tutorial |
+| Lead | `bx_wbxcw59p` | Combined · Measure offered lesson, cockpit, first ignition and feedback in webkit including the unfinished tutorial |

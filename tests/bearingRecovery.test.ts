@@ -87,6 +87,7 @@ it.each([
       play.dispatch({ type: 'warp', factor: 100 })
       await until(() => t.current().time >= proof.time + 15, 1)
       expect(t.nav.warp).toBe(100)
+      expect(play.read().message).not.toContain('Press again to warp')
       play.dispatch({ type: 'warp', factor: 1 })
     }
 
@@ -113,6 +114,17 @@ it.each([
       surface: { bodyId },
       missions: { active: { kind: 'baseline', proofs: [proof] } },
     })
+    if (bodyId === 'deimos') {
+      // A new takeoff gets its own warning even with the same bearing.
+      deck.command({ type: 'launch' })
+      await until(() => reading().gap >= gap, 60)
+      deck.command({ type: 'cut' })
+      deck.command({ type: 'close' })
+      await until(() => reading().gap >= gap + 10, 10)
+      play.dispatch({ type: 'warp', factor: 100 })
+      expect(t.nav.warp).toBe(1)
+      expect(play.read().message).toContain('Press again to warp')
+    }
   },
   30_000,
 )
