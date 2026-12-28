@@ -27,6 +27,7 @@ export interface FieldOptions {
 type Live = { -readonly [Key in keyof ExcursionDisplay]: ExcursionDisplay[Key] }
 const neutral = { forward: 0, strafe: 0, turn: 0, brisk: false }
 const axis = (n: number) => (Number.isFinite(n) ? Math.max(-1, Math.min(1, n)) : 0)
+const outOfReach = 'Move within ' + samplingRadius + ' m to collect'
 
 /** The visit log and the walker have different lifetimes. Only the samples
  * travel to the next world. The ship remains the origin for boarding. */
@@ -74,6 +75,8 @@ export function createExpedition(surface: Surface, map: LandingMap, options: Fie
       d.distance <= samplingRadius &&
       recorded &&
       samples.length < sampleLimit
+    // A shortcut can arrive mid-stride. Walking into reach need not send a new input.
+    if (d.canSample && message === outOfReach) message = ''
     d.message =
       walk.blocked ||
       (!recorded ? 'Visit log full · sampling unavailable' : '') ||
@@ -150,9 +153,16 @@ export function createExpedition(surface: Surface, map: LandingMap, options: Fie
       case 'sample': {
         const index = display.selected
         const site = sites[index]
-        if (!site || site.sampled) return
+        if (!site) {
+          message = sites.length ? 'Choose a site to collect a sample' : 'No survey sites here'
+          break
+        }
+        if (site.sampled) {
+          message = 'Already sampled · choose another site or return to the ship'
+          break
+        }
         if (!display.canSample) {
-          message = 'Move within ' + samplingRadius + ' m to collect'
+          message = outOfReach
           break
         }
         const { latitude, longitude, altitude, kind } = site

@@ -230,6 +230,10 @@ export function createActions(t: Ticks, io: IO) {
 
   const dispatch: Dispatch = (a: Action) => {
     if (disposed) return
+    if (a.type === 'collect' && t.landing?.field.display && !t.ports?.active) {
+      if (!t.nav.paused && session.panel === 'flight') t.landing.command({ type: 'sample' })
+      return
+    }
     if (t.landing?.field.display || t.ports?.active) {
       switch (a.type) {
         case 'control':

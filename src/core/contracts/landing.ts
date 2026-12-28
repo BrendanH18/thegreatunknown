@@ -120,6 +120,8 @@ export interface LandingDisplay extends LandingDemand {
   readonly settling: boolean
   readonly active: boolean
   readonly message: string
+  /** Manual trim or held input can request thrust with an empty tank. */
+  readonly throttleDemand?: number
   readonly throttle: number
   readonly hover: number
   readonly fuel: number

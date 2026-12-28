@@ -3,6 +3,59 @@ import { button, last, mount, publish } from './fixture'
 
 test.beforeEach(mount)
 
+test('rate advice follows the requested motion as the ship lifts, hovers and settles', async ({
+  page,
+}) => {
+  const help = page.locator('.ldHelp')
+  await publish(page, { phase: 'supported', mode: 'manual' })
+  await expect(help).toContainText('Launch sets a 3 m/s climb')
+  await button(page, 'Launch').tap()
+  await publish(page, { phase: 'lifting', mode: 'rate', vertical: 3 })
+  await expect(help).toContainText('Zero rates to hover')
+  await publish(page, { phase: 'free' })
+  await expect(help).toContainText('Auto → To orbit')
+  await expect(help).not.toContainText('down')
+  await button(page, 'Zero rates').tap()
+  await publish(page, { vertical: 0 })
+  await expect(help).toContainText('Settle −0.5')
+  await page.keyboard.press('ArrowLeft')
+  await publish(page, { east: -0.1 })
+  await expect(help).toContainText('drift')
+  await button(page, /Settle/).tap()
+  await publish(page, { vertical: -0.5, east: 0 })
+  await expect(help).toContainText('0.5 m/s down')
+  await expect(help).not.toContainText('To orbit')
+  await publish(page, { phase: 'contact', settling: true })
+  await expect(help).toContainText('stable support')
+  await publish(page, { phase: 'supported', settling: false, fuel: 0, throttle: 0 })
+  await expect(help).toBeHidden()
+  await expect(page.locator('.ldWarn')).toHaveText('Fuel exhausted')
+})
+
+test('an empty tank shows the requested trim, zero thrust and the terrain warning', async ({
+  page,
+}) => {
+  await publish(page, { mode: 'manual', fuel: 0, throttle: 0, throttleDemand: 0 })
+  const rail = page.getByRole('slider', { name: 'Throttle' })
+  await rail.press('End')
+  expect(await last(page)).toEqual({ type: 'throttle', value: 1 })
+  await publish(page, { throttleDemand: 1 })
+  await expect(rail).toHaveValue('1')
+  await expect(page.locator('.ldPower')).toHaveText('0.0%')
+  await expect(page.locator('.ldGauge i')).toHaveCSS('width', '0px')
+  await expect(page.locator('.ldWarn')).toHaveText('No fuel · Thrust off')
+  await expect(page.locator('.ldHelp')).toBeHidden()
+  await page.evaluate(() => {
+    Object.assign(window.display.reading, { vertical: -2 })
+    window.deck.update({ ...window.display, phase: 'contact' }, true)
+  })
+  await expect(page.locator('.ldWarn')).toHaveText('Slow descent to 0.5 m/s · No fuel · Thrust off')
+  await button(page, 'Cut thrust').tap()
+  await publish(page, { throttleDemand: 0 })
+  await expect(rail).toHaveValue('0')
+  await expect(page.locator('.ldWarn')).toContainText('Fuel exhausted')
+})
+
 test('fine adjustments keep the other axes and use real downward and lateral speeds', async ({
   page,
 }) => {
@@ -157,7 +210,7 @@ test('an active mission stays beside the flight instruments without replacing wa
       'Level · Full throttle past 120 km',
     )
   })
-  await expect(hint).toHaveText('Level · Full throttle past 120 km')
+  await expect(hint).toHaveText('Mission · Level · Full throttle past 120 km')
   await expect(hint).toBeInViewport({ ratio: 1 })
   await page.evaluate(() => {
     window.deck.update(
@@ -176,7 +229,7 @@ test('an active mission stays beside the flight instruments without replacing wa
   await expect(hint).toBeHidden()
   await expect(page.locator('.ldWarn')).toContainText('offline')
   await publish(page, { phase: 'free' }, true, 'Level · Full throttle past 120 km')
-  await expect(hint).toHaveText('Level · Full throttle past 120 km')
+  await expect(hint).toHaveText('Mission · Level · Full throttle past 120 km')
   await expect(hint).toBeInViewport({ ratio: 1 })
   await publish(page, {})
   await expect(hint).toBeHidden()
@@ -292,8 +345,8 @@ test('the instrument samples at 10 Hz and surfaces mode changes and hazards imme
   await expect(page.locator('.ldBody')).toHaveText('<input>')
   await expect(page.locator('.ldWarn')).toHaveText('Ocean · Move to land')
   await expect(page.locator('.ldMotion')).toContainText('Drift E')
-  await publish(page, { phase: 'contact', fuel: 0 })
-  await expect(page.locator('.ldWarn')).toHaveText('Fuel exhausted')
+  await publish(page, { phase: 'contact', fuel: 0, throttle: 0 })
+  await expect(page.locator('.ldWarn')).toHaveText('Ocean · Move to land · Fuel exhausted')
   await publish(page, { phase: 'fault', message: 'Gear unavailable' })
   await expect(page.locator('.ldWarn')).toHaveText('Gear unavailable')
   await expect(page.getByRole('slider')).toBeHidden()

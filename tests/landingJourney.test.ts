@@ -636,7 +636,8 @@ it('walks to a real site, restores the expedition and returns to a still-support
   expect(play.look).toEqual({ yaw: 0, pitch: 0 })
   expect(out.walker).toEqual(walker)
   expect(t.warp(100)).toBe(false)
-  landing.command({ type: 'sample' })
+  play.dispatch({ type: 'collect' })
+  expect(out.message).toContain('Move within 2.5 m')
   expect(landing.field.samples).toHaveLength(0)
   landing.command({ type: 'launch' })
   landing.command({ type: 'throttle', value: 1 })
@@ -651,18 +652,24 @@ it('walks to a real site, restores the expedition and returns to a still-support
   const forward = { type: 'walk', forward: 1, strafe: 0, turn: 0, brisk: true } as const
   landing.command({ type: 'face' })
   landing.command(forward)
+  play.dispatch({ type: 'collect' })
   await until(() => out.canSample, 30)
+  expect(out.message).toBe('')
   const distance = out.walker.distance
   expect(distance).toBeGreaterThan(2)
   expect(out.canBoard).toBe(false)
   play.pause(true)
+  play.dispatch({ type: 'collect' })
+  expect(landing.field.samples).toHaveLength(0)
   step()
   play.pause(false)
   for (let i = 0; i < 30; i++) step()
   expect(out.walker.distance).toBe(distance)
   const selected = out.selected
-  landing.command({ type: 'sample' })
-  landing.command({ type: 'sample' })
+  play.dispatch({ type: 'collect' })
+  expect(out.message).toBe(out.sites[selected]!.finding)
+  play.dispatch({ type: 'collect' })
+  expect(out.message).toContain('Already sampled')
   // Delay observing the log until the next physics step. The original
   // collection time must survive validation and both storage codecs.
   step()
@@ -680,6 +687,9 @@ it('walks to a real site, restores the expedition and returns to a still-support
   landing.command({ type: 'board' })
   expect(landing.field.display).toBe(out)
   expect(out.selected).toBe(-1)
+  play.dispatch({ type: 'collect' })
+  expect(out.message).toContain('Choose a site')
+  expect(landing.field.samples).toHaveLength(1)
   // Share the landed ship's location even while its pilot is away.
   expect(landing.shareSite()!.latitude).toBeCloseTo(station.latitude, 6)
   expect(landing.shareSite()!.longitude).toBeCloseTo(station.longitude, 6)
@@ -826,6 +836,8 @@ it('flies one paid surface journey, checks the archive, and launches into a boun
   expect(orbital.voyage.events.filter((e) => e.kind === 'landing')).toHaveLength(1)
   const orbit = second.t
   expect(orbit.openPort({ createDockPilot, planMeeting })).toBe('')
+  second.play.dispatch({ type: 'collect' })
+  expect(second.play.read().message).toBe('Close station controls first')
   const ports = orbit.ports!
   const tank = second.ship.fuel
   orbit.portCommand({ type: 'quote' }, 3)
@@ -838,6 +850,8 @@ it('flies one paid surface journey, checks the archive, and launches into a boun
   await second.until(() => !!ports.display.reading?.ready, 160)
   orbit.portCommand({ type: 'capture' }, 3)
   expect(ports.attached).toBe(true)
+  second.play.dispatch({ type: 'collect' })
+  expect(second.play.read().message).toBe('Depart the station first')
   const secured = await throughCloud(second.save())
   expect(secured.shipLog.berth?.bodyId).toBe('moon')
   expect(secured.voyage.events.filter((e) => e.kind === 'landing')).toHaveLength(1)
@@ -903,6 +917,29 @@ it('allows manual steering while trimmed and cuts even with a hidden panel', asy
   step()
   expect(t.nav.controls.throttle).toBe(0)
   expect(landing.assisted).toBe(false)
+})
+
+it('keeps dry throttle demand separate from thrust through trim, pause and Cut', async () => {
+  const { ship, t, landing, play, step } = await flight()
+  ship.fuel = 0
+  t.refresh(3)
+  play.dispatch({ type: 'control', axis: 'throttle', value: 1 })
+  step()
+  expect(landing.view()).toMatchObject({ mode: 'manual', throttleDemand: 1, throttle: 0 })
+  play.dispatch({ type: 'control', axis: 'throttle', value: 0 })
+  step()
+  expect(landing.view()?.throttleDemand).toBe(0)
+  landing.command({ type: 'throttle', value: 0.73 })
+  step()
+  expect(landing.view()).toMatchObject({ throttleDemand: 0.73, throttle: 0 })
+  play.pause(true)
+  expect(landing.view()).toMatchObject({ throttleDemand: 0.73, throttle: 0 })
+  play.pause(false)
+  landing.command({ type: 'cut' })
+  expect(landing.view()).toMatchObject({ throttleDemand: 0, throttle: 0 })
+  step()
+  expect(landing.view()).toMatchObject({ throttleDemand: 0, throttle: 0 })
+  expect(ship.fuel).toBe(0)
 })
 
 it('keeps an empty ship supported and saveable after a launch refusal', async () => {

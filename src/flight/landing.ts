@@ -450,6 +450,9 @@ export function createLanding(
     )
       d.throttle = 0
     else if (!nav.paused || !controlled()) d.throttle = nav.controls.throttle
+    // Keep the slider on the requested trim even when the engine cannot fire.
+    // Cut clears both manual trim and the current control sample.
+    d.throttleDemand = ship.fuel <= 0 ? manual || nav.controls.throttle : d.throttle
     d.night = night
     d.nightRings = visible && d.canFly ? rings(d.reading) : 0
     if (visible) bearing(d, body)

@@ -380,6 +380,7 @@ export function createPlay({
     if (command.type === 'disembark' && surfaceReady && !surfaceReady())
       return actions.note('Waiting for the surface view · try again in a moment', 'alert')
     if (command.type === 'toggle') retryDeck = false
+    if (command.type === 'cut') actions.release()
     t.landing.command(command)
     if (command.type === 'sample') journey?.observe()
     if (outside !== !!t.landing.field.display) {

@@ -151,7 +151,7 @@ test('walking shows the active field instruction and gives priority to warnings'
   await publish(page, { phase: 'supported', excursion: { ...walk, selected: -1 } }, true, task)
   await expect(hint).toContainText('to board')
   await publish(page, { excursion: null }, true, 'Launch')
-  await expect(page.locator('.ldMission')).toHaveText('Launch')
+  await expect(page.locator('.ldMission')).toHaveText('Mission · Launch')
   await expect(hint).toBeHidden()
 })
 

@@ -30,6 +30,33 @@ async function practise(page: Page, world?: 'mars', opened = false) {
   await choose('Start flight')
 }
 
+test('surface Cut releases held thrust until the pilot presses again', async ({ page }) => {
+  test.setTimeout(120_000)
+  await open(page, '/play?seed=1&body=moon&lat=15&lon=112')
+  const panel = deck(page)
+  const power = panel.locator('.ldPower')
+  const gap = panel.locator('.ldMotion b').first()
+  await expect(power).toHaveText(/1[56]\.\d%/, ready)
+  await page.locator('#space').focus()
+  await page.keyboard.down('Space')
+  try {
+    await expect(power).toHaveText('100.0%', ready)
+    // Activate without moving focus. A blur would release Space on its own.
+    await button(page, 'Cut thrust').evaluate((el: HTMLButtonElement) => el.click())
+    await page.keyboard.down('Space') // automatic repeat
+    await expect(power).toHaveText('0.0%')
+    await expect(gap).not.toHaveText(await gap.innerText(), ready)
+    await expect(power).toHaveText('0.0%')
+    await expect(panel.getByRole('slider')).toHaveValue('0')
+  } finally {
+    await page.keyboard.up('Space')
+  }
+  await page.keyboard.down('Space')
+  await expect(power).toHaveText('100.0%', ready)
+  await page.keyboard.up('Space')
+  await expect(power).toHaveText('0.0%', ready)
+})
+
 test.describe('paused surface instruments', () => {
   test.use({ hasTouch: true })
 
