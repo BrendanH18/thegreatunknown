@@ -24,6 +24,7 @@ import { RateLimit, StaleSave, type remoteSaves } from './remote'
 type Source = { kind: 'recovery' } | { kind: 'slot' | 'backup'; mode: Mode }
 interface Flight extends SaveDetails {
   mode: Mode
+  seed: number
   source: Source
   digest: string
   fingerprint: string
@@ -45,7 +46,7 @@ export interface TransferSlot {
   uploads: { flight: Flight; position: number }[]
   earlierOnly: boolean
   adopt: boolean
-  device?: SaveDetails
+  device?: SaveDetails & { seed: number | null }
   cloud?: CloudSave
 }
 interface Plan extends TransferSlot {
@@ -173,6 +174,7 @@ function guestFlights(openWorld: OpenTransferWorld, signal: AbortSignal) {
       const fingerprint = revision === 1 ? digest : await checksum(normalized)
       const flight: Flight = {
         mode,
+        seed,
         source,
         digest,
         fingerprint,
@@ -368,7 +370,10 @@ export async function transferFlights(
       adopt,
       fingerprints,
       outsideHistory,
-      ...(adopt && prior.kind === 'healthy' && { device: transfer.details(prior.header) }),
+      ...(adopt &&
+        prior.kind === 'healthy' && {
+          device: { ...transfer.details(prior.header), seed: prior.header.seed },
+        }),
       ...(head && (!earlierOnly || history.length + uploads.length > 3) && { cloud: head }),
     }
   }

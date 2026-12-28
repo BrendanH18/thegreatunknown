@@ -1,5 +1,5 @@
 import type { Mode } from '../core/contracts'
-import { flightNames, saveDescription } from '../ui/saveDescription'
+import { choiceDescription, flightNames, matchingPreviews } from '../ui/saveDescription'
 import { tabCycle } from '../ui/tabCycle'
 import type { TransferReport, TransferSlot } from './browserFlights'
 import {
@@ -105,15 +105,27 @@ function describeSlot(details: HTMLElement, item: TransferSlot, choose: boolean)
       : 'Three incoming flights will replace the entire cloud history for this slot.'
     description.append(warning)
   }
-  for (const [label, flight] of [
+  const copies = [
     ['Incoming', item.adopt ? item.incoming : item.uploads[0]?.flight],
     ['Device', item.device],
     ['Cloud', item.cloud],
-  ] as const) {
+  ] as const
+  const flights = copies.flatMap(([, flight]) => (flight ? [flight] : []))
+  const now = new Date()
+  const previews = new Set<string>()
+  for (const [label, flight] of copies) {
     if (!flight) continue
+    const others = flights.filter((other) => other !== flight)
+    const preview = choiceDescription(item.mode, flight, others, now)
+    previews.add(preview)
     const line = document.createElement('p')
-    line.textContent = label + ' · ' + saveDescription(flight)
+    line.textContent = label + ' · ' + preview
     description.append(line)
+  }
+  if (previews.size < flights.length) {
+    const note = document.createElement('p')
+    note.textContent = matchingPreviews
+    description.append(note)
   }
   return input
 }
