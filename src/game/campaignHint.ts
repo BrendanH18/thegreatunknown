@@ -85,7 +85,9 @@ function height(f: Flight, source: Flight['primary']) {
   return Math.sqrt(x * x + y * y + z * z) - source.body.radius
 }
 
-function survey(f: Flight, j: Journal, needs: string[], coast = false) {
+// A local survey must be in reach now or on the current coast. A generic
+// range check must not displace a plan for funding the journey home.
+function survey(f: Flight, j: Journal, needs: string[], localOnly = false) {
   const { target, primary, sources } = f
   const limit = scanRange(j.upgrades.scanner, f.outfit, f.merit)
   // Prefer an achievable action over a distant selection. Only suggest a
@@ -113,7 +115,7 @@ function survey(f: Flight, j: Journal, needs: string[], coast = false) {
     if (distance > range) {
       if (
         source === primary &&
-        (coast
+        (localOnly
           ? f.orbit.apoapsis && f.orbit.apoapsis < primary.soi
           : j.mode === 'sol' && !j.upgrades.jump && considerDetour(f)) &&
         f.orbit.periapsis - radius <= range
@@ -124,7 +126,7 @@ function survey(f: Flight, j: Journal, needs: string[], coast = false) {
           needs,
           id,
         )
-      if (!j.upgrades.jump && !approach && f.ship.fuel > 0 && f.ship.deltaV > 0)
+      if (!localOnly && !j.upgrades.jump && !approach && f.ship.fuel > 0 && f.ship.deltaV > 0)
         approach = hint(
           'Check range to ' + label,
           id === 'moon' && primary.body.id === 'earth' && !j.upgrades.engine
@@ -356,7 +358,11 @@ function nextStep(f: Flight, j: Journal, o: Observations, atHome: boolean, hasSt
       // Preserve a deliberate choice to explore another moon or planet.
       const route = jupiterDetour(f, j)
       const target = f.target?.body.id
-      const returning = !target || target === 'earth' || target === 'jupiter'
+      const returning =
+        !target ||
+        target === 'earth' ||
+        target === 'jupiter' ||
+        (f.target?.body.parentId === 'jupiter' && j.sampled.includes(target))
       if (route === 'lift' && returning)
         return hint(
           'Review the Stormwatch lift',

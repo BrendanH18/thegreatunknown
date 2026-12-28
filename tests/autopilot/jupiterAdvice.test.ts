@@ -3,7 +3,7 @@ import { expect, it } from 'vitest'
 import type { FlightRecord } from '../../src/core/contracts'
 import { createProgression } from '../../src/game'
 import { campaignHint } from '../../src/game/campaignHint'
-import { returnViaStar } from '../../src/game/guide'
+import { complete, returnViaStar } from '../../src/game/guide'
 import { jumpCost } from '../../src/game/payload'
 import { planMeeting } from '../../src/physics/meeting'
 import { makePort } from '../../src/physics/ports'
@@ -104,6 +104,44 @@ function afterCallisto(c: Pilot) {
     upgrades: { ...journal.upgrades, scanner: 2, shield: 1 },
   })
 }
+
+it('keeps the survey plan after the Earth return or a spent Callisto visit', () => {
+  const c = stock()
+  const session = c.play.read()
+  const f = c.flight()
+  const earthReturn = createProgression('sol', 1, {
+    ...c.game.journal,
+    objective: complete,
+    visited: ['earth', 'moon', 'jupiter'],
+    discoveries: [
+      { bodyId: 'earth', name: 'Earth', time: 0, first: true },
+      { bodyId: 'moon', name: 'Moon', time: 1, first: true },
+    ],
+    sampled: ['earth', 'moon'],
+    data: 1,
+    resources: 1,
+    upgrades: { ...c.game.journal.upgrades, engine: 2 },
+  })
+  const guide = (id: string, journal = earthReturn.journal) => {
+    const target = f.sources.find((s) => s.body.id === id)!
+    return campaignHint({ ...session, flight: { ...f, target }, journal }, signals)
+  }
+  for (const id of ['jupiter', 'earth'])
+    expect(guide(id)).toMatchObject({
+      targetId: 'callisto',
+      reason: expect.stringMatching(/two fares.*Scan for Jump drive 1/),
+    })
+  expect(guide('callisto', afterCallisto(c).journal)?.targetId).toBe('ganymede')
+  for (const id of ['mars', 'europa']) expect(guide(id)?.targetId).toBe(id)
+  const passing = {
+    ...f,
+    target: f.primary,
+    orbit: { ...f.orbit, periapsis: f.primary.body.radius + 1_000_000 },
+  }
+  expect(
+    campaignHint({ ...session, flight: passing, journal: earthReturn.journal }, signals),
+  ).toMatchObject({ title: 'Coast to periapsis', targetId: 'jupiter' })
+})
 
 it('flies to Ganymede when only data is missing and Callisto is spent', () => {
   const c = stock()
