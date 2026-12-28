@@ -1082,3 +1082,12 @@ and run non-browser checks on their respective Boats.
 | Lead | `bx_f8hnc87b` | Combined · m6-codex · Collection log, field notes and presentation |
 | Lead | `bx_d2beq6zg` | Combined · m6-readout · Cockpit and flight instrument readouts |
 | G193 | `bx_qzwc2rgh` | Fly the partially interrupted Enceladus and Mimas survey burns through recovery with real controls and add the regression tests. |
+| Lead | `bx_rgkffaxj` | Combined · m7-craft · Ship appearance in flight |
+| Lead | `bx_ghn7rngc` | Combined · m7-deck · Deck layout and optical controls |
+| Lead | `bx_nu3gwmbz` | Combined · m7-owner · Optical failure, cancellation, retarget and pause |
+| Lead | `bx_8t2srrwx` | Combined · m7-pilot · Pilot response and observations |
+| Lead | `bx_am49btgs` | Combined · m8-contrast · Cockpit legibility in light and shade |
+| Lead | `bx_5zhpnhym` | Combined · m8-craft · Phone opening and texture budget |
+| Lead | `bx_v933gp8h` | Combined · m8-device · Device self-test workflow in isolated local storage |
+| G194 | `bx_q5yudvht` | Show the interrupted survey recovery on a small phone, test the visible controls and record the transition between Zero rates and Approach. |
+| LeadReceipt | `bx_3khynkg7` | Check that an intervening steering edit cannot make the survey save receipt arrive ahead of recovery cleanup. |
