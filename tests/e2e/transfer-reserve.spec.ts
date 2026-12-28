@@ -2,7 +2,7 @@ import { test, expect, type Page } from '@playwright/test'
 import type * as Fixture from '../autopilot/transferDialog'
 import { touchViewport } from './touch'
 
-async function open(page: Page, departure: Fixture.Departure) {
+async function open(page: Page, departure: Fixture.Departure, flying = false) {
   await page.route('**/transfer-reserve', (route) =>
     route.fulfill({
       contentType: 'text/html',
@@ -10,17 +10,24 @@ async function open(page: Page, departure: Fixture.Departure) {
     }),
   )
   await page.goto('http://127.0.0.1:5173/transfer-reserve')
-  const host = await page.evaluateHandle(async (departure) => {
-    const path = '/tests/autopilot/transferDialog.ts'
-    const { mount }: typeof Fixture = await import(path)
-    return mount(departure)
-  }, departure)
+  const host = await page.evaluateHandle(
+    async ({ departure, flying }) => {
+      const path = '/tests/autopilot/transferDialog.ts'
+      const { mount }: typeof Fixture = await import(path)
+      return mount(departure, flying)
+    },
+    { departure, flying },
+  )
   const choose = (name: string) => page.getByRole('radio', { name, exact: true })
-  const engage = page.getByRole('button', { name: 'Engage' })
+  const engage = page.getByRole('button', {
+    name: flying ? 'Engage instead' : 'Engage',
+    exact: true,
+  })
   const risk = page.getByRole('checkbox', { name: /risk of being stranded/ })
   const warning = page.locator('.jumpReserve')
   const remaining = page.locator('#route-fuel')
   const actions = () => host.evaluate((host) => host.engagements)
+  if (flying) await choose('Fly to…').click()
   await choose(
     typeof departure === 'string' && departure.endsWith('return') ? 'Earth' : 'Mars',
   ).click()
@@ -33,6 +40,55 @@ async function capture(page: Page, name: string) {
       path: 'artifacts/transfer/' + test.info().project.name + '-' + name + '.png',
     })
 }
+
+test('a short laptop window keeps the flight legs visible when replacing a running transfer', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1366, height: 657 })
+  const { engage, risk, warning, remaining, actions } = await open(page, 14_000, true)
+  const plan = page.getByRole('complementary', { name: 'Flight plan' })
+  const title = plan.getByRole('heading', { name: 'Fly to Mars', exact: true })
+  const table = plan.locator('table')
+  await expect(engage).toHaveText('Engage instead')
+  await expect(table.locator('tbody tr')).toHaveCount(4)
+  for (const [width, height] of [
+    [1366, 657],
+    [1024, 641],
+    [1280, 720],
+    [1024, 768],
+  ] as const) {
+    await page.setViewportSize({ width, height })
+    await plan.evaluate((panel) => {
+      panel.scrollTop = 0
+    })
+    for (const part of [title, table]) await expect(part).toBeInViewport({ ratio: 1 })
+    // The right column owns the scroll. Hidden rows cannot require a
+    // second scroll inside the table to explain the total.
+    expect(
+      await plan.locator('.quote').evaluate((quote) => quote.scrollHeight - quote.clientHeight),
+    ).toBeLessThanOrEqual(1)
+    if (
+      await engage.evaluate(
+        (b) =>
+          b.getBoundingClientRect().bottom > b.closest('aside')!.getBoundingClientRect().bottom + 1,
+      )
+    ) {
+      await expect(plan).toHaveClass(/moreBelow/)
+      await expect(plan.getByText('More ↓')).toBeVisible()
+    } else {
+      await expect(plan).not.toHaveClass(/moreBelow/)
+    }
+    await capture(page, 'in-flight-' + width + '-' + height)
+    await plan.evaluate((panel) => {
+      panel.scrollTop = panel.scrollHeight
+    })
+    for (const part of [remaining, warning, risk, engage])
+      await expect(part).toBeInViewport({ ratio: 1 })
+    await expect(plan).not.toHaveClass(/moreBelow/)
+    await expect(engage).toBeDisabled()
+  }
+  expect(await actions()).toEqual([])
+})
 
 test('a stranded pilot gets directions to Aster Vale on a refused Earth quote', async ({
   page,

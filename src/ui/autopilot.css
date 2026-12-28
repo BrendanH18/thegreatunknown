@@ -152,6 +152,7 @@
       height: 100%;
       margin: 0;
       scroll-margin-block: 6px;
+      scroll-margin-block-start: 28px;
       opacity: 0;
       cursor: pointer;
     }
@@ -232,17 +233,27 @@
   & .legs {
     display: none;
   }
+  /* Give the full set of legs its natural height. The plan owns the
+     scroll so the table cannot lose rows above the totals. */
   & .quote {
-    flex: 1;
-    min-height: 5em;
-    overflow: auto;
-    overscroll-behavior: contain;
+    flex: 1 0 auto;
     overflow-wrap: anywhere;
     & h3 {
+      display: inline;
       font-size: 20px;
       font-weight: 500;
       line-height: 1.25;
     }
+  }
+  & .scrollHint {
+    display: none;
+    margin-left: 10px;
+    color: var(--ice);
+    font-size: 13px;
+    white-space: nowrap;
+  }
+  & .moreBelow .scrollHint {
+    display: inline;
   }
   & .verdict {
     margin-top: 6px;
@@ -346,6 +357,7 @@
     }
   }
   & .engage {
+    scroll-margin-block: 4px;
     width: 100%;
     min-height: 52px;
     font-size: 17px;
@@ -396,7 +408,7 @@
       }
     }
   }
-  @media (max-width: 760px), (max-height: 540px) {
+  @media (max-width: 760px), (max-height: 780px) {
     & section {
       padding: 8px 10px 12px;
     }
@@ -436,6 +448,32 @@
       font-size: 12px;
     }
   }
+  @media (min-width: 761px) and (min-height: 641px) and (max-height: 700px) {
+    height: calc(100dvh - 16px);
+    & header {
+      padding-block: 8px;
+    }
+    & aside {
+      padding-block: 6px;
+      gap: 6px;
+    }
+    & .running {
+      padding-block: 6px;
+      & .tag {
+        display: inline;
+        margin-right: 8px;
+      }
+      & b {
+        display: inline;
+      }
+      & .leg {
+        display: block;
+      }
+    }
+    & td {
+      padding-block: 4px;
+    }
+  }
   @media (max-width: 640px) and (orientation: portrait) {
     &[open] {
       grid-template-columns: minmax(0, 1fr);
@@ -443,20 +481,10 @@
       grid-template-rows: auto minmax(clamp(96px, 17dvh, 160px), 1fr) auto;
     }
   }
-  /* Keep the warning with the estimate. The expanded table, totals and
-     controls share a single scroll area, including in landscape. */
+  /* Fold long routes on small displays so the decision stays in reach. */
   @media (max-width: 640px) and (orientation: portrait), (max-height: 640px) {
-    & .moreBelow h3::after {
-      content: 'More ↓' / '';
-      margin-left: 10px;
-      color: var(--ice);
-      font-size: 13px;
-      white-space: nowrap;
-    }
     & .quote {
       flex: none;
-      min-height: 0;
-      overflow: visible;
     }
     & .quote:has(table:not([hidden])) {
       display: grid;

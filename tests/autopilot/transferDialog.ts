@@ -11,7 +11,7 @@ import { solarSystem } from '../../src/universe'
 // The real opening orbit, transfer solver and paused panel. Vary the tank
 // independently of the orbit and record engagement without flying the leg.
 export type Departure = number | 'lunar return' | 'mars return' | 'mars approach'
-export function mount(departure: Departure) {
+export function mount(departure: Departure, flying = false) {
   const { bodies } = solarSystem()
   const opening = arrive(
     bodies.find((body) => body.id === 'earth')!,
@@ -55,12 +55,12 @@ export function mount(departure: Departure) {
     orbit,
   }
   const autopilot = {
-    engaged: false,
-    request: null,
-    title: '',
-    label: '',
-    phase: 'idle' as const,
-    until: null,
+    engaged: flying,
+    request: flying ? ({ program: 'transfer', targetId: 'moon' } as const) : null,
+    title: flying ? 'Fly to Moon' : '',
+    label: flying ? 'Leave Earth' : '',
+    phase: flying ? ('coasting' as const) : ('idle' as const),
+    until: flying ? time + 5400 : null,
     steering: null,
     cap: 100_000,
     draft: null as AutopilotDraft | null,

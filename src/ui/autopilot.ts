@@ -97,7 +97,7 @@ const markup = `
     <button class="disengage">Disengage</button>
   </div>
   <div class="quote">
-    <h3></h3>
+    <div class="routeHeading"><h3></h3><span class="scrollHint" aria-hidden="true">More ↓</span></div>
     <button class="legs" aria-expanded="false" aria-controls="route-legs">Flight legs</button>
     <p class="verdict" role="status"></p>
     <table id="route-legs" hidden>
@@ -220,8 +220,8 @@ export function createAutopilot(
 
   // Like the station panel, signal more below even with hidden scrollbars.
   const overflow = new IntersectionObserver(
-    ([entry]) => plan.classList.toggle('moreBelow', entry!.intersectionRatio < 1),
-    { root: plan, threshold: 1 },
+    (entries) => plan.classList.toggle('moreBelow', entries.at(-1)!.intersectionRatio < 0.99),
+    { root: plan, threshold: 0.99 },
   )
   overflow.observe(engage)
 
