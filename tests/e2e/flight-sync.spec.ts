@@ -579,6 +579,77 @@ for (const pilot of [false, true]) {
   }
 }
 
+test('an oversized damaged backup blocks replacement without losing the last saved flight', async ({
+  page,
+}) => {
+  const text = readFileSync('tests/fixtures/archive/flight-v3.txt', 'utf8')
+  const session = await page.evaluateHandle(async (text) => {
+    const path = '/src/'
+    const { createPlayer }: typeof Player = await import(path + 'cloud/player.ts')
+    const { openFlightAccount }: typeof Menu = await import(path + 'ui/flightCloud.ts')
+    const { transferWorlds }: typeof Worlds = await import(path + 'flight/transferWorld.ts')
+    const { connections, transact, isRow }: typeof Storage = await import(
+      path + 'game/archiveStorage.ts'
+    )
+    const { reviewLimit }: typeof Originals = await import(path + 'game/archiveRecovery.ts')
+    const { backupKey }: typeof Ledger = await import(path + 'game/archiveSync.ts')
+    const { checksum }: typeof Archive = await import(path + 'game/archive.ts')
+    const player = createPlayer(
+      transferWorlds({
+        async submit() {
+          throw Error('Unexpected star request in Sol')
+        },
+        stats: () => ({}),
+        dispose() {},
+      }),
+    )
+    const signal = new AbortController().signal
+    const offer = await player.fromFile(new Blob([text]), signal)
+    await offer.apply(signal)
+    const db = connections()
+    const key = backupKey('sol')
+    const bytes = new Uint8Array(reviewLimit + 1)
+    bytes[reviewLimit] = 255
+    const digest = '0'.repeat(64)
+    const expected = await checksum(bytes)
+    await transact(db, key, signal, { write: true }, (_, store) =>
+      store.add({ bytes, digest }, key),
+    )
+    const saved = () => player.archive.exportCopy('sol', signal).then((file) => file!.text())
+    const before = await saved()
+    openFlightAccount(document.body, player, 'sol', () => {}, signal)
+    return async () => {
+      const backup = await transact(db, key, signal, {}, (value) => value)
+      const result = {
+        backup:
+          isRow(backup) && backup.digest === digest && (await checksum(backup.bytes)) === expected,
+        exported: (await saved()) === before,
+      }
+      player.dispose()
+      return result
+    }
+  }, text)
+  const before = await flightStorage(page, 'sol')
+  const incoming = JSON.parse(text)
+  incoming.record.voyage.snapshot.targetId = 'mars'
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'different.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify(incoming)),
+  })
+  await page.getByRole('button', { name: 'Replace local save' }).click()
+  const message = page.locator('.transfer-message')
+  await expect(message).not.toHaveText('Checking saves…')
+  expect(await flightStorage(page, 'sol')).toEqual(before)
+  expect(await session.evaluate((check) => check())).toEqual({ backup: true, exported: true })
+  await expect(message).toContainText('previous local save')
+  await expect(message).toContainText('Export')
+  if (process.env.TGU_CLOUD_EVIDENCE)
+    await page.screenshot({
+      path: process.env.TGU_CLOUD_EVIDENCE + '/' + test.info().project.name + '-blocked-import.png',
+    })
+})
+
 for (const cloud of [false, true])
   test(`a damaged older backup stays recoverable through a ${cloud ? 'cloud restore' : 'retry'}`, async ({
     page,
@@ -636,6 +707,10 @@ for (const cloud of [false, true])
           const bytes = new TextEncoder().encode(before)
           const remote = { head: crypto.randomUUID(), latest: true, digest: await checksum(bytes) }
           const local = await transfer.log.state(mode, signal)
+          // A duplicate file must leave the upload and damaged backup alone
+          // even when a real replacement would conflict at its preservation key.
+          const duplicate = await transfer.replace(mode, local, bytes, open, signal)
+          const afterFile = await transfer.log.state(mode, signal)
           const retry = () =>
             cloud
               ? transfer.replace(mode, local, bytes, open, signal, { remote })
@@ -665,6 +740,8 @@ for (const cloud of [false, true])
           const raw = new Uint8Array(await copy!.arrayBuffer())
           const state = await transfer.log.state(mode, signal)
           return {
+            duplicate:
+              duplicate.revision === start.revision && afterFile.pending?.request === receipt,
             dismissed,
             conflict,
             untouched,
@@ -686,6 +763,7 @@ for (const cloud of [false, true])
       { original, cloud },
     )
     expect(result).toEqual({
+      duplicate: true,
       dismissed: true,
       conflict: true,
       untouched: true,

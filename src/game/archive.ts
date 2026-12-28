@@ -32,6 +32,7 @@ import {
   conflict,
   connections,
   counter,
+  equalBytes,
   equalRows,
   hasKey,
   isRow,
@@ -47,6 +48,7 @@ import type { Autosave } from './autosave'
 import { captureHistory } from './history'
 import {
   compareOriginal,
+  encodeBackup,
   encodeOriginal,
   exportOriginal,
   pageOriginals,
@@ -328,7 +330,11 @@ function archive(profile?: PlayerProfile) {
   ) {
     const value = await backupValue(mode, signal)
     if (value === absent) return
-    if (isRow(value) && value.digest === (await checksum(value.bytes))) {
+    if (
+      isRow(value) &&
+      value.bytes.length <= limit &&
+      value.digest === (await checksum(value.bytes))
+    ) {
       // The next slot and backup will already contain these flights. A
       // restore from another file or device can displace a third flight.
       if (value.digest === incoming || value.digest === outgoing) return
@@ -342,7 +348,7 @@ function archive(profile?: PlayerProfile) {
     // exact raw form aside using the same bounded encoding as slot repair.
     // Storage, cancellation and hashing failures above still abort the save.
     signal.throwIfAborted()
-    const bytes = encodeOriginal(value)
+    const bytes = encodeBackup(value)
     return { damaged: { bytes, mark, key: preserved(mode, await checksum(bytes)) } }
   }
 
@@ -684,23 +690,31 @@ function archive(profile?: PlayerProfile) {
     })
   }
 
+  // Do not return an inspected or unchanged flight from a stale observation.
+  async function confirmSelection(
+    { header: saved, row, mark, details }: Awaited<ReturnType<typeof current>>,
+    source: Awaited<ReturnType<typeof observe>>,
+    signal: AbortSignal,
+  ) {
+    if (row !== absent) await access(open, saved.mode, signal, { previous: row, mark })
+    signal.throwIfAborted()
+    return selected(
+      saved,
+      mark,
+      row === absent ? undefined : row.digest,
+      details,
+      source.commitId,
+      source.checkpoint,
+    )
+  }
+
   const common: Omit<RecoverableArchive, 'prepareRecovery'> = {
     exportPreserved: (mode, fingerprint, caller) =>
       run(mode, caller, (signal) => exportOriginal(open, mode, fingerprint, signal, checksum)),
     inspect: (mode, caller) =>
       run(mode, caller, async (signal) => {
         const source = await observe(open, mode, signal)
-        const { header: saved, row, mark, details } = await current(mode, signal, { source })
-        if (row !== absent) await access(open, mode, signal, { previous: row, mark })
-        signal.throwIfAborted()
-        return selected(
-          saved,
-          mark,
-          row === absent ? undefined : row.digest,
-          details,
-          source.commitId,
-          source.checkpoint,
-        )
+        return confirmSelection(await current(mode, signal, { source }), source, signal)
       }),
     async read(input, authority, caller, checkpoint = false) {
       const expected = header(input)
@@ -1189,6 +1203,18 @@ function archive(profile?: PlayerProfile) {
         const local = await observe(open, mode, signal)
         const prior = await current(mode, signal, { read: true, source: local })
         if (prior.mark !== state.revision || prior.header.revision !== state.revision) conflict()
+        // Only file imports can be a no-op. A previous import may have
+        // rewritten the device revision. Compare the whole flight, then
+        // recheck the row and counter after the asynchronous verification.
+        if (
+          !origin &&
+          prior.row !== absent &&
+          (equalBytes(bytes, prior.row.bytes) ||
+            (source.header.seed === prior.header.seed &&
+              Object.is(source.header.time, prior.header.time) &&
+              equalBytes(await serialize(prior.header, record, signal), prior.row.bytes)))
+        )
+          return confirmSelection(prior, local, signal)
         const outgoing =
           prior.record &&
           (await verifiedTransfer(prior.header, prior.record, openWorld, signal, false))

@@ -408,8 +408,9 @@ test('a guest brings a flight to two devices, handles a conflict and restores an
     await openFlights(a)
     await expect(entry(a)).toHaveText('Playing as a guest')
     await expect(a.locator('[data-slot=sol] .record')).toContainText(orbit)
-    const guest = (await flightStorage(a, 'sol'))?.slot
-    expect(guest).toEqual(imported)
+    const guest = (await flightStorage(a, 'sol'))!
+    expect(guest.slot).toEqual(imported)
+    expect(guest.backup).toBeTruthy()
     await button(a, 'Account & saves').click()
     const file = panel(a).locator('input[type=file]')
     await file.setInputFiles({
@@ -428,17 +429,18 @@ test('a guest brings a flight to two devices, handles a conflict and restores an
     await button(a, 'Replace local save').click()
     await expect(panel(a)).toContainText('Could not verify')
     await expect(panel(a)).toContainText(orbit)
-    expect((await flightStorage(a, 'sol'))?.slot).toEqual(guest)
+    expect(await flightStorage(a, 'sol')).toEqual(guest)
     await file.setInputFiles({
       name: 'flight.json',
       mimeType: 'application/json',
       buffer: original,
     })
     await button(a, 'Replace local save').click()
-    await expect(panel(a)).toContainText('Go back to Saved flights', { timeout: 20000 })
+    await expect(panel(a)).toContainText('already saved on this device', { timeout: 20000 })
+    await evidence(a, 'duplicate-import')
     await a.keyboard.press('Escape')
     await expect(a.locator('[data-slot=sol] .record')).toContainText(orbit)
-    expect((await flightStorage(a, 'sol'))?.slot.revision).toBe(imported.revision! + 1)
+    expect(await flightStorage(a, 'sol')).toEqual(guest)
     await a.goto(oldOrigin + '/play')
     await openFlights(a)
     expect((await flightStorage(a, 'sol'))?.slot).toEqual(legacySlot)

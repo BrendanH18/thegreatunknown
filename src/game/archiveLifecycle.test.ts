@@ -5,7 +5,7 @@ import { createShip } from '../ship'
 import { solarSystem } from '../universe'
 import { checksum, createFlightArchive, createPlayerArchive } from './archive'
 import { serialize } from './archiveCodec'
-import { encodeOriginal } from './archiveRecovery'
+import { BackupPreservationError, encodeOriginal, reviewLimit } from './archiveRecovery'
 import * as storage from './archiveStorage'
 import { currentRecord, flightEnvelope, verifyFlight } from './flightRecord'
 import { createProgression, readHistory } from './index'
@@ -247,6 +247,91 @@ it('accepts only a valid date bound to the exact, verified backup bytes', async 
   }
   row.bytes[0] = 0
   await expect(read(stamp)).rejects.toThrow('Invalid flight archive')
+  live.dispose()
+})
+
+it.each(['original file', 'device export'])(
+  'rechecks a duplicate %s without rotating history or queuing an upload',
+  async (source) => {
+    const { live, transfer, access, observe, store } = await device(await checkpoint(3))
+    const state = { revision: header.revision, base: crypto.randomUUID(), pending: null }
+    const file = await serialize({ ...header, revision: 1 }, await checkpoint(7), signal)
+    const first = await transfer.replace(header.mode, state, file, open, signal)
+    const row = access.mock.calls.at(-1)![3]!.next!
+    access.mockClear()
+    vi.mocked(storage.transact).mockClear()
+    const commitId = crypto.randomUUID()
+    const savedAt = 1704000000000
+    const checkpointDigest = 'a'.repeat(64)
+    observe.mockResolvedValue({
+      value: row,
+      mark: first.revision,
+      commitId,
+      savedAt,
+      checkpoint: checkpointDigest,
+      retry: true,
+    })
+    const verifyStart = vi.fn()
+    const world = async () => ({ ...(await open()), verifyStart })
+    const saved = await transfer.replace(
+      header.mode,
+      { ...state, revision: first.revision },
+      source === 'original file' ? file : row.bytes,
+      world,
+      signal,
+    )
+    expect(verifyStart).toHaveBeenCalledOnce()
+    expect(saved).toStrictEqual(first)
+    expect(transfer.details(saved).savedAt).toBe(savedAt)
+    expect(transfer.commitId(saved)).toBe(commitId)
+    expect(transfer.hasCheckpoint(saved)).toBe(true)
+    expect(access).toHaveBeenCalledExactlyOnceWith(
+      expect.anything(),
+      header.mode,
+      expect.anything(),
+      {
+        previous: row,
+        mark: first.revision,
+      },
+    )
+    expect(storage.transact).not.toHaveBeenCalled()
+    expect(store.put).not.toHaveBeenCalled()
+    expect(live.stats().writes).toBe(1)
+    live.dispose()
+  },
+)
+
+it('rejects a stale duplicate file offer before and during the final device comparison', async () => {
+  const { live, transfer, access, row, observe } = await device(await checkpoint(3))
+  const apply = (revision: number) =>
+    transfer.replace(header.mode, { revision, base: null, pending: null }, row.bytes, open, signal)
+  await expect(apply(header.revision - 1)).rejects.toThrow(storage.ArchiveConflict)
+  // A legacy writer may have updated just the row, leaving the old counter.
+  observe.mockResolvedValueOnce({ value: row, mark: header.revision - 1 })
+  await expect(apply(header.revision - 1)).rejects.toThrow(storage.ArchiveConflict)
+  expect(access).not.toHaveBeenCalled()
+  access.mockRejectedValueOnce(new storage.ArchiveConflict())
+  await expect(apply(header.revision)).rejects.toThrow(storage.ArchiveConflict)
+  expect(access.mock.calls[0]?.[3]).toEqual({ previous: row, mark: header.revision })
+  expect(live.stats().writes).toBe(0)
+  live.dispose()
+})
+
+it('refuses a first retry when a damaged backup exceeds the raw preservation limit', async () => {
+  const { live, access, store } = await device(await checkpoint(3))
+  const damaged = { bytes: new Uint8Array(reviewLimit + 1), digest: '0'.repeat(64) }
+  vi.mocked(storage.transact).mockImplementationOnce(async (_, key, _s, _options, visit) => {
+    expect(key).toEqual(['before-transfer', header.mode])
+    return visit(damaged, store, header.revision, storage.absent)
+  })
+  await expect(
+    live.write(header, await checkpoint(4), authority, signal, {
+      preservePrevious: true,
+      retry: true,
+    }),
+  ).rejects.toThrow(BackupPreservationError)
+  expect(access).not.toHaveBeenCalled()
+  expect(live.stats().writes).toBe(0)
   live.dispose()
 })
 

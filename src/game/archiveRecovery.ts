@@ -17,6 +17,20 @@ import {
 // than ordinary export. Never silently flatten a clone into lossy JSON.
 export const reviewLimit = 8 * 1024 * 1024
 class UnsupportedOriginal extends RangeError {}
+export class BackupPreservationError extends RangeError {}
+
+// A slot export cannot rescue a damaged previous save. Distinguish this
+// refusal from a failed review of the current flight.
+export function encodeBackup(value: unknown) {
+  try {
+    return encodeOriginal(value)
+  } catch (error) {
+    if (error instanceof UnsupportedOriginal)
+      throw new BackupPreservationError('Cannot safely preserve the previous local save.')
+    throw error
+  }
+}
+
 function safe(ok: boolean): asserts ok {
   if (!ok)
     throw new UnsupportedOriginal(

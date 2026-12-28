@@ -2,6 +2,7 @@ import type { FlightPlayer } from '../cloud/player'
 import type { Progression, SlotHeader } from '../core/contracts'
 import { clearPendingStart } from '../core/flightStart'
 import { spotKeys } from '../core/spot'
+import { BackupPreservationError } from '../game/archiveRecovery'
 import { ArchiveConflict } from '../game/archiveStorage'
 import type { FlightSlot, Passage } from './journey'
 import type { trackFlight } from './journeyRecord'
@@ -189,9 +190,11 @@ export function flightProgress(
         stopStaleFlight()
       } else {
         report(
-          reason instanceof DOMException && reason.name === 'QuotaExceededError'
-            ? 'Autosave paused · free up space on this device'
-            : 'Autosave unavailable · check browser storage and your saved flights',
+          reason instanceof BackupPreservationError
+            ? 'Autosave paused · cannot preserve the previous local save. Export in Saved flights copies only the last saved flight. New progress is unsaved.'
+            : reason instanceof DOMException && reason.name === 'QuotaExceededError'
+              ? 'Autosave paused · free up space on this device'
+              : 'Autosave unavailable · check browser storage and your saved flights',
         )
         if (!t.nav.paused) schedule(10000)
       }

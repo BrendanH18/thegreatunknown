@@ -2,6 +2,7 @@ import type { Dispatch, Mode, SlotHeader } from '../core/contracts'
 import { isMode, saveModes, transferTimeoutMs } from '../core/cloudProtocol'
 import { statusText, type FlightPlayer, type TransferOffer } from '../cloud/player'
 import { configuration, connectClerk, selectedPlayer, SessionChanged } from '../cloud/clerk'
+import { BackupPreservationError } from '../game/archiveRecovery'
 import { ArchiveConflict } from '../game/archiveStorage'
 import styles from './flightCloud.css?inline'
 import menuStyles from './flightMenu.css?inline'
@@ -221,6 +222,12 @@ function openPanel(
     } catch (error) {
       if (!signal.aborted) {
         showBody()
+        if (error instanceof BackupPreservationError) {
+          report(
+            'The previous local save is too large or in an unsupported format for recovery. Nothing was replaced. Export in Saved flights copies only the current saved flight.',
+          )
+          return
+        }
         report(
           error instanceof SessionChanged
             ? 'Your session changed. Open the account page to sign in again.'
@@ -312,10 +319,17 @@ function openPanel(
                 const header = await offer.apply(
                   AbortSignal.any([signal, AbortSignal.timeout(transferTimeoutMs)]),
                 )
-                guard.replacement = header
+                if (header.revision !== revision) guard.replacement = header
                 return header
               })
             : await offer.apply(signal)
+        if (saved.revision === revision) {
+          if (signal.aborted) return
+          modeSelect.value = mode
+          showBody()
+          report(labels[mode] + ' is already saved on this device. Your saves are unchanged.')
+          return
+        }
         changed = true
         if (signal.aborted) {
           if (!owner.aborted && 'refresh' in origin) origin.refresh()

@@ -2,6 +2,7 @@ import { afterEach, expect, test, vi } from 'vitest'
 import type { FlightPlayer } from '../src/cloud/player'
 import type { FlightRecord, Mode, Progression, SlotHeader } from '../src/core/contracts'
 import { ArchiveConflict } from '../src/game/archiveStorage'
+import { BackupPreservationError } from '../src/game/archiveRecovery'
 import { isPreview } from '../src/core/cloudProtocol'
 import { continueFlight, recentFlights, type OpeningChoice } from '../src/flight/continueFlight'
 import { flightProgress } from '../src/flight/flightProgress'
@@ -793,6 +794,19 @@ test('a failed write stays dirty and warns once, then succeeds after storage ret
   expect(progress.stats()).toMatchObject({ unsaved: true, checkpoints: 0 })
   await vi.advanceTimersByTimeAsync(10000)
   expect(progress.stats()).toMatchObject({ unsaved: false, checkpoints: 1 })
+})
+
+test('a blocked backup warns that Export cannot include new progress', async () => {
+  const { progress, ticks, slot, write, autosave } = setup()
+  slot.replacing = true
+  write.mockRejectedValueOnce(new BackupPreservationError())
+  ticks.nav.target = 'mars'
+  progress.observe()
+  await progress.flush()
+  expect(progress.status()).toMatch(/previous local save.*Export.*last saved flight.*unsaved/)
+  expect(progress.stats()).toMatchObject({ unsaved: true, checkpoints: 0 })
+  expect(slot).toMatchObject({ revision: 1, replacing: true })
+  expect(autosave.clear).not.toHaveBeenCalled()
 })
 
 test('an intervening import or a newer tab stops further autosaves from the stale flight', async () => {
