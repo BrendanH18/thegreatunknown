@@ -713,3 +713,4 @@ and run non-browser checks on their respective Boats.
 | G138 | `bx_mb8b4kw3` | Check the whole footprint before advising a controlled descent on a site that looks clear from above. Cover OP82 and preserve the real ground contact rules. |
 | G139 | `bx_6j3sdbt4` | Respect the actual time when the deck changes keys during a deferred Approach. Keep an immediate, intentional takeover and Cut available. |
 | Lead | `bx_s9sxxgmq` | Verify OP82 dock-to-hover hints, lateral flight near rising terrain and touchdown from Rate. Reuse the integrated journey sandbox. |
+| OP88 | `bx_vursj95c` | Opus 5.6 High verify G137's landing warnings in live flight, during pause and on powered touchdown. Include the OP86 correction to the Move clear message. |
