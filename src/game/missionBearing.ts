@@ -25,9 +25,16 @@ export function surveyCourse(flight: Flight, first: OrbitReading) {
 
 const approachHeight = 4500
 
+function clearDeparture({ orbit, primary, reliefBound }: Flight) {
+  return (
+    (orbit.apoapsis ?? Infinity) >= primary.soi &&
+    orbit.periapsis > primary.body.radius + (reliefBound ?? 0)
+  )
+}
+
 // At 100× the last four kilometres of a missed turn can take less than
 // half a second. Keep the manual recovery within reach, just as we slow
-// before a burn. An armed burn and a clear orbit keep their own clocks.
+// before a burn. Leave a clear flyby alone even just before periapsis.
 export function surveyWarpLimit(flight: Flight, first: OrbitReading) {
   const { ship, primary, orbit } = flight
   if (
@@ -35,14 +42,16 @@ export function surveyWarpLimit(flight: Flight, first: OrbitReading) {
     flight.nodes.length ||
     flight.station?.selected ||
     !needsSurveyTurn(flight) ||
-    canCoastForReading(flight)
+    canCoastForReading(flight) ||
+    clearDeparture(flight)
   )
     return Infinity
   if (inner(ship.position, ship.velocity) <= 0) {
     if ((flight.clearance ?? flight.altitude) <= approachHeight) return 1
   } else if ((orbit.apoapsis ?? Infinity) >= primary.soi) {
-    // On Deimos the ship can leave the moon before ever falling back.
-    return 1
+    // A vertical climb can still leave the moon. Pause fast coasting
+    // once for the braking cue, then let the pilot continue outbound.
+    return 'escape'
   }
   return 100
 }
@@ -81,17 +90,18 @@ export function turnAdvice({ flight, landingOpen }: MissionScene, first: OrbitRe
       hint: 'Check Flights → New & saved flights for an earlier checkpoint.',
     }
   const gap = flight.clearance ?? altitude
-  if (primary.soi - primary.body.radius - top < 5000 && up > 0)
+  const leavingClear = clearDeparture(flight)
+  if (!leavingClear && primary.soi - primary.body.radius - top < 5000 && up > 0)
     return {
       detail: bearingSteps.brake,
       hint:
         'If still upright after Launch, hold Back until Up changes to Down. Release, then choose Auto → Approach. ' +
         landing,
     }
-  if (up > 0 && (flight.orbit.apoapsis ?? Infinity) >= primary.soi)
+  if (leavingClear || (up > 0 && (flight.orbit.apoapsis ?? Infinity) >= primary.soi))
     return {
       detail: bearingSteps.escape,
-      hint: 'Stay at 1×. The ship may leave this moon before turning back. Check the path in Orbit and plan a braking burn if fuel allows. Your first reading stays on record.',
+      hint: 'Check the path in Orbit. To stay near this moon, return to 1× and plan a braking burn if fuel allows. Your first reading stays on record.',
     }
   if (
     gap > 0 &&

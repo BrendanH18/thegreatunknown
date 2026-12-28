@@ -17,6 +17,7 @@ export const baselineDegrees = 45
 // next action. A collision warning takes the strip's place in flight.
 export const bearingSteps = {
   check: 'Check your path in Orbit',
+  climb: 'Climb above the mean surface',
   escape: 'Leaving this moon · Check Orbit',
   plan: 'Maps → Orbit → Survey course',
   review: 'Orbit → Review planned burn',

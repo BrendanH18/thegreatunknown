@@ -860,3 +860,4 @@ and run non-browser checks on their respective Boats.
 | Lead | `bx_w4fzpwje` | Build the integrated game after the surface guidance changes and prepare clean copies for all release checks. |
 | G168 | `bx_39feahrq` | Keep the rough-ground reserve through Settle and wait for drift to stop when fuel allows. Retain timely last-tap guidance. |
 | G169 | `bx_unvzxhxv` | Follow the actual low-fuel cues through drift, braking onto a rough site and final Settle. Reproduce OP109 and add player regressions. |
+| Lead | `bx_2qr3q645` | Check OP110 departures, warnings and panel instructions. Verify G168 in the cockpit panel. |

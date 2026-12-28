@@ -483,7 +483,7 @@ function scanHint(
   const { flight, journal, shipLog, merit } = scene
   const { ship, primary, altitude, target } = flight
   const selected = target?.body.id === primary.body.id
-  if (altitude < 0) return 'Climb above the mean surface'
+  if (altitude < 0) return bearingSteps.climb
   if (type === 'dust') {
     if (!selected) return 'Target this world to collect dust'
     const limit = dustRange(primary.body)

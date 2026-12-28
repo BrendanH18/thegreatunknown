@@ -78,6 +78,18 @@ it.each([
     })
     await until(() => t.current().time >= proof.time + 10, 11)
 
+    if (bodyId === 'deimos') {
+      // A risky climb gets one warning. A pilot can still choose to
+      // leave, or briefly accelerate and return to the landing controls.
+      play.dispatch({ type: 'warp', factor: 100 })
+      expect(t.nav.warp).toBe(1)
+      expect(play.read().message).toContain('Press again to warp')
+      play.dispatch({ type: 'warp', factor: 100 })
+      await until(() => t.current().time >= proof.time + 15, 1)
+      expect(t.nav.warp).toBe(100)
+      play.dispatch({ type: 'warp', factor: 1 })
+    }
+
     deck.command({ type: 'toggle' })
     if (bodyId === 'deimos') {
       // Approach can coast but cannot point thrust down to prevent an escape.

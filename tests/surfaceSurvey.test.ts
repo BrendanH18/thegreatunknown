@@ -521,6 +521,31 @@ it.each([
   60000,
 )
 
+it('lets a pilot leave Enceladus after turning for the first bearing', async () => {
+  const run = await openFlight(
+    JSON.parse(
+      readFileSync('tests/fixtures/archive/enceladus-bearing.txt', 'utf8'),
+    ) as FlightRecord,
+  )
+  const { play, t, until, missionScene } = run
+  await turnForSurvey(run)
+  play.dispatch({ type: 'panel', panel: 'orbit' })
+  const departure = { time: t.current().time + 90, prograde: 150, normal: 0, radial: 0 }
+  play.dispatch({ type: 'burn', nodes: [departure] })
+  for (let i = 0; i < 1000 && play.read().planner?.state === 'computing'; i++) play.present(1, 0)
+  play.dispatch({ type: 'execute' })
+  expect(play.read().planner?.guidance, play.read().message).toBeTruthy()
+  await until(() => !play.read().planner?.guidance, 120)
+  expect(play.read().message).toContain('Burn complete')
+  expect(t.current().orbit.apoapsis).toBeNull()
+  expect(missionHint(missionScene())).toContain('Leaving this moon')
+  play.dispatch({ type: 'warp', factor: 100 })
+  expect(t.nav.warp, play.read().message).toBe(100)
+  await until(() => run.ship.frameId !== 'enceladus', 30)
+  expect(run.ship.integrity).toBe(1)
+  expect(t.missions!.ledger.active?.proofs).toHaveLength(1)
+}, 30000)
+
 it('shows the recovery action in the live impact warning after a missed survey turn', async () => {
   const record = JSON.parse(
     readFileSync('tests/fixtures/archive/enceladus-bearing.txt', 'utf8'),

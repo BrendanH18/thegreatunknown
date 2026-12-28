@@ -670,9 +670,10 @@ export function createLandingPanel(
       display.mode === 'approach' ||
       (display.mode === 'rate' && display.vertical <= 0 && display.reading.gap < 40)
     if (
-      recovering &&
+      (recovering || display.settling) &&
       (instruction === bearingSteps.approach ||
         instruction === bearingSteps.brake ||
+        instruction === bearingSteps.climb ||
         instruction === bearingSteps.check)
     )
       instruction = ''

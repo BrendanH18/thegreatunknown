@@ -115,6 +115,7 @@ export function createActions(t: Ticks, io: IO) {
   let debugIn = 0
   let timeout = 0
   let restorePause = false
+  let escapeNoticeFor: OrbitReading | null = null
   let disposed = false
   let thermalIn = 0
   let status = ''
@@ -134,6 +135,18 @@ export function createActions(t: Ticks, io: IO) {
     session.message = text
     session.messageIsStatus = false
     audio.cue(cue)
+  }
+  // A vertical launch may leave a moon before the planned turn. Give the
+  // pilot one chance to brake, then honour a deliberate outbound coast.
+  function checkSurveyCoast(first: OrbitReading) {
+    const limit = surveyWarpLimit(t.current(), first)
+    if (limit !== 'escape') {
+      escapeNoticeFor = null
+      return limit
+    }
+    if (escapeNoticeFor === first) return 100
+    escapeNoticeFor = first
+    return 'escape'
   }
   // Level or trim can leave too little power to slow a descent. Keep
   // the acknowledgement for the deck, but let the HUD show the danger
@@ -451,7 +464,8 @@ export function createActions(t: Ticks, io: IO) {
         if (rate > 1 && planning.coastLeft(t.current().time) <= 0)
           return note('Approaching burn · execute or clear the plan', 'alert')
         if (rate > 1 && session.firstBearing && !planning.display.guidance) {
-          const limit = surveyWarpLimit(t.current(), session.firstBearing)
+          const limit = checkSurveyCoast(session.firstBearing)
+          if (limit === 'escape') return note('Leaving moon · Press again to warp', 'alert')
           if (rate > limit) return note('Check survey path · Warp limit ' + limit + '×', 'alert')
         }
         const hold = t.ship.hold
@@ -553,9 +567,13 @@ export function createActions(t: Ticks, io: IO) {
     const drops = t.stats().warpDrops
     const supported = t.ship.landed
     if (!automatic && !guiding && session.firstBearing && t.nav.warp > 1) {
-      const limit = surveyWarpLimit(t.current(), session.firstBearing)
-      if (t.nav.warp > limit && t.warp(limit))
+      const limit = checkSurveyCoast(session.firstBearing)
+      if (limit === 'escape') {
+        if (t.warp(1)) note('Leaving moon · Check survey path', 'alert')
+      } else if (t.nav.warp > limit && t.warp(limit))
         note('Back to ' + limit + '× · Check survey path', 'alert')
+    } else if (automatic || guiding || controls.throttle || !session.firstBearing) {
+      escapeNoticeFor = null
     }
     t.tick(dt, game.journal.upgrades.engine, game.journal.upgrades.shield)
     if (guiding) lesson?.guidance()
