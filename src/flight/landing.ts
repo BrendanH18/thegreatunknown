@@ -94,7 +94,10 @@ export function createLanding(
   let descending = false
   let manual = 0
   let canTrim = false
+  let engine = 0
   let info = ''
+  let refusal = ''
+  let refusalUntil = 0
   let failure = ''
   let aim: Readonly<Vec3> | null = null
   let display: Mutable<LandingDisplay> | null = null
@@ -159,10 +162,10 @@ export function createLanding(
       display.north === 0
     )
   }
-  function setMode(mode: LandingMode) {
+  function setMode(mode: LandingMode, orbitalDescent = false) {
     const d = read()
-    if (descending) computer?.disengage('')
-    descending = false
+    if (descending && !orbitalDescent) computer?.disengage('')
+    descending = orbitalDescent
     launching = false
     pilot.reset()
     aim = null
@@ -173,8 +176,20 @@ export function createLanding(
     canTrim = false
     nav.warp = 1
     nav.rails = false
-    ship.hold = 'manual'
+    if (!descending) ship.hold = 'manual'
     info = ''
+    refusal = ''
+  }
+  function refuse(reason: string) {
+    // Keep the reason through normal pilot updates, even at accelerated pace.
+    refusal = reason
+    refusalUntil = performance.now() + 5000
+  }
+  function pilotMessage() {
+    if (refusal && performance.now() >= refusalUntil) refusal = ''
+    // The HUD relies on the live impact warning even with the deck closed.
+    if (refusal && !info.startsWith('Impact ') && !info.startsWith('Low fuel')) return refusal
+    return (descending && computer?.display.label) || info
   }
   function hoverThrottle(g: LandingReading) {
     return ((ship.dryMass + ship.fuel) * g.gravity) / thrust
@@ -290,6 +305,27 @@ export function createLanding(
       info = d.reading.hazard || 'No solid ground here'
       return
     }
+    if (c.type === 'mode' && (c.mode === 'approach' || c.mode === 'ascent')) {
+      if (c.mode === 'approach' && !body.atmosphere && d.reading.gap > 5000 && computer) {
+        // engage takes ownership only on success, including any active burn.
+        const reason = computer.engage({ program: 'descend', clearance: 250 }, time)
+        if (reason) return refuse(reason)
+        setMode('approach', true)
+        return
+      }
+      // Check the first command without touching the live pilot's borrowed aim,
+      // ascent phase, trim or targets. Only an accepted request takes over.
+      const trial = createLandingPilot(sources).plan(
+        body,
+        ship,
+        d.reading,
+        { mode: c.mode, vertical: 0, east: 0, north: 0 },
+        nav.controls,
+        options.journal?.upgrades.engine ?? engine,
+      )
+      if (trial.outcome === 'abort') return refuse(trial.message)
+    }
+    refusal = ''
     computer?.disengage('')
     planning.cancel('Landing controls selected')
     if (c.type === 'throttle') {
@@ -313,13 +349,6 @@ export function createLanding(
     const trim = c.mode === 'level' || c.mode === 'manual' ? takeoverTrim() : 0
     setMode(c.mode)
     manual = nav.controls.throttle = trim
-    if (c.mode === 'approach' && !body.atmosphere && d.reading.gap > 5000 && computer) {
-      const refusal = computer.engage({ program: 'descend', clearance: 250 }, time)
-      if (refusal) {
-        setMode('manual')
-        info = refusal
-      } else descending = true
-    }
   }
 
   function local() {
@@ -340,6 +369,7 @@ export function createLanding(
   // Read the committed state before either solver can spend a tick.
   function prepare(now: number, level: number) {
     updateClock(now)
+    engine = level
     aim = null
     canTrim = false
     const p = ship.position
@@ -473,8 +503,7 @@ export function createLanding(
       failure ||
       (ship.landed && (info || (nav.paused && 'Stable support'))) ||
       (local() && gear.message) ||
-      (descending && computer?.display.label) ||
-      info
+      pilotMessage()
     d.fuel = ship.fuel
     d.hover = hoverThrottle(d.reading)
     // Pause clears physical input. The panel can still show the last

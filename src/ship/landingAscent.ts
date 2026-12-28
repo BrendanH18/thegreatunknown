@@ -75,8 +75,7 @@ export function createLandingAscent(
     // Even an instantaneous burn at the surface needs this much speed
     // to match the energy of a circle at the lowest admissible radius.
     const ideal = Math.sqrt(body.mu * (2 / r - 1 / floor)) - norm(ship.velocity)
-    if (have < ideal)
-      return `Orbit needs at least ${Math.ceil(ideal)} m/s Δv · ${Math.floor(have)} left`
+    if (have < ideal) return `Orbit needs ≥${Math.ceil(ideal)} m/s Δv · ${Math.floor(have)} left`
     if (body.atmosphere && body.atmosphere.density > 0.02)
       return 'Air too dense for assisted ascent'
     const cost = climbCost(body.mu, r, goal, vertical, forward, full)
@@ -85,8 +84,7 @@ export function createLandingAscent(
     // Budget the initial vertical burn in addition to the usual estimate
     // for a low, fast climb. Keep the flight computer's steering reserve.
     const need = cost + (climb * full) / (full - gravity) + 25
-    if (have < need)
-      return `Ascent needs about ${Math.ceil(need)} m/s Δv · ${Math.floor(have)} left`
+    if (have < need) return `Ascent needs ≈${Math.ceil(need)} m/s Δv · ${Math.floor(have)} left`
     primary = body.id
     return ''
   }

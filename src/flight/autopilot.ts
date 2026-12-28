@@ -1,6 +1,7 @@
 import { createProgram } from '../autopilot'
 import { troubleAhead } from '../autopilot/flightPlan'
 import { hazardRadius, sourceOf } from '../autopilot/orbits'
+import { descentSite } from '../autopilot/surface'
 import type {
   AutopilotDisplay,
   AutopilotDraft,
@@ -550,6 +551,13 @@ export function createAutopilot({ ship, nav, planning, system, terrain, rates, r
     if (request.program === 'plan' && !planned().length) return 'Add a burn first'
     let chosen: AutopilotProgram
     try {
+      // The deck can ask for a descent without first opening a quote.
+      // Reject an unsuitable orbit before cancelling the current controls.
+      if (request.program === 'descend') {
+        tree ??= createEphemeris(system)
+        const site = descentSite({ tree, ship, terrain }, request.clearance)
+        if (typeof site === 'string') return site
+      }
       // The same instance still knows what it searched for the estimate.
       chosen = ready?.program ?? createProgram(request, system.bodies)
     } catch (error) {

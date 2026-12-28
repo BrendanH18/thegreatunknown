@@ -101,8 +101,14 @@ export function createLandingPilot(sources?: readonly GravitySource[]): LandingP
       return result
     }
     if (mode !== 'level' && full <= load) return abort('Too heavy to hover')
-    if (mode === 'approach' && (stats.drift > 80 || gap > 5_000))
-      return abort(body.atmosphere ? 'Slow down and descend first' : 'Use Descend and hover first')
+    if (mode === 'approach' && (stats.drift > 80 || gap > 5_000)) {
+      if (!body.atmosphere) return abort('Use Descend and hover first')
+      return abort(
+        gap > 5_000
+          ? 'Approach needs a pad gap of 5 km or less'
+          : 'Approach needs drift of 80 m/s or less',
+      )
+    }
 
     let lift = full * throttle
     let eastRate = 0

@@ -65,6 +65,7 @@ const count = (value: number) => whole.format(value)
 const km = (value: number) => count(value / 1000)
 
 type Terrain = NonNullable<Situation['terrain']>
+type SurfaceState = Pick<Situation, 'tree' | 'ship' | 'terrain'>
 
 interface Site {
   readonly source: GravitySource
@@ -73,7 +74,7 @@ interface Site {
 }
 
 /** The airless ground below, or why there is none. */
-function siteOf({ tree, ship, terrain }: Situation): Site | string {
+function siteOf({ tree, ship, terrain }: SurfaceState): Site | string {
   const source = sourceOf(tree, ship.frameId)
   const { body } = source
   if (ship.landed) return 'On the ground'
@@ -264,6 +265,26 @@ function total(legs: readonly QuoteLeg[]) {
   return legs.reduce((sum, leg) => sum + leg.deltaV, 0)
 }
 
+/** Check the same entry conditions before handover and while flying the descent. */
+export function descentSite(
+  situation: SurfaceState,
+  clearance: number,
+  begun = false,
+): Site | string {
+  if (!(clearance >= 20 && clearance <= 5000)) return 'Choose a height of 20 to 5,000 m'
+  const site = siteOf(situation)
+  if (typeof site === 'string') return site
+  const { source, body, terrain } = site
+  const orbit = orbitOf(situation.ship, body.mu)
+  if (!orbit) return site
+  const low = descentRadius(source, parkingRadius(source, terrain)!)
+  if (orbit.apoapsis === null) return 'Enter orbit first'
+  // A tide may lift it over the limit once the descent is under way.
+  if (!begun && orbit.apoapsis > low)
+    return `Lower the orbit first · below ${km(low - body.radius)} km`
+  return site
+}
+
 function createHover(clearance: number): AutopilotProgram {
   const memory = fresh()
   let begun = false
@@ -272,22 +293,6 @@ function createHover(clearance: number): AutopilotProgram {
   let plane: Vec3 | null = null
   /** Why there was no visit, once the ship is on its way back without one. */
   let missed = ''
-
-  /** The site to descend to, or a reason not to. */
-  function check(situation: Situation): Site | string {
-    if (!(clearance >= 20 && clearance <= 5000)) return 'Choose a height of 20 to 5,000 m'
-    const site = siteOf(situation)
-    if (typeof site === 'string') return site
-    const { source, body, terrain } = site
-    const orbit = orbitOf(situation.ship, body.mu)
-    if (!orbit) return site
-    const low = descentRadius(source, parkingRadius(source, terrain)!)
-    if (orbit.apoapsis === null) return 'Enter orbit first'
-    // A tide may lift it over the limit once the descent is under way.
-    if (!begun && orbit.apoapsis > low)
-      return `Lower the orbit first · below ${km(low - body.radius)} km`
-    return site
-  }
 
   function climbFrom(site: Site, ship: Borrowed<Ship>, normal: Vec3) {
     const { position: p, velocity: v } = ship
@@ -354,7 +359,7 @@ function createHover(clearance: number): AutopilotProgram {
   return {
     title: `Hover at ${count(clearance)} m`,
     *quote(situation) {
-      const site = check(situation)
+      const site = descentSite(situation, clearance, begun)
       if (typeof site === 'string') return refuse(site)
       const { ship, time, level } = situation
       const { mu, radius } = site.body
@@ -429,7 +434,7 @@ function createHover(clearance: number): AutopilotProgram {
         home = climbTo(site, Math.max(parkingRadius(site.source, site.terrain)!, above))
       }
       if (home) return yield* goHome(home, situation)
-      const site = check(situation)
+      const site = descentSite(situation, clearance, begun)
       if (typeof site === 'string') return { kind: 'stop', reason: site }
       begun = true
       const { time, ship } = situation
