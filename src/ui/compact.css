@@ -559,7 +559,7 @@
         margin-top: 4px;
       }
     }
-    &.cockpit > .guidance:not([hidden]) ~ .lesson[data-tip] {
+    &.cockpit > .guidance:not([hidden]) ~ .lesson:is([data-tip], [data-stage='replay']) {
       position: absolute;
       inset: calc(50% + 14px) var(--tip-right, var(--edge)) auto var(--edge);
       margin: 0;
@@ -583,7 +583,10 @@
     }
     /* During a burn the warp row is free. A two-line survey receipt
        fits below Disengage and above the physical cockpit display. */
-    &.cockpit > .guidance[data-auto='burning'] ~ .lesson[data-tip] ~ .mission.feedback {
+    &.cockpit
+      > .guidance[data-auto='burning']
+      ~ .lesson:is([data-tip], [data-stage='replay'])
+      ~ .mission.feedback {
       top: 102px;
       bottom: auto;
       max-width: calc(100% - 2 * var(--edge));
@@ -1046,7 +1049,8 @@
 @media (max-width: 470px) and (min-height: 480px) {
   #hud .tgu.with-entry:not(.paused, .landingOpen):has(> section[hidden]) {
     & > .guidance:not([hidden]):has(~ .lesson:is([data-stage='countdown'], [data-stage='firing'])),
-    &.cockpit > .guidance:not([hidden], [data-auto]):has(~ .lesson:not([hidden])) {
+    &.cockpit > .guidance:not([hidden], [data-auto]),
+    &.cockpit > .guidance[data-auto='burning']:not([hidden], :has(~ .lesson)) {
       background: none;
       border-color: transparent;
       text-shadow: var(--outline);
@@ -1057,9 +1061,10 @@
         text-shadow: inherit;
       }
     }
-    /* A custom burn keeps guidance live through Hide tips. Anchor the
-       lesson or Replay below the sight and the log in the vacant warp row. */
-    &.cockpit:has(> .guidance:not([hidden], [data-auto]) ~ .lesson:not([hidden])) {
+    /* During a burn, anchor any lesson below the sight and put the log
+       in the vacant warp row even if the lesson is absent. */
+    &.cockpit:has(> .guidance:not([hidden], [data-auto])),
+    &.cockpit:not(:has(> .lesson)):has(> .guidance[data-auto='burning']:not([hidden])) {
       & > .lesson {
         position: absolute;
         inset: calc(50% + 18px) var(--edge) auto;
@@ -1153,7 +1158,7 @@
       }
     }
     &.cockpit
-      > .guidance:not([data-auto])
+      > .guidance
       ~ .lesson:is([data-stage='busy'], [data-stage='offer'], [data-stage='replay']),
     &
       > .lesson:is(
@@ -1204,7 +1209,7 @@
          screen or taller sky can fit the full lesson text. */
       &:has(> .lesson:is([data-tip='countdown'], [data-tip='firing'])),
       &.cockpit:has(
-          > .guidance:not([hidden], [data-auto]) ~ .lesson:not([hidden]),
+          > .guidance:not([hidden]),
           > .guidance[hidden] ~ .lesson[data-stage='replay'],
           > .lesson[data-stage='done'],
           > .lesson:not([hidden], [data-tip], [data-stage='replay'])
@@ -1275,11 +1280,7 @@
     /* Share the compact cockpit instruments between the invitation and
        the active lesson. Keep all readings in place as feedback changes. */
     @media (height <= 560px) {
-      &.cockpit:has(
-          > .guidance[data-auto]:not([hidden]) ~ .lesson[data-stage='offer'][data-tip],
-          > .guidance[hidden] ~ .lesson:not([hidden]),
-          > .guidance:not([data-auto]) ~ .lesson:not([hidden])
-        ) {
+      &.cockpit:has(> .guidance:not([hidden]), > .lesson:not([hidden])) {
         & nav svg {
           width: 18px;
           height: 18px;

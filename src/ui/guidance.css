@@ -152,13 +152,12 @@
   }
 }
 
-/* Keep all four burn readings beside the lesson, invitation or Replay.
-   A pilot's own burn needs the same space as the tutorial burn. The
-   cockpit display hangs lower on tablets and rises between the panels
-   on wider screens. */
+/* Keep all four burn readings above the instruments. Away from Earth
+   the lesson panel can be absent for the whole flight. */
 @media (min-width: 761px) and (height > 510px) {
   .tgu:not(.paused):has(> section[hidden]):is(
-      :has(> .guidance:not([hidden], [data-auto]) ~ .lesson),
+      :has(> .guidance:not([hidden], [data-auto])),
+      .cockpit:has(> .guidance:not([hidden])),
       :has(> .guidance[hidden] ~ .lesson[data-stage='check']),
       .cockpit:has(> .guidance[hidden] ~ .lesson:not([hidden], [data-stage='replay']))
     ) {
@@ -176,6 +175,10 @@
     }
     & > .guidance {
       grid-template-columns: repeat(4, auto) 54px;
+      &[data-auto] {
+        width: min(420px, 50% - var(--edge) - 4px);
+        grid-template-columns: repeat(4, auto) max-content;
+      }
       & .phase {
         grid-column: 1 / 5;
       }
@@ -236,6 +239,10 @@
           text-shadow: inherit;
         }
       }
+      & > .guidance:not([hidden]) ~ .lesson[data-stage='offer'] .brief {
+        background: none;
+        box-shadow: none;
+      }
     }
   }
   /* Match the wider toolbar's reservation below Hide tips when the pilot
@@ -273,8 +280,7 @@
   #hud:not(:has(dialog[open])):has(
       > div:not([hidden])
         > .tgu.cockpit.with-entry:not(.paused, .landingOpen, .stationOpen, [hidden])
-        > .guidance:not([data-auto])
-        ~ .lesson:not([hidden])
+        > :is(.guidance:not([hidden]), .lesson:not([hidden]))
         ~ section[hidden]
     ) {
     & .tgu {
@@ -306,6 +312,8 @@
         & .brief {
           padding: 0;
           border: 0;
+          background: none;
+          box-shadow: none;
           & small {
             display: inline;
             letter-spacing: normal;
@@ -323,9 +331,11 @@
           background: #0a2135;
         }
       }
-      /* A pilot's own burn also needs the top row for guidance and Abort. */
+      /* Fit the lesson between the sight and the ship state during
+         guidance, even when the taller coast readout is showing. */
       & > .guidance:not([hidden]) ~ .lesson {
-        top: calc(50% + 50px);
+        top: calc(50% + 38px);
+        margin-top: 0;
       }
       /* After the log clears, Replay leaves the objective visible here. */
       & > .mission {

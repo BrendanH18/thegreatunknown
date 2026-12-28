@@ -269,6 +269,90 @@ const customViews = [
   split,
 ]
 
+// Rotate across the inline warp breakpoint while the command stays live.
+// In a distant start the lesson is absent, even when tips were never hidden.
+for (const start of ['distant', 'offer', 'replay'] as const) {
+  for (const automatic of [false, true]) {
+    const kind = automatic ? 'autopilot' : 'manual'
+    test(`cockpit guidance stays clear through coast and burn · ${start} · ${kind}`, async ({
+      page,
+    }) => {
+      const button = (name: string) => page.getByRole('button', { name, exact: true })
+      const guidance = page.locator('.guidance')
+      const stop = button(automatic ? 'Disengage' : 'Abort burn')
+      const lesson = page.locator('.lesson')
+      const setup = start === 'distant' ? '/play?mode=unknown&galaxy=42' : '/play?mode=sol'
+      await lowDetail(page)
+      await page.addInitScript(installClock)
+      await page.setViewportSize(split)
+      await page.goto(setup)
+      await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', {
+        timeout: 60_000,
+      })
+      await advance(page, 8)
+      if (start === 'replay') await button('Skip lesson').tap()
+      if (start === 'distant') await expect(lesson).toHaveCount(0)
+      else await expect(lesson).toHaveAttribute('data-stage', start)
+      await page.locator('.cycleView').tap()
+      await advance(page, 8)
+      await expect(page.locator('.tgu')).toHaveClass(/cockpit/)
+
+      async function check(phase: 'burn' | 'coast') {
+        const views = start === 'distant' ? [...screens.landscape, ...customViews] : customViews
+        for (const { width, height } of views) {
+          await page.setViewportSize({ width, height })
+          await advance(page, 8)
+          const label = `${start}-${kind}-${phase}-${width}x${height}`
+          await expect(guidance).toBeVisible()
+          if (phase === 'coast') {
+            await expect(guidance).toHaveAttribute('data-auto', 'coasting')
+            await expect(guidance.locator('.warp')).toHaveCount(width <= 470 ? 1 : 0)
+            await reachable(button('Decrease time warp'))
+            await reachable(button('Increase time warp'))
+          } else {
+            if (automatic) await expect(guidance).toHaveAttribute('data-auto', 'burning')
+            else await expect(guidance.locator('.remaining')).toHaveText('20.00 m/s')
+            for (const reading of ['ignition', 'duration', 'pointing', 'remaining'])
+              await expect(guidance.locator('.' + reading)).toBeInViewport({ ratio: 1 })
+          }
+          await opening(page, label, true, instrumentFace(width, height))
+          expect.soft((await page.evaluate(layout)).issues, label).toEqual([])
+          await reachable(stop)
+          await reachable(button('Pause'))
+          for (const action of await lesson.locator('button:visible').all()) await reachable(action)
+        }
+      }
+
+      await button('Open map').tap()
+      const picker = page.locator('dialog.picker')
+      if (automatic) {
+        await picker.getByRole('button', { name: /^Autopilot/ }).tap()
+        await page.getByText('Change altitude', { exact: true }).tap()
+        await button('Engage').tap()
+        await advance(page, 120)
+        await check('burn')
+        await advance(page, 8500, '.guidance[data-auto=coasting]')
+        await check('coast')
+      } else {
+        await picker.getByRole('button', { name: /^Orbit/ }).tap()
+        const chart = page.getByRole('dialog', { name: 'Orbit planner' })
+        await chart.locator('[name=time]').fill('2700')
+        await chart.locator('[name=prograde]').fill('20')
+        await button('Add burn').tap()
+        await chart.getByRole('button', { name: /execute next burn/i }).tap()
+        await advance(page, 8)
+        await check('coast')
+        await advance(page, 8500, '.guidance:not([hidden], [data-auto])')
+        await check('burn')
+      }
+      await stop.tap()
+      await advance(page, 8)
+      await expect(guidance).toBeHidden()
+      if (!automatic) await expect(page.locator('.mission.feedback')).toContainText('Burn aborted')
+    })
+  }
+}
+
 async function armCustomBurn(page: Page, state: 'busy' | 'offer') {
   await page.setViewportSize(split)
   const flight = await survey(page, state === 'offer')

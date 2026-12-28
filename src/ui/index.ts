@@ -273,6 +273,20 @@ export function createHud(
     if (inline) find('.abort').before(warpControls)
     else navigation.before(warpControls)
   }
+  // Rotation can cross the phone breakpoint between instrument samples.
+  // Move the controls with the layout so they never cover the countdown.
+  function placeCoastWarp() {
+    const kind = guidance.dataset.auto
+    placeWarp(
+      !guidance.hidden &&
+        (kind === 'coasting' || kind === 'planning') &&
+        !paused &&
+        tray.hidden &&
+        !picker.dialog.open &&
+        narrow.matches,
+    )
+  }
+  narrow.addEventListener('change', placeCoastWarp, { signal: lifetime.signal })
   const power = find<SVGElement>('.power')
   const names = new Map<string, string>()
   let indexed: WeakSet<Session['journal']['discoveries']> | undefined
@@ -642,13 +656,7 @@ export function createHud(
     coastSpeed = auto?.fastCoast
     leg = auto?.label
     readGuidance(session)
-    placeWarp(
-      (stage === 'coasting' || stage === 'planning' || !!session.planner?.coasting) &&
-        !paused &&
-        tray.hidden &&
-        !picker.dialog.open &&
-        narrow.matches,
-    )
+    placeCoastWarp()
     const fast = auto?.fastCoast
     const canFastForward = fast === 'available'
     write('.factor', paused ? 'Paused' : fast === 'active' ? 'Fast' : warp + '×')

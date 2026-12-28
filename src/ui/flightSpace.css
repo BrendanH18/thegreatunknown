@@ -1183,7 +1183,8 @@
         .tgu.cockpit
           > .guidance:not([hidden], [data-auto])
           ~ .lesson:not([hidden])
-          ~ section[hidden]
+          ~ section[hidden],
+        .tgu.cockpit > .guidance:not([hidden]) ~ .lesson:not([hidden], [data-tip]) ~ section[hidden]
       )
       > .flight-sound:not([hidden]) {
       top: calc(45% - 22px);
