@@ -792,3 +792,4 @@ and run non-browser checks on their respective Boats.
 | G145 | `bx_3v7gg2cw` | Fly the final 40 m in the OP91 reproductions. Check real fuel and advice across worlds, modes and delayed reactions. |
 | Lead | `bx_vsdgsj5j` | Keep the low fuel alert and the right control visible while following Approach, Rate and Settle on short phones. Verify fully reachable controls. |
 | G146 | `bx_ee54smsu` | Keep the offline resume notice accurate during a pending retry. Test both successful and delayed reconnects. |
+| OP92 | `bx_8u7w5hss` | Opus 5.6 High recheck of OP91, G144–145, warning consistency and the final 40 metres on short phones. |
