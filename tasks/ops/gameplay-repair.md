@@ -489,3 +489,4 @@ and run non-browser checks on their respective Boats.
 | G116 | `bx_53j3zrad` | Check the Stormwatch high orbit directions when a full ship cannot reach a large moon from low Jupiter orbit |
 | Lead | `bx_hy83yh5x` | Compare correction labels with the actual priced manoeuvre on solar and lunar returns, and verify the short tablet sound choices |
 | Lead | `bx_hy83yh5x` | Keep the high orbit confirmation useful on a trip to a moon as well as Saturn, verify on three browsers |
+| OP58 | `bx_2wb85fsn` | Check priced manoeuvres after OP53 and the full route from low Jupiter orbit to a Stormwatch departure |

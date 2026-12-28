@@ -60,7 +60,7 @@ const groupDigits = (digits: string) => quantity.format(Number(digits))
 const grouped = (reading: string) => reading.replace(/^-?\d{4,}/, groupDigits)
 const highOffer = `Tug for long transfers · ${highOrbitFeeKg}\u00a0kg fee. Full tank required.`
 const highTitle = `${quantity.format(highOrbitAltitude / 1000)} km above Jupiter`
-const highHint = 'Two-body tug · Skip the coast, then plan a transfer to Saturn.'
+const highHint = 'Two-body tug · Skip the coast, then use Autopilot → Fly to…'
 const closingWarning = 'Brake to 0.30 m/s or less'
 const closingLimit = 'Capture limit · 0.30 m/s closing speed'
 function rangeChange(rate: number) {

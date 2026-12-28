@@ -34,9 +34,19 @@ the advice through Guided approach, Capture and Service ship, then
 [confirmed the lift](Quote.png). It charged 500 kg and released the ship
 6,000,000 km above Jupiter. The [new Ganymede quote](Lifted.png) enabled
 Engage at 5,736 m/s with 1,209.72 kg projected to remain. The mission
-still pointed to Shepherd. **Outside G116** the station confirmation
-always says to plan a transfer to Saturn (`highHint` in the port panel).
-This text can mislead a moon pilot. The lift itself requires no mission.
+still pointed to Shepherd. In that capture the station confirmation
+always says to plan a transfer to Saturn. The lift itself requires no
+mission.
+
+## Integrated directions
+
+The lead changed the confirmation to point to Autopilot → Fly to…
+for the next transfer. The Saturn mission keeps its specific goal.
+All 57 station panel checks passed on Boat `bx_hy83yh5x` across Chromium,
+Firefox and Linux WebKit. The [portrait phone](../lead/lift/webkit-high-orbit-320.png)
+and [landscape phone](../lead/lift/firefox-high-orbit-568.png) show the
+revised message with the same fixture as [G24](../G24/HANDOFF.md).
+The delay before Confirm departure enables is intentional.
 
 ## Limits and verification
 

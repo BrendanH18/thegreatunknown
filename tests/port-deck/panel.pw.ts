@@ -625,7 +625,9 @@ test('Stormwatch reviews a paid high orbit separately from transfers and tows', 
     await expect(page.getByRole('button')).toHaveText(['Cancel', 'Confirm departure'])
     await expect(page.locator('.dpHeader')).toContainText('Flight held · High orbit')
     await expect(page.locator('.dpTrip')).toHaveText('6,000,000 km above Jupiter')
-    await expect(page.locator('.dpRoute')).toContainText(/Two-body tug.*Saturn/)
+    await expect(page.locator('.dpRoute')).toHaveText(
+      'Two-body tug · Skip the coast, then use Autopilot → Fly to…',
+    )
     await expect(page.locator('.dpMessage')).toHaveText('There is no station in high orbit.')
     await expect(page.locator('.dpCost > div')).toHaveText([
       'Elapsed time18 d 01:01:28',
