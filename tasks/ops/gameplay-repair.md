@@ -861,3 +861,4 @@ and run non-browser checks on their respective Boats.
 | G168 | `bx_39feahrq` | Keep the rough-ground reserve through Settle and wait for drift to stop when fuel allows. Retain timely last-tap guidance. |
 | G169 | `bx_unvzxhxv` | Follow the actual low-fuel cues through drift, braking onto a rough site and final Settle. Reproduce OP109 and add player regressions. |
 | Lead | `bx_2qr3q645` | Check OP110 departures, warnings and panel instructions. Verify G168 in the cockpit panel. |
+| OP112 | `bx_7fscwaxa` | Opus 5.6 High recheck leaving a survey moon at 100×, preserving the chance to brake, touchdown cues and planned departure after OP110. |
