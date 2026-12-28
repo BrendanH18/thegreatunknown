@@ -277,3 +277,7 @@ and run non-browser checks on their respective Boats.
 | OP20 | `bx_q3wz7mtc` | Recheck integrated autosave and cloud, active transfer warning, future dates, station assertions, regression safety and stale writes |
 | G77 | `bx_hpdrhahw` | Preserve a deliberate older flight on refresh after jump and service, before the first safe verified write (OP18) |
 | G78 | `bx_6f5x2sag` | Align the Survey guide with available actions in transit, after arrival and below one fare, without hiding the selected survey or easier return (OP19) |
+| G79 | `bx_v7m9xkw6` | OP12 cockpit offer and help, warp messages and critical warnings during guidance with active feedback |
+| G80 | `bx_ufuczr7b` | OP12 remaining short portrait lesson after Collect, through countdown, correction, firing and comparison including 390 × 844 |
+| G81 | `bx_8ug4465f` | OP12 impact and empty-tank warnings suppressed by landing reminders, Drag or Cooling with deck closed |
+| G82 | `bx_2kxdx6kq` | OP21 real refuel eligibility for priced refusals, even above half a tank, and unaffordable direct transfers |
