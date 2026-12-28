@@ -1177,11 +1177,46 @@
           margin-top: 178px;
         }
       }
-      /* The cockpit display scales with the viewport. Keep sound in
-         the gap below its thrust bar and above the active lesson. */
-      &:has(.tgu.cockpit > .lesson:is([data-stage='countdown'], [data-stage='firing']))
-        > .flight-sound:not([hidden]) {
-        top: calc(45% - 22px);
+    }
+    /* Keep sound below the physical display through Hide tips. */
+    &:has(
+        .tgu.cockpit
+          > .guidance:not([hidden], [data-auto])
+          ~ .lesson:not([hidden])
+          ~ section[hidden]
+      )
+      > .flight-sound:not([hidden]) {
+      top: calc(45% - 22px);
+      left: auto;
+      right: calc(8px + env(safe-area-inset-right));
+      /* On short screens the sight cuts through a full sound row.
+           Split the choices around it, keeping the speaker on the right. */
+      @media (height <= 680px) {
+        top: calc(50% - 28px);
+        & .soundOptions {
+          position: static;
+        }
+        &:has([aria-expanded='true']),
+        &:not([data-phase='fresh'], [data-phase='silent'], [data-phase='muted']) {
+          --sound-glass: none;
+          --sound-shadow: var(--sound-outline);
+          --sound-link: underline;
+          left: calc(8px + env(safe-area-inset-left));
+          width: auto;
+          padding: 0;
+          flex-wrap: nowrap;
+          & span {
+            width: auto;
+            max-width: calc(50% - 100px);
+          }
+          & button {
+            padding-inline: 2px;
+          }
+          & button:first-of-type,
+          & span:has(+ [hidden]) {
+            margin-right: auto;
+          }
+        }
       }
     }
   }

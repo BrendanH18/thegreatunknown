@@ -640,7 +640,7 @@
   #hud:has(
       .tgu.cockpit:not(.paused)
         > .guidance:is([hidden], [data-auto])
-        ~ .lesson[data-tip]
+        ~ .lesson:is([data-tip], [data-stage='replay'])
         ~ section[hidden]
     )
     > .flight-sound:not([hidden]):has([aria-expanded='true']) {
@@ -1042,11 +1042,11 @@
   }
 }
 
-/* The burn lesson shares the navigation row with Abort on short phones.
-   Keep its readings outlined over the sky in both portrait layouts. */
+/* Keep burn readings outlined over the sky in both portrait layouts. */
 @media (max-width: 470px) and (min-height: 480px) {
   #hud .tgu.with-entry:not(.paused, .landingOpen):has(> section[hidden]) {
-    & > .guidance:not([hidden]):has(~ .lesson:is([data-stage='countdown'], [data-stage='firing'])) {
+    & > .guidance:not([hidden]):has(~ .lesson:is([data-stage='countdown'], [data-stage='firing'])),
+    &.cockpit > .guidance:not([hidden], [data-auto]):has(~ .lesson:not([hidden])) {
       background: none;
       border-color: transparent;
       text-shadow: var(--outline);
@@ -1057,16 +1057,16 @@
         text-shadow: inherit;
       }
     }
-    /* Leave the physical console and the sight clear. The log uses the
-       vacant warp row, even when Inspect wraps to a second line. */
-    &.cockpit:has(> .lesson:is([data-stage='countdown'], [data-stage='firing'])) {
+    /* A custom burn keeps guidance live through Hide tips. Anchor the
+       lesson or Replay below the sight and the log in the vacant warp row. */
+    &.cockpit:has(> .guidance:not([hidden], [data-auto]) ~ .lesson:not([hidden])) {
       & > .lesson {
         position: absolute;
         inset: calc(50% + 18px) var(--edge) auto;
         /* The sound strip reserves a margin for the in-flow chase tip. */
         margin-top: 0 !important;
       }
-      & > .mission.feedback {
+      & > .mission {
         position: absolute;
         top: 125px;
         left: var(--edge);
@@ -1075,35 +1075,34 @@
         box-sizing: border-box;
         line-height: 1.2;
       }
-      @media (height > 560px) {
-        /* One row of readings beside Abort, as on an Autopilot burn. */
-        & > .guidance {
-          grid-template-columns: repeat(4, auto) max-content;
+      /* Keep Abort at the right of the four readings, even when the
+         invitation, lesson and Replay switch places during alignment. */
+      & > .guidance {
+        top: 54px;
+        left: 8px;
+        width: calc(100% - 16px);
+        grid-template-columns: repeat(4, auto) max-content;
+        padding: 0;
+        border: none;
+        gap: 1px 2px;
+        line-height: 1.15;
+        & .phase {
+          grid-area: 1/1/2/5;
+        }
+        & div {
+          grid-row: 2;
+        }
+        & small {
+          letter-spacing: normal;
+        }
+        & .abort {
+          grid-area: 1/5/3;
+          width: 54px;
           padding: 0;
-          border: none;
-          gap: 2px;
-          line-height: 1.15;
-          & .phase {
-            grid-area: 1/1/2/5;
-          }
-          & div {
-            grid-row: 2;
-          }
-          & small {
-            letter-spacing: normal;
-          }
-          & .abort {
-            grid-area: 1/5/3;
-            width: 54px;
-            padding: 0;
-          }
         }
       }
       @media (height <= 560px) {
-        & > .guidance {
-          row-gap: 1px;
-        }
-        & > .mission.feedback {
+        & > .mission {
           top: 104px;
           & svg {
             display: none;
@@ -1114,19 +1113,19 @@
     /* Put the lesson below the sight and give the log the row above
        the instruments. On a narrow, short phone warp uses the lower row. */
     @media (height > 600px), (width >= 388px) {
-      &.cockpit > .guidance[hidden] ~ .lesson:not([hidden], [data-stage='replay']) {
+      &.cockpit > .guidance[hidden] ~ .lesson:not([hidden]) {
         position: absolute;
         inset: calc(50% + 18px) var(--edge) auto;
         /* Move the sound strip's reserved margin with the log. */
         margin-top: 0 !important;
-        & ~ .mission.feedback {
+        & ~ .mission {
           position: static;
           margin-top: calc(var(--sound-row, 54px) + 2px) !important;
         }
       }
     }
     @media (388px <= width) and (height <= 600px) {
-      &.cockpit:has(> .guidance[hidden] ~ .lesson:not([hidden], [data-stage='replay'])) {
+      &.cockpit:has(> .guidance[hidden] ~ .lesson:not([hidden])) {
         @media (width < 436px) {
           & .warp {
             left: var(--edge);
@@ -1145,7 +1144,7 @@
             white-space: normal;
           }
         }
-        & > .mission.feedback {
+        & > .mission {
           max-width: none;
           & :is(svg, small) {
             display: none;
@@ -1153,6 +1152,9 @@
         }
       }
     }
+    &.cockpit
+      > .guidance:not([data-auto])
+      ~ .lesson:is([data-stage='busy'], [data-stage='offer'], [data-stage='replay']),
     &
       > .lesson:is(
         [data-stage='orbit'],
@@ -1166,8 +1168,13 @@
       ) {
       background: none;
       text-shadow: var(--outline);
+      & .brief {
+        background: none;
+        box-shadow: none;
+      }
       & button:not(:active, :hover, :focus-visible) {
         color: var(--signal);
+        border-color: transparent;
         text-shadow: inherit;
         background: none;
         text-decoration: underline;
@@ -1197,9 +1204,11 @@
          screen or taller sky can fit the full lesson text. */
       &:has(> .lesson:is([data-tip='countdown'], [data-tip='firing'])),
       &.cockpit:has(
-          > .lesson:is([data-stage='countdown'], [data-stage='firing'], [data-stage='done'])
-        ),
-      &.cockpit:has(> .lesson:not([hidden], [data-tip], [data-stage='replay'])) {
+          > .guidance:not([hidden], [data-auto]) ~ .lesson:not([hidden]),
+          > .guidance[hidden] ~ .lesson[data-stage='replay'],
+          > .lesson[data-stage='done'],
+          > .lesson:not([hidden], [data-tip], [data-stage='replay'])
+        ) {
         /* Keep the map cue crisp when the full result and sound choices return. */
         &:has(> .lesson:is([data-stage='orbit'], [data-stage='check'], [data-stage='stopped']))
           .maps {
@@ -1268,8 +1277,8 @@
     @media (height <= 560px) {
       &.cockpit:has(
           > .guidance[data-auto]:not([hidden]) ~ .lesson[data-stage='offer'][data-tip],
-          > .guidance[hidden] ~ .lesson:not([hidden], [data-stage='replay']),
-          > .lesson:is([data-stage='countdown'], [data-stage='firing'])
+          > .guidance[hidden] ~ .lesson:not([hidden]),
+          > .guidance:not([data-auto]) ~ .lesson:not([hidden])
         ) {
         & nav svg {
           width: 18px;
@@ -1317,7 +1326,7 @@
   #hud:has(
       .tgu.cockpit:not(.paused, .landingOpen, .stationOpen)
         > .guidance[hidden]
-        ~ .lesson:not([hidden], [data-stage='replay'])
+        ~ .lesson:not([hidden])
         ~ section[hidden]
     )
     > .flight-sound:not([hidden]) {
