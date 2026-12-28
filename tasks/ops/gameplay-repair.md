@@ -206,3 +206,5 @@ files and sends each change through independent Claude review.
 | RA43 | `bx_h6xkzskk` | Check upright landing handoff, safety guards, deck and throttle cues, dry ship and pad controls |
 | RA44 | `bx_dh8t4d66` | Review planetary transfer routes and reloaded fuel budgets through the new marginal solar path |
 | G59 | `bx_qafrxpmg` | Confirm a low-fuel solar coast guest save, consent, correction, Mars capture and recovery through real controls |
+| Lead | `bx_824cqabt` | Reproduce and prevent an unintended transfer on a second tap while the station displays a new price |
+| RA45 | `bx_9x9kx46h` | Integrated campaign advice, lessons in context, paid jumps and mission evidence across the complete opening and outward journeys |

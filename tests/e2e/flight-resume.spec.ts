@@ -1194,6 +1194,9 @@ test('an available flight in another mode preserves the upload interval until pa
   const target = async (name: string) => {
     await button(page, 'Select target').click()
     await button(page, name).click()
+    // Present the selection, then pass the four-second local write interval.
+    await page.clock.fastForward(50)
+    await page.clock.fastForward(4_100)
     await expect.poll(async () => (await local())?.target, ready).toBe(name.toLowerCase())
   }
   let uploads = 0
@@ -1216,7 +1219,11 @@ test('an available flight in another mode preserves the upload interval until pa
     page.on('request', (request) => {
       if (request.method() === 'PUT') uploads++
     })
+    // On a software renderer just waiting for a clickable button can
+    // exhaust the 20 s upload interval and reach the 30 s coast save.
+    await page.clock.install()
     await enter(page, true, pilot)
+    await page.clock.pauseAt(new Date((await page.evaluate(() => Date.now())) + 5_000))
     await target('Moon')
     await expect.poll(async () => (await local())?.pending, ready).toBeUndefined()
     expect(uploads).toBe(1)
@@ -1224,7 +1231,11 @@ test('an available flight in another mode preserves the upload interval until pa
     await target('Moon')
     expect(uploads).toBe(1)
     expect((await local())?.pending).toBeTruthy()
-    await button(page, 'Flights').click()
+    // Flights opens a live picker. Only a real pause should flush the
+    // pending change before the next routine upload is due.
+    await button(page, 'Pause').click()
+    await page.clock.fastForward(50)
+    await expect(button(page, 'Resume')).toBeVisible()
     await expect.poll(async () => (await local())?.pending, ready).toBeUndefined()
     expect(uploads).toBe(2)
     expect((await pilot.saved('sol')).voyage.snapshot.targetId).toBe('moon')
