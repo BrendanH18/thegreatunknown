@@ -925,3 +925,34 @@ and run non-browser checks on their respective Boats.
 | OP123 | `bx_2mync876` | Opus 5.6 High Check the earlier stop over known rough ground against the Io and other matched approaches in G177 after OP120. |
 | Lead | `bx_afdr77es` | Build the integrated game after the two camera, landing and autosave fixes and prepare clean copies for all release checks. |
 | OP124 | `bx_fkvyd2pv` | Opus 5.6 High Check the guest and account save promises on the homepage, and trace a fresh flight through a local return with the supplied views. |
+| Lead | `bx_28zv2uwc` | Combined · chromium · production flight and interface checks 1 of 4 |
+| Lead | `bx_d3cht7b7` | Combined · chromium · production flight and interface checks 2 of 4 |
+| Lead | `bx_k6nf3h8a` | Combined · chromium · production flight and interface checks 3 of 4 |
+| Lead | `bx_brw2rjt9` | Combined · chromium · production flight and interface checks 4 of 4 |
+| Lead | `bx_g6nnwy7w` | Combined · chrome · production flight and interface checks 1 of 4 |
+| Lead | `bx_ghmsbuxf` | Combined · chrome · production flight and interface checks 2 of 4 |
+| Lead | `bx_fzzx96fb` | Combined · chrome · production flight and interface checks 3 of 4 |
+| Lead | `bx_hyty9hcw` | Combined · chrome · production flight and interface checks 4 of 4 |
+| Lead | `bx_v94duect` | Combined · webkit · production flight and interface checks 1 of 4 |
+| Lead | `bx_xc73kz3z` | Combined · webkit · production flight and interface checks 2 of 4 |
+| Lead | `bx_v7cgf9f6` | Combined · webkit · production flight and interface checks 3 of 4 |
+| Lead | `bx_8tsrutb2` | Combined · webkit · production flight and interface checks 4 of 4 |
+| Lead | `bx_zcukt3zy` | Combined · Check active tutorial, abort and comparison against HUD budget in chromium |
+| Lead | `bx_h8fe6muk` | Combined · Check active tutorial, abort and comparison against HUD budget in webkit |
+| Lead | `bx_veuwxudn` | Combined · Measure offered lesson, cockpit, first ignition and feedback in chromium including the unfinished tutorial |
+| Lead | `bx_zcssfftu` | Combined · Measure offered lesson, cockpit, first ignition and feedback in webkit including the unfinished tutorial |
+| Lead | `bx_9nq65cxp` | Combined · Chromium · Inbound Mars flight reload, capture and tow |
+| Lead | `bx_m4z8xmjs` | Combined · WebKit · Inbound Mars flight reload, capture and tow |
+| Lead | `bx_b3yd2nzu` | Combined · Chromium · First lift, departure intervals and Shepherd mission |
+| Lead | `bx_6a2cqbyc` | Combined · WebKit · First lift, departure intervals and Shepherd mission |
+| Lead | `bx_9uqa9n7z` | Combined · Chromium · Stock Moon survey, paid jumps, Meridian service |
+| Lead | `bx_25sc2anz` | Combined · WebKit · Stock Moon survey, paid jumps, Meridian service |
+| Lead | `bx_3v4fpmhk` | Combined · Read and fly a restored solar coast in chromium |
+| Lead | `bx_5k3dg9gv` | Combined · Full lunar and transfer sweeps, style, static checks and local HTTP |
+| Lead | `bx_zr4mmcf3` | Combined · First survey from Venus all the way home in chromium |
+| Lead | `bx_s4xsdg7p` | Combined · Buy an engine and trade it for the drive on reload at Venus in chromium |
+| Lead | `bx_peq53hc3` | Combined · First survey from Venus all the way home in webkit |
+| Lead | `bx_ayv437bj` | Combined · Read and fly a restored solar coast in webkit |
+| G178 | `bx_2dnhsq9s` | Keep the instructions for crossing uneven ground consistent above 5.2 m and stop when the site clears. Test safe hover and refusal limits. |
+| G179 | `bx_b5jkey5u` | Reproduce a premature instruction to stop over uneven ground on the landing deck. Check the repaired cues on short and tall phones. |
+| G180 | `bx_rpewm5yj` | Compare literal panel guidance before and after the fix on an 8 m hover and 6 m descent with a slow slider or prompt pilot. |
