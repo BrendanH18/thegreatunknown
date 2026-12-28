@@ -51,6 +51,7 @@ import {
   escaping,
   floorRadius,
   hazardRadius,
+  moonReturn,
   parkingRadius,
   sourceOf,
   strays,
@@ -321,9 +322,10 @@ function inbound(situation: Situation, target: GravitySource): RoutePlan {
 }
 
 /** In an orbit that this program would be content to end in. */
-function settled({ ship, terrain, tree }: Situation, source: GravitySource) {
-  const { periapsis, apoapsis } = conic(ship, source.body.mu)
-  return !strays(tree, source, apoapsis) && periapsis >= floorRadius(source.body, terrain)
+function settledOrbit({ ship, terrain, tree }: Situation, source: GravitySource) {
+  const orbit = conic(ship, source.body.mu)
+  if (strays(tree, source, orbit.apoapsis)) return null
+  return orbit.periapsis >= floorRadius(source.body, terrain) ? orbit : null
 }
 
 /** A moon that still bends the path on the way out from it. A flight taken up
@@ -443,7 +445,8 @@ export function createTransfer(
       const how = stays ? 'use Fly to ' + body.name : 'burn clear'
       return `Path falls back to ${body.name} · ${how} first`
     }
-    return here === target && settled(situation, target) ? already : null
+    const orbit = here === target && settledOrbit(situation, target)
+    return orbit && !moonReturn(tree.sources, target, ship, orbit, terrain) ? already : null
   }
 
   function keep({ ship, time }: Situation, next: RoutePlan) {
@@ -540,7 +543,9 @@ export function createTransfer(
       : (path?.flown ?? null)
     if (flown && 'kind' in flown) return refuse(flown)
     if (flown) {
-      if (!flown.legs.length) return refuse(already)
+      const orbitNow = ship.frameId === targetId && settledOrbit(situation, target)
+      const noBrake = `Already orbiting ${name} · no further braking within fuel margins`
+      if (!flown.legs.length) return refuse(orbitNow ? noBrake : already)
       // The moon that it leaves still bends a path down to the planet.
       const wanted = inside ? allowance : allowances.moons
       // Rehearse both ends of the range. If the whole allowance is needed,
@@ -551,6 +556,18 @@ export function createTransfer(
       // Keep a last chance to capture even if the full allowance does not fit.
       const covered = limited !== null && !('kind' in limited)
       const fallback = covered ? limited : flown
+      // On an already safe return, an approach correction alone isn't
+      // worth offering. Require capture's 10% reduction in both rehearsals.
+      if (orbitNow) {
+        // Don't turn a missed braking window into another trip through
+        // the moons. The rehearsal assumes only the planet's gravity.
+        const nextHigh = situation.time + nextApoapsis(orbitNow)!
+        if (Math.max(flown.end.time, fallback.end.time) >= nextHigh)
+          return refuse(`Too late to brake at ${name} on this pass`)
+        const lowers = (trial: Flown) =>
+          (conic(trial.end.ship, mu).apoapsis ?? Infinity) <= 0.9 * orbitNow.apoapsis!
+        if (!covered || !lowers(flown) || !lowers(fallback)) return refuse(noBrake)
+      }
       // A shorter capture can also skip a later trim. Show that burn and
       // its time if the uncorrected flight takes it. Cover the more costly
       // of the two flights, with steering still in hand in either case.
@@ -714,7 +731,7 @@ export function createTransfer(
     }
     if (leg.kind !== 'burn' || left.brakes-- > 0) return leg
     const target = sourceOf(situation.tree, targetId)
-    return settled(situation, target)
+    return settledOrbit(situation, target)
       ? { kind: 'done', message: 'In orbit at ' + name }
       : stop('Could not settle into orbit at ' + name)
   }

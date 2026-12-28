@@ -1,6 +1,7 @@
 import { relativeState } from '../core/frames'
-import type { Body, Ephemeris, GravitySource, Situation, State } from '../core/contracts'
+import type { Body, Ephemeris, GravitySource, Orbit, Situation, State } from '../core/contracts'
 import { empty } from '../physics/integration'
+import { inner } from '../physics/vectors'
 
 // One place for the orbits the autopilot is willing to fly. Departure, arrival
 // and the local programs must agree on them.
@@ -91,4 +92,27 @@ export function parkingRadius(source: GravitySource, terrain: Situation['terrain
   )
   const r = radius + clear
   return r <= ceilingRadius(source) ? r : null
+}
+
+/** A transfer down from a moon can already be bound before it brakes.
+ * No program survives a reload. Look for the inbound leg from a moon's
+ * orbital range to the usual parking pass, allowing for the moon's pull.
+ * Only the transfer rehearsal can say how much braking is affordable. */
+export function moonReturn(
+  sources: readonly GravitySource[],
+  primary: GravitySource,
+  ship: State,
+  { periapsis, apoapsis }: Pick<Orbit, 'periapsis' | 'apoapsis'>,
+  terrain: Situation['terrain'],
+) {
+  if (apoapsis === null || inner(ship.position, ship.velocity) >= 0) return false
+  const parking = parkingRadius(primary, terrain)
+  if (parking === null || Math.abs(periapsis - parking) > 0.04 * parking) return false
+  if (periapsis < floorRadius(primary.body, terrain)) return false
+  return sources.some(({ body, soi }) => {
+    if (body.parentId !== primary.body.id || !body.orbit) return false
+    const { periapsis: near, eccentricity: e } = body.orbit
+    const far = (near * (1 + e)) / (1 - e)
+    return apoapsis >= near - soi && apoapsis <= far + soi
+  })
 }

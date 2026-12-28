@@ -13,6 +13,7 @@ import {
   escaping,
   floorRadius,
   hazardRadius,
+  moonReturn,
   parkingRadius,
   strays,
 } from '../autopilot/orbits'
@@ -57,7 +58,7 @@ function passing(flight: Pick<Local, 'primary' | 'sources' | 'orbit'>) {
 }
 
 /** Every body one hop away, nearest family first. */
-export function destinations(flight: Pick<Local, 'primary' | 'sources' | 'orbit'>) {
+export function destinations(flight: Local) {
   const { primary, sources } = flight
   const { body } = primary
   const host = sources.find((source) => source.body.id === body.parentId)
@@ -69,6 +70,8 @@ export function destinations(flight: Pick<Local, 'primary' | 'sources' | 'orbit'
   const groups: DestinationGroup[] = []
   if (passing(flight) && parkingRadius(primary, null) !== null)
     groups.push({ title: 'Here · enter orbit', bodies: [body], tooSmall: [] })
+  else if (moonReturn(sources, primary, flight.ship, flight.orbit, terrainOf(flight)))
+    groups.push({ title: 'Here · review approach', bodies: [body], tooSmall: [] })
   for (const hop of ['child', 'parent', 'sibling'] as const) {
     const near = sources.filter((s) => s.body.id !== body.id && hopBetween(primary, s) === hop)
     if (!near.length) continue

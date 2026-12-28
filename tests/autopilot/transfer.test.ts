@@ -1,8 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import { arrivalTime } from '../../src/flight/arrival'
+import type { Passage } from '../../src/flight/journey'
+import { restoredShip } from '../../src/flight/journeyOrbit'
+import { trackFlight } from '../../src/flight/journeyRecord'
+import { apsisSpeed, kepler } from '../../src/physics/kepler'
+import { vec } from '../../src/physics/vectors'
 import { engineExhaust } from '../../src/ship/burn'
+import { compose, destinations, initialChoice } from '../../src/ui/autopilotPrograms'
 import { transferReserve } from '../../src/ui/jumpReserve'
-import { cockpit } from './flight'
+import { cockpit, system } from './flight'
 import { highOrbit } from './stormwatch'
 import {
   body,
@@ -302,6 +308,101 @@ describe('transfers after reopening a flight', { timeout: 60_000 }, () => {
     for (let i = 0; i < 200_000 && c.display().engaged && !reached(); i++) c.step()
     expect(reached(), c.last()).toBe(true)
   }
+
+  it('offers the remaining braking from a bound Saturn checkpoint after leaving Titan', () => {
+    const start = parked('titan', arrivalTime + 4 * day, { fuel: 12_000 })
+    const c = cockpit(start)
+    const passage = {
+      ...start,
+      system,
+      voyage: { authority: { mode: 'sol', seed: 1, generatorVersion: 1, homeId: 'sun' } },
+    } as Passage
+    const log = trackFlight(passage, c.game, c.t, c.play)
+    log.adopt()
+    const request = { program: 'transfer', targetId: 'saturn' } as const
+    expect(c.quote(request).state).toBe('ready')
+    c.dispatch({ type: 'engage', request, target: 'saturn' })
+    flyUntil(c, () => c.ship.frameId === 'saturn' && c.display().phase === 'coasting')
+    const entry = log.snapshot()
+    expect(entry.voyage.snapshot).toMatchObject({ nodes: [], targetId: 'saturn' })
+    expect(Math.abs(deltaVLeft(c.ship) - 2078)).toBeLessThan(1)
+    const km = (radius: number) => (radius - body('saturn').radius) / 1000
+    expect(Math.abs(km(c.flight().orbit.apoapsis!) - 1_163_287)).toBeLessThan(10)
+    flyUntil(c, () => c.display().label === 'Lower the orbit at Saturn')
+    const approach = log.snapshot()
+    log.dispose()
+    flyUntil(c, () => !c.display().engaged)
+    expect(c.last()).toMatch(/^In orbit .* at Saturn$/)
+    expect(Math.abs(km(c.flight().orbit.apoapsis!) - 401_731)).toBeLessThan(100)
+
+    for (const record of [entry, approach]) {
+      const resumed = cockpit({
+        ship: restoredShip(system, record),
+        time: record.voyage.snapshot.time,
+      })
+      resumed.t.select(record.voyage.snapshot.targetId)
+      expect(resumed.display().engaged).toBe(false)
+      const flight = resumed.flight()
+      expect(destinations(flight)[0]).toMatchObject({
+        title: 'Here · review approach',
+        bodies: [{ id: 'saturn' }],
+      })
+      expect(compose(initialChoice(flight, false), flight).request).toEqual(request)
+      const trip = journey(resumed, 'saturn')
+      const quote = trip.quote.quote!
+      expect(quote.underway).toBe(true)
+      expect(quote.legs.at(-3)?.label).toBe('Lower the orbit at Saturn')
+      expect(quote.legs.at(-2)?.deltaV).toBeCloseTo(record === entry ? 140 : 50, 1)
+      expect(quote.legs.at(-1)).toMatchObject({ label: 'Steering reserve', deltaV: 25 })
+      expect(quote.fuelAfter).toBeGreaterThanOrEqual(1100)
+      expect(trip.used).toBeGreaterThan(1200)
+      expect(trip.used).toBeLessThan(quote.deltaV)
+      expect(trip.clearance.get('saturn')).toBeGreaterThan(0)
+      expect(trip.message).toMatch(/^In orbit .* at Saturn$/)
+      expect(resumed.flight().orbit.apoapsis! / c.flight().orbit.apoapsis!).toBeCloseTo(1, 4)
+      expect(resumed.flight().orbit.periapsis / c.flight().orbit.periapsis).toBeCloseTo(1, 4)
+      expect(resumed.ship.fuel).toBeCloseTo(c.ship.fuel, 1)
+      expect(resumed.quote(request).reason).toMatch(/^Already orbiting Saturn · choose/)
+    }
+
+    // Only the approach correction fits, either up front or once the
+    // full allowance for corrections is reserved.
+    for (const fuel of [1100, 1450]) {
+      const low = cockpit({ ship: restoredShip(system, entry), time: entry.voyage.snapshot.time })
+      low.ship.fuel = fuel
+      expect(low.quote(request).reason).toMatch(/no further braking/)
+      low.dispatch({ type: 'engage', request })
+      expect(low.display().engaged).toBe(false)
+      expect(low.ship.fuel).toBe(fuel)
+    }
+  })
+
+  it('distinguishes a return from Io from ordinary bound Jupiter orbits', () => {
+    const { mu, radius } = body('jupiter')
+    const high = body('io').orbit!.periapsis
+    const low = 1.06 * radius
+    const request = { program: 'transfer', targetId: 'jupiter' } as const
+    function orbit(near: number, far: number, seconds: number) {
+      const start = parked('jupiter', arrivalTime)
+      const top = { position: vec(far), velocity: vec(0, apsisSpeed(mu, far, near)) }
+      Object.assign(start.ship, kepler(top, mu, seconds))
+      return cockpit(start)
+    }
+    const inbound = orbit(low, high, hour)
+    expect(destinations(inbound.flight())[0]?.bodies[0]?.id).toBe('jupiter')
+    expect(inbound.quote(request).quote?.underway).toBe(true)
+    const halfPeriod = Math.PI * Math.sqrt(((low + high) / 2) ** 3 / mu)
+    expect(orbit(low, high, halfPeriod - 10).quote(request).reason).toMatch(/Too late to brake/)
+    for (const c of [
+      orbit(low, high, -hour),
+      orbit(low, high / 2, hour),
+      orbit(low * 2, high, hour),
+    ]) {
+      const offered = destinations(c.flight()).flatMap((g) => g.bodies.map((b) => b.id))
+      expect(offered).not.toContain('jupiter')
+      expect(c.quote(request).reason).toMatch(/^Already orbiting Jupiter · choose/)
+    }
+  })
 
   it.each([
     { targetId: 'mars', fuel: 15_500, goal: 500, margin: 50 },
