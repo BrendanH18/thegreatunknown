@@ -1235,8 +1235,13 @@
         }
       }
     }
-    /* Keep sound below the physical display through Hide tips. */
+    /* Keep sound below the physical display through Hide tips. An active
+       lesson also needs the full width above the sight in chase view. */
     &:has(
+        .tgu
+          > .guidance[data-auto]:not([hidden])
+          ~ .lesson:not([data-stage='offer'], [data-stage='replay'])
+          ~ section[hidden],
         .tgu.cockpit
           > .guidance:not([hidden], [data-auto])
           ~ .lesson:not([hidden])

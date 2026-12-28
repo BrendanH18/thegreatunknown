@@ -676,6 +676,10 @@
       .tgu.with-entry:not(.paused, .landingOpen)
         > .guidance:is([hidden], [data-auto])
         ~ .lesson[data-tip]
+        ~ section[hidden],
+      .tgu.with-entry:not(.paused, .landingOpen)
+        > .guidance[data-auto]:not([hidden])
+        ~ .lesson:not([data-stage='offer'], [data-stage='replay'])
         ~ section[hidden]
     )
     > .flight-sound
@@ -1112,8 +1116,12 @@
         text-shadow: inherit;
       }
     }
-    /* During a burn, anchor any lesson below the sight and put the log
-       in the vacant warp row even if the lesson is absent. */
+    /* Keep guidance below Pause. A pilot can also start a transfer or
+       arm a custom coast while the tutorial is still in progress. */
+    &:has(
+      > .guidance[data-auto]:not([hidden])
+        ~ .lesson:not([data-stage='offer'], [data-stage='replay'])
+    ),
     &.cockpit:has(> .guidance:not([hidden], [data-auto])),
     &.cockpit:not(:has(> .lesson)):has(> .guidance[data-auto='burning']:not([hidden])) {
       & > .lesson {
@@ -1166,6 +1174,64 @@
         }
       }
     }
+    /* Warp shares a row with the countdown and command. Steering needs
+       three readings here. Burns keep the four-column layout above. */
+    &:has(
+      > .guidance[data-auto]:not([hidden])
+        ~ .lesson:not([data-stage='offer'], [data-stage='replay'])
+    ) {
+      & > .guidance {
+        font-size: 12px;
+        line-height: 1.2;
+        & div {
+          background: none;
+        }
+        & .warp svg {
+          filter: drop-shadow(1px 0 var(--key)) drop-shadow(-1px 0 var(--key))
+            drop-shadow(0 1px var(--key)) drop-shadow(0 -1px var(--key));
+        }
+        & .abort {
+          font-size: 13px;
+        }
+        &:not([data-auto='burning']) {
+          grid-template-columns: 1fr auto max-content;
+          &[data-auto='steering'] {
+            grid-template-columns: repeat(3, auto) max-content;
+          }
+          & .phase {
+            grid-column-end: -1;
+          }
+          & .abort {
+            grid-area: 2/-2;
+            width: max-content;
+            padding: 0 4px;
+          }
+        }
+      }
+      & > .lesson {
+        padding-block: 0;
+        font-size: 12px;
+        line-height: 1.15;
+      }
+      & > .mission.feedback {
+        top: 116px;
+        font-size: 12px;
+        line-height: 1.1;
+        padding-block: 1px;
+        & :is(svg, small) {
+          display: none;
+        }
+      }
+      /* In chase, leave the area below the sight for the ship. */
+      &:not(.cockpit) {
+        & > .lesson {
+          top: 120px;
+        }
+        & > .mission.feedback {
+          top: 170px;
+        }
+      }
+    }
     /* Put the lesson below the sight and give the log the row above
        the instruments. On a narrow, short phone warp uses the lower row. */
     @media (height > 600px), (width >= 388px) {
@@ -1208,6 +1274,9 @@
         }
       }
     }
+    &
+      > .guidance[data-auto]:not([hidden])
+      ~ .lesson:not([data-stage='offer'], [data-stage='replay']),
     &.cockpit
       > .guidance
       ~ .lesson:is([data-stage='busy'], [data-stage='offer'], [data-stage='replay']),
@@ -1259,6 +1328,10 @@
       /* A short cockpit needs the compact readings even when the wider
          screen or taller sky can fit the full lesson text. */
       &:has(> .lesson:is([data-tip='countdown'], [data-tip='firing'])),
+      &:has(
+        > .guidance[data-auto]:not([hidden])
+          ~ .lesson:not([data-stage='offer'], [data-stage='replay'])
+      ),
       &.cockpit:has(
           > .guidance:not([hidden]),
           > .guidance[hidden] ~ .lesson[data-stage='replay'],
@@ -1331,6 +1404,10 @@
     /* Share the compact cockpit instruments between the invitation and
        the active lesson. Keep all readings in place as feedback changes. */
     @media (height <= 560px) {
+      &:has(
+        > .guidance[data-auto]:not([hidden])
+          ~ .lesson:not([data-stage='offer'], [data-stage='replay'])
+      ),
       &.cockpit:has(> .guidance:not([hidden]), > .lesson:not([hidden])) {
         & nav svg {
           width: 18px;
