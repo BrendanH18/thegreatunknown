@@ -220,6 +220,10 @@ test('switching control keeps the current gate and urgent warnings ahead of rout
     message: 'Safety fender · clear the port and approach again',
   })
   await expect(guidance).toContainText('Safety fender')
+  await present(page, { message: 'Safety fender · choose Move clear again' })
+  await expect(guidance.locator('.dpAdvice')).toHaveText('Safety fender · choose Move clear again')
+  await expect(guidance.locator('.dpLimit')).toHaveText('Capture limit · 0.30 m/s closing speed')
+  await expect(button(page, 'Move clear')).toBeEnabled()
   await present(page, { message: fast.warning })
   await expect(guidance).toHaveText(fast.warning)
   await present(page, { reading: ready, message: 'Visit log full' })

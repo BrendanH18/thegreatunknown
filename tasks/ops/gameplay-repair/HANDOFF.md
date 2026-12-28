@@ -70,7 +70,9 @@ belong to the revisions identified there.
    A long orbital check [slows the coast](G132/HANDOFF.md) and
    a [second tap](EVIDENCE.md#returning-to-a-lunar-flight) no longer
    switches the pilot into Manual when the keys change places.
-   [Night and Mark](G135/HANDOFF.md) leave the check running. At low
+   [Night and Mark](G135/HANDOFF.md) leave the check running.
+   [X and Cut](EVIDENCE.md#cut-while-approach-checks-fuel) withdraw it
+   even before the computer takes control. At low
    hover a pilot can [move off rough ground and land](EVIDENCE.md#from-time-warp-to-touchdown).
    Under external guidance the deck identifies the computer and
    [Manual hands control back at zero thrust](EVIDENCE.md#who-has-the-controls).
@@ -80,7 +82,8 @@ belong to the revisions identified there.
 - The [shared Moon flight](EVIDENCE.md#past-far-lantern-and-back-to-orbit)
   warns before a lowering burn would take the ship through Far Lantern.
   The check considers [sideways drift](G133/HANDOFF.md), including a
-  turn back into the lane after moving clear.
+  turn back into the lane after moving clear. If the safety fender
+  interrupts Move clear, the deck tells the pilot to choose it again.
   Following the instruction, the pilot landed, launched and flew back
   to orbit. With the landing controls open, [Pause](G129/HANDOFF.md)
   now distinguishes a guided approach from a real loss of thrust.

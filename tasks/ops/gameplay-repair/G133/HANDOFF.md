@@ -76,3 +76,19 @@ and one hard stop all corresponded to fender contact when the dialog
 was bypassed. None of the 115 clear departures touched the station.
 These cases exercise the initial departure. An estimate at the limits
 of the fender can still differ from a later flight.
+
+### When Move clear stops
+
+OP86 cautioned that a ship drifting towards the arrays could touch
+the fender as it tried to stop. The fender returns control to Manual.
+On `bx_s9sxxgmq` the lead repeated the 22 s coast above and selected
+Move clear. The old message asked for another approach. In this case
+only, the new message asks for Move clear again. The second attempt
+matched the port's speed clear of the arrays without a second contact.
+
+All 114 journey, port and altitude tests passed. In Chromium, WebKit
+and Firefox the new panel check initially compared the whole status
+area with the one-line message. The separate closing speed limit
+appeared there too. The corrected check verified both lines and the
+enabled button in all three engines. The other 54 panel tests passed
+on the first run.

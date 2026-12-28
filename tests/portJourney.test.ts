@@ -282,28 +282,49 @@ it.each([
 ] as const)(
   'checks Far Lantern after Move clear, In %i, Out %i, Left %i and coast %i (%s)',
   (inward, outward, left, coast, verdict) => {
-    const a = flight('moon')
-    a.open()
-    a.command({ type: 'mode', mode: 'clear' })
-    a.step(150 * 60)
-    expect(a.ports.display.message).toBe('Clear of arrays · speed matched')
-    a.command({ type: 'mode', mode: 'manual' })
-    for (const [forward, seconds] of [
-      [1, inward],
-      [-1, outward],
-    ] as const) {
-      if (!seconds) continue
-      a.command({ type: 'move', forward, right: 0, up: 0 })
-      a.step(seconds * 60)
-    }
-    a.command({ type: 'move', forward: 0, right: -1, up: 0 })
-    a.step(left * 60)
-    a.command({ type: 'close' })
-    if (coast) a.step(coast * 60)
-    checkDeparture(a, 'moon', 104, verdict)
+    checkDeparture(alongsideLantern(inward, outward, left, coast), 'moon', 104, verdict)
   },
   15000,
 )
+
+function alongsideLantern(inward: number, outward: number, left: number, coast: number) {
+  const a = flight('moon')
+  a.open()
+  a.command({ type: 'mode', mode: 'clear' })
+  a.step(150 * 60)
+  expect(a.ports.display.message).toBe('Clear of arrays · speed matched')
+  a.command({ type: 'mode', mode: 'manual' })
+  for (const [forward, seconds] of [
+    [1, inward],
+    [-1, outward],
+  ] as const) {
+    if (!seconds) continue
+    a.command({ type: 'move', forward, right: 0, up: 0 })
+    a.step(seconds * 60)
+  }
+  a.command({ type: 'move', forward: 0, right: -1, up: 0 })
+  a.step(left * 60)
+  a.command({ type: 'close' })
+  if (coast) a.step(coast * 60)
+  return a
+}
+
+it('offers Move clear again when the fender interrupts a departure beside the arrays', () => {
+  const a = alongsideLantern(40, 0, 20, 22)
+  a.open()
+  const { display } = a.ports
+  expect(display.reading!.gap).toBeLessThan(0)
+  a.command({ type: 'mode', mode: 'clear' })
+  for (let i = 0; i < 60 * 60 && !a.ports.stats().fenderContacts; i++) a.step()
+  expect(a.ports.stats().fenderContacts).toBe(1)
+  expect(display.mode).toBe('manual')
+  a.step(60)
+  expect(display.message).toBe('Safety fender · choose Move clear again')
+  a.command({ type: 'mode', mode: 'clear' })
+  a.step(150 * 60)
+  expect(display.message).toBe('Clear of arrays · speed matched')
+  expect(a.ports.stats().fenderContacts).toBe(1)
+})
 
 function checkDeparture(
   a: ReturnType<typeof flight>,

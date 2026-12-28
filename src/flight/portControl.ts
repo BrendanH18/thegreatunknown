@@ -510,10 +510,13 @@ export function createPortControl(
     update(time)
     const contact = guarding && previous === d.port && fender.protect(ship, pose, reading)
     if (contact) {
+      const clearing = open && d.mode === 'clear'
       if (open) reset()
       d.rebounds = ++rebounds
       holdNoticeUntil = time + 5
-      d.message = 'Safety fender · clear the port and approach again'
+      d.message = clearing
+        ? 'Safety fender · choose Move clear again'
+        : 'Safety fender · clear the port and approach again'
       update(time)
     }
     if (open && near && !d.canPilot) {
