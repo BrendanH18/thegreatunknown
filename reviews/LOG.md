@@ -2381,3 +2381,17 @@ include test and evidence review. Codex GPT-6.3 Astra runs the browsers
 and provides captures. Some earlier reviewers ran headless browser tests
 on isolated Boat sandboxes despite the Astra computer-use rule. The
 integrated browser checks are repeated by Astra.
+
+| Pass | Candidate | Decision | Scope and follow-up |
+| --- | --- | --- | --- |
+| OP01 | `812d1d82` | Changes | Earned rewards, checkpoints, interruption and late writes passed. Four station tests expected the old objective. `3e5e2024` checks the new text and all other journal fields. |
+| OP02 | `812d1d82` | Approved in scope | Transfer selection, pilot ownership, preservation of the active flight and G63. `2c678cfb` later retained the slot for sign-in from custom seeds. Simulated accounts only. |
+| OP03 | `812d1d82` | Changes | A refreshed shared or rejected link could hide the flight chosen in Flights. `63071ba9` covers both valid and rejected previews. Also flagged the four station assertions. |
+| OP04 | `812d1d82` | Changes | An armed wrong plan cancelled before ignition could prevent credit even after correction. `6c8d1c4d` tracks the unfired attempt. |
+| OP05 | `812d1d82` | Changes | Burn timing, cancellation and warp passed. The heading menu marked Face target while guidance steered. `4e0d959f` explains takeover. Four station assertions also failed. |
+| OP06 | `31e0c340` | Changes | Completed surveys suppressed fare advice, and an onward jump could leave no way home without warning. `80202758` and `aa2f4d75` address the guide and confirmation. Also flagged the four station assertions. |
+| OP07 | `31e0c340` | Changes | Landing, takeover and braking passed. The same four station assertions blocked approval. Additional observations concerned transient manual thrust and the free-fall warning time. |
+| OP08 | `77602ff7` | Approved in scope | Transfer solver, price, revised risk text and solar return. Of 119 simulated journeys 118 reached orbit. The remaining Saturn attempt warned of a possible miss. Follow-ups cover priced refusals and a bound Titan arrival. |
+| OP09 | `ee8859c2` | Gameplay approved, tests pending | Station transfers, service, departure and the tow economics passed. Recheck the four station assertions. Noted negative closing speed on distant approaches. |
+| OP10 | `ee8859c2` | Changes | A closed landing deck still let Face target appear selected during surface assist. `4e0d959f` shows the assist instead. `e44f52ca` also handles brisk-walk Pause and unused pad buttons. |
+| OP11 | `ee8859c2` | Changes | Confirmed Earth Return from a tagged URL reopened the preview. `63071ba9` handles those exits. `71f61d6d` corrects the Railway instructions and conditional messaging. |

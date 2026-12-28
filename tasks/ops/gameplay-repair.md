@@ -268,3 +268,6 @@ and run non-browser checks on their respective Boats.
 | G76 | `bx_ggbzfmxh` | Recover a prior checkpoint from Flights and refresh while the verified replacement is still pending |
 | OP13 | `bx_4s64k8ye` | All G01–19 handoffs, retained captures, data and changed expectations |
 | OP17 | `bx_pecpbump` | Recheck first flight learning and correction, guidance and saved holds, landing Rate and Level, mission deck and control recovery |
+| OP14 | `bx_75y38xq3` | G20–39 and shared evidence, decisions, journey checks and historic route results |
+| OP15 | `bx_776b8cuj` | G40–59 and lead evidence, integration, visual coverage and superseded findings |
+| OP19 | `bx_5untvmnt` | G70 and G71, last fare consent, completed surveys, reachable trade alternatives and campaign guidance |

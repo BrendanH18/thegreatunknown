@@ -1,0 +1,108 @@
+# Integrated flight captures
+
+These are development milestones. The revision in each row is the last
+commit to store that file, which can postdate the build photographed.
+The sizes are the PNG dimensions. A missing browser name means it was
+not recorded reliably per frame. Linux WebKit and emulated touch do not
+establish how a native iPhone will render. In each numbered folder,
+the local handoff describes that assignment’s own captures.
+
+## How to read the comparisons
+
+* For the station tap check, start with too little fuel to transfer.
+  Open **Flights → Space stations** and tap **Quote transfer** twice at
+  the same screen position. The earlier compact layout could accept the
+  tow on the second tap. In `95548871` the confirmation waits 450 ms,
+  while Cancel stays available. The repeat check covered Jupiter in
+  landscape and Saturn in portrait on Chromium and WebKit.
+  [High orbit](G66/HANDOFF.md) uses the same delay for paid departures.
+* The Approach series records a transition to Level followed by Rate.
+  The Mars case previously showed no cue at approximately 99 m and
+  28.8 m/s down. In the corrected run on `d81ae2ce`, the pilot saw the
+  warning at about 130 m and 24.5 m/s down, then recovered at 67.2 m
+  and 0.02 m/s down. These are separate runs.
+* For the interrupted survey, the ship earns a reward during a manoeuvre
+  where no new checkpoint is safe. Compare the autosave pause before
+  collection, the warning after collection and the pending local write.
+  See [G42](G42/HANDOFF.md) for the expected sequence. For the earlier
+  dry-tank and impact screens, compare [G64](G64/HANDOFF.md).
+* The transfer and Venus frames in `77602ff7` cover the revised risk
+  text through `99cd9467` and the earlier engine trade on `97dad7a6`.
+  On the trade route the ship had 639.31 kg after jumping to Lalande
+  21185 and 139.31 after Sol. It reached Meridian for service. The
+  [later campaign](G70/HANDOFF.md) checks when the pilot can keep the
+  engine instead. The [jump decision](G71/HANDOFF.md) checks the last fare.
+* Field instructions are from the production journey on `4bda41af` with
+  the changes in `cb53ae24`. The three steering frames add `4e0d959f`
+  to the earlier production builds. Compare the guided alignment with
+  Rate after clearing a target and Level after a manual takeover.
+* The second group includes early comparisons. Use the later Saturn
+  and Mars decisions for risk wording, [G68](G68/HANDOFF.md) for the
+  short guided burn, and [G69](G69/HANDOFF.md) for switching flights
+  from a preview.
+
+## Flight checks
+
+| Flight state | Image size | File revision |
+| --- | --- | --- |
+| [Lunar descent during the transition to Level](lead/approach-braking.png) | 390 × 844 | `0b97f9ff` |
+| [Rate arrests the descent](lead/approach-recovered.png) | 390 × 844 | `0b97f9ff` |
+| [Chromium · Manual hold warning during burn alignment](lead/choose-hold.png) | 375 × 667 | `4e0d959f` |
+| [Chromium · Field instruction during ascent](lead/chromium-phone-climb.png) | 390 × 844 | `cb53ae24` |
+| [Fast coast from Jupiter to Saturn, early desktop layout](lead/desktop.png) | 1152 × 736 | `3087607f` |
+| [Early takeover from Approach with Level](lead/early-level.png) | 390 × 844 | `0b97f9ff` |
+| [Throttle held without propellant, before the alert restyle](lead/empty.png) | 1220 × 790 | `3087607f` |
+| [Fast coast after activation, portrait](lead/fast.png) | 390 × 844 | `3087607f` |
+| [Unsafe descent before the alert restyle](lead/hazard.png) | 1220 × 790 | `3087607f` |
+| [Chromium · No brake cue on the earlier Mars descent](lead/mars-before.png) | 390 × 844 | `d81ae2ce` |
+| [WebKit · Mars descent, time to brake](lead/mars-braking.png) | 390 × 844 | `d81ae2ce` |
+| [WebKit · Mars capture risk and consent](lead/mars-flyby.png) | 1280 × 800 | `77602ff7` |
+| [WebKit · Rate steadies the ship above Mars](lead/mars-recovered.png) | 390 × 844 | `d81ae2ce` |
+| [Chromium · Further Autopilot programs below the fold](lead/more-programs.png) | 320 × 568 | `77602ff7` |
+| [Fast offered at the end of the ordinary warp scale](lead/offer.png) | 390 × 844 | `3087607f` |
+| [WebKit · Rate hover after clearing the target](lead/rate-no-target.png) | 1280 × 800 | `4e0d959f` |
+| [Chromium · Day 7,800, remaining jump fare at risk](lead/saturn-fare.png) | 390 × 844 | `77602ff7` |
+| [WebKit · Day 1,600, consent to possible missed orbit](lead/saturn-flyby.png) | 390 × 844 | `77602ff7` |
+| [WebKit · Reopening a heliocentric course](lead/solar-course.png) | 1280 × 800 | `77602ff7` |
+| [No new reward during an autosave pause](lead/survey-before.png) | 320 × 480 | `01823f78` |
+| [A reward earned during the pause](lead/survey-collected.png) | 390 × 720 | `01823f78` |
+| [Local reward write still pending](lead/survey-pending.png) | 320 × 480 | `01823f78` |
+| [Survey with the Controls tray open](lead/survey-tray.png) | 320 × 480 | `01823f78` |
+| [WebKit · Level steering after takeover](lead/touch-recovery.png) | 390 × 844 | `4e0d959f` |
+| [WebKit · Earlier station quote decision before the tap guard](lead/tow-before.png) | 390 × 844 | `95548871` |
+| [Station tow in landscape after the change](lead/tow-landscape.png) | 844 × 390 | `95548871` |
+| [Station tow in portrait after the change](lead/tow-portrait.png) | 390 × 844 | `95548871` |
+| [WebKit · Guide after arriving at Venus](lead/venus-guide.png) | 1280 × 800 | `77602ff7` |
+| [WebKit · Return to Sol after the funded jumps](lead/venus-sol.png) | 1280 × 800 | `77602ff7` |
+| [WebKit · Review a trade on the first Venus route](lead/venus-trade.png) | 1280 × 800 | `77602ff7` |
+| [WebKit · Field instruction after boarding](lead/webkit-phone-mission.png) | 390 × 844 | `cb53ae24` |
+
+## Combined runs and earlier layouts
+
+| Flight state | Image size | File revision |
+| --- | --- | --- |
+| [Early Saturn estimate at day 1,600](evidence/capture-1600.png) | 390 × 844 | `6103ac54` |
+| [Early Saturn estimate at day 7,800](evidence/capture-7800.png) | 390 × 844 | `9f57f1be` |
+| [Chrome · Narrow transfer decision](evidence/chrome-decision-320.png) | 320 × 568 | `6103ac54` |
+| [Chrome · Approaching Mars](evidence/chrome-mars-approach.png) | 1280 × 720 | `6103ac54` |
+| [Chrome · Return decision from Mars](evidence/chrome-mars-return.png) | 320 × 568 | `6103ac54` |
+| [Chromium · Short laptop, revised leg table](evidence/chromium-in-flight-1366-657.png) | 1366 × 657 | `6103ac54` |
+| [Chromium · Cost of a station transfer](evidence/chromium-quote.png) | 1280 × 720 | `58fd8451` |
+| [Chromium · Station tow decision in portrait](evidence/chromium-tow-320.png) | 320 × 568 | `fef0ac83` |
+| [Low fuel after returning from the Moon](evidence/earth-after-moon.png) | 1152 × 736 | `6c712798` |
+| [Chromium on Mesa · Earth Return, end of the ascent](evidence/earth-return-complete.png) | 1280 × 720 | `cce45daf` |
+| [Chromium on Mesa · Earth Return, held decision](evidence/earth-return-paused.png) | 390 × 844 | `cce45daf` |
+| [Chromium · Orbit editor elapsed time](evidence/elapsed-chromium.png) | 390 × 720 | `9f57f1be` |
+| [WebKit · Orbit editor elapsed time](evidence/elapsed-webkit.png) | 390 × 720 | `9f57f1be` |
+| [Original clipped leg table](evidence/laptop-before.png) | 1366 × 657 | `a50a9f56` |
+| [Leg review for the day 1,600 departure](evidence/legs-1600.png) | 390 × 844 | `6103ac54` |
+| [High orbit departure instructions](evidence/lift-directions.png) | 390 × 844 | `ff25ef94` |
+| [Fuel and time after the high orbit lift](evidence/lift-receipt.png) | 1152 × 736 | `58fd8451` |
+| [Reviewing a burn edit while paused](evidence/paused-update.png) | 390 × 844 | `7543bebc` |
+| [Lesson after correcting the burn time](evidence/retime-success.png) | 390 × 844 | `2c6d3da0` |
+| [Resetting the time of an interrupted burn](evidence/retime.png) | 390 × 844 | `2c6d3da0` |
+| [First burn credit during a warp test](evidence/warp-credit.png) | 390 × 844 | `58fd8451` |
+| [Result of the warped burn](evidence/warp-result.png) | 390 × 844 | `58fd8451` |
+| [WebKit · Short laptop, revised leg table](evidence/webkit-in-flight-1024-641.png) | 1024 × 641 | `6103ac54` |
+| [WebKit · Slow or unreadable save decision](evidence/webkit-slow-unreadable.png) | 360 × 640 | `6c712798` |
+| [WebKit · Station tow decision in landscape](evidence/webkit-tow-568.png) | 568 × 320 | `fef0ac83` |
