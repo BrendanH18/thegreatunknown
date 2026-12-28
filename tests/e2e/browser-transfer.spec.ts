@@ -575,6 +575,71 @@ test('signup can transfer Earth and leave a newer account Sandbox for a later de
 test.describe('transfer choices on a phone', () => {
   test.use(touchViewport(390, 844))
 
+  test('a shared Sandbox orbit can stay open while only the guest Earth flight transfers', async ({
+    page,
+  }) => {
+    test.setTimeout(90000)
+    const pilot = await setup(page)
+    const ready = { timeout: 60000 }
+    try {
+      await lowDetail(page)
+      await seed(page, [{ text: legacy(3) }, { text: legacy(6) }])
+      await page.evaluate(({ selection, user }) => localStorage.setItem(selection, user), {
+        selection,
+        user: pilot.user,
+      })
+      const orbit = pilot.origin + '/play?seed=42&body=moon'
+      await page.goto(orbit)
+      await button(page, 'Flights').tap(ready)
+      await button(page, 'Account & saves').tap()
+      await expect(page.locator('.flight-cloud')).toContainText('No local save')
+      await page.getByLabel('Save slot').selectOption('sol')
+      await button(page, transfer).tap()
+      const earth = panel(page).getByRole('checkbox', { name: 'Exploration · Earth' })
+      const sandbox = panel(page).getByRole('checkbox', { name: 'Sandbox' })
+      const warning = 'Transferring Sandbox ends your active flight. Load a save to continue.'
+      await expect(earth).toBeChecked()
+      await expect(sandbox).not.toBeChecked()
+      await expect(panel(page)).toContainText('Skip Sandbox to keep flying.')
+      await expect(panel(page)).not.toContainText('Older versions may be lost')
+      await capture(page, 'open-orbit')
+      await panel(page).getByRole('checkbox', { name: 'Select all slots' }).tap()
+      await expect(sandbox).toBeChecked()
+      await expect(panel(page).getByText(warning)).toBeInViewport({ ratio: 1 })
+      const end = button(page, 'Transfer and end flight')
+      await expect(end).toHaveAccessibleDescription(warning)
+      await expect(end).toBeInViewport({ ratio: 1 })
+      await capture(page, 'end-orbit')
+      await sandbox.tap()
+      await expect(panel(page)).not.toContainText(warning)
+      expect(pilot.writes).toEqual([])
+      await button(page, 'Transfer selected').tap()
+      await expect(panel(page)).toContainText('1 flight uploaded. Skipped Sandbox.')
+      await button(page, 'Done').tap()
+      await expect(page.locator('.flight-cloud')).toContainText('Your current flight is still open')
+      await button(page, 'Return to flight').tap()
+      await expect(page).toHaveURL(orbit)
+      expect(await pilot.files('sol')).toEqual([legacy(3)])
+      expect(await pilot.files('sandbox')).toEqual([])
+      expect((await flightStorage(page, 'sandbox', true))?.slot.digest).toBeUndefined()
+
+      // Another device uploaded the same flight. Adopting it still ends
+      // this orbit, even though the retry needs no upload or replacement.
+      await pilot.publish(legacy(6))
+      await button(page, 'Flights').tap()
+      await button(page, 'Account & saves').tap()
+      await button(page, transfer).tap()
+      await expect(panel(page)).toContainText('Restores the current cloud flight on this device')
+      await expect(end).toHaveAccessibleDescription(warning)
+      await page.keyboard.press('Escape')
+      await expect(button(page, 'Return to flight')).toBeEnabled()
+      expect((await flightStorage(page, 'sandbox', true))?.slot.digest).toBeUndefined()
+      expect(pilot.writes).toHaveLength(1)
+    } finally {
+      await pilot.close()
+    }
+  })
+
   test('signup directs a guest interruption to the guest chooser', async ({ page }) => {
     test.setTimeout(90000)
     const pilot = await setup(page)
@@ -1508,6 +1573,54 @@ test('Account & saves transfers one copy of identical browser and recovery fligh
     await expect(page.locator('.flight-cloud')).toContainText('Docked at Meridian')
     expect(await pilot.files('sandbox')).toEqual([legacy(6)])
     expect((await flightStorage(page, 'sandbox', true))?.slot.stamp?.savedAt).toBe(savedAt + 1)
+  } finally {
+    await pilot.close()
+  }
+})
+
+test('a pilot can cancel before a browser transfer ends a never-saved Earth flight', async ({
+  page,
+}) => {
+  test.setTimeout(120000)
+  const pilot = await setup(page)
+  const ready = { timeout: 60000 }
+  try {
+    await lowDetail(page)
+    await seed(page, [{ text: legacy(3) }])
+    const guest = await flightStorage(page, 'sol')
+    await page.goto(pilot.origin + '/account?welcome=1')
+    await button(page, 'Fly on my own').click()
+    await button(page, 'Account').click(ready)
+    await expect(page.locator('.flight-cloud')).toContainText('No local save')
+    await button(page, transfer).click()
+    const confirm = button(page, 'Transfer and end flight')
+    const warning =
+      'Transferring Exploration · Earth ends your active flight. Load a save to continue.'
+    await expect(panel(page).getByRole('heading')).toHaveText('Transfer this browser flight?')
+    await expect(panel(page)).toContainText('Incoming · Earth orbit · 1 world surveyed')
+    await expect(panel(page)).not.toContainText('Replace')
+    await expect(confirm).toHaveAccessibleDescription(warning)
+    await expect(button(page, 'Cancel')).toBeFocused()
+    await capture(page, 'empty-earth')
+    await button(page, 'Cancel').click()
+    await expect(button(page, transfer)).toBeFocused()
+    await button(page, 'Return to flight').click()
+    await expect(button(page, 'Select target')).toHaveAccessibleDescription('Earth')
+    expect(pilot.writes).toEqual([])
+    expect((await flightStorage(page, 'sol', true))?.slot.digest).toBeUndefined()
+
+    await button(page, 'Account').click()
+    await button(page, transfer).click()
+    await confirm.click()
+    await expect(panel(page)).toContainText('1 flight uploaded.', ready)
+    await button(page, 'Done').click()
+    await button(page, 'Review flights').click()
+    await button(page, 'Review current save').click(ready)
+    await button(page, 'Load flight').click()
+    await expect(button(page, 'Select target')).toHaveAccessibleDescription('First Light', ready)
+    expect(await pilot.files('sol')).toEqual([legacy(3)])
+    expect(await flightStorage(page, 'sol')).toEqual(guest)
+    expect((await flightStorage(page, 'sol', true))?.backup).toBeUndefined()
   } finally {
     await pilot.close()
   }

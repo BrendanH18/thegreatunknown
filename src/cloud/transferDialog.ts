@@ -102,6 +102,10 @@ function checkbox(parent: HTMLElement, name: string) {
   return input
 }
 
+function replacesSave(item: TransferSlot) {
+  return !!(item.device || item.cloud)
+}
+
 function describeSlot(details: HTMLElement, item: TransferSlot, choose: boolean) {
   const name = flightNames[item.mode]
   const heading = document.createElement('strong')
@@ -110,18 +114,16 @@ function describeSlot(details: HTMLElement, item: TransferSlot, choose: boolean)
   const description = document.createElement('div')
   description.id = 'transfer-' + item.mode
   details.append(description)
-  if (input) {
-    input.checked = !item.device && !item.cloud
-    input.setAttribute('aria-describedby', description.id)
-  } else heading.textContent = name
+  if (input) input.setAttribute('aria-describedby', description.id)
+  else heading.textContent = name
 
   const action = document.createElement('span')
-  if (item.device || item.cloud) action.className = 'replacement'
+  if (replacesSave(item)) action.className = 'replacement'
   action.textContent = !item.adopt
     ? 'Adds to earlier versions only'
     : item.earlierOnly
       ? 'Restores the current cloud flight on this device'
-      : item.device || item.cloud
+      : replacesSave(item)
         ? 'Replaces your account flight'
         : 'Copies the guest flight to your account'
   description.append(action)
@@ -207,14 +209,14 @@ export async function showTransfer(
     </section>
     <footer>
       <span id="transfer-impact" class="replacement" aria-live="polite"></span>
-      <button autofocus>Cancel</button><button hidden>Replace account flights</button>
+      <button autofocus>Cancel</button><button hidden></button>
     </footer>`
   const impact = dialog.querySelector('#transfer-impact')!
   const title = dialog.querySelector('h2')!
   const status = dialog.querySelector('p')!
   const details = dialog.querySelector('div')!
   const cancel = dialog.querySelector('button')!
-  const replace = dialog.querySelector<HTMLButtonElement>('button[hidden]')!
+  const confirm = dialog.querySelector<HTMLButtonElement>('button[hidden]')!
   const report: TransferReport = {
     uploaded: 0,
     existing: 0,
@@ -246,38 +248,59 @@ export async function showTransfer(
     event.stopPropagation()
     if (event.key === 'Tab') tabCycle(event, dialog, 'section, input, button:enabled')
   }
-  function review(items: TransferSlot[]) {
+  async function review(items: TransferSlot[]) {
     checkSession()
+    const active = items.find((item) => item.adopt && item.mode === activeMode)
+    const replacing = items.some(replacesSave)
+    if (!active && !replacing) return new Set(items.map((item) => item.mode))
+
     const choose = items.length > 1
-    title.textContent = choose ? 'Choose slots to transfer' : 'Replace account flights?'
-    if (!choose && !items[0]!.adopt) {
+    const instructions: string[] = []
+    if (choose) {
+      title.textContent = 'Choose slots to transfer'
+      instructions.push('Only checked slots transfer.')
+      if (active) instructions.push('Skip ' + flightNames[active.mode] + ' to keep flying.')
+    } else if (!replacing) {
+      title.textContent = 'Transfer this browser flight?'
+      instructions.push('You’ll lose any unsaved progress in your active flight.')
+    } else if (items[0]!.adopt) {
+      title.textContent = 'Replace account flights?'
+      confirm.textContent = 'Replace account flights'
+    } else {
       title.textContent = 'Replace earlier cloud saves?'
-      replace.textContent = 'Replace earlier versions'
+      confirm.textContent = 'Replace earlier versions'
     }
-    status.textContent =
-      (choose ? 'Only checked slots transfer. ' : '') +
-      'The cloud keeps three versions per slot. Older versions may be lost.'
+    if (replacing)
+      instructions.push('The cloud keeps three versions per slot. Older versions may be lost.')
+    status.textContent = instructions.join(' ')
     const all = choose ? checkbox(details, 'Select all slots') : undefined
-    const inputs = items.map((item) => describeSlot(details, item, choose))
+    const inputs = items.map((item) => {
+      const input = describeSlot(details, item, choose)
+      if (input) input.checked = item !== active && !replacesSave(item)
+      return input
+    })
     const selected = () => items.filter((_, index) => !choose || inputs[index]?.checked)
     function update() {
       const slots = selected()
-      const active = slots.find((item) => item.adopt && item.mode === activeMode)
-      impact.textContent = active
+      const ending = active && slots.includes(active)
+      impact.textContent = ending
         ? 'Transferring ' +
           flightNames[active.mode] +
           ' ends your active flight. Load a save to continue.'
         : ''
-      if (active) replace.setAttribute('aria-describedby', impact.id)
-      else replace.removeAttribute('aria-describedby')
+      if (ending) confirm.setAttribute('aria-describedby', impact.id)
+      else confirm.removeAttribute('aria-describedby')
       if (all) {
         all.checked = slots.length === items.length
         all.indeterminate = !all.checked && slots.length > 0
-        replace.disabled = !slots.length
-        replace.textContent = slots.some((item) => item.device || item.cloud)
-          ? 'Transfer and replace'
-          : 'Transfer selected'
+        confirm.disabled = !slots.length
       }
+      if (choose || !replacing)
+        confirm.textContent = slots.some(replacesSave)
+          ? 'Transfer and replace'
+          : ending
+            ? 'Transfer and end flight'
+            : 'Transfer selected'
     }
     if (all) {
       all.onchange = () => {
@@ -286,16 +309,16 @@ export async function showTransfer(
       details.onchange = update
     }
     update()
-    replace.hidden = false
+    confirm.hidden = false
     cancel.focus({ preventScroll: true })
     dialog.querySelector('section')!.scrollTop = 0
     return new Promise<Set<Mode>>((resolve, reject) => {
       const stop = () => reject(signal.reason)
       signal.addEventListener('abort', stop, { once: true })
-      replace.onclick = () => {
+      confirm.onclick = () => {
         const modes = new Set(selected().map((item) => item.mode))
         signal.removeEventListener('abort', stop)
-        replace.hidden = true
+        confirm.hidden = true
         impact.textContent = ''
         details.replaceChildren()
         cancel.focus()
@@ -350,7 +373,7 @@ export async function showTransfer(
     status.textContent = summary(report, problem, guestAction)
     impact.textContent = ''
     details.replaceChildren()
-    replace.hidden = true
+    confirm.hidden = true
     cancel.textContent = 'Done'
     cancel.focus()
     await closed

@@ -496,11 +496,11 @@ export async function transferFlights(
         await reportBlock(mode, error)
       }
     }
-    // A receipt alone doesn't change a flight. Offer every actual transfer
-    // alongside any replacement, before writing even the first slot.
+    // Only the dialog knows which flight is open. Even an empty slot can
+    // displace it, so pass every actual transfer before writing any slot.
     const choices = plans.filter((item) => item.adopt || item.uploads.length)
     ui.checkSession()
-    if (choices.some((item) => item.device || item.cloud)) {
+    if (choices.length) {
       const selected = await ui.review(choices)
       for (const { mode } of choices) {
         if (!selected.has(mode)) report.skipped.push(mode)
