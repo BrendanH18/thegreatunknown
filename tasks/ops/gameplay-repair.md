@@ -487,3 +487,5 @@ and run non-browser checks on their respective Boats.
 | G114 | `bx_3jxrejdk` | Clear instrument readings on portrait phones during a pilot's custom burn with an invitation or lesson, with Hide tips and Abort |
 | G115 | `bx_87hsvezs` | Verify that a partial moon approach price cannot be mistaken for the fuel needed for capture |
 | G116 | `bx_53j3zrad` | Check the Stormwatch high orbit directions when a full ship cannot reach a large moon from low Jupiter orbit |
+| Lead | `bx_hy83yh5x` | Compare correction labels with the actual priced manoeuvre on solar and lunar returns, and verify the short tablet sound choices |
+| Lead | `bx_hy83yh5x` | Keep the high orbit confirmation useful on a trip to a moon as well as Saturn, verify on three browsers |
