@@ -350,6 +350,8 @@ test('the next revision from another tab still needs a choice after an interrupt
   page,
   context,
 }) => {
+  const minute = Math.floor(Date.now() / 60_000) * 60_000 - 60_000
+  await page.clock.setFixedTime(minute + 12000)
   const read = () => flightStorage(page, 'sol')
   await page.goto('/play?mode=sol')
   await opened(page)
@@ -391,6 +393,7 @@ test('the next revision from another tab still needs a choice after an interrupt
       auto: { target: 'sun' },
     })
     await other.bringToFront()
+    await other.clock.setFixedTime(minute + 31000)
     await button(other, 'Return to flight').click()
     await expect(other.locator('.factor')).toHaveText('Paused')
     await button(other, 'Select target').click()
@@ -404,6 +407,18 @@ test('the next revision from another tab still needs a choice after an interrupt
     await page.reload()
     await expect(button(page, 'Recover Exploration · Earth')).toBeVisible(ready)
     await expect(button(page, 'Continue Exploration · Earth')).toBeVisible(ready)
+    await expect(button(page, 'Recover Exploration · Earth')).toHaveAccessibleDescription(
+      /^Autosave · .* at \d\d:\d\d:12$/,
+    )
+    await expect(button(page, 'Continue Exploration · Earth')).toHaveAccessibleDescription(
+      /^On this device · .* at \d\d:\d\d:31$/,
+    )
+    await button(page, 'Continue Exploration · Earth').click()
+    await expect(page.locator('#status')).toContainText(/interrupted flight \(.*:12\)/)
+    await expect(button(page, 'Keep current flight')).toHaveAccessibleDescription(
+      /^On this device · .*:31$/,
+    )
+    await button(page, 'Cancel').click()
     const saved = (await read())!.slot
     await button(page, 'Recover Exploration · Earth').click()
     await opened(page)
@@ -670,6 +685,10 @@ test('starting a new flight during a slow check keeps both devices’ saves for 
   const phone = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true })
   const release = await delayFirstCheck(phone, pilot.origin)
   try {
+    // Different target edits can have exactly the same visible save details.
+    const instant = Date.now() - 60_000
+    await page.clock.setFixedTime(instant)
+    await phone.clock.setFixedTime(instant)
     await pilot.signIn(page)
     await opened(page)
     await button(page, 'Select target').click()
@@ -707,11 +726,116 @@ test('starting a new flight during a slow check keeps both devices’ saves for 
     await expect(button(phone, 'Continue Exploration · Earth')).toHaveAccessibleDescription(
       /^On this device/,
     )
+    const review = button(phone, 'Review cloud save for Exploration · Earth')
+    const details = await review.getAttribute('aria-description')
+    expect(details).toMatch(
+      /^Cloud · Earth orbit · 0 worlds surveyed · Saved .* at \d\d:\d\d:\d\d$/,
+    )
+    await expect(button(phone, 'Continue Exploration · Earth')).toHaveAccessibleDescription(
+      details!.replace(/^Cloud/, 'On this device'),
+    )
+    await expect(phone.locator('#status')).toContainText('Matching previews')
     await capture(phone, 'slow-conflict')
+    await review.tap()
+    await expect(phone.locator('#status')).toContainText('Matching previews')
+    await expect(button(phone, 'Replace device save')).toHaveAccessibleDescription(details!)
+    await button(phone, 'Cancel').tap()
     expect((await local())?.slot.target).toBe('mars')
     expect(await pilot.saved('sol')).toEqual(original)
   } finally {
     release()
+    await phone.close()
+    await pilot.close()
+  }
+})
+
+test('distant cloud and device copies keep their seeds and save seconds through review', async ({
+  page,
+  browser,
+}) => {
+  const pilot = await testPilot()
+  const phone = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true })
+  const mode = 'Exploration · The Great Unknown'
+  const minute = Math.floor(Date.now() / 60_000) * 60_000 - 60_000
+  try {
+    await lowDetail(phone)
+    await page.clock.setFixedTime(minute + 7000)
+    await phone.clock.setFixedTime(minute + 42000)
+    for (const device of [page, phone]) {
+      await pilot.signIn(device)
+      await opened(device)
+    }
+    await page.goto(pilot.origin + '/play?mode=unknown&galaxy=42')
+    await opened(page)
+    await button(page, /^Scan/).click()
+    await expect(button(page, /^Collect/)).toBeEnabled(ready)
+    await flights(page)
+    await expect(page.locator('.player-entry span')).toHaveText('Cloud up to date', ready)
+    const original = await pilot.saved('unknown')
+    expect(original.voyage.snapshot.journal.seed).toBe(42)
+
+    const downloads: string[] = []
+    phone.on('request', (request) => {
+      if (request.url().startsWith(pilot.origin + '/api/saves/unknown/'))
+        downloads.push(request.url())
+    })
+    await phone.goto(pilot.origin + '/play?mode=unknown&galaxy=7')
+    const local = button(phone, 'Continue ' + mode)
+    await expect(local).toHaveAccessibleDescription(/^Cloud · .* at \d\d:\d\d · Seed 42$/, ready)
+    await button(phone, 'Start over…').tap()
+    await expect(phone.locator('#status')).toContainText('Seed 7')
+    await button(phone, 'Start flight').tap()
+    await opened(phone)
+    await button(phone, /^Scan/).tap()
+    await expect(button(phone, /^Collect/)).toBeEnabled(ready)
+    await flights(phone)
+    await expect(phone.locator('.player-entry span')).toHaveText(
+      'Two saves · Choose which to keep',
+      ready,
+    )
+    const device = await flightStorage(phone, 'unknown', true)
+    expect(device?.slot.pending).toBeTruthy()
+    await button(phone, 'Account & saves').tap()
+    const panel = phone.getByRole('dialog', { name: 'Account & saves' })
+    const card = panel
+      .locator('.transfer-card')
+      .filter({ hasText: 'Which flight should you keep?' })
+    await expect(card).toContainText(/Cloud · .*:07 · Seed 42\s+Device · .*:42 · Seed 7/, ready)
+    await button(phone, 'Use cloud save').tap()
+    await expect(panel.locator('.transfer-review')).toContainText(
+      /Cloud · .*:07 · Seed 42\s+Replacing · Device · .*:42 · Seed 7/,
+    )
+    await button(phone, 'Cancel').tap()
+    await button(phone, 'Keep device save').tap()
+    await expect(panel.locator('.transfer-review')).toContainText(
+      /Device · .*:42 · Seed 7\s+Cloud · .*:07 · Seed 42/,
+    )
+    await button(phone, 'Cancel').tap()
+    await phone.reload()
+    const review = button(phone, 'Review cloud save for ' + mode)
+    await expect(review).toHaveAccessibleDescription(
+      /^Cloud · .* at \d\d:\d\d:07 · Seed 42$/,
+      ready,
+    )
+    await expect(local).toHaveAccessibleDescription(
+      /^On this device · .* at \d\d:\d\d:42 · Seed 7$/,
+    )
+    await expect(phone.locator('#status')).not.toContainText('Matching previews')
+    await expect(review).toBeInViewport({ ratio: 1 })
+    await expect(local).toBeInViewport({ ratio: 1 })
+    await capture(phone, 'distant-conflict')
+    await review.tap()
+    await expect(button(phone, 'Cancel')).toBeFocused()
+    await expect(phone.locator('#status')).toContainText(/:42 · Seed 7\./)
+    await expect(button(phone, 'Replace device save')).toHaveAccessibleDescription(
+      /^Cloud · .*:07 · Seed 42$/,
+    )
+    await capture(phone, 'distant-replace')
+    await button(phone, 'Cancel').tap()
+    expect(downloads).toEqual([])
+    expect(await flightStorage(phone, 'unknown', true)).toEqual(device)
+    expect(await pilot.saved('unknown')).toEqual(original)
+  } finally {
     await phone.close()
     await pilot.close()
   }

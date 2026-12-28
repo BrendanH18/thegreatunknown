@@ -1,11 +1,7 @@
 import type { FlightStart } from '../core/flightStart'
 import type { OpeningChoice } from '../flight/continueFlight'
 import type { SaveDetails } from '../game/saveDetails'
-import { flightNames, saveDescription } from './saveDescription'
-
-function describe(save: SaveDetails & { seed?: number }) {
-  return saveDescription(save) + (save.seed === undefined ? '' : ' · Seed ' + save.seed)
-}
+import { choiceDescription, flightNames, matchingPreviews } from './saveDescription'
 
 function destinationName(start: FlightStart) {
   return flightNames[start.mode] + (start.mode === 'unknown' ? ' · Seed ' + start.seed : '')
@@ -66,6 +62,14 @@ export function chooseFlight(
   const { start, previous, backup, future } = launch
   const occupied = previous || options.some((option) => option.mode === start.mode)
   const destination = destinationName(start)
+  const now = new Date()
+  function describe(option: OpeningChoice) {
+    const others = options.filter((o) => o.mode === option.mode && o !== option)
+    return (
+      choiceDescription(option.mode, option, others, now) +
+      (future.includes(option) ? ' · Future date' : '')
+    )
+  }
   type Choice = OpeningChoice | 'retry' | undefined
   return new Promise<Choice>((resolve, reject) => {
     const cancel = () => {
@@ -117,9 +121,10 @@ export function chooseFlight(
           flightNames[cloud.mode] +
           ' save on this device? ' +
           (device ? describe(device) + '. ' : '') +
-          'You can restore one previous flight per slot.',
+          'You can restore one previous flight per slot.' +
+          (device && describe(device) === describe(cloud) ? ' ' + matchingPreviews : ''),
         'Replace device save',
-        'Cloud · ' + saveDescription(cloud),
+        'Cloud · ' + describe(cloud),
         () => finish(cloud),
       )
     }
@@ -132,7 +137,8 @@ export function chooseFlight(
           flightNames[device.mode] +
           ' save on this device? The interrupted flight (' +
           describe(interrupted) +
-          ') moves to Flights → New & saved flights → Preserved copies for export. You can then recover a new interruption.',
+          ') moves to Flights → New & saved flights → Preserved copies for export. You can then recover a new interruption.' +
+          (describe(interrupted) === describe(device) ? ' ' + matchingPreviews : ''),
         'Keep current flight',
         'On this device · ' + describe(device),
         () => finish({ ...device, load: keep }),
@@ -153,7 +159,15 @@ export function chooseFlight(
       caution(
         'Start over in ' + destination + '? ' + local,
         'Start flight',
-        previous ? 'Replacing · ' + describe(previous) : destination,
+        previous
+          ? 'Replacing · ' +
+              choiceDescription(
+                start.mode,
+                previous,
+                options.filter((o) => o.mode === start.mode && o.source !== 'device'),
+                now,
+              )
+          : destination,
         () => finish(),
       )
     }
@@ -172,6 +186,7 @@ export function chooseFlight(
         status.append(' A save time is ahead of this device’s clock.')
       group.replaceChildren()
       if (signIn) button('Sign in', 'Check cloud saves', signIn, 'continue')
+      const previews = new Set<string>()
       for (const option of options) {
         const mode = flightNames[option.mode]
         const cloud = option.source === 'cloud'
@@ -182,13 +197,16 @@ export function chooseFlight(
             ? 'Review cloud save for ' + mode
             : 'Continue ' + mode
         const source = recover ? 'Autosave' : cloud ? 'Cloud' : 'On this device'
+        const preview = describe(option)
+        previews.add(mode + ' · ' + preview)
         button(
           title,
-          source + ' · ' + describe(option) + (future.includes(option) ? ' · Future date' : ''),
+          source + ' · ' + preview,
           () => (option.replaces ? confirm(option) : continueWith(option)),
           !signIn && options.length === 1 && !option.replaces ? 'continue' : undefined,
         )
       }
+      if (previews.size < options.length) status.append(' ' + matchingPreviews)
       if (!signIn && notice) button('Check saves again', '', () => finish('retry'))
       button(
         occupied ? 'Start over…' : 'New flight',

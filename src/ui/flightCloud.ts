@@ -7,7 +7,12 @@ import { BackupPreservationError } from '../game/archiveRecovery'
 import { ArchiveConflict } from '../game/archiveStorage'
 import styles from './flightCloud.css?inline'
 import menuStyles from './flightMenu.css?inline'
-import { flightNames as labels, saveDescription as describe } from './saveDescription'
+import {
+  choiceDescription,
+  flightNames as labels,
+  matchingPreviews,
+  saveDescription as describe,
+} from './saveDescription'
 import { tabCycle } from './tabCycle'
 
 export interface TransferMenu {
@@ -28,6 +33,17 @@ export interface RestoreGuard {
 
 type LocalCopy = { type: 'backup' } | { type: 'retry'; digest: string }
 type DirectRestore = LocalCopy & { restored(header: SlotHeader, separate: boolean): void }
+
+function cloudComparison(
+  mode: Mode,
+  cloud: TransferOffer['source'],
+  device: TransferOffer['source'],
+) {
+  const now = new Date()
+  const remote = choiceDescription(mode, cloud, [device], now)
+  const local = choiceDescription(mode, device, [cloud], now)
+  return { remote, local, note: remote === local ? '\n\n' + matchingPreviews : '' }
+}
 
 function element<K extends keyof HTMLElementTagNameMap>(tag: K, text = '', className = '') {
   const item = document.createElement(tag)
@@ -292,14 +308,16 @@ function openPanel(
     const heading = local ? 'Restore ' : revision ? 'Replace ' : 'Import '
     const incoming =
       kind === 'backup' ? 'Previous local save' : kind === 'retry' ? 'Saved retry' : 'Incoming'
+    const comparison =
+      kind === 'latest' && previous ? cloudComparison(mode, source, previous) : undefined
     confirm(
       heading + labels[mode] + '?',
-      (previous || local ? incoming + ' · ' : '') +
-        describe(source) +
+      (comparison ? 'Cloud · ' : previous || local ? incoming + ' · ' : '') +
+        (comparison?.remote ?? describe(source)) +
         '\n\n' +
         (previous
           ? 'Replacing · ' +
-            describe(previous) +
+            (comparison ? 'Device · ' + comparison.local + comparison.note : describe(previous)) +
             (kind === 'backup'
               ? '\n\nThe save you replace becomes the backup if it can be verified. '
               : '\n\nYou can restore one previous flight per slot on this device. Replacing a save can overwrite an older local backup. ')
@@ -414,8 +432,14 @@ function openPanel(
       if (player.signedIn) {
         const diverged = head && head.id !== state.base
         const choice = diverged && state.pending
+        // The queue and the inspected slot can come from different revisions.
+        // Only compare seeds from the checked archive headers.
+        const comparison =
+          choice && slot?.revision === choice.revision
+            ? cloudComparison(mode, head, slot)
+            : undefined
         const details = head
-          ? describe(head)
+          ? (comparison?.remote ?? describe(head))
           : player.attention(mode) === 'missing'
             ? state.pending
               ? 'The previous cloud copy is missing. Your device save is still queued.'
@@ -429,7 +453,13 @@ function openPanel(
             : diverged
               ? 'Available from cloud'
               : 'Latest cloud save',
-          choice ? 'Cloud · ' + details + '\n\nDevice · ' + describe(choice) : details,
+          choice
+            ? 'Cloud · ' +
+                details +
+                '\n\nDevice · ' +
+                (comparison?.local ?? describe(choice)) +
+                (comparison?.note ?? '')
+            : details,
         )
         if (!head && state.pending && player.attention(mode) === 'missing')
           action(current.controls, 'Create cloud copy', () =>
@@ -463,9 +493,10 @@ function openPanel(
                 'Upload the ' +
                   labels[mode] +
                   ' save on this device instead of the cloud save?\n\nDevice · ' +
-                  local +
+                  (comparison?.local ?? local) +
                   '\n\nCloud · ' +
-                  describe(head) +
+                  details +
+                  (comparison?.note ?? '') +
                   '\n\nThe cloud keeps the last three versions.',
                 'Keep device save',
                 async () => {

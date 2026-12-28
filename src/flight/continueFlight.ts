@@ -24,7 +24,7 @@ class PreservationFailed extends Error {}
 
 export interface OpeningChoice extends SaveDetails {
   mode: Mode
-  /** Verified local seed for distinguishing distant starts. */
+  /** Distant start from the slot header, interruption journal or cloud archive header. */
   seed?: number
   source: 'device' | 'autosave' | 'cloud'
   replaces?: boolean
@@ -197,6 +197,7 @@ async function available(
     choices.push({
       mode,
       source: 'cloud',
+      ...(mode === 'unknown' && { seed: head.seed }),
       review,
       ...(savedAt && { savedAt }),
       ...(head.preview && { preview: head.preview }),

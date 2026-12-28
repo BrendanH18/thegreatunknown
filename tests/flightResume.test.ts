@@ -13,7 +13,7 @@ import type { Ticks } from '../src/flight/ticks'
 import type { trackFlight } from '../src/flight/journeyRecord'
 import { createFlightEnd } from '../src/ui'
 import { chooseFlight } from '../src/ui/chooseFlight'
-import { saveDescription } from '../src/ui/saveDescription'
+import { choiceDescription, saveDescription } from '../src/ui/saveDescription'
 
 vi.mock('../src/ui', () => ({ createFlightEnd: vi.fn() }))
 vi.mock('../src/ui/chooseFlight', () => ({ chooseFlight: vi.fn() }))
@@ -42,6 +42,34 @@ test('save descriptions use the local calendar and omit invalid or unavailable d
     { ...preview, surveyed: -1 },
   ])
     expect(isPreview(bad)).toBe(false)
+})
+
+test('only competing copies in the same minute show seconds, using the original save date', () => {
+  const now = new Date(2026, 11, 21, 14, 20)
+  const device = { savedAt: now.getTime() + 7000, seed: 0 }
+  const cloud = {
+    savedAt: now.getTime() + 120000,
+    sourceSavedAt: now.getTime() + 42000,
+    seed: 4294967295,
+  }
+  expect(choiceDescription('unknown', device, [cloud], now)).toBe(
+    'Saved today at 14:20:07 · Seed 0',
+  )
+  expect(choiceDescription('unknown', cloud, [device], now)).toBe(
+    'Saved today at 14:20:42 · Seed 4294967295',
+  )
+  expect(choiceDescription('sol', device, [cloud], now)).toBe('Saved today at 14:20:07')
+  expect(choiceDescription('sandbox', cloud, [], now)).toBe('Saved today at 14:20')
+  const undated = { ...cloud, sourceSavedAt: null }
+  expect(choiceDescription('unknown', undated, [device], now)).toBe(
+    'Save date unavailable · Seed 4294967295',
+  )
+  const later = { savedAt: cloud.savedAt }
+  expect(choiceDescription('unknown', device, [later, undated], now)).toBe(
+    'Saved today at 14:20 · Seed 0',
+  )
+  for (const seed of [null, -1, 1.5, 0x100000000, NaN])
+    expect(choiceDescription('unknown', { ...device, seed }, [], now)).toBe('Saved today at 14:20')
 })
 
 test('resume the latest clean device, cloud or interruption copy and stop on ambiguous dates or conflicts', () => {
@@ -139,7 +167,9 @@ test('a future cloud or interruption date waits for a choice without applying ei
         }),
       },
       history: (mode: Mode) =>
-        mode === 'unknown' ? [{ id: 'cloud', savedAt: ahead + 100, sourceSavedAt: ahead + 1 }] : [],
+        mode === 'unknown'
+          ? [{ id: 'cloud', seed: 0, savedAt: ahead + 100, sourceSavedAt: ahead + 1 }]
+          : [],
       attention: () => 'available',
       state: async () => ({ revision: 0, base: null, pending: null }),
       fromCloud,
@@ -148,6 +178,7 @@ test('a future cloud or interruption date waits for a choice without applying ei
   )
   expect(await flown).toBe(true)
   expect(offers[0]?.map((item) => item.source)).toEqual(['device', 'autosave', 'cloud'])
+  expect(offers[0]?.[2]).toMatchObject({ mode: 'unknown', seed: 0 })
   expect(vi.mocked(chooseFlight).mock.lastCall?.[4].future.map((item) => item.savedAt)).toEqual([
     ahead,
     ahead + 1,
