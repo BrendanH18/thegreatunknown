@@ -1,5 +1,11 @@
 # G45 · Reload on the way into Mars orbit
 
+**Earlier estimates.** The captures below predate [G52](../G52/HANDOFF.md).
+The 14,400 kg flight now marks the high point as uncertain. Reopening
+the flight and flying straight through both keep about 535 kg on this
+route. [G59](../G59/HANDOFF.md) tests a different, earlier reload with
+a smaller fuel supply.
+
 Both guests crossed from the Sun's frame into Mars's sphere of influence
 in the bundled game. **Autosave paused** appeared as Autopilot aligned
 for a correction. Chromium and WebKit gave the same readings.

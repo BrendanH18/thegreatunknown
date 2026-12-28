@@ -1,5 +1,11 @@
 # G42 · Survey rewards and the last safe flight
 
+**Later display change.** The [first warning](../lead/survey-before.png)
+now says **Autosave paused**. **Reload loses rewards** appears once
+the pilot [earns a reward](../lead/survey-collected.png) with saving
+still blocked. [Rewards unsaved](../lead/survey-pending.png) stays up
+until the local write succeeds. The earlier captures follow.
+
 During a manoeuvre or an unsafe approach, **Reload loses rewards** appears
 beside Scan and Collect before use. Both actions still work. Their receipts
 say **Unsaved**. **Flights → New & saved flights** explains how to resume

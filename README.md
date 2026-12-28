@@ -103,7 +103,7 @@
 
 Each Exploration start has its own save slot. Your former Sol Campaign flight is now **Exploration · Earth**. **Exploration · The Great Unknown** and **Sandbox** keep their own flights too. A different seed uses the same slot. If it’s occupied, choose **Continue** to keep flying or **Start over…** to review what the first autosave will replace.
 
-If you choose **Continue** on a particular flight, refreshing that tab checks the same flight again. The game can ask you to choose again if the save has changed. Opening the game in a new tab normally resumes your latest flight.
+After **Continue**, **Load flight** or **New flight**, refreshing that tab checks the mode and seed you chose. If a save has changed or you refresh before a new flight saves, you may need to choose again. Opening the game in a new tab normally resumes your latest flight.
 
 ---
 
@@ -126,6 +126,7 @@ If you choose **Continue** on a particular flight, refreshing that tab checks th
 | **Pause / Settings / Diagnostics** | `Escape` / `,` / `` ` `` |
 
 - Rebind keys in **Settings** (`,`). Walking and manual docking follow your pitch, yaw and roll bindings. On a touch screen, open **Controls → Stop rotation** or choose a direction in **Holds**. On a standard gamepad, use the left trigger to stop rotation, press the left stick for manual rotation or the right stick to face your target. D-pad left holds retrograde and right holds prograde. Increasing time warp releases attitude holds.
+- On a standard gamepad in orbit, use the bottom face button to scan and **Back / Select** to collect dust. Release the button before pressing it again after a pause.
 - **Quick Panels from Pause:** While paused, choose **Flights → Landing controls** or **Flights → Space stations** to resume with that deck open.
 - **Crash Recovery:** Choose **Load save** to recover your progress. During a dangerous approach you can **Load earlier checkpoint** when one is available on this device, or **Resume approach** to try the descent again. **Try again** restarts the same origin and seed with a fresh ship and journal. In Sandbox it also repeats the launch site or orbit. **New flight** lets you start elsewhere.
 - **Browser Requirements:** Use a desktop or mobile browser with **WebGPU** or **WebGL2** (floating-point colour targets). All flight cues are readable with sound off. **Fly silent** remembers your choice in this browser. To hear the game again, use the speaker or **Settings**. **Mute** lasts for this session.
@@ -220,7 +221,7 @@ Open **Flights → New &amp; saved flights → Landing**. Choose the **Moon** an
 **Step outside &amp; collect field samples:**
 1. Once resting on the pads, choose **Step outside**.
 2. Pick a site under **Choose site** and press **Face target**. Walk with `W`/`S`, turn with `A`/`D`, sidestep with `Q`/`E`, and hold `Shift` to move briskly (or use the touch pad / gamepad sticks).
-3. Move within 2.5 m and choose **Collect sample** or press `C`. Open **Field log** to review your finds. Stay within 1 km of the lander for radio contact. You cannot walk across water, steep slopes or landing gear.
+3. Move within 2.5 m and choose **Collect sample**, press `C` or use D-pad down. Your Collect key still works while you hold `Shift`. Open **Field log** to review your finds. Stay within 1 km of the lander for radio contact. You cannot walk across water, steep slopes or landing gear.
 4. Your walk and field samples save automatically. Use **Continue playing** to resume on foot.
 5. Choose **Guide to ship → Face target**, walk within 8.5 m, and choose **Board**.
 

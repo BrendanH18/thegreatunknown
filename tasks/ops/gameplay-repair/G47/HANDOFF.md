@@ -1,5 +1,10 @@
 # G47 · Taking over a powered landing
 
+**Later flight changes.** The handoff now uses hover trim during local
+Approach and Rate coasting and braking as well as powered hover.
+The [braking warning](../lead/approach-braking.png) points to Rate.
+These original measurements describe the earlier controller.
+
 Steering, Manual and Level use the deck's **Set hover throttle** value
 when leaving powered Rate or the low hover at the end of Approach.
 The controller remembers whether the last command was powered because

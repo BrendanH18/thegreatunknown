@@ -226,7 +226,11 @@ and left for Prograde and Retrograde, and the right stick click to face
 the target. Respect the active deck, pause and landing assist before
 applying an orbital hold. Frame releases held axes and leaves the tray
 open. Escape closes Holds first, then the tray and restores canvas focus.
-On foot the Collect binding requests the current field sample. When a
+In orbit South scans and Back / Select (button 8) collects dust. On
+foot, D-pad down samples or boards. The Collect binding requests the
+current field sample even with Shift held for brisk walking. Ignore
+pad flight axes and holds while walking, including while a menu covers
+the walk. Require neutral before returning to flight controls. When a
 manual landing has nonzero trim, Stop rotation selects Level if the
 landing controller can fly. It leaves the pilot's throttle in place.
 
@@ -1797,7 +1801,7 @@ Continue playing after a transfer still use the latest saved flight.
 Earth Return restart confirmed by the pilot. An occupied requested slot
 offers Continue first. Preserve the inspected revision through the first
 write, including the empty-slot case. Another tab can invalidate this
-selection. A request survives reload as a canonical launch query in
+selection. A request survives reload as a mode and seed in
 `history.state.pendingStart` on that entry, even after the first
 scene opens. Refresh before the first save repeats the slot check.
 A queued exit write records its local commit ID in
@@ -1806,13 +1810,17 @@ once. Resume only the matching, unambiguous write for the same pilot,
 mode and seed after the normal checks. If another tab won the recovery
 slot and the write failed, keep the requested start.
 
-After an explicit Continue of a requested flight, retain its actual mode
-and seed for this history entry. A verified device copy can also carry
+After Continue or a successful New flight or Load from Flights, retain
+the actual mode and seed for this history entry. `pendingQuery` allows
+non-default Earth and Sandbox seeds here. Public launch links accept
+a galaxy only for The Great Unknown. Leave a shared URL in charge until
+the pilot flies it. A verified device copy can also carry
 its local write ID as `startCommit.continued`. Check again on every
 reload. An unrelated write, a recovery choice, a future date, an account
 warning or missing proof can require another decision. A verified new
-save, flight switch, replacement of the active slot or switch to guest
-clears the choice. A confirmed Earth restart retires the old receipt
+save, replacement of the active slot or switch to guest clears the
+choice. A new menu choice retires the previous ID even when the seeds
+match. A confirmed Earth restart retires the old receipt
 before booting the new flight. Neither field authorises replacement.
 The one-use Earth Return restart needs both the current entry's
 `earthRestart` flag and `#fresh-orbit`. A copied fragment alone confers

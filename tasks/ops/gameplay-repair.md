@@ -220,3 +220,6 @@ files and sends each change through independent Claude review.
 | RA50 | `bx_tnmjebvy` | Recheck the solar coast fixture, remaining campaign tests and combined high-cost flight evidence |
 | Lead | `bx_355k4shp` | Reconcile the repair assignments, evidence links, independent reviews and remaining gaps with the changed paths |
 | G63 | `bx_y2anrz4r` | Test a browser transfer into an empty account slot while a flight of the same mode is running and require a clear choice before ending play |
+| RA51 | `bx_tm527mgt` | Inspect all G01–G19 evidence, individual writeups, task artifacts and G16 fixture provenance |
+| RA52 | `bx_pb2d9qqn` | Inspect all G20–G39 evidence and writeups with the integrated leg table, risk and transfer review screens |
+| RA53 | `bx_wd37pxdb` | Inspect all G40–G59 evidence and writeups, superseded claims and usability of late captures |
