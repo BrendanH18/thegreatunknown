@@ -728,3 +728,36 @@ At `43591fa9`, before the new fuel advice, the ten production
 Approach cases and 162 landing panel cases passed. The former include
 the full 100× lunar flight in Chromium and Linux WebKit. The contact
 checks and the guidance both used the wider landing survey.
+
+## A low-fuel Moon landing at 320 × 480
+
+A working landing key still left room for a misleading mission.
+The [first touchdown](lead/landing/short-before.png) asked the pilot to
+launch for orbit with 13 kg. Part of both surface keys was below the
+screen. The descent had also warned of an impact while the ship was
+following the requested pace over a clear site.
+
+The [flight test](../../../tests/m6-onboarding/approach.pw.ts) starts
+from the lunar survey archive with a controlled position, attitude,
+velocity and fuel load. The ship has 635 kg at 17 km and is falling
+at 72 m/s above the seed 1 landing site. The pilot waits 90 seconds,
+selects Rate, waits 11 seconds, then chooses Auto and Approach.
+The browser advances the simulation clock. Control changes use touch.
+The same trip ran in Chromium and Linux WebKit.
+
+1. Wait for the [8 m warning](lead/landing/short-warning.png). After
+   two seconds, [select Rate](lead/landing/short-rate.png). Half a
+   second later select [Settle](lead/landing/short-active.png).
+2. At [touchdown](lead/landing/short-landed.png), read the saved flight
+   from the device archive and compare fuel with the display. Both
+   surface keys must be in reach and the mission must point to Scan.
+3. Close the panel and [scan](lead/landing/short-scan.png), then
+   [collect](lead/landing/short-collect.png). The [receipt](lead/landing/short-survey.png)
+   matches an extra discovery and sample in the saved flight. Fuel and
+   position on the Moon are unchanged. Reopen the controls and step outside.
+
+The [mission estimates](G147/HANDOFF.md) use the ascent controller's
+fuel check on airless worlds. This is a deliberately depleted arrival.
+It proves a pilot can finish this survey from the ground. It does not
+supply fuel for a return flight. Above a different site, mean height or
+terrain can prevent the same actions.

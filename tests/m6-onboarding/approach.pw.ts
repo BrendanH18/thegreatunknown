@@ -253,13 +253,40 @@ test('a pilot can follow the low fuel warning to touchdown on a short phone', as
   await expect
     .poll(async () => (await flightStorage(page, 'sol'))?.slot)
     .toMatchObject({ frame: 'moon', landed: true })
-  const remaining = (await flightStorage(page, 'sol'))!.slot.fuel!
+  const landed = (await flightStorage(page, 'sol'))!.slot
+  const remaining = landed.fuel!
   expect(remaining).toBeGreaterThan(0)
   expect(remaining).toBeLessThan(25)
   await expect(deck.locator('.ldFuel')).toHaveText(Math.round(remaining) + ' kg')
   await expect(deck.locator('.ldMission')).toBeInViewport({ ratio: 0.99 })
-  await reachable(deck.locator('.ldLaunch'))
   await snap(page, 'short-landed')
+  await expect(deck.locator('.ldMission')).toContainText('Low fuel · Close panel → Scan')
+  await reachable(deck.locator('.ldLaunch'))
+  await press('Close')
+  await advance(page, 12)
+  const scan = page.locator('.scan')
+  await snap(page, 'short-scan')
+  await expect(scan).toHaveAccessibleName(/^Scan/)
+  await reachable(scan)
+  await scan.tap()
+  await advance(page, 300)
+  await snap(page, 'short-collect')
+  await expect(scan).toHaveAccessibleName(/^Collect/)
+  await reachable(scan)
+  await scan.tap()
+  await advance(page, 60)
+  await snap(page, 'short-survey')
+  await expect
+    .poll(async () => (await flightStorage(page, 'sol'))?.slot)
+    .toMatchObject({
+      frame: 'moon',
+      landed: true,
+      fuel: remaining,
+      surveys: landed.surveys! + 1,
+      samples: landed.samples! + 1,
+    })
+  await page.getByRole('button', { name: 'Flights', exact: true }).tap()
+  await page.getByRole('button', { name: 'Landing controls', exact: true }).tap()
   await press('Step')
   await advance(page, 12)
   await expect(deck).toHaveClass(/onFoot/)
