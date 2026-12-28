@@ -119,3 +119,4 @@ files and sends each change through independent Claude review.
 | G45 | `bx_wp7nk9a8` | Check a real saved transfer reload within an arrival sphere and verify the fuel quote through capture |
 | Lead | `bx_v6hn35uu` | Match refuelling suggestions to refused transfer reasons and clarify what an estimate means |
 | Lead | `bx_bu7srez2` | Test edits during a paused countdown and ensure the next flight message describes the actual outcome |
+| G46 | `bx_uqp57nnu` | Keep the explicitly continued flight on immediate refresh without changing ordinary latest-save entry |
