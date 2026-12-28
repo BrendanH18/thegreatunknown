@@ -1073,3 +1073,12 @@ and run non-browser checks on their respective Boats.
 | Lead | `bx_t6242hyy` | Rebuild the same revision from a clean output directory and verify the release inventory before and after snapshotting. |
 | Lead | `bx_bgfu5h56` | Check release contents on a clean fork and repeat the survey save notification while another archive reader is active. |
 | G191 | `bx_nxhktka8` | Reproduce the rare loss on a survey notification and identify which commit woke Collect in a real browser. |
+| Lead | `bx_vcwpr88x` | Combined · Renderer pixels, idle and recovery, loopback HTTPS and Observatory revisit |
+| Lead | `bx_7mbdx5g6` | Combined · Disposable PostgreSQL 16 and local archive verification, notices and shipped assets |
+| Lead | `bx_y7gqyqmc` | Combined · Cold start, controls and device reporting in five desktop browsers |
+| Lead | `bx_86ap276a` | Combined · m5-flight · Binary system flight, autosave and the journey home |
+| Lead | `bx_bdhpvuj2` | Combined · m5-navigation · Target navigation and camera feedback |
+| G192 | `bx_wy9jm4vx` | Give a pilot a valid way to slow down after a partially flown survey burn. Connect drift, Rate, Zero rates and Approach across mission and deck. |
+| Lead | `bx_f8hnc87b` | Combined · m6-codex · Collection log, field notes and presentation |
+| Lead | `bx_d2beq6zg` | Combined · m6-readout · Cockpit and flight instrument readouts |
+| G193 | `bx_qzwc2rgh` | Fly the partially interrupted Enceladus and Mimas survey burns through recovery with real controls and add the regression tests. |
