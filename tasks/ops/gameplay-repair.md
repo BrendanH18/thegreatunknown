@@ -960,3 +960,4 @@ and run non-browser checks on their respective Boats.
 | Lead | `bx_semsz77j` | Reproduce the possible OP122 pause collision with the log on a 375 × 667 phone and verify the typed HUD stub. |
 | Lead | `bx_semsz77j` | Keep Zero rates visible at the clear edge with drift at or above 0.5 m/s and check both sides on touch screens. |
 | OP125 | `bx_e6zwnuhc` | Opus 5.6 High Recheck the advice over uneven ground against OP123 and the rendered panel and timed tests, including the clear-site drift command. |
+| Lead | `bx_bw8dph64` | Build the integrated game after the surface guidance changes and prepare clean copies for all release checks. |
