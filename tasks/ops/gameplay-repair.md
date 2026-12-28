@@ -881,3 +881,4 @@ and run non-browser checks on their respective Boats.
 | Lead | `bx_b4kdcax9` | Combined · Check active tutorial, abort and comparison against HUD budget in webkit |
 | Lead | `bx_vjf9qab7` | Combined · Measure offered lesson, cockpit, first ignition and feedback in chromium including the unfinished tutorial |
 | Lead | `bx_wbxcw59p` | Combined · Measure offered lesson, cockpit, first ignition and feedback in webkit including the unfinished tutorial |
+| OP114 | `bx_ckn8md5x` | Opus 5.6 High check expiry of the survey escape warning and acknowledgement on another takeoff, including manual controls. |
