@@ -25,6 +25,7 @@ import { arrive } from './arrival'
 import type { Passage } from './journey'
 import { flightSurface } from './journeyOrbit'
 import { trackFlight } from './journeyRecord'
+import { pacedSteps } from './pace'
 import { translation, zeroControls } from './telemetry'
 import { createTicks } from './ticks'
 
@@ -797,6 +798,103 @@ it.each([true, false])(
     r.play.dispose()
   },
 )
+
+function longFlight() {
+  const r = rig()
+  script([coast(4e6), burn(15)])
+  r.engage(other)
+  r.until(() => r.display().fastCoast === 'available')
+  return r
+}
+
+it('fast-forwards by repeating normal coast steps, including the visit log, only on request', () => {
+  const r = longFlight()
+  const plain = longFlight()
+  const visits = vi.fn()
+  const advance = () => pacedSteps(r.t, r.play.step, visits, dt)
+  advance()
+  expect(visits).toHaveBeenCalledTimes(1)
+  expect(r.t.nav.warp).toBe(100_000)
+  r.dispatch({ type: 'faster' })
+  expect(r.display().fastCoast).toBe('active')
+  advance()
+  const bounded = visits.mock.calls.length - 1
+  expect(bounded).toBeGreaterThan(1)
+  expect(bounded).toBeLessThan(96)
+  // Coarse clocks cannot leave a phone processing ticks indefinitely.
+  vi.mocked(performance.now).mockReturnValue(clock)
+  advance()
+  expect(visits).toHaveBeenCalledTimes(1 + bounded + 96)
+  expect(r.t.autopilot!.stats.fastCoastSteps).toBe(bounded + 94)
+  plain.run(visits.mock.calls.length)
+  expect(r.now()).toBe(plain.now())
+  expect(r.ship).toEqual(plain.ship)
+  r.dispatch({ type: 'slower' })
+  visits.mockClear()
+  advance()
+  expect(visits).toHaveBeenCalledTimes(1)
+  expect(r.t.nav.warp).toBe(100_000)
+  expect(r.display().fastCoast).toBe('available')
+  r.dispatch({ type: 'slower' })
+  advance()
+  expect(r.display().fastCoast).toBeUndefined()
+  expect(r.t.nav.warp).toBe(10_000)
+  r.play.dispose()
+  plain.play.dispose()
+})
+
+it('stops batching before the next burn and flies the remaining coast and ignition normally', () => {
+  const r = longFlight()
+  const end = r.display().until!
+  r.dispatch({ type: 'faster' })
+  vi.mocked(performance.now).mockReturnValue(clock)
+  for (let i = 0; i < 30 && r.display().fastCoast === 'active'; i++)
+    pacedSteps(r.t, r.play.step, undefined, dt)
+  expect(r.display().fastCoast).toBe('armed')
+  const before = r.now()
+  expect(end - before).toBeGreaterThan(198_000)
+  expect(end - before).toBeLessThanOrEqual(200_000)
+  pacedSteps(r.t, r.play.step, undefined, dt)
+  expect(r.now() - before).toBeCloseTo(100_000 * dt, 5)
+  r.until(() => r.display().phase === 'burning')
+  expect(r.t.nav.warp).toBe(1)
+  const alignment = r.now()
+  pacedSteps(r.t, r.play.step, undefined, dt)
+  expect(r.now() - alignment).toBeCloseTo(dt, 5)
+  r.until(() => !r.display().engaged)
+  expect(r.t.autopilot!.stats.burns).toBe(1)
+  expect(r.display().fastCoast).toBeUndefined()
+  r.play.dispose()
+})
+
+it('responds to pause, review and pilot input before taking another fast step', () => {
+  const r = longFlight()
+  const advance = () => pacedSteps(r.t, r.play.step, undefined, dt)
+  r.dispatch({ type: 'faster' })
+  const before = r.now()
+  r.dispatch({ type: 'pause' })
+  advance()
+  expect(r.now()).toBe(before)
+  r.dispatch({ type: 'pause' })
+  r.dispatch({ type: 'panel', panel: 'galaxy' })
+  r.play.prepareJump()
+  r.dispatch({ type: 'panel', panel: 'flight' })
+  advance()
+  expect(r.display().fastCoast).toBeUndefined()
+  expect(r.now() - before).toBeCloseTo(dt, 5)
+  r.dispatch({ type: 'warp', factor: 100_000 })
+  advance()
+  r.dispatch({ type: 'faster' })
+  expect(r.display().fastCoast).toBe('active')
+  const takeOver = r.now()
+  r.keys.roll = 1
+  advance()
+  expect(r.now() - takeOver).toBeCloseTo(dt, 5)
+  expect(r.display().engaged).toBe(false)
+  expect(r.display().fastCoast).toBeUndefined()
+  expect(r.t.nav.warp).toBe(1)
+  r.play.dispose()
+})
 
 it('treats the warp keys as a ceiling', () => {
   const r = rig()

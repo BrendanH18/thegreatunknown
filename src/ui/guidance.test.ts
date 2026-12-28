@@ -53,6 +53,18 @@ it('stays out of the way until a burn or a program has the ship', () => {
   expect(read({ ...moon, engaged: false })).toBeNull()
 })
 
+it('distinguishes a fast batch from normal warp between long transfer coasts', () => {
+  const flight = { warp: 100_000 }
+  expect(read({ ...moon, fastCoast: 'active' }, null, flight)?.readings).toContainEqual([
+    'Warp',
+    'Fast',
+  ])
+  expect(read({ ...moon, fastCoast: 'armed' }, null, flight)?.readings).toContainEqual([
+    'Warp',
+    '100000×',
+  ])
+})
+
 it('keeps the manual burn readings', () => {
   const manual = {
     program: 'Guidance',
