@@ -1238,6 +1238,9 @@ identical time. It still owns its own published and staged vectors.
   for tied or missing dates, a clock more than a minute ahead when
   comparing flights, unrelated copies and conflicts. Show distant
   seeds and seconds for otherwise ambiguous same-minute choices.
+  Mark a known save time more than a minute ahead as **Future date**
+  in the chooser, transfer and saved flight history. Use the original
+  save time when available, including an explicit unknown date.
   Matching summaries do not establish identical flight contents. A remote head
   never replaces an offline edit without an explicit resolution.
   A requested mode checks only its own slot. Location and test links
@@ -1334,7 +1337,9 @@ identical time. It still owns its own published and staged vectors.
   An unchecked mode sends no files and gets no receipt. Include the
   mode's history impact in the decision. When an in-flight review
   includes the active mode, tell the pilot if the checked transfers
-  will end that flight. A single replacement still requires confirmation.
+  will end that flight and lose any unsaved progress. Remove the warning
+  when the active slot is deselected. A single replacement still requires
+  confirmation.
   Commit `['browser-transfer', 1, mode]` fingerprints alongside the new
   account slot and cloud receipt. Remember batches already in the cloud
   without changing newer account progress. Keep at most three fingerprints

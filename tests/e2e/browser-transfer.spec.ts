@@ -597,7 +597,8 @@ test.describe('transfer choices on a phone', () => {
       await button(page, transfer).tap()
       const earth = panel(page).getByRole('checkbox', { name: 'Exploration · Earth' })
       const sandbox = panel(page).getByRole('checkbox', { name: 'Sandbox' })
-      const warning = 'Transferring Sandbox ends your active flight. Load a save to continue.'
+      const warning =
+        'Transferring Sandbox ends your active flight. You’ll lose unsaved progress. Load a save to continue.'
       await expect(earth).toBeChecked()
       await expect(sandbox).not.toBeChecked()
       await expect(panel(page)).toContainText('Skip Sandbox to keep flying.')
@@ -1586,7 +1587,7 @@ test('a pilot can cancel before a browser transfer ends a never-saved Earth flig
   const ready = { timeout: 60000 }
   try {
     await lowDetail(page)
-    await seed(page, [{ text: legacy(3) }])
+    await seed(page, [{ text: legacy(3), date: Date.now() + 86_400_000 }])
     const guest = await flightStorage(page, 'sol')
     await page.goto(pilot.origin + '/account?welcome=1')
     await button(page, 'Fly on my own').click()
@@ -1595,9 +1596,10 @@ test('a pilot can cancel before a browser transfer ends a never-saved Earth flig
     await button(page, transfer).click()
     const confirm = button(page, 'Transfer and end flight')
     const warning =
-      'Transferring Exploration · Earth ends your active flight. Load a save to continue.'
+      'Transferring Exploration · Earth ends your active flight. You’ll lose unsaved progress. Load a save to continue.'
     await expect(panel(page).getByRole('heading')).toHaveText('Transfer this browser flight?')
     await expect(panel(page)).toContainText('Incoming · Earth orbit · 1 world surveyed')
+    await expect(panel(page)).toContainText('Future date')
     await expect(panel(page)).not.toContainText('Replace')
     await expect(confirm).toHaveAccessibleDescription(warning)
     await expect(button(page, 'Cancel')).toBeFocused()
@@ -1651,7 +1653,7 @@ test('a browser transfer replacing the open account flight requires a reviewed l
     await page.setViewportSize({ width: 390, height: 844 })
     await button(page, transfer).click()
     const warning =
-      'Transferring Exploration · Earth ends your active flight. Load a save to continue.'
+      'Transferring Exploration · Earth ends your active flight. You’ll lose unsaved progress. Load a save to continue.'
     const earth = panel(page).getByRole('checkbox', { name: 'Exploration · Earth' })
     await expect(earth).not.toBeChecked()
     await expect(panel(page).getByRole('checkbox', { name: 'Sandbox' })).toBeChecked()
@@ -1663,8 +1665,14 @@ test('a browser transfer replacing the open account flight requires a reviewed l
     await expect(confirm).toHaveAccessibleDescription(warning)
     await expect(confirm).toBeInViewport({ ratio: 1 })
     await capture(page, 'active-batch')
+    await page.setViewportSize({ width: 320, height: 480 })
+    await expect(panel(page).getByText(warning)).toBeInViewport({ ratio: 1 })
+    await expect(confirm).toBeInViewport({ ratio: 1 })
+    await capture(page, 'active-small')
     await earth.uncheck()
     await expect(panel(page)).not.toContainText('ends your active flight')
+    await expect(panel(page)).not.toContainText('lose unsaved progress')
+    await page.setViewportSize({ width: 390, height: 844 })
     await button(page, 'Transfer selected').click()
     await expect(panel(page)).toContainText('Skipped Exploration · Earth.', ready)
     await button(page, 'Done').click()

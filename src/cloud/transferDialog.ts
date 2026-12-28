@@ -262,7 +262,6 @@ export async function showTransfer(
       if (active) instructions.push('Skip ' + flightNames[active.mode] + ' to keep flying.')
     } else if (!replacing) {
       title.textContent = 'Transfer this browser flight?'
-      instructions.push('You’ll lose any unsaved progress in your active flight.')
     } else if (items[0]!.adopt) {
       title.textContent = 'Replace account flights?'
       confirm.textContent = 'Replace account flights'
@@ -286,7 +285,7 @@ export async function showTransfer(
       impact.textContent = ending
         ? 'Transferring ' +
           flightNames[active.mode] +
-          ' ends your active flight. Load a save to continue.'
+          ' ends your active flight. You’ll lose unsaved progress. Load a save to continue.'
         : ''
       if (ending) confirm.setAttribute('aria-describedby', impact.id)
       else confirm.removeAttribute('aria-describedby')

@@ -1,4 +1,4 @@
-import { flightDate, isPreview } from '../core/cloudProtocol'
+import { flightDate, isFutureFlight, isPreview, type CloudSave } from '../core/cloudProtocol'
 import type { Mode } from '../core/contracts'
 import type { SaveDetails } from '../game/saveDetails'
 
@@ -13,11 +13,17 @@ export const flightNames = {
 export const matchingPreviews =
   'Matching previews can hide differences in progress. Check where each save came from.'
 
-type Copy = SaveDetails & { seed?: number | null }
+type Copy = SaveDetails & Pick<CloudSave, 'sourceSavedAt'> & { seed?: number | null }
 
 // Compare only copies of the same slot. Keep the original device date even
 // when a cloud upload arrived later, and leave undated backups undated.
-export function choiceDescription(mode: Mode, save: Copy, others: Copy[], now = new Date()) {
+export function choiceDescription(
+  mode: Mode,
+  save: Copy,
+  others: Copy[],
+  now = new Date(),
+  future?: boolean,
+) {
   const time = flightDate(save)
   const seconds =
     time !== undefined &&
@@ -28,10 +34,15 @@ export function choiceDescription(mode: Mode, save: Copy, others: Copy[], now = 
   const { seed } = save
   const distant =
     mode === 'unknown' && seed != null && Number.isInteger(seed) && seed >= 0 && seed <= 0xffffffff
-  return saveDescription(save, now, seconds) + (distant ? ' · Seed ' + seed : '')
+  return saveDescription(save, now, seconds, future) + (distant ? ' · Seed ' + seed : '')
 }
 
-export function saveDescription(details: SaveDetails, now = new Date(), seconds = false) {
+export function saveDescription(
+  details: Copy,
+  now = new Date(),
+  seconds = false,
+  future?: boolean,
+) {
   const { preview } = details
   const savedAt = flightDate(details)
   const parts: string[] = []
@@ -52,6 +63,7 @@ export function saveDescription(details: SaveDetails, now = new Date(), seconds 
       hourCycle: 'h23',
     })
     parts.push('Saved ' + day + ' at ' + time)
+    if (future ?? isFutureFlight(savedAt, now.getTime())) parts.push('Future date')
   } else parts.push('Save date unavailable')
   return parts.join(' · ')
 }

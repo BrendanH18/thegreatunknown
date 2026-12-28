@@ -72,10 +72,7 @@ export function chooseFlight(
   const now = new Date()
   function describe(option: OpeningChoice) {
     const others = options.filter((o) => o.mode === option.mode && o !== option)
-    return (
-      choiceDescription(option.mode, option, others, now) +
-      (future.includes(option) ? ' · Future date' : '')
-    )
+    return choiceDescription(option.mode, option, others, now, future.includes(option))
   }
   type Choice = OpeningChoice | 'retry' | undefined
   return new Promise<Choice>((resolve, reject) => {

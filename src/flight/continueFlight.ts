@@ -1,5 +1,5 @@
 import type { FlightPlayer } from '../cloud/player'
-import { flightDate, saveModes } from '../core/cloudProtocol'
+import { flightDate, isFutureFlight, saveModes } from '../core/cloudProtocol'
 import type { Mode, SlotHeader } from '../core/contracts'
 import {
   clearStartCommit,
@@ -42,11 +42,11 @@ export interface OpeningChoice extends SaveDetails {
   load(): Promise<SavedFlight>
 }
 
-// Allow a minute of skew between devices. Use one clock reading for both
-// the decision and the chooser, without changing the original save dates.
+// Use one clock reading for both the decision and the chooser, without
+// changing the original save dates.
 function futureFlights(choices: OpeningChoice[]) {
-  const latest = Date.now() + 60_000
-  return choices.filter((choice) => choice.savedAt !== undefined && choice.savedAt > latest)
+  const now = Date.now()
+  return choices.filter((choice) => isFutureFlight(choice.savedAt, now))
 }
 
 // Put reliable dates first for keyboard focus. Neither revision nor

@@ -73,6 +73,21 @@ test('only competing copies in the same minute show seconds, using the original 
     expect(choiceDescription('unknown', { ...device, seed }, [], now)).toBe('Saved today at 14:20')
 })
 
+test('transfer and history flag clock skew only for a known original save date', () => {
+  const now = new Date(2026, 11, 21, 14, 20)
+  const close = now.getTime() + 60_000
+  const cloud = { savedAt: close + 60_000, sourceSavedAt: close }
+  expect(choiceDescription('sol', cloud, [], now)).toBe('Saved today at 14:21')
+  expect(choiceDescription('sol', { ...cloud, sourceSavedAt: close + 1 }, [], now)).toBe(
+    'Saved today at 14:21 · Future date',
+  )
+  expect(choiceDescription('sol', { ...cloud, sourceSavedAt: null }, [], now)).toBe(
+    'Save date unavailable',
+  )
+  expect(saveDescription({ savedAt: 8.64e15 }, now)).toBe('Save date unavailable')
+  expect(saveDescription({ savedAt: close + 1 }, now)).toBe('Saved today at 14:21 · Future date')
+})
+
 test('resume the latest clean device, cloud or interruption copy and stop on ambiguous dates or conflicts', () => {
   const device: OpeningChoice = { mode: 'sol', source: 'device', load: vi.fn() }
   const later: OpeningChoice = { ...device, mode: 'unknown', savedAt: 200 }
