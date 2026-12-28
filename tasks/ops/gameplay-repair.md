@@ -407,3 +407,4 @@ and run non-browser checks on their respective Boats.
 | OP42 | `bx_42cbjsug` | Verify recovery already reserved at launch and both continued and fresh requests after exit |
 | OP43 | `bx_7e6bukab` | Follow the advice through the last affordable fare and verify it against paid drive upgrades |
 | OP44 | `bx_pe635cqs` | Inspect the full lesson and instrument tests including the last panel, split screens and tablet conditions |
+| Lead | `bx_mjcg9bcp` | Reproduce queue recovery after six separated stalls and build the integrated game for the full replay |
