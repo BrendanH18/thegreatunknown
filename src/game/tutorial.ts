@@ -413,6 +413,9 @@ export function createTutorial() {
         // A real execution outside this lesson must not later look like
         // an unflown node which timed out. Keep any verified earlier result.
         if (signal.event === 'armed') {
+          // A separate burn also replaces an unfired retry. Its completion
+          // must not bring back the earlier partial-thrust warning.
+          if (outcome === 'stopped' && !fired) outcome = null
           accepted = undefined
           epoch = burnTime = NaN
           late = retrying = false
@@ -445,6 +448,15 @@ export function createTutorial() {
     if (nodes.length === 1 && panel === 'orbit' && !signal.newBurn) {
       const status = nodeStatus(s)
       const retiming = status === 'saved' && tracked(nodes[0]!)
+      // After Abort the saved impulse is still correct. Reset an accidental
+      // direction change instead of telling the pilot to change the time.
+      if (
+        retiming &&
+        (retrying || outcome === 'stopped') &&
+        signal.draft &&
+        !lessonImpulse(signal.draft)
+      )
+        return 'reset'
       if (signal.draft && (status === 'revise' || status === 'late' || retiming))
         return recipe(signal.draft, f.time) ? 'update' : 'correct'
       if (status === 'revise' || status === 'late') return status

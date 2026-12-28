@@ -606,6 +606,37 @@ it.each(['retime', 'review', 'expire'] as const)(
   },
 )
 
+it('can reset an accidental direction edit after Abort and recognises a separate custom flight', () => {
+  const { act, advance, ticks, ready, render, dispose } = setup('sol', surveyed(), undefined, {
+    live: true,
+  })
+  const node = { time: ticks.current().time + 60, prograde: 10, normal: 0, radial: 0 }
+  ticks.nav.nodes = [node]
+  act({ type: 'panel', panel: 'orbit' })
+  ready()
+  const editor = { ...idle, canExecute: true }
+  expect(render!(editor, 'review')).toMatchObject({ stage: 'compare' })
+  act({ type: 'execute' })
+  advance(80)
+  act({ type: 'abortBurn' })
+  expect(render!(idle)).toMatchObject({ stage: 'stopped', plan: 'saved' })
+  act({ type: 'panel', panel: 'orbit' })
+  ready()
+  expect(render!(editor)).toMatchObject({ stage: 'review' })
+  expect(render!({ ...idle, draft: { ...node, normal: 3 } })).toMatchObject({ stage: 'reset' })
+  expect(render!(editor)).toMatchObject({ stage: 'review' })
+  const custom = { ...node, prograde: 12 }
+  render!({ ...idle, draft: custom })
+  act({ type: 'burn', nodes: [custom] })
+  ready()
+  render!(editor)
+  act({ type: 'execute' })
+  advance(62 * 60)
+  expect(ticks.planning.outcome).toBe('complete')
+  expect(render!(idle)).toMatchObject({ stage: 'orbit', values: { actual: 0 } })
+  dispose()
+})
+
 it.each([0, 20])('credits a single reviewed burn retimed after %i seconds', (delay) => {
   const { act, advance, ticks, ready, render, dispose } = setup('sol', surveyed(), undefined, {
     live: true,
