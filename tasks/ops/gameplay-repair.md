@@ -296,3 +296,19 @@ and run non-browser checks on their respective Boats.
 | G85 | `bx_523mwtyj` | OP24 verify ordinary feedback during the actual tutorial burn in cockpit, including warp and Inspect, and correct any material overlap |
 | Lead | `bx_4a2jysdg` | OP24 keep a red landing alert visible during refused actions, check high hover sensitivity against actual descent |
 | Lead | `bx_9f6jswx2` | Preflight of previous milestone suites, mission paths and visual reference checks against the combined repairs |
+| Lead | `bx_abjk6ua3` | m5-flight · Binary system flight, autosave and the journey home |
+| Lead | `bx_dszy879e` | m5-navigation · Target navigation and camera feedback |
+| Lead | `bx_kx43daqb` | m6-codex · Collection log, field notes and presentation |
+| Lead | `bx_cy2zq683` | m6-readout · Cockpit and flight instrument readouts |
+| Lead | `bx_r9wc7f8c` | m7-craft · Ship appearance in flight |
+| Lead | `bx_xgxmnces` | m7-deck · Deck layout and optical controls |
+| Lead | `bx_dyw3e5z7` | m7-owner · Optical failure, cancellation, retarget and pause |
+| Lead | `bx_5hhznh7y` | m7-pilot · Pilot response and observations |
+| Lead | `bx_97ch5abn` | m8-contrast · Cockpit legibility in light and shade |
+| Lead | `bx_dzkku259` | m8-craft · Phone opening and texture budget |
+| Lead | `bx_fza5brfw` | m8-device · Device self-test workflow in isolated local storage |
+| Lead | `bx_f9cnr3mv` | m8-endurance · Repeated observations and renderer reuse |
+| Lead | `bx_67stjd3k` | Three manual burns from Earth to the Moon and a full orbit in chromium |
+| Lead | `bx_f6g6zf4c` | m8-telescope · Telescope operation and rendering |
+| Lead | `bx_xacs76cu` | m8-worlds · World relief in motion |
+| Lead | `bx_2hbbvd5x` | Three manual burns from Earth to the Moon and a full orbit in webkit |
