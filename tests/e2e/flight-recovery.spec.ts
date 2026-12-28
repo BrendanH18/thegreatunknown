@@ -114,9 +114,9 @@ test('First light keeps the warning, the latest approach and a way back after tw
 })
 
 test('a dry ship in a safe orbit reports zero thrust even with Space held', async ({ page }) => {
-  const { record } = JSON.parse(
-    readFileSync('tests/fixtures/archive/flight-v3.txt', 'utf8'),
-  ) as { record: FlightRecord }
+  const { record } = JSON.parse(readFileSync('tests/fixtures/archive/flight-v3.txt', 'utf8')) as {
+    record: FlightRecord
+  }
   record.voyage.snapshot.ship.fuel = 0
   await resume(page, record)
   await expect(page.locator('#space')).toBeFocused(ready)
