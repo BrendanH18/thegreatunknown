@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs'
 import { afterEach, expect, it, onTestFinished, vi } from 'vitest'
 import { defaultSettings } from '../src/core'
-import type { FlightRecord } from '../src/core/contracts'
+import { readingAngle } from '../src/core/missions'
+import type { Burn, Flight, FlightRecord } from '../src/core/contracts'
 import { createActions } from '../src/flight/actions'
 import { openGame, type Passage } from '../src/flight/journey'
 import { flightSurface, restoredShip } from '../src/flight/journeyOrbit'
@@ -16,8 +17,10 @@ import { currentRecord, verifyFlight } from '../src/game/flightRecord'
 import { quoteJump } from '../src/game/jump'
 import { buildMissionBoard } from '../src/game/missionBrief'
 import { createMissionTracker } from '../src/game/missionTracker'
-import { createOrbitStepper } from '../src/physics'
+import { createForecast, createOrbitStepper } from '../src/physics'
 import { createPilot } from '../src/ship'
+import { apsisIssue } from '../src/ui/autopilotPrograms'
+import { assess, norm } from '../src/ui/orbitPlan'
 import { solarSystem } from '../src/universe'
 import { openJourney } from './fixtures/journey'
 import { openVoyage } from './fixtures/voyage'
@@ -55,7 +58,7 @@ async function land(bodyId: string, mode: 'sol' | 'sandbox', fuel: number, latit
   expect(missions.ledger.active).toMatchObject({ ...order, proofs: [] })
   expect(game.journal.upgrades.engine).toBe(mode === 'sol' ? 0 : 3)
   controls.rate(-0.5)
-  await controls.until(() => ship.landed, 60)
+  await controls.until(() => ship.landed, bodyId === 'deimos' ? 300 : 90)
   // Set the tank once on stable support. Every later kg is flown.
   ship.fuel = fuel
   t.refresh(game.journal.upgrades.engine)
@@ -264,15 +267,15 @@ function flightView(passage: Passage) {
   const { mode, seed } = passage.voyage.authority
   const game = createProgression(mode, seed, record?.voyage.snapshot.journal, missions)
   const surface = flightSurface(seed)
-  const stepper = () => createOrbitStepper(system, surface)
+  const { dynamics, beginPrediction } = createForecast(system, surface)
   const t = createTicks(
     ship,
     time,
-    stepper(),
-    stepper(),
+    dynamics,
+    createOrbitStepper(system, surface),
     createPilot(),
     game.journal.upgrades.engine,
-    undefined,
+    beginPrediction,
     record && {
       temperatureK: record.temperatureK,
       shieldKg: record.shieldKg,
@@ -383,32 +386,6 @@ it('flies from First light on Mars to Earth with Sea trials active and 5000 kg a
   expect(saved.voyage.snapshot.journal.discoveries.map((d) => d.bodyId)).toEqual(['mars', 'earth'])
 }, 15000)
 
-it('takes the first Two bearings reading above Enceladus without an assisted orbit', async () => {
-  const moon = await land('enceladus', 'sol', 18000, -30)
-  await moon.nextMission('baseline')
-  const { deck, play, t, log, ship, game, climb, until, reading } = await openFlight(
-    moon.log.snapshot(),
-  )
-  expect(ship).toMatchObject({ landed: true, fuel: 18000 })
-  deck.command({ type: 'close' })
-  play.dispatch({ type: 'scan' })
-  expect(game.stats().scanning).toBe('')
-  expect(t.missions!.ledger.active?.proofs).toEqual([])
-  deck.command({ type: 'toggle' })
-  expect(await climb(100)).toContain('No room for a safe orbit')
-  await until(() => reading().gap >= 3000, 60)
-  deck.command({ type: 'close' })
-  play.dispatch({ type: 'scan' })
-  expect(game.stats().scanning).toBe('enceladus')
-  await until(() => t.missions!.ledger.active?.proofs.length === 1, 5)
-  const restored = await resume(log.snapshot())
-  expect(restored.game.journal.discoveries).toHaveLength(1)
-  expect(restored.t.missions!.ledger.active).toMatchObject({
-    kind: 'baseline',
-    proofs: [{ type: 'reading', bodyId: 'enceladus' }],
-  })
-}, 15000)
-
 it.each([600, 1000, 2600])(
   'coasts to free Sandbox service from the Moon with %d kg and Sea trials active',
   async (fuel) => {
@@ -454,4 +431,113 @@ it.each([600, 1000, 2600])(
     expect(exchange).toHaveBeenCalledOnce()
   },
   15000,
+)
+
+// Player-entered Orbit drafts for these specific launches, immediately
+// after the first scan. The burn epoch is relative to the paused chart.
+function bearingPlan(flight: Flight): Burn | undefined {
+  const { time, ship } = flight
+  switch (ship.frameId) {
+    case 'enceladus':
+      return { time: time + 1120, prograde: 0, normal: 153, radial: 0 }
+    case 'miranda':
+      return { time: time + 1980, prograde: 0, normal: 115, radial: 0 }
+    case 'mimas':
+      return { time: time + 400, prograde: 0, normal: 113, radial: 0 }
+    case 'deimos':
+      // The ship leaves Deimos before apoapsis. Brake while turning.
+      return { time: time + 300, prograde: -2.3, normal: 3.7, radial: 0 }
+  }
+}
+
+async function turnForSurvey({ t, play, until, ship }: ReturnType<typeof flightControls>) {
+  expect(apsisIssue('apoapsis', 'circularize', t.current())).not.toBe('')
+  play.dispatch({ type: 'panel', panel: 'orbit' })
+  expect(play.read().panel).toBe('orbit')
+  const node = bearingPlan(t.current())
+  expect(node).toBeDefined()
+  play.dispatch({ type: 'burn', nodes: [node!] })
+  for (let i = 0; i < 1000 && play.read().planner?.state === 'computing'; i++) play.present(1, 0)
+  const { planner, flight } = play.present(1, 0)
+  const points = flight.trajectory?.points ?? []
+  const chart = assess(planner, points, flight.nodes, flight.time, ship.frameId)
+  expect(flight.nodes).toEqual([node])
+  expect(chart.ready, chart.summary).toBe(true)
+  const before = ship.fuel
+  play.dispatch({ type: 'execute' })
+  expect(play.read().planner?.guidance, play.read().message).toBeTruthy()
+  await until(() => !play.read().planner?.guidance, 120)
+  expect(play.read().message).toContain('Burn complete')
+  expect(ship.fuel).toBeLessThan(before)
+  const { orbit, primary, reliefBound } = t.current()
+  expect(orbit.periapsis).toBeGreaterThan(primary.body.radius + reliefBound!)
+  expect(orbit.apoapsis).toBeLessThan(primary.soi)
+}
+
+it.each([
+  ['enceladus', -30, 100],
+  ['miranda', -15, 100],
+  ['mimas', 0, 30],
+  ['deimos', 15, 3],
+] as const)(
+  'flies and files Two bearings above %s without an assisted orbit',
+  async (bodyId, latitude, speed) => {
+    const moon = await land(bodyId, 'sol', 18000, latitude)
+    await moon.nextMission('baseline')
+    const { deck, play, t, log, ship, game, climb, until, reading } = await openFlight(
+      moon.log.snapshot(),
+    )
+    expect(ship).toMatchObject({ landed: true, fuel: 18000 })
+    deck.command({ type: 'close' })
+    play.dispatch({ type: 'scan' })
+    expect(game.stats().scanning).toBe('')
+    expect(t.missions!.ledger.active?.proofs).toEqual([])
+    deck.command({ type: 'toggle' })
+    if (bodyId === 'deimos') {
+      deck.command({ type: 'launch' })
+      await until(() => reading().gap >= 89, 60)
+      deck.command({ type: 'cut' })
+    } else {
+      expect(await climb(speed)).toContain('No room for a safe orbit')
+      await until(() => reading().gap >= 3000, 180)
+    }
+    deck.command({ type: 'close' })
+    play.dispatch({ type: 'scan' })
+    expect(game.stats().scanning).toBe(bodyId)
+    await until(() => t.missions!.ledger.active?.proofs.length === 1, 5)
+    const restored = await resume(log.snapshot())
+    const missions = restored.t.missions!
+    expect(restored.game.journal.discoveries).toHaveLength(1)
+    expect(missions.ledger.active).toMatchObject({
+      kind: 'baseline',
+      proofs: [{ type: 'reading', bodyId }],
+    })
+    const first = missions.ledger.active!.proofs[0]!
+    if (first.type !== 'reading') throw Error('Missing first bearing')
+    await turnForSurvey(restored)
+    restored.play.dispatch({ type: 'warp', factor: 100 })
+    await restored.until(() => {
+      const p = restored.ship.position
+      const r = norm(p)
+      return readingAngle(first, { x: p.x / r, y: p.y / r, z: p.z / r }) >= 46
+    }, 60)
+    restored.play.dispatch({ type: 'warp', factor: 1 })
+    await restored.until(() => restored.t.current().warp === 1, 2)
+    restored.play.dispatch({ type: 'scan' })
+    expect(restored.game.stats().scanning, restored.play.read().message).toBe(bodyId)
+    await restored.until(() => missions.ledger.active?.proofs.length === 2, 5)
+    const second = missions.ledger.active!.proofs[1]!
+    if (second.type !== 'reading') throw Error('Missing second bearing')
+    expect(readingAngle(first, second)).toBeGreaterThanOrEqual(45)
+    expect(missions.file(restored.t.current().time)).toContain('+3 merit')
+    const filed = await resume(restored.log.snapshot())
+    expect(filed.ship).toMatchObject({ frameId: bodyId, integrity: 1 })
+    expect(filed.game.journal.discoveries).toHaveLength(1)
+    expect(filed.t.missions!.merit).toBe(5)
+    expect(filed.t.missions!.ledger).toMatchObject({
+      active: null,
+      reports: [{ kind: 'survey' }, { kind: 'baseline', bodyId, proofs: [first, second] }],
+    })
+  },
+  30000,
 )
