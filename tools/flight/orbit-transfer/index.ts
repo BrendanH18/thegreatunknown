@@ -5,6 +5,7 @@ import { evaluate, type Program } from '../return-forecast/check'
 import './transfer.css'
 import '../orbit-notice/notice.css'
 import type { Session } from '../../../src/core/contracts'
+import { leaveSpot } from '../../../src/core/flightStart'
 import type { Width } from '../../../src/render/uploads/earthLoansBudget'
 import { read } from '../orbit-hold'
 import { same } from '../earth-support/rig'
@@ -417,6 +418,9 @@ function install(stop: (() => void) | undefined, signal: AbortSignal) {
       const { scale, reducedMotion } = settings
       stop()
       stop = undefined
+      // Transfer can end a preview without a flight edit. Restart and
+      // Return to menu must check saves instead of reopening that link.
+      leaveSpot()
       if (
         closed ||
         !release.withdrawn ||

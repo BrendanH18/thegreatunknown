@@ -7,7 +7,7 @@ import {
 import { retired as finishJourney, refuseTransfer } from '../../tools/flight/orbit-transfer/index'
 import { mountFlightSound, type FlightSoundTicket } from '../audio/flightSound'
 import { createJobs, createRandom } from '../core'
-import { spotKeys, starterLayout, type OpeningSpot, type FlightSpot } from '../core/spot'
+import { starterLayout, type OpeningSpot, type FlightSpot } from '../core/spot'
 import type { Key } from '../observatory/contracts'
 import { currentRecord, verifyFlight } from '../game/flightRecord'
 import { ArchiveConflict } from '../game/archiveStorage'
@@ -511,11 +511,9 @@ export async function openGame(
         (next.kind === 'new' && !next.retry && !next.approach && !next.spot) ||
         (next.kind === 'load' && !next.checkpoint)
       if (previous && menuChoice && player.current() && globalThis.location?.pathname === '/play') {
-        // A shared link owns this entry until the pilot flies it.
-        const query = new URLSearchParams(globalThis.location.search)
+        // A confirmed switch supersedes the preview even before the first write.
         const commit = next.kind === 'load' ? player.commitId(next.header) : undefined
-        if (spotKeys.some((key) => query.has(key))) clearPendingStart()
-        else rememberContinuedStart(voyage.authority, commit)
+        rememberContinuedStart(voyage.authority, commit)
       } else if (restoring || previous) clearPendingStart()
       previous?.dispose()
       // The outgoing modal makes the new canvas inert until its owning

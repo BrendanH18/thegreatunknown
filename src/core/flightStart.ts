@@ -1,4 +1,5 @@
 import type { Mode } from './contracts'
+import { spotKeys } from './spot'
 
 /** Mode is the stable archive key, including the two Exploration origins. */
 export interface FlightStart {
@@ -9,6 +10,25 @@ export interface FlightStart {
 // A normal visit resumes. A requested start reviews its own occupied
 // slot. Earth Return already asked for confirmation before the reload.
 export type EntryIntent = 'resume' | 'requested' | 'confirmed'
+
+// A preview belongs to the history entry. A jump, service or flight
+// switch can replace its scene before the first autosave.
+export function flightUrlAfterSpot() {
+  if (globalThis.location?.pathname !== '/play' || !location.search) return
+  const query = new URLSearchParams(location.search)
+  if (!spotKeys.some((key) => query.has(key))) return
+  for (const key of spotKeys) query.delete(key)
+  return '/play' + (query.size ? '?' + query : '') + location.hash
+}
+
+export function leaveSpot() {
+  try {
+    const url = flightUrlAfterSpot()
+    if (url) history.replaceState(history.state, '', url)
+  } catch {
+    // History can be unavailable during navigation. Still queue the save.
+  }
+}
 
 // A queued exit checkpoint can still lose the race for the interruption
 // slot. Keep the request and let this entry's next launch check the write.
@@ -29,7 +49,7 @@ export function rememberContinuedStart(start: FlightStart, commitId: string | un
     const entry = { ...history.state, pendingStart: pendingQuery(start).toString() }
     if (commitId) entry.startCommit = { continued: commitId }
     else delete entry.startCommit
-    history.replaceState(entry, '')
+    history.replaceState(entry, '', flightUrlAfterSpot())
   } catch {
     // History is optional. Never change the save to influence resume order.
   }

@@ -1,7 +1,6 @@
 import type { FlightPlayer } from '../cloud/player'
 import type { Progression, SlotHeader, SurveySave } from '../core/contracts'
-import { clearPendingStart, rememberStartCommit } from '../core/flightStart'
-import { spotKeys } from '../core/spot'
+import { clearPendingStart, leaveSpot, rememberStartCommit } from '../core/flightStart'
 import { BackupPreservationError } from '../game/archiveRecovery'
 import { ArchiveConflict } from '../game/archiveStorage'
 import type { FlightSlot, Passage } from './journey'
@@ -82,15 +81,7 @@ export function flightProgress(
     dirty = true
     preview = false
     initialHover = false
-    if (passage.shared && location.search) {
-      const query = new URLSearchParams(location.search)
-      for (const key of spotKeys) query.delete(key)
-      history.replaceState(
-        history.state,
-        '',
-        '/play' + (query.size ? '?' + query : '') + location.hash,
-      )
-    }
+    if (generation === 1 && !signal.aborted && !conflict && player.current()) leaveSpot()
   }
 
   function report(message: string) {

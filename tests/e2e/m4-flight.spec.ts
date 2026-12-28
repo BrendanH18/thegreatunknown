@@ -320,3 +320,41 @@ test('a fresh Earth orbit keeps the query that opened the game at the root', asy
   await freshOrbit(page)
   await expect(page).toHaveURL(url)
 })
+
+for (const exit of ['Restart', 'Return to menu']) {
+  test('Earth Return from a tagged preview leaves the location on ' + exit, async ({ page }) => {
+    test.setTimeout(150_000)
+    await lowDetail(page)
+    const ready = { timeout: 60_000 }
+    const button = (name: string) => page.getByRole('button', { name, exact: true })
+    await page.goto('/play?mode=sol')
+    await button('Select target').tap(ready)
+    await button('Venus').tap()
+    await button('Flights').tap()
+    await button('New & saved flights').tap()
+    const original = await autosaved(page, 'sol')
+
+    const preview = '/play?seed=42&body=moon&utm_source=chat#pilot'
+    await page.goto(preview)
+    await button('Start Earth orbit').tap(ready)
+    await button('Flights').tap()
+    await button('Earth Return').tap()
+    await button('Prepare return').tap(ready)
+    await expect(button('Transfer')).toBeVisible(ready)
+    await expect(page).toHaveURL(preview)
+    await button('Transfer').tap()
+    await button('Abort').tap(ready)
+    await expect(button('Restart')).toBeFocused(ready)
+    if (exit === 'Restart') await button('Restart').tap()
+    else {
+      const menu = page.getByRole('link', { name: 'Return to menu' })
+      await expect(menu).toHaveAttribute('href', '/play?utm_source=chat#flights')
+      await menu.tap()
+      await button('New & saved flights').tap(ready)
+      await button('Return to flight').tap()
+    }
+    await expect(page).toHaveURL('/play?utm_source=chat', ready)
+    await expect(button('Select target')).toHaveAccessibleDescription('Venus', ready)
+    expect((await flightStorage(page, 'sol'))?.slot).toEqual(original)
+  })
+}

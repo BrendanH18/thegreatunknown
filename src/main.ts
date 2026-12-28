@@ -1,5 +1,6 @@
 import type { GuestChoice } from './cloud/account'
 import {
+  flightUrlAfterSpot,
   launchQuery,
   pendingQuery,
   readLaunch,
@@ -103,18 +104,15 @@ async function launch() {
     !freshOrbit &&
     !spot &&
     (rejectedRetry === true || spotKeys.some((key) => query.has(key)))
-  if (freshOrbit && spot) {
-    // Start fresh leaves the shared location. A valid spot owns the whole
-    // query, so unrelated options and root entry points are never removed.
-    history.replaceState(history.state, '', '/play' + location.hash)
-    spot = undefined
-  }
   const resume =
     location.pathname === '/play' &&
     !freshOrbit &&
     !['selftest', 'intro', 'mode', ...spotKeys].some((key) => query.has(key))
   let cleanUrl: string | undefined
   if (freshOrbit && location.pathname === '/play') {
+    // A confirmed restart leaves both valid and rejected previews.
+    cleanUrl = flightUrlAfterSpot()
+    spot = undefined
     // Consume the one-use confirmation below. Until the new orbit saves,
     // a reload requests Earth again without authorising a replacement.
     // The old flight can queue an exit write after Restart. Its receipt

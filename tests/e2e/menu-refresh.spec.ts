@@ -108,3 +108,115 @@ test('a new Earth flight retires a same-seed Load and keeps the menu seed privat
   await expect.poll(() => page.evaluate(() => history.state.pendingStart)).toBeUndefined()
   await expect(page).toHaveURL('/play')
 })
+
+for (const [query, consent, remaining] of [
+  ['seed=42&body=moon', '', ''],
+  ['observatory=sun', 'Fly here', ''],
+  ['seed=42&body=unknown', 'Start Earth orbit', ''],
+  [
+    'seed=42&body=moon&lat=0&lon=0&utm_source=chat#pilot',
+    'Start Earth orbit',
+    '?utm_source=chat#pilot',
+  ],
+] as const) {
+  test('Load and autosave Earth after previewing ' + query, async ({ page }) => {
+    test.setTimeout(150_000)
+    await open(page)
+    const target = button(page, 'Select target')
+    await target.click()
+    await button(page, 'Venus').click()
+    await flights(page)
+    const original = await autosaved(page, 'sol')
+    // A tagged preview must keep the chosen Earth even when another save is newer.
+    const sandbox = remaining ? await saveSandbox(page) : undefined
+    const preview = '/play?' + query
+    await page.goto(preview)
+    if (query === 'observatory=sun') {
+      await expect(page.getByRole('dialog', { name: 'Observatory', exact: true })).toHaveAttribute(
+        'data-phase',
+        'ready',
+        ready,
+      )
+      await page.keyboard.press('Escape')
+    }
+    if (consent) await button(page, consent).click(ready)
+    await flights(page)
+    const load = button(page, 'Load Exploration · Earth')
+    await load.click()
+    await button(page, 'Cancel').click()
+    await expect(page).toHaveURL(preview)
+    expect((await flightStorage(page, 'sol'))?.slot).toEqual(original)
+    await load.click()
+    await button(page, 'Load flight').click()
+    await expect(target).toHaveAccessibleDescription('Venus', ready)
+    if (!consent || remaining) {
+      await page.reload()
+      await expect(page).toHaveURL('/play' + remaining)
+      await expect(target).toHaveAccessibleDescription('Venus', ready)
+      expect((await flightStorage(page, 'sol'))?.slot).toEqual(original)
+    }
+    await target.click()
+    await button(page, 'Mars').click()
+    await flights(page)
+    const updated = await autosaved(page, 'sol')
+    expect(updated.target).toBe('mars')
+    expect((await flightStorage(page, 'sandbox'))?.slot.digest).toBe(sandbox?.digest)
+    await page.reload()
+    await expect(page).toHaveURL('/play' + remaining)
+    await expect(target).toHaveAccessibleDescription('Mars', ready)
+    expect((await flightStorage(page, 'sol'))?.slot).toEqual(updated)
+    if (remaining && process.env.RESUME_CAPTURE)
+      await page.screenshot({
+        path: process.env.RESUME_CAPTURE + '/' + test.info().project.name + '-earth.png',
+      })
+  })
+}
+
+test('New flight from a shared orbit checks an occupied slot again on refresh', async ({
+  page,
+}) => {
+  test.setTimeout(120_000)
+  await open(page, '/play?mode=unknown&galaxy=7')
+  await flights(page)
+  const original = await autosaved(page, 'unknown')
+  await page.goto('/play?seed=42&body=moon#pilot')
+  await flights(page)
+  await startFlight(page, 'unknown', 42)
+  await expect(button(page, 'Select target')).toHaveAccessibleDescription('World 1', ready)
+  await page.reload()
+  await expect(page).toHaveURL('/play#pilot')
+  await expect(button(page, 'Continue ' + unknown)).toBeFocused(ready)
+  await button(page, 'Start over…').click()
+  await expect(page.locator('#status')).toContainText('Seed 42')
+  expect((await flightStorage(page, 'unknown'))?.slot).toEqual(original)
+  expect((await flightStorage(page, 'sandbox'))?.slot.digest).toBeUndefined()
+})
+
+test('a jump from a shared Sandbox saves the arrival and subsequent service', async ({ page }) => {
+  test.setTimeout(150_000)
+  const preview = '/play?seed=42&body=moon#pilot'
+  await open(page, preview)
+  await page.keyboard.press('g')
+  await page.locator('.results button[data-id="hyg/16496"]').click(ready)
+  await button(page, 'Review jump').click()
+  await expect(page).toHaveURL(preview)
+  expect((await flightStorage(page, 'sandbox'))?.slot.digest).toBeUndefined()
+  await button(page, 'Confirm jump').click()
+  await expect(page.locator('.tgu:visible .mass')).not.toHaveText('18000 kg', ready)
+  await flights(page)
+  const arrival = await autosaved(page, 'sandbox')
+  expect(arrival.system).toBe('hyg/16496')
+  expect(arrival.fuel).toBeLessThan(18000)
+  await expect(page).toHaveURL('/play#pilot')
+  await button(page, 'Service').click()
+  await button(page, 'Refuel').click()
+  await button(page, 'Confirm service').click()
+  await expect(page.locator('dialog.flight-menu')).toHaveCount(0, ready)
+  await flights(page)
+  const serviced = await autosaved(page, 'sandbox')
+  expect(serviced).toMatchObject({ system: 'hyg/16496', fuel: 18000 })
+  await page.reload()
+  await expect(page).toHaveURL('/play#pilot')
+  await flights(page)
+  expect(await autosaved(page, 'sandbox')).toEqual(serviced)
+})

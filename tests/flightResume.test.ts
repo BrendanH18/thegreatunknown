@@ -687,6 +687,30 @@ function setup({
   }
 }
 
+test('an adopted checkpoint leaves a preview before its first write completes', async () => {
+  const state = { flightStarted: true }
+  const replaceState = vi.fn()
+  vi.stubGlobal('history', { state, replaceState })
+  vi.stubGlobal('location', new URL('https://example.org/play?seed=42&body=moon&tag=1#pilot'))
+  const { progress, autosave } = setup({ checkpoint: true })
+  expect(replaceState).toHaveBeenCalledExactlyOnceWith(state, '', '/play?tag=1#pilot')
+  expect(autosave.write).toHaveBeenCalledOnce()
+  await progress.flush()
+})
+
+test.each(['stale', 'pilot', 'root'])('leave the location alone on a %s edit', (reason) => {
+  const replaceState = vi.fn()
+  vi.stubGlobal('history', { state: {}, replaceState })
+  const path = reason === 'root' ? '/' : '/play'
+  vi.stubGlobal('location', new URL('https://example.org' + path + '?observatory=sun'))
+  const { progress, player, ticks } = setup()
+  if (reason === 'stale') progress.inspected({ mode: 'sol', seed: 1, revision: 2, time: 10 })
+  if (reason === 'pilot') player.current.mockReturnValue(false)
+  ticks.nav.target = 'mars'
+  progress.observe()
+  expect(replaceState).not.toHaveBeenCalled()
+})
+
 test('an old flight finishing a write leaves the new flight’s refresh choice alone', async () => {
   const { progress, ticks, write, slot } = setup()
   let finish!: (header: SlotHeader) => void

@@ -234,15 +234,21 @@ test('a confirmed Earth restart retires the previous edit before another reload'
   await target.click(ready)
   // Confirm the restart in the same task as the first edit. The previous
   // writer may queue an exit copy after the restart flag has been set.
+  // A rejected location must not take precedence on the second reload.
   await Promise.all([
     page.waitForEvent('framenavigated'),
     button(page, 'Mars').evaluate((mars: HTMLElement) => {
       mars.click()
-      history.replaceState({ ...history.state, earthRestart: true }, '', '/play#fresh-orbit')
+      history.replaceState(
+        { ...history.state, earthRestart: true },
+        '',
+        '/play?seed=42&body=moon&utm_source=chat#fresh-orbit',
+      )
       location.reload()
     }),
   ])
   await expect(target).toHaveAccessibleDescription('Earth', ready)
+  await expect(page).toHaveURL('/play?utm_source=chat')
   await expect
     .poll(() => flightStorage(page, 'sol'), ready)
     .toMatchObject({
