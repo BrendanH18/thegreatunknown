@@ -483,3 +483,4 @@ and run non-browser checks on their respective Boats.
 | OP53 | `bx_eh7yxuhh` | Recheck the two low-fuel moon passes after interrupted flight and the fallback to a cheaper departure |
 | OP55 | `bx_4a3s3k9u` | Check the fuel left for the pilot after fast arrivals and consent on the combined moon and solar fixes |
 | OP56 | `bx_gsnca96s` | Verify that interrupted and clean offline reloads remain distinct and that a scheduled coast save cannot make the check race |
+| Lead | `bx_hy83yh5x` | Check custom burn, hide and abort on portrait phone, tablet and laptop after OP54 |
