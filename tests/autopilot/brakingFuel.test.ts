@@ -1,11 +1,13 @@
 import { expect, it } from 'vitest'
+import { situationAt } from '../../src/autopilot/arrival.fixture'
+import { createTransfer } from '../../src/autopilot/transfer'
 import { arrivalTime } from '../../src/flight/arrival'
 import { createProgression } from '../../src/game'
 import { apsisSpeed, kepler } from '../../src/physics/kepler'
 import { vec } from '../../src/physics/vectors'
 import { createShip } from '../../src/ship'
 import { transferAlternative } from '../../src/ui/jumpReserve'
-import { cockpit } from './flight'
+import { cockpit, system } from './flight'
 import { body, deltaVLeft, journey } from './transferFlight'
 
 const request = { program: 'transfer', targetId: 'jupiter' } as const
@@ -110,4 +112,58 @@ it('only suggests fuel when a full tank still permits capture on the same approa
     expect(advice).toBe('')
   }
   expect(review(at(-200), 361).draft.quote?.legs[0]?.label).toBe('Late capture at Jupiter')
+})
+
+function lateApproach() {
+  const r = 1.223 * radius
+  const pass = { position: vec(r), velocity: vec(0, Math.sqrt((2 * mu) / r + 4432 ** 2)) }
+  return { frame: 'jupiter', time: arrivalTime, ...kepler(pass, mu, -60) }
+}
+
+it('offers a refill when only late capture remains', { timeout: 30_000 }, () => {
+  const { c, draft, advice } = review(lateApproach(), 953)
+  expect(draft).toMatchObject({
+    state: 'refused',
+    reason: 'Too little fuel to brake at Jupiter',
+    needsFuel: true,
+  })
+  // Periapsis is already too close to align for. The cheapest late
+  // approach needs 724.78 m/s before the search margin and steering.
+  expect(draft.shortfallDeltaV).toBeCloseTo(724.78 / 0.98 + 25 - deltaVLeft(c.ship, level), 2)
+  expect(advice).toContain('Service → Refuel')
+  expect(transferAlternative(c.play.read(), 'jupiter', draft)).toBe('')
+  expect(c.ship.fuel).toBe(953)
+
+  // A refill cannot turn the old refusal into permission to engage.
+  c.ship.fuel = 18_000
+  c.dispatch({ type: 'engage', request })
+  expect(c.display().engaged).toBe(false)
+  const trip = journey(c, 'jupiter')
+  expect(trip.burns[0]?.label).toBe('Late capture at Jupiter')
+  expect(trip.message).toMatch(/^In orbit .* at Jupiter$/)
+  expect(trip.clearance.get('jupiter')).toBeGreaterThan(0)
+  expect(trip.used).toBeLessThan(trip.quote.quote!.deltaV)
+})
+
+it('keeps the late search margin when the full-tank check is sliced', () => {
+  // The burn alone fits at 1,010 kg. Its 2% allowance does not.
+  const start = lateApproach()
+  const { draft } = review(start, 1010)
+  expect(draft.shortfallDeltaV).toBeCloseTo(9.35, 2)
+  const situation = { ...situationAt(start.frame, start, start.time, 1010), level }
+  const work = createTransfer(request, system.bodies).quote(situation)
+  let step = work.next()
+  let slices = 0
+  while (!step.done) {
+    situation.tree.sample(++slices * 1e5)
+    step = work.next()
+  }
+  expect(step.value).toEqual({
+    ok: false,
+    reason: draft.reason,
+    needsFuel: true,
+    shortfallDeltaV: draft.shortfallDeltaV,
+  })
+  expect(situation.ship.fuel).toBe(1010)
+  expect(review(start, 1025).draft.quote?.legs[0]?.label).toBe('Late capture at Jupiter')
 })
