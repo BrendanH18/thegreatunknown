@@ -445,3 +445,5 @@ and run non-browser checks on their respective Boats.
 | Lead | `bx_x6g6mhub` | Final · WebKit · First lift, departure intervals and Shepherd mission on the revised capture and warning build |
 | Lead | `bx_gfysc5aa` | Final · WebKit · Inbound Mars flight reload, capture and tow on the revised capture and warning build |
 | G105 | `bx_53wbqndr` | Keep the impact warning with the deck open and preserve braking if Rate is impossible on a heavy world |
+| Lead | `bx_awcgkn3e` | Final · First burn, elapsed time and Moon course |
+| G106 | `bx_7uwmpf86` | Replay page exit during a real write with the recovery key reserved since launch, including after Continue |
