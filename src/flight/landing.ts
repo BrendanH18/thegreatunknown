@@ -185,7 +185,9 @@ export function createLanding(
     refusal = reason
     refusalUntil = performance.now() + 5000
   }
-  function pilotMessage() {
+  function pilotMessage(hover: number) {
+    // Burning fuel can restore enough lift before the refusal expires.
+    if (hover < 1 && refusal === 'Too heavy to hover') refusal = ''
     if (refusal && performance.now() >= refusalUntil) refusal = ''
     // The HUD relies on the live impact warning even with the deck closed.
     if (refusal && !info.startsWith('Impact ') && !info.startsWith('Low fuel')) return refusal
@@ -506,14 +508,14 @@ export function createLanding(
     d.excursion = field.display
     d.samples = field.samples
     d.canFly = !failure && !field.display && ship.integrity > 0 && d.reading.eligible
+    d.hover = hoverThrottle(d.reading)
     d.message =
       failure ||
       (ship.landed && (info || (nav.paused && 'Stable support'))) ||
       (local() && gear.message) ||
-      pilotMessage()
+      pilotMessage(d.hover)
     d.refused = !!refusal && d.message === refusal
     d.fuel = ship.fuel
-    d.hover = hoverThrottle(d.reading)
     // Pause clears physical input. The panel can still show the last
     // assisted setting or trim without feeding it back to the controls.
     if (!canFire(d.settling)) d.throttle = 0

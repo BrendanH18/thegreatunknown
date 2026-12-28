@@ -9,7 +9,10 @@ import { openVoyage } from './fixtures/voyage'
 
 const signal = new AbortController().signal
 const hz = 60
-afterEach(() => vi.unstubAllGlobals())
+afterEach(() => {
+  vi.restoreAllMocks()
+  vi.unstubAllGlobals()
+})
 
 async function world(id: string) {
   const voyage = await openVoyage('unknown', 1, signal)
@@ -104,6 +107,8 @@ it.each([
   expect(before.hover).toBeGreaterThan(1)
   expect(before.reading.vertical).toBeLessThan(-5)
   const hold = ship.hold
+  // Keep the refusal timer live while the ship burns off enough mass to retry.
+  vi.spyOn(performance, 'now').mockReturnValue(1000)
   deck.command(request)
   expect(ship.hold).toBe(hold)
   expect(t.nav.controls.throttle).toBe(1)
@@ -116,6 +121,7 @@ it.each([
   expect(recovered.reading.vertical).toBeGreaterThan(0)
   expect(recovered.reading.gap).toBeGreaterThan(2500)
   expect(recovered.hover).toBeLessThan(1)
+  expect(recovered.refused).toBe(false)
   expect(panelDescentAdvice(recovered)).toBe('')
   deck.command(request)
   expect(step(1)).toMatchObject({ mode: 'rate', refused: false })
