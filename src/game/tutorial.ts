@@ -328,13 +328,14 @@ export function createTutorial() {
       f.nodes.length !== 1 ||
       !atEarth(f) ||
       !Number.isFinite(node.time) ||
-      node.time > f.time + lead ||
       !(f.ship.deltaV >= 20) ||
       (outcome && (outcome !== 'stopped' || fired || (!replaced && node !== accepted)))
     )
       return 'custom'
-    if (node.prograde < 0 && node.normal === 0 && node.radial === 0) return 'revise'
-    if (!lessonImpulse(node)) return 'custom'
+    if (node.time <= f.time + lead && node.prograde < 0 && node.normal === 0 && node.radial === 0)
+      return 'revise'
+    if (node.time > f.time + lead || !lessonImpulse(node))
+      return replaced || node === accepted ? 'correct' : 'custom'
     scheduleBurn(f.ship, node.time, speed, engineExhaust(s.journal.upgrades.engine), 1, schedule)
     // Guidance checks actual pointing and spin through ignition. A fixed
     // alignment allowance here would reject burns the pilot can still fly.
@@ -457,9 +458,10 @@ export function createTutorial() {
         !lessonImpulse(signal.draft)
       )
         return 'reset'
-      if (signal.draft && (status === 'revise' || status === 'late' || retiming))
+      const amend = status === 'revise' || status === 'late' || status === 'correct'
+      if (signal.draft && (amend || retiming))
         return recipe(signal.draft, f.time) ? 'update' : 'correct'
-      if (status === 'revise' || status === 'late') return status
+      if (amend) return status
     }
     // The pilot can open Orbit directly after Abort, bypassing the lesson
     // button. Keep Review visible, but verify the same paused forecast
@@ -593,16 +595,28 @@ export function createTutorial() {
         // Suggest a full minute in the editor. Once committed, the same
         // timing and safety checks apply as for a reopened saved node.
         const added = (stage === 'add' || stage === 'correct') && signal.event === 'added'
-        const updated = (stage === 'update' || stage === 'correct') && signal.event === 'updated'
+        const updated =
+          (stage === 'update' || stage === 'correct' || stage === 'reset') &&
+          signal.event === 'updated'
         // Updating the tracked burn from a paused countdown cancels the
         // old guidance. Review the new plan from scratch before Execute.
         const rescheduled =
           signal.event === 'updated' && !!armed && !fired && s.flight.paused && !s.planner?.guidance
-        const applied =
-          (rescheduled || (draftEpoch === s.flight.time && (added || updated))) &&
-          nodeStatus(s, updated || rescheduled) === 'saved'
+        const replacement = rescheduled || (updated && draftEpoch === s.flight.time)
+        const status =
+          replacement || (added && draftEpoch === s.flight.time) ? nodeStatus(s, replacement) : null
         const reopened = !outcome && !Number.isFinite(epoch) && tracked(node)
-        if (applied || ((signal.event === 'review' || reopened) && plan(s) === 'saved')) {
+        if (replacement && (status === 'correct' || status === 'revise' || status === 'late')) {
+          // Follow edits to this node, but never reuse the cancelled burn's
+          // timing or comparison. Only a verified correction can be tracked.
+          accepted = node
+          epoch = burnTime = NaN
+          late = retrying = false
+        }
+        if (
+          status === 'saved' ||
+          ((signal.event === 'review' || reopened) && plan(s) === 'saved')
+        ) {
           if (rescheduled) {
             armed = null
             values.seconds = 0
@@ -616,7 +630,14 @@ export function createTutorial() {
         }
       }
       stage = next(s, signal)
-      if (stage === 'add' || stage === 'update' || stage === 'correct') draftEpoch = s.flight.time
+      // Reset is still the shortcut for an accidental direction change.
+      // Choosing Update instead only counts for the original unfired node.
+      const editingRetry = stage === 'reset' && node && tracked(node) && !fired && !signal.newBurn
+      draftEpoch =
+        signal.draft &&
+        (stage === 'add' || stage === 'update' || stage === 'correct' || editingRetry)
+          ? s.flight.time
+          : NaN
       if (
         !armed &&
         stage !== 'compare' &&
@@ -627,13 +648,14 @@ export function createTutorial() {
         if (outcome !== 'check' && outcome !== 'done')
           values.before = values.predicted = values.actual = 0
       }
+      const correction = signal.draft ?? node
       const change =
         stage === 'edit' || stage === 'revise' || stage === 'replan'
           ? adjustments.prograde
           : stage === 'late'
             ? adjustments.time
-            : stage === 'correct' && signal.draft
-              ? adjustment(signal.draft, s.flight.time)
+            : stage === 'correct' && correction
+              ? adjustment(correction, s.flight.time)
               : undefined
       const currentPlan =
         stage === 'review' ||

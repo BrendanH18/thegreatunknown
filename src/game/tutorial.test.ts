@@ -608,6 +608,61 @@ it.each(['retime', 'review', 'expire'] as const)(
   },
 )
 
+it.each([
+  ['abort', 'time', 120, true],
+  ['abort', 'normal', 3, true],
+  ['abort', 'prograde', -10, true],
+  ['abort', 'normal', 3, false],
+  ['pause', 'time', 120, true],
+  ['pause', 'normal', 3, true],
+  ['pause', 'prograde', -10, true],
+  ['pause', 'time', 120, false],
+] as const)(
+  '%s then commit %s = %i before flying (corrected %s)',
+  (stop, field, value, correct) => {
+    const remember = vi.fn()
+    const { act, advance, ticks, ready, render, dispose } = setup('sol', surveyed(), undefined, {
+      live: true,
+      firstOrbit: { ...firstOrbit(), remember },
+    })
+    const node = { time: ticks.current().time + 60, prograde: 10, normal: 0, radial: 0 }
+    ticks.nav.nodes = [node]
+    const editor = { ...idle, canExecute: true }
+    act({ type: 'panel', panel: 'orbit' })
+    ready()
+    expect(render!(editor, 'review')).toMatchObject({ stage: 'compare' })
+    act({ type: 'execute' })
+    advance(120)
+    if (stop === 'abort') act({ type: 'abortBurn' })
+    act({ type: 'panel', panel: 'orbit' })
+    const now = ready().flight.time
+    expect(render!(editor)).toMatchObject({ stage: stop === 'abort' ? 'review' : 'frozen' })
+    const lesson = { ...node, time: now + 60 }
+    const custom = { ...lesson, [field]: field === 'time' ? now + value : value }
+    render!({ ...idle, draft: custom })
+    act({ type: 'burn', nodes: [custom] })
+    ready()
+    expect(ticks.planning.display.guidance).toBeNull()
+    expect(render!(editor)).toMatchObject({ adjustment: { field } })
+    if (correct) {
+      expect(render!({ ...idle, draft: lesson })).toMatchObject({ stage: 'update' })
+      act({ type: 'burn', nodes: [lesson] })
+      ready()
+      expect(render!({ ...idle, canExecute: false })).toMatchObject({ stage: 'invalid' })
+      expect(render!(editor)).toMatchObject({ stage: 'compare' })
+    }
+    expect(remember).not.toHaveBeenCalled()
+    act({ type: 'execute' })
+    expect(render!(idle)).toMatchObject({ stage: correct ? 'countdown' : 'busy' })
+    advance((!correct && field === 'time' ? 122 : 62) * 60)
+    expect(ticks.planning.outcome).toBe('complete')
+    for (let i = 0; i < 2; i++)
+      expect(render!(idle)).toMatchObject({ stage: correct ? 'check' : 'orbit' })
+    expect(remember).toHaveBeenCalledTimes(correct ? 1 : 0)
+    dispose()
+  },
+)
+
 it.each([10, 12])(
   'rechecks a %i m/s update during a paused countdown before granting credit',
   (prograde) => {
