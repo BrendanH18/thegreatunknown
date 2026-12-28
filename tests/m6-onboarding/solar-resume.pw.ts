@@ -148,7 +148,7 @@ test('resume the first solar coast from 12,900 kg at Earth and pay for Mars capt
   const arrived = await saveAndReload('Mars', coast.revision!)
   expect(Math.abs(arrived.fuel! - 31.87)).toBeLessThan(0.1)
   await click('Autopilot')
-  await expect(panel.locator('.orbitNow')).toContainText(/Mars orbit · Pe .* · Ap /)
+  await expect(panel.locator('.orbitNow')).toContainText(/Mars orbit · Pe\s.* · Ap\s/)
   await click('Return to flight')
   await click('Flights')
   await click('Space stations')

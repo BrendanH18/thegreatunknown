@@ -12,6 +12,16 @@ it('uses SI units across ground, orbital and interplanetary regimes', () => {
   expect(measure(NaN)).toBe('—')
 })
 
+it('uses the same units for both ends of a circular orbit near a unit boundary', () => {
+  for (const offset of [-0.0001, 0, 0.0001]) {
+    expect(measure(1e9 + offset)).toBe('1.000 Gm')
+    expect(measure(1000 + offset)).toBe('1.000 km')
+  }
+  expect(measure(1e9 - 501)).toBe('999999 km')
+  expect(measure(999.94)).toBe('999.9 m')
+  expect(measure(-999.99, true)).toBe('-1.000 km/s')
+})
+
 it('uses applied physical bindings including punctuation and absent defaults', () => {
   expect(key({}, 'scan', 'F')).toBe('F')
   expect(key({ scan: 'KeyQ' }, 'scan', 'F')).toBe('Q')

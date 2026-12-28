@@ -169,7 +169,7 @@ for (const initial of [15_500, 14_400]) {
 
     await reloadMars(arrived)
     await click('Autopilot')
-    await expect(panel.locator('.orbitNow')).toContainText(/Mars orbit · Pe .* · Ap /)
+    await expect(panel.locator('.orbitNow')).toContainText(/Mars orbit · Pe\s.* · Ap\s/)
     await click('Return to flight')
     await click('Flights')
     await click('Space stations')

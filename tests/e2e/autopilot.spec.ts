@@ -253,6 +253,10 @@ test.describe('phone', () => {
     await expect(dialog.locator('.verdict')).toHaveText(
       /^Unavailable · Needs [\d,]+ m\/s · [\d,]+ available after margins$/,
     )
+    await expect(dialog.getByText('Ship Δv before margins', { exact: true })).toBeVisible()
+    await expect(dialog.locator('.needed')).toHaveText(/^[\d,]+ m\/s$/)
+    await expect(dialog.locator('.arrival')).toBeHidden()
+    await expect(dialog.locator('.sums .bar')).toBeHidden()
     await expect(dialog.locator('table')).toBeHidden()
     await expect(engage).toBeDisabled()
 
@@ -267,6 +271,9 @@ test.describe('phone', () => {
       text.replace(/T\+ \d.*/, 'T+'),
     )
     expect(when.slice(-3)).toEqual(['T+', 'if needed', 'if needed'])
+    await expect(dialog.getByText('Δv with margins', { exact: true })).toBeVisible()
+    await expect(dialog.locator('.sums .bar')).toBeVisible()
+    await expect(dialog.locator('.arrival')).toBeVisible()
     await expect(dialog.locator('.needed')).toHaveText(/^[\d,]+ of [\d,]+ m\/s$/)
     await expect(dialog.locator('.arrival')).toHaveText(/^T\+ \d/)
     // Returning to the same destination while paused should restore the

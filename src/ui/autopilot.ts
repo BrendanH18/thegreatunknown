@@ -113,9 +113,11 @@ const markup = `
   </div>
   <div class="foot">
     <div class="sums">
-      <div class="totals"><span>Δv with margins</span><span class="needed"></span></div>
-      <div class="bar" aria-hidden="true"><i></i></div>
-      <div class="totals"><span>Est. arrival</span><span class="arrival"></span></div>
+      <div class="totals"><span class="budgetLabel"></span><span class="needed"></span></div>
+      <div class="estimate" hidden>
+        <div class="bar" aria-hidden="true"><i></i></div>
+        <div class="totals"><span>Est. arrival</span><span class="arrival"></span></div>
+      </div>
       <div class="totals" id="route-fuel" hidden><span></span><b></b></div>
     </div>
     <div class="jumpReserve" id="route-reserve" role="status"></div>
@@ -174,7 +176,9 @@ export function createAutopilot(
   const table = find<HTMLTableElement>('table')
   const rows = table.tBodies[0]!
   const sums = find('.sums')
+  const budgetLabel = find('.budgetLabel')
   const needed = find('.needed')
+  const estimate = find('.estimate')
   const bar = find('.bar i')
   const arrival = find('.arrival')
   const fuel = find('#route-fuel')
@@ -486,7 +490,11 @@ export function createAutopilot(
     })
     hide(sums, !request)
     const { deltaV } = flight.ship
-    write(needed, `${ready ? count(ready.deltaV) : '—'} of ${speed(deltaV)}`)
+    // Refusals may state the usable budget after steering margins.
+    // The ship reading here always includes that reserve.
+    write(budgetLabel, ready ? 'Δv with margins' : 'Ship Δv before margins')
+    write(needed, ready ? `${count(ready.deltaV)} of ${speed(deltaV)}` : speed(deltaV))
+    hide(estimate, !ready)
     const share = ready && deltaV > 0 ? Math.min(1, ready.deltaV / deltaV) : 0
     const scale = `scaleX(${Math.round(share * 1000) / 1000})`
     if (bar.style.transform !== scale) bar.style.transform = scale
@@ -547,15 +555,17 @@ export function createAutopilot(
       offer(flight)
       const { request, prompt } = autopilot ? compose(choice, flight) : absent
       const { primary, orbit, ship, nodes } = flight
-      const height = (radius: number) => measure(radius - primary.body.radius)
+      // A wrapped orbit summary must keep each unit with its reading.
+      const height = (radius: number) =>
+        measure(radius - primary.body.radius).replace(' ', '\u00a0')
       const { x, y, z } = ship.position
       write(
         find('.orbitNow'),
         orbit.periapsis < primary.body.radius
           ? `Suborbital over ${primary.body.name} · ${height(Math.hypot(x, y, z))} up`
           : orbit.apoapsis === null
-            ? `Passing ${primary.body.name} · Pe ${height(orbit.periapsis)}`
-            : `${primary.body.name} orbit · Pe ${height(orbit.periapsis)} · Ap ${height(orbit.apoapsis)}`,
+            ? `Passing ${primary.body.name} · Pe\u00a0${height(orbit.periapsis)}`
+            : `${primary.body.name} orbit · Pe\u00a0${height(orbit.periapsis)} · Ap\u00a0${height(orbit.apoapsis)}`,
       )
       for (const { id, card, radio, note, options } of cards) {
         const reason = autopilot ? blocked(id, flight) : absent.prompt
