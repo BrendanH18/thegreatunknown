@@ -908,3 +908,4 @@ and run non-browser checks on their respective Boats.
 | Lead | `bx_pk5tftx2` | Find a readable place for periapsis on a short phone while steering. Compare actual cockpit captures at both sizes. |
 | OP116 | `bx_vrwaadsz` | Opus 5.6 High replay the supported Mars landing through save and relaunch and check the new terrain contact normals across the landing cases. |
 | OP117 | `bx_pbzdm362` | Opus 5.6 High verify the low hover brake change on the integrated Io, Mars and earlier rough approaches. |
+| OP118 | `bx_5hbbm8k7` | Opus 5.6 High verify that accepted warps clear their own refusal without silencing flight alerts and survey confirmation. |
