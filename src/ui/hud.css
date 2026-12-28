@@ -1554,7 +1554,7 @@
 
 /* A strip above the keys crosses the cockpit horizon on mid-height phones.
    Use the gap below the sight, leaving two keys and their gaps on each side. */
-@media (width <= 470px) and (568px <= height <= 780px) {
+@media (width <= 470px) and (568px <= height <= 830px) {
   .tgu.cockpit:not(.paused, .landingOpen) > section:not([hidden]) .detail {
     position: absolute;
     inset: auto max(96px, 25%) 0;

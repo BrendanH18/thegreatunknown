@@ -123,8 +123,9 @@ for (const profile of ['portrait', 'landscape', 'tablet', 'large'] as const)
     page,
   }) => cockpitLesson(page, profile))
 
-async function cockpitLesson(page: Page, profile: keyof typeof screens) {
-  const { button, lesson, guidance, feedback, stage, frame } = await survey(page)
+async function armCockpitLesson(page: Page) {
+  const flight = await survey(page)
+  const { button, guidance } = flight
   await button('Open Orbit').tap()
   await button('Use 10 m/s').tap()
   await button('Add burn').tap()
@@ -135,6 +136,56 @@ async function cockpitLesson(page: Page, profile: keyof typeof screens) {
   await advance(page, 8)
   await expect(page.locator('.tgu')).toHaveClass(/cockpit/)
   await expect(guidance).toHaveAccessibleName('Burn guidance')
+  return flight
+}
+
+test('sound and Abort stay separate while steering in the first lesson', async ({
+  page,
+  browserName,
+}) => {
+  const { button, guidance, stage } = await armCockpitLesson(page)
+  await button('Controls').tap()
+  const sound = page.locator('.flight-sound')
+  if (!(await button('Enable sound').isVisible())) await sound.locator('.soundOptions').tap()
+  await button('Enable sound').tap()
+  await expect(sound).toHaveAttribute('data-phase', 'enabled')
+
+  async function check(name: string, width: number, height: number) {
+    await advance(page, 4)
+    await stage('countdown')
+    await steeringTray(page, name, instrumentFace(width, height))
+    expect((await page.evaluate(layout)).issues, name).toEqual([])
+    await reachable(button('Pause'))
+    await reachable(button('Abort burn'))
+    for (const action of await sound.locator('button:visible').all()) await reachable(action)
+  }
+
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await check('lesson-sound-wide', 1280, 720)
+  await page.setViewportSize({ width: 375, height: 812 })
+  if (browserName === 'chromium') {
+    // The home indicator pushes all four rows of keys towards the instruments.
+    const session = await page.context().newCDPSession(page)
+    await session.send('Emulation.setSafeAreaInsetsOverride', {
+      insets: { top: 44, bottom: 34, left: 0, right: 0 },
+    })
+    await expect(page.locator('.tgu')).toHaveCSS('bottom', '34px')
+  }
+  await check('lesson-sound-phone', 375, 812)
+  await page.evaluate(() => window.dispatchEvent(new Event('blur')))
+  await expect(sound).toHaveAttribute('data-phase', 'interrupted')
+  await check('lesson-sound-interrupted', 375, 812)
+  await button('Resume sound').tap()
+  await expect(sound).toHaveAttribute('data-phase', 'enabled')
+  await button('Mute').tap()
+  await expect(guidance).toBeVisible()
+  await button('Abort burn').tap()
+  await advance(page, 8)
+  await expect(guidance).toBeHidden()
+})
+
+async function cockpitLesson(page: Page, profile: keyof typeof screens) {
+  const { button, lesson, guidance, feedback, stage, frame } = await armCockpitLesson(page)
   const inspect = page.getByRole('button', { name: /^Inspect/ })
   const log = page.locator('.mission.feedback')
   const speaker = page.locator('.flight-sound .soundOptions')

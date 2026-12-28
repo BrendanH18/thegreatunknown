@@ -429,3 +429,29 @@ each flight. The [Resume and Fly silent buttons](lead/sound/interrupted.png)
 also stayed clear of Abort. The lead sampled eight sizes from
 375 × 760 to 1280 × 720 including 471 × 511. The two flights passed
 the instrument check with the sound interrupted.
+
+At `14a0ebc9`, WebKit kept Pause, Mute and the active stop button
+reachable while changing between chase and cockpit with the keys open.
+These checks used both the distant manual flight and the Autopilot
+offer at 390 × 844, 471 × 511 and 1024 × 600.
+
+The [first lesson with sound on](lead/sound/lesson.png) also had room
+at 1280 × 720. When Chromium emulated a 44 px top inset and a 34 px
+bottom inset at 375 × 812, the steering keys pushed the speaker over
+the lower edge of the display. Compare [before](lead/sound/inset-before.png)
+and [after](lead/sound/inset-after.png) a synthetic interruption with
+the same layout change as the wide capture. The original probe used
+`14a0ebc9`. The corrected probe used `43bb86bc` with the tray changes.
+Keeping the summary between the keys on phones up to 830 px tall
+reduced the covered area from 255 pixels while playing and 419 when
+interrupted to zero. The follow-up also passed at 800 × 540 and
+390 × 844. The regression checks Resume, Mute and Abort in that order
+in Chromium and WebKit. Only Chromium emulates insets.
+
+## Pause during the tutorial
+
+A pilot can engage a Moon transfer while still learning to fly. A tap
+5 px inside Pause could disengage Autopilot on a 375 × 553 phone. The
+[G123 captures and touch checks](G123/HANDOFF.md) follow that pilot
+through the transfer, a fuel stop and lunar descent. They also cover
+a manual burn with the tutorial still active.

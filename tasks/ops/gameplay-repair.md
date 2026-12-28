@@ -595,3 +595,5 @@ and run non-browser checks on their respective Boats.
 | OP67 | `bx_raktp9w3` | Verify the sound controls, log and instrument face with the steering keys open in a guided and independent flight. |
 | Lead | `bx_k4r69dvj` | Check the player evidence links and the completeness of the review index against the combined diff. |
 | Lead | `bx_c46c2e7u` | Verify access to guidance, Pause and Mute while switching from chase to cockpit with the hand controls open. |
+| OP68 | `bx_2bdatkvt` | Verify G123, the first lesson with the keys open and the home indicator clearance adjustment after OP65 and OP67. |
+| Lead | `bx_74v5endz` | Build and freeze the combined game for the complete test run, including short portrait guidance and sound. |

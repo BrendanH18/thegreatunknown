@@ -1315,8 +1315,8 @@
     /* Keep the choice below warp, above the ship's nose. Leave one
        row for sound before the lesson or, when hidden, the flight log. */
     @media (min-height: 741px) {
-      /* Keep the whole sound row between the instrument face and the
-         steering keys. Above 780px the summary sits below the keys. */
+      /* Leave room for the bottom safe inset. When the summary moves
+         below the keys, put the speaker one more line above them. */
       &:has(
           .tgu.cockpit:not(.paused, .landingOpen, .stationOpen)
             > .guidance:not([hidden])
@@ -1324,7 +1324,7 @@
         )
         > .flight-sound {
         top: min(50% - 68px, 96dvh - 408px - env(safe-area-inset-bottom));
-        @media (min-height: 781px) {
+        @media (height > 830px) {
           top: min(50% - 68px, 96dvh - 436px - env(safe-area-inset-bottom));
         }
       }
