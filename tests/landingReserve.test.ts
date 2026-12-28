@@ -345,7 +345,57 @@ it.each([
 it('keeps the pilot’s fuel warning through gear handover on Mars', async () => {
   const pilot = await flight('mars', 4.5, 60, 0)
   expect(pilot.step()).toMatchObject({ phase: 'free', message: expect.stringMatching(/^Low fuel/) })
-  expect(pilot.advice()).toBe('')
+  expect(pilot.advice()).toBe(fuelAdvice)
+  await pilot.settleAndLand('powered')
+})
+
+it.each([
+  ['mars', 'rate', 170],
+  ['io', 'rate', 90],
+  ['mars', 'approach', 250],
+  ['io', 'approach', 130],
+] as const)('leaves time to land from the 8 m hover on %s in %s', async (body, mode, fuel) => {
+  const pilot = await flight(body, mode === 'approach' ? practiceGap : 8, fuel, 0)
+  if (mode === 'approach') pilot.deck.command({ type: 'mode', mode })
+  pilot.step()
+  expect(pilot.fuelCue()).toBe('')
+  const display = pilot.waitForFuel(40, () => !!pilot.fuelCue())
+  expect(display).toMatchObject({ mode, phase: 'free', siteHazard: '' })
+  expect(display.reading.gap).toBeCloseTo(8, 0)
+  expect(display.message).not.toContain('Low fuel')
+  // Give the pilot three seconds for each control, including the handover.
+  if (mode === 'approach') {
+    expect(pilot.fuelCue()).toContain('Rate → Settle')
+    pilot.step(3)
+    pilot.deck.command({ type: 'mode', mode: 'rate' })
+  }
+  expect(pilot.fuelCue()).toContain('Settle −0.5 now')
+  pilot.step(3)
+  await pilot.settleAndLand('powered')
+})
+
+it('keeps the fuel warning when braking brings the pads over uneven Mars ground', async () => {
+  const pilot = await flight('mars', 3, 130, 0)
+  await landingRuntime()
+  pilot.rate(0, 1)
+  await pilot.stepWithGear()
+  // The point where we stop depends on when we first see Zero rates.
+  for (let i = 0; i < 100 && !pilot.fuelCue(); i++) pilot.step(0.1)
+  expect(pilot.fuelCue()).toContain('Zero rates')
+  pilot.step(3)
+  pilot.rate(0)
+  expect(pilot.fuelCue()).toContain('Settle')
+  expect(pilot.step(3)).toMatchObject({ phase: 'contact', siteHazard: 'Uneven ground' })
+  for (let i = 0; i < 6; i++) {
+    expect(pilot.fuelCue(), pilot.status()).toBe('Low fuel · Uneven ground')
+    pilot.step()
+  }
+  expect(pilot.deck.view()!.reading.hazard).toBe('Uneven ground')
+  // Backtrack to clear ground. A climb would spend the landing reserve.
+  pilot.rate(0, -1)
+  expect(pilot.fuelCue()).toBe('Low fuel · Zero rates to stop')
+  expect(pilot.step(3).siteHazard).toBe('')
+  pilot.rate(0)
   await pilot.settleAndLand('powered')
 })
 

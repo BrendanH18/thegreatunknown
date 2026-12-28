@@ -7,6 +7,7 @@ import { thrust } from '../ship/burn'
 const localRange = 5000
 const finalGap = 40
 const hoverGap = 8
+const lowGap = 5
 const settleSpeed = 0.5
 const switchSeconds = 5
 const settleSeconds = 3
@@ -93,6 +94,14 @@ export function canTryApproach(flight: Flight, landing: LandingDisplay) {
   )
 }
 
+function atApproachHover({ mode, reading }: LandingDisplay) {
+  return (
+    mode === 'approach' &&
+    Math.abs(reading.gap - hoverGap) < 0.15 &&
+    Math.abs(reading.vertical) < 0.08
+  )
+}
+
 function landingFuelRisk(flight: Flight, landing: LandingDisplay) {
   const { ship, primary, orbit } = flight
   const { reading, mode } = landing
@@ -106,16 +115,17 @@ function landingFuelRisk(flight: Flight, landing: LandingDisplay) {
   )
     return false
   if (primary.body.atmosphere) {
-    // Gear down replaces the pilot's fuel message. At hover and touchdown
-    // speeds we can still budget the powered drop without estimating drag.
+    // A Settle from hover takes longer than the pilot's 15 s warning.
+    // Budget the slow final drop on either side of gear deployment.
+    // A rough site still consumes hover fuel while the pilot looks for a better one.
+    if (gap > finalGap || (landing.phase !== 'free' && landing.phase !== 'contact')) return false
     const slowRate =
-      landing.phase === 'contact' &&
       mode === 'rate' &&
       landing.vertical >= -0.7 &&
       landing.vertical <= 0 &&
       vertical >= -0.7 &&
       vertical < settleSpeed
-    if (!slowRate || reading.hazard || landing.siteHazard) return false
+    if (!slowRate && !atApproachHover(landing)) return false
   }
   const radius = primary.body.radius + flight.altitude
   const pads = radius - gap
@@ -327,15 +337,20 @@ export function lowFuelCue(
     !target &&
     vertical >= -0.7 &&
     vertical < settleSpeed
-  const approachHover =
-    mode === 'approach' && Math.abs(gap - hoverGap) < 0.15 && Math.abs(vertical) < 0.08
+  const approachHover = atApproachHover(display)
 
   // Settle zeroes both lateral targets. Reserve a separate stop for
   // faster moves and for a traverse already close to the ground.
-  const traverse = gap > 5 && target <= 1 && drift <= 1.1 && tilt < 10
-  if (holding && rough && gap <= 5) {
-    if (autoMenu) return closeAuto
-    return target ? 'Low fuel · Zero rates, then climb' : 'Low fuel · Rough · Raise Vertical'
+  const traverse = gap > lowGap && target <= 1 && drift <= 1.1 && tilt < 10
+  if (holding && rough && gap <= lowGap) {
+    // Before advising a climb, allow time to change rates and settle
+    // again from at least the clearance needed for a sideways move.
+    const reserve = gravity * (switchSeconds + settleSeconds + lowGap / settleSpeed) + drift
+    if (flight.ship.deltaV >= reserve) {
+      if (autoMenu) return closeAuto
+      return target ? 'Low fuel · Zero rates, then climb' : 'Low fuel · Rough · Raise Vertical'
+    }
+    if (!target) return risk
   }
   if (holding && target && (!traverse || rough)) {
     if (autoMenu) return closeAuto
