@@ -1195,3 +1195,16 @@ alongside Exploration when loading, transferring or replacing a save.
   last-second stop understates the fuel needed to slow down, hold a
   hover and settle. Offer Auto → Approach only while a controlled
   recovery appears affordable. Keep the decision with the pilot.
+- Keep low fuel and the next safe action together above the landing
+  controls. The note below them can be out of view. On short phones
+  leave room for Settle in the same row before and after selecting
+  Rate. A second tap on Rate must not command a descent.
+- A jump can outlast the first attempt to open recovery storage.
+  Prepare it again before showing a paid arrival. A new connection
+  cannot take ownership of a different flight's recovery copy.
+  A cloud retry in progress is also insufficient evidence that a
+  saved flight has synced. Keep the offline notice until the save
+  service responds and the checking notice through any upload.
+- A landing can cost the return trip. Let a pilot without the fuel
+  to leave finish an eligible survey from the ground. Preserve the
+  actual climb requirements and the limits on surface service.

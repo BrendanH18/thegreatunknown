@@ -2100,6 +2100,14 @@ Only the latest flight goes through normal sync. A file preview reports
 the body and survey count without guessing an unverified trajectory.
 Exported flights and the cloud protocol retain their existing versions.
 
+When a slow initial check leaves interruption storage unavailable but
+the device slot opens, repeat the ownership check before adoption. A
+selected recovery still uses its own exact ID. The first check has
+three seconds. Give a retry five seconds, opening the writer in
+parallel on a jump or refit. Cancelling the transition stops the wait.
+If the slot is still unavailable and the adopted flight has no
+verified save after 900 ms, warn that recovery is unavailable.
+An occupied slot remains protected.
 After a paid jump, queue interruption recovery synchronously once the
 new view is active and before verification or disposal of the previous
 view. A rejected view must never claim a save. Keep the pending write identity
@@ -2112,6 +2120,12 @@ changed, show the updated choices. On a slow first view, expose **Retry
 loading** after four seconds. The adapter and device share an eight-second
 acquisition limit. A timeout selects WebGL2 without granting a late
 device ownership of the canvas. Neither limit changes save verification.
+
+After a cloud check fails, keep the offline status through a pending
+retry. A successful list request changes it to checking. Wait for
+any upload receipt before claiming the save is current. This also applies
+when a device flight opens during a retry or the browser reports that
+connectivity has returned. The save endpoint determines reachability.
 
 `driveTrade` computes eligibility and the exact credit from the journal.
 Both Exploration starts qualify with exactly one discovery and its dust.
@@ -2290,3 +2304,25 @@ call for Zero rates and a climb before further lateral motion. Rate
 holds a vertical speed relative to the body. It cannot follow terrain.
 Outside safe gear handover, a nonpositive pad gap counts as impact
 even if the ship's radial speed is positive.
+
+In vacuum, budget the selected descent to 40 m and the final drop at
+0.5 m/s unless the selected Rate already meets touchdown limits. Count
+the time to switch modes and settle from the 8 m Approach hover. Keep a
+warning visible through low hover and trim. Recommend Settle only over
+clear ground with enough estimated fuel to finish. An urgent brake or
+gear warning takes precedence. Preserve touch positions as Rate enables
+Settle on short portrait screens. Keep Launch and Step outside within
+reach after the pads support the ship.
+
+Settle clears both lateral targets. At more than 5 m over a clear
+site, a slow traverse in Rate may brake during the descent. Limit the
+suggestion to a target of at most 1 m/s, drift at most 1.1 m/s and
+tilt below 10°. Close to the ground, ask for Zero rates before a
+sideways descent. Touchdown limits still apply. Rough sites need a
+move to clear ground before Settle.
+
+On the pads, check the airless ascent estimate before recommending
+To orbit. In air, test the ideal energy for leaving the atmosphere.
+When fuel falls short, offer a valid scan or dust collection from
+the ground if the next mission step permits it. Otherwise point to
+saved flights. Mean height must be nonnegative for the scanner.
