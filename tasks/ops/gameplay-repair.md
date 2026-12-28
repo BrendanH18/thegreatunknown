@@ -1059,3 +1059,17 @@ and run non-browser checks on their respective Boats.
 | Lead | `bx_h97mcmpv` | Combined · Renderer pixels, idle and recovery, loopback HTTPS and Observatory revisit |
 | Lead | `bx_5cqq5jxz` | Combined · Disposable PostgreSQL 16 and local archive verification, notices and shipped assets |
 | OP133 | `bx_vxn84k9n` | Opus 5.6 High Verify the remaining launch note, control and landing test changes made after the original file reviews on the integrated game. |
+| Lead | `bx_atkyqxfm` | Combined · Cold start, controls and device reporting in five desktop browsers |
+| Lead | `bx_9rpuxjmx` | Combined · chromium · interrupted input, sound, landing, station and mission controls |
+| Lead | `bx_99wdpdxp` | Combined · firefox · interrupted input, sound, landing, station and mission controls |
+| Lead | `bx_8adcztr2` | Combined · webkit · interrupted input, sound, landing, station and mission controls |
+| Lead | `bx_rbgakqau` | Combined · Original Earth Return deorbit check with the first burn setting |
+| Lead | `bx_cpafs9nb` | Combined · First burn, elapsed time and Moon course |
+| Lead | `bx_ebngaak8` | Combined · Chromium · Teaching and flying freely across screen sizes |
+| Lead | `bx_gyfp39nw` | Combined · WebKit · Teaching and flying freely across screen sizes |
+| Lead | `bx_q6pyhtaf` | Combined · Both independent Exploration flights and saves |
+| Lead | `bx_4y5zt4pm` | Combined · Observatory return and opening guidance |
+| Lead | `bx_53jy4ru9` | Combined · Flight controls, survey coverage and sound capacity |
+| Lead | `bx_t6242hyy` | Rebuild the same revision from a clean output directory and verify the release inventory before and after snapshotting. |
+| Lead | `bx_bgfu5h56` | Check release contents on a clean fork and repeat the survey save notification while another archive reader is active. |
+| G191 | `bx_nxhktka8` | Reproduce the rare loss on a survey notification and identify which commit woke Collect in a real browser. |
