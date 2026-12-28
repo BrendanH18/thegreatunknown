@@ -251,6 +251,14 @@ export function createLanding(
   }
   function command(c: LandingCommand) {
     if (disposed) return
+    // A second tap must neither restart a deferred check nor compete
+    // with the deck's own flight computer for the same descent.
+    if (
+      c.type === 'mode' &&
+      c.mode === 'approach' &&
+      (pending || (descending && computer?.display.request?.program === 'descend'))
+    )
+      return
     pending = null
     if (field.display) {
       field.command(c, time)
@@ -408,7 +416,7 @@ export function createLanding(
   function prepare(now: number, level: number) {
     updateClock(now)
     if (pending) {
-      const issue = pending(now, level)
+      const issue = pending(now, level, manual > 0)
       if (issue !== null) {
         pending = null
         if (issue) refuse(issue)

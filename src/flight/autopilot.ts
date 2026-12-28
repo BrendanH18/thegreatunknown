@@ -33,6 +33,8 @@ const flying = 2 // ms
 const paused = 8
 // A coarse browser clock must still yield during the terrain rehearsal.
 const descentBatches = 64
+/** Maximum departure from the quoted coast velocity in m/s. */
+const descentDrift = 5
 /** Simulated seconds a program may think about one leg at 1×. */
 const patience = 600
 /** Simulated seconds between looks at the low point of a coast off the rails. */
@@ -47,7 +49,7 @@ const restless = 8
 type Writable<T> = { -readonly [K in keyof T]: T[K] }
 type Tone = 'select' | 'alert'
 /** Null while checking, a refusal or an empty string on completion. */
-export type DescentCheck = (time: number, level: number) => string | null
+export type DescentCheck = (time: number, level: number, trimmed?: boolean) => string | null
 export const checkingDescent = 'Checking fuel for hover and return'
 
 interface Draft {
@@ -402,8 +404,8 @@ export function createAutopilot({ ship, nav, planning, system, terrain, rates, r
   }
 
   function compute(time: number, level: number) {
-    // Keep the first leg at the quoted epoch. Re-timing the burn after
-    // the rehearsal would move the braking pass over different terrain.
+    // Keep the first leg at the quoted epoch when possible. Re-timing
+    // the burn moves the braking pass over different terrain.
     if (!work || ship.frameId !== frame) {
       frame = ship.frameId
       asked = time
@@ -415,6 +417,9 @@ export function createAutopilot({ ship, nav, planning, system, terrain, rates, r
       checking = null
       display.label = ''
       if (issue) disengage('Autopilot off · ' + issue)
+      // A slow rehearsal can spend the margin for turning before the
+      // first burn. Plan from the live ship then, as for deferred handover.
+      else if (time - asked > 5) work = null
       return
     }
     const result = slice(work, flying)
@@ -575,13 +580,23 @@ export function createAutopilot({ ship, nav, planning, system, terrain, rates, r
     const { mu } = sourceOf(tree!, ship.frameId).body
     let job: Generator<void, QuoteResult, void> | undefined
     let engine: number | undefined
-    return (now, level) => {
-      const changed = 'Flight changed · try Approach again'
+    return (now, level, trimmed) => {
+      const changed = trimmed
+        ? 'Flight changed · retry Approach at 0% thrust'
+        : 'Flight changed · try Approach again'
       try {
         engine ??= level
-        // Leave most of the 15 s above the minimum alignment lead. A
-        // running program or countdown can advance the clock at warp.
-        if (level !== engine || ship.frameId !== start.frameId || now - time > 5) return changed
+        if (
+          level !== engine ||
+          ship.frameId !== start.frameId ||
+          ship.dryMass !== start.dryMass ||
+          ship.fuel > start.fuel
+        )
+          return changed
+        if (nav.warp > 1) return 'Time warp · retry Approach at 1×'
+        // Stop checking promptly if trim has spent the entire velocity
+        // tolerance. Keep flying the pilot's chosen throttle.
+        if (trimmed && start.deltaV - ship.deltaV > descentDrift) return changed
         job ??= chosen.quote(situation(time, level, start))
         const result = slice(job, flying, descentBatches)
         if (!result) return null
@@ -590,9 +605,7 @@ export function createAutopilot({ ship, nav, planning, system, terrain, rates, r
         const expected = kepler(start, mu, now - time)
         if (
           norm(sub(ship.position, expected.position)) > 10 ||
-          norm(sub(ship.velocity, expected.velocity)) > 5 ||
-          ship.dryMass !== start.dryMass ||
-          ship.fuel > start.fuel
+          norm(sub(ship.velocity, expected.velocity)) > descentDrift
         )
           return changed
         if (!result.value.ok) return result.value.reason
@@ -648,11 +661,17 @@ export function createAutopilot({ ship, nav, planning, system, terrain, rates, r
         ship.hold !== 'manual' ||
         !still())
     ) {
+      // Slow a pilot's coast once without disarming a countdown or
+      // releasing a hold. A running program still owns its warp rate.
+      if (!program) {
+        nav.warp = 1
+        nav.rails = false
+      }
       const previous = program
       const { phase } = display
       const { nodes } = nav
       const { guidance } = planning.display
-      return (now: number, level: number) => {
+      return (now: number, level: number, trimmed?: boolean) => {
         if (
           program !== previous ||
           display.phase !== phase ||
@@ -660,7 +679,7 @@ export function createAutopilot({ ship, nav, planning, system, terrain, rates, r
           planning.display.guidance !== guidance
         )
           return 'Guidance changed · try Approach again'
-        const issue = check(now, level)
+        const issue = check(now, level, trimmed)
         if (issue !== '') return issue
         const problem = refusal()
         if (problem) return problem

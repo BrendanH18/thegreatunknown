@@ -16,8 +16,8 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-function lunar(fuel: number) {
-  const ship = circularStart(moon, arrivalTime, 107_000, 0, 0, 90)
+function lunar(fuel: number, altitude = 107_000) {
+  const ship = circularStart(moon, arrivalTime, altitude, 0, 0, 90)
   ship.fuel = fuel
   const { t, play, close } = openJourney(system, 1, 'sol', { ship, time: arrivalTime })
   onTestFinished(close)
@@ -46,6 +46,161 @@ function singleBatch() {
   let ms = performance.now()
   return vi.spyOn(performance, 'now').mockImplementation(() => (ms += 3))
 }
+
+it.each([
+  [104_000, 12_000, 10],
+  [107_000, 14_000, 100],
+  [107_000, 12_000, 1000],
+])('checks Approach from settled Damp at %i m, %i kg and %i×', (altitude, fuel, factor) => {
+  const { deck, computer, t, play, ship, step } = lunar(fuel, altitude)
+  play.dispatch({ type: 'control', axis: 'yaw', value: 1 })
+  step(30)
+  play.dispatch({ type: 'control', axis: 'yaw', value: 0 })
+  play.dispatch({ type: 'hold', hold: 'damp' })
+  step(120)
+  play.dispatch({ type: 'warp', factor })
+  step()
+  expect(t.nav.warp).toBe(factor)
+  expect(ship.hold).toBe('damp')
+  const before = t.current().time
+  const clock = singleBatch()
+  deck.command(approach)
+  step(40)
+  expect(t.current().time - before).toBeCloseTo(40 * dt)
+  expect(t.nav.rails).toBe(false)
+  expect(ship.hold).toBe('damp')
+  expect(computer.engaged).toBe(false)
+  clock.mockRestore()
+  expect(step(300)).toMatchObject({ mode: 'approach', refused: false })
+  expect(computer.display.phase).toBe('burning')
+})
+
+it.each([7900, 14_000])('protects a distant plan at 100× until the %i kg decision', (fuel) => {
+  const { deck, t, computer, play, step, ship } = lunar(fuel)
+  const nodes = [{ time: arrivalTime + 5000, prograde: 20, normal: 0, radial: 0 }]
+  play.dispatch({ type: 'panel', panel: 'orbit' })
+  play.dispatch({ type: 'burn', nodes })
+  play.dispatch({ type: 'panel', panel: 'flight' })
+  play.dispatch({ type: 'warp', factor: 100 })
+  step()
+  expect(t.nav.warp).toBe(100)
+  const clock = singleBatch()
+  deck.command(approach)
+  step(15)
+  deck.command(approach)
+  expect(t.nav.nodes).toEqual(nodes)
+  expect(t.nav.warp).toBe(1)
+  expect(computer.engaged).toBe(false)
+  // Repeated requests must not keep restarting the deferred rehearsal.
+  clock.mockReturnValue(1000)
+  for (let i = 0; i < 30 && !computer.engaged && !deck.view()!.refused; i++) {
+    deck.command(approach)
+    step()
+  }
+  const view = step(5)
+  if (fuel === 7900) {
+    expect(view.message).toContain('hover and return')
+    expect(t.nav.nodes).toEqual(nodes)
+    expect(ship.fuel).toBe(fuel)
+    expect(computer.engaged).toBe(false)
+  } else {
+    expect(view.mode).toBe('approach')
+    // The map now shows the computer's burn without a pilot plan behind it.
+    expect(t.planning.display.own).toEqual([])
+    expect(t.nav.nodes[0]!.prograde).toBeLessThan(0)
+    expect(computer.display.phase).toBe('burning')
+  }
+})
+
+it('leaves an automatic coast in charge until the pilot limits its warp', () => {
+  const { deck, t, computer, play, step, ship } = lunar(12_000)
+  for (const key of ['x', 'y', 'z'] as const) ship.velocity[key] *= 1.001
+  const request = { program: 'coast', to: 'apoapsis' } as const
+  play.dispatch({ type: 'engage', request })
+  play.dispatch({ type: 'warp', factor: 100 })
+  step(10)
+  expect(t.nav.warp).toBe(100)
+  deck.command(approach)
+  expect(step()).toMatchObject({ refused: true, message: expect.stringContaining('1×') })
+  expect(computer.display).toMatchObject({ request, phase: 'coasting', cap: 100 })
+  expect(t.nav.warp).toBe(100)
+  play.dispatch({ type: 'warp', factor: 1 })
+  deck.command(approach)
+  expect(step(300)).toMatchObject({ mode: 'approach', refused: false })
+  expect(computer.display.request?.program).toBe('descend')
+})
+
+it('honours a new warp choice during a deferred check and explains how to retry', () => {
+  const { deck, t, computer, play, step } = lunar(12_000)
+  play.dispatch({ type: 'hold', hold: 'damp' })
+  deck.command(approach)
+  step()
+  play.dispatch({ type: 'warp', factor: 100 })
+  expect(step(10)).toMatchObject({ refused: true, message: expect.stringContaining('1×') })
+  expect(t.nav.warp).toBe(100)
+  expect(computer.engaged).toBe(false)
+})
+
+it.each([0.7, 1])('explains how to retry at %s trim and leaves that power on', (value) => {
+  const { deck, step, computer, ship } = lunar(12_000)
+  deck.command({ type: 'throttle', value })
+  const clock = singleBatch()
+  deck.command(approach)
+  const view = step(60)
+  clock.mockRestore()
+  expect(view).toMatchObject({ mode: 'manual', throttle: value, refused: true })
+  expect(view.message).toContain('0% thrust')
+  expect(computer.stats.programs).toBe(0)
+  expect(ship.fuel).toBeLessThan(12_000)
+  deck.command({ type: 'cut' })
+  deck.command(approach)
+  expect(step(300)).toMatchObject({ mode: 'approach', refused: false })
+})
+
+it('ignores a second Approach tap while the first is planning', () => {
+  const { deck, step, computer } = lunar(12_000)
+  const clock = singleBatch()
+  deck.command(approach)
+  step(15)
+  expect(computer.display.phase).toBe('planning')
+  deck.command(approach)
+  step()
+  expect(computer.stats.slices).toBe(16)
+  clock.mockRestore()
+  expect(step(300)).toMatchObject({ mode: 'approach', refused: false })
+  expect(computer.display.phase).toBe('burning')
+  expect(computer.stats.programs).toBe(1)
+})
+
+it.each([7900, 8300])('finishes the %i kg fuel check at one batch per tick', (fuel) => {
+  const { deck, step, computer, ship, t } = lunar(fuel)
+  singleBatch()
+  deck.command(approach)
+  step(310)
+  expect(computer.display.phase).toBe('planning')
+  const view = step(400)
+  expect(computer.stats.slices).toBeGreaterThan(310)
+  if (fuel === 7900) {
+    expect(view.message).toContain('hover and return')
+    expect(ship.fuel).toBe(fuel)
+    expect(computer.stats.legs).toBe(0)
+  } else {
+    expect(view.refused).toBe(false)
+    expect(computer.display.phase).toBe('burning')
+    expect(t.planning.display.guidance!.ignition - t.current().time).toBeGreaterThan(40)
+  }
+})
+
+it('checks for orbital drift even after five seconds of undisturbed planning', () => {
+  const { deck, step, computer, ship } = lunar(12_000)
+  singleBatch()
+  deck.command(approach)
+  step(310)
+  expect(computer.display.phase).toBe('planning')
+  ship.position.z += 20
+  expect(step(300).message).toContain('Flight changed')
+  expect(computer.stats.legs).toBe(0)
+})
 
 it.each([7900, 8200])('preserves all %i kg when the 250 m quote refuses', (fuel) => {
   const { deck, computer, step, ship, quote, play, t } = lunar(fuel)
@@ -135,18 +290,21 @@ it('flies the nearby affordable pass at 8,300 kg to the low hover', () => {
   expect(step(120 * 60).reading.gap).toBeCloseTo(8, 0)
 }, 20_000)
 
-it('continues the pilot’s countdown through a marginal refusal', () => {
+it.each([60, 5000])('keeps the pilot’s %i s countdown through a marginal refusal', (delay) => {
   const { deck, t, computer, play, step } = lunar(7900)
-  const nodes = [{ time: arrivalTime + 60, prograde: 20, normal: 0, radial: 0 }]
+  const nodes = [{ time: arrivalTime + delay, prograde: 20, normal: 0, radial: 0 }]
   play.dispatch({ type: 'panel', panel: 'orbit' })
   play.dispatch({ type: 'burn', nodes })
   for (let i = 0; i < 1000 && t.planning.display.state === 'computing'; i++) t.planning.slice(0)
   play.dispatch({ type: 'execute' })
+  if (delay === 5000) play.dispatch({ type: 'warp', factor: 100 })
   step()
   const { guidance } = t.planning.display
   expect(guidance).not.toBeNull()
+  if (delay === 5000) expect(t.nav.warp).toBe(100)
   deck.command(approach)
   expect(computer.engaged).toBe(false)
+  expect(t.nav.warp).toBe(1)
   expect(step(300)).toMatchObject({
     mode: 'manual',
     refused: true,
