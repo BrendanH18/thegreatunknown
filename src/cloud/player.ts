@@ -156,6 +156,9 @@ export function createPlayer(openWorld: OpenTransferWorld) {
       if (status !== 'offline') update('checking')
       const list = await remote.list(signal)
       checkPlayer()
+      // A successful list confirms the connection, even when a slow
+      // upload still needs a receipt before we can say "up to date".
+      if (status === 'offline') update('checking')
       // Edits made during the list request are already visible to this pass.
       if (again === 'routine') again = undefined
       const issues = new Map<Mode, Attention>()

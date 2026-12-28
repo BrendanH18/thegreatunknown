@@ -26,12 +26,11 @@ function signedInDevice() {
   return { device, create }
 }
 
-test('a device flight opening during a retry stays offline until sync succeeds', async () => {
+test('a device flight opening during a retry stays offline until the server responds', async () => {
   const { device } = signedInDevice()
-  vi.spyOn(device.transfer.log, 'state').mockResolvedValue({
-    base: null,
-    pending: null,
-    revision: 0,
+  vi.spyOn(device.transfer.log, 'state').mockImplementation(async (mode) => {
+    if (mode === 'sol') await new Promise((resolve) => setTimeout(resolve, 500))
+    return { base: null, pending: null, revision: 0 }
   })
   let reachable = false
   const list = vi.fn(async () => {
@@ -59,6 +58,8 @@ test('a device flight opening during a retry stays offline until sync succeeds',
     await vi.advanceTimersByTimeAsync(500)
     expect(list).toHaveBeenCalledTimes(3)
     expect(player.status()).toBe('offline')
+    await vi.advanceTimersByTimeAsync(500)
+    expect(player.status()).toBe('checking')
     await vi.advanceTimersByTimeAsync(500)
     expect(player.status()).toBe('synced')
     await vi.advanceTimersByTimeAsync(10_000)
