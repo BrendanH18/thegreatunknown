@@ -1,6 +1,6 @@
 import type { FlightPlayer } from '../cloud/player'
 import type { Progression, SlotHeader } from '../core/contracts'
-import { clearPendingStart } from '../core/flightStart'
+import { clearPendingStart, rememberStartCommit } from '../core/flightStart'
 import { spotKeys } from '../core/spot'
 import { BackupPreservationError } from '../game/archiveRecovery'
 import { ArchiveConflict } from '../game/archiveStorage'
@@ -285,11 +285,10 @@ export function flightProgress(
 
   function leaving() {
     preserve()
-    // A first edit can be followed by reload in the very same task. Once
-    // its checkpoint is queued, let normal recovery verify ownership and
-    // resolve conflicts. The write callback can arrive after navigation.
+    // The callback can arrive after navigation, even when another tab
+    // already owns the recovery key. A queued write is not a receipt.
     if (preserved?.generation === generation && preserved.revision === slot.revision)
-      clearPendingStart()
+      rememberStartCommit(preserved.commitId)
   }
 
   function visibility() {

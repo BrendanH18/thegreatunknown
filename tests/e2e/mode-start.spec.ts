@@ -122,20 +122,24 @@ test('the first briefing defaults to Earth and keeps a chosen distant galaxy acr
   expect((await flightStorage(page, 'sol'))?.slot.digest).toBeUndefined()
 })
 
+async function editAndReload(page: Page, name: string) {
+  await button(page, 'Select target').click(ready)
+  await Promise.all([
+    page.waitForEvent('framenavigated'),
+    button(page, name).evaluate((target: HTMLElement) => {
+      target.click()
+      location.reload()
+    }),
+  ])
+}
+
 test('a reload during the first edit recovers that edit instead of repeating the launch', async ({
   page,
 }) => {
   await lowDetail(page)
   await page.goto('/play?mode=sandbox')
   const target = button(page, 'Select target')
-  await target.click(ready)
-  await Promise.all([
-    page.waitForEvent('framenavigated'),
-    button(page, 'Moon').evaluate((moon: HTMLElement) => {
-      moon.click()
-      location.reload()
-    }),
-  ])
+  await editAndReload(page, 'Moon')
   await expect(target).toHaveAccessibleDescription('Moon', ready)
   await expect
     .poll(() => flightStorage(page, 'sandbox'), ready)
@@ -143,8 +147,100 @@ test('a reload during the first edit recovers that edit instead of repeating the
       slot: { target: 'moon' },
       auto: null,
     })
+  expect(await page.evaluate(() => history.state?.pendingStart)).toBeUndefined()
+  expect(await page.evaluate(() => history.state?.startCommit)).toBeUndefined()
   await page.reload()
   await expect(target).toHaveAccessibleDescription('Moon', ready)
+})
+
+// Occupy the single recovery key after the first tab checked it. Stop the
+// second flight at pagehide so its ordinary save cannot retire the copy.
+async function interruptSandbox(page: Page) {
+  const other = await page.context().newPage()
+  try {
+    await other.goto('/play?mode=sandbox')
+    await button(other, 'Select target').click(ready)
+    await button(other, 'Moon').evaluate((moon: HTMLElement) => {
+      moon.click()
+      window.dispatchEvent(new Event('pagehide'))
+    })
+    await expect
+      .poll(() => flightStorage(other, 'sandbox'), ready)
+      .toMatchObject({
+        auto: { mode: 'sandbox', target: 'moon' },
+      })
+  } finally {
+    await other.close()
+  }
+  await page.bringToFront()
+}
+
+test('a competing interruption cannot redirect an explicit start on first edit and reload', async ({
+  page,
+  context,
+}) => {
+  await lowDetail(context)
+  await page.goto('/play?mode=unknown&galaxy=42')
+  const target = button(page, 'Select target')
+  await expect(target).toHaveAccessibleDescription('World 1', ready)
+  await interruptSandbox(page)
+  const previous = await flightStorage(page, 'sandbox')
+  expect((await flightStorage(page, 'unknown'))?.slot.digest).toBeUndefined()
+  await editAndReload(page, 'World 2')
+  await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', ready)
+  // A verified device write may still have finished before navigation.
+  const saved = (await flightStorage(page, 'unknown'))?.slot.digest
+  await expect(target).toHaveAccessibleDescription(saved ? 'World 2' : 'World 1')
+  expect(await page.evaluate(() => history.state?.startCommit)).toBeUndefined()
+  await activeFlight(page, unknownFlight, 42)
+  await expect(button(page, 'Load ' + unknownFlight)).toBeEnabled(ready)
+  expect(await flightStorage(page, 'sandbox')).toEqual(previous)
+})
+
+test('a competing interruption of the same mode and seed still needs a choice', async ({
+  page,
+  context,
+}) => {
+  await lowDetail(context)
+  await page.goto('/play?mode=sandbox')
+  const target = button(page, 'Select target')
+  await expect(target).toHaveAccessibleDescription('Earth', ready)
+  await interruptSandbox(page)
+  const previous = await flightStorage(page, 'sandbox')
+  await editAndReload(page, 'Mars')
+  const recover = button(page, 'Recover Sandbox')
+  await expect(recover).toBeVisible(ready)
+  expect(await page.evaluate(() => history.state?.pendingStart)).toBe('mode=sandbox')
+  expect(await page.evaluate(() => history.state?.startCommit)).toBeUndefined()
+  expect((await flightStorage(page, 'sandbox'))?.auto).toEqual(previous?.auto)
+  await recover.click()
+  await expect(target).toHaveAccessibleDescription('Moon', ready)
+})
+
+test('a verified exit write belongs only to the requested seed', async ({ page }) => {
+  await lowDetail(page)
+  await page.goto('/play?mode=unknown&galaxy=42')
+  await activeFlight(page, unknownFlight, 42)
+  const slot = await autosaved(page, 'unknown')
+  const stamp = slot.stamp
+  if (!stamp || !('commitId' in stamp)) throw new Error('Missing device commit')
+  // Recreate the history entry of a page which closed before its write
+  // callback. The commit ID comes from the real verified device slot.
+  const retry = async (seed: number) => {
+    await page.evaluate((entry) => history.replaceState({ ...history.state, ...entry }, ''), {
+      startCommit: stamp.commitId,
+      pendingStart: 'mode=unknown&galaxy=' + seed,
+    })
+    await page.reload()
+  }
+  await retry(7)
+  await expect(button(page, 'Continue ' + unknownFlight)).toBeFocused(ready)
+  expect(await page.evaluate(() => history.state?.startCommit)).toBeUndefined()
+  expect((await flightStorage(page, 'unknown'))?.slot).toEqual(slot)
+  await retry(42)
+  await activeFlight(page, unknownFlight, 42)
+  expect(await page.evaluate(() => history.state?.pendingStart)).toBeUndefined()
+  expect((await flightStorage(page, 'unknown'))?.slot).toEqual(slot)
 })
 
 test('blocked storage allows both a Sol lesson and a direct mode restart', async ({ page }) => {

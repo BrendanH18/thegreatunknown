@@ -73,9 +73,10 @@ export function playAsGuest(config: AccountConfig, offerBriefing = false) {
   if (selectedPlayer(config)) localStorage.removeItem(config.selection)
   // Replacing /play with itself can keep the pilot's history entry. Let
   // the guest's own saves and lesson choice decide whether to brief them.
-  if (history.state?.flightStarted || history.state?.pendingStart) {
+  if (history.state?.flightStarted || history.state?.pendingStart || history.state?.startCommit) {
     const entry = { ...history.state, flightStarted: false }
     delete entry.pendingStart
+    delete entry.startCommit
     history.replaceState(entry, '')
   }
   location.replace(offerBriefing ? '/play?intro=1' : '/play')

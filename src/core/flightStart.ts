@@ -10,13 +10,36 @@ export interface FlightStart {
 // slot. Earth Return already asked for confirmation before the reload.
 export type EntryIntent = 'resume' | 'requested' | 'confirmed'
 
+// A queued exit checkpoint can still lose the race for the interruption
+// slot. Keep the request and let this entry's next launch check the write.
+export function rememberStartCommit(commitId: string) {
+  try {
+    if (window.history?.state?.pendingStart)
+      history.replaceState({ ...history.state, startCommit: commitId }, '')
+  } catch {
+    // A closing document can lose history access. Keep the request.
+  }
+}
+
+export function takeStartCommit() {
+  try {
+    if (window.history?.state?.startCommit === undefined) return
+    const { startCommit, ...entry } = history.state
+    history.replaceState(entry, '')
+    if (entry.pendingStart && typeof startCommit === 'string') return startCommit
+  } catch {
+    // Without a one-use identity, run the usual occupied-slot checks.
+  }
+}
+
 // A verified save, a loaded flight or a switch in Flights supersedes the
 // original request. Keep unrelated navigation and tutorial state intact.
 export function clearPendingStart() {
   try {
-    if (!window.history?.state?.pendingStart) return
+    if (!window.history?.state?.pendingStart && !window.history?.state?.startCommit) return
     const entry = { ...history.state }
     delete entry.pendingStart
+    delete entry.startCommit
     history.replaceState(entry, '')
   } catch {
     // A closing document can lose history access during the first commit.

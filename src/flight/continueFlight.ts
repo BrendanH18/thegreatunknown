@@ -1,7 +1,7 @@
 import type { FlightPlayer } from '../cloud/player'
 import { flightDate, saveModes } from '../core/cloudProtocol'
 import type { Mode, SlotHeader } from '../core/contracts'
-import type { FlightStart } from '../core/flightStart'
+import { takeStartCommit, type FlightStart } from '../core/flightStart'
 import { ArchiveConflict } from '../game/archiveStorage'
 import { followsCommit, type Autosave } from '../game/autosave'
 import { saveDetails, type SaveDetails } from '../game/saveDetails'
@@ -27,6 +27,8 @@ export interface OpeningChoice extends SaveDetails {
   /** Distant start from the slot header, interruption journal or cloud archive header. */
   seed?: number
   source: 'device' | 'autosave' | 'cloud'
+  /** Only local writes for the requested mode and seed can match this entry. */
+  startCommit?: string | undefined
   replaces?: boolean
   /** A stale recovery, unrelated device flight or offline fork needs a choice. */
   review?: boolean
@@ -98,6 +100,7 @@ async function available(
     choices.push({
       mode,
       source: 'device',
+      ...(requested && header.seed === requested.seed && { startCommit: player.commitId(header) }),
       ...(mode === 'unknown' && header.seed !== null && { seed: header.seed }),
       ...player.details(header),
       load: async () => ({ kind: 'load', header }),
@@ -109,7 +112,7 @@ async function available(
   if (!autosave && player.autosave.reserved === 'existing')
     await player.autosave.protectExisting(signal)
   if (autosave && (!only || autosave.record.voyage.snapshot.journal.mode === only)) {
-    const { mode } = autosave.record.voyage.snapshot.journal
+    const { mode, seed } = autosave.record.voyage.snapshot.journal
     const previous = inspected.get(mode)
     const review =
       autosave.baseRevision === undefined
@@ -139,7 +142,8 @@ async function available(
     choices.push({
       mode,
       source: 'autosave',
-      ...(mode === 'unknown' && { seed: autosave.record.voyage.snapshot.journal.seed }),
+      ...(requested && seed === requested.seed && { startCommit: autosave.pendingCommit }),
+      ...(mode === 'unknown' && { seed }),
       review,
       ...saveDetails(autosave.record, autosave.savedAt, autosave.approach),
       // Another tab can replace or clear the copy while the choices are open.
@@ -228,7 +232,8 @@ async function available(
 }
 
 // Ordinary entry follows the latest unambiguous save. A requested start
-// checks only its own slot and always leaves the decision to the player.
+// checks only its own slot. Auto-resume only its exact, unambiguous exit
+// write, still subject to cloud checks and verification during adoption.
 export async function continueFlight(
   player: FlightPlayer,
   signal: AbortSignal,
@@ -237,6 +242,7 @@ export async function continueFlight(
 ): Promise<(FlightStart & { kind: 'new'; previous: SlotHeader | null }) | undefined> {
   const status = document.querySelector<HTMLElement>('#status')!
   const start = requested ?? defaultStart
+  const startCommit = takeStartCommit()
   let failure = ''
   while (player.current()) {
     status.textContent = 'Checking saved flights…'
@@ -253,8 +259,9 @@ export async function continueFlight(
     if (!message && !choices.length) return fresh
     const future = futureFlights(choices)
     const recent = recentFlights(choices, future)
+    const resume = !requested || (startCommit !== undefined && recent?.startCommit === startCommit)
     const choice =
-      (!requested && !message && recent) ||
+      (resume && !message && recent) ||
       (await chooseFlight(choices, message, signal, signIn, {
         future,
         start,
