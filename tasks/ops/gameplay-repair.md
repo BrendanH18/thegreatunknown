@@ -814,3 +814,4 @@ and run non-browser checks on their respective Boats.
 | G155 | `bx_4nj25u9c` | Offer reachable drive purchases on the pads before saved flights. Keep the next mission step through a coast or a small moon departure. |
 | G156 | `bx_qn74e6ea` | Verify the route from landing and the first report to the next mission, drive purchase and a real return trip. Check Two bearings on a small moon. |
 | OP100 | `bx_sdbsx373` | Opus 5.6 High recheck of OP97 in the combined G153 and G154 guidance. Repeat an Io gear-down hover and a braking Settle. Preserve the safety of a clear landing. |
+| OP99 | `bx_cwnrdgvx` | Opus 5.6 High independent review of the short phone controls, dry Mars and valley flights. Verify the ground survey, climb and landing from player evidence. |
