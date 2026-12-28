@@ -457,6 +457,39 @@ it.each([10, 20, 35])(
   },
 )
 
+it('rechecks the paused forecast at 2× and credits a completed burn back at 1×', () => {
+  const { act, advance, ticks, read, sample, ready, dispose } = plan()
+  act({ type: 'panel', panel: 'flight' })
+  advance(120)
+  act({ type: 'faster' })
+  advance(120)
+  expect(sample().flight.warp).toBe(2)
+  expect(read()).toBe('busy')
+  act({ type: 'panel', panel: 'orbit' })
+  expect(read(ready(), { canExecute: true })).toBe('compare')
+  act({ type: 'execute' })
+  expect(read(sample(), { event: 'armed' })).toBe('countdown')
+  expect(ticks.nav.warp).toBe(1)
+  advance(54 * 60)
+  expect(read()).toBe('firing')
+  advance(60)
+  expect(read(sample(), { event: ticks.planning.outcome })).toBe('check')
+  dispose()
+})
+
+it('does not label an execution outside the lesson as an expired node', () => {
+  const { act, advance, read, sample, ticks, ready, dispose } = plan()
+  expect(read(sample(), { canExecute: false })).toBe('invalid')
+  act({ type: 'execute' })
+  expect(read(sample(), { event: 'armed' })).toBe('busy')
+  advance(62 * 60)
+  expect(ticks.planning.outcome).toBe('complete')
+  expect(read(sample(), { event: 'complete' })).toBe('orbit')
+  act({ type: 'panel', panel: 'orbit' })
+  expect(read(ready())).toBe('edit')
+  dispose()
+})
+
 it('a replacement at the same absolute time needs its own review', () => {
   const { act, read, sample, ready, dispose } = plan()
   const node = sample().flight.nodes[0]!
@@ -534,6 +567,34 @@ it('offers a later time when guidance cannot align before ignition', () => {
   act({ type: 'burn', nodes: [draft] })
   ready()
   expect(render!(editor)).toMatchObject({ stage: 'compare', values: { actual: 0 } })
+  dispose()
+})
+
+it('can plan the suggested replacement once a late node has passed', () => {
+  const { act, advance, ticks, ready, render, dispose } = setup('sol', surveyed(), undefined, {
+    live: true,
+  })
+  const node = { time: ticks.current().time + 0.6, prograde: 10, normal: 0, radial: 0 }
+  ticks.nav.nodes = [node]
+  act({ type: 'panel', panel: 'orbit' })
+  ready()
+  const editor = { ...idle, canExecute: true }
+  expect(render!(editor, 'review')).toMatchObject({ stage: 'compare' })
+  act({ type: 'execute' })
+  advance(60)
+  expect(ticks.nav.nodes).toHaveLength(0)
+  expect(render!(idle)).toMatchObject({ stage: 'expired' })
+  act({ type: 'panel', panel: 'orbit' })
+  const draft = { ...node, time: ready().flight.time + 60 }
+  expect(render!(editor)).toMatchObject({ stage: 'replan' })
+  expect(render!({ ...idle, draft })).toMatchObject({ stage: 'add' })
+  act({ type: 'burn', nodes: [draft] })
+  ready()
+  expect(render!(editor)).toMatchObject({ stage: 'compare' })
+  act({ type: 'execute' })
+  advance(62 * 60)
+  expect(ticks.planning.outcome).toBe('complete')
+  expect(render!(idle)).toMatchObject({ stage: 'check' })
   dispose()
 })
 

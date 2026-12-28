@@ -86,8 +86,8 @@ test('the first burn compares live altitudes and keeps arming separate from edit
   await expect(page.locator('.mass')).toHaveText('18000 kg')
 })
 
-for (const wait of [10, 20]) {
-  test(`one lesson burn still counts after reading for ${wait} seconds in flight`, async ({
+for (const wait of [6, 10, 20]) {
+  test(`one lesson burn still counts after reading for ${wait} seconds in flight${wait === 6 ? ' with warp' : ''}`, async ({
     page,
   }) => {
     test.setTimeout(240_000)
@@ -121,7 +121,12 @@ for (const wait of [10, 20]) {
     await stage('compare')
     await button('Review burn').tap()
     await button('Return to flight').tap()
-    await advance(page, wait * 60)
+    if (wait === 6) {
+      await advance(page, 2 * 60)
+      await page.keyboard.press(']')
+      await advance(page, 2 * 60)
+      await expect(page.locator('.factor')).toHaveText('2×')
+    } else await advance(page, wait * 60)
     await expect(button('Review saved burn')).toBeVisible()
     if (wait === 20) await button('Review saved burn').tap()
     else await page.keyboard.press('m')
@@ -131,6 +136,7 @@ for (const wait of [10, 20]) {
     // Skip the second comparison. The original absolute node must still fire.
     await button('Execute next burn').tap()
     await stage('countdown')
+    await expect(page.locator('.factor')).toHaveText('1×')
     await advance(page, (62 - wait) * 60)
     await stage('check')
     await expect(page.locator('.lesson')).toContainText('Apoapsis raised by 35.4 km')

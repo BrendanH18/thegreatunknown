@@ -26,7 +26,7 @@ for (const delay of [60, 2700]) {
     await button('Add burn').click()
     await button(/execute next burn/i).click()
     await expect(guidance).toBeVisible()
-    // Scans require 1×. Cap even a distant burn's coast before time advances.
+    // Keep the exact same 1× collection window even on a distant armed coast.
     if (interrupted) {
       for (let i = 0; i < 7; i++) await page.keyboard.press('[')
       await expect(page.locator('.factor')).toHaveText('1×')

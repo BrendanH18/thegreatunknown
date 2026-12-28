@@ -409,8 +409,16 @@ export function createTutorial() {
         !tracked(nodes[0]!) ||
         !(g.ignition > f.time && g.ignition <= burnTime) ||
         !(Math.abs(g.requested - speed) < 1e-6)
-      )
+      ) {
+        // A real execution outside this lesson must not later look like
+        // an unflown node which timed out. Keep any verified earlier result.
+        if (signal.event === 'armed') {
+          accepted = undefined
+          epoch = burnTime = NaN
+          late = retrying = false
+        }
         return 'busy'
+      }
       outcome = null
       fuel = ship.fuel
       armed = g
@@ -419,6 +427,13 @@ export function createTutorial() {
     }
     if (earth && signal.stationContact && (!outcome || outcome === 'stopped'))
       return nodes.length ? 'clearPlan' : 'clearStation'
+    // Once the late node has left the planner there is nothing to update.
+    // Let the pilot enter a new draft immediately, just as the hint says.
+    if (outcome === 'stopped' && late && !fired && !nodes.length) {
+      outcome = null
+      accepted = undefined
+      late = retrying = false
+    }
     // Leaving a retry preview cancels the comparison, not the aborted
     // burn. Reopening Orbit must verify this exact node and forecast again.
     if (retrying && !outcome && panel !== 'orbit' && nodes.length === 1 && tracked(nodes[0]!))
@@ -467,8 +482,9 @@ export function createTutorial() {
     if (!chart && f.paused) return 'pause'
     if (f.target?.body.id !== 'earth') return chart ? 'flight' : 'target'
     if (
-      f.warp !== 1 ||
-      f.rails ||
+      // Orbit pauses the simulation at the committed epoch. The visible
+      // rate belongs to the preceding coast. Execute sets the ignition rate.
+      (!chart && (f.warp !== 1 || f.rails)) ||
       c.throttle !== 0 ||
       c.pitch !== 0 ||
       c.yaw !== 0 ||
