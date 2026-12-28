@@ -1005,12 +1005,29 @@
         bottom: calc(4vh + 110px);
       }
     }
+    /* The compact cockpit projects the horizon above Lift. Stagger the
+       pair together, independent of whether the pilot has armed a burn. */
+    & .tgu.cockpit:not(.landingOpen) > section:not([hidden]) button[value^='lift'] {
+      translate: 0 clamp(0px, 218px - 60vh, 26px);
+    }
     & .tgu:has(> section:not([hidden])) > .guidance .phase {
       position: absolute;
       left: 92px;
       top: 50%;
       transform: translateY(-50%);
       grid-area: 1/1/2/-1;
+      /* Leave the six navigation keys clear even when the program
+         stretches to fill the row. Flights loses its chevron on phones. */
+      --tools: 316px;
+      @media (max-width: 600px) {
+        --tools: 284px;
+      }
+      max-width: calc(
+        100vw - 2 * var(--edge) - 92px - var(--tools) - env(safe-area-inset-left) -
+          env(safe-area-inset-right)
+      );
+      text-shadow: var(--outline);
+      line-height: 1.2;
     }
     & .tgu:has(> section:not([hidden])) > .guidance div {
       line-height: 1.12;

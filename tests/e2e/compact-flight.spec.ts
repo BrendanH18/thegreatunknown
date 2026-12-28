@@ -3,8 +3,9 @@ import { readFile, writeFile } from 'node:fs/promises'
 import type { FlightRecord } from '../../src/core/contracts'
 import { layout } from '../../tools/compact-flight/layout'
 import { advance, installClock } from '../lunar/clock'
+import { instrumentFace } from '../m6-onboarding/cockpit'
 import { readableAction } from '../m6-onboarding/view'
-import { lowDetail } from './lowDetail'
+import { lowDetail, open } from './lowDetail'
 import { resume } from './resumeGuest'
 const url = 'http://127.0.0.1:5173/tools/'
 const thrust = (page: Page) => page.getByRole('button', { name: /^Thrust/ })
@@ -135,6 +136,42 @@ test('survey rewards, sound and abort stay clear of the instruments through rota
   await expect(feedback).toContainText('Burn aborted')
   await expect(button('Review saved burn')).toBeVisible()
   await check('aborted')
+})
+
+test('an armed coast leaves the cockpit view button and horizon clear with Controls open', async ({
+  page,
+}) => {
+  test.setTimeout(120_000)
+  const width = 568
+  const height = 320
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  await page.setViewportSize({ width, height })
+  await page.addInitScript(installClock)
+  await open(page, '/play?mode=unknown&galaxy=42')
+  await advance(page, 8)
+  await page.locator('.cycleView').tap()
+  await expect(page.locator('.tgu')).toHaveClass(/cockpit/)
+  await button('Open map').tap()
+  await page.getByRole('button', { name: /^Orbit/ }).tap()
+  const chart = page.getByRole('dialog', { name: 'Orbit planner' })
+  await chart.locator('[name=time]').fill('2700')
+  await chart.locator('[name=prograde]').fill('20')
+  await button('Add burn').tap()
+  await chart.getByRole('button', { name: /execute next burn/i }).tap()
+  await advance(page, 8)
+  await button('Controls').tap()
+  await expect(page.locator('.guidance .phase')).toContainText('Burn armed · coasting')
+  await expect(page.locator('.axes button:visible')).toHaveCount(16)
+  const result = await page.evaluate(layout)
+  expect(result.issues).toEqual([])
+  await save(page, 'coast-tray-landscape', result)
+  const lift = page.locator('.axes [value="liftUp"]')
+  const position = await lift.boundingBox()
+  expect(position!.y).toBeGreaterThanOrEqual(instrumentFace(width, height).bottom * height)
+  await button('Abort burn').tap()
+  await advance(page, 8)
+  await expect(page.locator('.guidance')).toBeHidden()
+  expect(await lift.boundingBox()).toEqual(position)
 })
 
 test('mass remains legible beside live warnings, guidance and all held controls', async ({
