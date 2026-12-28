@@ -95,3 +95,6 @@ files and sends each change through independent Claude review.
 | G36 | `bx_ftu9khgf` | Identify competing guest and account saves in browser-transfer confirmations |
 | G37 | `bx_sr7h8ckc` | Show distinguishing seconds and seeds in cloud history and on-device restore decisions |
 | RA14 | `bx_76ef8u95` | Review when survey actions can save and the accuracy of the guidance warning |
+| RA15 | `bx_be4qpa9e` | Recheck landing power, pause and heading holds with G32 |
+| Lead | `bx_ged3myc7` | Recover from a pre-ignition abort without an extra button and clear stale countdowns |
+| Lead | `bx_nxrcrsyb` | Resume the latest eligible offline flight and accurately label account and storage issues |
