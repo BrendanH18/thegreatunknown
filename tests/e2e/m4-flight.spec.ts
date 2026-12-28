@@ -5,18 +5,28 @@ import { openReturn } from '../m4-flight/menu'
 import { autosaved } from './flightAutosave'
 import { flightStorage } from './flightStorage'
 import { lowDetail } from './lowDetail'
+import { enter, testPilot } from './testPilot'
 
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true })
 
-async function freshOrbit(page: Page, loaded = false) {
+async function reviewOrbit(page: Page, loaded = false) {
   const tap = (name: string) => page.getByRole('button', { name, exact: true }).tap()
+  const panel = page.locator('#return-transfer')
   await tap('Flights')
   await tap('Earth Return')
-  if (loaded) await expect(page.locator('#return-transfer')).toContainText('Loaded flights')
+  if (loaded) await expect(panel).toContainText('Loaded flights')
   await tap('Fresh orbit')
-  await expect(page.locator('#return-transfer')).toContainText('replaces any older backup')
-  await tap('Start fresh')
+  await expect(panel).toContainText('Exploration · Earth save moves to local backup')
+  await expect(panel).toContainText('replaces any older backup')
+  await expect(panel.getByRole('button', { name: 'Back' })).toBeFocused()
+  return panel
+}
+
+async function freshOrbit(page: Page, loaded = false) {
+  const panel = await reviewOrbit(page, loaded)
+  await panel.getByRole('button', { name: 'Start Earth Exploration', exact: true }).tap()
   await expect(page.getByRole('button', { name: 'Prepare return' })).toBeVisible({ timeout: 30000 })
+  await expect(panel).toContainText('Earth Exploration is now active')
 }
 
 test('Earth Return can start a fresh orbit after resuming an autosaved flight', async ({
@@ -119,7 +129,81 @@ test('backing out of Earth Return leaves the original flight playable', async ({
   await expect(page.locator('#return-transfer')).toBeHidden()
 })
 
-test('Start fresh leaves a shared Sandbox orbit for the Earth Return launch', async ({ page }) => {
+for (const signedIn of [false, true]) {
+  test(`Earth Return from Sandbox protects both ${signedIn ? 'pilot' : 'guest'} flights until a new Earth edit`, async ({
+    page,
+  }, info) => {
+    test.setTimeout(180000)
+    await lowDetail(page)
+    const pilot = signedIn ? await testPilot() : undefined
+    const button = (name: string) => page.getByRole('button', { name, exact: true })
+    const tap = (name: string) => button(name).tap()
+    const ready = { timeout: 60_000 }
+    const earth = () => flightStorage(page, 'sol', signedIn)
+    const sandbox = () => flightStorage(page, 'sandbox', signedIn)
+    const menu = async () => {
+      await tap('Flights')
+      await tap('New & saved flights')
+    }
+    try {
+      await enter(page, false, pilot)
+      await page.getByRole('button', { name: /^Scan/ }).tap(ready)
+      await page.getByRole('button', { name: /^Collect/ }).tap(ready)
+      await menu()
+      const survey = await autosaved(page, 'sol', signedIn)
+      expect(survey.surveys).toBe(1)
+      await page.goto((pilot?.origin ?? '') + '/play?mode=sandbox')
+      await button('Select target').tap(ready)
+      await tap('Moon')
+      await menu()
+      const saved = await autosaved(page, 'sandbox', signedIn)
+      expect(saved.target).toBe('moon')
+      const before = await earth()
+      const original = await sandbox()
+      await page.reload()
+      await expect(button('Select target')).toHaveAccessibleDescription('Moon', ready)
+      const panel = await reviewOrbit(page, true)
+      await expect(panel).toContainText('Your Sandbox save stays unchanged')
+      await expect(panel).toContainText('even selecting a target')
+      await expect(button('Start Earth Exploration')).toBeInViewport({ ratio: 1 })
+      if (process.env.RESUME_CAPTURE && !signedIn)
+        await page.screenshot({
+          path: process.env.RESUME_CAPTURE + '/' + info.project.name + '-sandbox-restart.png',
+        })
+      await tap('Back')
+      await expect(panel).toBeHidden()
+      await expect(page.locator('#space')).toBeFocused()
+      await expect(button('Select target')).toHaveAccessibleDescription('Moon')
+      await menu()
+      await expect(page.locator('dialog.flight-menu h2')).toHaveText('Sandbox')
+      expect(await sandbox()).toEqual(original)
+      expect(await earth()).toEqual(before)
+      await tap('Return to flight')
+      await freshOrbit(page, true)
+      await tap('Stay in orbit')
+      await expect(page.locator('.factor')).toHaveText('Paused')
+      expect(await sandbox()).toEqual(original)
+      expect(await earth()).toEqual(before)
+      await tap('Resume')
+      await tap('Select target')
+      await tap('Mars')
+      await menu()
+      await expect(page.locator('dialog.flight-menu h2')).toHaveText('Exploration · Earth')
+      const replacement = await autosaved(page, 'sol', signedIn)
+      expect(replacement).toMatchObject({ surveys: 0, target: 'mars' })
+      await page.reload()
+      await expect(button('Select target')).toHaveAccessibleDescription('Mars', ready)
+      expect((await earth())?.backup).toBe(survey.digest)
+      expect(await sandbox()).toEqual(original)
+      await pilot?.saved('sandbox', saved.digest)
+      await pilot?.saved('sol', replacement.digest)
+    } finally {
+      await pilot?.close()
+    }
+  })
+}
+
+test('Start Earth Exploration leaves a shared Sandbox orbit for Earth Return', async ({ page }) => {
   test.setTimeout(120000)
   await page.goto('/play?seed=42&body=moon')
   await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', { timeout: 60000 })

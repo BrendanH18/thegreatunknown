@@ -15,6 +15,9 @@
   overflow: auto;
   overscroll-behavior: contain;
 }
+#return-transfer {
+  width: min(420px, 94vw);
+}
 #return-transfer strong {
   display: block;
   font-size: 16px;

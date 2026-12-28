@@ -22,16 +22,22 @@ bind(
 
 export function offer(state, actions, reason, notice) {
   root.dataset.stage = state
-  const deciding = state === 'deferred'
-  deck.show({ picture: { phase: state, reason, notice } }, {}, deciding)
+  const deciding = state === 'deferred' || state === 'paused'
+  const motion =
+    state === 'offer' || deciding
+      ? {
+          altitude: 1030,
+          clearance: state === 'paused' ? 839.2 : 854.2,
+          relativeSpeed: 1.5,
+          up: -1.5,
+        }
+      : { altitude: 6600, clearance: 6416, relativeSpeed: 245.1, up: -245.1 }
+  deck.show({ picture: { phase: state, reason, notice, ...motion } }, {}, deciding)
   deck.buttons(actions, !deciding, deciding)
   cockpit.show(
     {
       picture: {
-        altitude: 6600,
-        clearance: 6416,
-        relativeSpeed: 245.1,
-        up: -245.1,
+        ...motion,
         drift: 0.04,
         fuel: 9000,
         throttle: 0,

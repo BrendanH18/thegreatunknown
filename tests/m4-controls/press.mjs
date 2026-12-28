@@ -33,6 +33,14 @@ for (const engine of [chromium, webkit]) {
       [320, 480],
     ]) {
       await page.setViewportSize({ width, height })
+      await offer('approach', [...tools, 'approach'])
+      const gauges = page.locator('.return-gauges dl div')
+      const reading = (label) =>
+        gauges
+          .filter({ has: page.getByText(label, { exact: true }) })
+          .locator('dd')
+          .innerText()
+      assert.equal(await reading('Surface m/s'), '245.1')
       const offered = [...tools, 'descend', 'defer', 'climb']
       await offer('offer', offered)
       const shown = await page
@@ -40,23 +48,26 @@ for (const engine of [chromium, webkit]) {
         .evaluateAll((list) => list.map((b) => b.dataset.command))
       assert.deepEqual(shown.sort(), offered.sort())
       const brief = await page.locator('.ri-brief').innerText()
+      assert.match(brief, /Flight held · Take your time/)
+      assert.match(brief, /Descend to hover at 54 m. Climb ends the return/)
       assert.match(brief, /Wait resumes descent in real time/)
-      assert.match(brief, /before 830 m AGL or the return ends/)
-      const gauges = page.locator('.return-gauges dl div')
+      assert.match(brief, /before 830 m AGL \(about 16 s\) or the return ends/)
       assert.equal(await gauges.count(), 12)
       for (const [label, value] of [
-        ['Surface m/s', '245.1'],
+        ['AGL m', '854.2'],
+        ['Up m/s', '−1.50'],
         ['Ambient kPa', '46.6'],
         ['Dynamic kPa', '15.8'],
         ['Hull heat %', '66'],
         ['Shield kg', '1.8'],
         ['Shield K', '1142.0'],
-      ]) {
-        const pair = gauges.filter({ has: page.getByText(label, { exact: true }) })
-        assert.equal(await pair.locator('dd').innerText(), value)
-      }
+      ])
+        assert.equal(await reading(label), value)
       const errors = await page.evaluate(() => {
         const problems = []
+        const brief = document.querySelector('.ri-brief').getBoundingClientRect()
+        const deck = document.querySelector('.ri-deck').getBoundingClientRect()
+        if (brief.bottom > deck.top || brief.right > window.innerWidth) problems.push('briefing')
         for (const item of document.querySelectorAll('.return-gauges :is(dt, dd)')) {
           const range = document.createRange()
           range.selectNodeContents(item)
@@ -81,6 +92,10 @@ for (const engine of [chromium, webkit]) {
       await offer('deferred', [...tools, 'descend', 'climb'])
       assert.equal(await button('speed').isDisabled(), true)
       assert.equal(await button('speed').innerText(), 'Real time')
+      assert.match(await page.locator('.ri-brief').innerText(), /Pause to read the options/)
+      await offer('paused', ['speed', 'reverse', 'resume', 'abort'])
+      assert.match(await page.locator('.ri-brief').innerText(), /After Resume,.*about 6 s/)
+      assert.equal(await button('resume').getAttribute('aria-describedby'), 'ri-advice')
       await offer('gate', [...tools, 'land', 'climb'])
       assert.equal(await button('speed').isEnabled(), true)
       const r = await button('land').boundingBox()

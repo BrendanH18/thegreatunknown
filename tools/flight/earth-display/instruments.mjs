@@ -39,11 +39,10 @@ const advice = {
   approach: ['Arm approach', 'Flight held. Engage guidance for powered descent.'],
   armed: ['Approach armed', 'Guidance is taking over the descent.'],
   tracking: ['Powered approach', 'Guidance is steadying your descent.'],
-  offer: [
-    'Approach stable',
-    'Flight held. Wait resumes descent in real time. Choose Descend (54 m) or Climb before 830 m AGL or the return ends.',
+  deferred: [
+    'Still descending',
+    'Choose Descend or Climb before 830 m AGL or the return ends. Pause to read the options.',
   ],
-  deferred: ['Still descending', 'Choose Descend or Climb before 830 m AGL or the return ends.'],
   climbing: ['Climbing away', 'Rising 100 m under power.'],
   descending: ['Descending', 'Guidance will hold at 54 m.'],
   hover: ['Holding under power', 'Stabilising for ten seconds.'],
@@ -77,6 +76,26 @@ const labels = {
 }
 const tools = ['speed', 'reverse', 'pause', 'resume', 'abort']
 const persistent = ['pause', 'abort', 'speed', 'reverse']
+
+// Estimate only on a held picture. The actual limit is ground clearance,
+// not a wall clock, and the live region shouldn't announce every second.
+function decisionBrief({ clearance, up }, paused) {
+  const seconds = (clearance - 830) / -up
+  const estimate =
+    seconds > 0 && Number.isFinite(seconds)
+      ? seconds < 1
+        ? ' (less than 1 s)'
+        : ` (about ${Math.floor(seconds)} s)`
+      : ''
+  const action = paused
+    ? 'After Resume, descent continues in real time.'
+    : 'Wait resumes descent in real time.'
+  return [
+    paused ? 'Flight paused' : 'Flight held · Take your time',
+    'Descend to hover at 54 m. Climb ends the return 100 m higher. ' +
+      `${action} Choose before 830 m AGL${estimate} or the return ends.`,
+  ]
+}
 
 export function canWatch(page) {
   return (
@@ -129,7 +148,8 @@ export function instruments(root) {
       b.type = 'button'
       b.dataset.command = name
       b.textContent = labels[name] ?? name[0].toUpperCase() + name.slice(1)
-      if (name === 'defer') b.setAttribute('aria-describedby', 'ri-advice')
+      if (name === 'defer' || (deciding && name === 'resume'))
+        b.setAttribute('aria-describedby', 'ri-advice')
       if (name === 'reverse') b.title = 'Cycle chase, close-up and cockpit views'
       if (name === 'pause' || name === 'resume') b.setAttribute('aria-keyshortcuts', 'Escape P')
       if (tools.includes(name)) {
@@ -156,8 +176,8 @@ export function instruments(root) {
           'Decision expired',
           'The return ended at 830 m AGL without a Descend or Climb command. Close to try again.',
         ])
-      else if (status === 'paused' && deciding)
-        describe(['Flight paused', 'After Resume, choose Descend or Climb before 830 m AGL.'])
+      else if (status === 'offer' || (status === 'paused' && deciding))
+        describe(decisionBrief(page.picture, status === 'paused'))
       else if (status === 'refused' && page.picture.reason === 'Unstable landing')
         describe([
           'Landing stopped',

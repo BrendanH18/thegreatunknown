@@ -11,6 +11,7 @@ import { same } from '../earth-support/rig'
 import * as receiver from '../flying-return'
 import type { Live, Publication } from '../flying-return'
 import { installReturn } from '../../../src/ui/menuReturn'
+import { flightNames } from '../../../src/ui/saveDescription'
 import { flightPath, recovery, restart } from './recovery'
 
 declare const __FORECAST__: Program
@@ -159,7 +160,8 @@ function install(stop: (() => void) | undefined, signal: AbortSignal) {
   let session: Transferred | undefined
   let stage = 'off',
     dirty = false
-  let explicit = false
+  let explicit: false | 'menu' | 'fresh' = false
+  let origin: Session['journal']['mode'] = 'sol'
   let paused = false
   let freshOrbit = location.hash === '#fresh-orbit'
   const flights = location.hash === '#flights'
@@ -169,7 +171,7 @@ function install(stop: (() => void) | undefined, signal: AbortSignal) {
     const canvas = document.querySelector<HTMLCanvasElement>('#space')
     if (!canvas) return
     clear()
-    explicit = true
+    explicit = 'menu'
     dirty = true
     if (!(sources.get(canvas)?.live.t.nav.paused ?? paused)) dispatch({ type: 'pause' })
   }, events.signal)
@@ -182,7 +184,7 @@ function install(stop: (() => void) | undefined, signal: AbortSignal) {
     return dirty
   }
 
-  function show(key: string, description: string, text: string) {
+  function show(key: string, description: string, text: string, dismiss = 'Back') {
     if (stage === key) return
     explicit = false
     stage = key
@@ -198,10 +200,10 @@ function install(stop: (() => void) | undefined, signal: AbortSignal) {
     command.textContent = text
     command.hidden = !text
     cancel.hidden = key === 'off'
-    cancel.textContent = key === 'preparing' || key === 'prepared' ? 'Cancel' : 'Back'
+    cancel.textContent = key === 'preparing' || key === 'prepared' ? 'Cancel' : dismiss
     if (key !== 'off') {
       if (!panel.open) panel.showModal()
-      const action = text ? command : cancel
+      const action = text && key !== 'restart' ? command : cancel
       action.focus({ preventScroll: true })
     }
   }
@@ -478,10 +480,16 @@ function install(stop: (() => void) | undefined, signal: AbortSignal) {
       )
         return
       if (stage === 'unavailable') {
+        const leave =
+          origin === 'sol'
+            ? 'This ends your current flight. '
+            : `You’ll leave ${flightNames[origin]}. Your ${flightNames[origin]} save stays unchanged. `
         show(
           'restart',
-          'Start a new Earth orbit? Your first change, even selecting a target, moves your Earth save to backup and replaces any older backup.',
-          'Start fresh',
+          leave +
+            'Your first change in the new orbit, even selecting a target, triggers autosave. ' +
+            `Any existing ${flightNames.sol} save moves to local backup and replaces any older backup. Restore it from Saved flights.`,
+          'Start Earth Exploration',
         )
         return
       }
@@ -507,7 +515,8 @@ function install(stop: (() => void) | undefined, signal: AbortSignal) {
       freshOrbit = false
       if (!paused && frame.panel === 'flight') {
         document.querySelector<HTMLButtonElement>('#hud .pause')?.click()
-        dirty = explicit = true
+        explicit = 'fresh'
+        dirty = true
         return
       }
     }
@@ -516,12 +525,13 @@ function install(stop: (() => void) | undefined, signal: AbortSignal) {
     // insertion should open a descent offer over the ordinary controls.
     if (!explicit && stage === 'off') return
     if (stage === 'restart' || stage === 'unavailable') return
+    if (explicit) origin = frame.journal.mode
     if (!stamp || !owner || owner.signal.aborted || owner.loaded) {
       if (explicit)
         return unavailable(
           owner?.loaded
             ? 'Loaded flights have no launch history. Start a fresh orbit to land on Earth.'
-            : 'Start in Sol, seed 1. Pause within the first minute of manual flight at 1×, with Earth targeted and no burn plan.',
+            : 'Start Earth Exploration with seed 1. Pause within the first minute of manual flight at 1×, with Earth targeted and no burn plan.',
         )
       return clear()
     }
@@ -545,8 +555,10 @@ function install(stop: (() => void) | undefined, signal: AbortSignal) {
     if (stage === 'off')
       show(
         'offer',
-        'Plan a guided descent to the landing pad. You choose when to brake and land.',
+        (explicit === 'fresh' ? 'Earth Exploration is now active. ' : '') +
+          'Plan a guided descent to the landing pad. You choose when to brake and land.',
         'Prepare return',
+        explicit === 'fresh' ? 'Stay in orbit' : 'Back',
       )
     const action = requested
     requested = undefined

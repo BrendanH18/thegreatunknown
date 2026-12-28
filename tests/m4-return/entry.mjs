@@ -82,7 +82,7 @@ try {
           await shot('unavailable')
           await press('Fresh orbit')
           await phase('restart')
-          await press('Start fresh')
+          await press('Start Earth Exploration')
           await phase('offer')
           await expect(page.locator('.factor')).toHaveText('Paused')
           await expect(page).toHaveURL('http://127.0.0.1:4175/play')
