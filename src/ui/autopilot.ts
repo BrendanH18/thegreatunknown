@@ -97,8 +97,9 @@ const markup = `
   </div>
   <div class="quote">
     <h3></h3>
+    <button class="legs" aria-expanded="false" aria-controls="route-legs">Flight legs</button>
     <p class="verdict" role="status"></p>
-    <table hidden>
+    <table id="route-legs" hidden>
       <thead><tr><th scope="col">Leg</th><th scope="col">Δv</th><th scope="col">From now</th></tr></thead>
       <tbody></tbody>
     </table>
@@ -158,6 +159,9 @@ export function createAutopilot(
   dialog.innerHTML = markup
   const find = <T extends HTMLElement = HTMLElement>(s: string) => dialog.querySelector<T>(s)!
   const quote = find('.quote')
+  const programList = find('section')
+  const plan = find('aside')
+  const toggleLegs = find<HTMLButtonElement>('.legs')
   const title = find('h3')
   const verdict = find('.verdict')
   const table = find<HTMLTableElement>('table')
@@ -201,6 +205,25 @@ export function createAutopilot(
   let shownState: AutopilotDraft['state'] | undefined
   let reveal = false
 
+  toggleLegs.onclick = () => {
+    toggleLegs.ariaExpanded = String(toggleLegs.ariaExpanded !== 'true')
+    toggleLegs.scrollIntoView({ block: 'nearest' })
+  }
+
+  // A finished quote or rotation can shorten the list below the chosen chip.
+  const resize = new ResizeObserver(() => {
+    const target = programList.querySelector(':focus-visible') ?? places.querySelector(':checked')
+    target?.scrollIntoView({ block: 'nearest' })
+  })
+  resize.observe(programList)
+
+  // Like the station panel, signal more below even with hidden scrollbars.
+  const overflow = new IntersectionObserver(
+    ([entry]) => plan.classList.toggle('moreBelow', entry!.intersectionRatio < 1),
+    { root: plan, threshold: 1 },
+  )
+  overflow.observe(engage)
+
   for (const name of ['circularize', 'coast'] as const)
     for (const at of ['periapsis', 'apoapsis'] as const)
       find(`[data-program="${name}"] .apses`).append(
@@ -209,6 +232,8 @@ export function createAutopilot(
 
   /** Invalidate the old choice before displaying or requesting the next one. */
   function changed(wait = 0) {
+    toggleLegs.ariaExpanded = 'false'
+    plan.scrollTop = 0
     armed = null
     transfer = ''
     accept.checked = false
@@ -563,8 +588,10 @@ export function createAutopilot(
       next = stamp + 100
       this.samples++
     },
-    /** Listeners and nodes leave with the dialog. Drop only the armed request. */
+    /** Listeners and nodes leave with the dialog. Stop observing its layout. */
     dispose() {
+      resize.disconnect()
+      overflow.disconnect()
       armed = null
     },
   }

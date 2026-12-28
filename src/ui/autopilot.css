@@ -151,6 +151,7 @@
       min-width: 0;
       height: 100%;
       margin: 0;
+      scroll-margin-block: 6px;
       opacity: 0;
       cursor: pointer;
     }
@@ -227,6 +228,9 @@
     flex: none;
     color: var(--accent);
     border: 1px solid;
+  }
+  & .legs {
+    display: none;
   }
   & .quote {
     flex: 1;
@@ -434,36 +438,58 @@
   }
   @media (max-width: 640px) and (orientation: portrait) {
     &[open] {
-      --reserve: 0px;
       grid-template-columns: minmax(0, 1fr);
-      grid-template-rows: auto minmax(0, 1fr) clamp(262px + var(--reserve), 46dvh, 400px);
-    }
-    &[open]:has(.jumpReserve:not(:empty)) {
-      /* Keep the route summary in view above the warning on short phones. */
-      --reserve: clamp(0px, 100dvh - 440px, 94px);
-    }
-    &[open]:has(.risk:not([hidden])) {
-      --reserve: clamp(0px, 100dvh - 440px, 138px);
-    }
-    &[open]:has(.running:not([hidden])) {
-      grid-template-rows: auto minmax(0, 1fr) clamp(306px + var(--reserve), 50dvh, 440px);
+      /* Leave room for two rows of destinations when the review grows. */
+      grid-template-rows: auto minmax(clamp(96px, 17dvh, 160px), 1fr) auto;
     }
   }
-  /* Too short for the running program, the quote and Engage together.
-     Scroll them as one rather than squeeze the quote shut. */
-  @media (max-height: 510px) {
+  /* Keep the warning with the estimate. The expanded table, totals and
+     controls share a single scroll area, including in landscape. */
+  @media (max-width: 640px) and (orientation: portrait), (max-height: 640px) {
+    & .moreBelow h3::after {
+      content: 'More ↓' / '';
+      margin-left: 10px;
+      color: var(--ice);
+      font-size: 13px;
+      white-space: nowrap;
+    }
     & .quote {
       flex: none;
+      min-height: 0;
       overflow: visible;
     }
+    & .quote:has(table:not([hidden])) {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: center;
+      column-gap: 8px;
+      & .legs {
+        display: block;
+        color: var(--accent);
+        background: var(--chosen);
+      }
+      & .legs::before {
+        content: '';
+        display: inline-block;
+        margin-right: 8px;
+        border: 5px solid transparent;
+        border-left-color: currentColor;
+      }
+      & .legs[aria-expanded='true']::before {
+        transform: rotate(90deg);
+      }
+      & :is(.verdict, table) {
+        grid-column: 1 / -1;
+      }
+      & .legs[aria-expanded='false'] ~ table {
+        display: none;
+      }
+    }
   }
-  /* The units name the columns. Spend the height on the legs instead. */
   @media (max-height: 640px) {
-    & thead {
-      position: absolute;
-      clip-path: inset(50%);
-      height: 1px;
-      overflow: hidden;
+    & aside {
+      padding-block: 4px;
+      gap: 6px;
     }
     & .running .tag {
       display: none;

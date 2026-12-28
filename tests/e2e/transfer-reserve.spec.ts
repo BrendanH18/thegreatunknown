@@ -50,6 +50,8 @@ test('a first drive could make one jump but the pilot needs fuel for the return'
   await expect(warning).toContainText(/one jump only.*basic drive.*500 kg.*Meridian/)
   await expect(risk).toBeHidden()
   await expect(engage).toBeEnabled()
+  await expect(page.locator('.quote table')).toBeInViewport({ ratio: 1 })
+  await expect(page.getByRole('button', { name: 'Flight legs' })).toBeHidden()
   await capture(page, 'one-jump')
   await choose('Mars').press('Enter')
   expect(await actions()).toEqual([
@@ -59,6 +61,51 @@ test('a first drive could make one jump but the pilot needs fuel for the return'
 
 test.describe('low fuel before buying a drive', () => {
   test.use(touchViewport(390, 844))
+
+  test('the complete route and the fuel decision remain reachable after rotation', async ({
+    page,
+  }) => {
+    const { choose, risk, engage, remaining, warning, actions } = await open(page, 14_000)
+    const legs = page.getByRole('button', { name: 'Flight legs' })
+    const plan = page.getByRole('complementary', { name: 'Flight plan' })
+    const table = page.locator('.quote table')
+    const mars = choose('Mars')
+    const heading = page.getByRole('heading', { name: 'Fly to Mars' })
+    for (const [width, height] of [
+      [390, 844],
+      [320, 568],
+      [568, 320],
+      [844, 390],
+    ] as const) {
+      await page.setViewportSize({ width, height })
+      for (const part of [mars, heading, legs, page.locator('.verdict')])
+        await expect(part).toBeInViewport({ ratio: 1 })
+      await expect(legs).toHaveAttribute('aria-expanded', 'false')
+      await expect(table).toBeHidden()
+      expect((await legs.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+      await legs.tap()
+      await expect(legs).toHaveAttribute('aria-expanded', 'true')
+      await expect(table.locator('tbody tr td:first-child')).toHaveText([
+        'Leave Earth',
+        'Capture at Mars',
+        'Corrections',
+        'Steering reserve',
+      ])
+      for (const part of [mars, heading, table]) await expect(part).toBeInViewport({ ratio: 1 })
+      if (height < 600) await expect(plan).toHaveClass(/moreBelow/)
+      await capture(page, 'legs-' + width)
+      await engage.scrollIntoViewIfNeeded()
+      for (const part of [remaining, warning, page.locator('.risk'), engage])
+        await expect(part).toBeInViewport({ ratio: 1 })
+      await expect(engage).toBeDisabled()
+      await expect(plan).not.toHaveClass(/moreBelow/)
+      await expect(risk).not.toBeChecked()
+      await capture(page, 'decision-' + width)
+      await legs.press('Enter')
+      await expect(table).toBeHidden()
+    }
+    expect(await actions()).toEqual([])
+  })
 
   test('only explicit acceptance of the displayed transfer enables engagement', async ({
     page,
