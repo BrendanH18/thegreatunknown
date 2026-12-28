@@ -91,6 +91,13 @@ belong to the revisions identified there.
    even when the tank is empty. At a [site below mean height](G151/HANDOFF.md)
    it can guide a short climb to scanner range. A ship without fuel for
    orbit may still be able to [reach Service or a jump](G152/HANDOFF.md).
+   The [touch departure from Mars](EVIDENCE.md#leaving-mars-after-the-first-survey)
+   now prices a drive the pilot can buy before launch. In the
+   [simulation](G156/HANDOFF.md) the pilot paid both fares, returned to
+   Earth and scanned again. At a [dry landing](lead/landing/dry-report.png)
+   the ship can still file the report after a reload. At 8 m in air
+   the [reserve warning](G157/HANDOFF.md) allows for changing modes
+   and keeps the low fuel cue over rough ground.
 
 ## Other routes and recovery
 

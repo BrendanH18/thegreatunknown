@@ -2338,3 +2338,12 @@ vertical climb may still clear both high terrain and the atmosphere.
 Service requires Sandbox. For an Exploration jump, budget for the
 necessary fares and journal space. A quote still needs confirmation.
 Show saved flights when none of these actions is available.
+
+The pilot can open Flights directly from the landing controls. On
+support, keep the next field or filing action even if the fuel warning
+disables Launch. Use the same equipment names on the review, receipt
+and mission. Price any drive purchase or trade-in using the available
+balance and the engine the pilot will have after the trade. For two
+jumps allow space for both arrivals and a new planet in the journal.
+The first bearing on a small moon can come from a climb in scanner
+range even if the moon has no room for assisted orbit.

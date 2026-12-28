@@ -1216,3 +1216,10 @@ alongside Exploration when loading, transferring or replacing a save.
   during a powered turn from unsafe tilt at touchdown. Keep the same
   contact limits. A last-second command to settle through fast drift
   can lose the ship even when it has enough fuel left.
+- Preserve the fuel warning over rough ground. Allow time to leave
+  Approach and choose Settle from an 8 m hover. Keep the choice of
+  a safe direction with the pilot.
+- Before suggesting saved flights, check purchases a landed pilot
+  can already afford, including trade-ins and both jump fares. A
+  return to Sol comes out at Earth. Keep any unfinished mission
+  at another world active.

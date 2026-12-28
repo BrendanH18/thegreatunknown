@@ -1854,3 +1854,13 @@ panel now keeps the selected speed, Pad gap and next step visible
 together. The pilot returned to the ground with 765 kg on the gauge.
 [Gear deployment](tasks/ops/gameplay-repair/G153/HANDOFF.md) also
 preserves a low fuel warning in a slow Rate hover on Mars and Io.
+
+On [Mars after First light](tasks/ops/gameplay-repair/EVIDENCE.md#leaving-mars-after-the-first-survey),
+an empty ship can file after reload. A pilot with 5,000 kg aboard can
+buy a drive from the open landing deck and climb to jump altitude.
+Chromium and Linux WebKit verified the directions through the purchase,
+burn and coast. In the controller run the pilot paid both fares,
+reloaded at Earth with 1,308 kg and scanned again. The separate task
+to dock at Mars was still active. The [controller checks](tasks/ops/gameplay-repair/G157/HANDOFF.md)
+also covered regaining a clear site on Mars with just 11.7 kg left
+after landing.
