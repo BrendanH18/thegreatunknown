@@ -326,3 +326,4 @@ and run non-browser checks on their respective Boats.
 | G88 | `bx_kbxn4vz5` | Fix OP28 near-ground warning priority in atmosphere and after Cut or takeover, trim horizon and a safe climb. Own src/ui flight display and risk, unit tests, and the existing flight-warnings spec |
 | G89 | `bx_2wnc57dg` | Reproduce OP28 atmospheric impacts in live game. Add isolated impact-alerts Playwright regression and verify on G88 with before and after captures |
 | G90 | `bx_ncq63s9y` | Check Burn complete, Inspect and warp messages with the lesson in a 360 px cockpit and short portrait through firing. Verify controls, contrast and hit targets |
+| OP32 | `bx_r7x7n7ry` | Recheck OP29 and OP31. Verify G87 braking, spent targets, both starts and surveys on outbound, low and returning passes |

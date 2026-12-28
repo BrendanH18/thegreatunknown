@@ -1922,15 +1922,20 @@ the ship's target. These choices add no save or settings fields.
 
 In closed-deck flight, `Session.messageIsStatus` identifies thermal
 and landing reminders, changes to trim and refusals of heading holds.
-These yield to critical alerts. During a dangerous descent on landing
-controls, a transient log entry also yields to impact and terrain risk.
+These yield to critical alerts. Near the ground, imminent impact takes
+precedence over other log entries and routine drag reports, including
+after Cut or a pilot takeover. Use the ship's radial velocity, clearance
+and thrust direction when the landing instruments are no longer active.
 The open deck retains its own warnings. Throttle shows delivered thrust.
 `LandingDisplay.throttleDemand` preserves a request even at burnout.
 
-For Manual and Level, assess vertical acceleration at the current tilt
-and trim. Flag an unsafe descent if the ship can exceed 0.7 m/s down
-within ten seconds and the projected speed at the pads also exceeds
-that threshold. This estimate ranks the warning. It never sets thrust.
+For Manual and Level, use signed vertical speed and the acceleration
+at the current tilt and trim. Check whether the ship can exceed 0.7 m/s
+down within ten seconds and would still exceed that speed at the pads.
+Within 5 km, give this risk priority in the final 40 m, when full thrust
+cannot brake the ship, or when ten seconds of travel plus full upright
+braking would use up the clearance. This estimate ranks the warning.
+It never sets thrust.
 Approach and Rate can coast intentionally while the controller brakes.
 
 The flight focus callback calls `hud.dismissPanel()` before focusing the
@@ -2069,6 +2074,8 @@ approach even if the pilot changed the target. This also applies at
 the star where The Great Unknown starts. Use the same outer limit as
 Autopilot's **Here · enter orbit**. A second world within survey range
 may pay for the drive without giving up an engine or shield upgrade.
+On an unsettled pass, use the current range. In a settled orbit, the
+guide and journal can also suggest a survey near the next periapsis.
 A suggestion never engages a program, spends fuel or makes a trade.
 
 In bound Jupiter orbit, try the local survey, existing upgrades and
@@ -2076,7 +2083,9 @@ both fares before recommending a moon for the return to Earth.
 `jupiterDetour` considers Callisto and Ganymede in that order when
 their remaining survey or dust can help. Its 4,800 and 5,300 m/s
 screens come from high orbit trials. Neither estimates the current
-transfer. Require the pilot to check that the new quote leaves enough
+transfer. An out-of-range Jupiter selection or a moon already sampled
+must not hide this option. Preserve a deliberate new target.
+Require the pilot to check that the new quote leaves enough
 fuel for both jumps at the actual fitted fare. Service and the
 Stormwatch lift are separate actions. At either moon, show how to
 earn the missing data or resources, buy a drive and return via Sol.
