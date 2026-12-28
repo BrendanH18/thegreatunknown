@@ -167,13 +167,22 @@ function surfaceSample(page: Page, paused = true) {
       throttle = 0,
       dryMass = 6000,
       east = 0,
+      eastTarget = 0,
       body = moon,
       rate = -10,
       phase = 'free' as GearPhase,
     } = {},
   ) => {
     await page.clock.fastForward(120)
-    const controls = { mode, phase, message, fuel, throttle, vertical: mode === 'rate' ? rate : 0 }
+    const controls = {
+      mode,
+      phase,
+      message,
+      fuel,
+      throttle,
+      east: eastTarget,
+      vertical: mode === 'rate' ? rate : 0,
+    }
     await page.evaluate(
       ({ vertical, program, gap, tilt, dryMass, east, body, controls, paused }) => {
         const { fuel } = controls
@@ -1192,6 +1201,68 @@ test('the last fuel warning keeps the landing step and both taps in reach', asyn
   await expect(page.locator('.ldAuto')).toContainText('Modes')
   await show(0, null, { ...late, phase: 'supported' })
   await expect(warning).toBeEmpty()
+})
+
+test('low fuel keeps a safe way to stop sideways movement and land with the gear down', async ({
+  page,
+}) => {
+  await page.clock.install()
+  await page.setViewportSize({ width: 320, height: 480 })
+  const show = surfaceSample(page, false)
+  const warning = page.locator('.ldWarn')
+  const hover = { mode: 'rate', rate: 0, throttle: 0.041, fuel: 56, gap: 8 } as const
+  const moving = { ...hover, eastTarget: 1, east: 0.67, tilt: 7.15 }
+  await show(0, null, moving)
+  await expect(warning).toHaveText('Low fuel · Settle −0.5 now')
+  await reachable(button(page, /Settle/))
+  await tap(button(page, /Settle/))
+  expect(await last(page)).toEqual({ type: 'rate', vertical: -0.5, east: 0, north: 0 })
+  await show(-0.2, null, { ...moving, eastTarget: 0, rate: -0.5 })
+  await expect(warning).toHaveText('Low fuel · Settle −0.5 active')
+
+  for (const change of [{ eastTarget: 3 }, { east: 2.4 }, { tilt: 11 }]) {
+    await show(0, null, { ...moving, ...change })
+    await expect(warning).toHaveText('Low fuel · Zero rates to stop')
+  }
+  const near = { ...hover, phase: 'contact', gap: 3, fuel: 38 } as const
+  await show(0, null, { ...near, eastTarget: 1, east: 0.6 })
+  await expect(warning).toHaveText('Low fuel · Zero rates to stop')
+  const zero = button(page, 'Zero rates')
+  await zero.scrollIntoViewIfNeeded()
+  await reachable(zero)
+  const before = (await zero.boundingBox())!
+  await tap(zero)
+  expect(await last(page)).toEqual({ type: 'rate', vertical: 0, east: 0, north: 0 })
+  await show(0, null, near)
+  await expect(warning).toHaveText('Low fuel · Settle −0.5 now')
+  await expect(warning).toBeInViewport({ ratio: 0.99 })
+  await reachable(button(page, /Settle/))
+  await page.touchscreen.tap(before.x + before.width / 2, before.y + before.height / 2)
+  expect(await page.evaluate(() => window.commands)).toHaveLength(2)
+  await page.screenshot({ path: test.info().outputPath('gear-hover.png') })
+})
+
+test('low fuel keeps the instructions to leave a rough site', async ({ page }) => {
+  await page.clock.install()
+  await page.setViewportSize({ width: 320, height: 480 })
+  const show = surfaceSample(page, false)
+  const warning = page.locator('.ldWarn')
+  await page.evaluate(() => {
+    window.display = { ...window.display, siteHazard: 'Uneven ground' }
+  })
+  const hover = { gap: 8, throttle: 0.041, fuel: 44, rate: 0, mode: 'rate' } as const
+  await show(0, null, { ...hover, mode: 'approach' })
+  await expect(warning).toHaveText('Low fuel · Rough · Rate to move')
+  await show(0, null, hover)
+  await expect(warning).toHaveText('Low fuel · Rough · Adjust East or North')
+  await expect(warning).toBeInViewport({ ratio: 0.99 })
+  await page.screenshot({ path: test.info().outputPath('rough-hover.png') })
+  await show(0, null, { ...hover, eastTarget: 0.3, east: 0.3 })
+  await expect(warning).toHaveText('Low fuel · Zero rates once clear')
+  await show(0, null, { ...hover, eastTarget: 0.3, east: 0.3, gap: 4, fuel: 40 })
+  await expect(warning).toHaveText('Low fuel · Zero rates, then climb')
+  await show(0, null, { ...hover, gap: 4, fuel: 40 })
+  await expect(warning).toHaveText('Low fuel · Rough · Raise Vertical')
 })
 
 test('low fuel never sends the pilot to Settle on rough or fast approaches', async ({ page }) => {

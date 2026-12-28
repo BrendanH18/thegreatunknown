@@ -407,7 +407,15 @@ export function createLandingPanel(
   settle.onclick = (event) => {
     if (!repeatedChoice(event)) preset(-0.5)
   }
-  zero.onclick = () => preset(0)
+  zero.onclick = (event) => {
+    preset(0)
+    // A short screen may be scrolled to the trim row. Put the
+    // instruments and Settle back in view after stopping a traverse.
+    if (short?.matches && nearGround && event.detail) {
+      rememberChoice(event)
+      revealChoice(settle)
+    }
+  }
   for (const target of targets)
     target.node.onclick = () => {
       axis = target.axis
@@ -617,44 +625,60 @@ export function createLandingPanel(
   // replaces its hover message, and the note can be below the fold.
   function lowFuelCue(display: LandingDisplay, drift: number, flight?: Session['flight']) {
     const { reading: ground } = display
-    if (hazard && ground.gap <= 40) return 'Low fuel · ' + hazard
     if (flight && !hazard && canTryApproach(flight, display))
       return autoMenu ? 'Low fuel · Choose Approach' : 'Low fuel · Try Auto → Approach'
 
-    // Don't request the slow finish during a fall or when holding
-    // 0.5 m/s to the pads already costs more than the remaining fuel.
+    const risk = hazard && ground.gap <= 40 ? 'Low fuel · ' + hazard : fuelAdvice
     if (
-      hazard ||
       !ground.eligible ||
       !flight ||
       !(display.hover >= 0 && display.hover < 1) ||
       ground.gap <= 0 ||
-      ground.gap > 40 ||
-      ground.tilt >= 5 ||
-      drift >= 0.5 ||
-      flight.ship.deltaV < ground.gravity * (ground.gap / 0.5)
+      ground.gap > 40
     )
-      return fuelAdvice
-    // A selected Settle can cover the remaining drop with less than
-    // the 15 s correction reserve. Confirm the active command while
-    // the ship is still inside touchdown limits.
+      return risk
+    const closeAuto = short?.matches ? 'Low fuel · Back to Modes' : 'Low fuel · Close Auto'
+    const target = mode === 'rate' ? Math.hypot(demand.east, demand.north) : 0
+    const level = Math.abs(ground.vertical) < 0.5
+    const holding = mode === 'rate' && demand.vertical === 0 && level
+    const approachHover =
+      mode === 'approach' && Math.abs(ground.gap - 8) < 0.15 && Math.abs(ground.vertical) < 0.08
+
+    // Settle cancels both lateral targets. Over a clear site with
+    // room to level, a slow traverse can stop during the descent.
+    // Use the stricter touchdown limits once the pads are close.
+    const correctable =
+      mode === 'rate' && ground.gap > 5 && target <= 1 && drift <= 1.1 && ground.tilt < 10
+    if (holding && roughApproach && ground.gap <= 5) {
+      if (autoMenu) return closeAuto
+      return target ? 'Low fuel · Zero rates, then climb' : 'Low fuel · Rough · Raise Vertical'
+    }
+    const affordable = flight.ship.deltaV >= ground.gravity * (ground.gap / 0.5) + drift
+    if (holding && target && (!correctable || !affordable || roughApproach)) {
+      if (autoMenu) return closeAuto
+      return correctable && roughApproach
+        ? 'Low fuel · Zero rates once clear'
+        : 'Low fuel · Zero rates to stop'
+    }
+    if (!affordable || (!correctable && (drift >= 0.5 || ground.tilt >= 5))) return risk
+    if (hazard) {
+      if (roughApproach && approachHover) return 'Low fuel · Rough · Rate to move'
+      if (roughApproach && holding && drift < 0.08)
+        return autoMenu ? closeAuto : 'Low fuel · Rough · Adjust East or North'
+      return risk
+    }
+    // The selected descent may cost less than the correction reserve.
     if (
       mode === 'rate' &&
       demand.vertical === -0.5 &&
-      !demand.east &&
-      !demand.north &&
+      !target &&
       ground.vertical >= -0.7 &&
-      ground.vertical <= 0
+      ground.vertical < 0.5
     )
       return 'Low fuel · Settle −0.5 active'
-    if (Math.abs(ground.vertical) >= 0.5) return fuelAdvice
-    if (
-      mode === 'approach' &&
-      (Math.abs(ground.gap - 8) >= 0.15 || Math.abs(ground.vertical) >= 0.08)
-    )
-      return fuelAdvice
-    if (mode === 'rate' && (demand.vertical || demand.east || demand.north)) return fuelAdvice
-    if (autoMenu) return short?.matches ? 'Low fuel · Back to Modes' : 'Low fuel · Close Auto'
+    if (!level || (mode === 'approach' && !approachHover) || (mode === 'rate' && !holding))
+      return risk
+    if (autoMenu) return closeAuto
     return mode === 'rate' ? 'Low fuel · Settle −0.5 now' : 'Low fuel · Rate → Settle −0.5'
   }
 
@@ -874,7 +898,7 @@ export function createLandingPanel(
     if (
       !critical &&
       flying &&
-      phase === 'free' &&
+      (phase === 'free' || phase === 'contact') &&
       !external &&
       !settling &&
       mode !== 'ascent' &&
