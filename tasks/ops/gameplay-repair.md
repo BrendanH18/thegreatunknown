@@ -924,3 +924,4 @@ and run non-browser checks on their respective Boats.
 | OP122 | `bx_2txc3yvz` | Opus 5.6 High Recheck chase and cockpit during paused countdown and manual takeover after OP121. |
 | OP123 | `bx_2mync876` | Opus 5.6 High Check the earlier stop over known rough ground against the Io and other matched approaches in G177 after OP120. |
 | Lead | `bx_afdr77es` | Build the integrated game after the two camera, landing and autosave fixes and prepare clean copies for all release checks. |
+| OP124 | `bx_fkvyd2pv` | Opus 5.6 High Check the guest and account save promises on the homepage, and trace a fresh flight through a local return with the supplied views. |
