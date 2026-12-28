@@ -321,6 +321,78 @@ it.each([0, 1])(
 )
 
 it.each([
+  ['mars', 130],
+  ['io', 65],
+] as const)('warns in a 3 m Rate hover on %s despite the gear message', async (body, fuel) => {
+  const pilot = await flight(body, 3, fuel, 0)
+  await landingRuntime()
+  await pilot.stepWithGear()
+  expect(pilot.step().phase).toBe('contact')
+  expect(pilot.fuelCue()).toBe('')
+  expect(pilot.waitForFuel(15)).toMatchObject({
+    phase: 'contact',
+    settling: false,
+    message: 'Gear down · fly to touchdown',
+    siteHazard: '',
+  })
+  for (let i = 0; i < 6; i++) {
+    expect(pilot.fuelCue(), pilot.status()).toContain('Settle')
+    pilot.step()
+  }
+  await pilot.settleAndLand('powered')
+})
+
+it('keeps the pilot’s fuel warning through gear handover on Mars', async () => {
+  const pilot = await flight('mars', 4.5, 60, 0)
+  expect(pilot.step()).toMatchObject({ phase: 'free', message: expect.stringMatching(/^Low fuel/) })
+  expect(pilot.advice()).toBe('')
+  await pilot.settleAndLand('powered')
+})
+
+it('keeps gear preparation, a climb and urgent braking clear of the Mars fuel cue', async () => {
+  const pilot = await flight('mars', 3, 70, 0)
+  await landingRuntime()
+  expect(pilot.step().phase).toBe('preparing')
+  expect(pilot.advice()).toBe('')
+  await pilot.stepWithGear()
+  expect(pilot.step().phase).toBe('contact')
+  expect(pilot.advice()).toBe(fuelAdvice)
+  pilot.rate(1)
+  expect(pilot.step().reading.vertical).toBeGreaterThan(0)
+  expect(pilot.advice()).toBe('')
+  pilot.rate(-3)
+  expect(pilot.step().reading.vertical).toBeLessThan(-0.7)
+  pilot.rate(0)
+  expect(pilot.advice()).toBe('Slow descent to 0.5 m/s')
+})
+
+it.each([
+  [1, 47],
+  [1, 65],
+  [3, 47],
+  [3, 65],
+] as const)('can stop and settle on Io at East %i m/s with %i kg', async (east, fuel) => {
+  const pilot = await flight('io', 3, fuel, 0)
+  await landingRuntime()
+  pilot.rate(0, east)
+  await pilot.stepWithGear()
+  expect(pilot.waitForFuel(15).phase).toBe('contact')
+  pilot.step(3)
+  expect(pilot.fuelCue()).toContain('Zero rates')
+  pilot.rate(0)
+  // Allow three seconds to respond to each command while the gear is down.
+  for (let s = 0; s < 10; s += 0.5) {
+    pilot.step()
+    expect(pilot.advice(), pilot.status()).toBe(fuelAdvice)
+    if (pilot.fuelCue().includes('Settle')) break
+  }
+  expect(pilot.fuelCue()).toContain('Settle')
+  pilot.step(3)
+  const cue = pilot.fuelCue()
+  await pilot.settleAndLand(cue.startsWith('Impact risk') ? 'last chance' : 'powered')
+})
+
+it.each([
   [1, 50],
   [3, 75],
 ] as const)(

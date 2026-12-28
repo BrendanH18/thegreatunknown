@@ -100,12 +100,23 @@ function landingFuelRisk(flight: Flight, landing: LandingDisplay) {
   if (
     gap < 0 ||
     gap > localRange ||
-    primary.body.atmosphere ||
     landing.settling ||
     landing.phase === 'supported' ||
     landing.phase === 'lifting'
   )
     return false
+  if (primary.body.atmosphere) {
+    // Gear down replaces the pilot's fuel message. At hover and touchdown
+    // speeds we can still budget the powered drop without estimating drag.
+    const slowRate =
+      landing.phase === 'contact' &&
+      mode === 'rate' &&
+      landing.vertical >= -0.7 &&
+      landing.vertical <= 0 &&
+      vertical >= -0.7 &&
+      vertical < settleSpeed
+    if (!slowRate || reading.hazard || landing.siteHazard) return false
+  }
   const radius = primary.body.radius + flight.altitude
   const pads = radius - gap
   if ((vertical >= 0 && orbit.energy >= 0) || orbit.periapsis > pads) return false
