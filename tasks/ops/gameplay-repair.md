@@ -491,3 +491,35 @@ and run non-browser checks on their respective Boats.
 | Lead | `bx_hy83yh5x` | Keep the high orbit confirmation useful on a trip to a moon as well as Saturn, verify on three browsers |
 | OP58 | `bx_2wb85fsn` | Check priced manoeuvres after OP53 and the full route from low Jupiter orbit to a Stormwatch departure |
 | Lead | `bx_56jeba3e` | Build the integrated source after the cockpit, course correction and high orbit changes for the final checks |
+| Lead | `bx_n5zmwstd` | chromium · production flight and interface checks 1 of 4 after the solar, moon and Abort corrections |
+| Lead | `bx_654fcp5q` | chromium · production flight and interface checks 2 of 4 after the solar, moon and Abort corrections |
+| Lead | `bx_53agpbbt` | chromium · production flight and interface checks 3 of 4 after the solar, moon and Abort corrections |
+| Lead | `bx_c6fthv5p` | chromium · production flight and interface checks 4 of 4 after the solar, moon and Abort corrections |
+| Lead | `bx_98zvrtqf` | chrome · production flight and interface checks 1 of 4 after the solar, moon and Abort corrections |
+| Lead | `bx_9ud8c2w9` | chrome · production flight and interface checks 2 of 4 after the solar, moon and Abort corrections |
+| Lead | `bx_f287pfkf` | chrome · production flight and interface checks 3 of 4 after the solar, moon and Abort corrections |
+| Lead | `bx_u4fte6x5` | chrome · production flight and interface checks 4 of 4 after the solar, moon and Abort corrections |
+| Lead | `bx_wb82ajyz` | webkit · production flight and interface checks 1 of 4 after the solar, moon and Abort corrections |
+| Lead | `bx_hck42k4v` | webkit · production flight and interface checks 2 of 4 after the solar, moon and Abort corrections |
+| Lead | `bx_bbntf4y4` | webkit · production flight and interface checks 3 of 4 after the solar, moon and Abort corrections |
+| Lead | `bx_ghukwm59` | webkit · production flight and interface checks 4 of 4 after the solar, moon and Abort corrections |
+| Lead | `bx_crhdg8nf` | Check active tutorial, abort and comparison against HUD budget in chromium after the solar, moon and Abort corrections |
+| Lead | `bx_fxvctr69` | Measure offered lesson, cockpit, first ignition and feedback in chromium after the solar, moon and Abort corrections |
+| Lead | `bx_288un566` | Check active tutorial, abort and comparison against HUD budget in webkit after the solar, moon and Abort corrections |
+| Lead | `bx_4vujb5we` | Measure offered lesson, cockpit, first ignition and feedback in webkit after the solar, moon and Abort corrections |
+| Lead | `bx_6pmm3nvb` | Chromium · First lift, departure intervals and Shepherd mission after the solar, moon and Abort corrections |
+| Lead | `bx_5wbas4j9` | Chromium · Inbound Mars flight reload, capture and tow after the solar, moon and Abort corrections |
+| Lead | `bx_xm8btpa4` | WebKit · First lift, departure intervals and Shepherd mission after the solar, moon and Abort corrections |
+| Lead | `bx_k4m4mta7` | WebKit · Inbound Mars flight reload, capture and tow after the solar, moon and Abort corrections |
+| Lead | `bx_3w6emw28` | Chromium · Stock Moon survey, paid jumps, Meridian service after the solar, moon and Abort corrections |
+| Lead | `bx_2njaqjfm` | Final · Read and fly a restored solar coast in chromium |
+| Lead | `bx_augebtbb` | Final · Full lunar and transfer sweeps, style, static checks and local HTTP |
+| Lead | `bx_ehmjydne` | WebKit · Stock Moon survey, paid jumps, Meridian service after the solar, moon and Abort corrections |
+| Lead | `bx_9tqaw3rg` | Check custom burn and Abort in a fresh cockpit using unmodified default graphics settings |
+| Lead | `bx_3mmczb9n` | Final · First survey from Venus all the way home in chromium |
+| Lead | `bx_tsnmg23k` | Final · Buy an engine and trade it for the drive on reload at Venus in chromium |
+| Lead | `bx_5rn5sdyg` | Final · First survey from Venus all the way home in webkit |
+| Lead | `bx_vu866kaq` | Final · Read and fly a restored solar coast in webkit |
+| Lead | `bx_ewkryn76` | Final · Buy an engine and trade it for the drive on reload at Venus in webkit |
+| Lead | `bx_vm32yuw8` | Verify OP58’s pre-existing claim about refuelling for Europa and the effect of a station visit on the next quote |
+| OP57 | `bx_dk5p7g2k` | Recheck the Abort and Hide tips tap targets, remaining cockpit instruments and default graphics after OP54 |

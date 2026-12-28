@@ -47,6 +47,15 @@ the local handoff describes that assignment’s own captures.
   with the changes through `0a721f16`, all eight custom burn tests passed.
   None of the 160 Chromium and WebKit frames covered a projected instrument
   pixel. The largest overlay filled 14.864% of the frame.
+* Compare those half-resolution checks with a fresh pilot on `c74f73f1`.
+  With no settings override, Chromium and WebKit used the Low preset
+  with one WebGL2 drawing pixel per CSS pixel on Boat `bx_9tqaw3rg`.
+  The dial labels, target and fuel readout are clearer. See Chromium at
+  [1280 × 720](lead/custom/after/normal-1280x720.png) and
+  [720 × 540](lead/custom/after/normal-720x540.png), then WebKit at
+  [390 × 844](lead/custom/after/normal-390x844.png) and
+  [320 × 480](lead/custom/after/normal-320x480.png). Both checks armed
+  the same custom burn, checked six sizes and tapped Abort at 471 × 511.
 * The [split-screen run](G98/HANDOFF.md) includes touch, pointer,
   daylight and the expanded sound controls. At full thrust with the
   pointer over [Inspect](G98/hover-after/burning-inspect-471x511.png),
