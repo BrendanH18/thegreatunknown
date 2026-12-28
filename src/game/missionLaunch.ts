@@ -4,7 +4,7 @@ import type { Flight, Mission, MissionProof, MissionScene } from '../core/contra
 import { baselineDegrees } from '../core/missions'
 import { airSample, evaluateAir } from '../physics/air'
 import { bearingSite } from '../physics/bearingPlan'
-import { inner, norm } from '../physics/vectors'
+import { cross, inner, norm } from '../physics/vectors'
 import { engineExhaust, thrust } from '../ship/burn'
 import { ascentEstimate, ascentGoal } from '../ship/landingAscent'
 import { remainingEvents } from './journalCapacity'
@@ -14,22 +14,28 @@ import { jumpCost } from './payload'
 import { driveTrade, price, upgradeNames } from './upgradeCosts'
 import { journalLimit } from './validation'
 
-// From rest on the pads all inertial speed comes from the world's rotation.
-// Thin air still costs a full assisted ascent for an orbit or a station.
-function canAscend(flight: Flight) {
+// Match To orbit's fuel check. Total speed counts towards the energy
+// minimum, but only motion along the launch heading buys orbital speed.
+function canAffordAscent(flight: Flight, up = 0) {
   const { primary, ship } = flight
   const { body } = primary
-  const r = norm(ship.position)
+  const floor = floorRadius(body, null)
+  // Higher coasts can pass even the target orbit. Price from the
+  // highest legal starting radius there, never a negative climb.
+  const r = Math.min(norm(ship.position), floor)
   const gravity = body.mu / (r * r)
   const full = accelerationOf(ship)
-  const floor = floorRadius(body, null)
   const speed = norm(ship.velocity)
   if (full <= gravity || (body.atmosphere?.density ?? 0) > 0.02) return false
   if (ship.deltaV + speed < Math.sqrt(body.mu * (2 / r - 1 / floor))) return false
   const goal = ascentGoal(body, floor, farSide(flight, primary))
+  const east = cross(body.pole, ship.position)
+  const length = norm(east)
+  const sign = body.spinRate < 0 ? -1 : 1
+  const forward = length > 0 ? (sign * inner(ship.velocity, east)) / length : 0
   return (
     goal >= floor + 5_000 &&
-    ship.deltaV >= ascentEstimate(body, r, goal, gravity, 0, speed, full).need
+    ship.deltaV >= ascentEstimate(body, r, goal, gravity, up, forward, full).need
   )
 }
 
@@ -330,7 +336,7 @@ function climbAdvice(
     }
   }
   if (up < 0.5) return
-  if (canAscend(flight)) {
+  if (canAffordAscent(flight, up)) {
     if (landingOpen && up <= 4 && altitude < 20_000)
       return {
         detail: 'Auto → To orbit',
@@ -402,13 +408,19 @@ export function launchAdvice(
     const turn = turnAdvice(scene, first)
     if (turn) return turn
   }
-  if (
-    !ship.landed &&
-    (flight.orbit.periapsis >= primary.body.radius ||
-      altitude > openHeight(flight) + 5000 ||
-      flight.station?.selected)
-  )
-    return
+  if (!ship.landed) {
+    if (flight.orbit.periapsis >= primary.body.radius || flight.station?.selected) return
+    // A paid vertical coast can cross the usual 5 km handoff in seconds
+    // and still fall back to the surface. Keep Galaxy until the pilot
+    // changes course, plans a burn or stops rising.
+    const paidCoast =
+      journal.mode !== 'sandbox' &&
+      journal.upgrades.jump > 0 &&
+      !flight.controls.throttle &&
+      !flight.nodes.length &&
+      (flight.orbit.apoapsis ?? Infinity) < primary.soi
+    if (!paidCoast && altitude > openHeight(flight) + 5000) return
+  }
   const up = ship.landed ? 0 : climbSpeed(flight)
   if (up === undefined) return
   const reading = next === 'reading' && here && localReading(flight, mission)
@@ -426,7 +438,7 @@ export function launchAdvice(
   const jumps = flight.sources[0]?.body.id === mission.systemId ? 2 : 1
   const reserve = jumps * jumpCost(journal.upgrades.jump, scene.shipLog.outfit, scene.merit).fuelKg
   if (!ship.landed) return climbAdvice(scene, action, jumps, reserve, up)
-  const direct = canAscend(flight)
+  const direct = canAffordAscent(flight)
   const fuel = !ship.fuel ? 'Out of fuel · ' : direct || ship.fuel === 18000 ? '' : 'Low fuel · '
   if (action && !reading && altitude >= 0) {
     const selected = flight.target?.body.id === primary.body.id

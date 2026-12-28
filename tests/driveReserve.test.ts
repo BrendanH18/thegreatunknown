@@ -19,6 +19,7 @@ it.each([
   ['mars', 3350, 1000, '1.000 km/s'],
   ['moon', 1625, 300, '300 m/s'],
   ['io', 2225, 600, '600 m/s'],
+  ['triton', 2157, 600, '600 m/s'],
 ] as const)(
   'keeps both fares after a delayed Cut from the lowest offered tank on %s',
   async (bodyId, oldOffer, speed, label) => {
@@ -56,7 +57,7 @@ it.each([
       expect(done(), t.endCause || deck.view()?.message || play.read().message).toBe(true)
     }
 
-    // Earn the drive on the ground. Io has no station for Sea trials.
+    // Earn the drive on the ground. Io and Triton have no station for Sea trials.
     play.dispatch({ type: 'target', id: bodyId })
     const here = { bodyId, systemId: 'sun' }
     tracker.accept({ ...here, kind: 'survey' }, t.current(), journal, shipLog, [])
@@ -68,7 +69,7 @@ it.each([
     play.dispatch({ type: 'collect' })
     log.observe()
     expect(tracker.file(t.current().time)).toContain('+2 merit')
-    const kind = bodyId === 'io' ? 'baseline' : 'shakedown'
+    const kind = bodyId === 'io' || bodyId === 'triton' ? 'baseline' : 'shakedown'
     tracker.accept({ ...here, kind }, t.current(), journal, shipLog, [])
     expect(tracker.ledger.active).toMatchObject({ kind, proofs: [] })
 
@@ -122,11 +123,25 @@ it.each([
     expect(missionHint({ ...scene(), landingOpen: false })).toContain('Cut thrust')
     expect(quote(999)).toMatch(/Cut thrust.*Low fuel/)
     deck.command({ type: 'cut' })
-    expect(hint()).toContain('Coast clear')
-    await until(() => deck.view()!.reading.gap >= gap, 180)
+    const coast: string[] = []
+    await until(() => {
+      const next = hint()
+      if (next !== coast.at(-1)) coast.push(next)
+      return deck.view()!.reading.gap >= gap
+    }, 300)
+    expect(coast).toEqual(['Coast clear · Check jump fares', 'Close panel → Galaxy'])
     expect(hint()).toBe('Close panel → Galaxy')
     deck.command({ type: 'close' })
     expect(hint()).toContain('Check both jump fares')
+    // A few seconds to read the strip can carry the ship more than
+    // 5 km above the atmosphere. The path still returns to the ground.
+    const closed = t.current().time
+    const route = new Set<string>()
+    await until(() => {
+      route.add(hint())
+      return t.current().time >= closed + 15
+    }, 16)
+    expect([...route]).toEqual(['Galaxy · Check both jump fares'])
     expect(quote(999)).toMatch(/^Low fuel/)
     expect(log.problem()).toBe('')
 

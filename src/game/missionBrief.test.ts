@@ -549,6 +549,19 @@ it('keeps assisted ascent available while rising for a second Moon bearing', () 
   ).toContain('Auto → To orbit')
 })
 
+it('keeps Galaxy on a vertical Triton coast without taking over a survey orbit', () => {
+  const bodyId = 'triton'
+  const job = { ...mission('baseline'), bodyId, fromId: bodyId }
+  const guide = (flight: Flight, landingOpen = false) =>
+    currentStep({ ...exploration(job, flight, 1), landingOpen }).detail
+  expect(guide(lifting(3000, 150, 3, 0.05, bodyId, 0), true)).toBe('Auto → To orbit')
+  const coast = lifting(1010, 260_000, 400, 0, bodyId, 0)
+  expect(guide(coast)).toBe('Galaxy · Check both jump fares')
+  const burn = { time: coast.time + 30, prograde: 100, normal: 0, radial: 0 }
+  expect(guide({ ...coast, nodes: [burn] })).not.toContain('Galaxy')
+  expect(guide(orbit(bodyId, 260_000))).toBe('Scan at 1× for a new reading')
+})
+
 it('follows the Enceladus Level climb through Cut, the coast and the actual reading', () => {
   const bodyId = 'enceladus'
   const job = { ...mission('baseline'), bodyId, fromId: bodyId }
