@@ -769,3 +769,24 @@ and run non-browser checks on their respective Boats.
 | Lead | `bx_dk8362da` | Combined · m6-codex · Collection log, field notes and presentation |
 | Lead | `bx_vv2e6hzh` | Combined · m6-readout · Cockpit and flight instrument readouts |
 | G142 | `bx_rnxu69sb` | Reproduce the missing paid jump recovery key when storage starts slowly. Address verified causes and cover them without weakening the reload check. |
+| Lead | `bx_ymgh35f5` | Combined · m7-craft · Ship appearance in flight |
+| Lead | `bx_kvjpqpzc` | Combined · m7-deck · Deck layout and optical controls |
+| Lead | `bx_t4fgqc6t` | Combined · m7-owner · Optical failure, cancellation, retarget and pause |
+| Lead | `bx_4nvgecab` | Combined · m7-pilot · Pilot response and observations |
+| Lead | `bx_mb895v5d` | Combined · m8-contrast · Cockpit legibility in light and shade |
+| Lead | `bx_j5meutax` | Combined · m8-craft · Phone opening and texture budget |
+| Lead | `bx_yqd3he7b` | Combined · m8-device · Device self-test workflow in isolated local storage |
+| Lead | `bx_scykp9n4` | Combined · m8-endurance · Repeated observations and renderer reuse |
+| Lead | `bx_jzbzz8kb` | Combined · m8-telescope · Telescope operation and rendering |
+| Lead | `bx_tc36rxp9` | Combined · Three manual burns from Earth to the Moon and a full orbit in chromium |
+| Lead | `bx_s9ea9h9q` | Combined · m8-worlds · World relief in motion |
+| Lead | `bx_pzpx6dne` | Combined · Chromium · Survey before and after a verified Moon departure save on the revised capture and warning build |
+| Lead | `bx_6sn4pwyc` | Combined · Three manual burns from Earth to the Moon and a full orbit in webkit |
+| Lead | `bx_8fj84h6d` | Combined · WebKit · four timed lunar burns, orbital sampling and guest export |
+| Lead | `bx_ggjghnbh` | Combined · WebKit · Survey before and after a verified Moon departure save on the revised capture and warning build |
+| Lead | `bx_tqxryuc6` | Verify the intentional silent-flight return after waiting for a confirmed ordinary save. Repeat on Chromium, WebKit and Firefox. |
+| Lead | `bx_m388pybv` | Combined · Earth Return full flight, landing, takeoff and recovery on desktop with Mesa |
+| Lead | `bx_kdtcfj9z` | Combined · Earth Return full flight, landing, takeoff and recovery on phone with Mesa |
+| G143 | `bx_3vskfuk6` | Check the missing Skip lesson action after opening the speaker beside Landing controls on a large phone. Preserve the test and real tap targets. |
+| G144 | `bx_ss9492ue` | Estimate the cost of slowing and settling all the way to touchdown. Preserve warnings in trim, during Settle and in a low hover. |
+| G145 | `bx_3v7gg2cw` | Fly the final 40 m in the OP91 reproductions. Check real fuel and advice across worlds, modes and delayed reactions. |
