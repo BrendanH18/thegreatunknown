@@ -97,6 +97,59 @@ test('an outbound return through the Moon’s orbital band cannot advance the cl
   }
 })
 
+test('a manual countdown saves the actual approach and unarmed plan until ignition', async () => {
+  vi.stubGlobal('fetch', async () => new Response(readFileSync('public/catalogue/hyg-4.4.bin')))
+  const signal = new AbortController().signal
+  const voyage = await openVoyage('sol', 1, signal)
+  // The burn would raise periapsis out of the atmosphere. A reload must
+  // still retain the earlier checkpoint because the burn may never happen.
+  const ship = createShip(earth.id, {
+    position: { x: earth.radius + 400_000, y: 0, z: 0 },
+    velocity: { x: 0, y: 7300, z: 0 },
+  })
+  const { t, play, log, close } = openJourney(sol, 1, 'sol', { ship, time: arrivalTime })
+  try {
+    const nodes = [
+      { time: arrivalTime + 60, prograde: 400, normal: 0, radial: 0 },
+      { time: arrivalTime + 120, prograde: 0, normal: 1, radial: 0 },
+    ]
+    // A burn aim is valid without a selected body. A saved target hold is not.
+    t.select(null)
+    play.dispatch({ type: 'panel', panel: 'orbit' })
+    play.dispatch({ type: 'burn', nodes })
+    for (let i = 0; i < 1000 && t.planning.display.state === 'computing'; i++) t.planning.slice(0)
+    play.dispatch({ type: 'execute' })
+    const phase = () => t.planning.display.guidance?.phase
+    for (const expected of ['aligning', 'waiting', 'burning']) {
+      play.step(1 / 60)
+      for (let i = 0; i < 3600 && phase() !== expected; i++) play.step(1 / 60)
+      expect(phase()).toBe(expected)
+      expect(log.problem()).toMatch(/abort the burn/)
+      if (expected === 'burning') {
+        expect(log.saveProblem()).toMatch(/abort the burn/)
+        expect(() => log.checkpoint()).toThrow(/abort the burn/)
+        break
+      }
+      expect(log.saveProblem()).toBe('')
+      const live = structuredClone(t.ship)
+      const { record, approach } = log.checkpoint()
+      const verified = await verifyFlight(record, voyage.authority, signal)
+      expect(approach).toBe(true)
+      expect(verified.voyage.snapshot).toMatchObject({
+        time: t.current().time,
+        targetId: null,
+        nodes,
+      })
+      expect(restoredShip(sol, verified)).toEqual({ ...live, hold: 'manual' })
+      expect(t.ship).toEqual(live)
+      expect(phase()).toBe(expected)
+    }
+  } finally {
+    close()
+    voyage.dispose()
+  }
+})
+
 test('a draft over budget stays editable and the entire flight still round-trips without it', async () => {
   vi.stubGlobal('fetch', async () => new Response(readFileSync('public/catalogue/hyg-4.4.bin')))
   const signal = new AbortController().signal

@@ -18,7 +18,6 @@ import type { createAtlasRoute } from './atlasRoute'
 import type { Passage } from './journey'
 import { canShareOrbit } from './journeyOrbit'
 import { trackFlight } from './journeyRecord'
-import { overBudget } from './planning'
 import { flightProgress } from './flightProgress'
 import { missionOffice } from './missionOffice'
 import { journeyRecovery, ReviewChanged } from './journeyRecovery'
@@ -223,11 +222,8 @@ export function connectJourney(
       : undefined
     if (t.endCause)
       return slots.length === modes.length && copy !== null ? '' : 'Some saves are unavailable.'
-    const problem = log.problem()
     return slots.length === modes.length
-      ? problem === overBudget
-        ? problem + ' · Autosave excludes these burns'
-        : problem
+      ? log.saveNotice()
       : slots.length === 0
         ? 'Allow browser storage to autosave your flights'
         : 'Some slots unavailable · try Export or start a new flight'
