@@ -282,3 +282,12 @@ projected instrument face.
 | [WebKit · Short laptop, revised leg table](evidence/webkit-in-flight-1024-641.png) | 1024 × 641 | `6103ac54` |
 | [WebKit · Slow or unreadable save decision](evidence/webkit-slow-unreadable.png) | 360 × 640 | `6c712798` |
 | [WebKit · Station tow decision in landscape](evidence/webkit-tow-568.png) | 568 × 320 | `fef0ac83` |
+
+## Jupiter fuel and time estimates
+
+| Flight state | Image size | File revision |
+| --- | --- | --- |
+| [WebKit · Refused Io transfer, mixed units](lead/lift/before-Io.png) | 568 × 320 | `e07fc99b` |
+| [WebKit · Same Io orbit and fuel, total and available Δv](lead/lift/after-Io.png) | 568 × 320 | `1c87b138` |
+| [Chromium · Caution before leaving a high orbit for Europa](lead/lift/Europa.png) | 320 × 568 | `1c87b138` |
+| [WebKit · Low fuel and lift option for Callisto](lead/lift/Callisto.png) | 390 × 640 | `1c87b138` |

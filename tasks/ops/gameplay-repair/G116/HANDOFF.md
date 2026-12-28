@@ -1,12 +1,42 @@
 # G116 · Moon departures from Jupiter
 
-The refusal now suggests docking at Stormwatch, choosing **Service ship**
-and **Quote high orbit**, then checking the route again. It only does this
+At `70425cb5` the refusal suggested docking at Stormwatch, choosing **Service ship**
+and **Quote high orbit**, then checking the route again. It did this
 for Callisto and Ganymede, on a priced shortfall beyond a refill, in a
 safe bound orbit below the moons where the existing lift check also fails
 to find enough speed for escape. A low tank alone can fail that check
 even in high orbit. The hint does no trajectory search and leaves the
 quote, mission, station, reserve, jump and Sandbox refill decisions intact.
+
+## What happens when a refill would suffice in the original orbit
+
+OP58 checked 160 low orbits. All quoted a Stormwatch tow and a lift,
+then Callisto and Ganymede. All 40 Europa attempts after the lift
+failed. The reviewer identified another case in a higher orbit. The
+pilot could afford Europa after a refill **in place**, but docking
+for fuel changes the starting orbit.
+
+On `bx_vm32yuw8` the lead tested 20 circular starts per moon with
+9,000 kg and engine 3. Eight Europa and seven Io starts gave the
+general station advice before `e07fc99b`. At 200,000 km above Jupiter
+the [Europa estimate](../lead/lift/Europa.png) asks for 6,290 m/s.
+From the earned high orbit the same destination needed about 6,870 m/s
+against 6,552 available. We now warn that a tank filled at the station
+can still fall short. For [Callisto](../lead/lift/Callisto.png) and
+Ganymede we point to the lift. Sandbox can still refuel in place.
+Four new cases failed before the change. All 115 focused tests passed
+afterwards. These are quotes from constructed starts, not four flown
+journeys.
+
+The [old Io screen](../lead/lift/before-Io.png) also priced a refusal
+with a blank cost bar and mixed units in one circular orbit. In
+`1c87b138` [the same ship](../lead/lift/after-Io.png) shows matching
+units, its total Δv and the usable amount after margins. The bar
+and arrival time return with a ready estimate. All eight moon checks
+passed on Chromium and WebKit. One earlier WebKit process exited
+during context creation, before the page loaded. The separate phone
+test switched from a rejected transfer to an affordable Moon flight,
+engaged and disengaged on Chrome, Chromium and WebKit.
 
 ## What the pilot sees
 

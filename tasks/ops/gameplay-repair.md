@@ -523,3 +523,6 @@ and run non-browser checks on their respective Boats.
 | Lead | `bx_ewkryn76` | Final · Buy an engine and trade it for the drive on reload at Venus in webkit |
 | Lead | `bx_vm32yuw8` | Verify OP58’s pre-existing claim about refuelling for Europa and the effect of a station visit on the next quote |
 | OP57 | `bx_dk5p7g2k` | Recheck the Abort and Hide tips tap targets, remaining cockpit instruments and default graphics after OP54 |
+| Lead | `bx_afm7mdpb` | Reproduce and repair off-Earth manual and automatic burn panel obstructions with the Earth lesson absent |
+| OP59 | `bx_h4rj6aee` | Recheck Jupiter service advice, orbital readings and refusal-to-ready estimates after OP58 |
+| G117 | `bx_yqnkeznb` | Stabilise the newer Sandbox interruption fixture during Continue Earth on slow renders without weakening savedAt or real reload assertions |
