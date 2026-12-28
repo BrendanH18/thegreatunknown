@@ -388,3 +388,4 @@ and run non-browser checks on their respective Boats.
 | Lead | `bx_adcqpmcz` | webkit · Verify the physical instrument view in the landscape cases |
 | Lead | `bx_hp8v5rb7` | webkit · Verify the physical instrument view in the large cases |
 | Lead | `bx_fhf37xma` | webkit · Verify the physical instrument view in the portrait cases |
+| G97 | `bx_76j5243r` | Check and correct OP32 outbound late-capture advice where refuelling still succeeds. Use real closed-loop voyages to distinguish missed passes from late captures |
