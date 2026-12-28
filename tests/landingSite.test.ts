@@ -108,6 +108,18 @@ it('keeps the warning when Zero rates stops just past the first clear centre rea
   await recover()
 })
 
+it('hits a rising slope even while Rate is climbing away from the Moon', async () => {
+  const { deck, rate, until, t, ship } = above(-54.13016327766158, -96.3026225566864, 4)
+  expect(deck().reading.hazard).toBe('Slope too steep')
+  rate(3, 0.1)
+  await until(() => !!t.endCause || deck().reading.gap < -1)
+  expect(deck().reading.vertical).toBeGreaterThan(0)
+  expect(deck().reading.gap).toBeGreaterThan(-0.1)
+  expect(t.endCause).toBe('Slope too steep')
+  expect(ship.integrity).toBe(0)
+  expect(ship.landed).toBe(false)
+})
+
 it('only surveys neighbouring footprints on a low, visible approach and reuses a stationary check', () => {
   const { map, deck, bridge, pose, ship, landing } = above(...unevenSite, 250)
   const inspect = vi.spyOn(map, 'inspect')

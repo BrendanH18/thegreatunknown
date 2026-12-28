@@ -518,7 +518,9 @@ export function createLanding(
         planning.cancel()
         if (nav.nodes.length) planning.edit([], time)
         gear.enter(body, time)
-      } else if (g.gap <= 0 && g.vertical <= 0) {
+      } else if (g.gap <= 0) {
+        // The surface can rise faster than the ship as it drifts uphill.
+        // Safe contact and powered liftoff already belong to the gear.
         failure =
           g.hazard ||
           (gear.phase === 'offline'

@@ -473,6 +473,68 @@ test('Cut and tilt warn earlier than a steady descent at hover power', async ({ 
   await expect(warning).toBeEmpty()
 })
 
+test('Rate follows the full footprint across falling and rising ground', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 480 })
+  const warning = page.locator('.ldWarn')
+  const pilot = page.locator('.ldPilot')
+  const site = page.locator('.ldSite')
+  const reading = await page.evaluate(() => ({
+    ...window.display.reading,
+    gap: 8,
+    slope: 3.1,
+    vertical: 0,
+    tilt: 0,
+    east: 0,
+    north: 0,
+  }))
+  await page.clock.install()
+  await publish(page, { reading, mode: 'approach', message: 'Hover · use Rate to move sideways' })
+  // The centre looks clear. One of the neighbouring footprints is rough.
+  await publish(page, { siteHazard: 'Uneven ground' })
+  await expect(site).toHaveText('Check site')
+  await expect(warning).toHaveText('Uneven ground · Rate to move')
+  await expect(page.locator('.ldHelp')).toContainText('find a clear site')
+  await expect(pilot).toBeEmpty()
+  await page.screenshot({ path: test.info().outputPath('uneven.png') })
+  await publish(page, { mode: 'rate', message: 'Rate · tracking surface speeds' })
+  await expect(warning).toHaveText('Uneven ground · Adjust East or North')
+  await expect(page.locator('.ldHelp')).toContainText('try another direction')
+  await page.clock.fastForward(120)
+  await publish(page, { reading: { ...reading, gap: 15.9 }, east: 0.3 })
+  await expect(warning).toHaveText('Uneven ground · Zero rates to stop')
+  await publish(page, { siteHazard: '', east: 0 })
+  await expect(site).toHaveText('✓ Clear site')
+  await expect(pilot).toContainText('Settle −0.5 below')
+  await expect(pilot).toBeInViewport({ ratio: 0.99 })
+
+  await publish(page, {
+    reading: { ...reading, gap: 4, east: 0.3, hazard: 'Slope too steep' },
+    east: 0.3,
+  })
+  await expect(warning).toHaveText('Low gap · Zero rates, then climb')
+  await expect(warning).toBeInViewport({ ratio: 0.99 })
+  await page.screenshot({ path: test.info().outputPath('low-gap.png') })
+  await expect(site).toHaveText('Check site')
+  await page.clock.fastForward(120)
+  // Positive radial speed alone cannot keep the ship off a rising slope.
+  await publish(page, {
+    reading: { ...reading, gap: 3.95, east: 3, vertical: 0.1, hazard: 'Slope too steep' },
+    east: 3,
+    vertical: 0.1,
+  })
+  await expect(warning).toHaveText('Low gap · Zero rates, then climb')
+  await page.clock.fastForward(120)
+  await publish(page, {
+    reading: { ...reading, gap: 3.9, hazard: 'Slope too steep' },
+    east: 0,
+    vertical: 0,
+  })
+  await expect(warning).toHaveText('Low gap · Raise Vertical to climb')
+  await expect(pilot).toBeEmpty()
+  await publish(page, { phase: 'offline' })
+  await expect(warning).toContainText('Landing gear offline')
+})
+
 test('a low hover shows how to land only at a clear site', async ({ page }) => {
   const pilot = page.locator('.ldPilot')
   const reading = await page.evaluate(() => ({

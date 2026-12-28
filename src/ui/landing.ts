@@ -234,6 +234,7 @@ export function createLandingPanel(
     hasFuel = false,
     ticks = 1,
     nearGround = false,
+    roughApproach = false,
     settling = false,
     nightOn = false,
     rings = 0
@@ -283,11 +284,18 @@ export function createLandingPanel(
     if (settling) return 'Wait for stable support before launch.'
     if (mode === 'ascent')
       return 'To orbit guides the climb, coast and final burn. Cut cancels ascent.'
+    if (mode === 'approach' && roughApproach)
+      return 'At hover, choose Rate. Adjust East or North to find a clear site.'
     if (mode === 'approach') return 'At a low hover, choose Rate and Settle −0.5 over clear ground.'
     if (autoMenu)
       return 'Approach slows to a low hover. To orbit guides ascent. Neither follows a mark.'
     if (external) return 'Manual cuts thrust. Adjusting throttle takes control.'
     if (mode === 'rate') {
+      if (roughApproach)
+        return (
+          'Watch Pad gap. Zero rates to stop. Climb if needed, then try another direction.' +
+          rateKeys
+        )
       if (demand.vertical > 0)
         return '↑↓ adjust climb. Zero rates to hover. On airless worlds, try Auto → To orbit once clear.'
       if (demand.vertical < 0)
@@ -633,6 +641,8 @@ export function createLandingPanel(
       enabled !== ready ||
       body !== ground.bodyId
     const near = ground.gap <= 4 || display.phase !== 'free'
+    // The ship's centre can shift as the pads settle on a slope.
+    const siteHazard = display.siteHazard || ground.hazard
     // Changes to the available controls bypass the telemetry sampling interval.
     const hoverUnavailable = !(display.hover >= 0 && display.hover <= 1)
     const requested = display.throttleDemand ?? display.throttle
@@ -651,7 +661,7 @@ export function createLandingPanel(
     if (
       !refresh &&
       now < next &&
-      hazard === ground.hazard &&
+      hazard === siteHazard &&
       Boolean(throttleDemand) === Boolean(requested) &&
       Object.is(targetLat, display.target?.latitude ?? NaN) &&
       Object.is(targetLon, display.target?.longitude ?? NaN)
@@ -673,7 +683,8 @@ export function createLandingPanel(
     external = controller
     phase = display.phase
     body = ground.bodyId
-    hazard = ground.hazard
+    hazard = siteHazard
+    roughApproach = ground.gap <= 40 && (hazard === 'Uneven ground' || hazard === 'Slope too steep')
     enabled = ready
     flying = ready && phase !== 'supported'
     ticks = display.pace
@@ -775,26 +786,37 @@ export function createLandingPanel(
       caution = caution ? caution + ' · ' + empty : empty
     }
     // The mission below the gauges can be unrelated to the landing.
-    // At a low hover keep the next control in view, even on rough ground.
+    // Rate holds altitude. Keep the next step visible over falling terrain
+    // and warn in time to stop a sideways move into rising ground.
     let landingStep = ''
     if (
       !paused &&
       flying &&
       !autoMenu &&
-      ground.gap < 10 &&
+      ground.gap <= 40 &&
       phase === 'free' &&
-      !display.refused &&
+      !notice &&
       hasFuel &&
       !display.message.startsWith('Low fuel')
     ) {
-      const rough = caution === 'Uneven ground' || caution === 'Slope too steep'
-      if (mode === 'approach' && display.message.startsWith('Hover ·')) {
+      const rough = roughApproach && caution === hazard
+      const translating = mode === 'rate' && (demand.east || demand.north)
+      if (
+        mode === 'rate' &&
+        ground.gap <= 5 &&
+        !hoverUnavailable &&
+        ((rough && (demand.vertical <= 0 || translating)) || (!caution && translating))
+      ) {
+        caution = translating
+          ? 'Low gap · Zero rates, then climb'
+          : 'Low gap · Raise Vertical to climb'
+      } else if (mode === 'approach' && display.message.startsWith('Hover ·')) {
         if (rough) caution += ' · Rate to move'
         else landingStep = 'To land · Rate → Settle −0.5'
       } else if (hovering) {
         if (rough) caution += ' · Adjust East or North'
         else landingStep = 'To land · choose Settle −0.5 below'
-      } else if (mode === 'rate' && !demand.vertical && (demand.east || demand.north)) {
+      } else if (translating && !demand.vertical) {
         if (rough) caution += ' · Zero rates to stop'
         else landingStep = 'Zero rates to stop drift'
       }
