@@ -152,37 +152,20 @@ export type GuideSession = Pick<
   'flight' | 'journal' | 'panel' | 'assignment' | 'planner' | 'autopilot' | 'scanProgress'
 >
 
-export function fuelStation(s: GuideSession): PortId | 'beforeEarth' | undefined {
-  const { flight: f, journal: j, planner, autopilot } = s
+function idleOrbit(s: GuideSession) {
+  const { flight: f, planner, autopilot } = s
   if (
-    (j?.mode !== 'sol' && j?.mode !== 'unknown') ||
     s.panel !== 'flight' ||
     s.assignment ||
     s.scanProgress !== 0 ||
     planner?.guidance ||
     planner?.state === 'computing' ||
     autopilot?.engaged ||
-    (autopilot && autopilot.phase !== 'idle') ||
-    f?.sources?.[0]?.body.id !== 'sun'
+    (autopilot && autopilot.phase !== 'idle')
   )
     return
   const { ship, primary, orbit, station, controls } = f
-  const id = primary?.body.id as PortId
-  // A stock lunar arrival usually has more than the onward reserve.
-  // Suggest checking the return leg below half a tank.
-  if (!(ship?.fuel >= 0 && ship.fuel < 9000) || !portIds.includes(id)) return
-  const returning =
-    id === 'moon' &&
-    j.mode === 'sol' &&
-    j.objective !== complete &&
-    j.sampled?.includes('earth') &&
-    j.sampled.includes('moon')
-  // The 1,100 kg transfer reserve covers two jumps but often won't even
-  // lift the ship out of its arrival orbit. Offer service below 10% full.
-  if (!returning && ship.fuel >= 1800) return
-
-  // The pose drops out beyond 30 km. A local station can still quote a
-  // transfer there. Neither a safe orbit nor a quote guarantees a docking.
+  const id = primary.body.id
   if (
     ship.frameId !== id ||
     !f.sources.includes(primary) ||
@@ -203,13 +186,33 @@ export function fuelStation(s: GuideSession): PortId | 'beforeEarth' | undefined
     return
   for (const axis in controls) if (controls[axis as keyof typeof controls] !== 0) return
   const radius = primary.body.radius + f.altitude
-  if (
+  return (
     orbit.periapsis > floorRadius(primary.body, null) &&
     orbit.periapsis <= radius + apsisTolerance &&
     boundOrbit(orbit, radius) &&
     orbit.apoapsis < primary.soi
   )
-    return returning ? 'beforeEarth' : id
+}
+
+export function fuelStation(s: GuideSession): PortId | 'beforeEarth' | undefined {
+  const { flight: f, journal: j } = s
+  if ((j?.mode !== 'sol' && j?.mode !== 'unknown') || f?.sources?.[0]?.body.id !== 'sun') return
+  const id = f.primary?.body.id as PortId
+  // A stock lunar arrival usually has more than the onward reserve.
+  // Suggest checking the return leg below half a tank.
+  if (!(f.ship?.fuel >= 0 && f.ship.fuel < 9000) || !portIds.includes(id)) return
+  const returning =
+    id === 'moon' &&
+    j.mode === 'sol' &&
+    j.objective !== complete &&
+    j.sampled?.includes('earth') &&
+    j.sampled.includes('moon')
+  // The 1,100 kg transfer reserve covers two jumps but often won't even
+  // lift the ship out of its arrival orbit. Offer service below 10% full.
+  if (!returning && f.ship.fuel >= 1800) return
+  // The pose drops out beyond 30 km. A local station can still quote a
+  // transfer there. Neither a safe orbit nor a quote guarantees a docking.
+  if (idleOrbit(s)) return returning ? 'beforeEarth' : id
 }
 
 // Keep this out of the journal. The exact completion string records the
@@ -274,16 +277,53 @@ export function considerDetour({ primary, orbit, ship }: Flight) {
 // Away from Sol, an untargeted pilot may be halfway through that trip.
 // Protect the last fare without diverting an explicitly selected survey.
 export function solReturn(f: Flight, j: Journal) {
-  if (j.mode !== 'sol' || j.objective === complete || f.target || !j.upgrades.jump) return
+  if (j.mode !== 'sol' || f.target || !j.upgrades.jump) return
   const fare = jumpCost(j.upgrades.jump, f.outfit, f.merit).fuelKg
   if (f.ship.fuel >= fare) return f.ship.fuel < 2 * fare ? 'last' : 'spare'
+}
+
+// The completed survey stops writing instructions into the journal. Keep
+// its return marker intact and only advise an idle pilot without local fuel.
+export function returnHint(s: GuideSession) {
+  const { flight: f, journal: j } = s
+  if (j.mode !== 'sol' || j.objective !== complete) return
+  if (f.sources[0]?.body.id !== 'sun') {
+    if (solReturn(f, j) !== 'last' || !idleOrbit(s)) return
+    return j.cooldown > 0 ? 'Drive cooling · Wait in flight' : 'Maps → Galaxy → Sol · Review jump'
+  }
+  const id = f.primary.body.id
+  if (!considerDetour(f) || portIds.some((port) => port === id) || !idleOrbit(s)) return
+  const status = surveyStatus(j, id)
+  if (f.target && f.target.body.id !== 'earth' && (f.target !== f.primary || status !== 'sampled'))
+    return
+  return backToEarth(f, j, scanRange(j.upgrades.scanner, f.outfit, f.merit), status)
+}
+
+// A trade is a fallback. A new local survey can pay the shortfall while
+// keeping the first upgrade, provided the required rewards are in reach.
+export function localFunding(
+  f: Flight,
+  j: Journal,
+  data: number,
+  resources: number,
+  status?: SurveyStatus,
+) {
+  const { body } = f.primary
+  const available = status ?? surveyStatus(j, body.id)
+  if (body.kind === 'star' || available === 'sampled') return
+  const known = available === 'dust'
+  if (data + (known ? 0 : dataAward(body.id)) < 0 || resources + 2 < 0) return
+  const low = f.orbit.periapsis - body.radius
+  if (!known && low > scanRange(j.upgrades.scanner, f.outfit, f.merit)) return
+  if (resources < 0 && low > dustRange(body)) return
+  return available
 }
 
 // Jumping back to Sol puts the ship at Earth, but the first jump has to
 // leave Sol. Check both fares before suggesting a purchase or a departure.
 // A pilot who flew straight to Venus can earn a drive on the next low pass.
 export function returnViaStar(f: Flight, j: Journal, status?: SurveyStatus) {
-  const { ship, primary, orbit, outfit, merit } = f
+  const { ship, outfit, merit } = f
   const level = j.upgrades.jump
   if (level && ship.fuel >= 2 * jumpCost(level, outfit, merit).fuelKg) return 'jump'
 
@@ -296,16 +336,10 @@ export function returnViaStar(f: Flight, j: Journal, status?: SurveyStatus) {
     if (ship.fuel < 2 * jumpCost(next, outfit, merit).fuelKg) continue
     // A cheaper fare may need more than one purchase. Name the final level.
     if (data >= 0 && resources >= 0) return next
+    const earn = localFunding(f, j, data, resources, status)
+    if (earn) return earn
     if (next === 1 && driveTrade(j)) return 'trade'
-    const { body } = primary
-    const available = status ?? surveyStatus(j, body.id)
-    if (body.kind === 'star' || available === 'sampled') return
-    const known = available === 'dust'
-    if (data + (known ? 0 : dataAward(body.id)) < 0 || resources + 2 < 0) return
-    const low = orbit.periapsis - body.radius
-    if (!known && low > scanRange(j.upgrades.scanner, outfit, merit)) return
-    if (resources < 0 && low > dustRange(body)) return
-    return available
+    return
   }
 }
 

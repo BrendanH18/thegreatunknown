@@ -10,7 +10,7 @@ import type {
   Session,
   SurveySave,
 } from '../core/contracts'
-import { burnArmed, complete, flightWarning, stationHint } from '../game/guide'
+import { burnArmed, complete, flightWarning, returnHint, stationHint } from '../game/guide'
 import { targetName } from '../game/targetName'
 import { controls } from './controls'
 import { entryInstruments, type EntrySource } from './entry'
@@ -582,7 +582,7 @@ export function createHud(
       !hud.classList.contains('landingOpen') &&
       !hud.classList.contains('stationOpen') &&
       !guide?.instructing() &&
-      stationHint(session)
+      (stationHint(session) ?? returnHint(session))
     const objective = warning || session.assignment || fuelHint || journal.objective
     const homecoming = !!fuelHint && primary.body.id === 'earth' && journal.objective === complete
     const objectiveLabel = homecoming ? 'Survey complete' : 'Objective'

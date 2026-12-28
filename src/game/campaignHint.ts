@@ -2,10 +2,10 @@ import { relativeState } from '../core'
 import type { Destination, Flight, Journal, Star } from '../core/contracts'
 import { dockingFuel, pilotRange, portNames } from '../core/ports'
 import {
-  complete,
   considerDetour,
   flightWarning,
   fuelStation,
+  localFunding,
   solReturn,
   returnViaStar,
   type GuideSession,
@@ -183,7 +183,7 @@ function travel(f: Flight, j: Journal, o: Observations, atHome: boolean) {
       [],
       home.id,
     )
-  if (atHome && j.mode === 'sol' && j.objective !== complete && considerDetour(f)) {
+  if (atHome && j.mode === 'sol' && considerDetour(f)) {
     if (quote.availableKg < 2 * quote.fuelKg)
       return hint('Check return fuel', `Jumping away and back to Sol needs two fares of ${fare}.`)
     if (!destination)
@@ -289,12 +289,18 @@ function nextStep(f: Flight, j: Journal, o: Observations, atHome: boolean, hasSt
     if (!next.unmet.length) return next.review
     const trade = driveTrade(j)
     // Keep the opening Moon survey on course after a purchase at Earth.
-    if (trade && (j.mode === 'unknown' || f.primary.body.id !== 'earth'))
-      return hint(
-        'Review drive trade-in',
-        `Flights → Upgrades · Trade your ${trade.item} upgrade for Jump drive 1 before your next survey.`,
-        next.unmet,
+    if (trade && (j.mode === 'unknown' || f.primary.body.id !== 'earth')) {
+      const cost = price('jump', 1)
+      if (
+        j.mode === 'unknown' ||
+        !localFunding(f, j, j.data - cost.data, j.resources - cost.resources)
       )
+        return hint(
+          'Review drive trade-in',
+          `Flights → Upgrades · Trade your ${trade.item} upgrade for Jump drive 1 before your next survey.`,
+          next.unmet,
+        )
+    }
     return (
       survey(f, j, next.unmet) ??
       hint(
@@ -313,7 +319,7 @@ function nextStep(f: Flight, j: Journal, o: Observations, atHome: boolean, hasSt
   if (hasStation && f.ship.fuel < jumpCost(drive, f.outfit, f.merit).fuelKg)
     return travel(f, j, o, atHome)
   if (atHome) {
-    if (j.mode === 'sol' && j.objective !== complete && considerDetour(f)) {
+    if (j.mode === 'sol' && considerDetour(f)) {
       const via = returnViaStar(f, j)
       if (typeof via === 'number')
         return offer(j, 'jump', `Reach level ${via} to afford both jumps back to Earth.`).review

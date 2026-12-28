@@ -23,6 +23,26 @@ test('a stock Earth pilot can survey the Moon, jump, resume and reach Meridian w
   const atlas = page.getByRole('dialog', { name: 'Galaxy atlas' })
   const lalande = 'hyg/53879'
 
+  async function returnAdvice(cooling: boolean) {
+    const hint = page.locator('.objectiveText')
+    const name = cooling ? 'cooldown' : 'last-fare'
+    await expect(hint).toHaveText(
+      cooling ? 'Drive cooling · Wait in flight' : 'Maps → Galaxy → Sol · Review jump',
+    )
+    await expect(hint).toBeInViewport({ ratio: 0.99 })
+    await snap(page, name)
+    await click('Flights')
+    await click('New & saved flights')
+    await click('Survey guide')
+    await expect(page.locator('.sg-body')).toBeVisible()
+    await expect(page.locator('[data-guide="reason"]')).toContainText(
+      cooling ? /500 kg.*unpaused flight/ : /500 kg.*Maps → Galaxy → Sol/,
+    )
+    if (cooling) await expect(page.locator('[data-guide="unmet"]')).toContainText('s remaining')
+    await snap(page, name + '-guide')
+    await click('Return to flight')
+  }
+
   async function sample(world: string) {
     await expect(primary).toHaveText(world)
     await expect(button('Select target')).toHaveAccessibleDescription(world)
@@ -139,11 +159,23 @@ test('a stock Earth pilot can survey the Moon, jump, resume and reach Meridian w
   })
 
   await test.step('Wait out the cooldown and pay for the jump to Sol', async () => {
-    await advance(page, 61 * 60)
-    await page.keyboard.press('g')
+    await advance(page, 6 * 60)
+    await returnAdvice(true)
+    await advance(page, 55 * 60)
+    await page.setViewportSize({ width: 390, height: 844 })
+    await returnAdvice(false)
+    await page.setViewportSize({ width: 1152, height: 736 })
+    await click('Open map')
+    await page
+      .getByRole('dialog', { name: 'Maps' })
+      .getByRole('button', { name: /^Galaxy/ })
+      .click()
     await click('Sol')
     await jump('sun', home - 1000)
     await expect(primary).toHaveText('Earth')
+    await advance(page, 6 * 60)
+    await expect(page.locator('.mission small')).toHaveText('Survey complete')
+    await expect(page.locator('.objectiveText')).toContainText('Space stations')
   })
 
   await test.step('Pay for the Meridian transfer, dock and refill', async () => {

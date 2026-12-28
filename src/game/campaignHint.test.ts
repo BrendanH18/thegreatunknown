@@ -6,7 +6,9 @@ import { createEphemeris } from '../physics'
 import { createShip } from '../ship'
 import { solarSystem } from '../universe'
 import { campaignHint } from './campaignHint'
+import { complete, returnHint } from './guide'
 import { createProgression, quoteJump } from './index'
+import { driveTrade } from './upgradeCosts'
 import { journalLimit } from './validation'
 
 const system = solarSystem()
@@ -60,6 +62,109 @@ function lowOrbit(id: string, fuel = 32) {
   const f = orbit(id, id === 'jupiter' || id === 'saturn' ? 1_000_000 : 400_000)
   return { ...f, ship: { ...f.ship, fuel } }
 }
+
+function completedSurvey() {
+  const g = funded()
+  const moon = orbit('moon')
+  expect(g.act({ type: 'scan' }, moon).accepted).toBe(true)
+  g.advance(moon, 4)
+  expect(g.act({ type: 'collect' }, moon).accepted).toBe(true)
+  g.advance(earth(), 0)
+  expect(g.journal.objective).toBe(complete)
+  return g
+}
+
+it('keeps the completed survey across cooldown, target changes and the last fare home', () => {
+  const g = completedSurvey()
+  expect(g.act({ type: 'upgrade', item: 'jump' }, earth()).accepted).toBe(true)
+  const star = { ...home, id: 'hyg/53879', name: 'Lalande 21185' }
+  expect(g.act({ type: 'jump', star }, lowOrbit('earth', 1138)).accepted).toBe(true)
+  const resumed = createProgression('sol', 1, g.journal)
+  const { journal } = resumed
+  const world = lowOrbit('mars', 638)
+  const flight = { ...world, sources: [world.primary], target: null }
+  const s = read(journal, flight)
+  expect(returnHint(s)).toContain('Drive cooling')
+  expect(campaignHint(s, signals)?.title).toBe('Let the drive cool')
+  resumed.advance(flight, 60)
+  expect(returnHint(s)).toContain('Maps → Galaxy → Sol')
+  expect(campaignHint(s, signals)).toMatchObject({
+    title: 'Review a return to Sol',
+    targetId: 'sun',
+    reason: expect.stringMatching(/500 kg.*Maps → Galaxy → Sol/),
+  })
+  const selected = read(journal, { ...flight, target: world.primary })
+  expect(returnHint(selected)).toBeUndefined()
+  expect(campaignHint(selected, signals)?.title).toBe('Scan Mars')
+  expect(returnHint({ ...s, assignment: 'Dock at Meridian' })).toBeUndefined()
+  expect(returnHint({ ...s, scanProgress: 0.2 })).toBeUndefined()
+  for (const change of [
+    { controls: { ...flight.controls, yaw: 1 } },
+    { nodes: [{ time: 500, prograde: 1, radial: 0, normal: 0 }] },
+    { orbit: { ...flight.orbit, periapsis: world.primary.body.radius - 1 } },
+  ])
+    expect(returnHint(read(journal, { ...flight, ...change }))).toBeUndefined()
+  const fitted = { ...flight, outfit: { finish: 'ivory', payload: 'relay' } } as const
+  for (const fuel of [399.99, 400, 799.99, 800]) {
+    const session = read(journal, { ...fitted, ship: { ...flight.ship, fuel } })
+    const last = fuel >= 400 && fuel < 800
+    expect(!!returnHint(session)).toBe(last)
+    expect(campaignHint(session, signals)?.targetId === 'sun').toBe(last)
+  }
+  expect(journal.objective).toBe(complete)
+  expect(createProgression('sol', 1, journal).journal.objective).toBe(complete)
+})
+
+it('offers the paid way home from sampled Venus even after the Earth and Moon survey', () => {
+  const g = completedSurvey()
+  const f = lowOrbit('venus', 1139)
+  const session = read(g.journal, f)
+  expect(returnHint(session)).toBeUndefined()
+  expect(g.act({ type: 'scan' }, f).accepted).toBe(true)
+  g.advance(f, 4)
+  expect(returnHint(session)).toBeUndefined()
+  expect(g.act({ type: 'collect' }, f).accepted).toBe(true)
+  expect(returnHint(session)).toContain('Jump drive 1')
+  expect(g.act({ type: 'upgrade', item: 'jump' }, f).accepted).toBe(true)
+  expect(returnHint(session)).toMatch(/Galaxy.*another star.*Sol/)
+  expect(campaignHint(session, signals)).toMatchObject({
+    title: 'Return to Earth by jump drive',
+    reason: expect.stringMatching(/another star.*Sol.*500 kg/),
+  })
+  expect(returnHint(read(g.journal, { ...f, target: orbit('mars').primary }))).toBeUndefined()
+  expect(g.journal.objective).toBe(complete)
+})
+
+it.each(['moon', 'venus'])('keeps the engine when a survey at %s can pay for a drive', (id) => {
+  const g = funded()
+  expect(g.act({ type: 'upgrade', item: 'engine' }, earth()).accepted).toBe(true)
+  const f = lowOrbit(id, id === 'moon' ? 3907 : 1139)
+  const guide = () => campaignHint(read(g.journal, f), signals)!
+  g.advance(f, 0)
+  expect(driveTrade(g.journal)?.item).toBe('engine')
+  expect(guide().title).toBe('Scan ' + f.primary.body.name)
+  expect(g.journal.objective).toContain('Scan')
+  expect(g.act({ type: 'scan' }, f).accepted).toBe(true)
+  g.advance(f, 4)
+  expect(guide().title).toBe('Review Jump drive 1')
+  expect(g.act({ type: 'upgrade', item: 'jump' }, f).accepted).toBe(true)
+  expect(g.journal.upgrades).toMatchObject({ jump: 1, engine: 1 })
+})
+
+it('still offers an exchange if Venus was the only survey or the next scan is out of reach', () => {
+  const f = lowOrbit('venus', 1139)
+  const g = createProgression('sol', 1)
+  expect(g.act({ type: 'scan' }, f).accepted).toBe(true)
+  g.advance(f, 4)
+  expect(g.act({ type: 'collect' }, f).accepted).toBe(true)
+  expect(g.act({ type: 'upgrade', item: 'engine' }, f).accepted).toBe(true)
+  expect(campaignHint(read(g.journal, f), signals)?.title).toBe('Review drive trade-in')
+  expect(g.journal.objective).toContain('Trade for jump drive')
+  const p = funded()
+  expect(p.act({ type: 'upgrade', item: 'engine' }, earth()).accepted).toBe(true)
+  const high = orbit('venus', 1_100_000)
+  expect(campaignHint(read(p.journal, high), signals)?.title).toBe('Review drive trade-in')
+})
 
 it('follows the Venus-only survey through a paid return without diverting the pilot to a scanner', () => {
   const g = createProgression('sol', 1)
