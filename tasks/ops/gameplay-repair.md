@@ -80,3 +80,4 @@ files and sends each change through independent Claude review.
 | G30 | `bx_yn2syueh` | Check a new Mars flight through paid service or emergency recovery |
 | RA8 | `bx_yvyed33h` | Earth Return transition, clock and game integration |
 | Lead | `bx_nsszm53b` | Verify release feedback and station actions in play |
+| RA9 | `bx_mghx3hjk` | Transfer fast-forward, pause, braking and pilot control |
