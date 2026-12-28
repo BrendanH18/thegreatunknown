@@ -69,7 +69,11 @@ test.describe('390px touch', () => {
     await expect(time).toHaveValue('58.667')
     await expect(time).toHaveAccessibleDescription(`Rounded. Exact T+ ${epoch - now} s.`)
     await expect(time.locator('..')).toContainText('≈')
-    await button('Use 60 s').tap()
+    // Changing direction after an abort offers Reset. Changing the delay
+    // deliberately should remove the approximation until Reset restores it.
+    await expect(page.locator('.lesson')).toHaveAttribute('data-stage', 'reset')
+    await expect(button('Use 60 s')).toBeHidden()
+    await time.fill('60')
     await expect(time).toHaveValue('60')
     await expect(time.locator('..')).not.toContainText('≈')
     await button('Reset').tap()
