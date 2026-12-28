@@ -90,9 +90,9 @@ describe('station clearance on an altitude quote', () => {
   if (!result.ok) throw new Error(result.reason)
   const leg = result.quote.legs[0]!
 
-  function near(offset = 0, ahead = stagingRange, drift = 0) {
+  function near(offset = 0, ahead = stagingRange, drift = 0, opening = 0) {
     const position = add(add(ship.position, pose.right, offset), pose.out, ahead - stagingRange)
-    const velocity = add(ship.velocity, pose.right, drift)
+    const velocity = add(add(ship.velocity, pose.right, drift), pose.out, opening)
     const range = norm(sub(position, pose.position))
     const station = {
       id: 'moon',
@@ -118,6 +118,20 @@ describe('station clearance on an altitude quote', () => {
       false,
     )
     expect(stationDeparture(near(), request, { ...leg, deltaV: 2 }, level)?.blocked).toBe(false)
+  })
+
+  it('checks transverse motion at the collar crossing, after ignition and before cutoff', () => {
+    // From the centre, 1 m/s clears the fender by cutoff, 1.1 m/s just
+    // before the crossing. A ship drifting back across the axis can hit it too.
+    for (const flight of [near(0, stagingRange, 1), near(20, stagingRange, -1.2)])
+      expect(stationDeparture(flight, request, leg, level)?.blocked).toBe(false)
+    expect(stationDeparture(near(0, stagingRange, 1.1), request, leg, level)).toBeNull()
+  })
+
+  it('only cautions on a faster opening if the burn can catch the station', () => {
+    const flight = near(0, stagingRange, 0, 2.5)
+    expect(stationDeparture(flight, request, leg, level)?.blocked).toBe(false)
+    expect(stationDeparture(flight, request, { ...leg, deltaV: 2 }, level)).toBeNull()
   })
 
   it('stays quiet after Move clear, behind the station, passing across it or far away', () => {

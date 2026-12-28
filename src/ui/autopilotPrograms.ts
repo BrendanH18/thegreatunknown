@@ -23,7 +23,7 @@ import { hopBetween, type Hop } from '../autopilot/route'
 import { dockReading, pilotRange, stagingRange, stationFenderRadius } from '../core/ports'
 import { readDock } from '../physics/ports'
 import { inner, norm } from '../physics/vectors'
-import { engineExhaust, scheduleBurn } from '../ship/burn'
+import { engineExhaust, scheduleBurn, thrust } from '../ship/burn'
 import { cost } from './orbitPlan'
 
 // What the dialog can tell from one paused flight sample. These are hints to
@@ -68,12 +68,28 @@ export function stationDeparture(
   const seconds = wait + burn.duration
   const drift = dock.drift * seconds
   const axial = Math.abs(dock.closing) * seconds
-  if (drift > stationFenderRadius || axial > stagingRange) return null
-
-  // The quoted time is the thrust centroid. Estimate along-track travel by
-  // cutoff, allowing for opening speed. Only stop well inside the lane at
-  // staging or closer. Near the edge or for a small burn, leave the choice.
+  // The quoted time is the thrust centroid. This is travel due to thrust by cutoff.
   const travel = first.deltaV * (burn.ignition + burn.duration - first.time)
+  if (drift > stationFenderRadius || axial > stagingRange) {
+    // A ship clear by cutoff may still cross the fender early in the burn.
+    // Include the signed motion during alignment and check that thrust can
+    // close the remaining gap before the engine cuts out.
+    const gap = dock.gap - dock.closing * wait
+    if (gap < 0 || gap > pilotRange || travel + dock.closing * burn.duration < gap) return null
+
+    // Solve gap = closing * t + a * t² / 2. Initial acceleration slightly
+    // overestimates the crossing time as fuel burns off.
+    const a = thrust / (ship.dryMass + ship.fuel)
+    const t = (Math.sqrt(dock.closing ** 2 + 2 * a * gap) - dock.closing) / a
+    const crossing = wait + Math.min(t, burn.duration)
+    const offset = Math.hypot(
+      dock.right + dock.across * crossing,
+      dock.up + dock.vertical * crossing,
+    )
+    return offset < stationFenderRadius ? { id: station.id, blocked: false } : null
+  }
+
+  // Only stop a nearly co-moving ship well inside the lane at staging or closer.
   const blocked =
     dock.gap <= stagingRange &&
     dock.offset + drift < stationFenderRadius / 2 &&

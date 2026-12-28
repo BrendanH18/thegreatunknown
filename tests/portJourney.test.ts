@@ -8,6 +8,7 @@ import { planMeeting } from '../src/physics/meeting'
 import { makePort, readDock, seatShip, verifyBerth } from '../src/physics/ports'
 import { createShip } from '../src/ship'
 import { createDockPilot } from '../src/ship/dockPilot'
+import { stationDeparture } from '../src/ui/autopilotPrograms'
 import { solarSystem } from '../src/universe'
 import { openJourney } from './fixtures/journey'
 
@@ -241,6 +242,52 @@ it('stops a retrograde burn into Far Lantern on first contact and returns contro
   expect(a.ship.fuel).toBeCloseTo(fuel, 1)
   expect(a.ports.stats().fenderContacts).toBe(1)
 }, 15000)
+
+it.each([
+  ['moon', 104, 'back', 10, 'block'],
+  ['moon', 104, 'back', 20, 'caution'],
+  ['moon', 104, 'back', 30, 'caution'],
+  ['moon', 104, 'back', 40, 'caution'],
+  ['moon', 104, 'back', 60, 'caution'],
+  ['moon', 104, 'right', 13, 'caution'],
+  ['moon', 104, 'right', 16, 'clear'],
+  ['mars', 250, 'back', 32, 'caution'],
+  ['saturn', 100_000, 'back', 24, 'caution'],
+] as const)(
+  'checks the %s departure to %i km after holding %s for %i s (%s)',
+  (id, km, direction, seconds, verdict) => {
+    const a = flight(id)
+    const { actions, t, ports } = a
+    a.open()
+    a.command({ type: 'mode', mode: 'manual' })
+    const back = direction === 'back'
+    a.command({ type: 'move', forward: back ? -1 : 0, right: back ? 0 : 1, up: 0 })
+    a.step(seconds * 60)
+    a.command({ type: 'close' })
+
+    const request = { program: 'altitude', altitude: km * 1000 } as const
+    actions.dispatch({ type: 'panel', panel: 'autopilot' })
+    actions.dispatch({ type: 'quote', request })
+    const draft = t.autopilot!.display.draft!
+    for (let i = 0; i < 1000 && draft.state === 'computing'; i++) actions.present(1, dt)
+    expect(draft.state, draft.reason).toBe('ready')
+    const warning = stationDeparture(
+      t.current(),
+      request,
+      draft.quote!.legs[0],
+      a.game.journal.upgrades.engine,
+    )
+    expect(warning).toEqual(verdict === 'clear' ? null : { id, blocked: verdict === 'block' })
+
+    // Bypass the dialog's guard to compare its prediction with the real fender.
+    actions.dispatch({ type: 'engage', request })
+    expect(t.autopilot!.engaged).toBe(true)
+    for (let i = 0; i < 90 * 60 && t.autopilot!.engaged; i++) a.step()
+    expect(ports.stats().fenderContacts).toBe(verdict === 'clear' ? 0 : 1)
+    expect(t.autopilot!.engaged).toBe(verdict === 'clear')
+  },
+  15000,
+)
 
 it.each(['earth', 'moon', 'mars', 'jupiter', 'saturn'] as const)(
   'clears the %s lane under jet power before a retrograde burn',
