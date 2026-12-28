@@ -40,6 +40,9 @@ function same(a: Readonly<Meeting>, b: Readonly<Meeting>) {
     a.departure === b.departure &&
     a.arrival === b.arrival &&
     a.fuel === b.fuel &&
+    a.tow?.supply === b.tow?.supply &&
+    a.tow?.required === b.tow?.required &&
+    a.tow?.available === b.tow?.available &&
     a.deltaV === b.deltaV &&
     a.periapsis === b.periapsis &&
     a.position.x === b.position.x &&
@@ -48,6 +51,13 @@ function same(a: Readonly<Meeting>, b: Readonly<Meeting>) {
     a.velocity.x === b.velocity.x &&
     a.velocity.y === b.velocity.y &&
     a.velocity.z === b.velocity.z
+  )
+}
+
+function validCharge({ fuel, tow }: Meeting, aboard: number) {
+  if (!tow) return fuel > 0 && fuel < aboard
+  return (
+    fuel === 0 && tow.required > tow.available && tow.supply >= 0 && aboard + tow.supply <= 18_000
   )
 }
 
@@ -193,7 +203,7 @@ export function createPortControl(
       ? 'No station here · visit Earth, the Moon, Mars, Jupiter or Saturn in Sol'
       : d.canPilot
         ? 'Choose guided approach or fly the last kilometre by hand'
-        : 'Get a transfer quote to meet the station'
+        : 'Get a transfer quote. Low fuel? Check for an emergency tow.'
   }
 
   function close() {
@@ -240,35 +250,34 @@ export function createPortControl(
     }
     if (!port) return
     if (d.quote) {
+      const quote = d.quote
       if (c.type === 'cancel') {
         d.quote = null
-        d.message = 'Transfer cancelled'
-      } else if (c.type === 'confirm') {
-        const quote = d.quote
+        d.message = quote.tow ? 'Tow cancelled' : 'Transfer cancelled'
+      } else if (c.type === (quote.tow ? 'confirmTow' : 'confirm')) {
         d.quote = null
         const next = tools?.planMeeting(system, port, ship, clock, level)
         if (
           !d.canTransfer ||
           !next?.ok ||
           !same(quote, next.trip) ||
-          !(
-            next.trip.fuel >= 0 &&
-            next.trip.fuel < ship.fuel &&
-            Number.isFinite(next.trip.arrival) &&
-            next.trip.arrival > clock
-          )
+          !validCharge(next.trip, ship.fuel) ||
+          !Number.isFinite(next.trip.arrival) ||
+          next.trip.arrival <= clock
         ) {
           d.message = 'Transfer changed · request another quote'
           return
         }
         reset()
-        ship.fuel -= next.trip.fuel
+        ship.fuel += next.trip.tow ? next.trip.tow.supply : -next.trip.fuel
         copyTranslation(ship, next.trip)
         clock = next.trip.arrival
         apply(clock)
         d.mode = 'brake'
         d.align = true
-        d.message = 'Transfer complete · holding for approach'
+        d.message = quote.tow
+          ? 'Tow complete · holding for approach'
+          : 'Transfer complete · holding for approach'
       }
       return
     }
@@ -300,7 +309,10 @@ export function createPortControl(
       const result = tools.planMeeting(system, port, ship, clock, level)
       if (result.ok) {
         d.quote = structuredClone(result.trip)
-        d.message = 'Flight held · confirm the two burns and coast'
+        const tow = result.trip.tow
+        d.message = tow
+          ? `Flight held · Transfer and approach need ${Math.ceil(tow.required)} m/s. Your ship has ${Math.floor(tow.available)} m/s.`
+          : 'Flight held · confirm the two burns and coast'
       } else d.message = result.message
       return
     }

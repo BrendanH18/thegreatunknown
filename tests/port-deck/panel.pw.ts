@@ -360,6 +360,67 @@ test('quoted time and fuel, refusal and no confirmation on presentation', async 
   await expect(button(page, 'Quote transfer')).toBeDisabled()
 })
 
+test('emergency tow discloses jet fuel and requires its own confirmation', async ({ page }) => {
+  const far = {
+    canPilot: false,
+    canTransfer: true,
+    fuel: 32,
+    reading: { ...start, range: 10350542, closing: 5264 },
+    quote: null,
+    message: 'Get a transfer quote. Low fuel? Check for an emergency tow.',
+  }
+  const v = { x: 0, y: 0, z: 0 }
+  const held = {
+    quote: {
+      departure: 124,
+      arrival: 14563.144,
+      deltaV: 4826.792,
+      fuel: 0,
+      tow: { required: 4851.792, available: 23.47, supply: 8 },
+      periapsis: 6.6e6,
+      position: v,
+      velocity: v,
+    },
+    message: 'Flight held · Transfer and approach need 4852 m/s. Your ship has 23 m/s.',
+  }
+  for (const [width, height] of [
+    [1280, 800],
+    [390, 844],
+    [320, 568],
+  ] as const) {
+    await page.setViewportSize({ width, height })
+    await present(page, far)
+    await expect(page.locator('.dpMessage')).toContainText('emergency tow')
+    await button(page, 'Quote transfer').tap()
+    await present(page, held)
+    expect(await last(page)).toEqual({ type: 'quote' })
+    await expect(button(page, 'Confirm transfer')).toBeHidden()
+    await expect(page.getByText('Emergency tow', { exact: true })).toBeVisible()
+    await expect(page.locator('.dpRoute')).toContainText('160 m')
+    await expect(page.locator('.dpCost')).toContainText('Fuel added')
+    await expect(page.locator('.dpCost')).toContainText('+8.00 kg')
+    await expect(page.locator('.dpCost')).toContainText('04:00:40')
+    await expect(page.locator('.dpCost')).toContainText('4.827 km/s')
+    expect(
+      await page.locator('.dpBody').evaluate((body) => body.scrollWidth <= body.clientWidth),
+    ).toBe(true)
+    await capture(page, 'tow-' + width)
+    await button(page, 'Cancel tow').tap()
+    expect(await last(page)).toEqual({ type: 'cancel' })
+    await present(page, far)
+    await button(page, 'Quote transfer').click()
+    await present(page, held)
+    await button(page, 'Confirm tow').tap()
+    expect(await last(page)).toEqual({ type: 'confirmTow' })
+    await present(page, { ...far, fuel: 100 })
+    await present(page, {
+      quote: { ...held.quote, tow: { ...held.quote.tow, available: 72.94, supply: 0 } },
+    })
+    await expect(page.locator('.dpCost')).toContainText('Fuel cost')
+    await expect(page.locator('.dpCost')).toContainText('0.00 kg')
+  }
+})
+
 test('service and one payload preserve the other fitting and respect departure lock', async ({
   page,
 }) => {

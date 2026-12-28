@@ -21,6 +21,9 @@ import { add, cross, inner, norm, sub, unit } from './vectors'
 const turn = Math.PI * 2
 // Enclose the station's 55 m radius, 42 m deep hull and the approaching ship.
 const keepOut = Math.hypot(55, 42) + 12
+// About 20 m/s on the stock translation jets, including room to turn
+// and brake on the guided approach. A tow only supplies the shortfall.
+const dockingFuel = 40
 const refuse = (message: string) => ({ ok: false as const, message })
 const validEpoch = (t: number) => Number.isFinite(t) && t + 1 / 60 > t && t - 1 / 60 < t
 
@@ -288,7 +291,6 @@ export const planMeeting: PlanMeeting = (system, port, ship, time, level) => {
     Number.isFinite(norm(ship.position) + norm(ship.velocity))
   ))
     return refuse('Invalid flight state')
-  if (ship.fuel === 0) return refuse('No fuel for transfer')
   if (!validEpoch(time)) return refuse('Invalid flight time')
 
   try {
@@ -358,11 +360,14 @@ export const planMeeting: PlanMeeting = (system, port, ship, time, level) => {
       // Consecutive rocket-equation mass ratios multiply. The approach
       // reserve must remain aboard and is never part of the debit.
       const fuel = (ship.dryMass + ship.fuel) * -Math.expm1(-deltaV / exhaust)
-      if (!(deltaV + reserve <= available && fuel > 0 && fuel < ship.fuel))
-        return refuse(
-          `Low fuel · need ${Math.ceil(deltaV + reserve)} m/s including approach · ${Math.floor(available)} left`,
-        )
       const trip: Meeting = { ...target, departure: time, arrival, fuel, deltaV, periapsis }
+      const required = deltaV + reserve
+      if (required > available) {
+        // Affordable local options sort first, then the cheapest safe arc.
+        // Keep that entire trajectory and change only who powers the burns.
+        trip.fuel = 0
+        trip.tow = { required, available, supply: Math.max(0, dockingFuel - ship.fuel) }
+      }
       return { ok: true, trip }
     }
     return refuse('No clear transfer found · coast and try again')

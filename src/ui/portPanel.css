@@ -368,6 +368,33 @@
   & .dpTransfer {
     grid-auto-flow: column;
   }
+  /* While flight is held, make room for the quote and both choices on
+     short screens. The current range and closing speed return on cancel. */
+  @media (orientation: portrait) and (height < 800px), (height < 400px) {
+    & .dpRemote:has(.dpCost:not([hidden])) {
+      & .dpOrbit {
+        display: none;
+      }
+      & .dpTransit {
+        padding: 0;
+        font-size: 13px;
+        line-height: 1.2;
+        & > b {
+          font-size: 16px;
+        }
+        & p {
+          margin-block: 2px;
+        }
+      }
+      & .dpCost {
+        margin-block: 2px;
+        padding-block: 2px;
+        & small {
+          letter-spacing: 0.02em;
+        }
+      }
+    }
+  }
   & .dpBay > small {
     margin-top: 8px;
   }

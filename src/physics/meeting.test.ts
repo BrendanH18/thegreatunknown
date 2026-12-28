@@ -29,6 +29,7 @@ function quote(port: Port, ship: Ship, epoch = time, level = 0) {
   expect(ship).toEqual(before)
   if (!result.ok) throw new Error(result.message)
   const { trip } = result
+  expect(trip.tow).toBeUndefined()
   expect(trip.departure).toBe(epoch)
   expect(trip.arrival).toBeGreaterThan(epoch)
   expect(trip.deltaV).toBeGreaterThan(0)
@@ -222,9 +223,31 @@ it('rechecks fuel and uses a longer coast when the direct burns would spend the 
   expect(available - slow.deltaV).toBeGreaterThanOrEqual(25)
   expect(available - quick.deltaV).toBeLessThan(25)
   ship.fuel = 34
+  const assisted = planMeeting(sol, port, ship, time, 0)
+  expect(assisted).toMatchObject({
+    ok: true,
+    trip: { ...slow, fuel: 0, tow: { required: slow.deltaV + 25, supply: 6 } },
+  })
+})
+
+it.each(portIds)('uses the same verified coast and staging at %s with an empty tank', (id) => {
+  const { port, ship } = missed(id, -80_000)
+  const paid = quote(port, ship)
+  ship.fuel = 0
+  const before = structuredClone(ship)
   expect(planMeeting(sol, port, ship, time, 0)).toMatchObject({
-    ok: false,
-    message: expect.stringMatching(/fuel.*approach/),
+    ok: true,
+    trip: { ...paid, fuel: 0, tow: { required: paid.deltaV + 25, available: 0, supply: 40 } },
+  })
+  expect(ship).toEqual(before)
+})
+
+it('supplies no extra fuel when stranded with enough for the last leg', () => {
+  const { port, ship } = missed('jupiter', 1e8)
+  ship.fuel = 100
+  expect(planMeeting(sol, port, ship, time, 0)).toMatchObject({
+    ok: true,
+    trip: { fuel: 0, tow: { supply: 0 } },
   })
 })
 
@@ -302,8 +325,7 @@ it('never advances the last kilometre or accepts an unsafe starting state', () =
     [{ ...ship, velocity: times(ship.velocity, 1.5) }, /bound orbit/],
     [{ ...ship, velocity: times(ship.velocity, 0.9) }, /periapsis/],
     [{ ...ship, velocity: vec() }, /orbit/],
-    [{ ...ship, fuel: 0 }, /fuel/],
-    [{ ...ship, fuel: 0.2 }, /fuel/],
+    [{ ...ship, fuel: -0.2 }, /fuel/],
     [{ ...ship, fuel: NaN }, /fuel/],
     [{ ...ship, angularVelocity: vec(Infinity) }, /Invalid/],
   ] as const) {
@@ -312,6 +334,11 @@ it('never advances the last kilometre or accepts an unsafe starting state', () =
       ok: false,
       message: expect.stringMatching(reason),
     })
+    if (candidate.fuel > 0)
+      expect(planMeeting(sol, port, { ...candidate, fuel: 0 }, time, 0)).toMatchObject({
+        ok: false,
+        message: expect.stringMatching(reason),
+      })
     expect(candidate).toEqual(before)
   }
   expect(planMeeting(sol, port, ship, time, 4).ok).toBe(false)

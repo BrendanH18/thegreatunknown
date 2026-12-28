@@ -6,6 +6,7 @@ import { restoredShip, sandboxStart } from '../src/flight/journeyOrbit'
 import { currentRecord } from '../src/game/flightRecord'
 import { planMeeting } from '../src/physics/meeting'
 import { makePort, readDock, seatShip, verifyBerth } from '../src/physics/ports'
+import { createShip } from '../src/ship'
 import { createDockPilot } from '../src/ship/dockPilot'
 import { solarSystem } from '../src/universe'
 import { openJourney } from './fixtures/journey'
@@ -36,7 +37,14 @@ function flight(id: PortId = 'earth', record?: FlightRecord, visitOmitted = fals
     play: actions,
     log,
     close,
-  } = openJourney(system, seed, 'sandbox', initial, record, visitOmitted)
+  } = openJourney(
+    system,
+    seed,
+    record?.voyage.snapshot.journal.mode ?? 'sandbox',
+    initial,
+    record,
+    visitOmitted,
+  )
   cleanup.push(close)
   const ports = t.ports!
   function open() {
@@ -329,15 +337,110 @@ it('holds motion and the fuel debit at a quote, including cancel and stale confi
   expect(a.ship).toEqual({ ...saved, fuel: 0 })
   expect(a.ports.display.message).toContain('changed')
   a.command({ type: 'quote' })
+  expect(a.ports.frozen).toBe(true)
+  expect(a.ports.display.message).toContain('Your ship has 0 m/s')
+  expect(a.ports.display.quote?.tow?.supply).toBe(40)
+  a.command({ type: 'confirm' })
+  expect(a.ports.frozen).toBe(true)
+  expect(a.ship).toEqual({ ...saved, fuel: 0 })
+  a.ship.fuel = 1
+  a.command({ type: 'confirmTow' })
   expect(a.ports.frozen).toBe(false)
-  expect(a.ports.display.message).toContain('fuel')
+  expect(a.ports.display.message).toContain('changed')
+  expect(a.t.current().time).toBe(a.time)
+  expect(a.ship).toEqual({ ...saved, fuel: 1 })
 })
+
+// Stock Exploration arrivals from the Moon round trip and direct Mars flight
+// at 8491d021. Keep testing these saves even as new arrivals change.
+const stranded = [
+  {
+    id: 'earth',
+    time: 24392819.565594643,
+    position: { x: 3147.503618, y: 6748461.805317, z: -301094.327769 },
+    velocity: { x: -9186.604662, y: 89.346613, z: 1905.248665 },
+    attitude: { x: -0.540565857, y: 0.329525262, z: 0.697448312, w: -0.335808736 },
+  },
+  {
+    id: 'mars',
+    time: 57598051.021308735,
+    position: { x: -901123.607098, y: -1368207.903, z: 3204648.95497 },
+    velocity: { x: -836.978107, y: -3277.272557, z: -1634.55394 },
+    attitude: { x: 0.315587556, y: -0.773203674, z: 0.439619832, w: 0.330597907 },
+  },
+] as const
+
+it.each(stranded.flatMap((state) => [32, 0].map((fuel) => ({ ...state, fuel }))))(
+  'tows a restored $id ship with $fuel kg, then requires approach, capture and service',
+  (state) => {
+    const { id, time, fuel, attitude } = state
+    const ship = { ...createShip(id, state), attitude: { ...attitude }, fuel }
+    const start = openJourney(system, seed, 'sol', { ship, time })
+    cleanup.push(start.close)
+    start.t.nav.target = id
+    expect(start.game.act({ type: 'scan' }, start.t.current()).accepted).toBe(true)
+    start.game.advance(start.t.current(), 4)
+    start.log.observe()
+    expect(start.game.act({ type: 'collect' }, start.t.current()).accepted).toBe(true)
+    ship.integrity = 0.8
+    const saved = currentRecord(start.log.snapshot())
+    const a = flight(id, saved)
+    a.open()
+    const before = structuredClone(a.ship)
+    a.command({ type: 'quote' })
+    expect(a.ports.display.quote?.tow, a.ports.display.message).toMatchObject({ supply: 40 - fuel })
+    a.step(60)
+    a.command({ type: 'cancel' })
+    expect(a.ports.frozen).toBe(false)
+    expect(a.ship).toEqual(before)
+    expect(a.t.current().time).toBe(time)
+    a.command({ type: 'quote' })
+    const trip = a.ports.display.quote!
+    expect(trip.fuel).toBe(0)
+    expect(trip.deltaV).toBeGreaterThan(2000)
+    expect(a.command({ type: 'confirmTow' })).toBe(trip.arrival - time)
+    a.command({ type: 'confirmTow' })
+    a.command({ type: 'capture' })
+    a.command({ type: 'service' })
+    expect(a.ports.display.reading!.range).toBeCloseTo(160, 3)
+    expect(a.ports.log.calls).toHaveLength(0)
+    expect(a.ship).toMatchObject({
+      position: trip.position,
+      velocity: trip.velocity,
+      fuel: 40,
+      integrity: 0.8,
+    })
+    expect(a.t.current().time).toBe(trip.arrival)
+    a.command({ type: 'close' })
+    const staged = currentRecord(a.log.snapshot())
+    expect(staged.shipLog).toEqual(saved.shipLog)
+    expect(staged.voyage.snapshot.journal).toEqual(saved.voyage.snapshot.journal)
+    const b = flight(id, staged)
+    b.open()
+    expect(b.ports.display.canTransfer).toBe(false)
+    b.dock()
+    expect(b.ship.fuel).toBeGreaterThan(0)
+    expect(b.ship.fuel).toBeLessThan(40)
+    const berthed = currentRecord(b.log.snapshot())
+    expect(berthed.shipLog.calls).toMatchObject([{ bodyId: id, count: 1 }])
+    expect(berthed.voyage.snapshot.journal).toEqual(saved.voyage.snapshot.journal)
+    const c = flight(id, berthed)
+    c.open()
+    expect(c.ports.attached).toBe(true)
+    c.command({ type: 'service' })
+    expect(c.ship).toMatchObject({ fuel: 18000, integrity: 1 })
+  },
+  20000,
+)
 
 it('charges exactly one transfer and then flies the last 160 m on the standard pilot', () => {
   const a = missed()
   const tank = a.ship.fuel
   a.command({ type: 'quote' })
   const trip = structuredClone(a.ports.display.quote!)
+  a.command({ type: 'confirmTow' })
+  expect(a.ports.frozen).toBe(true)
+  expect(a.ship.fuel).toBe(tank)
   a.command({ type: 'confirm' })
   a.command({ type: 'confirm' })
   expect(a.t.current().time).toBe(trip.arrival)

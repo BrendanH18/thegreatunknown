@@ -97,7 +97,10 @@ export interface Meeting extends State {
   /** Absolute TDB second of departure and arrival. */
   departure: number
   arrival: number
+  /** Kilograms charged to the ship. A station tug powers both burns on a tow. */
   fuel: number
+  /** Unassisted budget in m/s, including the approach, and kg supplied at staging. */
+  tow?: { required: number; available: number; supply: number }
   deltaV: number
   periapsis: number
 }
@@ -140,7 +143,7 @@ export interface PortDisplay {
 }
 export type PortCommand =
   | { type: 'pause' | 'flights' | 'close' | 'align' | 'pace' | 'capture' | 'depart' | 'service' }
-  | { type: 'quote' | 'confirm' | 'cancel' }
+  | { type: 'quote' | 'confirm' | 'confirmTow' | 'cancel' }
   | { type: 'mode'; mode: DockMode }
   | ({ type: 'move' } & DockInput)
   | { type: 'fit'; outfit: Outfit }

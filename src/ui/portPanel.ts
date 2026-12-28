@@ -43,6 +43,8 @@ const modeLabels: Record<PortDisplay['mode'], string> = {
 }
 const clearHint = 'Uses fuel to move 125\u00a0m sideways and brake.'
 const readyHint = 'Ready to dock. Press Capture.'
+const transferHint = `Two-body assist · skip the coast to ${stagingRange} m. Fly the last leg with your jets.`
+const towHint = `A free tug powers both burns. Skip the coast, then fly the last ${stagingRange} m and dock for service.`
 const closingWarning = 'Brake to 0.30 m/s or less'
 const closingLimit = 'Capture limit · 0.30 m/s closing speed'
 const bearings = ['→', '↗', '↑', '↖', '←', '↙', '↓', '↘']
@@ -189,12 +191,12 @@ export function createPortPanel(
       <div class="dpRemote">
         <div class="dpOrbit"></div>
         <div class="dpTransit">
-          <b>Two-burn transfer</b>
-          <p>Two-body assist · skip the coast to ${stagingRange} m. Fly the last leg with your jets.</p>
+          <b class="dpTrip"></b>
+          <p class="dpRoute"></p>
           <div class="dpCost">
             <div><small>Elapsed time</small><b></b></div>
-            <div><small>Fuel cost</small><b></b></div>
-            <div><small>Δv</small><b></b></div>
+            <div><small class="dpFuelLabel"></small><b></b></div>
+            <div><small class="dpDeltaLabel"></small><b></b></div>
           </div>
         </div>
       </div>
@@ -221,6 +223,7 @@ export function createPortPanel(
         <button class="dpQuote dpPrimary">Quote transfer</button>
         <button class="dpCancel">Cancel transfer</button>
         <button class="dpConfirm dpPrimary">Confirm transfer</button>
+        <button class="dpConfirmTow dpPrimary">Confirm tow</button>
       </div>
       <div class="dpBay">
         <div class="dpServiceRow"><button class="dpService dpPrimary">Service ship</button><span>Refill the tank and restore hull and shield at no charge.</span></div>
@@ -284,6 +287,10 @@ export function createPortPanel(
     period = find('Period'),
     transit = find('Transit')
   const transfer = find('Transfer'),
+    tripTitle = find('Trip'),
+    route = find('Route'),
+    fuelLabel = find('FuelLabel'),
+    deltaLabel = find('DeltaLabel'),
     cost = find('Cost'),
     values = cost.querySelectorAll('b')
   const align = button('align'),
@@ -293,7 +300,8 @@ export function createPortPanel(
     depart = button('depart')
   const quote = button('quote'),
     cancel = button('cancel'),
-    confirm = button('confirm')
+    confirm = button('confirm'),
+    confirmTow = button('confirmTow')
   const close = button('close'),
     abort = button('retreat')
   const modeButtons = modes.map(button)
@@ -364,6 +372,7 @@ export function createPortPanel(
     'quote',
     'cancel',
     'confirm',
+    'confirmTow',
     'service',
     'flights',
     'depart',
@@ -461,7 +470,15 @@ export function createPortPanel(
     }
     const { port, reading, berth, canPilot, canTransfer, quote: trip } = data
     const near = !!(canPilot && reading && port && !berth && !trip)
-    const phase = berth ? 'berthed' : trip ? 'quote' : near ? 'approach' : 'transfer'
+    const phase = berth
+      ? 'berthed'
+      : trip?.tow
+        ? 'tow'
+        : trip
+          ? 'quote'
+          : near
+            ? 'approach'
+            : 'transfer'
     const changed = deck.hidden || station !== (port?.bodyId ?? '') || phase !== view
     const now = performance.now()
     const controlsChanged =
@@ -494,7 +511,13 @@ export function createPortPanel(
         close.hidden = berth || !!trip
         close.classList.remove('dpPrimary')
         remote.hidden = near || berth
-        cancel.hidden = confirm.hidden = cost.hidden = !trip
+        cancel.hidden = cost.hidden = !trip
+        confirm.hidden = !trip || !!trip.tow
+        confirmTow.hidden = !trip?.tow
+        writeReading(cancel, trip?.tow ? 'Cancel tow' : 'Cancel transfer')
+        writeReading(tripTitle, trip?.tow ? 'Emergency tow' : 'Two-burn transfer')
+        writeReading(route, trip?.tow ? towHint : transferHint)
+        writeReading(deltaLabel, trip?.tow ? 'Tug Δv' : 'Δv')
         period.hidden = !port || berth || !!trip
         if (port)
           writeReading(
@@ -568,9 +591,12 @@ export function createPortPanel(
         transit.hidden = !canTransfer && !trip
         if (trip) {
           writeReading(values[0]!, seconds(trip.arrival - trip.departure))
+          const supply = trip.tow?.supply
+          const kg = supply || trip.fuel
+          writeReading(fuelLabel, supply ? 'Fuel added' : 'Fuel cost')
           writeReading(
             values[1]!,
-            (trip.fuel > 0 && trip.fuel < 0.01 ? '<0.01' : trip.fuel.toFixed(2)) + ' kg',
+            (kg > 0 && kg < 0.01 ? '<0.01' : (supply ? '+' : '') + kg.toFixed(2)) + ' kg',
           )
           writeReading(values[2]!, measure(trip.deltaV, true))
         }
