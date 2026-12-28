@@ -811,3 +811,5 @@ and run non-browser checks on their respective Boats.
 | OP98 | `bx_s7rugskd` | Opus 5.6 High recheck of OP95 on Mars, Io and the Moon. Verify G151 and G152 on the actual costs of leaving the ground and reaching a survey, Service or a jump. |
 | G153 | `bx_zkyyxz3p` | Prevent Gear down hiding an urgent fuel warning in air on Mars and Io. Fly the approach on the controller and gear. |
 | G154 | `bx_23dpatbd` | Replay the partial braking cues on Europa and its neighbours. Check appropriate reaction time and true stopping limits. Supply tests for the grounded result. |
+| G155 | `bx_4nj25u9c` | Offer reachable drive purchases on the pads before saved flights. Keep the next mission step through a coast or a small moon departure. |
+| G156 | `bx_qn74e6ea` | Verify the route from landing and the first report to the next mission, drive purchase and a real return trip. Check Two bearings on a small moon. |
