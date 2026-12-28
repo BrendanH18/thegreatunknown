@@ -958,10 +958,13 @@ the high point by at least 10% before the next apoapsis. When no such
 burn fits, one additional estimate with a full tank can distinguish a
 fuel shortfall from a missed pass. This does not change the live flight.
 An instantaneous burn can fit the budget while the simulated burn
-would exceed it. When those alternatives fail, a timely rejected burn
-can supply an internal `brakingShortfall` in m/s. Before suggesting a
-refill, check the same pass at full mass. If even that ship is too
-late, keep the missed-pass reason. Never persist a hypothetical burn.
+would exceed it. A rejected correction or capture can supply an
+internal `brakingShortfall` in m/s. A null value means the ship tried
+the manoeuvre but could not obtain a usable price. Before suggesting
+a refill, check the entire approach on the same pass at full mass.
+An affordable first correction alone is insufficient. If even that
+ship is too late, keep the missed-pass reason. Never persist a
+hypothetical burn or offer it for execution.
 
 Inside the target's sphere the approach is
 corrected to end up as quoted while the tank still holds the whole capture.

@@ -1125,3 +1125,17 @@ alongside Exploration when loading, transferring or replacing a save.
 - Distinguish the change in range to a distant station from motion
   along the docking axis. On the other side of a station, moving in
   the direction of its outward normal brings the ship closer.
+- Rehearse the full arrival with a refilled ship before recommending
+  a refill for a failed capture. A first correction can be affordable
+  while the rest of the approach fails. Restoring fuel changes the mass
+  and the available time to turn. Keep the real request refused until
+  the pilot requests and accepts a new estimate.
+- Check a proposed landing assist before releasing the current one.
+  Refusing To orbit during hover must not turn off the engines. An open
+  landing panel also needs the early impact forecast, including in
+  vacuum when the first useful manoeuvre may be well above 5 km.
+- Base the reduced Earth Return render size on sustained delays. Count
+  actual redraws when a pilot opens Flights right away. Credit prompt
+  overlapping frames so isolated stalls on a smooth display cannot force
+  low resolution for a whole descent. The presentation decision never
+  changes a burn, a simulation tick or the saved quality selection.
