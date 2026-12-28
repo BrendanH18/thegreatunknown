@@ -4,10 +4,18 @@ import type { FlightRecord, Mode, OpenTransferWorld, SlotHeader } from '../core/
 import { starterLayout } from '../core/spot'
 import { checksum, createPlayerArchive, transferHeader } from '../game/archive'
 import { serialize } from '../game/archiveCodec'
-import { ArchiveConflict, conflict, connections, hasKey, transact } from '../game/archiveStorage'
+import {
+  ArchiveConflict,
+  conflict,
+  connections,
+  hasKey,
+  isRow,
+  observe,
+  transact,
+} from '../game/archiveStorage'
 import { browserKey, type SyncState } from '../game/archiveSync'
 import { check, fields } from '../game/archiveVerified'
-import { recoverySlot } from '../game/autosave'
+import { followsCommit, recoverySlot, type Autosave } from '../game/autosave'
 import { verifyFlight } from '../game/flightRecord'
 import { saveDetails, type SaveDetails } from '../game/saveDetails'
 import { SessionChanged } from './clerk'
@@ -65,18 +73,54 @@ function guestFlights(openWorld: OpenTransferWorld, signal: AbortSignal) {
   const guest = createPlayerArchive()
   const recovery = recoverySlot()
   const open = connections()
+  const slots = new Map<Mode, { header: SlotHeader; digest: string; savedAt: number | undefined }>()
+  let interruption: Flight | undefined
+  let checkedRecovery = false
+
+  // A new interruption can arrive during verification or review. Check
+  // both sides again even if we only need an earlier or equivalent file.
+  async function checkInterruption(mode: Mode) {
+    const copy = await recovery.read(signal)
+    const linked =
+      copy?.baseRevision !== undefined && copy.record.voyage.snapshot.journal.mode === mode
+    if (interruption?.mode !== mode) {
+      if (linked) conflict()
+      return
+    }
+    if (!linked || copy.id !== interruption.checkpoint || copy.savedAt !== interruption.savedAt)
+      conflict()
+
+    // Use the same parent proof as resume. A different tab can reach the
+    // next revision too. Only the commit ID bound to these bytes counts.
+    const slot = slots.get(mode)
+    if (!slot) {
+      if (await hasKey(open, mode, signal)) conflict()
+      return
+    }
+    const { value, mark, savedAt, commitId } = await observe(open, mode, signal)
+    if (
+      !isRow(value) ||
+      value.digest !== slot.digest ||
+      savedAt !== slot.savedAt ||
+      mark > slot.header.revision ||
+      (copy.baseRevision !== slot.header.revision &&
+        !followsCommit(copy, slot.header, () => commitId)) ||
+      (await checksum(value.bytes)) !== slot.digest
+    )
+      conflict()
+  }
 
   async function read(source: Source, remoteDigest?: string) {
     let record: FlightRecord
     let revision = 1
     let savedAt: number | undefined
-    let checkpoint: string | undefined
+    let copy: Autosave | undefined
+    let slotDigest: string | undefined
     if (source.kind === 'recovery') {
-      const copy = await recovery.read(signal)
+      copy = await recovery.read(signal)
       if (!copy) return
       record = copy.record
       savedAt = copy.savedAt
-      checkpoint = copy.id
     } else {
       const { mode } = source
       let data: Uint8Array<ArrayBuffer>
@@ -85,6 +129,7 @@ function guestFlights(openWorld: OpenTransferWorld, signal: AbortSignal) {
         const slot = await guest.transfer.source(mode, signal)
         data = slot.bytes
         savedAt = slot.savedAt
+        slotDigest = slot.digest
       } else {
         const backup = await guest.transfer.backup(mode, signal)
         if (!backup) return
@@ -132,7 +177,7 @@ function guestFlights(openWorld: OpenTransferWorld, signal: AbortSignal) {
         digest,
         fingerprint,
         ...saveDetails(verified, savedAt, start?.approach),
-        ...(checkpoint && { checkpoint }),
+        ...(copy && { checkpoint: copy.id }),
       }
       // An earlier import may already have uploaded this as revision one.
       // Adopt that exact head without publishing a second copy.
@@ -140,7 +185,8 @@ function guestFlights(openWorld: OpenTransferWorld, signal: AbortSignal) {
         remoteDigest === fingerprint
           ? { bytes: normalized, digest: fingerprint }
           : { bytes, digest }
-      return { flight, row }
+      const slot = slotDigest && { header, digest: slotDigest, savedAt }
+      return { flight, row, slot, linked: copy?.baseRevision !== undefined }
     } finally {
       world.dispose()
     }
@@ -155,7 +201,15 @@ function guestFlights(openWorld: OpenTransferWorld, signal: AbortSignal) {
       for (const source of sources) {
         try {
           const item = await read(source)
-          if (item) flights.push(item.flight)
+          if (source.kind === 'recovery') checkedRecovery = true
+          if (!item) continue
+          const { flight, slot, linked } = item
+          if (slot) slots.set(flight.mode, slot)
+          if (linked) {
+            interruption = flight
+            await checkInterruption(flight.mode)
+          }
+          flights.push(flight)
         } catch (error) {
           signal.throwIfAborted()
           if (
@@ -163,16 +217,24 @@ function guestFlights(openWorld: OpenTransferWorld, signal: AbortSignal) {
             (error instanceof DOMException && error.name === 'SecurityError')
           )
             throw error
-          report.unverified++
+          // A verified interruption with a competing parent needs a
+          // decision in the game. Leave this entire mode untouched.
+          if (source.kind === 'recovery' && interruption) report.blocked.push(interruption.mode)
+          else report.unverified++
         }
       }
-      // A restored flight may predate the backup it displaced. Keep that
-      // backup behind the selected slot. Recovery still wins a date tie.
-      const order = (flight: Flight) =>
-        flight.source.kind === 'backup' ? -1 : (flight.savedAt ?? 0)
+      // A backup always trails the restored slot. A linked interruption
+      // supersedes it even after a clock correction. Legacy copies still
+      // use date order, with recovery winning a tie.
+      const order = (flight: Flight) => {
+        if (flight.source.kind === 'backup') return -1
+        if (flight === interruption) return Infinity
+        return flight.savedAt ?? 0
+      }
       flights.sort((a, b) => order(a) - order(b))
       const unique = new Map<string, Flight>()
       for (const flight of flights) {
+        if (report.blocked.includes(flight.mode)) continue
         const other = unique.get(flight.fingerprint)
         if (other) {
           // Keep the newest source and date, but recognise an older slot's
@@ -194,6 +256,7 @@ function guestFlights(openWorld: OpenTransferWorld, signal: AbortSignal) {
         item.flight.savedAt !== expected.savedAt
       )
         conflict()
+      if (checkedRecovery) await checkInterruption(expected.mode)
       return item.row
     },
     dispose() {

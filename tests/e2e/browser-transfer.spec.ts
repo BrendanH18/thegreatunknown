@@ -43,6 +43,8 @@ interface Seed {
   text: string
   kind?: 'backup' | 'recovery' | 'pending'
   date?: number
+  baseRevision?: number
+  commitId?: string
 }
 
 async function seed(page: Page, rows: Seed[], name = guestDb) {
@@ -67,7 +69,16 @@ async function seed(page: Page, rows: Seed[], name = guestDb) {
           const tx = db.transaction('slots', 'readwrite')
           const store = tx.objectStore('slots')
           if (kind === 'recovery')
-            store.put({ id: crypto.randomUUID(), savedAt: date, record }, ['autosave', 1])
+            store.put(
+              {
+                id: crypto.randomUUID(),
+                savedAt: date,
+                record,
+                baseRevision: row.baseRevision,
+                pendingCommit: row.commitId,
+              },
+              ['autosave', 1],
+            )
           else if (kind === 'backup') {
             store.put({ bytes, digest }, ['before-transfer', mode])
             if (row.date !== undefined)
@@ -75,7 +86,7 @@ async function seed(page: Page, rows: Seed[], name = guestDb) {
           } else {
             store.put({ bytes, digest }, mode)
             store.put(revision, ['revision', mode])
-            store.put({ digest, savedAt: date }, ['saved-at', mode])
+            store.put({ digest, savedAt: date, commitId: row.commitId }, ['saved-at', mode])
             if (kind === 'pending')
               store.put({ ...header, digest, request: crypto.randomUUID(), savedAt: date }, [
                 'pending',
@@ -207,6 +218,184 @@ test('a guest transfers a real autosave at signup, resumes and keeps flying in t
     expect(JSON.parse(transferred!).record.voyage.snapshot.targetId).toBe('moon')
     expect(await flightStorage(page, 'sol')).toEqual(guest)
     expect(dialogs).toEqual([])
+  } finally {
+    await pilot.close()
+  }
+})
+
+test('a corrected clock keeps a linked interruption current on transfer and resume', async ({
+  page,
+}) => {
+  test.setTimeout(180000)
+  const pilot = await setup(page)
+  const ready = { timeout: 60000 }
+  const now = Date.now()
+  const ahead = now + 2 * 86400000
+  const target = button(page, 'Select target')
+  const guest = () => flightStorage(page, 'sandbox')
+  try {
+    await lowDetail(page)
+    await page.clock.setFixedTime(ahead)
+    await page.goto(pilot.origin + '/play?mode=sandbox')
+    await target.click(ready)
+    await button(page, 'Moon').click()
+    await expect.poll(guest, ready).toMatchObject({
+      slot: { target: 'moon', stamp: { savedAt: ahead } },
+      auto: null,
+    })
+    await page.clock.setFixedTime(now)
+    await page.goto(pilot.origin + '/play')
+    await expect(target).toHaveAccessibleDescription('Moon', ready)
+    await target.click()
+    // Close while checking the parent. Only the interruption can commit.
+    await page.evaluate(() => {
+      const open = IDBObjectStore.prototype.openCursor
+      IDBObjectStore.prototype.openCursor = function (query, direction) {
+        const request = open.call(this, query, direction)
+        if (query === 'sandbox') {
+          IDBObjectStore.prototype.openCursor = open
+          window.dispatchEvent(new Event('pagehide'))
+        }
+        return request
+      }
+    })
+    await button(page, 'Mars').click()
+    await expect.poll(guest, ready).toMatchObject({
+      slot: { target: 'moon', stamp: { savedAt: ahead } },
+      auto: { target: 'mars', savedAt: now },
+    })
+    const original = await guest()
+    await page.goto(pilot.origin + '/account?welcome=1')
+    await button(page, transfer).click()
+    await expect(panel(page)).toContainText('2 flights uploaded.', ready)
+    expect(
+      (await pilot.files('sandbox')).map(
+        (text) => JSON.parse(text).record.voyage.snapshot.targetId,
+      ),
+    ).toEqual(['mars', 'moon'])
+    expect((await pilot.history()).sandbox[0]?.sourceSavedAt).toBe(now)
+    expect((await flightStorage(page, 'sandbox', true))?.slot).toMatchObject({
+      target: 'mars',
+      stamp: { savedAt: now },
+    })
+    expect(await guest()).toEqual(original)
+    await button(page, 'Done').click()
+    await button(page, 'Continue playing').click()
+    await expect(target).toHaveAccessibleDescription('Mars', ready)
+  } finally {
+    await pilot.close()
+  }
+})
+
+test('a linked write sets the replacement preview, history and cross-mode upload order', async ({
+  page,
+}) => {
+  const pilot = await setup(page)
+  const commitId = randomUUID()
+  const paths: string[] = []
+  page.on('request', (request) => {
+    if (request.method() === 'PUT') paths.push(new URL(request.url()).pathname)
+  })
+  try {
+    await pilot.publish(legacy(5))
+    await seed(page, [
+      { text: legacy(4), kind: 'backup', date: savedAt + 180000 },
+      { text: legacy(5), date: savedAt + 120000, commitId },
+      { text: legacy(6), kind: 'recovery', baseRevision: 0, commitId },
+      { text: legacy(3), date: savedAt + 60000 },
+    ])
+    const guest = await flightStorage(page, 'sandbox')
+    await page.goto(pilot.origin + '/account')
+    await button(page, transfer).click()
+    await expect(panel(page)).toContainText('Incoming · Docked at Meridian')
+    await page.getByRole('checkbox', { name: 'Sandbox' }).check()
+    await button(page, 'Transfer and replace').click()
+    await expect(panel(page)).toContainText('3 flights uploaded. 1 flight already transferred.')
+    expect(paths).toEqual(['/api/saves/sandbox', '/api/saves/sandbox/earlier', '/api/saves/sol'])
+    expect(await pilot.files('sandbox')).toEqual([legacy(6), legacy(5), legacy(4)])
+    expect((await flightStorage(page, 'sandbox', true))?.slot.stamp?.savedAt).toBe(savedAt)
+    expect(await flightStorage(page, 'sandbox')).toEqual(guest)
+  } finally {
+    await pilot.close()
+  }
+})
+
+test('another writer at the next revision blocks only the interrupted mode', async ({ page }) => {
+  const pilot = await setup(page)
+  try {
+    await pilot.publish(legacy(4))
+    await seed(page, [
+      { text: legacy(3) },
+      { text: legacy(5), commitId: randomUUID() },
+      {
+        text: legacy(6),
+        kind: 'recovery',
+        date: savedAt + 60000,
+        baseRevision: 0,
+        commitId: randomUUID(),
+      },
+    ])
+    const guest = await flightStorage(page, 'sandbox')
+    await page.goto(pilot.origin + '/account')
+    await button(page, transfer).click()
+    await expect(panel(page)).toContainText('1 flight uploaded. Check Sandbox.')
+    expect(await pilot.files('sol')).toEqual([legacy(3)])
+    expect(await pilot.files('sandbox')).toEqual([legacy(4)])
+    expect((await flightStorage(page, 'sandbox', true))?.slot.digest).toBeUndefined()
+    expect(await flightStorage(page, 'sandbox')).toEqual(guest)
+  } finally {
+    await pilot.close()
+  }
+})
+
+test('changing either guest copy during review prevents replacing the cloud flight', async ({
+  page,
+}) => {
+  const pilot = await setup(page)
+  try {
+    await pilot.publish(legacy(4))
+    const slot = { text: legacy(5), date: savedAt + 60000 }
+    const recovery = { text: legacy(6), kind: 'recovery' as const, baseRevision: 1 }
+    await page.goto(pilot.origin + '/account')
+    await seed(page, [slot])
+    await button(page, transfer).click()
+    await expect(panel(page)).toContainText('Incoming · Exploring Moon')
+    await seed(page, [recovery])
+    await button(page, 'Replace account flights').click()
+    await expect(panel(page)).toContainText('Check Sandbox.')
+    await button(page, 'Done').click()
+    for (const changed of [{ ...slot, text: legacy(4) }, recovery]) {
+      await seed(page, [slot, recovery])
+      await button(page, transfer).click()
+      await expect(panel(page)).toContainText('Incoming · Docked at Meridian')
+      await seed(page, [changed])
+      const guest = await flightStorage(page, 'sandbox')
+      await button(page, 'Replace account flights').click()
+      await expect(panel(page)).toContainText('Check Sandbox.')
+      await button(page, 'Done').click()
+      expect(await flightStorage(page, 'sandbox')).toEqual(guest)
+      expect(await pilot.files('sandbox')).toEqual([legacy(4)])
+      expect(pilot.writes).toHaveLength(0)
+    }
+  } finally {
+    await pilot.close()
+  }
+})
+
+test('an older legacy interruption without a parent transfers behind the dated slot', async ({
+  page,
+}) => {
+  const pilot = await setup(page)
+  try {
+    await seed(page, [
+      { text: legacy(5), date: savedAt + 60000 },
+      { text: legacy(6), kind: 'recovery' },
+    ])
+    await page.goto(pilot.origin + '/account')
+    await button(page, transfer).click()
+    await expect(panel(page)).toContainText('2 flights uploaded.')
+    expect(await pilot.files('sandbox')).toEqual([legacy(5), legacy(6)])
+    expect((await flightStorage(page, 'sandbox', true))?.slot.version).toBe(5)
   } finally {
     await pilot.close()
   }

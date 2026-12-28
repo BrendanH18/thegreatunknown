@@ -1160,7 +1160,7 @@ function archive(profile?: PlayerProfile) {
       return run(mode, caller, async (signal) => {
         const { row, details } = await current(mode, signal)
         if (row === absent) throw new Error('No guest save in this slot')
-        return { bytes: row.bytes, savedAt: details?.savedAt }
+        return { bytes: row.bytes, digest: row.digest, savedAt: details?.savedAt }
       })
     },
     replace(
