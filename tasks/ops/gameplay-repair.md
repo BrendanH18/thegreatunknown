@@ -252,3 +252,5 @@ and run non-browser checks on their respective Boats.
 | OP06 | `bx_j57x4znr` | Exploration, objectives, voyage guide and upgrade recovery including G61 and G62 |
 | OP07 | `bx_gnrxwn6u` | Surface, landing control and braking, trim, touchdown, Engine, ascent and recovery |
 | Lead | `bx_662arh4w` | Missed orbit confirmation, route cues, production solar return and phone transfer tests |
+| G67 | `bx_8x8c3ggt` | Correct a tracked tutorial burn after arming, abort, steering and countdown edits, preserve partial and custom safeguards |
+| G68 | `bx_86sr5423` | Screen coverage and legible controls at 320 × 480 during guided flight, including critical feedback and autosave |
