@@ -1027,8 +1027,10 @@
       transform: translateX(-50%);
       top: 68px;
     }
-    /* The guidance box takes that row. Warp keys still cap the autopilot. */
-    & .guidance:not([hidden]) ~ header .warp {
+    /* Guidance takes the warp row. A picker borrows the live readings,
+       so keep the inactive header controls out of the feedback row. */
+    & .guidance:not([hidden]) ~ header .warp,
+    &:has(> .picker > .guidance:not([hidden])) > header .warp {
       display: none;
     }
     & .mission {
@@ -1241,6 +1243,42 @@
     & .phase {
       grid-area: 2/1/3/-1;
       line-height: 1;
+    }
+    /* In the dialog there are no navigation tools alongside Abort.
+       Keep the phase and its action together above the readings. */
+    & .picker .guidance {
+      padding: 5px 6px 7px;
+      /* Coast, steering and burns use two, three and four readings. */
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+      & .phase {
+        grid-area: 1/1/2/9;
+        line-height: 1.25;
+      }
+      &[data-auto] .phase {
+        flex-direction: column;
+        & .dot {
+          display: none;
+        }
+        & .step {
+          max-width: none;
+        }
+      }
+      & .abort {
+        grid-area: 1/9/2/-1;
+        width: auto;
+        padding-inline: 6px;
+        justify-self: end;
+      }
+      & div {
+        grid-row: 2;
+        grid-column: span 3;
+      }
+      &[data-auto='steering'] div {
+        grid-column: span 4;
+      }
+      &:is([data-auto='coasting'], [data-auto='planning']) div {
+        grid-column: span 6;
+      }
     }
   }
 }

@@ -165,6 +165,39 @@ test.describe('desktop', () => {
 test.describe('phone', () => {
   test.use(touchViewport(390, 844))
 
+  test('the short phone hold menu keeps live readings and Disengage clear', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 480 })
+    await open(page)
+    await page.locator('.controls').tap()
+    await page.evaluate(() => {
+      window.autopilotHud.engage('coasting', 'Capture at Moon', 177525)
+      window.autopilotHud.advance(0, 10000)
+    })
+    await page.getByRole('button', { name: 'Heading holds' }).tap()
+    const dialog = page.getByRole('dialog', { name: 'Heading holds' })
+    const box = dialog.locator('.guidance')
+    const command = dialog.getByRole('button', { name: 'Disengage' })
+    for (const phase of ['coasting', 'burning', 'steering'] as const) {
+      if (phase !== 'coasting')
+        await page.evaluate((phase) => {
+          window.autopilotHud.engage(phase)
+          window.autopilotHud.burn(phase === 'burning' ? 'aligning' : null)
+        }, phase)
+      const readings = box.locator('div:visible')
+      await expect(readings).toHaveCount(phase === 'coasting' ? 2 : phase === 'burning' ? 4 : 3)
+      await expect(command).toBeInViewport({ ratio: 1 })
+      await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused()
+      await page.screenshot({ path: test.info().outputPath('holds-' + phase + '.png') })
+      expect(
+        await readings.evaluateAll((cells) =>
+          cells.filter((c) => c.scrollWidth > c.clientWidth + 1).map((c) => c.textContent),
+        ),
+      ).toEqual([])
+    }
+    await command.tap()
+    expect(await fixture(page)).toEqual([disengage])
+  })
+
   test('Disengage and Abort burn each send their own command once', async ({ page }) => {
     await open(page)
     const command = page.locator('.guidance .abort')
