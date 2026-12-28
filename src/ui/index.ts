@@ -10,9 +10,10 @@ import type {
   Session,
   SurveySave,
 } from '../core/contracts'
+import { missedBurn } from '../core/burns'
+import { bearingSteps } from '../core/missions'
 import { burnArmed, complete, flightWarning, returnHint, stationHint } from '../game/guide'
 import { targetName } from '../game/targetName'
-import { surveyTurnHint } from '../core/missions'
 import { controls } from './controls'
 import { entryInstruments, type EntrySource } from './entry'
 import { glass } from './glass'
@@ -63,6 +64,28 @@ function controlledLanding(landing: LandingDisplay) {
     return !landing.message.startsWith('Impact ') && upright >= 0.7
   }
   return !trimRisk(reading, throttle, hover, upright)
+}
+
+// These actions are short enough to keep the risk and the remedy on
+// the same line. Never replace another body's forecast or a thrust fault.
+function bearingAction({ assignment, flight, planner, firstBearing }: Session) {
+  if (!firstBearing || planner?.guidance || flight.controls.throttle || !flight.ship.fuel) return
+  if (flight.nodes.length) {
+    if (assignment === bearingSteps.review) return 'Orbit → Review burn'
+    return
+  }
+  switch (assignment) {
+    case bearingSteps.plan:
+      return 'Orbit → Survey course'
+    case bearingSteps.brake:
+      return 'Brake climb · Check Up'
+    case bearingSteps.escape:
+      return 'Check escape in Orbit'
+    case bearingSteps.prepare:
+      return 'Prepare to land'
+    case bearingSteps.land:
+      return 'Landing → Approach'
+  }
 }
 
 // One borrowed readout per HUD, reused across flight samples.
@@ -127,20 +150,20 @@ export function createFlightAlert() {
     if (unsafeDescent && fastRate) warning = 'Slow descent to 0.5 m/s'
     else if (unsafeDescent || lowTrim)
       warning = delivered > 0 && !dry ? 'Impact risk · Check thrust' : 'Impact risk · Thrust off'
-    else if (
-      session.firstBearing &&
-      session.assignment === surveyTurnHint &&
-      !flight.nodes.length &&
-      !flight.controls.throttle &&
-      warning === 'Impact risk · Check periapsis'
-    )
-      warning = 'Impact risk · Orbit → Survey course'
+    const action =
+      !deckOpen && !auto && warning === 'Impact risk · Check periapsis'
+        ? bearingAction(session)
+        : undefined
+    if (action) warning = 'Impact risk · ' + action
     // Repeating an input (including Scan or a rejected warp request)
     // must not hide a live impact warning for the rest of a descent.
     const message = critical && (session.messageIsStatus || unsafeDescent) ? '' : session.message
     result.throttle = throttle
     // After Cut even the ordinary mission objective may describe a coast.
-    result.message = message || (!warning && landing?.settling ? 'Gear settling' : '')
+    result.message =
+      action && message === missedBurn
+        ? 'Burn missed · ' + action
+        : message || (!warning && landing?.settling ? 'Gear settling' : '')
     result.warning = warning
     result.critical = critical
     return result
@@ -700,7 +723,8 @@ export function createHud(
       !hud.classList.contains('stationOpen') &&
       !guide?.instructing() &&
       (stationHint(session) ?? returnHint(session))
-    const objective = warning || session.assignment || fuelHint || journal.objective
+    const assignment = burn && session.assignment === bearingSteps.review ? '' : session.assignment
+    const objective = warning || assignment || fuelHint || journal.objective
     const homecoming = !!fuelHint && primary.body.id === 'earth' && journal.objective === complete
     const objectiveLabel = homecoming ? 'Survey complete' : 'Objective'
     mission.classList.toggle('homecoming', homecoming)
@@ -714,7 +738,7 @@ export function createHud(
         ? 'Flight log'
         : warning
           ? 'Flight warning'
-          : session.assignment
+          : assignment
             ? 'Mission'
             : objective
               ? objectiveLabel

@@ -24,6 +24,7 @@ import { engagementNotice } from './autopilot'
 import { deviceAllowed } from './deviceAllowed'
 import { missionPlans } from '../core/missions'
 import { burnArmed } from '../game/guide'
+import { surveyWarpLimit } from '../game/missionBearing'
 import { targetName } from '../game/targetName'
 import { frameBlocker } from './frameVisibility'
 import { flightLesson, type LessonCampaign } from './lesson'
@@ -449,6 +450,10 @@ export function createActions(t: Ticks, io: IO) {
         }
         if (rate > 1 && planning.coastLeft(t.current().time) <= 0)
           return note('Approaching burn · execute or clear the plan', 'alert')
+        if (rate > 1 && session.firstBearing && !planning.display.guidance) {
+          const limit = surveyWarpLimit(t.current(), session.firstBearing)
+          if (rate > limit) return note('Check survey path · Warp limit ' + limit + '×', 'alert')
+        }
         const hold = t.ship.hold
         if (t.nav.paused || !t.warp(rate, true)) return note('Warp unavailable', 'alert')
         if (t.ship.hold !== hold)
@@ -547,6 +552,11 @@ export function createActions(t: Ticks, io: IO) {
     const guiding = t.planning.display.guidance !== null
     const drops = t.stats().warpDrops
     const supported = t.ship.landed
+    if (!automatic && !guiding && session.firstBearing && t.nav.warp > 1) {
+      const limit = surveyWarpLimit(t.current(), session.firstBearing)
+      if (t.nav.warp > limit && t.warp(limit))
+        note('Back to ' + limit + '× · Check survey path', 'alert')
+    }
     t.tick(dt, game.journal.upgrades.engine, game.journal.upgrades.shield)
     if (guiding) lesson?.guidance()
     const message = t.planning.message()

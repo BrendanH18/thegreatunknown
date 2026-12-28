@@ -18,6 +18,7 @@ import type {
 import { boardingRadius, coordinates, sampleLimit, samplingRadius } from '../core/field'
 import {
   baselineDegrees,
+  bearingSteps,
   missionDone,
   missionPlans,
   nextPort,
@@ -503,7 +504,7 @@ function scanHint(
       const angle = separation(flight, first)
       // Don't round an unfinished pass up to the required separation.
       const shown = +angle.toFixed(1)
-      if (angle < baselineDegrees && !canCoastForReading(flight)) return 'Check your path in Orbit'
+      if (angle < baselineDegrees && !canCoastForReading(flight)) return bearingSteps.check
       if (angle < baselineDegrees)
         return shown === baselineDegrees
           ? `Keep coasting · Just under ${baselineDegrees}°`

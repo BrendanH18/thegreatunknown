@@ -1,6 +1,6 @@
 import { farSide, floorRadius } from '../autopilot/orbits'
 import type { Flight, MissionScene, OrbitReading } from '../core/contracts'
-import { baselineDegrees, surveyTurnHint } from '../core/missions'
+import { baselineDegrees, bearingSteps } from '../core/missions'
 import { bearingPlan } from '../physics/bearingPlan'
 import { inner, norm } from '../physics/vectors'
 import { ascentGoal } from '../ship/landingAscent'
@@ -23,6 +23,30 @@ export function surveyCourse(flight: Flight, first: OrbitReading) {
     return bearingPlan(flight)
 }
 
+const approachHeight = 4500
+
+// At 100× the last four kilometres of a missed turn can take less than
+// half a second. Keep the manual recovery within reach, just as we slow
+// before a burn. An armed burn and a clear orbit keep their own clocks.
+export function surveyWarpLimit(flight: Flight, first: OrbitReading) {
+  const { ship, primary, orbit } = flight
+  if (
+    first.bodyId !== primary.body.id ||
+    flight.nodes.length ||
+    flight.station?.selected ||
+    !needsSurveyTurn(flight) ||
+    canCoastForReading(flight)
+  )
+    return Infinity
+  if (inner(ship.position, ship.velocity) <= 0) {
+    if ((flight.clearance ?? flight.altitude) <= approachHeight) return 1
+  } else if ((orbit.apoapsis ?? Infinity) >= primary.soi) {
+    // On Deimos the ship can leave the moon before ever falling back.
+    return 1
+  }
+  return 100
+}
+
 const landing = 'At a clear hover choose Rate → Settle −0.5.'
 
 /** A vertical pass can earn the first reading, but coasting on it can
@@ -32,7 +56,7 @@ export function turnAdvice({ flight, landingOpen }: MissionScene, first: OrbitRe
   const { ship, nodes, primary, altitude, controls } = flight
   if (nodes.length)
     return {
-      detail: 'Orbit → Review planned burn',
+      detail: bearingSteps.review,
       hint: 'Check that your burn keeps the path clear of the ground. After the turn watch the angle, then Scan at 1×.',
     }
   // Keep the ordinary Launch → To orbit instructions on larger worlds.
@@ -48,7 +72,7 @@ export function turnAdvice({ flight, landingOpen }: MissionScene, first: OrbitRe
     }
   if (surveyCourse(flight, first))
     return {
-      detail: landingOpen ? 'Close panel → Maps → Orbit' : surveyTurnHint,
+      detail: landingOpen ? 'Close panel → Maps → Orbit' : bearingSteps.plan,
       hint: 'While rising, open Maps → Orbit → Survey course. Fill draft → Add burn. Review the path and execute the burn. After the turn, watch for terrain and Scan at 1× from 45°.',
     }
   if (!ship.fuel)
@@ -59,24 +83,29 @@ export function turnAdvice({ flight, landingOpen }: MissionScene, first: OrbitRe
   const gap = flight.clearance ?? altitude
   if (primary.soi - primary.body.radius - top < 5000 && up > 0)
     return {
-      detail: 'Brake the climb · Check Up',
+      detail: bearingSteps.brake,
       hint:
         'If still upright after Launch, hold Back until Up changes to Down. Release, then choose Auto → Approach. ' +
         landing,
     }
+  if (up > 0 && (flight.orbit.apoapsis ?? Infinity) >= primary.soi)
+    return {
+      detail: bearingSteps.escape,
+      hint: 'Stay at 1×. The ship may leave this moon before turning back. Check the path in Orbit and plan a braking burn if fuel allows. Your first reading stays on record.',
+    }
   if (
     gap > 0 &&
-    gap <= 4500 &&
-    (up <= 0 || (flight.orbit.apoapsis ?? Infinity) < primary.body.radius + 4500)
+    gap <= approachHeight &&
+    (up <= 0 || (flight.orbit.apoapsis ?? Infinity) < primary.body.radius + approachHeight)
   )
     return {
-      detail: landingOpen ? 'Auto → Approach' : 'Landing controls → Auto → Approach',
+      detail: landingOpen ? bearingSteps.approach : bearingSteps.land,
       hint: 'Land with Auto → Approach. ' + landing + ' Your first reading stays on record.',
     }
   return {
-    detail: 'Check path · Prepare to land',
+    detail: bearingSteps.prepare,
     hint:
-      'Keep 1×. On descent below 4.5 km Pad gap, use Auto → Approach. ' +
+      'Time warp slows to 1× on final descent. Below 4.5 km Pad gap, use Auto → Approach. ' +
       landing +
       ' Your first reading stays on record.',
   }

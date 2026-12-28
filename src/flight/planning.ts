@@ -11,7 +11,7 @@ import type {
   Ship,
   State,
 } from '../core/contracts'
-import { pilotPlan } from '../core/burns'
+import { missedBurn, pilotPlan } from '../core/burns'
 import { createBurnGuidance } from '../ship'
 import type { Navigation } from './telemetry'
 
@@ -333,7 +333,7 @@ export function createPlanning(
     while (nav.nodes[expired] && nav.nodes[expired]!.time <= time) expired++
     if (expired) {
       remaining(nav.nodes.slice(expired))
-      if (!notice) notice = 'Burn time passed · replan'
+      if (!notice) notice = missedBurn
     }
   }
 

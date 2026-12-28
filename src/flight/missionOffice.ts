@@ -24,6 +24,7 @@ export function missionOffice(
   const scene = (): MissionScene => ({
     flight: t.current(),
     landingOpen: landing.active,
+    ascending: landing.ascending,
     journal: game.journal,
     shipLog: ports.log,
     samples: landing.field.samples,

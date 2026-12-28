@@ -684,6 +684,9 @@ export function createLanding(
     get assisted() {
       return !!controlled()
     },
+    get ascending() {
+      return display?.mode === 'ascent'
+    },
     get hovering() {
       return hovering()
     },

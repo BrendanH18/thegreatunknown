@@ -6,6 +6,7 @@ import type {
   Session,
   Settings,
 } from '../core/contracts'
+import { bearingSteps } from '../core/missions'
 import { flightWarning } from '../game/guide'
 import { createExpedition } from './expedition'
 import {
@@ -664,6 +665,17 @@ export function createLandingPanel(
     // A dry tank rules out liftoff. It does not prevent a field
     // excursion or filing the report that survived a reload.
     let instruction = !critical || display.phase === 'supported' ? assignment : ''
+    // Once Approach is flying, its hover and Settle prompts take over.
+    const recovering =
+      display.mode === 'approach' ||
+      (display.mode === 'rate' && display.vertical <= 0 && display.reading.gap < 40)
+    if (
+      recovering &&
+      (instruction === bearingSteps.approach ||
+        instruction === bearingSteps.brake ||
+        instruction === bearingSteps.check)
+    )
+      instruction = ''
     const returning = field.walking
     if (display.excursion) {
       phase = display.phase

@@ -542,6 +542,23 @@ it('keeps a high-latitude Mimas departure local even with a drive fitted', () =>
   )
 })
 
+it.each([
+  ['mimas', 450],
+  ['miranda', 600],
+] as const)(
+  'reserves braking fuel for a late Cut on %s and recognises an escape',
+  (bodyId, fuel) => {
+    const job = { ...mission('baseline'), bodyId, fromId: bodyId }
+    expect(currentStep(exploration(job, landed(fuel, 8, bodyId))).detail).toContain(
+      'First bearing only',
+    )
+    const repeat = { ...job, proofs: [{ ...reading, bodyId }] }
+    const step = currentStep(exploration(repeat, lifting(45, 6500, 250, 0, bodyId)))
+    expect(step.detail).toContain('Leaving this moon')
+    expect(step.hint).not.toContain('descent')
+  },
+)
+
 it('keeps assisted ascent available while rising for a second Moon bearing', () => {
   const job = mission('baseline', reading)
   expect(

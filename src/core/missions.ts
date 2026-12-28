@@ -13,7 +13,18 @@ import type {
 
 export const reportLimit = 1024
 export const baselineDegrees = 45
-export const surveyTurnHint = 'Maps → Orbit → Survey course'
+// The mission strip, landing deck and impact warning share the same
+// next action. A collision warning takes the strip's place in flight.
+export const bearingSteps = {
+  check: 'Check your path in Orbit',
+  escape: 'Leaving this moon · Check Orbit',
+  plan: 'Maps → Orbit → Survey course',
+  review: 'Orbit → Review planned burn',
+  brake: 'Brake the climb · Check Up',
+  prepare: 'Check path · Prepare to land',
+  land: 'Landing controls → Auto → Approach',
+  approach: 'Auto → Approach',
+} as const
 export const transectDegrees = 0.25
 
 export interface MissionPlan {

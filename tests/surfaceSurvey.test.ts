@@ -20,6 +20,7 @@ import { buildMissionBoard, missionHint } from '../src/game/missionBrief'
 import { createMissionTracker } from '../src/game/missionTracker'
 import { createForecast, createOrbitStepper } from '../src/physics'
 import { createPilot } from '../src/ship'
+import { createFlightAlert } from '../src/ui'
 import { apsisIssue } from '../src/ui/autopilotPrograms'
 import { assess, norm } from '../src/ui/orbitPlan'
 import { solarSystem } from '../src/universe'
@@ -121,18 +122,21 @@ function flightControls(flight: FlightRun) {
     deck.command({ type: 'toggle' })
   }
 
+  const missionScene = () => ({
+    flight: t.current(),
+    journal: game.journal,
+    shipLog: t.ports!.log,
+    samples: deck.field.samples,
+    ledger: missions.ledger,
+    merit: missions.merit,
+    landingOpen: deck.active,
+    ascending: deck.ascending,
+  })
+
   async function nextMission(kind: 'shakedown' | 'baseline') {
     await survey()
     expect(missions.file(t.current().time)).toContain('+2 merit')
-    const scene = {
-      flight: t.current(),
-      journal: game.journal,
-      shipLog: t.ports!.log,
-      samples: deck.field.samples,
-      ledger: missions.ledger,
-      merit: missions.merit,
-      landingOpen: deck.active,
-    }
+    const scene = missionScene()
     const offer = buildMissionBoard(scene, [], '', false).offers.find((row) => row.kind === kind)!
     expect(offer).toMatchObject({ bodyId, systemId: 'sun' })
     missions.accept(offer, scene.flight, scene.journal, scene.shipLog, scene.samples)
@@ -158,7 +162,19 @@ function flightControls(flight: FlightRun) {
     deck.command({ type: 'close' })
   }
 
-  return { ...flight, deck, reading, rate, until, launch, climb, survey, nextMission, leaveMars }
+  return {
+    ...flight,
+    deck,
+    reading,
+    rate,
+    until,
+    launch,
+    climb,
+    survey,
+    nextMission,
+    leaveMars,
+    missionScene,
+  }
 }
 
 it.each(['mars', 'io'])('surveys %s from the pads even when To orbit refuses', async (bodyId) => {
@@ -434,7 +450,7 @@ it.each([600, 1000, 2600])(
   15000,
 )
 
-async function turnForSurvey({ t, play, until, ship }: ReturnType<typeof flightControls>) {
+async function planSurvey({ t, play, ship }: ReturnType<typeof flightControls>) {
   expect(apsisIssue('apoapsis', 'circularize', t.current())).not.toBe('')
   play.dispatch({ type: 'panel', panel: 'orbit' })
   expect(play.read().panel).toBe('orbit')
@@ -449,6 +465,12 @@ async function turnForSurvey({ t, play, until, ship }: ReturnType<typeof flightC
   const chart = assess(planner, points, flight.nodes, flight.time, ship.frameId)
   expect(flight.nodes).toEqual([node])
   expect(chart.ready, chart.summary).toBe(true)
+  return node!
+}
+
+async function turnForSurvey(run: ReturnType<typeof flightControls>) {
+  const { t, play, until, ship } = run
+  await planSurvey(run)
   const before = ship.fuel
   play.dispatch({ type: 'execute' })
   expect(play.read().planner?.guidance, play.read().message).toBeTruthy()
@@ -459,6 +481,85 @@ async function turnForSurvey({ t, play, until, ship }: ReturnType<typeof flightC
   expect(orbit.periapsis).toBeGreaterThan(primary.body.radius + reliefBound!)
   expect(orbit.apoapsis).toBeLessThan(primary.soi)
 }
+
+it.each([
+  ['titania', 1075],
+  ['pluto', 2250],
+  ['triton', 2588],
+] as const)(
+  'keeps the working To orbit climb on %s after buying a drive',
+  async (bodyId, fuel) => {
+    const { t, deck, play, game, missionScene, until, nextMission, ship } = await land(
+      bodyId,
+      'sol',
+      fuel,
+    )
+    await nextMission('baseline')
+    deck.command({ type: 'close' })
+    play.dispatch({ type: 'panel', panel: 'upgrades' })
+    play.dispatch({ type: 'upgrade', item: 'jump' })
+    play.dispatch({ type: 'panel', panel: 'flight' })
+    expect(game.journal.upgrades.jump).toBe(1)
+    expect(missionHint(missionScene())).toContain('To orbit')
+    deck.command({ type: 'toggle' })
+    deck.command({ type: 'launch' })
+    const launch = t.current().time
+    await until(() => t.current().time >= launch + 1.5, 3)
+    deck.command({ type: 'mode', mode: 'ascent' })
+    expect(deck.ascending, deck.view()?.message).toBe(true)
+    const cues = new Set<string>()
+    await until(() => {
+      if (!deck.ascending) return true
+      cues.add(missionHint(missionScene()))
+      return false
+    }, 1800)
+    expect([...cues]).toEqual(['To orbit in progress'])
+    expect(missionHint(missionScene())).not.toContain('To orbit in progress')
+    expect(t.current().orbit.periapsis).toBeGreaterThan(t.current().primary.body.radius)
+    expect(ship.integrity).toBe(1)
+  },
+  60000,
+)
+
+it('shows the recovery action in the live impact warning after a missed survey turn', async () => {
+  const record = JSON.parse(
+    readFileSync('tests/fixtures/archive/enceladus-bearing.txt', 'utf8'),
+  ) as FlightRecord
+  const run = await openFlight(record)
+  const { play, missionScene, t, deck, until } = run
+  const alert = createFlightAlert()
+  const instruments = () => {
+    play.assign(missionHint(missionScene()))
+    return alert(play.present(1, 0), deck.active, deck.instruments())
+  }
+  expect(instruments().warning).toContain('Orbit → Survey course')
+  const node = await planSurvey(run)
+  play.dispatch({ type: 'panel', panel: 'flight' })
+  expect(instruments().warning).toBe('Impact risk · Orbit → Review burn')
+  play.dispatch({ type: 'warp', factor: 100 })
+  await until(() => t.current().time > node.time + 0.1, 90)
+  expect(instruments().message).toBe('Burn missed · Prepare to land')
+  await until(() => t.current().time > node.time + 5, 6)
+  expect(instruments().warning).toBe('Impact risk · Prepare to land')
+  play.dispatch({ type: 'warp', factor: 100 })
+  expect(t.nav.warp).toBe(100)
+  play.dispatch({ type: 'warp', factor: 1000 })
+  expect(t.nav.warp).toBe(100)
+  await until(() => t.nav.warp === 1, 40)
+  expect(t.current().clearance ?? t.current().altitude).toBeGreaterThan(4000)
+  play.dispatch({ type: 'warp', factor: 2 })
+  expect(t.nav.warp).toBe(1)
+  const slow = t.current().time
+  await until(() => t.current().time > slow + 6, 7)
+  expect(instruments().warning).toBe('Impact risk · Landing → Approach')
+  deck.command({ type: 'toggle' })
+  deck.command({ type: 'mode', mode: 'approach' })
+  await until(() => deck.view()?.message === 'Hover · take control to land', 420)
+  run.rate(-0.5)
+  await until(() => run.ship.landed, 60)
+  expect(run.ship.integrity).toBe(1)
+  expect(t.missions!.ledger.active?.proofs).toHaveLength(1)
+}, 30000)
 
 it.each([
   ['enceladus', -30, 100],
@@ -500,14 +601,7 @@ it.each([
     })
     const first = missions.ledger.active!.proofs[0]!
     if (first.type !== 'reading') throw Error('Missing first bearing')
-    const scene = () => ({
-      flight: restored.t.current(),
-      journal: restored.game.journal,
-      shipLog: restored.t.ports!.log,
-      samples: restored.t.landing!.field.samples,
-      ledger: missions.ledger,
-      merit: missions.merit,
-    })
+    const scene = restored.missionScene
     expect(missionHint(scene())).toContain('Orbit → Survey course')
     expect(buildMissionBoard(scene(), [], '', false).active!.steps[1]!.hint).toContain(
       'Fill draft → Add burn',

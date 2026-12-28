@@ -94,6 +94,9 @@ function upLabel(speed: number) {
   return speed >= 1000 ? (speed / 1000).toFixed(3) + ' km/s' : speed + ' m/s'
 }
 
+// Three seconds to react plus one display refresh and input latency.
+const cutDelay = 3.25
+
 // Estimate a vertical Level burn at full throttle, then coast. Sample along
 // the pole for zero wind and no help from rotation. One-second steps only
 // price the instruction, including drag, a short Rate launch and time to Cut.
@@ -114,9 +117,7 @@ function boostFuel(
   if (accelerationOf(ship) <= g) return -1
   const exhaust = engineExhaust(engine)
   const rate = thrust / exhaust
-  // A paid climb must leave the fares even if the pilot takes three
-  // seconds to react. Allow a quarter second for the 5 Hz strip and input.
-  const allowance = rate * (paid ? 3.25 : 1)
+  const allowance = rate * (paid ? cutDelay : 1)
   let mass = ship.dryMass + ship.fuel
   if (ship.landed) mass *= Math.exp(-(3 + 6 * g) / exhaust)
   const air = airSample()
@@ -191,11 +192,11 @@ function gapKm(flight: Flight) {
   return Math.ceil((openHeight(flight) - flight.altitude) / 1000) + 1
 }
 
-// A survey pass needs sideways speed after the vertical launch. Reserve
-// up to the local escape speed for the turn, using the stock engine.
-function surveyReserve(flight: Flight) {
+// A late Cut with a light ship can leave it on an escape path.
+// Budget for braking the climb as well as adding sideways speed.
+function surveyReserve(flight: Flight, lateSpeed: number) {
   const { body } = flight.primary
-  const speed = Math.sqrt((2 * body.mu) / body.radius)
+  const speed = Math.hypot(lateSpeed, Math.sqrt((2 * body.mu) / body.radius))
   return 5 + flight.ship.dryMass * Math.expm1(speed / engineExhaust(0))
 }
 
@@ -218,6 +219,7 @@ function bearingClimb(scene: MissionScene, up: number, repeat: boolean) {
   const normal = cutSpeed(flight)
   const escape = Math.sqrt(2 * body.mu * (1 / (body.radius + top) - 1 / soi))
   const speed = normal < escape ? normal : 10 * Math.ceil(Math.sqrt(2 * g * (2 * top + 2000)) / 10)
+  const reserve = surveyReserve(flight, slow ? 3 : speed + (cutDelay * thrust) / ship.dryMass)
   const action = repeat ? 'Orbit' : 'Scan at 1×'
   const site = bearingSite(flight)
   const scan = repeat
@@ -231,7 +233,7 @@ function bearingClimb(scene: MissionScene, up: number, repeat: boolean) {
       ? (ship.dryMass + ship.fuel) * Math.exp(-(3 + g * (gap / 3 + 15)) / engineExhaust(0)) -
         ship.dryMass
       : boostFuel(scene, speed, 3, true)
-    if (!site || left < surveyReserve(flight)) {
+    if (!site || left < reserve) {
       if (slow || !canHop(flight, gap)) return
       if (repeat)
         return {
@@ -261,7 +263,7 @@ function bearingClimb(scene: MissionScene, up: number, repeat: boolean) {
     !repeat &&
     !slow &&
     up <= 11 &&
-    (!site || boostFuel(scene, speed, Math.max(3, up), true) < surveyReserve(flight))
+    (!site || boostFuel(scene, speed, Math.max(3, up), true) < reserve)
   ) {
     const clear = altitude > top
     if (clear && !landingOpen && !controls.throttle) return
@@ -401,6 +403,13 @@ export function launchAdvice(
 ) {
   const { flight, journal, landingOpen } = scene
   const { ship, altitude, primary } = flight
+  // The launch estimate prices a fresh start. During To orbit it would
+  // charge the fuel already spent and can suggest interrupting the climb.
+  if (scene.ascending)
+    return {
+      detail: 'To orbit in progress',
+      hint: 'Let To orbit finish before choosing the next manoeuvre. Taking manual control stops the climb assist.',
+    }
   const baseline =
     here && mission.kind === 'baseline' && flight.sources[0]?.body.id === mission.systemId
   const first = mission.proofs[0]

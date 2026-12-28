@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs'
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import type { FlightRecord } from '../../src/core/contracts'
 import { advance, installClock } from '../lunar/clock'
 import { reachable, snap } from '../m6-onboarding/view'
@@ -118,8 +118,7 @@ test('Orbit names the coast and keeps speed and Abort available at a distant bur
   await expect(page.locator('.objectiveText')).toContainText('Burn cancelled by manual hold')
 })
 
-test('Survey course turns the climb above Enceladus into a second bearing', async ({ page }) => {
-  test.setTimeout(180_000)
+async function firstReading(page: Page) {
   const button = (name: string | RegExp) =>
     page.getByRole('button', { name, exact: typeof name === 'string' })
   const chart = page.getByRole('dialog', { name: 'Orbit planner' })
@@ -145,6 +144,47 @@ test('Survey course turns the climb above Enceladus into a second bearing', asyn
   await reachable(course)
   await expect(button('Moon course')).toBeHidden()
   await course.tap()
+  return { button, chart, objective, course, normal, fill }
+}
+
+test('a missed survey turn points the pilot to Approach from the flight warning', async ({
+  page,
+}) => {
+  test.setTimeout(180_000)
+  const { button, chart, objective, fill } = await firstReading(page)
+  await fill.tap()
+  await button('Add burn').tap()
+  await expect(chart.locator('.execute')).toBeEnabled()
+  await button('Return to flight').tap()
+  await advance(page, 5 * 60)
+  await expect(objective).toContainText('Impact risk · Orbit → Review burn')
+  await expect(objective).toBeInViewport({ ratio: 0.99 })
+  await snap(page, 'survey-review')
+  for (let i = 0; i < 4; i++) await button('Increase time warp').tap()
+  await advance(page, 120 * 60, '.objectiveText', 'Burn missed')
+  await expect(objective).toContainText('Burn missed · Prepare to land')
+  await advance(page, 5 * 60)
+  await expect(objective).toContainText('Impact risk · Prepare to land')
+  await expect(page.locator('.factor')).toHaveText('1×')
+  for (let i = 0; i < 4; i++) await button('Increase time warp').tap()
+  await advance(page, 25 * 60, '.objectiveText', 'Landing → Approach')
+  await advance(page, 6 * 60)
+  await expect(page.locator('.factor')).toHaveText('1×')
+  await expect(objective).toContainText('Impact risk · Landing → Approach')
+  await expect(objective).toBeInViewport({ ratio: 0.99 })
+  await snap(page, 'survey-approach')
+  await button('Flights').tap()
+  await button('Landing controls').tap()
+  await page.locator('.ldAuto').tap()
+  await button('Approach').tap()
+  await advance(page, 24)
+  await expect(page.locator('.ldMission')).not.toContainText('Auto → Approach')
+  await snap(page, 'survey-recovery')
+})
+
+test('Survey course turns the climb above Enceladus into a second bearing', async ({ page }) => {
+  test.setTimeout(180_000)
+  const { button, chart, objective, course, normal, fill } = await firstReading(page)
 
   // A fresh suggestion must leave the pilot's edits alone until Reset.
   await normal.fill('17')
