@@ -920,3 +920,4 @@ and run non-browser checks on their respective Boats.
 | G177 | `bx_9kddgqnv` | Use timed approaches to decide whether a slightly earlier warning prevents late stops at the gear without losing the existing low-fuel recoveries. The lead deleted the first fork `bx_qzqy3uep` when startup stalled. |
 | OP121 | `bx_4kjygqn6` | Opus 5.6 High Recheck the paused countdown, steering and takeover notice alongside panel restoration after OP119. |
 | Lead | `bx_bzt6k8ep` | Check a guest lesson from the homepage on default graphics, including turning the phone, reading the planner, and returning after autosave. |
+| Lead | `bx_bwu223rf` | Reproduce and correct the paused countdown and takeover notice in the default camera, then recheck the cockpit after OP121. |
