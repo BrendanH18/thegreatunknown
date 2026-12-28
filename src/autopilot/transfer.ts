@@ -489,20 +489,27 @@ export function createTransfer(
     )
   }
 
-  // A safe moon return can skip braking without pricing a burn. Check
-  // once at full mass, inside the sliced estimate, so a missed pass or
-  // an insignificant trim cannot send a Sandbox pilot to Service.
-  function* noBrake(situation: Situation): Generator<void, QuoteResult, void> {
-    const reason = `Already orbiting ${name} · no further braking within fuel margins`
+  // A bound return can skip braking without a price. A finite capture
+  // can also exceed its budget despite an affordable instantaneous burn.
+  // Check just these cases once at full mass, inside the sliced estimate.
+  function* refusedApproach(
+    situation: Situation,
+    problem?: ArrivalStop,
+  ): Generator<void, QuoteResult, void> {
+    if (problem && problem.brakingShortfall === undefined) return refuse(problem)
     const { ship } = situation
-    if (ship.fuel < 18_000) {
-      const full = yield* quote({ ...situation, ship: { ...ship, fuel: 18_000 } })
-      if (full.ok) {
-        const shortfallDeltaV = full.quote.deltaV - available(situation)
-        if (shortfallDeltaV > 0) return { ok: false, reason, needsFuel: true, shortfallDeltaV }
-      }
-    }
-    return refuse(reason)
+    const fallback = problem ?? already
+    if (ship.fuel >= 18_000) return refuse(fallback)
+    const full = yield* quote({ ...situation, ship: { ...ship, fuel: 18_000 } })
+    // Preserve a missed pass on a bound orbit. Never quote the heavier
+    // ship's fuel readings as if they belonged to the current one.
+    if (!full.ok) return !problem && !full.needsFuel ? full : refuse(fallback)
+    const shortfallDeltaV = problem?.brakingShortfall ?? full.quote.deltaV - available(situation)
+    if (!(shortfallDeltaV > 0)) return refuse(fallback)
+    const reason = problem
+      ? `Too little fuel to brake at ${name}`
+      : `Already orbiting ${name} · no further braking within fuel margins`
+    return { ok: false, reason, needsFuel: true, shortfallDeltaV }
   }
 
   function* quote(situation: Situation): Generator<void, QuoteResult, void> {
@@ -518,7 +525,7 @@ export function createTransfer(
     const free = letGo(situation)!
     const inside = free.ship.frameId === targetId
     const path = inside ? null : yield* takeUp(situation, target, allowance, resume)
-    if (path && 'kind' in path) return refuse(path)
+    if (path && 'kind' in path) return yield* refusedApproach(situation, path)
     const underway = inside || path !== null
     // Round to milligrams so inverting the rocket equation does not
     // report an exact fare as a fraction of a gram short.
@@ -567,10 +574,10 @@ export function createTransfer(
     const flown = entry
       ? ((yield* rehearse(resume(entry), free)) ?? stop(`Path leaves ${name} · slow down first`))
       : (path?.flown ?? null)
-    if (flown && 'kind' in flown) return refuse(flown)
+    if (flown && 'kind' in flown) return yield* refusedApproach(situation, flown)
     if (flown) {
       const orbitNow = ship.frameId === targetId && settledOrbit(situation, target)
-      if (!flown.legs.length) return orbitNow ? yield* noBrake(situation) : refuse(already)
+      if (!flown.legs.length) return orbitNow ? yield* refusedApproach(situation) : refuse(already)
       // The moon that it leaves still bends a path down to the planet.
       const wanted = inside ? allowance : allowances.moons
       // Rehearse both ends of the range. If the whole allowance is needed,
@@ -591,7 +598,8 @@ export function createTransfer(
           return refuse(`Too late to brake at ${name} on this pass`)
         const lowers = (trial: Flown) =>
           (conic(trial.end.ship, mu).apoapsis ?? Infinity) <= 0.9 * orbitNow.apoapsis!
-        if (!covered || !lowers(flown) || !lowers(fallback)) return yield* noBrake(situation)
+        if (!covered || !lowers(flown) || !lowers(fallback))
+          return yield* refusedApproach(situation)
       }
       // A shorter capture can also skip a later trim. Show that burn and
       // its time if the uncorrected flight takes it. Cover the more costly

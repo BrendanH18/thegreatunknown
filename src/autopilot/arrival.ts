@@ -20,7 +20,12 @@ const round = 0.01
 
 const whole = new Intl.NumberFormat('en', { maximumFractionDigits: 0 })
 /** Keep the cause of a stop through the transfer quote's rehearsal. */
-export type ArrivalStop = Extract<AutopilotLeg, { kind: 'stop' }> & TransferShortfall
+export type ArrivalStop = Extract<AutopilotLeg, { kind: 'stop' }> &
+  TransferShortfall & {
+    /** A timely finite burn exceeded its budget. The quote still has to
+     * check that the heavier, refuelled ship can brake on this pass. */
+    readonly brakingShortfall?: number
+  }
 export const stop = (reason: string): ArrivalStop => ({ kind: 'stop', reason })
 
 /** Delta-v left in the tank. */
@@ -421,6 +426,7 @@ export function* capture(
   // Brake at periapsis, on this pass or after one more turn of a loose ellipse.
   const arrival = momentum / periapsis
   const closed = apoapsis !== null && apoapsis < source.soi
+  let rejectedCost = Infinity
   // A long ellipse leaves the sphere of influence before it comes back around.
   const comes = closed || inner(ship.position, ship.velocity) < 0
   if (toLow !== null && comes && periapsis >= 0.99 * floor) {
@@ -437,13 +443,15 @@ export function* capture(
         if (high && bound && periapsis >= floor && high > 0.9 * apoapsis) return done()
         const deltaV = yield* shape(at, (r) => [0, apsisSpeed(mu, r, high ?? r)])
         if (!deltaV) return stop('No capture found at ' + name)
-        if (norm(deltaV) > budget) {
-          if (high || nearly === 1) allowance = choice.deltaV - 1.1 * (norm(deltaV) - budget) - 0.01
+        const cost = norm(deltaV)
+        if (cost > budget) {
+          if (turn === 0) rejectedCost = Math.min(rejectedCost, cost)
+          if (high || nearly === 1) allowance = choice.deltaV - 1.1 * (cost - budget) - 0.01
           nearly = 1
           continue
         }
         const label = !bound ? 'Capture at ' : high ? 'Lower the orbit at ' : 'Circularize at '
-        if (inTime(situation, at, norm(deltaV))) return towards(situation, label + name, at, deltaV)
+        if (inTime(situation, at, cost)) return towards(situation, label + name, at, deltaV)
         break
       }
     }
@@ -487,5 +495,11 @@ export function* capture(
       return towards(situation, 'Late capture at ' + name, at, deltaV)
     at += approach - (ignitionOf(situation, at, norm(deltaV)).ignition - time)
   }
-  return stop('Flying past ' + name + ' too fast to stop')
+  // The instantaneous minimum can fit even when the actual burn does
+  // not. Only report that deficit after exhausting the late alternatives.
+  const missed = stop('Flying past ' + name + ' too fast to stop')
+  if (rejectedCost === Infinity || toLow === null || !inTime(situation, time + toLow, rejectedCost))
+    return missed
+  const failure: ArrivalStop = { ...missed, brakingShortfall: rejectedCost - budget }
+  return failure
 }
