@@ -9,7 +9,7 @@ import type {
   Situation,
   State,
 } from '../core/contracts'
-import { baseJumpFuelKg, onwardFuelKg } from '../game/payload'
+import { baseJumpFuelKg, onwardFuelKg, stationApproachFuelKg } from '../game/payload'
 import { conic, kepler, nextApoapsis, nextPeriapsis } from '../physics/kepler'
 import { add, inner, norm, sub } from '../physics/vectors'
 import { burnVector } from '../ship/burn'
@@ -256,7 +256,10 @@ function* fallHome(
   const floor = floorRadius(body, terrain)
   if (!flown || conic(flown.end.ship, body.mu).periapsis > 1.1 * parking) {
     const from = sourceOf(tree, ship.frameId)
-    return stop(escaping(from, floorRadius(from.body, terrain)))
+    const problem = stop(escaping(from, floorRadius(from.body, terrain)))
+    // A tight budget can buy a burn but leave the planet's low point
+    // out of reach. Check only an actual attempt, never a coast alone.
+    return flown?.legs.length ? { ...problem, brakingShortfall: null } : problem
   }
   const { legs, end } = flown
   const [push] = legs
@@ -489,30 +492,47 @@ export function createTransfer(
     )
   }
 
-  // A bound return can skip braking without a price. A finite capture
-  // can also exceed its budget despite an affordable instantaneous burn.
-  // Check just these cases once at full mass, inside the sliced estimate.
-  function* refusedApproach(
-    situation: Situation,
-    problem?: ArrivalStop,
-  ): Generator<void, QuoteResult, void> {
-    if (problem && problem.brakingShortfall === undefined) return refuse(problem)
+  // An affordable first correction needn't lead to an affordable capture.
+  // Check the whole approach once at full mass, inside the sliced estimate.
+  function* quote(situation: Situation): Generator<void, QuoteResult, void> {
+    const problem = yield* estimate(situation)
+    if (problem && 'ok' in problem) return problem
     const { ship } = situation
-    const fallback = problem ?? already
-    if (ship.fuel >= 18_000) return refuse(fallback)
-    const full = yield* quote({ ...situation, ship: { ...ship, fuel: 18_000 } })
-    // Preserve a missed pass on a bound orbit. Never quote the heavier
-    // ship's fuel readings as if they belonged to the current one.
-    if (!full.ok) return !problem && !full.needsFuel ? full : refuse(fallback)
-    const shortfallDeltaV = problem?.brakingShortfall ?? full.quote.deltaV - available(situation)
-    if (!(shortfallDeltaV > 0)) return refuse(fallback)
+    const fallback = refuse(problem ?? already)
+    const priced = problem?.shortfallDeltaV
+    if (ship.fuel >= 18_000 || (problem && 18_000 - ship.fuel < stationApproachFuelKg))
+      return fallback
+    if (problem && !priced && problem.brakingShortfall === undefined) return fallback
+    const refilled = { ...situation, ship: { ...ship, fuel: 18_000 } }
+    const check = yield* estimate(refilled)
+    const full = check && 'ok' in check ? check : refuse(check ?? already)
+    const have = available(situation)
+    const gain = available(refilled) - have
+    if (!full.ok) {
+      // Preserve a missed pass on a bound orbit. Never quote the heavier
+      // ship's fuel readings as if they belonged to the current one.
+      if (!problem && !full.needsFuel) return full
+      if (problem && priced && priced <= gain)
+        return refuse(problem.reason + ' · No capture found with a full tank')
+      return fallback
+    }
+    // A heavier ship may fly a different approach. Keep the original
+    // price when it fits, otherwise use the successful route's own cost.
+    if (priced && priced <= gain) return fallback
+    const braking = problem?.brakingShortfall
+    const shortfallDeltaV = braking && braking <= gain ? braking : full.quote.deltaV - have
+    if (!(shortfallDeltaV > 0)) return fallback
     const reason = problem
       ? `Too little fuel to brake at ${name}`
       : `Already orbiting ${name} · no further braking within fuel margins`
     return { ok: false, reason, needsFuel: true, shortfallDeltaV }
   }
 
-  function* quote(situation: Situation): Generator<void, QuoteResult, void> {
+  // Return the actual stop for an interrupted approach, or null when a
+  // bound return skipped braking without a price. Other results are final.
+  function* estimate(
+    situation: Situation,
+  ): Generator<void, QuoteResult | ArrivalStop | null, void> {
     const problem = refusal(situation)
     yield
     if (problem) return refuse(problem)
@@ -525,7 +545,7 @@ export function createTransfer(
     const free = letGo(situation)!
     const inside = free.ship.frameId === targetId
     const path = inside ? null : yield* takeUp(situation, target, allowance, resume)
-    if (path && 'kind' in path) return yield* refusedApproach(situation, path)
+    if (path && 'kind' in path) return path
     const underway = inside || path !== null
     // Round to milligrams so inverting the rocket equation does not
     // report an exact fare as a fraction of a gram short.
@@ -574,10 +594,10 @@ export function createTransfer(
     const flown = entry
       ? ((yield* rehearse(resume(entry), free)) ?? stop(`Path leaves ${name} · slow down first`))
       : (path?.flown ?? null)
-    if (flown && 'kind' in flown) return yield* refusedApproach(situation, flown)
+    if (flown && 'kind' in flown) return flown
     if (flown) {
       const orbitNow = ship.frameId === targetId && settledOrbit(situation, target)
-      if (!flown.legs.length) return orbitNow ? yield* refusedApproach(situation) : refuse(already)
+      if (!flown.legs.length) return orbitNow ? null : refuse(already)
       // The moon that it leaves still bends a path down to the planet.
       const wanted = inside ? allowance : allowances.moons
       // Rehearse both ends of the range. If the whole allowance is needed,
@@ -598,8 +618,7 @@ export function createTransfer(
           return refuse(`Too late to brake at ${name} on this pass`)
         const lowers = (trial: Flown) =>
           (conic(trial.end.ship, mu).apoapsis ?? Infinity) <= 0.9 * orbitNow.apoapsis!
-        if (!covered || !lowers(flown) || !lowers(fallback))
-          return yield* refusedApproach(situation)
+        if (!covered || !lowers(flown) || !lowers(fallback)) return null
       }
       // A shorter capture can also skip a later trim. Show that burn and
       // its time if the uncorrected flight takes it. Cover the more costly

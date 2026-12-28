@@ -31,9 +31,12 @@ export function transferAlternative(
   const extra = refill - ship.fuel
   // Station service also replaces the ablator. Sandbox Refuel leaves it alone.
   const servicedMass = sandbox ? ship.dryMass : 6000
+  // Subtract the two budgets exactly as the transfer quote does. Changing
+  // the order of operations can reject a capture that uses the last m/s.
+  const exhaust = engineExhaust(journal.upgrades.engine)
   const gain =
-    engineExhaust(journal.upgrades.engine) *
-    (Math.log1p(refill / servicedMass) - Math.log1p(ship.fuel / ship.dryMass))
+    exhaust * Math.log((servicedMass + refill) / servicedMass) -
+    exhaust * Math.log((ship.dryMass + ship.fuel) / ship.dryMass)
   const fits = needsFuel && shortfallDeltaV > 0 && shortfallDeltaV <= gain
   if (target === 'saturn' && !fits && needsStormwatchLift(flight))
     return ' · For high orbit, dock at Stormwatch via Flights → Space stations.'

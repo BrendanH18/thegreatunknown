@@ -22,9 +22,9 @@ const whole = new Intl.NumberFormat('en', { maximumFractionDigits: 0 })
 /** Keep the cause of a stop through the transfer quote's rehearsal. */
 export type ArrivalStop = Extract<AutopilotLeg, { kind: 'stop' }> &
   TransferShortfall & {
-    /** A braking option exceeded its budget. The quote still has to check
-     * that the heavier, refuelled ship can brake on this pass. */
-    readonly brakingShortfall?: number
+    /** Cost over budget, or null if an attempted capture had no usable price.
+     * The quote still has to check the heavier ship on this pass. */
+    readonly brakingShortfall?: number | null
   }
 export const stop = (reason: string): ArrivalStop => ({ kind: 'stop', reason })
 
@@ -468,6 +468,7 @@ export function* capture(
   }
 
   // Too late for periapsis. Brake on the way up, into whatever still holds.
+  let triedLate = false
   for (let at = time + approach + 30, i = 0; i < 4; i++) {
     const before = kepler(ship, mu, at - time)
     const r = norm(before.position)
@@ -491,6 +492,7 @@ export function* capture(
     // that is already high comes back around and brakes at the next periapsis.
     let high = Math.max(0.98 * ceiling, Math.min(1.2 * r, 0.9 * source.soi))
     if (1.05 * r > high) break
+    triedLate = true
     // The search leaves 2% for the finite burn. Include that margin in
     // the required budget, but not in the ignition time.
     const fraction = 0.98
@@ -518,7 +520,10 @@ export function* capture(
   }
   // The quote keeps the missed pass unless a full-tank rehearsal succeeds.
   const missed = stop('Flying past ' + name + ' too fast to stop')
-  if (rejectedCost === Infinity) return missed
-  const failure: ArrivalStop = { ...missed, brakingShortfall: rejectedCost - afterReserves }
+  if (rejectedCost === Infinity && !triedLate) return missed
+  // Even inbound, a different budget can move the late burn centre and
+  // leave time to turn. Use the new quote for the price in that case.
+  const brakingShortfall = rejectedCost === Infinity ? null : rejectedCost - afterReserves
+  const failure: ArrivalStop = { ...missed, brakingShortfall }
   return failure
 }

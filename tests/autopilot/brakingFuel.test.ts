@@ -171,14 +171,95 @@ it('keeps the late search margin when the full-tank check is sliced', () => {
 
 const mars = { program: 'transfer', targetId: 'mars' } as const
 
-function outboundMars(seconds: number, excess: number, budget: number) {
-  const { mu, radius } = body('mars')
-  const r = radius + 280_000
+function passAt(id: string, r: number, seconds: number, excess: number, budget: number) {
+  const { mu } = body(id)
   const pass = { position: vec(r), velocity: vec(0, Math.sqrt((2 * mu) / r + excess ** 2)) }
-  const ship = createShip('mars', kepler(pass, mu, seconds))
+  const ship = createShip(id, kepler(pass, mu, seconds))
   ship.fuel = ship.dryMass * Math.expm1(budget / engineExhaust(level))
   return cockpit({ ship, time: 3e7 }, { level })
 }
+
+function outboundMars(seconds: number, excess: number, budget: number) {
+  return passAt('mars', body('mars').radius + 280_000, seconds, excess, budget)
+}
+
+it.each([
+  [4000, 100, 'Clearing Moon', 'Too late to climb clear of Moon'],
+  [5000, 3000, 'Staying at Moon', 'Too late to climb clear of Moon'],
+  [8000, 100, 'Clearing Moon', 'Staying at Moon needs'],
+] as const)(
+  'checks the whole lunar arrival before suggesting fuel at %i m/s excess',
+  (excess, budget, action, failure) => {
+    const c = passAt('moon', body('moon').radius - 100_000, -300, excess, budget)
+    const request = { program: 'transfer', targetId: 'moon' } as const
+    const draft = c.quote(request)
+    expect(draft.state).toBe('refused')
+    expect(draft.reason).toContain(action + ' needs')
+    expect(draft.reason).toContain('No capture found with a full tank')
+    expect(transferAlternative({ flight: c.flight(), journal }, 'moon', draft)).toBe('')
+    expect(transferAlternative(c.play.read(), 'moon', draft)).toBe('')
+    c.ship.fuel = 18_000
+    expect(c.quote(request).reason).toContain(failure)
+  },
+)
+
+it.each([
+  ['saturn', 1.06, -90, 16_800, 4000, 'Late capture at Saturn'],
+  ['moon', 1.5, -90, 6500, 5000, 'Late capture at Moon'],
+  // The original 6,766 m/s minimum exceeds the entire tank. The full
+  // ship first corrects its approach and can capture for 6,727 m/s.
+  ['mars', 1.5, -10_800, 10_000, 1100.5, 'Set the approach to Mars'],
+  // At Mercury even the new estimate needs every last m/s.
+  ['mercury', 1.5, -3600, 9500, 1100.5, 'Set the approach to Mercury'],
+] as const)(
+  'prices the different approach available after refuelling at %s',
+  { timeout: 30_000 },
+  (targetId, ratio, seconds, excess, budget, first) => {
+    const c = passAt(targetId, ratio * body(targetId).radius, seconds, excess, budget)
+    const request = { program: 'transfer', targetId } as const
+    const draft = c.quote(request)
+    expect(draft).toMatchObject({ state: 'refused', needsFuel: true })
+    expect(transferAlternative({ flight: c.flight(), journal }, targetId, draft)).toContain(
+      'Service → Refuel',
+    )
+    expect(transferAlternative(c.play.read(), targetId, draft)).toBe('')
+    c.ship.fuel = 18_000
+    c.dispatch({ type: 'engage', request })
+    expect(c.display().engaged).toBe(false)
+    const trip = journey(c, targetId)
+    if (targetId === 'mercury')
+      expect(trip.quote.quote).toMatchObject({ captureRisk: true, fuelAfter: 0 })
+    expect(trip.burns[0]?.label).toBe(first)
+    expect(trip.message).toContain('In orbit')
+    expect(trip.clearance.get(targetId)).toBeGreaterThan(0)
+    expect(draft.shortfallDeltaV).toBeCloseTo(trip.quote.quote!.deltaV - budget, 3)
+  },
+)
+
+// Two departures 1,000 s past lunar periapsis. The first originally
+// missed braking at Earth. The second braked into too high an orbit.
+it.each([
+  [4000, vec(-2_968_046, -3_761_535, 395_243), vec(-1056.742, -4300.485, 262.028)],
+  [100, vec(1_428_549, -2_006_003, -33_894), vec(2020.751, 169.067, -171.111)],
+] as const)(
+  'rechecks an Earth approach still in the Moon frame at %i m/s',
+  (budget, position, velocity) => {
+    const ship = createShip('moon', { position, velocity })
+    ship.fuel = ship.dryMass * Math.expm1(budget / engineExhaust(level))
+    const c = cockpit({ ship, time: 3e7 }, { level })
+    const request = { program: 'transfer', targetId: 'earth' } as const
+    const draft = c.quote(request)
+    expect(draft).toMatchObject({ state: 'refused', needsFuel: true })
+    expect(transferAlternative({ flight: c.flight(), journal }, 'earth', draft)).toContain(
+      'Service → Refuel',
+    )
+    expect(transferAlternative(c.play.read(), 'earth', draft)).toBe('')
+    c.ship.fuel = 18_000
+    const full = c.quote(request)
+    expect(full.quote?.underway).toBe(true)
+    expect(draft.shortfallDeltaV).toBeCloseTo(full.quote!.deltaV - budget, 3)
+  },
+)
 
 it.each([
   [1, 4000, 100],
