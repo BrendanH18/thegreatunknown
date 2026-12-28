@@ -83,6 +83,10 @@ const saveWarnings: Record<SurveySave, readonly [string, string]> = {
     'Reload loses rewards',
     'Autosave paused. Wait for autosave before reloading. Check New & saved flights for details.',
   ],
+  landingWithRewards: [
+    'Land to save rewards',
+    'Reload loses rewards. Land or reach open space, then wait for autosave before reloading.',
+  ],
   pending: ['Rewards unsaved', 'Wait to reload until the local save finishes.'],
   stale: [
     'Save changed\nReload loses rewards',
@@ -102,6 +106,7 @@ const deckWarning: Record<SurveySave, string> = {
   approach: 'Land to autosave',
   blocked: 'Autosave paused · Wait to reload',
   blockedWithRewards: 'Reload loses rewards',
+  landingWithRewards: 'Unsaved · Land to save rewards',
   pending: 'Rewards unsaved · Wait to reload',
   stale: 'Save changed · Reload loses rewards',
   storage: 'Check storage · Reload risks rewards',
@@ -575,9 +580,11 @@ export function createHud(
     }
     if (risk === 'ready' || receipt !== message) receipt = ''
     const compact =
-      receipt && risk === 'blockedWithRewards'
-        ? deckReceipt + ' · Wait to reload'
-        : deckWarning[risk]
+      receipt && risk === 'landingWithRewards'
+        ? deckReceipt + ' · Land to save'
+        : receipt && risk === 'blockedWithRewards'
+          ? deckReceipt + ' · Wait to reload'
+          : deckWarning[risk]
     writeText(saveWait, hud.classList.contains('landingOpen') ? compact : warningText)
     const offered = auto ? 'disengage' : burn ? 'abortBurn' : undefined
     // A held press belongs only to the command the pilot saw.

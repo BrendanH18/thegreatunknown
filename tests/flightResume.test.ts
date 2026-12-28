@@ -661,7 +661,7 @@ function setup({
     nav: { target: 'earth', warp: 1, nodes: [], paused: false },
     ports: { log: {} },
     missions: { revision: 0 },
-    landing: { hovering, field: { samples: [] } },
+    landing: { hovering, assisted: hovering, field: { samples: [] } },
     current: () => ({ time: 12 }),
   }
   const journal = {
@@ -913,6 +913,27 @@ test.each([true, false])('automatic hover stays untouched with preview=%s', asyn
   saveProblem.mockReturnValue('')
   await progress.flush()
   expect(write).toHaveBeenCalledOnce()
+})
+
+test('a survey during a hover needs a landing, then a verified write', async () => {
+  const { progress, ticks, journal, saveProblem, snapshot, write } = setup({ hovering: true })
+  saveProblem.mockReturnValue('Wait for touchdown or climb above high terrain')
+  snapshot.mockImplementationOnce(() => {
+    throw new Error(saveProblem())
+  })
+  journal.discoveries = ['earth']
+  progress.observe()
+  await vi.advanceTimersByTimeAsync(0)
+  expect(write).not.toHaveBeenCalled()
+  expect(progress.surveySave()).toBe('landingWithRewards')
+  expect(progress.status()).toContain('Land or reach open space')
+  ticks.ship.landed = true
+  saveProblem.mockReturnValue('Wait for stable ground support')
+  expect(progress.surveySave()).toBe('blockedWithRewards')
+  saveProblem.mockReturnValue('')
+  expect(progress.surveySave()).toBe('pending')
+  await progress.flush()
+  expect(progress.surveySave()).toBe('ready')
 })
 
 test('a walk, turn and boarding all reach the same per-mode archive', async () => {

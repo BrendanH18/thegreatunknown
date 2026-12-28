@@ -233,6 +233,7 @@ export type SurveySave =
   | 'approach'
   | 'blocked'
   | 'blockedWithRewards'
+  | 'landingWithRewards'
   | 'pending'
   | 'stale'
   | 'storage'

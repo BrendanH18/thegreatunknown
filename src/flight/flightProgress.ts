@@ -72,6 +72,12 @@ export function flightProgress(
   let samples = journal.sampled
   let upgrades = journal.upgrades
 
+  // A hover may remain above the contact solver indefinitely. Waiting
+  // alone will not create a safe checkpoint for its survey or sample.
+  function landingInProgress() {
+    return !t.ship.landed && (t.landing?.assisted || t.landing?.local)
+  }
+
   function edited() {
     generation++
     if (dirty) return
@@ -447,7 +453,8 @@ export function flightProgress(
       if (changedPilot) return 'pilot'
       if (error || slot.unreadable) return 'storage'
       if (log.saveProblem()) {
-        if (rewardGeneration) return 'blockedWithRewards'
+        if (rewardGeneration)
+          return landingInProgress() ? 'landingWithRewards' : 'blockedWithRewards'
         return initialHover && t.landing?.hovering ? 'approach' : 'blocked'
       }
       return rewardGeneration ? 'pending' : 'ready'
@@ -459,7 +466,10 @@ export function flightProgress(
       if (!player.current()) return 'Pilot changed · reopen the game to continue'
       if (error) return error
       if (active) return 'Autosaving…'
-      if (rewardGeneration) return 'Rewards unsaved · Wait for autosave before reloading'
+      if (rewardGeneration)
+        return landingInProgress() && log.saveProblem()
+          ? 'Rewards unsaved · Land or reach open space to save'
+          : 'Rewards unsaved · Wait for autosave before reloading'
       if (dirty) return log.saveProblem() ? 'Autosave waiting for safe flight' : 'Autosave pending'
       if (slot.unreadable) return 'Autosave unavailable · check browser storage'
       if (initialHover && t.landing?.hovering && log.saveProblem())

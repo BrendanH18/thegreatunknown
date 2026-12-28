@@ -96,7 +96,7 @@ test('a device storage failure stays visible until a verified retry', async ({ p
 test('keyboard survey and dust during a lunar hover stay marked on the open deck', async ({
   page,
 }) => {
-  test.setTimeout(120_000)
+  test.setTimeout(240_000)
   await page.addInitScript(installClock)
   await open(page, '/play?seed=1&body=moon&lat=15&lon=112')
   const warning = page.locator('.saveWait')
@@ -108,9 +108,9 @@ test('keyboard survey and dust during a lunar hover stay marked on the open deck
   await page.locator('#space').focus()
   await page.keyboard.press('f')
   await advance(page, 5 * 60)
-  await expect(warning).toContainText('Survey unsaved')
+  await expect(warning).toHaveText('Survey unsaved · Land to save')
   await page.keyboard.press('c')
-  await expect(warning).toContainText('Sample unsaved')
+  await expect(warning).toHaveText('Sample unsaved · Land to save')
   await page.screenshot({ path: test.info().outputPath('deck.png') })
   await page.setViewportSize({ width: 320, height: 480 })
   for (const tray of [false, true]) {
@@ -120,9 +120,29 @@ test('keyboard survey and dust during a lunar hover stay marked on the open deck
     expect((await warning.boundingBox())!.y).toBeGreaterThanOrEqual(shield!.y + shield!.height - 1)
   }
   await page.screenshot({ path: test.info().outputPath('deck-tray.png') })
+  await advance(page, 5 * 60)
+  await expect(warning).toHaveText('Unsaved · Land to save rewards')
   await button(page, 'Close surface flight').tap()
   await expect(page.locator('.scan')).toHaveAccessibleName(/^Inspect/)
   await expect(page.locator('.scan')).toHaveAccessibleDescription(/Reload loses rewards/)
+  await expect(warning).toHaveText('Land to save rewards')
   await expect(warning).toBeInViewport({ ratio: 1 })
   expect((await flightStorage(page, 'sandbox'))?.slot.surveys).toBeUndefined()
+
+  await button(page, 'Flights').tap()
+  await button(page, 'Landing controls').tap()
+  await page.locator('.ldSettle').tap()
+  await page.locator('.ldPace').tap()
+  await advance(page, 4800, '.landingDeck .ldLaunch:not([hidden])', 'Launch')
+  await expect(button(page, 'Launch')).toBeVisible(ready)
+  const saved = { landed: true, frame: 'moon', surveys: 1, samples: 1 }
+  await expect
+    .poll(async () => (await flightStorage(page, 'sandbox'))?.slot, ready)
+    .toMatchObject(saved)
+  await expect(warning).toBeHidden()
+  await page.reload()
+  await expect(button(page, 'Launch')).toBeVisible(ready)
+  await button(page, 'Close surface flight').tap()
+  await expect(page.locator('.scan')).toHaveAccessibleName(/^Inspect/)
+  expect((await flightStorage(page, 'sandbox'))?.slot).toMatchObject(saved)
 })
