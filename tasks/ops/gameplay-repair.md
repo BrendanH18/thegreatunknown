@@ -533,3 +533,31 @@ and run non-browser checks on their respective Boats.
 | OP61 | `bx_sy97agch` | Review the Callisto, Ganymede and Shepherd service suggestions including the wider moon survey in G118 |
 | Lead | `bx_amr6w78s` | Build the reviewed station advice, cockpit layout and guest recovery tests together |
 | OP62 | `bx_ratgn7bu` | Recheck OP57 cockpit flight on a distant start and review coast, Replay and rotation fixes |
+| Lead | `bx_mfrf79et` | Combined · chromium · production flight and interface checks 1 of 4 |
+| Lead | `bx_j224rkkm` | Combined · chromium · production flight and interface checks 2 of 4 |
+| Lead | `bx_sweuudyd` | Combined · chromium · production flight and interface checks 3 of 4 |
+| Lead | `bx_b5qu9qu9` | Combined · chromium · production flight and interface checks 4 of 4 |
+| Lead | `bx_s27uc5y9` | Combined · chrome · production flight and interface checks 1 of 4 |
+| Lead | `bx_hgb6nnzr` | Combined · chrome · production flight and interface checks 2 of 4 |
+| Lead | `bx_52vmehxs` | Combined · chrome · production flight and interface checks 3 of 4 |
+| Lead | `bx_3n79wsdp` | Combined · chrome · production flight and interface checks 4 of 4 |
+| Lead | `bx_zrx2a2mm` | Combined · webkit · production flight and interface checks 1 of 4 |
+| Lead | `bx_uqvw5afb` | Combined · webkit · production flight and interface checks 2 of 4 |
+| Lead | `bx_4jh6gxnz` | Combined · webkit · production flight and interface checks 3 of 4 |
+| Lead | `bx_x9zcg5qc` | Combined · webkit · production flight and interface checks 4 of 4 |
+| Lead | `bx_cxrz7ytz` | Combined · Check active tutorial, abort and comparison against HUD budget in chromium |
+| Lead | `bx_p59h58u9` | Combined · Check active tutorial, abort and comparison against HUD budget in webkit |
+| Lead | `bx_vs5mek2p` | Combined · Measure offered lesson, cockpit, first ignition and feedback in chromium |
+| Lead | `bx_m24vhsgp` | Combined · Measure offered lesson, cockpit, first ignition and feedback in webkit |
+| Lead | `bx_w64zped3` | Combined · Chromium · Inbound Mars flight reload, capture and tow |
+| Lead | `bx_6va2x27y` | Combined · WebKit · Inbound Mars flight reload, capture and tow |
+| Lead | `bx_xkscwes5` | Combined · Chromium · First lift, departure intervals and Shepherd mission |
+| Lead | `bx_4zmj9eeg` | Combined · WebKit · First lift, departure intervals and Shepherd mission |
+| Lead | `bx_89yhd2sr` | Combined · Chromium · Stock Moon survey, paid jumps, Meridian service |
+| Lead | `bx_btq5e85f` | Combined · WebKit · Stock Moon survey, paid jumps, Meridian service |
+| Lead | `bx_4zwqdxd6` | Combined · Full lunar and transfer sweeps, style, static checks and local HTTP |
+| Lead | `bx_xu39vtfw` | Combined · First survey from Venus all the way home in chromium |
+| Lead | `bx_dw3m7fsw` | Combined · Read and fly a restored solar coast in chromium |
+| Lead | `bx_4uu9cbad` | Combined · Buy an engine and trade it for the drive on reload at Venus in chromium |
+| Lead | `bx_4gbn9ra6` | Combined · Read and fly a restored solar coast in webkit |
+| G119 | `bx_m5npacg9` | Give pilots a useful next stop on viable Saturn departures that need a different orbit, and check the safe limits on eccentric Jupiter hints |
