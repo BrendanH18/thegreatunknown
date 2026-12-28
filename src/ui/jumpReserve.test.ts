@@ -110,10 +110,10 @@ it('uses fitted mass and engine, less the cost of repeating a high departure', (
     transferAlternative(start, 'mars', { needsFuel: true, shortfallDeltaV })
   expect(advise(gain - 0.01)).toMatch(/fuel and high orbit at Stormwatch.*Review/)
   expect(advise(gain + 0.01)).toMatch(/moon survey.*Stormwatch.*Quote high orbit/)
-  // A local moon flight does not require the tug.
+  // Refuelling in place would work, but docking changes the departure.
   expect(
     transferAlternative(start, 'io', { needsFuel: true, shortfallDeltaV: gain + 1 }),
-  ).toContain('fuel at Stormwatch')
+  ).toContain('Stormwatch changes your orbit')
   const sandbox = { flight: start.flight, journal: createProgression('sandbox', 1).journal }
   const inPlace = engineExhaust(3) * Math.log((5980 + 18_000) / (5980 + 11_000))
   expect(
@@ -194,6 +194,32 @@ it.each(['callisto', 'ganymede', 'europa', 'io'])(
   },
 )
 
+it.each([
+  ['europa', 200_000_000],
+  ['io', 1_000_000_000],
+] as const)('warns that station service loses the current course to %s', (targetId, height) => {
+  const start = (fuel: number) =>
+    cockpit(parked('jupiter', arrivalTime + 12_000, { height, fuel, over: [0, 0, 90] }), {
+      level: 3,
+    })
+  const c = start(9000)
+  const request = { program: 'transfer', targetId } as const
+  const draft = c.quote(request)
+  expect(draft).toMatchObject({ state: 'refused', needsFuel: true })
+  expect(start(18_000).quote(request).state).toBe('ready')
+  const sandbox = { flight: c.flight(), journal: createProgression('sandbox', 1).journal }
+  expect(transferAlternative(sandbox, targetId, draft)).toContain('Service → Refuel')
+
+  // Both releases in the earned Stormwatch saves leave the pilot short.
+  for (const name of ['ordinary-release', 'high-orbit']) {
+    const departure = cockpit(stormwatchRecord(name).voyage.snapshot, { level: 3 })
+    expect(departure.quote(request)).toMatchObject({ state: 'refused', needsFuel: true })
+  }
+  const advice = transferAlternative(c.play.read(), targetId, draft)
+  expect(advice).toMatch(/Stormwatch changes your orbit.*full tank.*fall short/)
+  expect(advice).not.toMatch(/Check for fuel|Quote high orbit/)
+})
+
 it('keeps navigation failures, in-place refills and depleted high orbits separate from a lift', () => {
   const { ship, time, journal } = stormwatchRecord('ordinary-release').voyage.snapshot
   const level = journal.upgrades.engine
@@ -205,7 +231,7 @@ it('keeps navigation failures, in-place refills and depleted high orbits separat
   expect(advice({ ...low, orbit: { ...low.orbit, apoapsis: null } })).not.toContain('Stormwatch')
   const fuel = 1000
   const flight = cockpit({ ship: { ...ship, fuel }, time }, { level }).flight()
-  expect(advice(flight)).toContain('Check for fuel at Stormwatch')
+  expect(advice(flight)).toMatch(/Stormwatch.*Service ship → Quote high orbit/)
   const sandbox = { flight, journal: createProgression('sandbox', 1).journal }
   expect(transferAlternative(sandbox, 'callisto', shortfall)).toContain('Service → Refuel')
   const high = highOrbit(0).voyage.snapshot

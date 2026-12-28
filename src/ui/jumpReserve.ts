@@ -15,6 +15,8 @@ import { baseJumpFuelKg, dustRange, jumpCost, stationApproachFuelKg } from '../g
 import { engineExhaust } from '../ship/burn'
 
 const service = 'Flights → New & saved flights → Service → Refuel.'
+const stormwatchDeparture =
+  ' · Dock at Stormwatch via Flights → Space stations. Service ship → Quote high orbit. Recheck the route from there.'
 const tankKg = 18_000
 
 /** Keep a navigation refusal focused on the next hop or orbit change.
@@ -58,32 +60,39 @@ export function transferAlternative(
   if (plan && (plan.via === 'approach' || plan.via === 'short')) return home + plan.reason
   const port = portIds.find((port) => port === id)
   const local = orbit.apoapsis && orbit.apoapsis < primary.soi
+  const jovianMoon = destination?.parentId === 'jupiter'
+  const canSuggestLift =
+    jovianMoon &&
+    (target === 'callisto' || target === 'ganymede') &&
+    !flight.station?.docked &&
+    !flight.station?.selected &&
+    orbit.periapsis > floorRadius(primary.body, null)
   if (fits && extra >= stationApproachFuelKg) {
     if (sandbox) return ' · ' + service
     if (port && port !== target && local) {
+      // A refill here would cover the estimate, but the station moves
+      // the ship. Only the two outer moons fit the tested lift budget.
+      if (canSuggestLift) return stormwatchDeparture
+      if (jovianMoon)
+        return ' · Docking at Stormwatch changes your orbit. Even a full tank there may fall short.'
       const stop = lift ? 'fuel and high orbit' : 'fuel'
       return ` · Check for ${stop} at ${portNames[port]} via Flights → Space stations. Review the route again after service.`
     }
   }
   // A depleted ship can fail the escape check even in high orbit. Keep
   // this departure tip below the moons, away from incoming encounters.
-  // Only the two outer moons fit the tested Stormwatch departure budget.
   const high = orbit.apoapsis
   if (
-    destination?.parentId === 'jupiter' &&
-    (target === 'callisto' || target === 'ganymede') &&
+    canSuggestLift &&
     shortfallDeltaV > 0 &&
     !fits &&
-    !flight.station?.docked &&
-    !flight.station?.selected &&
     high &&
-    orbit.periapsis > floorRadius(primary.body, null) &&
     needsStormwatchLift(flight) &&
     flight.sources.every(
       ({ body, soi }) => body.parentId !== id || (body.orbit && high < body.orbit.periapsis - soi),
     )
   )
-    return ' · Dock at Stormwatch via Flights → Space stations. Service ship → Quote high orbit. Recheck the route from there.'
+    return stormwatchDeparture
   // A round trip through the Atlas always returns to Earth, even when
   // the unaffordable departure from Jupiter was for a different planet.
   const jovianDeparture = lift && local && shortfallDeltaV > 0
