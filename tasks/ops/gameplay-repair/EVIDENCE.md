@@ -333,3 +333,16 @@ Each of the corrected views above left the entire display clear. Also
 checked the [split countdown](lead/away/distant-manual-coast-471x511.png),
 [landscape coast](lead/away/distant-autopilot-coast-568x320.png) and
 [unanswered invitation](lead/away/offer-autopilot-burn-800x540.png).
+
+## A different departure from Saturn
+
+The lead loaded G16's ordinary release record on `746c62d5`, moving the
+ship to a circular orbit 100,000 km above Saturn with 3,000 kg of fuel.
+Longitude was zero and heading 90°. [Iapetus](lead/lift/shepherd-Iapetus.png)
+and [Phoebe](lead/lift/shepherd-Phoebe.png) started over the equator.
+[Titan](lead/lift/shepherd-Titan.png) started at 15° latitude. All three
+refused the direct route and suggested Shepherd on both WebKit and
+Chromium. Engage stayed disabled. On the smallest screen, opening sound
+options first exposed Fly silent. The first automated tap missed that
+step. The retained phone frames use Linux WebKit, the tablet Chromium.
+The [separate docking checks](G119/HANDOFF.md) stopped at a fresh quote.

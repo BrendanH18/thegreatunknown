@@ -567,3 +567,5 @@ and run non-browser checks on their respective Boats.
 | G120 | `bx_nmvh7xf3` | Reproduce OP62 steering, short portrait offer and cockpit instrument clearance without Controls during coasts and powered flight |
 | G121 | `bx_44332wjg` | Keep guidance and view buttons distinct with Controls open on short landscape phones |
 | G122 | `bx_6g6ssbjw` | Short portrait steering tray and instrument legibility when Controls is open |
+| Lead | `bx_ae7rs9mq` | Verify the Shepherd detour in the Autopilot menu on short portrait and tablet screens |
+| OP63 | `bx_fen56jbj` | Check Saturn detour guidance, measured departure states and the Jupiter encounter limitation |
