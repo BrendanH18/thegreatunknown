@@ -1,6 +1,8 @@
 import { readFileSync } from 'node:fs'
 import { afterEach, expect, test, vi } from 'vitest'
+import type { FlightPlayer } from '../src/cloud/player'
 import { arrivalTime, arrive, circularStart } from '../src/flight/arrival'
+import { flightProgress } from '../src/flight/flightProgress'
 import { restoredShip } from '../src/flight/journeyOrbit'
 import { overBudget } from '../src/flight/planning'
 import { verifyFlight } from '../src/game/flightRecord'
@@ -151,6 +153,86 @@ test('a manual countdown saves the actual approach and unarmed plan until igniti
       expect(phase()).toBe(expected)
     }
   } finally {
+    close()
+    voyage.dispose()
+  }
+})
+
+test('Collect queues the countdown checkpoint before verification or a same-task reload', async () => {
+  vi.stubGlobal('fetch', async () => new Response(readFileSync('public/catalogue/hyg-4.4.bin')))
+  const signal = new AbortController().signal
+  const voyage = await openVoyage('sol', 1, signal)
+  const { game, t, play, log, close } = openJourney(sol, 1, 'sol', arrive(earth, false))
+  vi.stubGlobal('window', new EventTarget())
+  vi.stubGlobal('document', Object.assign(new EventTarget(), { hidden: false }))
+  const header = { mode: 'sol' as const, seed: 1, time: arrivalTime, revision: 1 }
+  const write = vi.fn<FlightPlayer['archive']['write']>(async () => ({ ...header, revision: 2 }))
+  const capture = vi.fn<FlightPlayer['autosave']['write']>().mockResolvedValue(true)
+  const player = {
+    current: () => true,
+    keptSeparate: () => false,
+    flushSync: vi.fn(),
+    archive: { write },
+    autosave: { prepare: vi.fn(), write: capture, clear: vi.fn().mockResolvedValue(undefined) },
+  }
+  let progress: ReturnType<typeof flightProgress> | undefined
+  try {
+    const nodes = [{ time: arrivalTime + 2700, prograde: 10, normal: 0, radial: 0 }]
+    t.select('earth')
+    play.dispatch({ type: 'panel', panel: 'orbit' })
+    play.dispatch({ type: 'burn', nodes })
+    for (let i = 0; i < 1000 && t.planning.display.state === 'computing'; i++) t.planning.slice(0)
+    play.dispatch({ type: 'execute' })
+    t.warp(1)
+    play.dispatch({ type: 'scan' })
+    for (let i = 0; i < 300; i++) {
+      play.step(1 / 60)
+      play.present(0, 1 / 60)
+      log.observe()
+    }
+    expect(t.planning.display.guidance?.phase).toMatch(/aligning|waiting/)
+    expect(game.journal.data).toBe(4)
+    // The survey is already in the slot. Navigation can discard any work
+    // queued behind the first archive request, including an exit handler.
+    progress = flightProgress(
+      player as unknown as FlightPlayer,
+      t,
+      game,
+      log,
+      vi.fn(),
+      { voyage, time: t.current().time, verifyPrevious: vi.fn() },
+      { header, revision: 1, replacing: false },
+      false,
+    )
+    play.dispatch({ type: 'collect' })
+    log.observe()
+    progress.observe()
+    expect(write).toHaveBeenCalledOnce()
+    expect(capture).toHaveBeenCalledBefore(write)
+    const [, record, , , options] = write.mock.calls[0]!
+    expect(options?.commitId).toBeTruthy()
+    expect(capture).toHaveBeenCalledExactlyOnceWith(
+      record,
+      1,
+      false,
+      options!.commitId,
+      undefined,
+      {},
+    )
+    progress.preserve()
+    progress.dispose()
+    expect(capture).toHaveBeenCalledOnce()
+    await progress.flush()
+    expect(player.autosave.clear).not.toHaveBeenCalled()
+    const verified = await verifyFlight(capture.mock.calls[0]![0], voyage.authority, signal)
+    expect(verified.voyage.snapshot).toMatchObject({
+      nodes,
+      targetId: 'earth',
+      ship: { hold: 'manual' },
+      journal: { sampled: ['earth'], data: 4, resources: 2 },
+    })
+  } finally {
+    progress?.dispose()
     close()
     voyage.dispose()
   }

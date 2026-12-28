@@ -187,10 +187,17 @@ export function flightProgress(
     conflict = false
     if (version !== generation || signal.aborted) return
     dirty = false
-    preserved = undefined
-    claimed = undefined
     if (t.nav.warp <= 1) window.removeEventListener('beforeunload', leaving)
-    if (!player.autosave.reserved) await player.autosave.clear(mode).catch(() => {})
+    // A collection during retirement must still compare against our copy.
+    // A failed delete leaves that same ownership check for the next edit.
+    const retiring = preserved
+    try {
+      if (!player.autosave.reserved) await player.autosave.clear(mode)
+    } catch {
+      return
+    }
+    if (preserved === retiring) preserved = undefined
+    claimed = undefined
   }
 
   async function commit() {
@@ -214,11 +221,11 @@ export function flightProgress(
         preserved?.generation === version && preserved.revision === slot.revision
           ? preserved.commitId
           : crypto.randomUUID()
-      // A paid arrival is visible before the archive finishes verifying it.
-      // WebKit can discard a queued exit transaction behind another writer.
-      // Protect the adopted pose now, using the same snapshot and write ID.
+      // WebKit can discard an exit transaction queued behind even the
+      // archive's first read. Protect earned rewards and paid arrivals
+      // before verification, using the same safe snapshot and write ID.
       const firstSave = saveOnAdoption && checkpoints === 0
-      if (preserved ? preserved.commitId !== pendingCommit : firstSave)
+      if (preserved ? preserved.commitId !== pendingCommit : firstSave || rewardGeneration > 0)
         capture(state, pendingCommit)
       const expected = slot.header ?? (await player.archive.inspect(mode, write))
       // A blocked launch starts with revision zero and can acquire
@@ -310,15 +317,17 @@ export function flightProgress(
 
   function capture(state: Capture, commitId: string) {
     if (player.autosave.reserved) return
-    // A later edit may replace our arrival copy, never another tab's.
-    const refreshOf = preserved?.commitId ?? claimed?.commitId
+    // A failed refresh leaves the previous copy in place. A retry must
+    // still check its identity before replacing it.
+    const previous = preserved
+    const refreshOf = previous?.commitId ?? claimed?.commitId
     const copy = { generation, revision: slot.revision, commitId }
     preserved = copy
     void player.autosave
       .write(state.record, slot.revision, slot.replacing, commitId, refreshOf, context(state))
       .catch(() => {
         if (preserved !== copy) return
-        preserved = undefined
+        preserved = previous
         if (dirty) report(recoveryUnavailable)
       })
     return commitId
@@ -331,6 +340,10 @@ export function flightProgress(
     if (signal.aborted || conflict || !player.current()) return
     observe()
     coastProgress()
+    return preserveEdit()
+  }
+
+  function preserveEdit() {
     if (!dirty) return
     // Two tabs can recover the same copy. Hiding an untouched recovery
     // must not displace a newer edit in the other tab.
@@ -424,7 +437,12 @@ export function flightProgress(
       samples = journal.sampled
       upgrades = journal.upgrades
       edited()
-      if (rewarded) rewardGeneration = generation
+      if (rewarded) {
+        rewardGeneration = generation
+        // A slow earlier save delays the next commit. Capture this reward
+        // now against that write, then rebase only after it succeeds.
+        if (active && !signal.aborted && !conflict && player.current()) preserveEdit()
+      }
       if (!milestone && !stopping && timer === undefined)
         schedule(Math.max(editDelay, lastWrite + continuousDelay - performance.now()))
     }

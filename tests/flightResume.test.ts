@@ -868,6 +868,146 @@ test('survey warnings follow the last earned change through delayed commits, eve
   expect(progress.surveySave()).toBe('blocked')
 })
 
+test('successive rewards follow a slow replacement without rotating the backup twice', async () => {
+  const { progress, journal, snapshot, slot, write, autosave } = setup({ writeDelay: 2000 })
+  snapshot.mockImplementation(() => ({ samples: journal.sampled }) as unknown as FlightRecord)
+  slot.replacing = true
+  journal.discoveries = ['earth']
+  progress.observe()
+  expect(autosave.write).toHaveBeenCalledOnce()
+  const survey = autosave.write.mock.calls[0]![3]
+  expect(survey).toBeTruthy()
+  await vi.advanceTimersByTimeAsync(100)
+  expect(autosave.write).toHaveBeenCalledBefore(write)
+  expect(write.mock.calls[0]![4]).toMatchObject({ commitId: survey, preservePrevious: true })
+  for (const body of ['earth', 'moon']) {
+    journal.sampled = [...journal.sampled, body]
+    progress.observe()
+    expect(autosave.write).toHaveBeenLastCalledWith(
+      { samples: journal.sampled },
+      1,
+      true,
+      survey,
+      survey,
+      {},
+    )
+  }
+  progress.preserve()
+  expect(autosave.write).toHaveBeenCalledTimes(3)
+  expect(write).toHaveBeenCalledOnce()
+  await vi.advanceTimersByTimeAsync(2000)
+  expect(autosave.clear).not.toHaveBeenCalled()
+  expect(progress.surveySave()).toBe('pending')
+  const collection = write.mock.calls[1]![4]!
+  expect(collection.commitId).not.toBe(survey)
+  expect(collection.preservePrevious).toBe(false)
+  expect(autosave.write).toHaveBeenLastCalledWith(
+    { samples: ['earth', 'moon'] },
+    2,
+    false,
+    collection.commitId,
+    survey,
+    {},
+  )
+  await vi.advanceTimersByTimeAsync(2000)
+  expect(slot.revision).toBe(3)
+  expect(progress.surveySave()).toBe('ready')
+  expect(autosave.clear).toHaveBeenCalledExactlyOnceWith('sol')
+})
+
+test('Collect during retirement compares the old ID and keeps its own new reservation', async () => {
+  const { progress, journal, write, autosave } = setup()
+  let retire!: () => void
+  autosave.clear.mockImplementationOnce(() => new Promise<void>((resolve) => (retire = resolve)))
+  journal.discoveries = ['earth']
+  progress.observe()
+  await vi.advanceTimersByTimeAsync(0)
+  expect(autosave.clear).toHaveBeenCalledOnce()
+  const survey = write.mock.calls[0]![4]!.commitId
+  journal.sampled = ['earth']
+  progress.observe()
+  const collection = autosave.write.mock.calls[1]![3]
+  expect(collection).toBeTruthy()
+  expect(collection).not.toBe(survey)
+  expect(autosave.write).toHaveBeenLastCalledWith(
+    { target: 'earth' },
+    2,
+    false,
+    collection,
+    survey,
+    {},
+  )
+  retire()
+  await progress.flush()
+  expect(write.mock.calls[1]![4]!.commitId).toBe(collection)
+  expect(autosave.write).toHaveBeenCalledTimes(2)
+  expect(autosave.clear).toHaveBeenCalledTimes(2)
+})
+
+test('a timed-out deletion and failed refresh still require the survey ID on retry', async () => {
+  const { progress, journal, autosave, write } = setup()
+  const timeout = new DOMException('Timed out', 'TimeoutError')
+  autosave.clear.mockRejectedValueOnce(timeout)
+  journal.discoveries = ['earth']
+  progress.observe()
+  await progress.flush()
+  const survey = write.mock.calls[0]![4]!.commitId
+  expect(survey).toBeTruthy()
+  expect(progress.surveySave()).toBe('ready')
+
+  autosave.write.mockRejectedValueOnce(timeout)
+  write.mockRejectedValueOnce(timeout)
+  journal.sampled = ['earth']
+  progress.observe()
+  await progress.flush()
+  expect(autosave.write.mock.calls[1]![4]).toBe(survey)
+  expect(progress.surveySave()).toBe('storage')
+  await vi.advanceTimersByTimeAsync(10000)
+  expect(autosave.write.mock.calls[2]![4]).toBe(survey)
+  expect(autosave.clear).toHaveBeenCalledTimes(2)
+  expect(progress.surveySave()).toBe('ready')
+})
+
+test.each(['existing', 'unavailable'] as const)(
+  'a new sample leaves a recovery slot marked %s alone',
+  async (reserved) => {
+    const { progress, journal, autosave, write } = setup({ reserved })
+    journal.sampled = ['earth']
+    progress.observe()
+    progress.preserve()
+    await progress.flush()
+    expect(write).toHaveBeenCalledOnce()
+    expect(autosave.write).not.toHaveBeenCalled()
+    expect(autosave.clear).not.toHaveBeenCalled()
+  },
+)
+
+test.each(['unsafe', 'stale', 'changed pilot', 'disposed'])(
+  'a reward during a slow save cannot bypass a guard (%s)',
+  async (reason) => {
+    const { progress, ticks, journal, slot, snapshot, player, autosave, write } = setup()
+    // A competing revision also makes the outstanding compare-and-swap fail.
+    if (reason === 'stale') write.mockRejectedValueOnce(new ArchiveConflict())
+    ticks.nav.target = 'moon'
+    progress.observe()
+    const saving = progress.flush()
+    if (reason === 'unsafe')
+      snapshot.mockImplementation(() => {
+        throw Error('Burning')
+      })
+    if (reason === 'stale') progress.inspected({ ...slot.header, revision: 2 })
+    if (reason === 'changed pilot') player.current.mockReturnValue(false)
+    if (reason === 'disposed') progress.dispose()
+    journal.sampled = ['moon']
+    progress.observe()
+    progress.preserve()
+    expect(autosave.write).not.toHaveBeenCalled()
+    await saving
+    expect(write).toHaveBeenCalledOnce()
+    expect(autosave.write).not.toHaveBeenCalled()
+  },
+)
+
 test('a revision marker cannot turn an unreadable flight into a loadable update on focus', async () => {
   const { progress, slot, player, ticks, write, autosave, hide, failed } = setup()
   Object.assign(slot, { unreadable: true, header: undefined, revision: 0 })
