@@ -1,6 +1,8 @@
 import { afterEach, expect, it, onTestFinished, vi } from 'vitest'
 import { arrivalTime, circularStart } from '../src/flight/arrival'
 import { pacedSteps } from '../src/flight/pace'
+import { planMeeting } from '../src/physics/meeting'
+import { createDockPilot } from '../src/ship/dockPilot'
 import { createFlightAlert } from '../src/ui'
 import { solarSystem } from '../src/universe'
 import { openJourney } from './fixtures/journey'
@@ -87,6 +89,37 @@ it('keeps the refusal in flight when the idle pilot closes the deck during plann
     message: expect.stringContaining('hover and return'),
   })
 })
+
+it('retires a fuel refusal on transfer and stays clear after refuelling at Far Lantern', () => {
+  const { deck, computer, t, step, ship, play } = lunar(7900)
+  deck.command(approach)
+  for (let i = 0; i < 300 && computer.engaged; i++) play.step(dt)
+  expect(step().message).toContain('hover and return')
+  const ports = t.ports!
+  const tools = { createDockPilot, planMeeting }
+  expect(t.openPort(tools)).toBe('')
+  t.portCommand({ type: 'quote' }, 0)
+  t.portCommand({ type: 'cancel' }, 0)
+  t.portCommand({ type: 'close' }, 0)
+  deck.command({ type: 'toggle' })
+  expect(deck.view()?.message).toContain('hover and return')
+
+  expect(t.openPort(tools)).toBe('')
+  t.portCommand({ type: 'quote' }, 0)
+  t.portCommand({ type: 'confirm' }, 0)
+  expect(ports.display.message).toContain('Transfer complete')
+  expect.soft(deck.view()?.refused).toBe(false)
+  t.portCommand({ type: 'mode', mode: 'approach' }, 0)
+  for (let i = 0; i < 170 * 60 && !ports.display.reading?.ready; i++) play.step(dt)
+  t.portCommand({ type: 'capture' }, 0)
+  expect(ports.log.berth?.bodyId).toBe('moon')
+  t.portCommand({ type: 'service' }, 0)
+  t.portCommand({ type: 'depart' }, 0)
+  t.portCommand({ type: 'close' }, 0)
+  expect(ship.fuel).toBe(18000)
+  deck.command({ type: 'toggle' })
+  expect(deck.view()).toMatchObject({ active: true, refused: false, message: '', fuel: 18000 })
+}, 20000)
 
 it('flies the nearby affordable pass at 8,300 kg to the low hover', () => {
   const { deck, computer, step, quote, ship, play } = lunar(8300)

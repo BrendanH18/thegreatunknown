@@ -167,8 +167,14 @@ export function createLanding(
       display.north === 0
     )
   }
-  function setMode(mode: LandingMode, orbitalDescent = false) {
+  function resetNotices() {
     pending = null
+    info = ''
+    lastStop = null
+    refusal = ''
+  }
+  function setMode(mode: LandingMode, orbitalDescent = false) {
+    resetNotices()
     const d = read()
     if (descending && !orbitalDescent) computer?.disengage('')
     descending = orbitalDescent
@@ -183,9 +189,6 @@ export function createLanding(
     nav.warp = 1
     nav.rails = false
     if (!descending) ship.hold = 'manual'
-    info = ''
-    lastStop = null
-    refusal = ''
   }
   function refuse(reason: string) {
     // Keep the reason through normal pilot updates, even at accelerated pace.
@@ -392,12 +395,10 @@ export function createLanding(
   function updateClock(now: number) {
     time = now
     if (body.id !== ship.frameId) {
-      pending = null
+      resetNotices()
       body = source(ship.frameId).body
       prepared = ''
       preparation++
-      lastStop = null
-      if (info === terrainWarning) info = ''
       if (display) display.target = null
       if (controlled()) setMode('manual')
     }
@@ -596,6 +597,7 @@ export function createLanding(
         : null
     },
     updateClock,
+    resetNotices,
     get active() {
       return visible
     },

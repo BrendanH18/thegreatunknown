@@ -237,6 +237,9 @@ export function createTicks(
     const before = time
     const frozen = ports?.frozen
     ports?.command(c, level, (arrival, service) => {
+      // A committed station manoeuvre or fuel change invalidates the
+      // previous descent estimate. Merely inspecting a quote does not.
+      if (c.type !== 'capture' || ports?.attached) landing?.resetNotices()
       if (arrival !== undefined) {
         // Quotes can span several days at an outer planet. Thermal
         // integration supports at most one day in a vacuum trial.
