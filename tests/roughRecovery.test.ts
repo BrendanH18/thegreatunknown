@@ -193,6 +193,35 @@ it('keeps crossing uneven ground above 5.2 m until a clear patch lasts long enou
   expect(pilot.ship.fuel).toBeGreaterThan(0)
 })
 
+it('keeps moving east over a steep slope on Io after seven stops leave little fuel', async () => {
+  await landingRuntime()
+  const pilot = hover('io', 37.55770877908643, -137.8569636000006, 8, 203.04412061637) // 90 s
+  pilot.rate(0)
+  // Replay the old taps even though the ordinary cue now avoids these stops.
+  // East at 1.1 s, Zero rates 1.1 s later, then 6.2 s to brake and tap East again.
+  for (let attempt = 0; attempt < 7; attempt++) {
+    const wait = attempt === 0 ? 11 : 62
+    for (let i = 0; i < wait; i++) pilot.step()
+    pilot.rate(0, 1)
+    for (let i = 0; i < 11; i++) pilot.step()
+    pilot.rate(0)
+  }
+  let panel = pilot.step()
+  const move = 'Low fuel · Rough · Adjust East or North'
+  for (let i = 0; i < 60 && panel.cue !== move; i++) panel = pilot.step()
+  for (let i = 0; i <= 10; i++) {
+    if (i) panel = pilot.step()
+    expect(panel.hazard).toBe('Slope too steep')
+    expect(panel.cue).toBe(move)
+  }
+  pilot.rate(0, 1)
+  // Another stop here costs the fuel needed for touchdown.
+  expect(pilot.step().cue).toBe('Low fuel · Zero rates once clear')
+  const { stopped } = await pilot.recover(1, 0, 1)
+  expect(stopped).toBe(false)
+  expect(pilot.ship.fuel).toBeGreaterThan(0)
+})
+
 it.each([
   ['mercury', 44.80372813856996, 105.39956585504115, 3.9733383138664067, 160.8, 2, 1],
   ['moon', -36.912379805009785, 71.62307468242943, 4.0061883011832835, 68.17, 3, -1],
