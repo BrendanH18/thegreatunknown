@@ -706,3 +706,4 @@ and run non-browser checks on their respective Boats.
 | OP85 | `bx_8gr7237s` | Opus 5.6 High verify that the station departure caution now covers OP81 sideways drift during alignment through both faces without blocking a safe burn. |
 | G136 | `bx_vucwph2a` | Fix Cut from outside the deck while a fuel check is pending. Clarify feedback during an active descent and the requested pace during the check. |
 | OP82 | `bx_n8aj2prd` | Opus 5.6 High recheck OP77 and the low hover instructions after a 100× approach. Include the 375 × 553 uneven ground recovery and the 390 × 700 wrapped refusal. |
+| G137 | `bx_8vvzj9qw` | Correct the paused forecast on Rate, settled descents and low fuel per OP83. Use real landing and unsafe descent tests. Preserve healthy coasts and Cut. |
