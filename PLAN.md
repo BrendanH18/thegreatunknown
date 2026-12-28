@@ -480,6 +480,9 @@ Before recommending promotion, check all of the following on the combined build.
 - Move sideways to find a clear site. Follow the next warning at
   the end of the fuel reserve. Check a low valley, a climb to service
   in Sandbox and the actual cost of leaving Mars.
+- Finish the first survey on the ground. Check what the pilot can do
+  with the data and resources just earned, including buying a drive
+  before launch and getting back to Earth with both fares paid.
 
 Record the outcomes in the [repair handoff](tasks/ops/gameplay-repair/HANDOFF.md)
 and [Opus 5.6 High log](reviews/LOG.md#integrated-gameplay-reviews--opus-56-high).

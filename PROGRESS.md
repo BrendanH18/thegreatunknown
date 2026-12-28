@@ -1846,3 +1846,11 @@ survived without a launch. The [slow arrival checks](tasks/ops/gameplay-repair/G
 recovered a paid jump at 17,500 kg even when the first two archive
 opens each took 3.5 seconds. An unavailable recovery slot now triggers
 a warning if the verified save is still outstanding.
+
+On a [dry Mars flight](tasks/ops/gameplay-repair/EVIDENCE.md#a-dry-survey-and-a-valley-climb)
+the pilot could scan and collect with Launch disabled, then reload with
+both proofs. In a Moon valley the survey needed a climb. The 320 × 480
+panel now keeps the selected speed, Pad gap and next step visible
+together. The pilot returned to the ground with 765 kg on the gauge.
+[Gear deployment](tasks/ops/gameplay-repair/G153/HANDOFF.md) also
+preserves a low fuel warning in a slow Rate hover on Mars and Io.

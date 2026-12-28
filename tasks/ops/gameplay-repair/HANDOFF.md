@@ -88,7 +88,9 @@ belong to the revisions identified there.
    showing on the gauge. The [last few seconds of a sideways flight](G150/HANDOFF.md)
    can call for Settle while the pilot is still slowing down.
    The [mission](G147/HANDOFF.md) names a reachable action on the ground
-   instead of asking for an unaffordable climb.
+   even when the tank is empty. At a [site below mean height](G151/HANDOFF.md)
+   it can guide a short climb to scanner range. A ship without fuel for
+   orbit may still be able to [reach Service or a jump](G152/HANDOFF.md).
 
 ## Other routes and recovery
 

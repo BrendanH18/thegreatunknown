@@ -1208,3 +1208,11 @@ alongside Exploration when loading, transferring or replacing a save.
 - A landing can cost the return trip. Let a pilot without the fuel
   to leave finish an eligible survey from the ground. Preserve the
   actual climb requirements and the limits on surface service.
+- On short phones separate the landing instruments from the scrolling
+  controls when there is room for one full row. Show the selected speed
+  and axis beside the slider. A pilot adjusting Vertical must be able
+  to see when to stop climbing.
+- Keep a fuel warning through gear deployment. Distinguish the tilt
+  during a powered turn from unsafe tilt at touchdown. Keep the same
+  contact limits. A last-second command to settle through fast drift
+  can lose the ship even when it has enough fuel left.

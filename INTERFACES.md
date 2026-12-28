@@ -2325,8 +2325,16 @@ repeat the stop command once the target is zero. The display allows
 for the controller's small tilt during braking. The actual touchdown
 limits are unchanged. Move off rough ground before settling.
 
-On the pads, check the airless ascent estimate before recommending
-To orbit. In air, test the ideal energy for leaving the atmosphere.
-When fuel falls short, offer a valid scan or dust collection from
-the ground if the next mission step permits it. Otherwise point to
-saved flights. Mean height must be nonnegative for the scanner.
+On the pads, check whether the active survey can continue here. The
+scanner needs nonnegative mean height. Even an empty tank allows a
+first scan and dust collection from a suitable site. Disable Launch
+when dry. For a reachable reading above a valley, allow fuel for Rate,
+Zero rates, the survey and a return via Approach and Settle. Keep the
+target in metres of Pad gap and the live speed visible near the slider.
+
+Check thrust, air, the orbital goal and the ascent controller's fuel
+estimate before recommending To orbit. If that fails, an affordable
+vertical climb may still clear both high terrain and the atmosphere.
+Service requires Sandbox. For an Exploration jump, budget for the
+necessary fares and journal space. A quote still needs confirmation.
+Show saved flights when none of these actions is available.

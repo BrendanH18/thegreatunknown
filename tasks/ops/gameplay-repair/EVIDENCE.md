@@ -781,3 +781,39 @@ rates followed by three seconds of hover left too little fuel.
 From 3 m with faster drift, the pilot needed to stop first. Settle
 at the first cue left 6 kg. The panel cannot promise a safe landing
 after a longer wait or over a different slope.
+
+## A dry survey and a valley climb
+
+Both flights start from [seed 1 landings](G152/HANDOFF.md). Test setup
+sets the fuel on stable support and verifies the flight. The [browser
+tests](../../../tests/m6-onboarding/approach.pw.ts) then resume the saved
+flight as a guest, use the real controls and read back the local archive.
+The clock advances in fixed steps. These 320 × 480 Chromium captures
+show the changes through `2749b668`.
+
+* [On Mars with no fuel](lead/landing/dry-mars.png), Launch is disabled.
+  The warning names the available action. Close the controls, scan and
+  [collect](lead/landing/dry-survey.png). Reloading kept the ship on the
+  pads with the discovery, sample and empty tank.
+* In a [Moon valley](lead/landing/valley-start.png) the ship rests
+  222 m below mean height. It cannot scan from the pads. The display
+  gives the pilot a target of 233 m above the ground. Launch and raise
+  Vertical to +10 m/s. [Previously](lead/landing/valley-before.png) the
+  slider displaced the readings the pilot needed to know when to stop.
+  [During the climb](lead/landing/valley-up.png) Pad gap now reads
+  242.5 m above the selected speed. The pilot can see Zero rates in
+  the mission step.
+* At [hover](lead/landing/valley-hover.png), close the panel and scan.
+  [Collecting dust](lead/landing/valley-survey.png) earns the sample.
+  The warning is still visible because a powered hover cannot be
+  saved. Reopen the controls, use Auto → Approach to return to 8 m
+  and select Rate → Settle. [After touchdown](lead/landing/valley-landed.png)
+  the display shows 765 kg and File report. The device save now
+  contains both proofs, the landed ship and over 700 kg.
+
+The [Io and Mars flights](G153/HANDOFF.md) cover a separate case.
+At 3 m, deploying the gear could hide the fuel warning until the tank
+ran dry. All four Io recoveries in the controller test landed with full
+integrity. The [braking runs](G154/HANDOFF.md) distinguish a controlled
+turn above the ground from a tilt too close to touchdown. A pilot who
+ignores the first warning for nine seconds can still lose the ship.
