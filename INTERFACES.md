@@ -1861,6 +1861,16 @@ once. Resume only the matching, unambiguous write for the same pilot,
 mode and seed after the normal checks. If another tab won the recovery
 slot and the write failed, keep the requested start.
 
+Hand off that same ID on either `pagehide` or `beforeunload` while the
+writer is live. A hidden flush can already have queued the write.
+Another tab reserving recovery blocks a new copy, but the matching
+pending write still has its ID. A disposed writer cannot update history.
+An offline pilot can resume this entry's committed interruption without
+the chooser only when the verified slot follows its base revision and
+the write ID, seed, mode and one-use exit receipt agree. Keep the
+offline notice in flight. Fresh requests, Continue and checkpoint
+receipts still need the offline check.
+
 After Continue or a successful New flight or Load from Flights, retain
 the actual mode and seed for this history entry. `pendingQuery` allows
 non-default Earth and Sandbox seeds here. Public launch links accept
@@ -1934,9 +1944,19 @@ at the current tilt and trim. Check whether the ship can exceed 0.7 m/s
 down within ten seconds and would still exceed that speed at the pads.
 Within 5 km, give this risk priority in the final 40 m, when full thrust
 cannot brake the ship, or when ten seconds of travel plus full upright
-braking would use up the clearance. This estimate ranks the warning.
-It never sets thrust.
-Approach and Rate can coast intentionally while the controller brakes.
+braking would use up the clearance. Above 5 km in atmosphere, also
+check a descending surface crossing within one minute of travel at
+current speed plus the stopping distance without gravity. Account for
+tangential speed, mass, attitude and current thrust before giving the
+warning priority. These estimates rank the warning. They never set thrust.
+
+During a guided descent on an airless world, check that the ship has
+thrust and room to turn and brake. A healthy coast or sideways burn
+can have a projected impact without needing intervention. Handover,
+fuel loss and controller failure must restore the relevant warnings.
+Cut keeps settling telemetry while the gear supports the ship. Rate
+warns about the requested speed in the last 40 m. The HUD reuses
+one alert readout across samples.
 
 The flight focus callback calls `hud.dismissPanel()` before focusing the
 canvas. An accepted command can return to flight in the same event as
@@ -2077,6 +2097,12 @@ may pay for the drive without giving up an engine or shield upgrade.
 On an unsettled pass, use the current range. In a settled orbit, the
 guide and journal can also suggest a survey near the next periapsis.
 A suggestion never engages a program, spends fuel or makes a trade.
+
+Before suggesting a second scan that would end the shield exchange,
+check whether the pilot still needs dust for the drive. If so, agree
+on collection access in the guide and objective. For a lower orbit,
+budget the fitted jump fare and 100 kg for the station approach.
+The pilot must compare this limit to a live quote before scanning.
 
 In bound Jupiter orbit, try the local survey, existing upgrades and
 both fares before recommending a moon for the return to Earth.
