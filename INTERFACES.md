@@ -2378,8 +2378,9 @@ its speed, even if the ship is still descending toward periapsis.
 The pilot chooses when to use Approach. An active engine fault or
 a need for immediate braking takes priority.
 
-At a free Rate hover from 3.5 to 5 m, uneven ground or a sideways
-move can add 11 seconds to the fuel warning. Keep this allowance
+At a free Rate hover within 5 m, a sideways move can add 11 seconds
+to the fuel warning. Uneven ground adds the same allowance within
+5.2 m, even when holding position. Keep this allowance
 through a low Settle while moving or over uneven ground. Over a clear
 site, keep the separate stop until the drop alone would leave less
 than three seconds of hover fuel. After Zero rates, show Stopping drift
@@ -2387,12 +2388,17 @@ while at least 15 seconds of hover remain beyond descent and braking
 and drift is at least 0.08 m/s. With less time, Settle can combine
 braking a slow drift with descent. Gear limits and fuel use are unchanged.
 
-For a low-fuel Settle at −0.5 m/s on uneven ground, show the stop
-instruction from 5.2 m. That includes 0.2 m for sampling and changes
-in clearance. Keep 3.5 m as the minimum to interrupt descent. After
-the pilot requests zero vertical speed, a slow sidestep remains
-available down to 3.2 m if the engines are firing and the projected
-stop clears 3 m. Landing contact uses Rapier’s internal edge correction
+Over uneven ground, a powered Settle or slower Rate descent calls for
+Zero rates from 5.2 m down to 3.5 m. That includes 0.2 m for sampling
+and changes in clearance. Use the same stop instruction with or without
+a fuel warning. After the pilot selects zero vertical speed, keep the
+slow sidestep available in powered free flight above 3 m when the
+projected stop also clears 3 m. Estimate the stop from the current gap
+plus vertical speed divided by the Rate damping of 1.5/s. This assumes
+unchanged ground height. A steep slope or unsafe move can still call
+for a climb.
+
+Landing contact uses Rapier’s internal edge correction
 on the terrain. It leaves the terrain heights, three-pad test,
 120-tick hold, crash limits and saved footprint unchanged.
 

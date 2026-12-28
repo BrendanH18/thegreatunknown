@@ -1250,7 +1250,9 @@ alongside Exploration when loading, transferring or replacing a save.
 - Give the pilot three seconds to stop a slow Settle on uneven ground.
   A pilot who already asked to hover can finish braking below 3.5 m
   if the estimated stop stays clear of the gear. Keep the warning
-  about fuel active through that change.
+  about fuel active through that change. Use the same decision over
+  uneven ground with a larger fuel reserve. Adding fuel must not turn
+  a safe request to stop into an instruction to climb.
 - Ignore internal triangle seams when computing pad contact normals.
   Retain the need for three supporting feet and a stable hold. A ship
   balanced on two pads does not get a landing, a save or a free push.
