@@ -159,6 +159,40 @@ it.each([
   },
 )
 
+it('keeps crossing uneven ground above 5.2 m until a clear patch lasts long enough on Mars', async () => {
+  await landingRuntime()
+  const pilot = hover('mars', -6.834905346312986, -143.14791562182268, 6, 168.25) // 36 s of hover
+  pilot.rate(-0.5)
+  let panel = pilot.step()
+  for (let i = 0; !panel.instruction && i < 20; i++) panel = pilot.step()
+  // Stop Settle promptly, then allow two seconds per tap after reaching hover.
+  expect(panel.instruction).toBe('Rough · Zero rates')
+  for (let i = 0; i < 3; i++) expect(pilot.step().instruction).toBe('Rough · Zero rates')
+  pilot.rate(0)
+  panel = pilot.step()
+  for (let i = 0; Math.abs(panel.display.reading.vertical) >= 0.08 && i < 20; i++) {
+    panel = pilot.step()
+  }
+  expect(Math.abs(panel.display.reading.vertical)).toBeLessThan(0.08)
+  for (let i = 0; i < 20; i++) expect(pilot.step().hazard).toBe('Uneven ground')
+  pilot.rate(0, 0, -1)
+
+  // A premature stop here costs the fuel needed to reach the second clear patch.
+  let crossing = 0
+  for (; crossing < 60; crossing++) {
+    panel = pilot.step()
+    expect(panel.hazard).toBe('Uneven ground')
+    expect(panel.display.reading.gap).toBeGreaterThan(5.2)
+    if (panel.cue) break
+    expect(panel.instruction).toBe('Zero rates once clear')
+  }
+  expect(crossing).toBeGreaterThanOrEqual(20)
+  expect(panel.cue).toBe('Low fuel · Zero rates once clear')
+  const { lostClearance } = await pilot.recover(0, -1, 2)
+  expect(lostClearance).toBe(true)
+  expect(pilot.ship.fuel).toBeGreaterThan(0)
+})
+
 it.each([
   ['mercury', 44.80372813856996, 105.39956585504115, 3.9733383138664067, 160.8, 2, 1],
   ['moon', -36.912379805009785, 71.62307468242943, 4.0061883011832835, 68.17, 3, -1],
