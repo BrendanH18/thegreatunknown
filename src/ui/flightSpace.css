@@ -1109,10 +1109,11 @@
     }
   }
   @media (max-width: 470px) and (min-height: 480px) {
-    /* Keep the same sound row through the invitation, feedback and lesson.
+    /* Keep the same sound row through the lesson and surface flight.
        On wider phones time warp already fits beside the flight tools. */
     @media (min-height: 601px), (min-width: 436px) {
-      &:has(.tgu:not(.stationOpen) > section[hidden]):has(.guidance[hidden] ~ .lesson) {
+      &:has(.tgu:not(.stationOpen) > section[hidden]):has(.guidance[hidden] ~ .lesson),
+      &:has(.tgu.landingOpen:not(.walking) > .guidance[hidden] ~ section[hidden]) {
         --sound-row: 98px;
         @media (min-width: 436px) {
           --sound-row: 54px;
@@ -1207,6 +1208,18 @@
         white-space: nowrap;
       }
     }
+    /* Keep the choice below warp, above the ship's nose. Leave one
+       row for sound before the lesson or, when hidden, the flight log. */
+    @media (min-height: 741px) {
+      &:has(.tgu > .guidance[hidden] ~ section:not([hidden])) {
+        & > .flight-sound {
+          --sound-top: 118px;
+        }
+        & .tgu > header {
+          margin-bottom: 116px;
+        }
+      }
+    }
     /* The landing deck lifts the tray further. When a tall phone still
        shows the invitation, use the space just above the steering keys. */
     &:has(.tgu.landingOpen > section:not([hidden])) > .flight-sound:not([hidden]) {
@@ -1278,6 +1291,42 @@
   @media (min-width: 471px) and (max-width: 509px) and (min-height: 511px) and (max-height: 760px) {
     & .tgu footer .flight {
       left: -4px;
+    }
+  }
+}
+
+/* With both decks open, tall phones can keep the same left and right
+   controls as ordinary flight. Leave the hull and camera drag area clear.
+   Shorter views need the two-row tray to clear the sound choice. */
+@media (375px <= width <= 470px) and (min-height: 812px) {
+  .tgu.with-entry.landingOpen:not(.paused, .walking, .cockpit, :has(> .lesson))
+    > .guidance[hidden]
+    ~ section:not([hidden]) {
+    --tray-edge: 4px;
+    bottom: calc(var(--deck-height) + 64px);
+    pointer-events: none;
+    & .axes {
+      grid-template-columns: 44px 44px 1fr 44px 44px;
+      grid-auto-flow: row dense;
+      column-gap: 2px;
+      & button:is([value='pitchUp'], [value='yawLeft'], [value='rollLeft']) {
+        grid-column: 1;
+      }
+      & button:is([value='pitchDown'], [value='yawRight'], [value='rollRight']) {
+        grid-column: 2;
+      }
+      & button:is([value='liftUp'], [value='strafeLeft'], [value='forward']) {
+        grid-column: 4;
+      }
+      & button:is([value='liftDown'], [value='strafeRight'], [value='backward']) {
+        grid-column: 5;
+      }
+      & button[value='cut'] {
+        grid-area: 4/1;
+      }
+      & button[value='thrust'] {
+        grid-area: 4/5;
+      }
     }
   }
 }
