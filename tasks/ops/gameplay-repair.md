@@ -98,3 +98,5 @@ files and sends each change through independent Claude review.
 | RA15 | `bx_be4qpa9e` | Recheck landing power, pause and heading holds with G32 |
 | Lead | `bx_ged3myc7` | Recover from a pre-ignition abort without an extra button and clear stale countdowns |
 | Lead | `bx_nxrcrsyb` | Resume the latest eligible offline flight and accurately label account and storage issues |
+| G38 | `bx_68qfvn97` | Preserve the chosen Earth Return mode through a reload or clearly distinguish Restart |
+| RA16 | `bx_q8hw38xe` | Recheck resumed arrivals, fuel reserves and low-fuel guidance from Mars and Earth |
