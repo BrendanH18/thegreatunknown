@@ -209,7 +209,23 @@ test('Approach explains the fuel shortfall before the first lunar descent', asyn
   await expect(deck.locator('.ldStatus')).toHaveText(/manual/i)
   const reason = deck.locator('.ldPilot')
   await expect(reason).toContainText(/(fuel|Δv).*hover/i)
-  await expect(reason).toBeInViewport({ ratio: 0.99 })
+  // WebKit can round off the bottom padding. Check the actual text,
+  // including the last line if the reason wraps in a narrow window.
+  expect(
+    await reason.evaluate((label) => {
+      const range = document.createRange()
+      range.selectNodeContents(label)
+      const lines = Array.from(range.getClientRects())
+      return (
+        lines.length > 0 &&
+        lines.every(
+          (line) =>
+            label.contains(document.elementFromPoint(line.left + 1, line.top + 1)) &&
+            label.contains(document.elementFromPoint(line.right - 1, line.bottom - 1)),
+        )
+      )
+    }),
+  ).toBe(true)
   await snap(page, 'moon-refusal')
   // Wait past the time at which the old shortcut fired the first burn.
   await advance(page, 65 * 60)

@@ -673,3 +673,6 @@ and run non-browser checks on their respective Boats.
 | G125 | `bx_feqec45j` | Reveal the two Auto choices after a real tap on a short phone and keep the refusal and crew controls readable. |
 | G126 | `bx_57v5w84m` | Reconcile the live engine state, control ownership and Cut message when reopening the landing panel during guided flight. |
 | OP71 | `bx_jg4ad9fc` | Check the tall powered controls, evidence and OP69 follow-up. G126 owns the conflicting engine text. |
+| Lead | `bx_55vd59d4` | Check a viable descent via the very same Auto menu after changing lunar altitude, through handover. |
+| Lead | `bx_4andnnn6` | Recheck the open interaction tray and the sound bar on a tall cockpit with the first invitation unanswered. |
+| OP70 | `bx_qnx72zv4` | Independent Opus 5.6 High recheck of G124 orbital descent fuel budgeting, handover and the real stock lunar route |

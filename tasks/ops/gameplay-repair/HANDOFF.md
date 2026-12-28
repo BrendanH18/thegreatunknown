@@ -59,6 +59,12 @@ belong to the revisions identified there.
    with the landing controls open. A refused assist preserves braking.
    A request for thrust on an empty tank now triggers a [warning](G81/HANDOFF.md)
    even though the engine delivers no thrust.
+   [Pause and Disengage](G123/HANDOFF.md) have separate touch targets
+   even with the tutorial, landing deck and steering keys open.
+   [Approach](G124/HANDOFF.md) checks the fuel needed for braking, hover
+   and return to orbit before it takes the controls. On the [stock Moon
+   flight](EVIDENCE.md#fuel-for-the-first-lunar-descent) this saved the
+   pilot two futile burns.
 
 ## Other routes and recovery
 

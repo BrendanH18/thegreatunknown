@@ -481,11 +481,11 @@ touch views. Native hardware remains untested.
 ### Sound during powered guidance with both panels open
 
 OP69 suggested checking a tall phone during powered flight. At 390 × 844
-all four button corners accepted taps, but [the top of the sound choices
+all four button corners passed hit tests, but [the top of the sound choices
 was behind guidance](lead/landing/tall-before.png). With both Landing
 controls and Controls open, the two rows of readings now use the space
 directly under navigation. The new tests check where the full background
-ends in addition to tapping the buttons.
+ends in addition to checking the tap targets.
 
 Compare [lunar descent](lead/landing/tall-descent.png), [climb](lead/landing/tall-climb.png)
 and [alignment for the departure burn](lead/landing/tall-burn.png) with
@@ -493,3 +493,21 @@ the shorter views above. The five scenarios passed in each browser on
 the layout committed in `1229e8bf`. These images show an additional
 issue under investigation in G126. The landing deck retained “Engines
 off” from a previous Cut while the tray indicated thrust.
+
+### Fuel for the first lunar descent
+
+I started the Earth tutorial in a fresh browser, flew to the Moon with
+Autopilot and chose **Flights → Landing controls → Auto → Approach**.
+In the original Chromium run the ship had 3,908 kg at the start,
+[began braking](lead/landing/moon-burn.png) and
+[gave up with 3,800 kg](lead/landing/moon-stopped.png). The panel
+suggested checking the trajectory. The ship needed fuel.
+
+With the [fuel check](G124/HANDOFF.md) in place, Chromium and Linux
+WebKit stayed in manual flight and kept the same tank reading through
+65 seconds of simulated time. The [WebKit refusal](lead/landing/moon-refused.png)
+explains why. The first test flagged two pixels of padding. The
+revised check tests both ends of each line of text for obstruction.
+This run also exposed a [menu below the fold](lead/landing/moon-menu.png).
+The automated tap could scroll to Approach before pressing it, masking
+the problem for a player who didn't know the choice was there.
