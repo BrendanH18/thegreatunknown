@@ -1111,3 +1111,9 @@ alongside Exploration when loading, transferring or replacing a save.
 - Show that autosave has paused before a survey. Warn of losing earned
   rewards only when the checkpoint actually lacks them. The flight
   writer knows that even after the collection message has faded.
+- Extend the first drive exchange to both Exploration starts. A pilot
+  who surveyed Venus first and bought Main engine 1 had no affordable
+  transfer home and no way to earn the missing data in that orbit.
+  Offer full credit toward the drive before a second discovery, only
+  if a direct purchase is unaffordable. Keep both jumps and the local
+  transfer to Meridian at their ordinary prices.

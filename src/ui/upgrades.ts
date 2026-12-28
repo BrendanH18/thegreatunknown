@@ -60,7 +60,7 @@ function purchase(records: Records, item: Upgrade, cost: { data: number; resourc
     if (missing.length) {
       lines.push('Short of Jump drive 1 by ' + missing.join(' and ') + '. Each body pays once.')
       if (
-        records.mode === 'unknown' &&
+        records.mode !== 'sandbox' &&
         records.discoveredIds.length === 1 &&
         (item === 'engine' || item === 'shield')
       )

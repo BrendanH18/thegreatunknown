@@ -302,7 +302,7 @@ The **Exploration → Earth** survey completes when you return to a bound Earth 
 <br />
 
 - **Scan, name &amp; upgrade:** Target a world, scan (`F`), and collect orbital dust (`C`). Open **Flights → Flight journal** to name your discovery and compare it against Earth, then spend survey data and resources in **Flights → Upgrades**.
-- **Reaching the stars:** In The Great Unknown, if your first engine or heat shield leaves you short of a jump drive, choose **Review trade-in** in Upgrades before your second survey. Check the credit and remaining balance, then confirm to exchange that upgrade for the drive. You keep your scanner.
+- In either Exploration start, if your first engine or heat shield leaves you short of a jump drive, choose **Review trade-in** in Upgrades before your second survey. Check the credit and remaining balance, then confirm to exchange that upgrade for the drive. You keep your scanner. The exchange does not refill your tank.
 - **Explore an unknown system:** Start **Exploration → The Great Unknown** (try seed `42`), unlock the **Jump drive**, and open **Galaxy Atlas** (`G`) → **Browse stars → Survey targets**.
 - **Visit a binary star:** Start **Sandbox** (seed `0`), press `G`, browse **Explore regions** across the Milky Way, or choose **Browse stars → Binary stars** (`gen/1/0,10,0/1`) to preview the orbiting pair and jump. Return to Sol anytime via **Browse stars → Visits → Sol**.
 

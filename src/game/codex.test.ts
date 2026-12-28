@@ -254,17 +254,37 @@ it.each(['sol', 'unknown'] as const)('limits the one-time drive trade in %s', (m
   game.act({ type: 'collect' }, first)
   game.act({ type: 'upgrade', item: 'shield' }, first)
   const trade = { type: 'upgrade', item: 'jump', tradeIn: 'shield' } as const
-  if (mode === 'unknown') {
-    expect(indexRecords(game.journal).driveTrade?.item).toBe('shield')
-    const second = orbit(moon, 5)
-    game.act({ type: 'scan' }, second)
-    game.advance(second, 4)
-  }
+  expect(indexRecords(game.journal).driveTrade?.item).toBe('shield')
+  const second = orbit(moon, 5)
+  game.act({ type: 'scan' }, second)
+  game.advance(second, 4)
   const before = structuredClone(game.journal)
   expect(indexRecords(before).driveTrade).toBeNull()
   expect(game.act(trade, first).accepted).toBe(false)
   expect(game.journal).toEqual(before)
 })
+
+it.each(['engine', 'shield'] as const)(
+  'trades a blocking first %s purchase at Venus once',
+  (item) => {
+    const game = createProgression('sol', 1)
+    const f = orbit(sol.bodies.find((body) => body.id === 'venus')!)
+    game.act({ type: 'scan' }, f)
+    game.advance(f, 4)
+    game.act({ type: 'collect' }, f)
+    expect(game.act({ type: 'upgrade', item }, f).accepted).toBe(true)
+    expect(game.act({ type: 'upgrade', item: 'jump' }, f).accepted).toBe(false)
+    const trade = { type: 'upgrade', item: 'jump', tradeIn: item } as const
+    expect(game.act(trade, f).accepted).toBe(true)
+    expect(game.journal).toMatchObject({
+      data: 2,
+      resources: 1,
+      upgrades: { jump: 1, [item]: 0 },
+    })
+    expect(game.act(trade, f).accepted).toBe(false)
+    expect(indexRecords(game.journal).driveTrade).toBeNull()
+  },
+)
 
 it.each(['sol', 'unknown', 'sandbox'] as const)(
   'quotes actual purchases and caps in %s',

@@ -1974,6 +1974,9 @@ acquisition limit. A timeout selects WebGL2 without granting a late
 device ownership of the canvas. Neither limit changes save verification.
 
 `driveTrade` computes eligibility and the exact credit from the journal.
+Both Exploration starts qualify with exactly one discovery and its dust.
+Only a blocking level-one engine or heat shield is eligible. Apply its
+credit to Jump drive 1 in the same operation and retain the scanner.
 The upgrade action names the item being exchanged. Only the eligible
 first drive exchange permits a level decrease in the event log and
 history. `dustRange(body)` returns metres for collection, survey offers,

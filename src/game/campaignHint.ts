@@ -253,7 +253,9 @@ function nextStep(f: Flight, j: Journal, o: Observations, atHome: boolean, hasSt
     )
     if (!next.unmet.length) return next.review
     const trade = driveTrade(j)
-    if (trade)
+    // The exchange stays available in Upgrades. Keep the Moon survey
+    // as the next way to earn a drive when starting near Earth.
+    if (trade && (j.mode === 'unknown' || f.primary.body.id !== 'earth'))
       return hint(
         'Review drive trade-in',
         `Flights → Upgrades · Trade your ${trade.item} upgrade for Jump drive 1 before your next survey.`,
