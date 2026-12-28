@@ -129,6 +129,13 @@ function landingFuelRisk(flight: Flight, landing: LandingDisplay) {
     landing.phase === 'lifting'
   )
     return false
+  // The small climb away from a rough site is part of landing. Even
+  // with an atmosphere, leave time for a slow drop and another move.
+  if (mode === 'rate' && landing.vertical > 0) {
+    const action = lowRateAction(landing)
+    if (action === 'climb' || action === 'hover')
+      return ship.deltaV < gravity * (gap / settleSpeed + reserveSeconds) + Math.hypot(east, north)
+  }
   if (primary.body.atmosphere) {
     // A Settle from hover takes longer than the pilot's 15 s warning.
     // Budget the slow final drop on either side of gear deployment.
