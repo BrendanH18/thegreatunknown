@@ -649,7 +649,14 @@ function openPanel(
         let transferred = false
         await replacing(async () => {
           await showTransfer(
-            { config, clerk, session, owner: pilot, previous: pilot },
+            {
+              config,
+              clerk,
+              session,
+              owner: pilot,
+              previous: pilot,
+              activeMode: guard?.replacement ? undefined : guard?.mode,
+            },
             signal,
             () => {
               transferred = changed = true

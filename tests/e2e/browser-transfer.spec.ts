@@ -539,6 +539,7 @@ test('signup can transfer Earth and leave a newer account Sandbox for a later de
     await expect(sandbox).toBeFocused()
     await sandbox.press('Space')
     await expect(all).toBeChecked()
+    await expect(panel(page)).not.toContainText('ends your active flight')
     await expect(button(page, 'Transfer and replace')).toBeEnabled()
     await all.uncheck()
     await expect(button(page, 'Transfer selected')).toBeDisabled()
@@ -1520,7 +1521,7 @@ test('a browser transfer replacing the open account flight requires a reviewed l
   const ready = { timeout: 60000 }
   try {
     await lowDetail(page)
-    await seed(page, [{ text: legacy(3) }])
+    await seed(page, [{ text: legacy(3) }, { text: legacy(6) }])
     await page.evaluate(({ selection, user }) => localStorage.setItem(selection, user), {
       selection,
       user: pilot.user,
@@ -1532,9 +1533,36 @@ test('a browser transfer replacing the open account flight requires a reviewed l
     await expect(page.locator('.flight-cloud header p')).toHaveText('Cloud up to date', ready)
     const outgoing = (await flightStorage(page, 'sol', true))!.slot
     expect(outgoing.target).toBe('mars')
+    await page.getByLabel('Save slot').selectOption('sandbox')
+    const desktop = page.viewportSize()!
+    await page.setViewportSize({ width: 390, height: 844 })
     await button(page, transfer).click()
+    const warning =
+      'Transferring Exploration · Earth ends your active flight. Load a save to continue.'
+    const earth = panel(page).getByRole('checkbox', { name: 'Exploration · Earth' })
+    await expect(earth).not.toBeChecked()
+    await expect(panel(page).getByRole('checkbox', { name: 'Sandbox' })).toBeChecked()
+    await expect(panel(page)).not.toContainText('ends your active flight')
+    await panel(page).getByRole('checkbox', { name: 'Select all slots' }).click()
+    await expect(earth).toBeChecked()
+    await expect(panel(page).getByText(warning)).toBeInViewport({ ratio: 1 })
+    const confirm = button(page, 'Transfer and replace')
+    await expect(confirm).toHaveAccessibleDescription(warning)
+    await expect(confirm).toBeInViewport({ ratio: 1 })
+    await capture(page, 'active-batch')
+    await earth.uncheck()
+    await expect(panel(page)).not.toContainText('ends your active flight')
+    await button(page, 'Transfer selected').click()
+    await expect(panel(page)).toContainText('Skipped Exploration · Earth.', ready)
+    await button(page, 'Done').click()
+    await expect(page.locator('.flight-cloud')).toContainText('Your current flight is still open')
+    await page.setViewportSize(desktop)
+    await button(page, transfer).click()
+    await expect(button(page, 'Replace account flights')).toHaveAccessibleDescription(warning)
+    await capture(page, 'active-single')
     await button(page, 'Replace account flights').click()
     await expect(panel(page)).toContainText('1 flight uploaded.', ready)
+    await expect(panel(page)).not.toContainText('ends your active flight')
     await button(page, 'Done').click()
     await button(page, 'Review flights').click()
     await expect(button(page, 'Review current save')).toBeEnabled(ready)

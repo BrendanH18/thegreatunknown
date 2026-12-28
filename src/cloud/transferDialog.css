@@ -84,6 +84,12 @@ dialog.browser-transfer {
     border-top: 1px solid #405872;
     padding: 12px var(--inset) var(--inset);
   }
+  & footer span {
+    flex-basis: 100%;
+    &:empty {
+      display: none;
+    }
+  }
   & button {
     flex: auto;
     font: inherit;

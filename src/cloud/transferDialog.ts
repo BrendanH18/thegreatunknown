@@ -18,6 +18,7 @@ interface Pilot {
   session: NonNullable<Clerk['session']>
   owner: string
   previous: string | undefined
+  activeMode?: Mode | undefined
 }
 
 function summary(report: TransferReport, problem: string, guestAction: string) {
@@ -163,7 +164,7 @@ function describeSlot(details: HTMLElement, item: TransferSlot, choose: boolean)
 // Use the displayed Clerk session, even when a different pilot last flew
 // here. Transferring never selects an archive, launches a flight or signs out.
 export async function showTransfer(
-  { config, clerk, session, owner, previous }: Pilot,
+  { config, clerk, session, owner, previous, activeMode }: Pilot,
   until?: AbortSignal,
   changed = () => {},
 ) {
@@ -204,7 +205,11 @@ export async function showTransfer(
       <p class="originals">Originals stay in this browser. Guest files in Preserved copies don’t transfer.
         To export one as a guest, open Flights → New & saved flights → Preserved copies.</p>
     </section>
-    <footer><button autofocus>Cancel</button><button hidden>Replace account flights</button></footer>`
+    <footer>
+      <span id="transfer-impact" class="replacement" aria-live="polite"></span>
+      <button autofocus>Cancel</button><button hidden>Replace account flights</button>
+    </footer>`
+  const impact = dialog.querySelector('#transfer-impact')!
   const title = dialog.querySelector('h2')!
   const status = dialog.querySelector('p')!
   const details = dialog.querySelector('div')!
@@ -255,9 +260,17 @@ export async function showTransfer(
     const all = choose ? checkbox(details, 'Select all slots') : undefined
     const inputs = items.map((item) => describeSlot(details, item, choose))
     const selected = () => items.filter((_, index) => !choose || inputs[index]?.checked)
-    if (all) {
-      const update = () => {
-        const slots = selected()
+    function update() {
+      const slots = selected()
+      const active = slots.find((item) => item.adopt && item.mode === activeMode)
+      impact.textContent = active
+        ? 'Transferring ' +
+          flightNames[active.mode] +
+          ' ends your active flight. Load a save to continue.'
+        : ''
+      if (active) replace.setAttribute('aria-describedby', impact.id)
+      else replace.removeAttribute('aria-describedby')
+      if (all) {
         all.checked = slots.length === items.length
         all.indeterminate = !all.checked && slots.length > 0
         replace.disabled = !slots.length
@@ -265,12 +278,14 @@ export async function showTransfer(
           ? 'Transfer and replace'
           : 'Transfer selected'
       }
+    }
+    if (all) {
       all.onchange = () => {
         for (const input of inputs) if (input) input.checked = all.checked
       }
       details.onchange = update
-      update()
     }
+    update()
     replace.hidden = false
     cancel.focus({ preventScroll: true })
     dialog.querySelector('section')!.scrollTop = 0
@@ -281,6 +296,7 @@ export async function showTransfer(
         const modes = new Set(selected().map((item) => item.mode))
         signal.removeEventListener('abort', stop)
         replace.hidden = true
+        impact.textContent = ''
         details.replaceChildren()
         cancel.focus()
         resolve(modes)
@@ -332,6 +348,7 @@ export async function showTransfer(
     finished = true
     title.textContent = 'Browser flights'
     status.textContent = summary(report, problem, guestAction)
+    impact.textContent = ''
     details.replaceChildren()
     replace.hidden = true
     cancel.textContent = 'Done'
