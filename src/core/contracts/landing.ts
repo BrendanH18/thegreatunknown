@@ -123,6 +123,8 @@ export interface LandingDisplay extends LandingDemand {
   readonly active: boolean
   /** The current message explains a refused request or a failed orbital approach. */
   readonly refused?: boolean
+  /** A fuel check is pending or was cancelled before taking control. */
+  readonly approachNotice?: boolean
   readonly message: string
   /** Manual trim or held input can request thrust with an empty tank. */
   readonly throttleDemand?: number

@@ -231,7 +231,7 @@ export function createLanding(
       if (info === manualNotice) info = ''
     } else if (nav.controls.throttle > 0) lastStop = null
   }
-  function pilotMessage(hover: number) {
+  function pilotMessage(hover: number, cancelled: string) {
     // Burning fuel can restore enough lift before the refusal expires.
     if (hover < 1 && refusal === 'Too heavy to hover') refusal = ''
     if (refusalRequest && computer?.display.request !== refusalRequest) refusal = ''
@@ -240,7 +240,6 @@ export function createLanding(
     if (!info.startsWith('Impact ') && !info.startsWith('Low fuel')) {
       if (refusal) return refusal
       if (pending) return checkingDescent
-      const cancelled = cancellationNotice()
       if (cancelled) return cancelled
     }
     return (descending && computer?.display.label) || info || lastStop?.message || ''
@@ -603,11 +602,13 @@ export function createLanding(
     d.samples = field.samples
     d.canFly = !failure && !field.display && ship.integrity > 0 && d.reading.eligible
     d.hover = hoverThrottle(d.reading)
+    const cancelled = cancellationNotice()
     d.message =
       failure ||
       (ship.landed && (info || (nav.paused && 'Stable support'))) ||
       (local() && gear.message) ||
-      pilotMessage(d.hover)
+      pilotMessage(d.hover, cancelled)
+    d.approachNotice = d.message === checkingDescent || (!!cancelled && d.message === cancelled)
     d.refused =
       (!!refusal && d.message === refusal) || (!!lastStop?.failed && d.message === lastStop.message)
     d.fuel = ship.fuel

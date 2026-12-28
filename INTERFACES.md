@@ -2241,8 +2241,13 @@ The computer retains control of its own warp. Refusal preserves the
 active hold, plan and throttle. Check for a changed trajectory as
 well as a changed frame, fuel, mass and engine. Replan the first leg
 after a long estimate. The later hover check is still necessary.
-Night, Mark and Pace leave this check running. Closing the deck before
-the handover cancels a pending request and can show a five-second notice.
+Night, Mark and Pace leave this check running. The deck shows the actual
+1× pace and remembers the selection for a refusal. X, Cut and Disengage
+withdraw a pending request, even when no assist has taken over. Closing
+the deck before the handover cancels a pending request too.
+Show the fuel check and its cancellation beside the gauges using
+`LandingDisplay.approachNotice`. Safety warnings have priority. The
+cancellation can last five seconds, clearing on a fresh request.
 Closing after engagement keeps guidance active. If a separate Descend
 and hover already owns the flight, keep its chosen height. At hover
 the pilot can choose Approach to continue down to 8 m.

@@ -650,3 +650,20 @@ Chromium. Both used 375 × 553 touch layouts with scheduled frame times,
 software rendering, Low detail and the [real flight controls](../../../tests/m6-onboarding/approach.pw.ts).
 All six journeys passed on the combined code, along with 102 landing
 panel cases across Chromium, Firefox and Linux WebKit.
+
+## Cut while Approach checks fuel
+
+At the same starting height, with 12,000 kg, the [steering tray's
+Cut](lead/landing/warp-cut-before.png) used to leave a burn counting
+down to ignition. The keyboard's X did too. I replayed both inputs
+from 100× during the [fuel check](lead/landing/warp-cut-pending.png).
+The deck now shows [the cancellation](lead/landing/warp-cut-after.png)
+by the gauges. After another 65 seconds of flight, the ship was
+[still coasting](lead/landing/warp-cut-coast.png) with 12,000 kg,
+zero thrust and no guidance.
+
+The stills show the touch case in Chromium. I also checked both inputs
+in Linux WebKit. All four [flight cases](../../../tests/m6-onboarding/approach.pw.ts)
+passed on the 375 × 553 layout. I added the final fuel reading to
+the assertions for the combined runs. The [input checks](G136/HANDOFF.md)
+include paused trim, a separate countdown and controller events.

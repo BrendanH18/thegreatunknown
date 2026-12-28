@@ -1182,3 +1182,7 @@ alongside Exploration when loading, transferring or replacing a save.
 - At low hover, show how to touch down beside the landing gauges.
   On rough ground guide the pilot sideways first. Keep the flight's
   longer objective available below the controls for the current step.
+- A pilot can cancel Approach while it is still checking fuel. Keep X
+  and the steering tray's Cut effective before the computer takes
+  control. Confirm the cancellation beside the gauges and distinguish
+  retained paused trim from an engine cut.

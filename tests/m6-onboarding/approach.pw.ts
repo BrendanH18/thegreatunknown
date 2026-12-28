@@ -118,6 +118,39 @@ test('Approach from Damp at 100× shows how to land from the lunar hover', async
   await snap(page, 'warp-landed')
 })
 
+for (const input of ['X', 'Cut'] as const) {
+  test(`${input} withdraws Approach before the fuel check can light the engines`, async ({
+    page,
+  }) => {
+    const { deck, approach, guidance } = await descentMenu(page, 12_000, true)
+    await approach.tap()
+    await advance(page, 2)
+    const status = deck.locator('.ldPilot')
+    await expect(status).toContainText('Checking fuel')
+    await expect(status).toBeInViewport({ ratio: 0.99 })
+    await snap(page, 'approach-pending')
+    if (input === 'X') await page.keyboard.press('x')
+    else {
+      await page.locator('.controls').tap()
+      const tray = page.getByRole('region', { name: 'Flight controls' })
+      const cut = tray.getByRole('button', { name: /Cut/ })
+      await reachable(cut)
+      await cut.tap()
+      await page.locator('.controls').tap()
+    }
+    await advance(page, 16)
+    await expect(status).toContainText('Approach check cancelled')
+    await expect(status).toBeInViewport({ ratio: 0.99 })
+    await snap(page, 'approach-stopped')
+    await advance(page, 65 * 60)
+    await expect(guidance).toBeHidden()
+    await expect(deck.locator('.ldStatus')).not.toHaveText('Approach')
+    await expect(deck.locator('.ldPower')).toHaveText('0.0%')
+    await expect(deck.locator('.ldFuel')).toHaveText('12000 kg')
+    await snap(page, 'after-ignition-time')
+  })
+}
+
 test('a second tap on Approach keeps guidance until an intentional takeover', async ({ page }) => {
   const { deck, approach, button, guidance } = await descentMenu(page, 18_000)
   const { x, y, width, height } = (await approach.boundingBox())!

@@ -760,8 +760,9 @@ export function createLandingPanel(
     const advice =
       descent || (sideways ? 'Reduce drift below 0.5 m/s' : tipped ? 'Level to under 5° tilt' : '')
     // Above the 5 km local approach, the site under the orbit can change
-    // every second. Keep “Check site” but give a refused command its line.
-    const deferSite = display.refused && flying && phase === 'free' && hasFuel && ground.gap > 5000
+    // every second. Keep “Check site” but give the command status its line.
+    const notice = display.refused || display.approachNotice
+    const deferSite = notice && flying && phase === 'free' && hasFuel && ground.gap > 5000
     let caution = (!deferSite && hazard) || (!ground.eligible ? 'Landing unavailable' : advice)
     if (phase === 'offline')
       caution = hasFuel ? 'Landing gear offline · climb or retry' : 'Landing gear offline · retry'
@@ -807,15 +808,15 @@ export function createLandingPanel(
     writeReading(missionText, instruction)
     if (mission.hidden === !!instruction) mission.hidden = !instruction
     // On short phones the Auto buttons can scroll the note out of view.
-    // Show a refusal once beside the instruments, behind safety warnings.
-    const refusal = !critical && !caution && display.refused
+    // Show the result once beside the instruments, behind safety warnings.
+    const showNotice = !critical && !caution && notice
     writeReading(
       note,
-      heavy || refusal || display.message === warning.textContent ? '' : display.message,
+      heavy || showNotice || display.message === warning.textContent ? '' : display.message,
     )
     writeReading(
       pilot,
-      refusal
+      showNotice
         ? display.message
         : (!critical && !caution && (holdHint || landingStep)) || (paused ? note.textContent : ''),
     )
