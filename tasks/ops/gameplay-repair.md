@@ -857,3 +857,4 @@ and run non-browser checks on their respective Boats.
 | OP109 | `bx_ecdqj4q9` | Opus 5.6 High recheck the low-fuel warning through the first clear approach, movement and braking with delayed responses. |
 | OP110 | `bx_kbx7waua` | Opus 5.6 High check the flight warning from the first reading through a missed burn, escape and landing. |
 | OP111 | `bx_6jgdry2y` | Opus 5.6 High recheck To orbit with a drive fitted and the paid manual departures after OP108. |
+| Lead | `bx_w4fzpwje` | Build the integrated game after the surface guidance changes and prepare clean copies for all release checks. |
