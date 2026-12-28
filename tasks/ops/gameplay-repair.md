@@ -1008,3 +1008,5 @@ and run non-browser checks on their respective Boats.
 | Lead | `bx_sy5u46am` | Combined · Both independent Exploration flights and saves |
 | Lead | `bx_uq9vf7qk` | Combined · Observatory return and opening guidance |
 | Lead | `bx_j6xrjgk2` | Combined · Flight controls, survey coverage and sound capacity |
+| Lead | `bx_kbhkhh5h` | Verify safe tilt above 5 m, the real lunar handoff at 100× and a return to hover after a low climb. |
+| G185 | `bx_ceu2ane5` | Reproduce the climb from a steep Settle on Io, test the hover instruction and compare low fuel, manual ascent and launch. |
