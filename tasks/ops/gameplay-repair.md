@@ -1018,3 +1018,5 @@ and run non-browser checks on their respective Boats.
 | Lead | `bx_uxn23udd` | Build and prepare the combined game after the interruption and landing corrections. |
 | OP128 | `bx_58nsxsz6` | Opus 5.6 High Recheck the combined low-fuel stop and touch landing on Mercury, Io and the Moon, including G188, 6054fdc1 and the lead phone captures. |
 | OP129 | `bx_3arg276e` | Opus 5.6 High Recheck OP126 and the first-phone return stills. Climb speed, repeated taps and post-stop controls at b4d93e30. |
+| G189 | `bx_zya7dhna` | Reproduce queued failures during a recovery refresh. Protect the previous owned copy, keeping warm writes immediate and other tabs safe. Own autosave, progress and their unit tests. |
+| G190 | `bx_uq7h3jt9` | Check WebKit and Chromium immediate collection while the previous survey copy is retiring. Own countdown-save.spec.ts and browser evidence. Keep independent coverage of the existing race. |
