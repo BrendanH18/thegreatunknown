@@ -821,3 +821,4 @@ and run non-browser checks on their respective Boats.
 | OP101 | `bx_748jn2ha` | Opus 5.6 High recheck OP98 across G155, G156 and the real touch departure from Mars. Check small-moon readings, eligible drive purchases, trade-ins, coasting and both fares. |
 | OP103 | `bx_bkwszksc` | Opus 5.6 High recheck OP99. Verify instructions on a dry ship, on foot and after reload. Check purchase receipts, control labels and integrated phone views. |
 | OP102 | `bx_cpxk2t5c` | Opus 5.6 High recheck OP100 across the Mars and Io reserve warnings, rough ground, Rate and Approach handovers. Check the G158 WebKit evidence separately. |
+| Lead | `bx_c8b4pn3u` | Build the integrated game after the surface guidance changes and prepare clean copies for all release checks. |
