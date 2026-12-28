@@ -1153,6 +1153,13 @@ identical time. It still owns its own published and staged vectors.
   A packed target stores RGB with four bytes per sample. The shader
   still outputs four components. A stalled presentation queue needs a
   timely completion before it can return to three outstanding frames.
+  For Earth Return, `presentationQueue.slow()` also covers a pilot who
+  opens Flights before the moving view has enough samples. Count a
+  completed batch over 100 ms once the queue drains. Each prompt
+  completion poll lowers that count, even if the next frame is already
+  queued. At three or more (maximum six) use the existing 112,000 pixel
+  fallback during the transfer. Idle polls have no effect. This changes
+  neither simulation time nor the saved graphics preset.
 
 ## Pilot accounts and save transfer
 
@@ -1275,7 +1282,9 @@ identical time. It still owns its own published and staged vectors.
   Distinguish empty storage from a failed read. An ordinary offline
   launch can resume a clear device save or linked interruption, with a
   local play notice. Keep the choice for ambiguous saves, conflicts,
-  storage warnings, explicit requests and pending sync decisions.
+  storage warnings, pending sync decisions and explicit requests. For
+  the latter, the only offline exception is this history entry's own
+  verified, committed interruption, as described under `startCommit`.
 - Keep the four-field `SlotHeader` and original v3–v7 bytes. Each device
   write stores `{digest, savedAt, commitId?}` under `['saved-at', mode]` in
   the same transaction. Ignore dates and IDs for other bytes. The optional
@@ -1472,7 +1481,11 @@ planetocentric degrees in [−90,90]. Slopes and tilt are degrees.
   owns its styles and touch/keyboard commands. The host owns its toggle,
   pause, normal flight inputs and visibility. The panel is nonmodal. Pilot
   input takes priority over assists. A marker indicates bearing and distance
-  only. At up to 5 km in Manual and Level, the fast descent cue allows
+  only. Validate a new guidance request before releasing the active
+  controller. A refused request keeps the old mode, trim and thrust.
+  `LandingDisplay.refused` flags a reason in `message` for up to five
+  real seconds. Safety warnings still take priority.
+  At up to 5 km in Manual and Level, the fast descent cue allows
   ten seconds at the current vertical acceleration (ignoring net lift)
   before full upright braking. This is an estimate for choosing Rate.
   It does not model terrain ahead, drag, fuel exhaustion or the time
@@ -1863,8 +1876,10 @@ slot and the write failed, keep the requested start.
 
 Hand off that same ID on either `pagehide` or `beforeunload` while the
 writer is live. A hidden flush can already have queued the write.
-Another tab reserving recovery blocks a new copy, but the matching
-pending write still has its ID. A disposed writer cannot update history.
+Another tab reserving recovery blocks a new copy. Keep the matching
+in-progress write's ID even if the reservation predates launch. Require
+the same edit generation and preserve a verified Continue choice during
+an uncommitted jump or service. A disposed writer cannot update history.
 An offline pilot can resume this entry's committed interruption without
 the chooser only when the verified slot follows its base revision and
 the write ID, seed, mode and one-use exit receipt agree. Keep the
@@ -1948,7 +1963,10 @@ braking would use up the clearance. Above 5 km in atmosphere, also
 check a descending surface crossing within one minute of travel at
 current speed plus the stopping distance without gravity. Account for
 tangential speed, mass, attitude and current thrust before giving the
-warning priority. These estimates rank the warning. They never set thrust.
+warning priority. The open panel also checks the braking window in
+vacuum. Retain an earlier impact or terrain forecast as the panel opens
+and allow for the closer of the sampled pads and the HUD estimate.
+These estimates rank the warning. They never set thrust.
 
 During a guided descent on an airless world, check that the ship has
 thrust and room to turn and brake. A healthy coast or sideways burn
@@ -2097,6 +2115,11 @@ may pay for the drive without giving up an engine or shield upgrade.
 On an unsettled pass, use the current range. In a settled orbit, the
 guide and journal can also suggest a survey near the next periapsis.
 A suggestion never engages a program, spends fuel or makes a trade.
+
+In The Great Unknown, price the drive needed for the remaining fuel.
+If the first drive's 500 kg fare is out of reach, include the upgrade to
+the 250 kg fare when comparing local rewards and the exchange. Keep the
+option of trading before a scan which would otherwise close it.
 
 Before suggesting a second scan that would end the shield exchange,
 check whether the pilot still needs dust for the drive. If so, agree
