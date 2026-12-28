@@ -2257,10 +2257,15 @@ On pause, local guidance can coast with zero measured throttle.
 and a settling allowance. The ascent check above the atmosphere budgets
 the remaining speed to reach orbit. For Rate, budget the remaining drop
 and the cost of maintaining a requested descent. Allow for a slow powered
-arrival on deployed pads and for liftoff. From 40 m to 5 km in vacuum,
-warn a live pilot if even an ideal stop at the surface would cost over
-5 m/s more than the tank holds. These are estimates for the warning
-display. Neither grants permission to fly a manoeuvre.
+arrival on deployed pads and for liftoff. On airless bodies from 40 m
+to 5 km, include the fall back from a climb on a bound trajectory.
+Budget the controller's braking and taper to 8 m and a 16 s Settle.
+For Rate, Level and Manual allow 15 s of hover to switch modes.
+Only suggest Auto → Approach over a clear site with room to brake,
+little tilt or drift and at least 5 s of estimated spare hover. An
+urgent braking warning has priority. Outside the local controller's
+drift or thrust limits the fuel check estimates an ideal stop. These
+warnings neither switch modes nor guarantee a safe landing.
 
 For a nearby station, the altitude quote checks an immediate lowering
 burn before offering Engage. A close alignment through the fender

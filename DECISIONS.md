@@ -1191,3 +1191,7 @@ alongside Exploration when loading, transferring or replacing a save.
   Keep control with the pilot and use actual contact for the outcome.
   Raise a low clearance warning on sideways approaches because climbing
   away from the centre of a planet cannot guarantee clearing a hillside.
+- Give a fuel warning early enough to change the flight. A perfect
+  last-second stop understates the fuel needed to slow down, hold a
+  hover and settle. Offer Auto → Approach only while a controlled
+  recovery appears affordable. Keep the decision with the pilot.

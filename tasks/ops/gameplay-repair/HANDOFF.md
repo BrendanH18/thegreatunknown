@@ -74,6 +74,11 @@ belong to the revisions identified there.
    [X and Cut](EVIDENCE.md#cut-while-approach-checks-fuel) withdraw it
    even before the computer takes control. At low
    hover a pilot can [move off rough ground and land](EVIDENCE.md#from-time-warp-to-touchdown).
+   The [site check](EVIDENCE.md#how-to-land-on-a-slope) allows for
+   movement as the pads settle. Zero rates and climb if the terrain
+   rises underneath the ship. When a chosen descent risks running dry,
+   the [fuel warning](EVIDENCE.md#time-to-act-on-a-fuel-warning) can
+   point to Auto → Approach while there's still room to brake.
    Under external guidance the deck identifies the computer and
    [Manual hands control back at zero thrust](EVIDENCE.md#who-has-the-controls).
 

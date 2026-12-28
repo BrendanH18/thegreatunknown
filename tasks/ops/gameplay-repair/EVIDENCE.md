@@ -702,3 +702,29 @@ After a fuel check a second touch at the same point previously selected
 [Approach](lead/landing/repeat-after.png) engaged. On the same spot
 a fast deliberate tap is indistinguishable from a repeat. Another
 part of the button, Cut and keyboard controls remain available.
+
+## Time to act on a fuel warning
+
+OP88 found that a fixed hover throttle lifts the ship as it gets
+lighter. A slight rise could silence the warning all the way to an
+empty tank. Waiting for the live warning on a slow Rate descent could
+also leave too little fuel to recover. Before the change, ten of
+the eleven [flight checks](G141/HANDOFF.md) failed. Afterward all
+eight pilots who waited three seconds before following the advice
+landed intact. [Seven more recoveries](G140/HANDOFF.md) allowed
+five seconds. Even with the extra delay each had over 21 kg left
+on landing. A pilot starting with only 100 kg at 3,500 m over the
+Moon saw the impact risk without an invitation to try Approach.
+
+The lead exercised the [recovery control](lead/landing/fuel-approach.png)
+in the 320 × 480 panel fixture. On Chromium and WebKit, wrapping
+the Rate status initially clipped the bottom of Auto. Hiding the
+decorative landing icon on narrow panels leaves the whole key visible.
+The test checks the hit area, taps Auto then Approach and checks the
+command. All 18 focused cases passed in Chromium, WebKit and Firefox,
+including the uphill warning, trim, Auto choices and low hover.
+
+At `43591fa9`, before the new fuel advice, the ten production
+Approach cases and 162 landing panel cases passed. The former include
+the full 100× lunar flight in Chromium and Linux WebKit. The contact
+checks and the guidance both used the wider landing survey.
