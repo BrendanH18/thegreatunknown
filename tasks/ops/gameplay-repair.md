@@ -672,3 +672,4 @@ and run non-browser checks on their respective Boats.
 | Lead | `bx_m8kk78c5` | Repeat the first tutorial trip to the Moon, refuse a low-fuel landing and keep the tank in Chromium and WebKit. |
 | G125 | `bx_feqec45j` | Reveal the two Auto choices after a real tap on a short phone and keep the refusal and crew controls readable. |
 | G126 | `bx_57v5w84m` | Reconcile the live engine state, control ownership and Cut message when reopening the landing panel during guided flight. |
+| OP71 | `bx_jg4ad9fc` | Check the tall powered controls, evidence and OP69 follow-up. G126 owns the conflicting engine text. |

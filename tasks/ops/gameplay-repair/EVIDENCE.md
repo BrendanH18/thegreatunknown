@@ -477,3 +477,19 @@ steering readings above the instrument face. The tutorial coast, guided
 climb and guided descent passed in Chromium and Linux WebKit on the code
 in `e75ff678`. These are emulated
 touch views. Native hardware remains untested.
+
+### Sound during powered guidance with both panels open
+
+OP69 suggested checking a tall phone during powered flight. At 390 × 844
+all four button corners accepted taps, but [the top of the sound choices
+was behind guidance](lead/landing/tall-before.png). With both Landing
+controls and Controls open, the two rows of readings now use the space
+directly under navigation. The new tests check where the full background
+ends in addition to tapping the buttons.
+
+Compare [lunar descent](lead/landing/tall-descent.png), [climb](lead/landing/tall-climb.png)
+and [alignment for the departure burn](lead/landing/tall-burn.png) with
+the shorter views above. The five scenarios passed in each browser on
+the layout committed in `1229e8bf`. These images show an additional
+issue under investigation in G126. The landing deck retained “Engines
+off” from a previous Cut while the tray indicated thrust.
