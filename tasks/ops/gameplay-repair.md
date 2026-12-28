@@ -1014,3 +1014,4 @@ and run non-browser checks on their respective Boats.
 | G187 | `bx_dkybjcch` | Reproduce and isolate the 2700 s interrupted reload on WebKit. Own browser checks for the restored sample and rewards. |
 | G188 | `bx_87bzxkqz` | Compare a clear-site stop with Settle while drifting under low fuel on Mercury, and seek a safe rule for the panel across the same worlds. |
 | OP126 | `bx_hpnfhggb` | Opus 5.6 High Recheck OP125 across the steep crossings, low gravity, recovery climb, restored Settle reach and tests through de7e332b. Compare literal flight decisions with the ship. |
+| OP127 | `bx_5q3k5mdx` | Opus 5.6 High Recheck the interrupted collection and legacy save repair across all slots, claimed copies, multiple tabs and safety guards at 4e8e54d8, including G186 and G187 code and tests. |
