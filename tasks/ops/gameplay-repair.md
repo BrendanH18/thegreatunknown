@@ -103,3 +103,5 @@ files and sends each change through independent Claude review.
 | RA17 | `bx_cq5amsk7` | Recheck lesson retries, timing, missed ignition, custom burns and earned credit |
 | G39 | `bx_nwt88tz6` | Honest far-side estimates on long planetary captures without making flown routes unaffordable |
 | G40 | `bx_8prhtz5e` | Test competing exit checkpoints on an explicit launch and preserve a safe recovery if needed |
+| G41 | `bx_ygraapsy` | Preserve an already flying Rate hover during a steer-only takeover and clearly show who controls the engines |
+| RA18 | `bx_vqzzery5` | Review integrated transfer selection, clock ordering and identity at registration and during play |
