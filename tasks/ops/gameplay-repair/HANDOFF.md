@@ -67,53 +67,71 @@ belong to the revisions identified there.
    even though the engine delivers no thrust.
    [Pause and Disengage](G123/HANDOFF.md) have separate touch targets
    even with the tutorial, landing deck and steering keys open.
-   [Approach](G124/HANDOFF.md) checks the fuel needed for braking, hover
-   and return to orbit before it takes the controls. On the [stock Moon
-   flight](EVIDENCE.md#fuel-for-the-first-lunar-descent) this saved the
-   pilot two futile burns. A short phone now shows both [Auto choices](G125/HANDOFF.md)
-   as soon as the pilot asks for them. At the start of the tutorial,
-   the deck explains [both refusals over water](EVIDENCE.md#when-a-command-is-refused).
-   A long orbital check [slows the coast](G132/HANDOFF.md) and
-   a [second tap](EVIDENCE.md#returning-to-a-lunar-flight) no longer
-   switches the pilot into Manual when the keys change places.
-   [Night and Mark](G135/HANDOFF.md) leave the check running.
-   [X and Cut](EVIDENCE.md#cut-while-approach-checks-fuel) withdraw it
-   even before the computer takes control. At low
-   hover a pilot can [move off rough ground and land](EVIDENCE.md#from-time-warp-to-touchdown).
-   The [site check](EVIDENCE.md#how-to-land-on-a-slope) allows for
-   movement as the pads settle. Zero rates and climb if the terrain
-   rises underneath the ship. When a chosen descent risks running dry,
-   the [fuel warning](EVIDENCE.md#time-to-act-on-a-fuel-warning) can
-   point to Auto → Approach while there's still room to brake.
-   Under external guidance the deck identifies the computer and
-   [Manual hands control back at zero thrust](EVIDENCE.md#who-has-the-controls).
-   The [final approach](G144/HANDOFF.md) budgets time to change modes,
-   [finish at 0.5 m/s](G145/HANDOFF.md) and [stop sideways drift](G149/HANDOFF.md).
-   On a [short phone](EVIDENCE.md#a-low-fuel-moon-landing-at-320--480)
-   the pilot landed, saved, scanned and collected dust with just 12 kg
-   showing on the gauge. The [last few seconds of a sideways flight](G150/HANDOFF.md)
-   can call for Settle while the pilot is still slowing down.
-   The [mission](G147/HANDOFF.md) names a reachable action on the ground
-   even when the tank is empty. At a [site below mean height](G151/HANDOFF.md)
-   it can guide a short climb to scanner range. A ship without fuel for
-   orbit may still be able to [reach Service or a jump](G152/HANDOFF.md).
-   The [touch departure from Mars](EVIDENCE.md#leaving-mars-after-the-first-survey)
-   now prices a drive the pilot can buy before launch. In the
-   [simulation](G156/HANDOFF.md) the pilot paid both fares, returned to
-   Earth and scanned again. At a [dry landing](lead/landing/dry-report.png)
-   the ship can still file the report after a reload. At 8 m in air
-   the [reserve warning](G157/HANDOFF.md) allows for changing modes
-   and keeps the low fuel cue over rough ground. On [Io](EVIDENCE.md#when-adding-fuel-changed-the-instruction),
-   stopping and moving sideways worked even when the pilot took
-   [four seconds to react](G177/HANDOFF.md). Adding fuel no longer
-   redirected the pilot into a costly climb. Two other approaches
-   at that delay still ran dry. The [stop instruction](EVIDENCE.md#when-to-stop-moving-sideways)
-   now follows the terrain through a slow sideways move. The pilot
-   needs to act promptly when a clear patch appears. After stopping,
-   the [next control on a phone](EVIDENCE.md#stopping-over-rough-or-clear-ground)
-   depends on the site. Adjust East or North to move off a slope.
-   Choose Settle on clear ground. During a slow climb the deck gives
-   a target speed and names the height to return to hover.
+
+## Following the landing controls
+
+### Choosing an approach
+
+[Approach](G124/HANDOFF.md) checks the fuel needed for braking, hover
+and return to orbit before it takes the controls. On the [stock Moon
+flight](EVIDENCE.md#fuel-for-the-first-lunar-descent) this saved the
+pilot two futile burns. A short phone now shows both [Auto choices](G125/HANDOFF.md)
+as soon as the pilot asks for them. At the start of the tutorial,
+the deck explains [both refusals over water](EVIDENCE.md#when-a-command-is-refused).
+
+A long orbital check [slows the coast](G132/HANDOFF.md) and
+a [second tap](EVIDENCE.md#returning-to-a-lunar-flight) no longer
+switches the pilot into Manual when the keys change places.
+[Night and Mark](G135/HANDOFF.md) leave the check running.
+[X and Cut](EVIDENCE.md#cut-while-approach-checks-fuel) withdraw it
+even before the computer takes control.
+
+### Braking and touchdown
+
+At low
+hover a pilot can [move off rough ground and land](EVIDENCE.md#from-time-warp-to-touchdown).
+The [site check](EVIDENCE.md#how-to-land-on-a-slope) allows for
+movement as the pads settle. Zero rates and climb if the terrain
+rises underneath the ship. When a chosen descent risks running dry,
+the [fuel warning](EVIDENCE.md#time-to-act-on-a-fuel-warning) can
+point to Auto → Approach while there's still room to brake.
+
+Under external guidance the deck identifies the computer and
+[Manual hands control back at zero thrust](EVIDENCE.md#who-has-the-controls).
+The [final approach](G144/HANDOFF.md) budgets time to change modes,
+[finish at 0.5 m/s](G145/HANDOFF.md) and [stop sideways drift](G149/HANDOFF.md).
+On a [short phone](EVIDENCE.md#a-low-fuel-moon-landing-at-320--480)
+the pilot landed, saved, scanned and collected dust with just 12 kg
+showing on the gauge. The [last few seconds of a sideways flight](G150/HANDOFF.md)
+can call for Settle while the pilot is still slowing down.
+
+### A survey with little fuel left
+
+The [mission](G147/HANDOFF.md) names a reachable action on the ground
+even when the tank is empty. At a [site below mean height](G151/HANDOFF.md)
+it can guide a short climb to scanner range. A ship without fuel for
+orbit may still be able to [reach Service or a jump](G152/HANDOFF.md).
+The [touch departure from Mars](EVIDENCE.md#leaving-mars-after-the-first-survey)
+now prices a drive the pilot can buy before launch. In the
+[simulation](G156/HANDOFF.md) the pilot paid both fares, returned to
+Earth and scanned again. At a [dry landing](lead/landing/dry-report.png)
+the ship can still file the report after a reload.
+
+### Crossing steep ground
+
+At 8 m in air
+the [reserve warning](G157/HANDOFF.md) allows for changing modes
+and keeps the low fuel cue over rough ground. On [Io](EVIDENCE.md#when-adding-fuel-changed-the-instruction),
+stopping and moving sideways worked even when the pilot took
+[four seconds to react](G177/HANDOFF.md). Adding fuel no longer
+redirected the pilot into a costly climb. Two other approaches
+at that delay still ran dry. The [stop instruction](EVIDENCE.md#when-to-stop-moving-sideways)
+now follows the terrain through a slow sideways move. The pilot
+needs to act promptly when a clear patch appears. After stopping,
+the [next control on a phone](EVIDENCE.md#stopping-over-rough-or-clear-ground)
+depends on the site. Adjust East or North to move off a slope.
+Choose Settle on clear ground. During a slow climb the deck gives
+a target speed and names the height to return to hover.
 
 ## Other routes and recovery
 
@@ -170,6 +188,15 @@ the archive read and protected a newer edit in another tab.
 archive. The corrected build kept the reward and a disarmed burn
 in Chromium, Chrome and WebKit. These were browser reloads with
 available storage. A killed process can still lose an unfinished write.
+
+[G189](G189/HANDOFF.md) forced an overlapping write to fail. The
+next attempt now checks the last copy that actually reached storage.
+Another tab can still claim the slot. [G190](G190/HANDOFF.md) found a
+second loss in Chromium when the pilot collected and immediately
+reloaded at the survey save notification. The warning had disappeared
+too early. It now stays up until cleanup finishes. All nine repeats
+kept both rewards and restored the burn disarmed. Wait for the
+warning to clear after each new reward.
 
 The [replacement test](G93/HANDOFF.md) and [occupied recovery slot](G106/HANDOFF.md)
 exercise the moment IndexedDB commits and the game has yet to see the

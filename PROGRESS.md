@@ -1965,3 +1965,11 @@ ownership check passed six immediate reloads and 18 recovery tests
 in Chromium, Chrome and Linux WebKit. Opus confirmed that a second
 tab cannot replace a newer interruption when the original has no
 pending commit ID.
+
+G189 and G190 followed up the [storage and notification races](tasks/ops/gameplay-repair/EVIDENCE.md#reloading-on-the-survey-notification).
+A retry now checks the last copy that reached disk. Chromium lost
+the sample on three consecutive reloads at the earlier survey save
+notification. With the warning held until cleanup finished, nine
+immediate reloads preserved the sample in Chromium, Chrome and Linux
+WebKit. The lead also kept [the climb target](tasks/ops/gameplay-repair/EVIDENCE.md#where-to-stop-on-a-slope)
+visible between taps. All 27 related phone checks passed.

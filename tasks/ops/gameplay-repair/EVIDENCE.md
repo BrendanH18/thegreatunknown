@@ -1230,6 +1230,32 @@ with and without a busy reader in Chromium, Chrome and WebKit.
 T+2695 survived. Those runs do not guarantee that an arbitrary
 process kill will let IndexedDB finish.
 
+### Reloading on the survey notification
+
+[G189](G189/HANDOFF.md) found that a full disk could leave the
+interruption copy one edit behind even after storage became available
+again. The next update was looking for the ID of a failed write.
+On `3a7c8786`, a retry checks the most recent confirmed copy for that
+flight. All five overlap cases passed, including two consecutive
+failures and a replacement by another tab.
+
+[G190](G190/HANDOFF.md) reloaded four seconds into the long countdown,
+when Survey had notified other tabs and the pilot had just chosen
+Collect. On `200bcda6`, Chromium kept the survey but lost the sample
+three times in three tries. The previous recovery copy still needed
+an ownership check. Even without the extra reader, that check began
+1.44 ms after Collect and never returned before the page closed.
+
+On `01766bab` the current survey now finishes its cleanup attempt
+before clearing the warning and notifying other tabs. The lead ran
+the new receipt test three times each in Chromium, Chrome and Linux
+WebKit. All nine retained the sample, survey, 4 data, 2 resources and
+the disarmed 10 m/s plan at T+2696. The browser test deliberately
+collects and reloads in the same task. A pilot who collects while
+the previous reward is still saving should wait for **Wait to reload**
+to clear. A failed cleanup leaves the ordinary save intact and keeps
+the ownership check on the next edit.
+
 ## Stopping over rough or clear ground
 
 Before the correction, a Moon flight stopped at 8.19 m on Linux
@@ -1303,3 +1329,20 @@ of the stop height. Low fuel keeps its own instructions. The
 [new test](../../../tests/landing-deck/panel.pw.ts) updates the
 readings between taps. All 27 browser checks and 104 targeted
 simulation and panel tests passed.
+
+Opus compared 256 pairs of simulated approaches on Io, the Moon,
+Mercury and Mars with 60 or 90 seconds of fuel. The pilot tapped +
+every 0.3 or 1 second while the deck requested +1 m/s. Keeping that
+speed in view gained eleven landings and lost none in this sample.
+The check used real controls logic with stand-in page elements.
+It cannot predict the success rate of a new player.
+
+A separate Io approach to site 1001 started with 38 seconds of fuel.
+Responding within two seconds worked. With three seconds per tap, the
+pilot reached a hover at 3.83 m with the ground still uneven. The
+sideways instruction gave way to a hazard warning after one tap.
+At 23 seconds, East and South worked but West and North failed.
+By 26 seconds, all four failed. Settling also failed at that point.
+Telling every pilot to settle over rough ground would have lost
+all 80 ships in a further test at 3.8 m with 14 seconds of fuel.
+The deck keeps the warning if it cannot identify an affordable move.
