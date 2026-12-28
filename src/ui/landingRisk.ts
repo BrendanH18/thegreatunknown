@@ -356,17 +356,14 @@ function lowRateAction(display: LandingDisplay) {
   const { reading, mode, throttle, hover, vertical } = display
   const { gap, tilt } = reading
   const hazard = display.siteHazard || reading.hazard
-  // Give the pilot four seconds to interrupt Settle. Extending the same
-  // window to a hover changes when the pilot is told to stop a traverse.
-  const descending = slowDescent(display)
   if (
     mode !== 'rate' ||
-    !lowRateHeight(display, hazard, descending ? roughStopSeconds : settleSeconds) ||
+    display.phase !== 'free' ||
+    !(gap > gearGap && gap <= finalGap) ||
     !reading.eligible ||
     !display.canFly ||
     display.settling ||
     !(display.fuel > 0 && throttle > 0 && hover >= 0 && hover < 1) ||
-    gap <= gearGap ||
     (hazard && hazard !== 'Uneven ground')
   )
     return ''
@@ -374,12 +371,18 @@ function lowRateAction(display: LandingDisplay) {
   const target = Math.hypot(display.east, display.north)
   const drift = Math.hypot(reading.east, reading.north)
   if (!slowTraverse(target, drift, tilt)) return ''
+  const descending = slowDescent(display)
+  const low = lowRateHeight(display, hazard, descending ? roughStopSeconds : settleSeconds)
   // Interrupt Settle with half a metre left for braking. Once Zero rates
   // is selected, use the remaining fall at Rate's 1.5/s damping instead.
-  if (descending && gap >= descentGap && hazard) return 'arrest'
+  if (low && descending && gap >= descentGap && hazard) return 'arrest'
   if (vertical !== 0 || Math.abs(reading.vertical) >= settleSpeed) return ''
   if (gap + reading.vertical / 1.5 <= gearGap) return ''
-  if (hazard) return target ? 'cross' : 'move'
+  // Keep an active sidestep going across known uneven ground even
+  // above the low hover window. Stop as soon as the footprint clears.
+  if (hazard && target) return 'cross'
+  if (!low) return ''
+  if (hazard) return 'move'
   if (target) return 'stop'
   return drift >= 0.08 ? 'braking' : ''
 }
@@ -435,8 +438,7 @@ export function lowFuelCue(
   if (holding && target && (!traverse || rough)) {
     if (autoMenu) return closeAuto
     if (action === 'cross' && lastTap) return 'Low fuel · Move until clear'
-    const crossing = action === 'cross' || (traverse && rough)
-    return 'Low fuel · ' + (crossing ? rateCues.cross : rateCues.stop)
+    return 'Low fuel · ' + (action === 'cross' ? rateCues.cross : rateCues.stop)
   }
   if (!level && !settling) return risk
   if ((mode === 'approach' && !approachHover) || (rate && !holding && !settling)) return risk

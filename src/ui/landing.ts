@@ -307,10 +307,7 @@ export function createLandingPanel(
     if (external) return 'Manual cuts thrust. Adjusting throttle takes control.'
     if (mode === 'rate') {
       if (roughApproach)
-        return (
-          'Watch Pad gap. Zero rates to stop. Climb if needed, then try another direction.' +
-          rateKeys
-        )
+        return 'Watch Pad gap. Climb if needed, then try another direction.' + rateKeys
       if (demand.vertical > 0)
         return '↑↓ adjust climb. Zero rates to hover. On airless worlds, try Auto → To orbit once clear.'
       if (demand.vertical < 0)

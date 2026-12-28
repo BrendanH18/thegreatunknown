@@ -212,9 +212,11 @@ it('keeps the same manoeuvre as the fuel warning changes during a low sidestep',
   expect(lowRateCue(early)).toBe('Rough · Zero rates')
   expect(panelDescentAdvice(early, { ...session, flight: budget(26) })).toBe(fuelAdvice)
   expect(lowFuelCue(early, budget(26))).toBe('Low fuel · Rough · Zero rates')
-  // Applying the earlier warning to a hover also delays a southbound stop on Mars.
+  // Crossing can continue here, but neither the low hover prompt nor
+  // its extra fuel allowance should start above 5.2 m.
   const higher = { ...rough, reading: { ...display.reading, gap: 5.5 }, north: -1 }
-  expect(lowRateCue(higher)).toBe('')
+  expect(lowRateCue(higher)).toBe('Zero rates once clear')
+  expect(lowRateCue({ ...higher, north: 0 })).toBe('')
   expect(panelDescentAdvice(higher, { ...session, flight: budget(36) })).toBe('')
   // A slower descent on the sliders can also be interrupted with Zero rates.
   const sliding = { ...display.reading, gap: 4.96, vertical: -0.3, east: 0.4 }
@@ -239,6 +241,75 @@ it('keeps the same manoeuvre as the fuel warning changes during a low sidestep',
   const stopped = { ...clear, reading: { ...reading, north: 0 } }
   expect(lowRateCue(stopped)).toBe('')
   expect(panelDescentAdvice(stopped, { ...session, flight: short })).toBe('')
+})
+
+it('keeps a slow Rate crossing active only over known uneven ground through 40 m', async () => {
+  const { rate, step, play } = await approach('moon', 60)
+  rate(0, 0.3)
+  const display = step()
+  const { flight } = play.present(1, 0)
+  const budget = (seconds: number) => ({
+    ...flight,
+    ship: { ...flight.ship, deltaV: seconds * display.reading.gravity },
+  })
+  for (const gap of [5.2, 5.21, 8, 15.9, 40]) {
+    const reading = { ...display.reading, gap, hazard: '', east: 0.3, north: 0, vertical: 0 }
+    const clear = { ...display, reading, siteHazard: '' }
+    const margin = { ...clear, siteHazard: 'Uneven ground' }
+    const centre = { ...clear, reading: { ...reading, hazard: 'Uneven ground' } }
+    const low = budget(2 * gap + 8)
+    for (const crossing of [margin, centre]) {
+      expect(lowRateCue(crossing)).toBe('Zero rates once clear')
+      expect(lowFuelCue(crossing, low)).toBe('Low fuel · Zero rates once clear')
+      expect(lowFuelCue(crossing, budget(2 * gap + 2))).toBe('Low fuel · Move until clear')
+    }
+    // Approach is available again at 40 m once the footprint clears.
+    expect(lowRateCue(clear)).toBe('')
+    expect(lowFuelCue(clear, low)).toBe(
+      gap === 40 ? 'Low fuel · Try Auto → Approach' : 'Low fuel · Settle −0.5 now',
+    )
+  }
+  const high = { ...display, siteHazard: 'Uneven ground' }
+  const above = { ...high, reading: { ...display.reading, gap: 40.01 } }
+  expect(lowRateCue(above)).toBe('')
+  expect(lowFuelCue(above, budget(90))).toBe(fuelAdvice)
+  const descent = { ...high, reading: { ...display.reading, gap: 5.71 }, vertical: -0.5 }
+  expect(lowRateCue(descent)).toBe('')
+})
+
+it('withholds the crossing cue when an 8 m sidestep is unsafe or unpowered', async () => {
+  const { rate, step, play } = await approach('moon', 60)
+  rate(0, 1)
+  const display = step()
+  const { flight } = play.present(1, 0)
+  const reading = { ...display.reading, gap: 8, vertical: 0, north: 0, east: 1.1, tilt: 9 }
+  const moving = { ...display, reading, siteHazard: 'Uneven ground' }
+  expect(lowRateCue(moving)).toBe('Zero rates once clear')
+  for (const change of [
+    { siteHazard: 'Slope too steep' },
+    { north: 0.1 },
+    { reading: { ...reading, east: 1.11 } },
+    { reading: { ...reading, tilt: 10 } },
+    { phase: 'contact' },
+    { settling: true },
+    { canFly: false },
+    { throttle: 0 },
+    { fuel: 0 },
+  ] as const) {
+    const unsafe = { ...moving, ...change }
+    expect(lowRateCue(unsafe)).toBe('')
+    expect(lowFuelCue(unsafe, flight)).toBe('Low fuel · Zero rates to stop')
+  }
+  for (const change of [
+    { hover: 1 },
+    { reading: { ...reading, eligible: false } },
+    { reading: { ...reading, vertical: -0.5 } },
+    { vertical: -0.5 },
+  ]) {
+    const unsafe = { ...moving, ...change }
+    expect(lowRateCue(unsafe)).toBe('')
+    expect(lowFuelCue(unsafe, flight)).toBe('Low fuel · Uneven ground')
+  }
 })
 
 it('keeps the hazard without directing a turn into the gear handover', async () => {
