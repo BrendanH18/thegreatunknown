@@ -395,3 +395,5 @@ and run non-browser checks on their respective Boats.
 | OP38 | `bx_59s62v3r` | Check G96 against spent, new and deliberately selected targets at Jupiter and the shield trade in both starts |
 | G98 | `bx_ce7y96wc` | Verify and correct the remaining 471–760 × 511+ split-screen lesson presentation against the physical display |
 | OP39 | `bx_st4r56gn` | Verify whether Sandbox can still afford an outbound capture after refilling, including the old Mars test |
+| G99 | `bx_kcq8xu2t` | Keep braking advice visible when opening the landing panel during a fast Mars or Moon fall |
+| G100 | `bx_gupp9nrh` | Keep a safe mode and thrust when To orbit or Approach refuses on Hover or during active braking |
