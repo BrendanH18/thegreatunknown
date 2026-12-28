@@ -1294,3 +1294,14 @@ alongside Exploration when loading, transferring or replacing a save.
   record. WebKit could discard an exit write queued behind that read.
   Protect older interruptions by the actual copy the pilot claimed.
   Only the verified archive write certifies the save.
+- Keep the requested climb speed visible through small taps. A pilot
+  who reads the panel after each + tap should not need to memorise the
+  target. Switch to the stop instruction at +0.8 m/s or one metre before
+  the 7 m stop, whichever comes first.
+- An ordinary save can commit before the previous recovery copy is
+  cleared. Finish that cleanup attempt before notifying other tabs or
+  removing the pilot’s reward warning. Collect on the earlier receipt
+  still needed to check the old copy and could lose the new sample on
+  reload. Keep the check for anyone who acts while the warning is up.
+  A failed delete leaves a valid ordinary save. Overlapping refreshes
+  that encounter a full disk must follow the last confirmed identity.

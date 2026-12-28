@@ -1024,3 +1024,4 @@ and run non-browser checks on their respective Boats.
 | OP130 | `bx_wjkvnd6q` | Opus 5.6 High Recheck the low gap speed prompt through the intermediate taps at 030478d5 and the limited reserve case on Io from OP128. |
 | Lead | `bx_55cd3kbk` | Check Collect at the survey receipt in Chromium and WebKit and preserve the warning while its interruption copy retires. |
 | OP131 | `bx_7hdx45x3` | Opus 5.6 High Recheck OP127 with G189, G190 and the lead’s receipt timing, queued write and multi-tab failure tests on bd42c077. |
+| Lead | `bx_mn9qjvy4` | Build the combined game after testing overlapping writes and reload on the survey receipt. |
