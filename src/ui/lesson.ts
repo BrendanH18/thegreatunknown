@@ -74,16 +74,26 @@ const shortTips: Partial<Record<Invitation | Hint['stage'] | 'replay', Tip>> = {
   scan: ['Survey Earth', 'Scans go in your journal.'],
   scanning: ['Scanning Earth', 'Keep Earth selected until the scan ends.'],
   collect: ['Collect orbital dust', 'Earth surveyed. Use dust for upgrades.'],
+  orbit: ['Dust collected', 'Planning pauses flight.'],
+  saved: offers.saved,
+  countdown: ['Burn armed', 'Fires at zero. Steering cancels.'],
+  firing: ['Δv left', 'Speed to gain. Abort to stop.'],
+  stopped: ['Burn stopped', 'Check orbit and fuel before retrying.'],
+  review: ['Burn stopped', 'Plan kept. Nothing armed.'],
+  expired: ['Missed ignition', 'Replan at T+60 s.'],
+  check: ['Burn complete', 'Compare with preview.'],
+  done: ['Lesson complete', 'Review in Autopilot. Engage to depart.'],
 }
 
 // Use the coast to explain why the altitude gauge barely moves at ignition.
 // Keep live announcements to two cues during the minute before the burn.
-function explanation(hint: Hint) {
+function explanation(hint: Hint, tip: Tip | null) {
   if (hint.stage === 'countdown') {
     if (hint.values.seconds <= 10) return 'Watch your speed at zero.'
-    if (hint.values.seconds <= 40) return 'Watch for a higher apoapsis after the burn.'
+    if (hint.values.seconds <= 40)
+      return tip ? 'Watch for a higher apoapsis.' : 'Watch for a higher apoapsis after the burn.'
   }
-  return hint.reason
+  return tip?.[1] ?? hint.reason
 }
 
 export function control(hint: Pick<Hint, 'action' | 'stage'>, bindings: Bindings, touch = false) {
@@ -214,13 +224,32 @@ export function lessonView(
   let changes = 0
   let coarse: boolean | undefined
   let short = false
-  function heading(name: string, hint: Hint | null, text: string, compact: boolean) {
+  // Rebuild the measured result on rotation too. A change of viewport
+  // must not replace the gain with the generic completion cue.
+  function briefing(name: string, hint: Hint | null, text: string, note: string, compact: boolean) {
     short = compact
     if (compact) box.dataset.tip = name
     else delete box.dataset.tip
     const part = hint && phase[hint.stage]
     progress.textContent = part ? part + (compact ? '/3 ' : '/3 · ' + phases[part] + ' ') : ''
+    lastExplanation = note
+    if (name === 'check') text = `Apoapsis raised by ${km(actual - before)} km`
+    if (name === 'compare') note += ` This burn would raise it by ${km(predicted - before)} km.`
+    if (name === 'done') {
+      text = 'Lesson complete'
+      const result =
+        actual > before
+          ? `You raised your apoapsis by ${km(actual - before)} km. `
+          : 'Compare your new orbit with the preview. '
+      if (!compact)
+        note =
+          host === hud
+            ? 'Review the transfer in Autopilot, then choose Engage to depart.'
+            : 'Finish to fly freely or preview a Moon trip in Autopilot.'
+      note = result + note
+    }
     title.textContent = text
+    reason.textContent = note
   }
   function instruct(hint: Hint | null) {
     coarse = pointer?.matches
@@ -250,7 +279,12 @@ export function lessonView(
     const currentPlan =
       hint?.plan ?? (value === 'saved' || value === 'custom' || value === 'guiding' ? value : null)
     const invitation = offer ? value : hint?.stage === 'busy' ? currentPlan : null
-    const tipName = invitation === 'custom' ? 'custom' : name
+    const tipName =
+      invitation === 'custom' || invitation === 'saved'
+        ? invitation
+        : name === 'stopped' && currentPlan === 'saved'
+          ? 'review'
+          : name
     const tip = host === hud && portrait?.matches ? shortTips[tipName] : undefined
     const copy = tip ?? (invitation && offers[invitation])
     const headline = copy?.[0] ?? hint?.title ?? ''
@@ -263,7 +297,9 @@ export function lessonView(
       ? 'Choose Clear all burns to try again, or Skip to keep this plan.'
       : name === 'review' && currentPlan === 'saved'
         ? 'Review the saved burn or choose Clear all burns to replan.'
-        : (copy?.[1] ?? (hint ? explanation(hint) : ''))
+        : hint
+          ? explanation(hint, copy)
+          : (copy?.[1] ?? '')
     const moved = box.parentElement !== host
     if (moved) {
       if (host === hud) header.after(box)
@@ -280,9 +316,9 @@ export function lessonView(
       actual === (values?.actual ?? 0)
     ) {
       // A new tip or pointer must not cancel a held Skip or move keyboard focus.
-      if (short !== !!tip) heading(tipName, hint, headline, !!tip)
+      if (short !== !!tip) briefing(tipName, hint, headline, note, !!tip)
+      else if (note !== lastExplanation) reason.textContent = lastExplanation = note
       if (coarse !== pointer?.matches) instruct(hint)
-      if (note !== lastExplanation) reason.textContent = lastExplanation = note
       return
     }
     // A held press belongs only to the step and forecast the pilot saw.
@@ -301,25 +337,7 @@ export function lessonView(
     box.toggleAttribute('data-guidance', name === 'busy' || action === 'abortBurn')
     const replay = value === 'replay'
     brief.hidden = replay
-    heading(tipName, hint, headline, !!tip)
-    reason.textContent = lastExplanation = note
-    if (hint?.stage === 'compare') {
-      const gain = km(predicted - before)
-      reason.textContent = `${hint.reason} This burn would raise it by ${gain} km.`
-    } else if (name === 'check') {
-      title.textContent = `Apoapsis raised by ${km(actual - before)} km`
-    } else if (name === 'done') {
-      title.textContent = 'Lesson complete'
-      const result =
-        actual > before
-          ? `You raised your apoapsis by ${km(actual - before)} km. `
-          : 'Compare your new orbit with the preview. '
-      reason.textContent =
-        result +
-        (host === hud
-          ? 'Review the transfer in Autopilot, then choose Engage to depart.'
-          : 'Finish to fly freely or preview a Moon trip in Autopilot.')
-    }
+    briefing(tipName, hint, headline, note, !!tip)
     instruct(hint)
     reading.textContent =
       values && host !== hud && ['compare', 'consent', 'done'].includes(name)
