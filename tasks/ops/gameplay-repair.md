@@ -917,4 +917,4 @@ and run non-browser checks on their respective Boats.
 | OP120 | `bx_xg5p7m2k` | Opus 5.6 High Recheck the two Io recoveries across a fuel change and a late tap, on the integrated game, tests and stills. |
 | Lead | `bx_7am8kxxb` | Build the integrated game after the surface guidance changes and prepare clean copies for all release checks. |
 | Lead | `bx_t5h3aqyj` | Verify visibility of the short phone cockpit while paused and on resuming flight, including the physical readings and mask. |
-| G177 | `undefined` | Use timed approaches to decide whether a slightly earlier warning prevents late stops at the gear without losing the existing low-fuel recoveries. |
+| G177 | `bx_9kddgqnv` | Use timed approaches to decide whether a slightly earlier warning prevents late stops at the gear without losing the existing low-fuel recoveries. The lead deleted the first fork `bx_qzqy3uep` when startup stalled. |
