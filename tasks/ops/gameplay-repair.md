@@ -809,3 +809,5 @@ and run non-browser checks on their respective Boats.
 | OP97 | `bx_93gtnkm5` | Opus 5.6 High recheck of OP94’s late crossing and drift hazards on the actual controller and gear. Check G150, the deck and short phone evidence. |
 | Lead | `bx_2edcvugr` | Fly the dry Mars survey and the low Moon valley departure through the short phone panel. Check the game archive and mission after each. |
 | OP98 | `bx_s7rugskd` | Opus 5.6 High recheck of OP95 on Mars, Io and the Moon. Verify G151 and G152 on the actual costs of leaving the ground and reaching a survey, Service or a jump. |
+| G153 | `bx_zkyyxz3p` | Prevent Gear down hiding an urgent fuel warning in air on Mars and Io. Fly the approach on the controller and gear. |
+| G154 | `bx_23dpatbd` | Replay the partial braking cues on Europa and its neighbours. Check appropriate reaction time and true stopping limits. Supply tests for the grounded result. |
