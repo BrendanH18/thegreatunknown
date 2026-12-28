@@ -3,6 +3,7 @@ import { layout } from '../../tools/compact-flight/layout'
 import { lowDetail } from '../e2e/lowDetail'
 import { touchViewport } from '../e2e/touch'
 import { advance, installClock } from '../lunar/clock'
+import { instrumentFace } from './cockpit'
 import { opening, reachable, readableAction, snap } from './view'
 
 test.use(touchViewport(320, 480))
@@ -107,7 +108,7 @@ async function departure(page: Page, offered: boolean) {
     await page.locator('.cycleView').tap()
     await advance(page, 8)
     await expect(page.locator('.tgu')).toHaveClass(/cockpit/)
-    await opening(page, 'coast-cockpit', true)
+    await opening(page, 'coast-cockpit', true, instrumentFace(320, 480))
     await button('Decrease time warp').tap()
     await advance(page, 8)
     for (const size of shortPhones) {
@@ -116,9 +117,36 @@ async function departure(page: Page, offered: boolean) {
       await cockpitFeedback('Autopilot · warp up to 10000×')
       await reachable(button('Decrease time warp'))
       await reachable(button('Increase time warp'))
-      await opening(page, 'warp-' + size.width, true)
+      await opening(page, 'warp-' + size.width, true, instrumentFace(size.width, size.height))
+    }
+    // Warp moves out of the guidance panel on rotation. Check the new
+    // row after a HUD update, then turn back before tapping the speaker.
+    for (const size of [
+      { width: 480, height: 320 },
+      { width: 844, height: 390 },
+    ]) {
+      await page.setViewportSize(size)
+      await advance(page, 8)
+      await expect(guidance).toHaveAttribute('data-auto', 'coasting')
+      await expect(guidance.locator('.ignition')).toHaveText(/^T−/)
+      await expect(page.locator('.warp .factor')).toHaveText('10000×')
+      await expect(brief).toContainText('Welcome to orbit')
+      await expect(brief).toBeInViewport({ ratio: 1 })
+      for (const control of [
+        exit,
+        scan,
+        button('Start lesson'),
+        button('Skip lesson'),
+        button('Decrease time warp'),
+        button('Increase time warp'),
+      ])
+        await reachable(control)
+      const name = 'coast-landscape-' + size.width
+      await opening(page, name, true, instrumentFace(size.width, size.height))
+      expect((await page.evaluate(layout)).issues, name).toEqual([])
     }
     await page.setViewportSize(shortPhones[0])
+    await advance(page, 8)
     await sound('coast-cockpit-sound', 'Skip lesson')
     await button('Increase time warp').tap()
     await advance(page, 8)

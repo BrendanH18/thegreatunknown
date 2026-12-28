@@ -819,7 +819,8 @@
         box-sizing: border-box;
         max-width: min(360px, 50% - 96px);
         font-size: 12px;
-        line-height: 1.15;
+        /* Three lines of Inspect text need the full 15px glyph line. */
+        line-height: 1.25;
         & svg {
           display: none;
         }

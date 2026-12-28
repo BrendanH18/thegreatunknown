@@ -1,5 +1,6 @@
 import { writeFile } from 'node:fs/promises'
 import { expect, test, type Locator, type Page } from '@playwright/test'
+import type { instrumentFace } from './cockpit'
 
 export function snap(page: Page, name: string) {
   return page.screenshot({ path: test.info().outputPath(name + '.png') })
@@ -43,7 +44,12 @@ export async function reachable(control: Locator, ratio = 0.99) {
 
 // Keep the same scheduled presentation in both shots. The sound owner lives
 // outside the HUD's flight subtree and counts even when its menu is closed.
-export async function opening(page: Page, name: string, touch: boolean) {
+export async function opening(
+  page: Page,
+  name: string,
+  touch: boolean,
+  face?: ReturnType<typeof instrumentFace>,
+) {
   const scene = await page.evaluate(() => ({
     build: document.documentElement.dataset.build,
     backend: document.querySelector<HTMLCanvasElement>('#space')!.dataset.backend,
@@ -67,22 +73,32 @@ export async function opening(page: Page, name: string, touch: boolean) {
     omitBackground: true,
     style: 'html,body {background:transparent!important} #space {visibility:hidden!important}',
   })
-  const count = await page.evaluate(async (png) => {
-    const bytes = Uint8Array.from(atob(png), (c) => c.charCodeAt(0))
-    const bmp = await createImageBitmap(new Blob([bytes], { type: 'image/png' }))
-    const canvas = document.createElement('canvas')
-    const width = (canvas.width = bmp.width)
-    const height = (canvas.height = bmp.height)
-    const ctx = canvas.getContext('2d')!
-    ctx.drawImage(bmp, 0, 0)
-    bmp.close()
-    const rgba = ctx.getImageData(0, 0, width, height).data
-    let occupied = 0
-    for (let i = 3; i < rgba.length; i += 4) if (rgba[i]) occupied++
-    return { width, height, occupied, ticks: window.lunarClock.snapshot().ticks }
-  }, mask.toString('base64'))
+  const count = await page.evaluate(
+    async ({ png, face }) => {
+      const bytes = Uint8Array.from(atob(png), (c) => c.charCodeAt(0))
+      const bmp = await createImageBitmap(new Blob([bytes], { type: 'image/png' }))
+      const canvas = document.createElement('canvas')
+      const width = (canvas.width = bmp.width)
+      const height = (canvas.height = bmp.height)
+      const ctx = canvas.getContext('2d')!
+      ctx.drawImage(bmp, 0, 0)
+      bmp.close()
+      const rgba = ctx.getImageData(0, 0, width, height).data
+      let occupied = 0
+      for (let i = 3; i < rgba.length; i += 4) if (rgba[i]) occupied++
+      let covered = 0
+      if (face) {
+        for (let y = Math.ceil(face.top * height); y < Math.floor(face.bottom * height); y++)
+          for (let x = Math.ceil(face.left * width); x < Math.floor(face.right * width); x++)
+            if (rgba[4 * (y * width + x) + 3]) covered++
+      }
+      return { width, height, occupied, covered, ticks: window.lunarClock.snapshot().ticks }
+    },
+    { png: mask.toString('base64'), face },
+  )
   await writeFile(test.info().outputPath(name + '.json'), JSON.stringify({ frame, count }))
   expect(count.ticks).toBe(frame.ticks)
   expect(count.occupied).toBeGreaterThan(0)
+  if (face) expect.soft(count.covered, name + ' covers cockpit instruments').toBe(0)
   expect.soft(100 * count.occupied, name).toBeLessThanOrEqual(15 * count.width * count.height)
 }

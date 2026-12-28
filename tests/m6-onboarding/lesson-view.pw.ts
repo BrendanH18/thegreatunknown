@@ -3,6 +3,7 @@ import { layout } from '../../tools/compact-flight/layout'
 import { lowDetail } from '../e2e/lowDetail'
 import { touchViewport } from '../e2e/touch'
 import { advance, installClock } from '../lunar/clock'
+import { instrumentFace } from './cockpit'
 import { opening, reachable, snap } from './view'
 
 test.use(touchViewport(320, 480))
@@ -15,8 +16,8 @@ async function survey(page: Page) {
   const feedback = page.locator('.mission.feedback .objective')
   const stage = (name: string) => expect(lesson).toHaveAttribute('data-stage', name)
 
-  async function frame(name: string) {
-    await opening(page, name, true)
+  async function frame(name: string, face?: ReturnType<typeof instrumentFace>) {
+    await opening(page, name, true, face)
     expect((await page.evaluate(layout)).issues, name).toEqual([])
     await expect(lesson.locator('.brief')).toBeInViewport({ ratio: 1 })
     await reachable(button('Pause'))
@@ -90,7 +91,32 @@ test('an unarmed plan can expire and a partial burn still needs a new plan', asy
   await portraits('partial')
 })
 
-test('cockpit feedback stays clear of the lesson through burn completion', async ({ page }) => {
+const screens = {
+  portrait: [
+    { width: 320, height: 480 },
+    { width: 360, height: 780 },
+    { width: 390, height: 844 },
+  ],
+  landscape: [
+    { width: 480, height: 320 },
+    { width: 568, height: 320 },
+    { width: 844, height: 390 },
+  ],
+  large: [
+    { width: 768, height: 1024 },
+    { width: 1024, height: 768 },
+    { width: 1280, height: 720 },
+  ],
+}
+
+// Separate runs leave enough simulation ticks for both kinds of feedback
+// during the same one-second burn, even when the browser draws slowly.
+for (const profile of ['portrait', 'landscape', 'large'] as const)
+  test(`cockpit feedback stays clear of the lesson through burn completion · ${profile}`, async ({
+    page,
+  }) => cockpitLesson(page, profile))
+
+async function cockpitLesson(page: Page, profile: keyof typeof screens) {
   const { button, lesson, guidance, feedback, stage, frame } = await survey(page)
   await button('Open Orbit').tap()
   await button('Use 10 m/s').tap()
@@ -106,13 +132,9 @@ test('cockpit feedback stays clear of the lesson through burn completion', async
   const log = page.locator('.mission.feedback')
   const speaker = page.locator('.flight-sound .soundOptions')
   const narrow = { width: 320, height: 640 }
-  const phones = [
-    { width: 320, height: 480 },
-    { width: 360, height: 780 },
-    { width: 390, height: 844 },
-  ]
+  const views = screens[profile]
 
-  async function message(name: string, text: string | RegExp, sizes = phones) {
+  async function message(name: string, text: string | RegExp, sizes = views) {
     const complete = name === 'complete'
     for (const { width, height } of sizes) {
       await page.setViewportSize({ width, height })
@@ -139,25 +161,42 @@ test('cockpit feedback stays clear of the lesson through burn completion', async
         await reachable(button('Skip lesson'))
         await reachable(button('Decrease time warp'))
         await reachable(button('Increase time warp'))
-      } else {
+      } else if (profile === 'portrait') {
         const instruments = (await guidance.boundingBox())!
         expect(panel.y).toBeGreaterThan(instruments.y + instruments.height)
       }
-      if (complete && height === 480) {
+      if (profile === 'large') {
+        expect(tip.y + tip.height).toBeLessThan(height * (complete ? 0.23 : 0.2))
+        if (!complete) {
+          const instruments = (await guidance.boundingBox())!
+          expect(instruments.x + instruments.width).toBeLessThanOrEqual(tip.x)
+          expect(instruments.y + instruments.height).toBeLessThan(height * 0.2)
+        }
+        if (width === 1280) expect(panel.x + panel.width).toBeLessThan(width / 2 - height * 0.3)
+        else {
+          expect(panel.y).toBeGreaterThan(height * 0.44)
+          expect(panel.x + panel.width).toBeLessThan(sight.x)
+        }
+      } else if (complete && height === 480) {
         // Warp returns below the sight. Both messages fit above the readouts.
         expect(tip.y + tip.height).toBeLessThan(panel.y)
         expect(panel.y + panel.height).toBeLessThan(height * 0.3)
-      } else {
+      } else if (profile === 'portrait') {
         // The physical display starts around 28% down the portrait frame.
         expect(panel.y + panel.height).toBeLessThan(height * 0.28)
         expect(tip.y).toBeGreaterThan(sight.y + sight.height)
       }
       await reachable(inspect)
-      if (complete && height > 600) {
+      if (name.startsWith('burning')) {
+        await expect(page.locator('.thrust')).toHaveText('100%')
+        await expect(page.locator('.saveWait')).toHaveText('Autosave paused')
+        await expect(page.locator('.surveyLimit')).toHaveText('Sample collected')
+      }
+      if (profile !== 'portrait' ? !(await speaker.isVisible()) : complete && height > 600) {
         await reachable(button('Enable sound'))
         await reachable(button('Fly silent'))
       } else await reachable(speaker)
-      await frame(`${name}-${width}x${height}`)
+      await frame(`${name}-${width}x${height}`, instrumentFace(width, height))
       const shortFiring = width === 320 && height === 480 && name === 'burning-inspect'
       if (shortFiring) {
         for (const reading of ['.centre', '.temperature'])
@@ -190,7 +229,10 @@ test('cockpit feedback stays clear of the lesson through burn completion', async
     else await inspect.tap()
     // Also check the full firing explanation on a wide, short screen
     // and a narrow, tall one. Both keep the longer lesson text.
-    const sizes = phase === 'burning' ? [...phones, { width: 390, height: 480 }, narrow] : phones
+    const sizes =
+      phase === 'burning' && profile === 'portrait'
+        ? [...views, { width: 390, height: 480 }, narrow]
+        : views
     await message(phase + '-inspect', /^Earth · .* · already surveyed$/, sizes)
     // The warp arrows give way to Abort, but the shortcut still works.
     await page.keyboard.press('BracketRight')
@@ -201,8 +243,12 @@ test('cockpit feedback stays clear of the lesson through burn completion', async
   await advance(page, 120)
   await stage('check')
   await expect(page.locator('.thrust')).toHaveText('0%')
-  await message('complete', 'Burn complete · 0.000 m/s remaining', [...phones, narrow])
-})
+  await message(
+    'complete',
+    'Burn complete · 0.000 m/s remaining',
+    profile === 'portrait' ? [...views, narrow] : views,
+  )
+}
 
 test('a pilot can stop, retime and finish the lesson burn on a short phone', async ({ page }) => {
   const { button, lesson, chart, guidance, feedback, stage, frame, portraits } = await survey(page)
