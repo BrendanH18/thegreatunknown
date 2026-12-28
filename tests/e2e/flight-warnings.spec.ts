@@ -58,6 +58,9 @@ async function burnLastFuel(page: Page, orbit: boolean) {
 test('a closed deck warns about insufficient manual trim and actual burnout', async ({ page }) => {
   await burnLastFuel(page, false)
   await warning(page, 'Impact risk · Thrust off', 'empty')
+  await page.keyboard.press('z')
+  await advance(page, 8)
+  await warning(page, 'Impact risk · Thrust off', 'dry-refusal')
 })
 
 test('a closed deck reports dry trim in safe orbit until Cut', async ({ page }) => {
@@ -101,12 +104,20 @@ test('safe trim keeps its reminder but levelling cannot mask an impact warning',
   await advance(page, 48)
   await expect(page.locator('.thrust')).toHaveText('3%')
   await warning(page, 'Impact risk · Check thrust', 'moon')
+  await page.keyboard.press('r')
+  await advance(page, 8)
+  await warning(page, 'Impact risk · Check thrust', 'retrograde-refused')
   await page.keyboard.press('z')
   await advance(page, 8)
   await expect(page.locator('.state small:last-child')).toHaveText('level')
   await expect(page.locator('.thrust')).toHaveText('3%')
   await warning(page, 'Impact risk · Check thrust', 'level-now')
-  await advance(page, 246)
+  await advance(page, 166)
+  await page.keyboard.press('z')
+  await advance(page, 8)
+  await warning(page, 'Impact risk · Check thrust', 'level-refused')
+  await page.keyboard.press('f')
+  await advance(page, 72)
   await warning(page, 'Impact risk · Check thrust', 'level')
 })
 

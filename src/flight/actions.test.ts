@@ -111,10 +111,20 @@ it('keeps a critical warning eligible through closed-deck trim, burnout and Cut'
   expect(low.messageIsStatus).toBe(true)
   expect(deck.instruments()).toMatchObject({ throttle: 0.03, throttleDemand: 0.03 })
   expect(flightWarning(low.flight, 'powered')).toBe('Impact risk without thrust')
+  play.dispatch({ type: 'hold', hold: 'retrograde' })
+  expect(run()).toMatchObject({
+    message: expect.stringContaining('Heading holds off'),
+    messageIsStatus: true,
+  })
   const dry = run(48)
   expect(dry.messageIsStatus).toBe(true)
   expect(deck.instruments()).toMatchObject({ fuel: 0, throttle: 0, throttleDemand: 0.03 })
   expect(flightWarning(dry.flight, 'unpowered')).toBe('Impact risk · Thrust off')
+  play.dispatch({ type: 'hold', hold: 'damp' })
+  expect(run()).toMatchObject({
+    message: expect.stringContaining('Heading holds off'),
+    messageIsStatus: true,
+  })
   play.dispatch({ type: 'abortBurn' })
   expect(run()).toMatchObject({
     message: 'Landing controls released · engines off',
@@ -303,7 +313,10 @@ it.each(['level', 'approach', 'ascent'] as const)(
     deck.command({ type: 'close' })
     for (const hold of ['damp', 'manual', 'target', 'prograde', 'retrograde'] as const) {
       dispatch({ type: 'hold', hold })
-      expect(run().message).toContain('Heading holds off')
+      expect(run()).toMatchObject({
+        message: expect.stringContaining('Heading holds off'),
+        messageIsStatus: true,
+      })
       expect(deck.view()?.mode).toBe(mode)
     }
     play.dispose()

@@ -478,7 +478,7 @@ export function createActions(t: Ticks, io: IO) {
         if (landing?.assisted) {
           // Only manual trim can opt into Level. An orbital hold would
           // release the landing controls, even with the deck closed.
-          if (!landing.trimmed) return note(landingHold, 'alert')
+          if (!landing.trimmed) return landingStatus(landingHold, 'alert')
           const display = landing.view()
           if (
             !display?.canFly ||
@@ -486,8 +486,8 @@ export function createActions(t: Ticks, io: IO) {
             display.settling ||
             t.ship.landed
           )
-            return note(landingHold, 'alert')
-          if (a.hold !== 'damp') return note(trimmedHold, 'alert')
+            return landingStatus(landingHold, 'alert')
+          if (a.hold !== 'damp') return landingStatus(trimmedHold, 'alert')
           landing.command({ type: 'mode', mode: 'level' })
           return landingStatus(levelNotice)
         }

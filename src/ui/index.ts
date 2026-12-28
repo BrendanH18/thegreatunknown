@@ -16,6 +16,7 @@ import { controls } from './controls'
 import { entryInstruments, type EntrySource } from './entry'
 import { glass } from './glass'
 import { engaged, guidanceBox } from './guidance'
+import { trimRisk } from './landingRisk'
 import { lessonView, closedEditor, type LessonAdapter } from './lesson'
 import { focusFlight, menus } from './menus'
 import { disable, key, measure, write as writeText, writeReading } from './readings'
@@ -61,12 +62,7 @@ function controlledLanding(landing: LandingDisplay) {
     if (landing.message.startsWith('Impact ') || upright < 0.7) return false
     return mode === 'approach' || landing.vertical >= -0.7 || reading.gap >= 40
   }
-  if (!throttle || !(hover > 0)) return false
-  // Estimate vertical speed at the pads under the current trim and tilt.
-  // Use the deck's fast-descent threshold, including before speed builds.
-  const lift = (throttle / hover) * upright
-  const down = Math.max(0, -reading.vertical)
-  return down * down + 2 * reading.gravity * (1 - lift) * reading.gap <= 0.7 ** 2
+  return !trimRisk(reading, throttle, hover, upright)
 }
 
 const saveWarnings: Record<SurveySave, readonly [string, string]> = {
@@ -555,7 +551,11 @@ export function createHud(
       : emptyTank && !collision
         ? emptyFuel
         : hazard
-    const message = session.messageIsStatus && critical ? '' : session.message
+    // Repeating an input (including Scan or a rejected warp request)
+    // must not hide a live impact warning for the rest of a descent.
+    const unsafeDescent =
+      landing && collision && !flight.paused && !ship.landed && ship.integrity > 0
+    const message = critical && (session.messageIsStatus || unsafeDescent) ? '' : session.message
     displayedView = view
     firing = Boolean(controls.throttle)
     samples++
