@@ -1165,11 +1165,24 @@ test('signed-in edits sync with no menus, survive an outage and resume on a seco
     await page.route(pilot.origin + '/api/saves**', (route) => route.abort())
     await target('Mars')
     await expect.poll(local, ready).toMatchObject({ target: 'mars', pending: expect.any(String) })
+    // Reading the new row can beat the writer's completion callback. In
+    // that gap, reloading correctly takes the interruption path tested
+    // above. Background the device and wait for the verified save and
+    // retirement of any exit copy before checking ordinary resume.
+    await hide(page)
+    await expect.poll(() => flightStorage(page, 'sol', true), ready).toMatchObject({
+      slot: { target: 'mars', pending: expect.any(String) },
+      auto: null,
+    })
+    const offline = (await local())!
+    expect(offline.stamp?.digest).toBe(offline.digest)
+    expect(offline.pending).toBe(offline.digest)
     expect((await pilot.saved('sol')).voyage.snapshot.targetId).toBe('moon')
     await page.reload()
     await opened(page)
     await expect(page.locator('.mission')).toContainText('Offline · Resumed this device’s save')
     await expect(button(page, 'Select target')).toHaveAccessibleDescription('Mars')
+    expect((await local())?.pending).toBe(offline.digest)
     await page.unroute(pilot.origin + '/api/saves**')
     await page.evaluate(() => window.dispatchEvent(new Event('online')))
     await expect.poll(async () => (await local())?.pending, ready).toBeUndefined()
