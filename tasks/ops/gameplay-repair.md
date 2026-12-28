@@ -205,3 +205,4 @@ files and sends each change through independent Claude review.
 | RA42 | `bx_pje6ff8k` | Inspect the integrated flight displays, surveys, deferred writing, flight warnings, timing and narrow views |
 | RA43 | `bx_h6xkzskk` | Check upright landing handoff, safety guards, deck and throttle cues, dry ship and pad controls |
 | RA44 | `bx_dh8t4d66` | Review planetary transfer routes and reloaded fuel budgets through the new marginal solar path |
+| G59 | `bx_qafrxpmg` | Confirm a low-fuel solar coast guest save, consent, correction, Mars capture and recovery through real controls |

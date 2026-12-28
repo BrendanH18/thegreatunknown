@@ -1688,7 +1688,9 @@ reconstruct the rejected location. A normal reload still resumes
 the last flight.
 
 Known campaign tags (`utm_source`, `utm_medium`, `utm_campaign`,
-`utm_content`, `utm_term`, `fbclid`, `gclid`) still invalidate an incoming location.
+`utm_content`, `utm_term`, `fbclid`, `gclid`, `msclkid`, `igshid`, `twclid`,
+`gbraid`, `wbraid`, `_gl`, `mc_cid` and `mibextid`) still invalidate an
+incoming location.
 `untaggedSpot` may offer **Open clean link** only if every key is unique
 and removing just those tags yields a valid location. The pilot must
 choose the clean URL and it must pass the usual world and terrain checks.
