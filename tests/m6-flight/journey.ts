@@ -362,13 +362,19 @@ test('survey Sol, earn an Unknown expedition and refuel in Sandbox', async ({ pa
       .poll(async () => (await flightStorage(page, 'sandbox'))?.slot, ready)
       .toMatchObject({ version: 7, system: sandboxStar, fuel: 18000 })
 
-    // Leave the flight before installing the clock. Replacing the animation
-    // time origin mid-flight would send the simulator a backwards frame.
+    // Advance only the next visit's calendar. Playwright's full clock
+    // replaces animation timing and hides the renderer's performance marks.
     if (touch) {
-      const tomorrow = (await page.evaluate(() => Date.now())) + 86_400_000
-      await page.goto('about:blank')
-      await page.clock.install({ time: tomorrow })
-      await page.goto(root)
+      await page.addInitScript(() => {
+        const native = Date
+        const tomorrow = () => native.now() + 86_400_000
+        window.Date = new Proxy(native, {
+          construct: (date, args) => Reflect.construct(date, args.length ? args : [tomorrow()]),
+          apply: () => new native(tomorrow()).toString(),
+          get: (date, key) => (key === 'now' ? tomorrow : Reflect.get(date, key)),
+        })
+      })
+      await page.reload()
       await flight('next-day-sandbox', sandboxStar, 18000)
     }
     await load('sol')
