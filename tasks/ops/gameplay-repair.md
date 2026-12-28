@@ -202,3 +202,6 @@ files and sends each change through independent Claude review.
 | G56 | `bx_wf754sme` | Reach Collect on a standard gamepad and while walking briskly without firing flight commands on foot |
 | G57 | `bx_gpje5dx5` | Make a browser transfer's effect on the open flight clear at the point of choice |
 | G58 | `bx_w92q2sfq` | Offer a clean shared destination for common tagged promotion links while retaining exact save and launch separation |
+| RA42 | `bx_pje6ff8k` | Inspect the integrated flight displays, surveys, deferred writing, flight warnings, timing and narrow views |
+| RA43 | `bx_h6xkzskk` | Check upright landing handoff, safety guards, deck and throttle cues, dry ship and pad controls |
+| RA44 | `bx_dh8t4d66` | Review planetary transfer routes and reloaded fuel budgets through the new marginal solar path |
