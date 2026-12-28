@@ -159,11 +159,69 @@ it('retains a priced correction refusal while still approaching Mars in solar or
   })
 })
 
+function stormwatchRecord(name: string) {
+  const file = 'tasks/ops/gameplay-repair/G16/evidence/' + name + '.json'
+  return JSON.parse(readFileSync(file, 'utf8')) as FlightRecord
+}
+
+it.each(['callisto', 'ganymede', 'europa', 'io'])(
+  'only suggests the Stormwatch lift for tested high-orbit departures to %s',
+  (targetId) => {
+    const { ship, time, journal } = stormwatchRecord('ordinary-release').voyage.snapshot
+    const level = journal.upgrades.engine
+    const low = cockpit({ ship, time }, { level })
+    const request = { program: 'transfer', targetId } as const
+    const draft = low.quote(request)
+    expect(draft).toMatchObject({ state: 'refused', needsFuel: true })
+    expect(draft.shortfallDeltaV).toBeGreaterThan(5000)
+    const session = { flight: low.flight(), journal }
+    const advice = transferAlternative(session, targetId, draft)
+    const high = cockpit(highOrbit(0).voyage.snapshot, { level })
+    const lifted = high.quote(request)
+    if (targetId === 'callisto' || targetId === 'ganymede') {
+      expect(advice).toMatch(
+        /Dock at Stormwatch.*Flights → Space stations.*Service ship → Quote high orbit.*Recheck/,
+      )
+      expect(lifted.state).toBe('ready')
+      expect(lifted.quote?.fuelAfter).toBeGreaterThan(1000)
+    } else {
+      expect(advice).toBe('')
+      expect(lifted.state).toBe('refused')
+      expect(
+        transferAlternative({ flight: high.flight(), journal }, targetId, lifted),
+      ).not.toContain('Stormwatch')
+    }
+  },
+)
+
+it('keeps navigation failures, in-place refills and depleted high orbits separate from a lift', () => {
+  const { ship, time, journal } = stormwatchRecord('ordinary-release').voyage.snapshot
+  const level = journal.upgrades.engine
+  const low = cockpit({ ship, time }, { level }).flight()
+  const advice = (flight: typeof low) =>
+    transferAlternative({ flight, journal }, 'callisto', shortfall)
+  expect(transferAlternative({ flight: low, journal }, 'callisto', {})).toBe('')
+  expect(transferAlternative({ flight: low, journal }, 'callisto', { needsFuel: true })).toBe('')
+  expect(advice({ ...low, orbit: { ...low.orbit, apoapsis: null } })).not.toContain('Stormwatch')
+  const fuel = 1000
+  const flight = cockpit({ ship: { ...ship, fuel }, time }, { level }).flight()
+  expect(advice(flight)).toContain('Check for fuel at Stormwatch')
+  const sandbox = { flight, journal: createProgression('sandbox', 1).journal }
+  expect(transferAlternative(sandbox, 'callisto', shortfall)).toContain('Service → Refuel')
+  const high = highOrbit(0).voyage.snapshot
+  const depleted = cockpit({ ship: { ...high.ship, fuel }, time: high.time }, { level }).flight()
+  expect(
+    transferAlternative({ flight: depleted, journal }, 'callisto', {
+      needsFuel: true,
+      shortfallDeltaV: 9000,
+    }),
+  ).not.toContain('Stormwatch')
+})
+
 it.each(['ordinary-release', 'high-orbit'])(
   'responds to the actual Earth refusal from Stormwatch %s',
   (name) => {
-    const file = 'tasks/ops/gameplay-repair/G16/evidence/' + name + '.json'
-    const record = JSON.parse(readFileSync(file, 'utf8')) as FlightRecord
+    const record = stormwatchRecord(name)
     const { ship, time, journal } = record.voyage.snapshot
     const start = {
       ...situationAt(ship.frameId, ship, time, ship.fuel),

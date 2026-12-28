@@ -1,3 +1,4 @@
+import { floorRadius } from '../autopilot/orbits'
 import type { Session, TransferShortfall } from '../core/contracts'
 import { highOrbitFeeKg, portIds, portNames } from '../core/ports'
 import {
@@ -30,10 +31,9 @@ export function transferAlternative(
   // visit changes the orbit and time, so the pilot must check a fresh quote.
   const sandbox = journal.mode === 'sandbox'
   const { id, parentId } = primary.body
-  const lift =
-    !sandbox &&
-    id === 'jupiter' &&
-    flight.sources.some(({ body }) => body.id === target && body.parentId === parentId)
+  const destination =
+    id === 'jupiter' ? flight.sources.find(({ body }) => body.id === target)?.body : undefined
+  const lift = !sandbox && !!destination && destination.parentId === parentId
   const refill = tankKg - (lift ? highOrbitFeeKg : 0)
   const extra = refill - ship.fuel
   // Station service also replaces the ablator. Sandbox Refuel leaves it alone.
@@ -65,6 +65,25 @@ export function transferAlternative(
       return ` · Check for ${stop} at ${portNames[port]} via Flights → Space stations. Review the route again after service.`
     }
   }
+  // A depleted ship can fail the escape check even in high orbit. Keep
+  // this departure tip below the moons, away from incoming encounters.
+  // Only the two outer moons fit the tested Stormwatch departure budget.
+  const high = orbit.apoapsis
+  if (
+    destination?.parentId === 'jupiter' &&
+    (target === 'callisto' || target === 'ganymede') &&
+    shortfallDeltaV > 0 &&
+    !fits &&
+    !flight.station?.docked &&
+    !flight.station?.selected &&
+    high &&
+    orbit.periapsis > floorRadius(primary.body, null) &&
+    needsStormwatchLift(flight) &&
+    flight.sources.every(
+      ({ body, soi }) => body.parentId !== id || (body.orbit && high < body.orbit.periapsis - soi),
+    )
+  )
+    return ' · Dock at Stormwatch via Flights → Space stations. Service ship → Quote high orbit. Recheck the route from there.'
   // A round trip through the Atlas always returns to Earth, even when
   // the unaffordable departure from Jupiter was for a different planet.
   const jovianDeparture = lift && local && shortfallDeltaV > 0
