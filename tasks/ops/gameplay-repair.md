@@ -110,3 +110,5 @@ files and sends each change through independent Claude review.
 | Lead | `bx_mdwv4dhy` | Recheck edited lesson burns after Review saved burn and correct Fast cancellation during burns |
 | G42 | `bx_zg5ud7tb` | Carry actual writer state through survey and collection, including interruption risks and stale tabs |
 | RA20 | `bx_cwz2xgru` | Review revised planetary capture estimates, marginal departures, station assistance and full approach |
+| RA21 | `bx_uhrv45nj` | Verify G25 and the corrected desktop transfer estimates, scrolling and consent on short laptops and phones |
+| RA22 | `bx_56ac6w9c` | Verify retimed tutorial updates from Review saved burn and Fast cancellation during burns |
