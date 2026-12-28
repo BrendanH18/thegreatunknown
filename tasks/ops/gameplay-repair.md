@@ -914,3 +914,4 @@ and run non-browser checks on their respective Boats.
 | G176 | `bx_jew99nt7` | Show the pilot a clear sidestep at both fuel levels and a late hover on the live touch panel with regression tests. |
 | OP119 | `bx_szm8kd75` | Opus 5.6 High check the short phone cockpit while steering, including moving the obscured figures, restoring the display and taking over a burn. |
 | Lead | `bx_yjg3p2pa` | Check changed files, documentation and attribution of the recent work before the final run. |
+| OP120 | `bx_xg5p7m2k` | Opus 5.6 High Recheck the two Io recoveries across a fuel change and a late tap, on the integrated game, tests and stills. |
