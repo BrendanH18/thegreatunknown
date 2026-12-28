@@ -76,3 +76,7 @@ xvfb-run -a pnpm exec playwright test -c tests/m6-onboarding/playwright.config.t
   --workers=2 lesson-view.pw.ts --output=artifacts/g111-verify \
   --grep 'Abort stops|missed ignition|cockpit feedback.*tablet'
 ```
+
+The G111 custom burn trials covered split screens only. For the separate
+Hide tips action see [G113](../G113/HANDOFF.md). The
+[combined captures](../EVIDENCE.md) cover the other layouts.

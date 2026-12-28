@@ -1147,3 +1147,7 @@ alongside Exploration when loading, transferring or replacing a save.
   Change altitude for dust. If neither fits the station and jump budget,
   check a single low pass. The eccentricity alone cannot tell the pilot
   which manoeuvre is affordable.
+- Reserve space for Abort whenever manual guidance is visible. The pilot
+  can fly a custom plan with the lesson open, unanswered or dismissed.
+  Hide tips keeps guidance armed. Check both actions against the actual
+  instrument face and confirm which control receives a tap.
