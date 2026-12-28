@@ -97,12 +97,12 @@ async function lunarHover() {
   return rig(false, false, false, start)
 }
 
-it('hands a steady Rate hover to the pilot at the delivered throttle, with real drift and fuel use', async () => {
+it('hands a steady Rate hover to the pilot at hover trim, with real drift and fuel use', async () => {
   const { dispatch, play, run, ship, t, keys } = await lunarHover()
   const deck = t.landing!
   const { time } = run(120).flight
   const { fuel } = ship
-  const { throttle } = t.nav.controls
+  const throttle = deck.view()!.hover
   expect(throttle).toBeCloseTo(0.162, 3)
   deck.command({ type: 'pace' })
   // Left stick 0.20 with the standard 0.15 dead zone, held for 250 ms.
@@ -130,14 +130,90 @@ it('hands a steady Rate hover to the pilot at the delivered throttle, with real 
   expect(Math.hypot(east, north)).toBeGreaterThan(0.09)
 
   dispatch({ type: 'hold', hold: 'damp' })
-  expect(play.landingHint()).toContain('Level')
-  deck.command({ type: 'mode', mode: 'level' })
-  expect(play.landingHint()).toBe('')
+  expect(deck.view()?.mode).toBe('level')
+  expect(play.landingHint()).toContain('Throttle unchanged')
   // Level first turns back towards the vertical and brakes the drift.
   run(600)
   expect(Math.abs(ship.angularVelocity.x)).toBeLessThan(0.001)
   expect(deck.view()!.reading.tilt).toBeLessThan(0.2)
   expect(t.nav.controls.throttle).toBe(throttle)
+  expect(play.landingHint()).toBe('')
+  play.dispose()
+})
+
+it('stops a half-second pitch input with the deck closed and yields to fresh steering', async () => {
+  const { dispatch, play, run, ship, t, keys } = await lunarHover()
+  const deck = t.landing!
+  run(120)
+  deck.command({ type: 'close' })
+  keys.pitch = 1
+  run(30)
+  keys.pitch = 0
+  run(15)
+  const { throttle } = t.nav.controls
+  expect(throttle).toBeGreaterThan(0.16)
+  expect(deck.trimmed).toBe(true)
+  expect(ship.angularVelocity.x).toBeCloseTo(0.125, 3)
+  dispatch({ type: 'hold', hold: 'damp' })
+  expect(run().message).toMatch(/Level.*Throttle unchanged/)
+  expect(deck.active).toBe(false)
+  expect(t.nav.controls.throttle).toBe(throttle)
+  expect(run(599).message).toContain('Level on')
+  const { x, y, z } = ship.angularVelocity
+  const { gap, tilt, east, north } = deck.view()!.reading
+  expect(Math.hypot(x, y, z)).toBeLessThan(0.002)
+  expect(tilt).toBeLessThan(0.2)
+  expect(Math.hypot(east, north)).toBeLessThan(0.01)
+  expect(gap).toBeCloseTo(25, 0)
+  expect(t.nav.controls.throttle).toBe(throttle)
+  keys.yaw = 0.5
+  expect(run().flight.controls).toMatchObject({ yaw: 0.5, throttle })
+  expect(deck.trimmed).toBe(true)
+  expect(play.landingHint()).toContain('Manual')
+  // A trigger press with the stick still deflected cannot take the stick away.
+  dispatch({ type: 'hold', hold: 'damp' })
+  expect(run().flight.controls).toMatchObject({ yaw: 0.5, throttle })
+  expect(deck.trimmed).toBe(true)
+  play.dispose()
+})
+
+it('preserves manual trim while the contact solver is preparing', async () => {
+  const { dispatch, play, run, t } = await lunarHover()
+  const deck = t.landing!
+  deck.command({ type: 'rate', vertical: -0.5, east: 0, north: 0 })
+  for (let i = 0; i < 60 && deck.view()!.reading.gap > 4; i++) run(60)
+  deck.command({ type: 'throttle', value: deck.view()!.hover })
+  // Stay in this task so the asynchronous gear setup cannot finish yet.
+  run(3 * 60)
+  expect(deck.view()?.phase).toBe('preparing')
+  dispatch({ type: 'hold', hold: 'damp' })
+  expect(play.landingHint()).toContain('Heading holds off')
+  expect(deck.trimmed).toBe(true)
+  play.dispose()
+})
+
+it('ignores paused Damp but keeps the selected trim on a fresh press before the next tick', async () => {
+  const { dispatch, play, run, t } = await lunarHover()
+  const deck = t.landing!
+  run()
+  const throttle = 0.181
+  deck.command({ type: 'throttle', value: throttle })
+  play.pause(true)
+  dispatch({ type: 'hold', hold: 'damp' })
+  expect(run().message).toContain('while paused')
+  play.pause(false)
+  expect(run().flight.controls.throttle).toBe(throttle)
+  expect(deck.trimmed).toBe(true)
+  play.pause(true)
+  play.pause(false)
+  dispatch({ type: 'hold', hold: 'damp' })
+  expect(run().flight.controls.throttle).toBe(throttle)
+  expect(deck.view()?.mode).toBe('level')
+  dispatch({ type: 'abortBurn' })
+  dispatch({ type: 'hold', hold: 'damp' })
+  expect(run().flight.controls.throttle).toBe(0)
+  expect(deck.assisted).toBe(false)
+  expect(t.ship.hold).toBe('damp')
   play.dispose()
 })
 
@@ -152,7 +228,7 @@ it.each(['rate', 'level'] as const)(
       deck.command({ type: 'throttle', value: 0.187 })
       run()
     }
-    const { throttle } = t.nav.controls
+    const throttle = mode === 'rate' ? deck.view()!.hover : t.nav.controls.throttle
     deck.command({ type: 'close' })
     play.pause(true)
     run()
@@ -190,7 +266,24 @@ it('treats simultaneous steering and direct thrust as a momentary burn', async (
   play.dispose()
 })
 
-it('protects Rate and manual trim from heading commands even after closing the deck', async () => {
+it.each(['level', 'approach', 'ascent'] as const)(
+  'leaves %s under landing guidance for every heading command',
+  async (mode) => {
+    const { dispatch, play, run, t } = await lunarHover()
+    const deck = t.landing!
+    run()
+    deck.command({ type: 'mode', mode })
+    deck.command({ type: 'close' })
+    for (const hold of ['damp', 'manual', 'target', 'prograde', 'retrograde'] as const) {
+      dispatch({ type: 'hold', hold })
+      expect(run().message).toContain('Heading holds off')
+      expect(deck.view()?.mode).toBe(mode)
+    }
+    play.dispose()
+  },
+)
+
+it('protects Rate and manual trim from orbital heading changes even after closing the deck', async () => {
   const { dispatch, play, run, ship, t, keys } = await lunarHover()
   const deck = t.landing!
   run()
@@ -202,6 +295,7 @@ it('protects Rate and manual trim from heading commands even after closing the d
     }
     const { fuel, hold } = ship
     for (const command of ['damp', 'manual', 'target', 'prograde', 'retrograde'] as const) {
+      if (mode === 'manual' && command === 'damp') continue
       dispatch({ type: 'hold', hold: command })
       expect(run(30).message).toContain('Heading holds off')
       expect(ship.hold).toBe(hold)
@@ -222,6 +316,7 @@ it('protects Rate and manual trim from heading commands even after closing the d
   expect(deck.active).toBe(true)
   dispatch({ type: 'hold', hold: 'damp' })
   expect(run().flight.ship.hold).toBe('damp')
+  expect(t.nav.controls.throttle).toBe(0)
   play.dispose()
 })
 

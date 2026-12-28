@@ -34,7 +34,8 @@ const axes = Object.keys(zeroControls()) as (keyof Controls)[]
 const maxPitch = (89 * Math.PI) / 180
 const pausedHold = 'Heading holds locked while paused'
 const landingHold = 'Landing controls active · Heading holds off'
-const trimmedHold = 'Heading holds off · Level stops spin'
+const trimmedHold = 'Heading holds off · Try Stop rotation'
+const levelNotice = 'Level on · Throttle unchanged'
 const trimNotice = 'Manual · Throttle set · Cut stops thrust'
 
 function applyPatch(before: Settings, patch: Partial<Settings>): Settings | null {
@@ -463,10 +464,24 @@ export function createActions(t: Ticks, io: IO) {
         return
       }
       case 'hold': {
-        // A heading command must never release a landing assist or a
-        // manually trimmed throttle, even with the deck closed.
         if (t.nav.paused) return note(pausedHold, 'alert')
-        if (t.landing?.assisted) return note(t.landing.trimmed ? trimmedHold : landingHold, 'alert')
+        const landing = t.landing
+        if (landing?.assisted) {
+          // Only manual trim can opt into Level. An orbital hold would
+          // release the landing controls, even with the deck closed.
+          if (!landing.trimmed) return note(landingHold, 'alert')
+          const display = landing.view()
+          if (
+            !display?.canFly ||
+            display.phase === 'preparing' ||
+            display.settling ||
+            t.ship.landed
+          )
+            return note(landingHold, 'alert')
+          if (a.hold !== 'damp') return note(trimmedHold, 'alert')
+          landing.command({ type: 'mode', mode: 'level' })
+          return note(levelNotice)
+        }
         if (!t.hold(a.hold)) return note('Attitude hold unavailable', 'alert')
         const aborted = planning.message()
         const stopped = t.autopilot?.message() || aborted
@@ -566,6 +581,7 @@ export function createActions(t: Ticks, io: IO) {
     if (
       (session.message === pausedHold && !t.nav.paused) ||
       (session.message === landingHold && (t.nav.paused || !t.landing?.assisted)) ||
+      (session.message === levelNotice && (t.nav.paused || t.landing?.view()?.mode !== 'level')) ||
       ((session.message === trimmedHold || session.message === trimNotice) &&
         (t.nav.paused || !t.landing?.trimmed))
     )
@@ -674,7 +690,7 @@ export function createActions(t: Ticks, io: IO) {
       if (t.nav.paused) return message === pausedHold ? message : ''
       if (message === trimmedHold || message === trimNotice)
         return t.landing?.trimmed ? message : ''
-      return message === landingHold ? message : ''
+      return message === landingHold || message === levelNotice ? message : ''
     },
     assign(hint: string) {
       session.assignment = hint

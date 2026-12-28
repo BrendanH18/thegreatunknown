@@ -74,7 +74,7 @@ const markup = `
   <div class="gamepad" hidden tabindex="0" role="region" aria-label="Standard gamepad">
     <strong role="status"></strong>
     <p>Press a button to connect. Release all buttons and centre the sticks before returning to flight.</p>
-    <p>Pause, landing assist and throttle trim block new heading holds from the left trigger, stick clicks and D-pad left/right.</p>
+    <p>Pause and landing assist block heading holds. With manual landing trim, the left trigger selects Level and keeps your throttle setting. Other heading holds stay off.</p>
     <dl>
       <dt>Left stick</dt><dd>Yaw and pitch</dd>
       <dt>Right stick</dt><dd>Slide and lift</dd>

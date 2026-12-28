@@ -46,7 +46,7 @@ async function connectPad(page: Page) {
   }
 }
 
-test('steering with the keyboard keeps Level trim until direct thrust takes over', async ({
+test('Z restores Level after steering and keeps trim until direct thrust takes over', async ({
   page,
 }, info) => {
   test.setTimeout(120_000)
@@ -63,6 +63,15 @@ test('steering with the keyboard keeps Level trim until direct thrust takes over
   await expect(deck.locator('.ldPilot')).toContainText('Cut')
   await expect(power).toHaveText(trim)
   await page.screenshot({ path: info.outputPath('keyboard-trim.png') })
+  // Let the ship keep spinning after release until the pilot sees a tilt.
+  await expect(deck.locator('.ldTilt')).toHaveText(/^[1-9]\d*\.\d°$/, ready)
+  await page.keyboard.press('z')
+  await expect(deck.locator('.ldStatus')).toHaveText('Level assist')
+  await expect(power).toHaveText(trim)
+  await expect(deck.locator('.ldTilt')).toHaveText(/^0\.[0-2]°$/, ready)
+  await expect(deck.locator('.ldMotion b').last()).toHaveText(/^0\.0[0-2]$/, ready)
+  await expect(power).toHaveText(trim)
+  await page.screenshot({ path: info.outputPath('keyboard-recovery.png') })
   await page.keyboard.down('Space')
   await expect(power).toHaveText('100.0%')
   await page.keyboard.up('Space')
@@ -104,9 +113,7 @@ test('pad holds and keyboard Damp leave a lunar Rate hover powered', async ({ pa
 
 test.describe('touch landing controls', () => {
   test.use({ hasTouch: true, viewport: { width: 390, height: 844 } })
-  test('a stick deflection with L3 keeps hover power and Level is reachable', async ({
-    page,
-  }, info) => {
+  test('the left trigger levels a trimmed ship after steering with L3', async ({ page }, info) => {
     test.setTimeout(120_000)
     await page.setViewportSize({ width: 320, height: 568 })
     await open(page, approach)
@@ -123,12 +130,10 @@ test.describe('touch landing controls', () => {
     await expect(hint).toBeInViewport({ ratio: 0.99 })
     await page.screenshot({ path: info.outputPath('phone-stick.png') })
     await tap(6)
-    await expect(hint).toContainText('Level')
+    await expect(deck.locator('.ldStatus')).toHaveText('Level assist')
+    await expect(hint).toContainText('Throttle unchanged')
     await expect(hint).toBeInViewport({ ratio: 0.99 })
     await page.screenshot({ path: info.outputPath('phone-level.png') })
-    await deck.getByRole('button', { name: 'Level' }).tap()
-    await expect(deck.locator('.ldStatus')).toHaveText('Level assist')
-    await expect(hint).toBeHidden()
     await expect(power).toHaveText(trim)
     await tap(1, -0.2)
     await expect(deck.locator('.ldStatus')).toHaveText('Manual')
@@ -136,7 +141,29 @@ test.describe('touch landing controls', () => {
     await expect(hint).toBeHidden()
   })
 
-  test('manual hover trim survives Damp and pause until the pilot cuts thrust', async ({
+  test('Stop rotation selects Level with the landing deck closed', async ({ page }, info) => {
+    test.setTimeout(120_000)
+    await open(page, approach)
+    const deck = page.locator('.landingDeck:visible')
+    const power = deck.locator('.ldPower')
+    await expect(power).toHaveText(/1[56]\.\d%/, ready)
+    const trim = await power.innerText()
+    await deck.getByRole('button', { name: 'Close surface flight' }).tap()
+    await page.locator('.controls').tap()
+    await page.getByRole('button', { name: /Pitch ↑/ }).tap()
+    await expect(page.locator('.mission')).toContainText('Manual')
+    await page.getByRole('button', { name: /Stop rotation/ }).tap()
+    await expect(page.locator('.mission')).toContainText('Level on · Throttle unchanged')
+    await expect(deck).toBeHidden()
+    await expect(page.locator('.thrust')).toHaveText('16%')
+    await page.screenshot({ path: info.outputPath('touch-recovery.png') })
+    await page.getByRole('button', { name: 'Flights', exact: true }).tap()
+    await page.getByRole('button', { name: 'Landing controls', exact: true }).tap()
+    await expect(deck.locator('.ldStatus')).toHaveText('Level assist')
+    await expect(power).toHaveText(trim)
+  })
+
+  test('manual trim survives a heading change and paused Damp until the pilot cuts thrust', async ({
     page,
   }, info) => {
     test.setTimeout(120_000)
@@ -148,7 +175,7 @@ test.describe('touch landing controls', () => {
     await deck.getByRole('button', { name: 'Manual', exact: true }).tap()
     await deck.getByRole('button', { name: 'Set hover throttle' }).tap()
     const tap = await connectPad(page)
-    await tap(6)
+    await tap(15)
     await expect(hint).toContainText('Heading holds off')
     await expect(hint).toBeInViewport({ ratio: 0.99 })
     await expect(deck.locator('.ldStatus')).toHaveText('Manual')
@@ -156,12 +183,13 @@ test.describe('touch landing controls', () => {
     await page.screenshot({ path: info.outputPath('phone-trim.png') })
     await tap(9)
     await expect(deck.locator('.ldPausedLabel')).toBeVisible()
-    await tap(15)
+    await tap(6)
     await expect(hint).toContainText('while paused')
     await expect(deck.locator('.ldForecast')).toContainText('without thrust')
     await page.screenshot({ path: info.outputPath('phone-paused.png') })
     await tap(9)
     await expect(deck.locator('.ldPausedLabel')).toBeHidden()
+    await expect(deck.locator('.ldStatus')).toHaveText('Manual')
     await expect(power).toHaveText(/1[56]\.\d%/)
     await deck.getByRole('button', { name: 'Cut thrust' }).tap()
     await expect(power).toHaveText('0.0%')
@@ -192,7 +220,7 @@ test('paused pad holds never carry into orbit and fresh presses still work', asy
   const settings = page.getByRole('dialog', { name: 'Settings' })
   await settings.getByRole('button', { name: 'Gamepad' }).click()
   await expect(settings.getByRole('region', { name: 'Standard gamepad' })).toContainText(
-    'landing assist and throttle trim',
+    'the left trigger selects Level and keeps your throttle setting',
   )
   await page.screenshot({ path: info.outputPath('gamepad-settings.png') })
 })
