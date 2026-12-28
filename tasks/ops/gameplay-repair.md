@@ -1016,3 +1016,4 @@ and run non-browser checks on their respective Boats.
 | OP126 | `bx_hpnfhggb` | Opus 5.6 High Recheck OP125 across the steep crossings, low gravity, recovery climb, restored Settle reach and tests through de7e332b. Compare literal flight decisions with the ship. |
 | OP127 | `bx_5q3k5mdx` | Opus 5.6 High Recheck the interrupted collection and legacy save repair across all slots, claimed copies, multiple tabs and safety guards at 4e8e54d8, including G186 and G187 code and tests. |
 | Lead | `bx_uxn23udd` | Build and prepare the combined game after the interruption and landing corrections. |
+| OP128 | `bx_58nsxsz6` | Opus 5.6 High Recheck the combined low-fuel stop and touch landing on Mercury, Io and the Moon, including G188, 6054fdc1 and the lead phone captures. |
