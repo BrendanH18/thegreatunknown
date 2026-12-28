@@ -713,7 +713,12 @@ function setup({
   vi.useFakeTimers()
   const doc = Object.assign(new EventTarget(), { hidden: false })
   vi.stubGlobal('document', doc)
-  vi.stubGlobal('window', new EventTarget())
+  const announce = vi.fn()
+  class Channel {
+    postMessage = announce
+    close() {}
+  }
+  vi.stubGlobal('window', Object.assign(new EventTarget(), { BroadcastChannel: Channel }))
   const ticks = {
     ship: { landed: false, frameId: 'earth', fuel: 100, hold: 'damp' },
     nav: { target: 'earth', warp: 1, nodes: [], paused: false },
@@ -779,6 +784,7 @@ function setup({
   }
   return {
     progress,
+    announce,
     ticks,
     journal,
     autosave,
@@ -915,6 +921,29 @@ test('successive rewards follow a slow replacement without rotating the backup t
   expect(slot.revision).toBe(3)
   expect(progress.surveySave()).toBe('ready')
   expect(autosave.clear).toHaveBeenCalledExactlyOnceWith('sol')
+})
+
+test('the survey receipt waits until the next reward can use an empty recovery slot', async () => {
+  const { progress, journal, autosave, announce, slot } = setup()
+  let retire!: () => void
+  autosave.clear.mockImplementationOnce(() => new Promise<void>((resolve) => (retire = resolve)))
+  journal.discoveries = ['earth']
+  progress.observe()
+  await vi.advanceTimersByTimeAsync(0)
+  expect(slot.revision).toBe(2)
+  expect(autosave.clear).toHaveBeenCalledOnce()
+  expect(progress.surveySave()).toBe('pending')
+  expect(announce).not.toHaveBeenCalled()
+  retire()
+  await progress.flush()
+  expect(announce).toHaveBeenCalledExactlyOnceWith(null)
+  expect(progress.surveySave()).toBe('ready')
+  journal.sampled = ['earth']
+  progress.observe()
+  expect(autosave.write.mock.calls[1]![4]).toBeUndefined()
+  expect(progress.surveySave()).toBe('pending')
+  await progress.flush()
+  expect(announce).toHaveBeenCalledTimes(2)
 })
 
 test('Collect during retirement compares the old ID and keeps its own new reservation', async () => {
