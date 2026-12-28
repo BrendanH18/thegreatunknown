@@ -75,6 +75,8 @@ it('compares transfer margins with the real fare, even before buying a drive', (
 
 it('never sends a full ship or a just-released Stormwatch pilot back for the same fuel', () => {
   expect(transferReserve(pilot(1), 0).warning).not.toContain('Before leaving')
+  expect(transferReserve(pilot(1, 0, 17_990), 0).warning).not.toContain('Before leaving')
+  expect(transferReserve(pilot(1, 0, 17_900), 0).warning).toContain('Meridian')
   const { flight, journal } = pilot(1, 3, 17_500)
   const primary = { ...flight.primary, body: { ...flight.primary.body, id: 'jupiter' } }
   const released = { flight: { ...flight, primary }, journal }
@@ -84,6 +86,12 @@ it('never sends a full ship or a just-released Stormwatch pilot back for the sam
   })
   expect(transferReserve(released, 0).warning).not.toContain('Stormwatch')
   expect(transferReserve(released, 0, 'saturn').warning).toContain('Shepherd')
+  for (const fuel of [17_499.9996, 17_490, 17_401, 17_400]) {
+    const departure = { ...released.flight, ship: { ...flight.ship, fuel } }
+    const { warning, confirm } = transferReserve({ journal, flight: departure }, 0)
+    expect(confirm).toBe(true)
+    expect(warning.includes('Stormwatch')).toBe(fuel <= 17_400)
+  }
 })
 
 it('suggests a lunar fuel stop before departure and gives Sandbox its own service path', () => {

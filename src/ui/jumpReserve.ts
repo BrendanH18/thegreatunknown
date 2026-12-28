@@ -2,7 +2,7 @@ import type { Session } from '../core/contracts'
 import { highOrbitFeeKg, portIds, portNames } from '../core/ports'
 import { fuelLabel } from '../game/jump'
 import { needsStormwatchLift } from '../game/missionBrief'
-import { baseJumpFuelKg, jumpCost } from '../game/payload'
+import { baseJumpFuelKg, jumpCost, stationApproachFuelKg } from '../game/payload'
 import { engineExhaust } from '../ship/burn'
 
 const service = 'Flights → New & saved flights → Service → Refuel.'
@@ -43,11 +43,13 @@ export function transferReserve(
 
   // Once the ship is on its way, a departure stop is no longer an option.
   const port = portIds.find((id) => id === (arrivingAt ?? flight.primary.body.id))
-  // The ship leaves Stormwatch's tug with the fee already paid. Returning
-  // for service and another lift cannot improve that departure budget.
-  const full = flight.ship.fuel >= 18_000 - (port === 'jupiter' ? highOrbitFeeKg : 0)
+  // Damping spends fuel on the first tick. Only recommend another stop
+  // if it could add at least the station approach allowance to the tank.
+  // At Stormwatch the same high departure would also cost another lift.
+  const departureFuel = 18_000 - (port === 'jupiter' ? highOrbitFeeKg : 0)
+  const nearFull = departureFuel - flight.ship.fuel < stationApproachFuelKg
   const stop =
-    !arrivingAt && full
+    !arrivingAt && nearFull
       ? ''
       : port
         ? (arrivingAt ? 'After capture' : 'Before leaving') +

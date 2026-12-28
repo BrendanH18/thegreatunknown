@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 import { highOrbit } from '../autopilot/stormwatch'
 import { lowDetail } from '../e2e/lowDetail'
 import { resume } from '../e2e/resumeGuest'
-import { installClock } from '../lunar/clock'
+import { advance, installClock } from '../lunar/clock'
 import { snap } from './view'
 
 test.use({ hasTouch: true, viewport: { width: 390, height: 844 } })
@@ -17,6 +17,8 @@ for (const [days, summary, fuel] of [
     await page.addInitScript(installClock)
     await resume(page, highOrbit(days))
     await page.getByRole('button', { name: 'Fly silent' }).tap()
+    // Use the actual departure after the ship has spent fuel damping its spin.
+    await advance(page, 60)
     await page.keyboard.press('y')
     const panel = page.getByRole('dialog', { name: 'Autopilot' })
     await panel.getByRole('radio', { name: 'Saturn', exact: true }).check()

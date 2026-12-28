@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { arrivalTime } from '../../src/flight/arrival'
 import { engineExhaust } from '../../src/ship/burn'
+import { transferReserve } from '../../src/ui/jumpReserve'
 import { cockpit } from './flight'
 import { highOrbit } from './stormwatch'
 import {
@@ -217,6 +218,17 @@ describe('interplanetary corrections leaving high orbit', { timeout: 60_000 }, (
     const snapshot = highOrbit(days).voyage.snapshot
     return cockpit(snapshot, { level: snapshot.journal.upgrades.engine })
   }
+
+  it.each([1600, 7800])('keeps the post-lift warning useful after steering at day %i', (days) => {
+    const c = start(days)
+    c.step(60)
+    expect(c.ship.fuel).toBeLessThan(17_500)
+    expect(c.ship.fuel).toBeGreaterThan(17_499)
+    const kg = c.quote(request).quote!.fuelAfter!
+    const advice = transferReserve(c.play.read(), kg)
+    expect(advice.warning).toMatch(/stranded|one jump only/)
+    expect(advice.warning).not.toContain('Stormwatch')
+  })
 
   it('covers the flown corrections and high point without spending the onward fuel', () => {
     const c = start(0)
