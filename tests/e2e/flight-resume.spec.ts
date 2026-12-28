@@ -1309,10 +1309,12 @@ test('signed-in edits sync with no menus, survive an outage and resume on a seco
     // above. Background the device and wait for the verified save and
     // retirement of any exit copy before checking ordinary resume.
     await hide(page)
-    await expect.poll(() => flightStorage(page, 'sol', true), ready).toMatchObject({
-      slot: { target: 'mars', pending: expect.any(String) },
-      auto: null,
-    })
+    await expect
+      .poll(() => flightStorage(page, 'sol', true), ready)
+      .toMatchObject({
+        slot: { target: 'mars', pending: expect.any(String) },
+        auto: null,
+      })
     const offline = (await local())!
     expect(offline.stamp?.digest).toBe(offline.digest)
     expect(offline.pending).toBe(offline.digest)
