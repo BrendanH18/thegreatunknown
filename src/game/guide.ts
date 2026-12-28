@@ -272,13 +272,14 @@ const surveyMoons = [
 ] as const
 
 // Mars has Aster Vale. Venus can offer a direct route with a substantial
-// reserve. Include the two moon surveys suggested from Jupiter, but never
-// treat a solar coast or an inbound pass as a departure.
-export function considerDetour({ primary, orbit, ship }: Flight) {
+// reserve. Include the two moon surveys suggested from Jupiter and other
+// stationless Sol moons at low fuel, where a parent transfer may not fit.
+export function considerDetour({ primary, orbit, ship, sources }: Flight) {
   const { id, parentId } = primary.body
   return (
     (parentId === 'sun' ||
-      (parentId === 'jupiter' && surveyMoons.some((moon) => moon.id === id))) &&
+      (parentId === 'jupiter' && surveyMoons.some((moon) => moon.id === id)) ||
+      (!!parentId && id !== 'moon' && ship.fuel < 1800 && sources[0]?.body.id === 'sun')) &&
     id !== 'earth' &&
     id !== 'mars' &&
     (id !== 'venus' || ship.fuel < 9000) &&
@@ -360,6 +361,15 @@ export function fareLevel(f: Flight, j: Journal, fares: 1 | 2) {
     if (f.ship.fuel >= fares * jumpCost(level, f.outfit, f.merit).fuelKg) return level
 }
 
+function stationlessReturn(f: Flight, j: Journal) {
+  return (
+    j.mode === 'sol' &&
+    f.sources[0]?.body.id === 'sun' &&
+    !portIds.some((port) => port === f.primary.body.id) &&
+    considerDetour(f)
+  )
+}
+
 export function driveFunding(
   f: Flight,
   j: Journal,
@@ -370,7 +380,13 @@ export function driveFunding(
   if (level === j.upgrades.jump) return 'jump'
   const via = fundingAt(f, j, level, status)
   if (via) return via
-  if (level === 1 && driveTrade(j)) return 'trade'
+  // A trade buys level one. Count a cheaper fare only if the credit left
+  // over and the local rewards also buy every later level. At a station
+  // check service first.
+  const trade = driveTrade(j)
+  if (!trade) return
+  if (level === 1) return 'trade'
+  if (stationlessReturn(f, j) && fundingAt(f, j, level, status, undefined, trade)) return 'trade'
 }
 
 function fundingAt(
@@ -394,6 +410,34 @@ function fundingAt(
 
 export function returnViaStar(f: Flight, j: Journal, status?: SurveyStatus) {
   return driveFunding(f, j, fareLevel(f, j, 2), status)
+}
+
+// Shared by the Survey guide and refused transfers. At a station the pilot
+// can check service before giving up a first purchase. Away from Sol the
+// pilot needs only the inbound fare.
+export function twoFareUpgrade(f: Flight, j: Journal) {
+  const { body } = f.primary
+  if (!stationlessReturn(f, j)) return
+  const level = fareLevel(f, j, 2)
+  if (level === (j.upgrades.jump || 1)) return
+  const via = driveFunding(f, j, level)
+  const trade = driveTrade(j)
+  if (trade && tradeCourse(f))
+    return { via: 'approach' as const, reason: 'Check the course before trading your upgrade.' }
+  if (!level || !via)
+    return {
+      via: 'short' as const,
+      reason:
+        'No station here. This orbit cannot fund both jumps. Check Flights → New & saved flights for an earlier checkpoint.',
+    }
+  const fare = fuelLabel(jumpCost(level, f.outfit, f.merit).fuelKg)
+  const route = `Reach Jump drive ${level} for two jumps at ${fare} each, out and back to Sol.`
+  if (via === 'trade' && trade)
+    return {
+      via,
+      reason: `Flights → Upgrades · Trade your ${trade.item} for Jump drive 1 before scanning. Scan ${body.name} and collect dust within ${dustRange(body) / 1000} km near periapsis. ${route}`,
+    }
+  return { via, reason: route }
 }
 
 // Keep the current engine until the pilot has checked the approach.
@@ -533,10 +577,12 @@ function backToEarth(f: Flight, j: Journal, range: number, status: SurveyStatus)
     return 'Maps → Galaxy · Jump to another star → Sol'
   }
   if (typeof via === 'number') return 'Flights → Upgrades → Jump drive ' + (j.upgrades.jump + 1)
-  if (via === 'trade')
-    return tradeCourse(f)
-      ? 'Autopilot · Review course in Fly to…'
-      : 'Flights → Upgrades · Trade for jump drive'
+  if (via === 'trade') {
+    if (tradeCourse(f)) return 'Autopilot · Review course in Fly to…'
+    if (fareLevel(f, j, 2) !== 1)
+      return 'Upgrades · Trade ' + driveTrade(j)!.item + ' before scanning'
+    return 'Flights → Upgrades · Trade for jump drive'
+  }
   if (via === 'scan' || via === 'dust') {
     const scan = via === 'scan'
     if (target?.body.id !== id)

@@ -1,6 +1,13 @@
 import type { Session, TransferShortfall } from '../core/contracts'
 import { highOrbitFeeKg, portIds, portNames } from '../core/ports'
-import { jupiterDetour, returnViaStar, surveyMoonPlan, tradeCourse } from '../game/guide'
+import {
+  considerDetour,
+  jupiterDetour,
+  returnViaStar,
+  surveyMoonPlan,
+  tradeCourse,
+  twoFareUpgrade,
+} from '../game/guide'
 import { fuelLabel } from '../game/jump'
 import { needsStormwatchLift } from '../game/missionBrief'
 import { baseJumpFuelKg, dustRange, jumpCost, stationApproachFuelKg } from '../game/payload'
@@ -40,7 +47,15 @@ export function transferAlternative(
   const fits = needsFuel && shortfallDeltaV > 0 && shortfallDeltaV <= gain
   if (target === 'saturn' && !fits && needsStormwatchLift(flight))
     return ' · For high orbit, dock at Stormwatch via Flights → Space stations.'
+  // A navigation refusal can still precede a scan that closes the only
+  // viable exchange. Preserve the solver's reason and flag that choice.
+  const moon = parentId !== 'sun' && considerDetour(flight)
+  const returning = target === 'earth' || (moon && target === parentId)
+  const plan = returning && twoFareUpgrade(flight, journal)
+  const home = target === 'earth' ? ' · ' : ' · For Earth instead · '
+  if (plan && plan.via === 'trade') return home + plan.reason
   if (!needsFuel) return ''
+  if (plan && (plan.via === 'approach' || plan.via === 'short')) return home + plan.reason
   const port = portIds.find((port) => port === id)
   const local = orbit.apoapsis && orbit.apoapsis < primary.soi
   if (fits && extra >= stationApproachFuelKg) {
@@ -54,22 +69,25 @@ export function transferAlternative(
   // the unaffordable departure from Jupiter was for a different planet.
   const jovianDeparture = lift && local && shortfallDeltaV > 0
   if (
-    (target !== 'earth' && !jovianDeparture) ||
+    (!returning && !jovianDeparture) ||
     id === target ||
-    (id !== 'sun' && parentId !== 'sun')
+    (id !== 'sun' && parentId !== 'sun' && !moon)
   )
     return !lift && extra >= stationApproachFuelKg && shortfallDeltaV > gain
       ? ' · Even a full tank falls short of this estimate.'
       : ''
 
-  const home = target === 'earth' ? ' · ' : ' · For Earth instead · '
-  const via = returnViaStar(flight, journal)
+  const via = plan ? plan.via : returnViaStar(flight, journal)
   if (via === 'jump') {
     const fare = jumpCost(journal.upgrades.jump, flight.outfit, flight.merit).fuelKg
     return `${home}In Maps → Galaxy, jump to another star, then back to Sol (${fuelLabel(fare)} each way).`
   }
   if (typeof via === 'number')
-    return `${home}Flights → Upgrades. Reach Jump drive ${via}, then jump to another star and back to Sol.`
+    return (
+      home +
+      'Flights → Upgrades. ' +
+      (plan ? plan.reason : `Reach Jump drive ${via}, then jump to another star and back to Sol.`)
+    )
   if (via === 'trade') {
     if (tradeCourse(flight)) return home + 'Check the course before trading your upgrade.'
     return (
@@ -83,6 +101,7 @@ export function transferAlternative(
       via === 'dust'
         ? 'Collect dust here'
         : 'Scan ' + primary.body.name + (dust ? ' and collect dust' : '')
+    if (plan) return `${home}${action} near periapsis. Flights → Upgrades. ${plan.reason}`
     return `${home}${action} near periapsis. Check Flights → Upgrades for a jump drive, then jump out and back to Sol.`
   }
   if (!local || id === 'sun') return ''

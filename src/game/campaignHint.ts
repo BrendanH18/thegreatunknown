@@ -17,6 +17,7 @@ import {
   solReturn,
   returnViaStar,
   surveyMoonPlan,
+  twoFareUpgrade,
   type GuideSession,
 } from './guide'
 import { fuelLabel, quoteJump, stationJumpBlock } from './jump'
@@ -292,6 +293,9 @@ function travel(f: Flight, j: Journal, o: Observations, atHome: boolean) {
       return hint(
         'Return to Earth by jump drive',
         `Maps → Galaxy. Jump to another star, let the drive cool in flight, then choose Sol. Each jump costs ${fare}.` +
+          (quote.availableKg - 2 * quote.fuelKg < stationApproachFuelKg
+            ? ' At Earth, check Meridian’s transfer quote and review a tow if offered.'
+            : '') +
           (f.nodes.length ? ' A jump clears the plan.' : ''),
       )
   }
@@ -409,6 +413,16 @@ function nextStep(f: Flight, j: Journal, o: Observations, atHome: boolean, hasSt
     if (f.ship.fuel < fare) return shortFare(f, j)
   }
   const detour = atHome && j.mode === 'sol' && considerDetour(f)
+  const plan = detour && twoFareUpgrade(f, j)
+  if (plan) {
+    const { via, reason } = plan
+    if (via === 'approach') return hint('Review the approach', 'Autopilot → Fly to… · ' + reason)
+    if (via === 'short') return hint('Check return fuel', reason)
+    if (via === 'trade') return hint('Review drive trade-in', reason, [], f.primary.body.id)
+    if (typeof via === 'number') return offer(j, 'jump', reason).review
+    const local = survey(f, j, [], true)
+    if (local) return { ...local, reason: local.reason + ' ' + reason }
+  }
   if (
     detour &&
     !hasStation &&
