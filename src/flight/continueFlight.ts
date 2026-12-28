@@ -112,6 +112,7 @@ async function available(
     })
   }
   const autosave = await checkpoint
+  let completedExit: string | undefined
   // A second tab can resolve the conflict while this chooser is open.
   // Recheck the key before carrying a now-empty reservation into flight.
   if (!autosave && player.autosave.reserved === 'existing')
@@ -119,11 +120,13 @@ async function available(
   if (autosave && (!only || autosave.record.voyage.snapshot.journal.mode === only)) {
     const { mode, seed } = autosave.record.voyage.snapshot.journal
     const previous = inspected.get(mode)
+    const committed = followsCommit(autosave, previous, player.commitId)
+    if (committed && requested?.seed === seed && previous?.seed === seed)
+      completedExit = autosave.pendingCommit
     const review =
       autosave.baseRevision === undefined
         ? !!previous?.revision
-        : autosave.baseRevision !== previous?.revision &&
-          !followsCommit(autosave, previous, player.commitId)
+        : autosave.baseRevision !== previous?.revision && !committed
     if (!review) supersede(mode)
     const device = choices.find((choice) => choice.mode === mode && choice.source === 'device')
     if (device && previous) {
@@ -173,11 +176,12 @@ async function available(
   // Until we can check the cloud, that archive may be behind another device.
   if (player.signedIn) {
     const status = player.status()
-    // A connection failure alone does not require the same decision on
-    // every launch. Report local play when the saved scene is adopted.
+    // A reload after this entry's own committed interruption resumes local
+    // play. Fresh requests and Continue still need the offline warning.
+    const exit = completedExit && readStartCommit()
     if (
       status === 'offline' &&
-      !requested &&
+      (!requested || (exit && !exit.continued && exit.id === completedExit)) &&
       !afterFailure &&
       !notice &&
       !modes.some((mode) => player.attention(mode)) &&

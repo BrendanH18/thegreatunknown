@@ -284,6 +284,61 @@ test('a network outage can resume one verified device flight without bypassing a
   }
 })
 
+test('offline reload follows only the interruption matching this exit and its committed slot', async () => {
+  const requested = { mode: 'sol', seed: 1 } as const
+  const id = crypto.randomUUID()
+  const header = { ...requested, revision: 2, savedAt: 2000 }
+  const copy = { ...flightCopy('closing', 1000), baseRevision: 1, pendingCommit: id }
+  const pilot = {
+    requested,
+    signedIn: true,
+    status: () => 'offline',
+    archive: { inspect: async () => header },
+    autosave: { read: async () => copy },
+    commitId: () => id,
+  }
+  const entry: { pendingStart: string; startCommit?: unknown } = {
+    pendingStart: 'mode=sol',
+    startCommit: id,
+  }
+  const history = {
+    state: entry,
+    replaceState(state: typeof entry) {
+      this.state = state
+    },
+  }
+  vi.stubGlobal('window', globalThis)
+  vi.stubGlobal('history', history)
+  const recovery = resume(pilot)
+  expect(await recovery.flown).toBe(true)
+  expect(recovery.offers).toHaveLength(0)
+  expect(recovery.exchange.mock.calls[0]![0]).toEqual({
+    kind: 'recover',
+    autosave: copy,
+    previous: header,
+  })
+  expect(history.state).toEqual({ pendingStart: 'mode=sol' })
+
+  for (const { startCommit, ...changes } of [
+    { startCommit: undefined },
+    { startCommit: crypto.randomUUID() },
+    { startCommit: { continued: id } },
+    { startCommit: id, commitId: () => undefined },
+    { startCommit: id, commitId: () => crypto.randomUUID() },
+    { startCommit: id, requested: { ...requested, seed: 2 } },
+    { startCommit: id, archive: { inspect: async () => ({ ...header, revision: 1 }) } },
+    { startCommit: id, autosave: { read: async () => undefined } },
+    { startCommit: id, attention: () => 'conflict' },
+    { startCommit: id, status: () => 'signIn' },
+  ]) {
+    history.state = { pendingStart: 'mode=sol', startCommit }
+    const review = resume({ ...pilot, ...changes })
+    expect(await review.flown).toBe(false)
+    expect(review.offers).toHaveLength(1)
+    expect(vi.mocked(chooseFlight).mock.lastCall?.[1]).toContain('older progress')
+  }
+})
+
 test('a future cloud or interruption date waits for a choice without applying either copy', async () => {
   const now = Date.now()
   const ahead = now + 86_400_000
