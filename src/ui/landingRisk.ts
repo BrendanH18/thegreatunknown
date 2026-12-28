@@ -106,6 +106,7 @@ export function unassistedRisk(flight: Flight) {
 }
 
 export const brakeAdvice = 'Fast descent · Rate to brake'
+export const thrustAdvice = 'Impact risk · Check thrust'
 
 export function panelDescentAdvice(
   landing: LandingDisplay,
@@ -113,25 +114,28 @@ export function panelDescentAdvice(
 ) {
   const { reading, mode, fuel, hover, throttle } = landing
   const { gap, vertical } = reading
-  if (vertical >= -0.7 || landing.settling) return ''
+  if (vertical > 0 || landing.settling) return ''
+  const fast = vertical < -0.7
   // Descend started outside the deck leaves its mode set to Manual.
   const auto = session?.autopilot
   if (session && auto?.engaged && auto.request?.program === 'descend')
-    return canBrake(session.flight, landing) ? '' : 'Impact risk · Check thrust'
+    return fast && !canBrake(session.flight, landing) ? thrustAdvice : ''
   if (mode === 'approach' && !landing.message.startsWith('Impact ')) return ''
   const manual = mode === 'manual' || mode === 'level'
-  if (!manual || !(fuel > 0 && hover > 0 && hover < 1))
-    return gap < 40 ? 'Slow descent to 0.5 m/s' : ''
-  if (gap < 40) return brakeAdvice
+  if (!manual || !(fuel > 0 && hover > 0)) return fast && gap < 40 ? 'Slow descent to 0.5 m/s' : ''
+  // Keep the warning even when the ship lacks the lift to recommend Rate.
+  const urgent = hover < 1 ? brakeAdvice : thrustAdvice
+  if (fast && gap < 40) return urgent
   const upright = Math.cos((reading.tilt * Math.PI) / 180)
-  if (gap <= localRange) return trimRisk(reading, throttle, hover, upright) ? brakeAdvice : ''
+  if (gap <= localRange)
+    return (fast || hover >= 1) && trimRisk(reading, throttle, hover, upright) ? urgent : ''
   if (!session) return ''
   const { flight } = session
   // Opening the deck replaces reference altitude with a terrain sample.
   // Keep the earlier of the two warnings, including over a valley.
   const clearance = Math.min(gap, (flight.clearance ?? flight.altitude) - 8)
-  if (motionRisk(flight, clearance, throttle, true)) return brakeAdvice
-  // A lunar impact forecast can precede the braking window by minutes.
+  if (motionRisk(flight, clearance, throttle, true)) return urgent
+  // A deorbit can cross terrain while the ship is still nearly horizontal.
   if (flight.paused || !trimRisk(reading, throttle, hover, upright)) return ''
   const forecast = flightWarning(flight, throttle > 0 ? 'powered' : undefined)
   return forecast?.startsWith('Impact risk') || forecast?.startsWith('Terrain risk') ? forecast : ''

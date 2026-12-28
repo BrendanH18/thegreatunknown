@@ -3,6 +3,31 @@ import { button, last, mount, publish } from './fixture'
 
 test.beforeEach(mount)
 
+test('keeps impact risk and a refused Rate visible together on a heavy world', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 })
+  const ground = await page.evaluate(() => window.display.reading)
+  const reading = { ...ground, name: 'World 2', gravity: 10.3, gap: 3009, vertical: -5.8, tilt: 0 }
+  await publish(page, { mode: 'level', reading, throttle: 1, hover: 1.026 })
+  const warning = page.locator('.ldCritical .ldWarn')
+  await expect(warning).toHaveText('Impact risk · Check thrust')
+  await button(page, 'Rate').tap()
+  expect(await last(page)).toEqual({ type: 'mode', mode: 'rate' })
+  await publish(page, { refused: true, message: 'Too heavy to hover' })
+  await expect(warning).toHaveText('Impact risk · Too heavy to hover')
+  await expect(warning).toBeInViewport({ ratio: 0.99 })
+  await expect(page.locator('.ldNote')).toBeEmpty()
+  await expect(page.locator('.ldPower')).toHaveText('100.0%')
+  await expect(button(page, 'Level')).toHaveAttribute('aria-pressed', 'true')
+  await publish(page, {
+    reading: { ...reading, gap: 25, hazard: 'Uneven ground' },
+    hover: 1,
+    refused: false,
+    message: 'Level · you control thrust',
+  })
+  await expect(warning).toHaveText('Impact risk · Check thrust')
+  await expect(page.locator('.ldSite')).toHaveText('Check site')
+})
+
 test('shows a refusal once above the Auto buttons without displacing a braking warning', async ({
   page,
 }) => {

@@ -305,8 +305,14 @@ export function createLanding(
       info = d.reading.hazard || 'No solid ground here'
       return
     }
-    if (c.type === 'mode' && (c.mode === 'approach' || c.mode === 'ascent')) {
-      if (c.mode === 'approach' && !body.atmosphere && d.reading.gap > 5000 && computer) {
+    if (c.type === 'rate' && !Number.isFinite(c.vertical + c.east + c.north)) return
+    const requested = c.type === 'mode' ? c.mode : c.type === 'rate' ? 'rate' : null
+    if (
+      requested === 'approach' ||
+      requested === 'ascent' ||
+      (requested === 'rate' && d.mode !== 'rate')
+    ) {
+      if (requested === 'approach' && !body.atmosphere && d.reading.gap > 5000 && computer) {
         // engage takes ownership only on success, including any active burn.
         const reason = computer.engage({ program: 'descend', clearance: 250 }, time)
         if (reason) return refuse(reason)
@@ -319,7 +325,9 @@ export function createLanding(
         body,
         ship,
         d.reading,
-        { mode: c.mode, vertical: 0, east: 0, north: 0 },
+        c.type === 'rate'
+          ? { mode: requested, vertical: c.vertical, east: c.east, north: c.north }
+          : { mode: requested, vertical: 0, east: 0, north: 0 },
         nav.controls,
         options.journal?.upgrades.engine ?? engine,
       )
@@ -338,7 +346,6 @@ export function createLanding(
       return
     }
     if (c.type === 'rate') {
-      if (!Number.isFinite(c.vertical + c.east + c.north)) return
       if (d.mode !== 'rate') setMode('rate')
       d.vertical = limit(c.vertical, 10)
       d.east = limit(c.east, 5)

@@ -8,7 +8,7 @@ import type {
 } from '../core/contracts'
 import { flightWarning } from '../game/guide'
 import { createExpedition } from './expedition'
-import { brakeAdvice, panelDescentAdvice } from './landingRisk'
+import { brakeAdvice, panelDescentAdvice, thrustAdvice } from './landingRisk'
 import { focusFlight } from './menus'
 import { modal } from './movementKeys'
 import { measure, writeReading } from './readings'
@@ -704,7 +704,8 @@ export function createLandingPanel(
     vertical.value.classList.toggle('ldCaution', !!descent)
     motion[2]!.value.classList.toggle('ldCaution', sideways)
     tilt.classList.toggle('ldCaution', tipped)
-    deck.classList.toggle('ldCritical', critical || descent === brakeAdvice)
+    const urgent = descent === brakeAdvice || descent === thrustAdvice
+    deck.classList.toggle('ldCritical', critical || urgent)
     const advice =
       descent || (sideways ? 'Reduce drift below 0.5 m/s' : tipped ? 'Level to under 5° tilt' : '')
     let caution = hazard || (!ground.eligible ? 'Landing unavailable' : advice)
@@ -712,13 +713,16 @@ export function createLandingPanel(
       caution = hasFuel ? 'Landing gear offline · climb or retry' : 'Landing gear offline · retry'
     // The site still reads “Check site”. Keep a forecast or the brake
     // command visible above the changing terrain during a fast fall.
-    else if (descent && (!final || descent === brakeAdvice)) caution = descent
+    else if (descent && (!final || urgent)) caution = descent
     if (phase === 'crashed' || phase === 'fault') caution = display.message || phases[phase]
     else if (!hasFuel) {
       const empty = throttleDemand > 0 ? 'No fuel · Thrust off' : 'Fuel exhausted'
       caution = caution ? caution + ' · ' + empty : empty
     }
-    writeReading(warning, caution)
+    // Short phones have space for one line above the thrust readout.
+    const heavy =
+      caution === thrustAdvice && display.refused && display.message === 'Too heavy to hover'
+    writeReading(warning, heavy ? 'Impact risk · ' + display.message : caution)
     // The normal objective strip is hidden while the landing panel owns the HUD.
     // Keep mission instructions separate from terrain and gear warnings.
     writeReading(missionText, instruction)
@@ -726,7 +730,10 @@ export function createLandingPanel(
     // On short phones the Auto buttons can scroll the note out of view.
     // Show a refusal once beside the instruments, behind safety warnings.
     const refusal = !critical && !caution && display.refused
-    writeReading(note, refusal || display.message === warning.textContent ? '' : display.message)
+    writeReading(
+      note,
+      heavy || refusal || display.message === warning.textContent ? '' : display.message,
+    )
     writeReading(
       pilot,
       refusal
