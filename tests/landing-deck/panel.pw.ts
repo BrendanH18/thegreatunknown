@@ -1467,6 +1467,49 @@ for (const [width, height] of [
   [320, 480],
   [375, 667],
 ] as const) {
+  test(`a short climb over rough ground returns to hover at ${width} × ${height}`, async ({
+    page,
+  }) => {
+    await page.clock.install()
+    await page.setViewportSize({ width, height })
+    const show = surfaceSample(page, false)
+    const warning = page.locator('.ldWarn')
+    const zero = button(page, 'Zero rates')
+    const body = {
+      id: 'io',
+      name: 'Io',
+      radius: 1_821_490,
+      mu: 5.959915466e12,
+      atmosphere: { top: 100_000 },
+    }
+    const climb = { mode: 'rate', rate: 1, throttle: 0.046, body, fuel: 100 } as const
+    await publish(page, { siteHazard: 'Slope too steep', reading: await hoverReading(page) })
+    await show(0.8, null, { ...climb, gap: 5.1 })
+    await expect(warning).toHaveText('Rough · Zero rates at 7 m')
+    await expect(warning).toBeInViewport({ ratio: 0.99 })
+    await zero.scrollIntoViewIfNeeded()
+    await show(1, null, { ...climb, gap: 7.1 })
+    await expect(warning).toHaveText('Rough · Zero rates to hover')
+    await expect(warning).toBeInViewport({ ratio: 0.99 })
+    await reachable(zero)
+    await page.screenshot({ path: test.info().outputPath('climb.png') })
+    await tap(zero)
+    expect(await last(page)).toEqual({ type: 'rate', vertical: 0, east: 0, north: 0 })
+    await show(0, null, { ...climb, gap: 8.2, rate: 0 })
+    await expect(warning).toContainText('Adjust East or North')
+    await reachable(button(page, /Settle/))
+
+    // Stop earlier on a short reserve. Even before the 15 s pilot
+    // warning the slow descent can cost more fuel than remains.
+    await show(1, null, { ...climb, gap: 5.1, fuel: 46 })
+    await expect(warning).toHaveText('Low fuel · Zero rates to hover')
+    await expect(warning).toBeInViewport({ ratio: 0.99 })
+    await show(1, null, { ...climb, gap: 7.1, fuel: 34.16 })
+    await expect(warning).toHaveText('Low fuel · Slope too steep')
+    await show(1, null, { ...climb, gap: 7.1, rate: 3 })
+    await expect(warning).not.toContainText('Zero rates')
+  })
+
   for (const [body, hazard, crossing] of [
     [
       { id: 'io', name: 'Io', radius: 1_821_490, mu: 5.959915466e12 },
