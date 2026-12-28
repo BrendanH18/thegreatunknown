@@ -1,4 +1,4 @@
-import type { EntryIntent, FlightStart } from '../core/flightStart'
+import { clearPendingStart, type EntryIntent, type FlightStart } from '../core/flightStart'
 import { retired as finishJourney, refuseTransfer } from '../../tools/flight/orbit-transfer/index'
 import { mountFlightSound, type FlightSoundTicket } from '../audio/flightSound'
 import { createJobs, createRandom } from '../core'
@@ -500,6 +500,7 @@ export async function openGame(
       // recovery before a visibility observer or another tab can get ahead.
       passage.startAutosave?.()
       delete passage.startAutosave
+      if (restoring || previous) clearPendingStart()
       previous?.dispose()
       // The outgoing modal makes the new canvas inert until its owning
       // flight is disposed. Only now can a browser honour the focus call.

@@ -246,8 +246,8 @@ export async function showAccount() {
         firstOrbit(config.origin + '/' + user.id).choose(choice === 'tutorial')
       // Ordinary entry can resume an existing or newly transferred flight.
       if (choice === 'tutorial') location.replace('/play?mode=sol')
-      else if (!choice || choice.mode === 'sol') location.replace('/play')
-      else location.replace('/play?' + launchQuery(choice))
+      else if (choice) location.replace('/play?' + launchQuery(choice))
+      else location.replace('/play')
     }
     if (welcome) {
       const { showBriefing } = await import('./briefing')
@@ -255,6 +255,7 @@ export async function showAccount() {
       showBriefing(main, button, fly, {
         pilot,
         transfer,
+        resume: () => fly(),
         guest,
         leave: () => signOut(config, clerk, user.id),
       })

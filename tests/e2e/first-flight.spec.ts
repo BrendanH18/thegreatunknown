@@ -347,6 +347,10 @@ test('a new pilot can start Exploration in a seeded system without an Earth flig
     await button('Launch The Great Unknown').click()
     await expect(page).toHaveURL(origin + '/play')
     await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', { timeout: 60000 })
+    await page.reload()
+    await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', { timeout: 60000 })
+    await expect(button('Select target')).toHaveAccessibleDescription('World 1')
+    expect(requests.some((request) => request.startsWith('PUT'))).toBe(false)
     // An explicit launch remains a preview until the pilot acts.
     await page.getByRole('button', { name: /^Scan/ }).click()
     await expect(page.getByRole('button', { name: /^Collect/ })).toBeEnabled({ timeout: 30000 })

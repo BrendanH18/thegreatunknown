@@ -1,5 +1,6 @@
 import type { FlightPlayer } from '../cloud/player'
 import type { Progression, SlotHeader } from '../core/contracts'
+import { clearPendingStart } from '../core/flightStart'
 import { spotKeys } from '../core/spot'
 import { ArchiveConflict } from '../game/archiveStorage'
 import type { FlightSlot, Passage } from './journey'
@@ -71,8 +72,8 @@ export function flightProgress(
     generation++
     if (dirty) return
     // Some engines finish navigation before a write started by pagehide
-    // can land. This listener only queues IDB work and never cancels exit.
-    window.addEventListener('beforeunload', preserve, { signal })
+    // can land. Queue the checkpoint without cancelling exit.
+    window.addEventListener('beforeunload', leaving, { signal })
     dirty = true
     preview = false
     initialHover = false
@@ -110,6 +111,7 @@ export function flightProgress(
   // Advance the cursor only after the row, stamp and (for a pilot) pending
   // cloud request have all committed. Never adopt an intervening writer.
   async function saved(header: SlotHeader, version = generation) {
+    clearPendingStart()
     slot.header = header
     slot.revision = header.revision
     slot.replacing = false
@@ -126,7 +128,7 @@ export function flightProgress(
     dirty = false
     preserved = undefined
     claimed = undefined
-    if (t.nav.warp <= 1) window.removeEventListener('beforeunload', preserve)
+    if (t.nav.warp <= 1) window.removeEventListener('beforeunload', leaving)
     if (!player.autosave.reserved) await player.autosave.clear(mode).catch(() => {})
   }
 
@@ -276,6 +278,15 @@ export function flightProgress(
     } catch {
       // No restorable state right now. Leave the last good copy intact.
     }
+  }
+
+  function leaving() {
+    preserve()
+    // A first edit can be followed by reload in the very same task. Once
+    // its checkpoint is queued, let normal recovery verify ownership and
+    // resolve conflicts. The write callback can arrive after navigation.
+    if (preserved?.generation === generation && preserved.revision === slot.revision)
+      clearPendingStart()
   }
 
   function visibility() {

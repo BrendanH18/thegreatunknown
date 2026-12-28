@@ -15,6 +15,7 @@ export function showBriefing(
     | {
         pilot: string
         transfer: (ready: () => void) => Promise<void>
+        resume: () => Promise<void>
         guest: () => void
         leave: () => Promise<void>
       },
@@ -74,7 +75,9 @@ export function showBriefing(
   }
 
   const guided = button('Start tutorial', () => fly('tutorial'))
+  let transferred = false
   const solo = button('Fly on my own', () => {
+    if (transferred && account) return account.resume()
     const selected = selection()
     const value = selected === 'unknown' ? readSeed(seed.value) : 1
     if (value !== undefined) return fly({ mode: selected, seed: value })
@@ -145,6 +148,7 @@ export function showBriefing(
     const transfer = button('Transfer browser flights', () =>
       account.transfer(() => {
         // Only ordinary entry may choose the latest transferred flight.
+        transferred = true
         mode.value = 'exploration'
         start.value = 'sol'
         describe()

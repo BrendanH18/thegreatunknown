@@ -10,6 +10,20 @@ export interface FlightStart {
 // slot. Earth Return already asked for confirmation before the reload.
 export type EntryIntent = 'resume' | 'requested' | 'confirmed'
 
+// A verified save, a loaded flight or a switch in Flights supersedes the
+// original request. Keep unrelated navigation and tutorial state intact.
+export function clearPendingStart() {
+  try {
+    if (!window.history?.state?.pendingStart) return
+    const entry = { ...history.state }
+    delete entry.pendingStart
+    history.replaceState(entry, '')
+  } catch {
+    // A closing document can lose history access during the first commit.
+    // The write still succeeded. A retained request will ask again.
+  }
+}
+
 export function readSeed(value: string) {
   if (/^[0-9]{1,10}$/.test(value) && Number(value) <= 0xffffffff) return Number(value)
 }
