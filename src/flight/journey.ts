@@ -513,6 +513,8 @@ export async function openGame(
         previous &&
         (next.kind === 'load' ||
           (next.kind === 'new' && !next.retry && !next.approach && !next.spot))
+      // Jump and service keep the same choice until saved(). Another
+      // interruption may already occupy the only recovery slot.
       if (
         (menuChoice || recoveryChoice || rewind) &&
         player.current() &&
@@ -521,7 +523,7 @@ export async function openGame(
         // A confirmed switch supersedes the preview even before the first write.
         const commit = next.kind === 'load' ? player.commitId(next.header) : undefined
         rememberContinuedStart(voyage.authority, commit, rewind)
-      } else if (restoring || previous) clearPendingStart()
+      } else if (restoring || (previous && next.kind === 'new')) clearPendingStart()
       previous?.dispose()
       // The outgoing modal makes the new canvas inert until its owning
       // flight is disposed. Only now can a browser honour the focus call.

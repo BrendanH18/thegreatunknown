@@ -1,9 +1,12 @@
+import { readFileSync } from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
 import { playerSelection } from '../../src/core/cloudProtocol.ts'
+import type { FlightRecord } from '../../src/core/contracts'
 import { issuer } from '../cloudFixture.ts'
 import { autosaved, loadableSlot, savedTime } from './flightAutosave'
 import { flightStorage } from './flightStorage'
 import { lowDetail } from './lowDetail'
+import { resume } from './resumeGuest'
 import { testPilot } from './testPilot.ts'
 
 const ready = { timeout: 60_000 }
@@ -153,27 +156,142 @@ test('a reload during the first edit recovers that edit instead of repeating the
   await expect(target).toHaveAccessibleDescription('Moon', ready)
 })
 
-// Occupy the single recovery key after the first tab checked it. Stop the
-// second flight at pagehide so its ordinary save cannot retire the copy.
-async function interruptSandbox(page: Page) {
+// Occupy the single recovery key. Stop the second flight at pagehide so
+// its ordinary save cannot retire the copy.
+async function interruptFlight(page: Page, mode: 'sandbox' | 'sol') {
   const other = await page.context().newPage()
   try {
-    await other.goto('/play?mode=sandbox')
+    await other.goto('/play?mode=' + mode)
     await button(other, 'Select target').click(ready)
     await button(other, 'Moon').evaluate((moon: HTMLElement) => {
       moon.click()
       window.dispatchEvent(new Event('pagehide'))
     })
     await expect
-      .poll(() => flightStorage(other, 'sandbox'), ready)
+      .poll(() => flightStorage(other, mode), ready)
       .toMatchObject({
-        auto: { mode: 'sandbox', target: 'moon' },
+        auto: { mode, target: 'moon' },
       })
   } finally {
     await other.close()
   }
   await page.bringToFront()
 }
+
+// Let the game verify the departure, then hold the first archive digest
+// after the new canvas takes over. Reload discards this document's delay.
+async function refreshBeforeSave(page: Page, action: 'jump' | 'service', fuel: number) {
+  if (action === 'jump') {
+    await page.keyboard.press('g')
+    const atlas = page.getByRole('dialog', { name: 'Galaxy atlas', exact: true })
+    await expect(atlas).toBeVisible(ready)
+    const search = atlas.getByRole('searchbox')
+    if (!(await search.isVisible())) await button(page, 'Filter list').click()
+    await search.fill('hyg/16496')
+    await atlas.locator('.results button[data-id="hyg/16496"]').click(ready)
+    await button(page, 'Review jump').click()
+  } else {
+    await button(page, 'Flights').click()
+    await button(page, 'New & saved flights').click()
+    await button(page, 'Service').click()
+    await button(page, 'Refuel').click()
+  }
+  await page.evaluate(() => {
+    const departure = document.querySelector('#space')!
+    const digest = crypto.subtle.digest.bind(crypto.subtle)
+    crypto.subtle.digest = (algorithm, data) => {
+      if (departure.isConnected) return digest(algorithm, data)
+      document.body.dataset.verifying = 'arrival'
+      return new Promise<ArrayBuffer>(() => {})
+    }
+  })
+  await button(page, 'Confirm ' + action).click()
+  await expect(page.locator('body')).toHaveAttribute('data-verifying', 'arrival', ready)
+  await expect(page.locator('.tgu:visible .mass')).toHaveText(fuel + ' kg', ready)
+  await page.reload()
+}
+
+test('Continue Earth survives refresh during a paid jump with a newer Sandbox interruption', async ({
+  page,
+  context,
+}) => {
+  await lowDetail(context)
+  // The released Earth flight has a drive, a full tank and one survey.
+  const { record } = JSON.parse(readFileSync('tests/fixtures/archive/flight-v3.txt', 'utf8')) as {
+    record: FlightRecord
+  }
+  await resume(page, record)
+  await interruptFlight(page, 'sandbox')
+  const before = await flightStorage(page, 'sol')
+  expect(before!.auto!.savedAt).toBeGreaterThan(before!.slot.stamp!.savedAt)
+  await page.goto('/play?mode=sol')
+  await button(page, 'Continue Exploration · Earth').click(ready)
+  await expect(page.locator('#space')).toBeFocused(ready)
+  await refreshBeforeSave(page, 'jump', 17500)
+  const target = button(page, 'Select target')
+  await expect(target).toBeVisible(ready)
+  await expect(target).toHaveAccessibleDescription('First Light')
+  expect(await flightStorage(page, 'sol')).toEqual(before)
+  await target.click()
+  await button(page, 'Mars').click()
+  await expect.poll(async () => (await flightStorage(page, 'sol'))?.slot.target, ready).toBe('mars')
+  await expect.poll(() => page.evaluate(() => history.state?.pendingStart)).toBeUndefined()
+  expect(await page.evaluate(() => history.state?.startCommit)).toBeUndefined()
+  expect((await flightStorage(page, 'sol'))?.auto).toEqual(before!.auto)
+})
+
+test('Load Sandbox survives refresh during service with a newer Earth interruption', async ({
+  page,
+  context,
+}) => {
+  await lowDetail(context)
+  await page.goto('/play?mode=sandbox')
+  await expect(page.locator('#space')).toBeFocused(ready)
+  await page.keyboard.down('Space')
+  await expect(page.locator('.mass')).not.toHaveText('18000 kg', ready)
+  await page.keyboard.up('Space')
+  await button(page, 'Flights').click()
+  await button(page, 'New & saved flights').click()
+  const spent = await autosaved(page, 'sandbox')
+  expect(spent.fuel).toBeLessThan(18000)
+  await interruptFlight(page, 'sol')
+  const before = await flightStorage(page, 'sandbox')
+  expect(before!.auto!.savedAt).toBeGreaterThan(spent.stamp!.savedAt)
+  await page.goto('/play?seed=42&body=moon')
+  await button(page, 'Fly here').click(ready)
+  await button(page, 'Flights').click(ready)
+  await button(page, 'New & saved flights').click()
+  await button(page, 'Load Sandbox').click()
+  await button(page, 'Load flight').click()
+  await expect(page.locator('#space')).toBeFocused(ready)
+  await refreshBeforeSave(page, 'service', 18000)
+  const target = button(page, 'Select target')
+  await expect(target).toBeVisible(ready)
+  await expect(target).toHaveAccessibleDescription('Earth')
+  expect(await flightStorage(page, 'sandbox')).toEqual(before)
+})
+
+test('refresh during a jump after Start over asks again before replacing Sandbox', async ({
+  page,
+  context,
+}) => {
+  await lowDetail(context)
+  await page.goto('/play?mode=sandbox')
+  await activeFlight(page, names.sandbox)
+  await autosaved(page, 'sandbox')
+  await interruptFlight(page, 'sol')
+  const before = await flightStorage(page, 'sandbox')
+  await page.goto('/play?mode=sandbox')
+  await button(page, 'Start over…').click(ready)
+  await button(page, 'Start flight').click()
+  await expect(page.locator('#space')).toBeFocused(ready)
+  await refreshBeforeSave(page, 'jump', 17833)
+  const continueSandbox = button(page, 'Continue Sandbox')
+  await expect(continueSandbox.or(button(page, 'Select target'))).toBeVisible(ready)
+  await expect(continueSandbox).toBeFocused()
+  expect(await page.evaluate(() => history.state?.startCommit)).toBeUndefined()
+  expect(await flightStorage(page, 'sandbox')).toEqual(before)
+})
 
 test('a competing interruption cannot redirect an explicit start on first edit and reload', async ({
   page,
@@ -183,7 +301,7 @@ test('a competing interruption cannot redirect an explicit start on first edit a
   await page.goto('/play?mode=unknown&galaxy=42')
   const target = button(page, 'Select target')
   await expect(target).toHaveAccessibleDescription('World 1', ready)
-  await interruptSandbox(page)
+  await interruptFlight(page, 'sandbox')
   const previous = await flightStorage(page, 'sandbox')
   expect((await flightStorage(page, 'unknown'))?.slot.digest).toBeUndefined()
   await editAndReload(page, 'World 2')
@@ -205,7 +323,7 @@ test('refresh during recovery keeps the chosen interruption ahead of a newer mod
   await page.goto('/play?mode=sol')
   const target = button(page, 'Select target')
   await expect(target).toHaveAccessibleDescription('Earth', ready)
-  await interruptSandbox(page)
+  await interruptFlight(page, 'sandbox')
   const interrupted = await flightStorage(page, 'sandbox')
   await target.click()
   await button(page, 'Mars').click()
@@ -255,7 +373,7 @@ test('a competing interruption of the same mode and seed still needs a choice', 
   await page.goto('/play?mode=sandbox')
   const target = button(page, 'Select target')
   await expect(target).toHaveAccessibleDescription('Earth', ready)
-  await interruptSandbox(page)
+  await interruptFlight(page, 'sandbox')
   const previous = await flightStorage(page, 'sandbox')
   await editAndReload(page, 'Mars')
   const recover = button(page, 'Recover Sandbox')
