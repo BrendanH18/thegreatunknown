@@ -2361,3 +2361,23 @@ are outside these results.
 | RA48 | 4dfc9b06 | Approved | Loaded flights, refresh and protection of occupied slots. A simulated write from a disposed scene could clear another scene’s choice. The normal switch drains outstanding writes. The lead is guarding both cases. |
 | RA49 | 9c108d45 | Approved | Walking, brisk movement and controller collection. Input probes included standard pad mappings and changed keyboard bindings. Physical hardware still needs a pilot. |
 | RA50 | afeb16f6 | Approved | Replayed simulated solar and inbound Mars departures and reviewed the campaign, Stormwatch, manual lunar flights and reload tests. The stored 14,400 kg run has a small timing difference from a fresh one. Repeat all browser journeys together after integration. |
+| RA51 | daa816c8 | Approved | Inspected G01–19, including the seven Stormwatch records. Some captures show older language and the field mission pointed to a panel already open. |
+| RA52 | daa816c8 | Approved | G20–39 and the shared flight captures. Noted old Earth Return and capture evidence, the need for a program list cue, and a possible second tap on high orbit. G66 reproduced the tap. |
+| RA53 | daa816c8 | Changes requested | G40–59 and the lead captures. Identify old states and distinguish stranding from missing orbit. Also check critical warnings, compact environment text and the phone sound prompt. |
+| RA54 | 0820f335 | Changes requested | The revised takeover allowed time to brake, but the site warning could suppress the cue. The lead reproduced this in three engines, fixed it in 97dad7a6 and reran all 39 landing panel cases. |
+| RA55 | 0820f335 | Approved | The first Add corrections, coasting into the window, comparison, manual changes, abort, custom plans, skip and retry. |
+| RA57 | 8dde8e00 | Cancelled | Transfer decisions and the G63 regression move to OP02. |
+| RA58 | c3849368 | Historical | Reviewed manual course timing and instruments before the reviewer change. Superseded by the Opus pass. |
+| RA59 | 5dae4374 | Cancelled | The late writer guard and entry checks move to OP01 and OP03. |
+
+## Integrated gameplay reviews · Opus 5.6 High
+
+The owner specified Opus 5.6 High for all reviews. The earlier RA notes
+are investigation history. Two running assignments were stopped and
+their Boat leases deleted. RA56 was never assigned. Independent Opus
+reviews start with the full changes since `28e6e9c2`, including the
+behaviour covered by earlier passes. The [assignments](../tasks/ops/gameplay-repair.md)
+include test and evidence review. Codex GPT-6.3 Astra runs the browsers
+and provides captures. Some earlier reviewers ran headless browser tests
+on isolated Boat sandboxes despite the Astra computer-use rule. The
+integrated browser checks are repeated by Astra.

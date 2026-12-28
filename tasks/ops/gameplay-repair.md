@@ -233,3 +233,19 @@ files and sends each change through independent Claude review.
 | G65 | `bx_5yftze9f` | Keep the sound choice from covering the ship with Controls or Landing open on a phone |
 | G66 | `bx_8rrudp4d` | Check accidental high-orbit departure, give consistent number grouping in station fuel and flight costs, and test paid actions |
 | RA57 | `bx_ujwdgr9h` | Combined device transfer, active flight, signup or account, selection, import conflict, identity and G63 recheck |
+
+## Opus 5.6 High review and integrated verification
+
+The owner requires Claude Opus 5.6 at high effort. Review the whole
+change since `28e6e9c2` by player journey. Treat earlier RA notes as
+leads. Make independent decisions and record the revision and limits.
+Astra runs the browser work. Reviewers inspect the supplied captures
+and run non-browser checks on their respective Boats.
+
+| Assignment | Boat | Focus |
+| --- | --- | --- |
+| OP01 | `bx_gkz3csg9` | Earned progress, safe checkpointing, archive recovery and delayed writes across ownership changes |
+| OP02 | `bx_ph4bub3g` | Sign-in, browser transfer selection and open-flight loss, cloud ownership and account UI |
+| OP03 | `bx_mpq79tpc` | Launch and refresh, guest or account choices, shared links, device and backup decisions |
+| OP04 | `bx_uaregqm3` | Tutorial, first flight, lesson timing and recovery, corrected burns and chart interactions |
+| OP05 | `bx_69utmj2r` | Manual flight, forecast, Fast, countdown, elapsed time, pilot takeover and execution |
