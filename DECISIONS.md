@@ -1092,11 +1092,12 @@ alongside Exploration when loading, transferring or replacing a save.
   is empirical. Show risk when the higher correction would cost a fare
   or prevent capture.
 - Distinguish an attitude command, manual steering and cutting thrust.
-  A heading button must not cancel a powered landing. When steering out
-  of Rate or the slow final metres of Approach, use the upright hover
-  throttle at the current mass. Keeping the last braking command could
-  send the ship back up. Carrying a momentary coast into Manual could
-  drop it onto the surface. Level can steady the ship at the pilot's trim.
+  A heading button must not cancel a powered landing. When taking over
+  from Rate or local Approach, use the upright hover throttle at the
+  current mass. Keeping the last braking command could send the ship
+  back up. Carrying a momentary coast into Manual could drop it onto
+  the surface. Level can steady the ship at the pilot's trim. Point
+  the pilot to Rate if a fast descent still needs braking.
 - Reassess the capture reserve with the fuel actually left at the planet.
   Corrections can be cheaper than the departure estimate. Reopening a
   flight must not be the way to keep a jump fare. Avoid a high point

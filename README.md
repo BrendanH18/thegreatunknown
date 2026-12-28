@@ -214,7 +214,7 @@ Open **Flights → New &amp; saved flights → Landing**. Choose the **Moon** an
 - On a world's dark side, choose **Night view** to see the ground's relief and range rings below the ship.
 - **Rate** mode holds your velocity relative to the rotating surface. Choose **Settle −0.5** to descend at 0.5 m/s, nudge **East** / **North** to move over clear ground if you see **Uneven ground**, then choose **Zero rates** to kill drift. Aim for under 0.5 m/s drift and less than 5° tilt until **Launch** appears.
 - **Manual** mode gives full attitude and throttle control (`↑`/`↓` or the thrust slider). Tap **Set hover throttle** to hold vertical speed when upright (re-trim as fuel burns), toggle **Level** to keep upright, or press `X` / **Cut** to shut down engines immediately.
-- Steering out of **Rate** switches to Manual at hover throttle when upright, even during a brief coast. The same applies as **Approach** slows into its low hover. This won’t stop a climb or descent. Choose **Zero rates** in Rate to hold a hover.
+- Taking over from **Rate** or the low-altitude **Approach** sets hover throttle when the ship is upright, even if the engine was coasting or braking. Steering switches to Manual. **Level** keeps you upright. You can still be climbing or descending. Choose **Rate** to brake, or **Zero rates** if you’re already in Rate. Leave room to stop.
 - Steering out of **Level** keeps your throttle setting. Watch your tilt, speed and drift. With manual power set, **Stop rotation** (`Z` or the left trigger) engages Level without cutting thrust. Taking over from Autopilot’s separate **Descend and hover** program cuts power.
 
 **Step outside &amp; collect field samples:**
@@ -342,7 +342,7 @@ If you’re heading into the ground or atmosphere, the game keeps an earlier che
 
 Autosave can keep surveys and samples earned while a manual burn is counting down or lining up. Reloading leaves the plan disarmed. Review it in **Orbit** before you execute it again. Saving waits while the engine fires. If a plan exceeds your remaining Δv, progress still saves, but the unaffordable plan is left out.
 
-If you see **Reload loses rewards**, scanning and collecting still work. Closing or reloading can take you back to the last safe save. Let Autopilot finish the manoeuvre and wait for **Rewards unsaved** to clear. If the warning stays, check **Flights → New &amp; saved flights** for the reason before leaving.
+**Autosave paused** means new rewards are at risk. You can still scan and collect. If you see **Reload loses rewards**, closing or reloading will take you back to an earlier save. Finish the manoeuvre and wait for **Rewards unsaved** to clear. If a warning stays, check **Flights → New &amp; saved flights** before leaving.
 
 If a tab closed with a different flight in progress, compare the interruption and device save. **Keep current flight** moves the interruption to **Preserved copies** and frees space for the next interruption. After you replace the active save, choose **Load restored flight** or load another flight to continue.
 

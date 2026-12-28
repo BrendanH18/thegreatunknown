@@ -907,6 +907,12 @@ rounded up in m/s. This empirical margin can still fall short. Warn
 when the wider allowance puts a fare or capture at risk. Omit an
 unreliable high point.
 
+When resuming a solar coast towards an unbound encounter, include the
+next known push in the minimum cost. If the ship can still steer and
+capture but cannot cover a fresh correction allowance on top, quote
+the remaining margin and require the pilot to accept the capture risk.
+Drifting encounters and new departures keep their full minimum reserve.
+
 Prefer a safe capture retaining 1,100 kg, then 500 kg, then a capture
 using the remaining budget. Reconsider all three choices from the actual
 approach before braking, whether or not the player reloaded. Corrections
@@ -1400,8 +1406,9 @@ planetocentric degrees in [−90,90]. Slopes and tilt are degrees.
   A valid `canTrim` solution lets Manual or Level take over at upright
   hover throttle for the current mass and local gravity. The ship must
   face sufficiently upwards for the controller to allow thrust. This
-  includes Rate during a coast and Approach within 16 m of the ground
-  with vertical speed and drift each at most 1 m/s. Gear support,
+  includes coasting and braking in both Rate and local Approach.
+  Orbital descent under the flight computer and Ascent remain separate.
+  Changing to Rate sets all target rates to zero. Gear support,
   settling, preparation and empty tanks still prevent a powered takeover.
   Do not inherit a braking burn. Cut or explicit thrust takes priority.
   In Manual the fixed trim no longer compensates for fuel burn or tilt.
