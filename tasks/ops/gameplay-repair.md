@@ -714,3 +714,5 @@ and run non-browser checks on their respective Boats.
 | G139 | `bx_6j3sdbt4` | Respect the actual time when the deck changes keys during a deferred Approach. Keep an immediate, intentional takeover and Cut available. |
 | Lead | `bx_s9sxxgmq` | Verify OP82 dock-to-hover hints, lateral flight near rising terrain and touchdown from Rate. Reuse the integrated journey sandbox. |
 | OP88 | `bx_vursj95c` | Opus 5.6 High verify G137's landing warnings in live flight, during pause and on powered touchdown. Include the OP86 correction to the Move clear message. |
+| G140 | `bx_aqd6bjya` | Repair OP88 in landingRisk. Warn early enough to switch to Approach and settle during a Rate, Manual or Level hover or descent. Keep healthy climbs clear. |
+| G141 | `bx_nkdnfwjz` | Reproduce OP88 in flight, add real reserve and pilot recovery tests in a separate file and check advice above 40 m on airless worlds. |
