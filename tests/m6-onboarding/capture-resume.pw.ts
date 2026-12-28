@@ -80,7 +80,7 @@ for (const initial of [15_500, 14_400]) {
       } else {
         expect(kg).toBeGreaterThanOrEqual(0)
         expect(kg).toBeLessThan(1)
-        await expect(plan).toContainText('uses all fuel')
+        await expect(plan).toContainText('may use all fuel')
         await expect(risk).toHaveAccessibleDescription(/stranded.*500 kg.*After capture/)
         await expect(risk).not.toBeChecked()
         await expect(engage).toBeDisabled()
@@ -105,7 +105,8 @@ for (const initial of [15_500, 14_400]) {
     await advance(page, 2_000, '.guidance .program', 'Set the approach to Mars')
     await expect(primary).toHaveText('Mars')
     await expect(guidance).toContainText('Set the approach to Mars')
-    await expect(page.locator('.saveWait')).toHaveText('Autosave paused')
+    await expect(page.locator('.saveWait')).toHaveText('Reload loses rewards Wait for autosave')
+    await expect(page.locator('.scan')).toHaveAccessibleDescription(/Autosave paused/)
     if (oneJump) {
       // Save before the first correction, while the entry quote still applies.
       await click('Disengage')
@@ -127,7 +128,8 @@ for (const initial of [15_500, 14_400]) {
     await advance(page, 12_000, '.guidance .ignition', 'Firing')
     await expect(guidance).toContainText('Firing')
     await expect(factor).toHaveText('1×')
-    await expect(page.locator('.saveWait')).toHaveText('Autosave paused')
+    await expect(page.locator('.saveWait')).toHaveText('Reload loses rewards Wait for autosave')
+    await expect(page.locator('.scan')).toHaveAccessibleDescription(/Autosave paused/)
     await advance(page, 30_000, '.guidance[hidden]')
     await expect(page.locator('.guidance')).toBeHidden()
     await expect(objective).toContainText(/^In orbit .* at Mars$/)

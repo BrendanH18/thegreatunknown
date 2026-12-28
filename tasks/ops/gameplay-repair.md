@@ -130,3 +130,4 @@ files and sends each change through independent Claude review.
 | RA27 | `bx_9zrbgk7h` | Recheck legible time edits, exact committed epochs and tutorial credit after changing a paused plan |
 | RA29 | `bx_gugaeyyd` | Recheck powered landing takeover and Stop rotation after G47 and G48 with G42 |
 | RA30 | `bx_j8k9z7zs` | Review the combined survey result, on-screen reward risk and real arrival autosave test |
+| Lead | `bx_4b6xh6hk` | Prepare an isolated, pinned production build and stopped snapshot for the combined regression pass |
