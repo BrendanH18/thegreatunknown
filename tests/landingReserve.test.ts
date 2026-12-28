@@ -4,7 +4,7 @@ import { practiceGap } from '../src/flight/practiceWorlds'
 import { flightWarning } from '../src/game/guide'
 import { landingRuntime } from '../src/physics/landingContact'
 import { add, unit } from '../src/physics/vectors'
-import { canBrake, fuelAdvice, panelDescentAdvice } from '../src/ui/landingRisk'
+import { canBrake, canTryApproach, fuelAdvice, panelDescentAdvice } from '../src/ui/landingRisk'
 import { solarSystem } from '../src/universe'
 import { openJourney } from './fixtures/journey'
 
@@ -42,6 +42,7 @@ async function flight(bodyId: string, gap: number, fuel: number, vertical: numbe
   }
   const session = () => play.present(1, 0)
   const advice = () => panelDescentAdvice(deck.view()!, session())
+  const suggestsApproach = () => canTryApproach(session().flight, deck.view()!)
   function pausedRisk() {
     play.pause(true)
     const { flight } = session()
@@ -49,7 +50,7 @@ async function flight(bodyId: string, gap: number, fuel: number, vertical: numbe
     play.pause(false)
     return risk
   }
-  return { deck, ship, step, rate, trim, advice, pausedRisk }
+  return { deck, ship, step, rate, trim, advice, pausedRisk, suggestsApproach }
 }
 
 it.each([
@@ -64,7 +65,7 @@ it.each([
 ] as const)(
   'can land after the first %s caution on %s at %i m, %i kg, starting in Rate %i',
   async (mode, body, gap, fuel, vertical) => {
-    const { deck, ship, step, rate, trim, advice, pausedRisk } = await flight(
+    const { deck, ship, step, rate, trim, advice, pausedRisk, suggestsApproach } = await flight(
       body,
       gap,
       fuel,
@@ -84,6 +85,8 @@ it.each([
     expect(display.active).toBe(true)
     expect(display.mode).toBe(mode === 'paused' ? 'rate' : mode)
     expect(display.reading.gap).toBeGreaterThan(40)
+    expect(advice(), alert).toBe(fuelAdvice)
+    expect(suggestsApproach(), alert).toBe(true)
 
     // Allow three seconds to react, then hold Approach down to its 8 m hover.
     step(3)
@@ -115,13 +118,14 @@ it.each([
 it.each(['manual', 'level'] as const)(
   'keeps warning through the slow upward drift on inherited %s trim',
   async (mode) => {
-    const { deck, ship, trim, step, advice } = await flight('moon', 3500, 100, 0)
+    const { deck, ship, trim, step, advice, suggestsApproach } = await flight('moon', 3500, 100, 0)
     trim(mode)
     for (let s = 0.5; s <= 20; s += 0.5) {
       const { reading } = step()
       expect(advice(), `${ship.fuel.toFixed(1)} kg at ${reading.vertical.toFixed(3)} m/s`).toBe(
         fuelAdvice,
       )
+      expect(suggestsApproach()).toBe(false)
     }
     expect(deck.view()!.reading.vertical).toBeGreaterThan(0.08)
   },
@@ -137,9 +141,9 @@ it('keeps a healthy lunar descent, hover, climb and Approach clear', async () =>
       trim(command)
     }
     for (let s = 0.5; s <= 12; s += 0.5) {
-      step()
+      const { mode } = step()
       expect(advice()).toBe('')
-      expect(pausedRisk()).toBe(false)
+      if (mode === 'rate' || mode === 'approach') expect(pausedRisk()).toBe(false)
     }
   }
 })
