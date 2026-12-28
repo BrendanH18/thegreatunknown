@@ -2156,3 +2156,15 @@ Require the pilot to check that the new quote leaves enough
 fuel for both jumps at the actual fitted fare. Service and the
 Stormwatch lift are separate actions. At either moon, show how to
 earn the missing data or resources, buy a drive and return via Sol.
+
+For a resumed unbound solar approach, `canBrake` checks a nominal
+finite burn before the plan promises capture. The result can raise the
+existing flyby warning. It changes neither the saved plan nor the price.
+The Sandbox refuelling check can repeat the estimate with a full tank
+without engaging or changing the active ship.
+
+`leastAltitudeCost` returns an ideal change in velocity in m/s for
+reaching a circular orbit, using the cheaper of the two apses as a
+starting point. Autopilot and the dust guide share this calculation.
+The guide uses it to reject an unaffordable suggestion early. Only a
+live quote accounts for all burn and steering costs.

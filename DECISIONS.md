@@ -1139,3 +1139,11 @@ alongside Exploration when loading, transferring or replacing a save.
   overlapping frames so isolated stalls on a smooth display cannot force
   low resolution for a whole descent. The presentation decision never
   changes a burn, a simulation tick or the saved quality selection.
+- Apply the full-tank check to a priced capture after resuming a solar
+  coast. A long braking burn at high speed can exceed the simple estimate.
+  If a trial burn cannot capture even with the onward reserve available,
+  flag a possible flyby. Keep the offered flight and the pilot's choice.
+- Compare both ways of reaching a circular orbit before recommending
+  Change altitude for dust. If neither fits the station and jump budget,
+  check a single low pass. The eccentricity alone cannot tell the pilot
+  which manoeuvre is affordable.
