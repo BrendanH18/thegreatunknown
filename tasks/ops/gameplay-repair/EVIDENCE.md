@@ -374,3 +374,20 @@ checks cover the invitation and guidance on phones. With
 [Controls open at 320 × 480](G122/HANDOFF.md) the keys can still cover
 some duplicated side readings. The horizon, sight and flight controls
 stay visible. Closing the tray restores the full instrument display.
+
+## Just clear of Shepherd
+
+At some departure times a stock ship recently serviced at Shepherd
+still falls a little short of [Iapetus](lead/nearby/clear-Iapetus.png)
+or [Phoebe](lead/nearby/clear-Phoebe.png). Sending it back to the
+same berth can repeat the same refusal. The new advice uses the
+flight's live station reading to suggest a later check.
+
+The lead placed an undocked ship 160 m from Shepherd with 17,950 kg
+aboard. A synthetic guest save used the stock engine and epochs
+27,429,804 s and 54,441,036 s. An earlier test copy with a stale
+Moon mission failed to load. The corrected copy has no active mission.
+Both destinations showed the new advice in Chromium and WebKit, with
+Engage disabled. The [two quote tests](../../../src/ui/jumpReserve.test.ts)
+found a ready quote at the berth six days later in each case. They
+sample those later times directly. The game promises no fixed wait.

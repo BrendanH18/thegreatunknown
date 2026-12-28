@@ -573,3 +573,21 @@ and run non-browser checks on their respective Boats.
 | OP64 | `bx_x7bqtcgt` | Recheck open steering, feedback, sound and lesson geometry across split screen, desktop and tablet in 37a78c8d. |
 | OP65 | `bx_fyk689ey` | Review phone Controls, steering, invitation and guided landscape cases from G120, G121 and G122. |
 | Lead | `bx_h8xdt9pb` | Typecheck and build the combined flight and controls changes before replaying the production checks. |
+| Lead | `bx_qmcxt6pm` | Combined · chromium · production flight and interface checks 1 of 4 |
+| Lead | `bx_2mnkfasx` | Combined · chromium · production flight and interface checks 2 of 4 |
+| Lead | `bx_a2dggfh2` | Combined · chromium · production flight and interface checks 3 of 4 |
+| Lead | `bx_pzuv5yez` | Combined · chromium · production flight and interface checks 4 of 4 |
+| Lead | `bx_43x45x3c` | Reproduce OP64 with active, interrupted and muted sound during flight with Controls open. |
+| Lead | `bx_rv38s3dy` | Combined · chrome · production flight and interface checks 1 of 4 |
+| Lead | `bx_usqsah5r` | Combined · chrome · production flight and interface checks 2 of 4 |
+| Lead | `bx_pkef57za` | Combined · chrome · production flight and interface checks 3 of 4 |
+| Lead | `bx_xtzvfcss` | Combined · chrome · production flight and interface checks 4 of 4 |
+| Lead | `bx_7qju9t5r` | Combined · webkit · production flight and interface checks 1 of 4 |
+| Lead | `bx_y88bp736` | Combined · webkit · production flight and interface checks 2 of 4 |
+| Lead | `bx_2fwwxk5t` | Combined · webkit · production flight and interface checks 3 of 4 |
+| Lead | `bx_etgmbfun` | Combined · webkit · production flight and interface checks 4 of 4 |
+| Lead | `bx_3purtaes` | Combined · Check active tutorial, abort and comparison against HUD budget in chromium |
+| Lead | `bx_bt9qhejg` | Combined · Check active tutorial, abort and comparison against HUD budget in webkit |
+| Lead | `bx_qa67wkzm` | Combined · Measure offered lesson, cockpit, first ignition and feedback in chromium |
+| Lead | `bx_23f2dhfp` | Combined · Measure offered lesson, cockpit, first ignition and feedback in webkit |
+| OP66 | `bx_epwt3kaa` | Verify the post-service departure advice at Shepherd using the live station sample and corrected estimates. |
