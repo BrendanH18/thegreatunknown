@@ -918,3 +918,4 @@ and run non-browser checks on their respective Boats.
 | Lead | `bx_7am8kxxb` | Build the integrated game after the surface guidance changes and prepare clean copies for all release checks. |
 | Lead | `bx_t5h3aqyj` | Verify visibility of the short phone cockpit while paused and on resuming flight, including the physical readings and mask. |
 | G177 | `bx_9kddgqnv` | Use timed approaches to decide whether a slightly earlier warning prevents late stops at the gear without losing the existing low-fuel recoveries. The lead deleted the first fork `bx_qzqy3uep` when startup stalled. |
+| OP121 | `bx_4kjygqn6` | Opus 5.6 High Recheck the paused countdown, steering and takeover notice alongside panel restoration after OP119. |
