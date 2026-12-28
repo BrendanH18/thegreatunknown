@@ -13,7 +13,9 @@ export const reserve = 25
 const round = 0.01
 
 const whole = new Intl.NumberFormat('en', { maximumFractionDigits: 0 })
-const stop = (reason: string): AutopilotLeg => ({ kind: 'stop', reason })
+/** Keep the cause of a stop through the transfer quote's rehearsal. */
+export type ArrivalStop = Extract<AutopilotLeg, { kind: 'stop' }> & { readonly needsFuel?: true }
+export const stop = (reason: string): ArrivalStop => ({ kind: 'stop', reason })
 
 /** Delta-v left in the tank. */
 export function available(situation: Situation) {
@@ -28,6 +30,10 @@ export function shortfall(situation: Situation, deltaV: number) {
   // A lower bound under what the tank holds would contradict the refusal.
   if (deltaV + reserve <= have) return 'needs more than the ' + left
   return `needs ${whole.format(Math.ceil(deltaV + reserve))} m/s · ${left}`
+}
+
+export function fuelStop(situation: Situation, action: string, deltaV: number): ArrivalStop {
+  return { kind: 'stop', reason: action + ' ' + shortfall(situation, deltaV), needsFuel: true }
 }
 
 /** Altitudes in km, as in "104 km" or "104 × 33,012 km". With a nearest far
@@ -124,11 +130,11 @@ function* pushNow(situation: Situation, target: Place, until: number) {
 export function* findCorrection(
   situation: Situation,
   plan: RoutePlan,
-): Generator<void, Correction | string | null, void> {
+): Generator<void, Correction | ArrivalStop | null, void> {
   const { ship, tree, time } = situation
   const target = place(situation, plan.targetId)
   yield
-  if (!target) return 'No stable orbit at ' + sourceOf(tree, plan.targetId).body.name
+  if (!target) return stop('No stable orbit at ' + sourceOf(tree, plan.targetId).body.name)
   if (ship.frameId === plan.targetId) return yield* adjust(situation, target, plan)
   const { source, mu, parking, floor } = target
   // Leaving another body. A push there is better made once clear of it.
@@ -164,10 +170,10 @@ export function* findCorrection(
   }
   const least = Math.min(...choices.map(({ cost }) => cost))
   const best = choices.find(({ cost }) => cost <= 1.2 * least + 1)
-  if (!best) return safe ? null : 'No way back to ' + target.name + ' from here'
+  if (!best) return safe ? null : stop('No way back to ' + target.name + ' from here')
   if (safe && best.cost < 0.3) return null
   if (best.cost <= available(situation) - reserve) return best
-  return safe ? null : `Reaching ${target.name} ${shortfall(situation, best.cost)}`
+  return safe ? null : fuelStop(situation, 'Reaching ' + target.name, best.cost)
 }
 
 /** Correct the path towards periapsis at the target's parking radius. Null when
@@ -179,7 +185,7 @@ export function* correction(
 ): Generator<void, AutopilotLeg | null, void> {
   const found = yield* findCorrection(situation, plan)
   if (found === null) return null
-  if (typeof found === 'string') return stop(found)
+  if ('kind' in found) return found
   const { ship, tree } = situation
   const inside = ship.frameId === plan.targetId
   const label = inside ? 'Set the approach to ' : 'Correct course to '
@@ -192,7 +198,7 @@ function* adjust(
   situation: Situation,
   target: Place,
   plan: RoutePlan | null = null,
-): Generator<void, Correction | string | null, void> {
+): Generator<void, Correction | ArrivalStop | null, void> {
   const { ship, time } = situation
   const { name, mu, parking, floor, ceiling } = target
   const low = lowest(ship, mu)
@@ -208,7 +214,7 @@ function* adjust(
   if (safe && (closed || Math.abs(low - parking) <= 0.004 * parking)) return null
   const found = yield* pushNow(situation, target, time)
   if (!found || (!rising && found.time - time >= fallTime(ship, mu, floor)))
-    return safe ? null : 'Too late to climb clear of ' + name
+    return safe ? null : stop('Too late to climb clear of ' + name)
   const budget = available(situation) - reserve
   // Passing above every orbit that holds is no better than passing too low.
   if (safe && low <= ceiling) {
@@ -224,7 +230,7 @@ function* adjust(
     if (found.cost < 0.1 || found.cost > most) return null
   }
   if (found.cost <= budget) return found
-  return safe ? null : `Clearing ${name} ${shortfall(situation, found.cost)}`
+  return safe ? null : fuelStop(situation, 'Clearing ' + name, found.cost)
 }
 
 /** Seconds until an inbound path drops through a radius, or reaches periapsis. */
@@ -299,8 +305,8 @@ export function captureFloor(situation: Situation, targetId: string, excess: num
 /** Climb clear of the target before braking there. */
 function* swerve(situation: Situation, target: Place) {
   const found = yield* adjust(situation, target)
-  if (typeof found === 'string') return stop(found)
-  return found && towards(situation, 'Climb clear of ' + target.name, found.time, found.deltaV)
+  if (!found || 'kind' in found) return found
+  return towards(situation, 'Climb clear of ' + target.name, found.time, found.deltaV)
 }
 
 type Pair = readonly [number, number]
@@ -398,7 +404,7 @@ export function* capture(
       if (norm(deltaV) <= budget)
         return towards(situation, 'Raise the orbit at ' + name, time + wait, deltaV)
       if (periapsis >= floor) return done()
-      return stop(`A safe orbit ${shortfall(situation, norm(deltaV))}`)
+      return fuelStop(situation, 'A safe orbit', norm(deltaV))
     }
   }
   if (periapsis < floor && toLow !== null && inner(ship.position, ship.velocity) < 0) {
@@ -437,7 +443,7 @@ export function* capture(
     }
     const least = arrival - apsisSpeed(mu, periapsis, Math.max(ceiling, periapsis))
     if (bound && periapsis >= floor) return done()
-    if (least > budget) return stop(`Staying at ${name} ${shortfall(situation, least)}`)
+    if (least > budget) return fuelStop(situation, 'Staying at ' + name, least)
   }
 
   // Too late for periapsis. Brake on the way up, into whatever still holds.

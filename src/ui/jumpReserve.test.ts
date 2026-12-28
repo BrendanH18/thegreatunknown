@@ -1,11 +1,16 @@
 import { readFileSync } from 'node:fs'
 import { expect, it } from 'vitest'
-import { finish, situationAt } from '../autopilot/arrival.fixture'
+import { cockpit } from '../../tests/autopilot/flight'
+import { approachTo, finish, situationAt } from '../autopilot/arrival.fixture'
 import { createTransfer } from '../autopilot/transfer'
 import type { FlightRecord } from '../core/contracts'
 import { telemetry, zeroControls } from '../flight/telemetry'
 import { createProgression } from '../game'
+import { kepler } from '../physics/kepler'
+import { vec } from '../physics/vectors'
 import { sample } from '../render/precision/route'
+import { createShip } from '../ship'
+import { engineExhaust } from '../ship/burn'
 import { solarSystem } from '../universe'
 import { jumpReserve, reserveWarning, transferAlternative, transferReserve } from './jumpReserve'
 
@@ -62,6 +67,43 @@ it('only suggests a fuel stop for a shortfall and directs Sandbox to its own ser
   }
   expect(transferAlternative(pilotAtMoon, 'earth', true)).toContain('Far Lantern')
   expect(transferAlternative(sandbox, 'earth', true)).toContain('Service → Refuel')
+})
+
+it.each([
+  [280_000, -3600, 1100.5, 'Staying at Mars needs 1,497 m/s · 1,100 m/s left', true],
+  [280_000, 3600, 1100.5, 'Flying past Mars too fast to stop', false],
+  [-100_000, -3600, 70.5, 'Clearing Mars needs 109 m/s · 70 m/s left', true],
+  [-100_000, -300, 70.5, 'Too late to climb clear of Mars', false],
+] as const)(
+  'checks arrival advice at Mars (%i m, %i s)',
+  (height, seconds, budget, reason, fuel) => {
+    const { journal } = createProgression('sandbox', 1)
+    const level = journal.upgrades.engine
+    const { mu, radius } = solarSystem().bodies.find((body) => body.id === 'mars')!
+    const r = radius + height
+    const low = { position: vec(r), velocity: vec(0, Math.sqrt((2 * mu) / r + 4000 ** 2)) }
+    const ship = createShip('mars', kepler(low, mu, seconds))
+    ship.fuel = ship.dryMass * Math.expm1(budget / engineExhaust(level))
+    const c = cockpit({ ship, time: 3e7 }, { level })
+    const draft = c.quote({ program: 'transfer', targetId: 'mars' })
+    expect(draft).toMatchObject({ state: 'refused', reason })
+    expect(!!draft.needsFuel).toBe(fuel)
+    const advice = transferAlternative({ flight: c.flight(), journal }, 'mars', !!draft.needsFuel)
+    expect(advice).toBe(fuel ? ' · Flights → New & saved flights → Service → Refuel.' : '')
+    expect(transferAlternative(c.play.read(), 'mars', !!draft.needsFuel)).toBe('')
+  },
+)
+
+it('retains a priced correction refusal while still approaching Mars in solar orbit', () => {
+  const { state, time } = approachTo('mars', 6e7, 2500, 0, 120)
+  const ship = createShip('sun', state)
+  ship.fuel = 10
+  const c = cockpit({ ship, time })
+  expect(c.quote({ program: 'transfer', targetId: 'mars' })).toMatchObject({
+    state: 'refused',
+    reason: 'Reaching Mars needs 26 m/s · 7 m/s left',
+    needsFuel: true,
+  })
 })
 
 it.each(['ordinary-release', 'high-orbit'])(

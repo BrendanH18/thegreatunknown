@@ -371,6 +371,13 @@ describe('closed loop', () => {
     const low = add(times(back, Math.cos(angle)), side, -Math.sin(angle))
     const ahead = add(times(back, Math.sin(angle)), side, Math.cos(angle))
     const state = kepler({ position: times(low, r), velocity: times(ahead, speed) }, mu, 3000)
+    // The burn fits at 300 kg, but the required correction allowance does not.
+    const lowFuel = situationAt('moon', state, time, 300)
+    expect(finish(flyTo('earth').quote(lowFuel))).toEqual({
+      ok: false,
+      reason: 'Reaching Earth needs 295 m/s · 215 m/s left',
+      needsFuel: true,
+    })
     const { quote, flight } = travel(situationAt('moon', state, time, 12_000), 'earth')
     expect(quote.underway).toBe(true)
     expect(quote.legs.map(({ label }) => label)).toEqual([

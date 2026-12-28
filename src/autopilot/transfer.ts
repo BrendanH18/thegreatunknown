@@ -21,9 +21,12 @@ import {
   correction,
   duration,
   findCorrection,
+  fuelStop,
   orbitSize,
   reserve,
   shortfall,
+  stop,
+  type ArrivalStop,
   type Correction,
 } from './arrival'
 import {
@@ -96,11 +99,13 @@ const wake = 2
  * bodies pull on it, and the moon that the ship left always does. */
 const glance = 7200
 const day = 86_400
-const stop = (reason: string): AutopilotLeg => ({ kind: 'stop', reason })
 /** A ship in a solar orbit does not leave the star. */
 const leave = ({ body }: { body: { kind: string; name: string } }, to: string) =>
   body.kind === 'star' ? 'Depart for ' + to : 'Leave ' + body.name
-const refuse = (reason: string): QuoteResult => ({ ok: false, reason })
+function refuse(problem: string | ArrivalStop): QuoteResult {
+  if (typeof problem === 'string') return { ok: false, reason: problem }
+  return { ok: false, reason: problem.reason, ...(problem.needsFuel && { needsFuel: true }) }
+}
 
 /** Whether a coast of this length stays above the lowest safe radius. */
 function clears(state: State, { body }: GravitySource, seconds: number, floor: number) {
@@ -236,27 +241,27 @@ function* fallHome(
   target: GravitySource,
   { plan, ahead }: Approach,
   program: AutopilotProgram,
-): Generator<void, Resumed | string, void> {
+): Generator<void, Resumed | ArrivalStop, void> {
   const { ship, terrain, tree } = situation
   const { body } = target
   const flown = yield* rehearse(program, ahead)
-  if (typeof flown === 'string') return flown
+  if (flown && 'kind' in flown) return flown
   const parking = parkingRadius(target, terrain)!
   const floor = floorRadius(body, terrain)
   if (!flown || conic(flown.end.ship, body.mu).periapsis > 1.1 * parking) {
     const from = sourceOf(tree, ship.frameId)
-    return escaping(from, floorRadius(from.body, terrain))
+    return stop(escaping(from, floorRadius(from.body, terrain)))
   }
   const { legs, end } = flown
   const [push] = legs
-  if (!push) return `Path already leads into orbit around ${body.name}`
+  if (!push) return stop(`Path already leads into orbit around ${body.name}`)
   // A push that the path cannot do without may turn out dearer. The tank has to
   // cover that.
   const low = lowest(ahead.ship, body.mu)
   const aimed = low >= floor && low <= 1.1 * parking
   const most = push.deltaV + allowances.moons
   if (!aimed && most > available(situation) - reserve)
-    return `Reaching ${body.name} ${shortfall(situation, most)}`
+    return fuelStop(situation, 'Reaching ' + body.name, most)
   return { plan, push: 0, arrival: end.time, flown }
 }
 
@@ -269,7 +274,7 @@ function* takeUp(
   allowance: number,
   /** The program that would fly the rest of it. */
   resume: (plan: RoutePlan) => AutopilotProgram,
-): Generator<void, Resumed | string | null, void> {
+): Generator<void, Resumed | ArrivalStop | null, void> {
   const path = underway(situation, target)
   yield
   if (!path) return null
@@ -289,7 +294,7 @@ function* takeUp(
     (body.parentId !== null || !path.enters) &&
     free !== null &&
     typeof plot(free, id) !== 'string'
-  if (typeof found === 'string') return waits ? null : found
+  if ('kind' in found) return waits ? null : found
   const { arrival, excess } = corrected(path, target, found)
   const least =
     requiredCorrections(situation, excess, found.cost, allowance) +
@@ -352,12 +357,12 @@ function letGo(situation: Situation): Situation | null {
 function* rehearse(
   program: AutopilotProgram,
   situation: Situation,
-): Generator<void, Flown | string | null, void> {
+): Generator<void, Flown | ArrivalStop | null, void> {
   const legs: QuoteLeg[] = []
   let end = situation
   for (;;) {
     const leg = yield* program.next(end)
-    if (leg.kind === 'stop') return leg.reason
+    if (leg.kind === 'stop') return leg
     if (leg.kind === 'done' || leg.kind === 'steer') return { start: situation, legs, end }
     const { ship, time } = end
     const { body, soi } = sourceOf(end.tree, ship.frameId)
@@ -484,7 +489,7 @@ export function createTransfer(
     const free = letGo(situation)!
     const inside = free.ship.frameId === targetId
     const path = inside ? null : yield* takeUp(situation, target, allowance, resume)
-    if (typeof path === 'string') return refuse(path)
+    if (path && 'kind' in path) return refuse(path)
     const underway = inside || path !== null
     // Round to milligrams so inverting the rocket equation does not
     // report an exact fare as a fraction of a gram short.
@@ -531,9 +536,9 @@ export function createTransfer(
     }
     const entry = inside ? inbound(ship.frameId === targetId ? situation : free, target) : null
     const flown = entry
-      ? ((yield* rehearse(resume(entry), free)) ?? `Path leaves ${name} · slow down first`)
+      ? ((yield* rehearse(resume(entry), free)) ?? stop(`Path leaves ${name} · slow down first`))
       : (path?.flown ?? null)
-    if (typeof flown === 'string') return refuse(flown)
+    if (flown && 'kind' in flown) return refuse(flown)
     if (flown) {
       if (!flown.legs.length) return refuse(already)
       // The moon that it leaves still bends a path down to the planet.
@@ -544,7 +549,7 @@ export function createTransfer(
       // when necessary. The real ship still has the full braking budget.
       const limited = yield* rehearse(resume(entry ?? path!.plan, wanted), flown.start)
       // Keep a last chance to capture even if the full allowance does not fit.
-      const covered = limited !== null && typeof limited !== 'string'
+      const covered = limited !== null && !('kind' in limited)
       const fallback = covered ? limited : flown
       // A shorter capture can also skip a later trim. Show that burn and
       // its time if the uncorrected flight takes it. Cover the more costly
@@ -746,7 +751,7 @@ export function createTransfer(
       // Keep a departure that still holds, whatever passes by on the way to it.
       const held = ship.frameId === targetId || (plan !== null && current(situation, plan))
       const path = held ? null : yield* takeUp(situation, target, allowanceOf(situation), resume)
-      if (typeof path === 'string') return stop(path)
+      if (path && 'kind' in path) return path
       if (path) {
         plan = path.plan
         departed = true
