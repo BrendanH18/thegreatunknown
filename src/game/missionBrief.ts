@@ -84,7 +84,7 @@ function stepBody(order: MissionOrder, index: number, first?: MissionProof) {
 // An ordinary release leaves the pilot deep in Jupiter's gravity well.
 // Even an ideal impulse at periapsis must lift the far side to the SOI.
 // This can rule out a direct transfer, never promise an affordable one.
-function needsStormwatchLift({ primary, orbit, ship }: Flight) {
+export function needsStormwatchLift({ primary, orbit, ship }: Flight) {
   const { body, soi } = primary
   const { periapsis, apoapsis } = orbit
   if (body.id !== 'jupiter' || !apoapsis || apoapsis >= soi) return false

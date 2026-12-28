@@ -89,6 +89,8 @@ test('a stock Earth pilot can survey the Moon, jump, resume and reach Meridian w
 
   const home = await test.step('Fly directly home and buy the jump drive', async () => {
     await flyTo('Earth')
+    await advance(page, 5 * 60)
+    await expect(page.locator('.objectiveText')).toContainText('Flights → Space stations')
     await snap(page, 'home')
     await click('Flights')
     await click('Upgrades')

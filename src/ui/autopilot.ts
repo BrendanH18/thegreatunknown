@@ -30,7 +30,7 @@ import {
   type Local,
 } from './autopilotPrograms'
 import { horizon } from './glass'
-import { jumpReserve, reserveWarning, transferReserve } from './jumpReserve'
+import { jumpReserve, reserveWarning, transferAlternative, transferReserve } from './jumpReserve'
 import { measure, write } from './readings'
 import './system.css'
 import './autopilot.css'
@@ -73,8 +73,9 @@ const markup = `
     faster. Slower flight feels every body. The computer plans again after every leg and corrects
     on the way. Close to the moons of a giant planet, slower warp can change the time and Δv of a
     flight.</p>
-    <p>Transfer estimates set aside fuel for corrections and steering. You may arrive with more
-    if you use less. Reaching a station depends on your orbit. To jump, you also need a drive
+    <p>Transfer estimates set aside fuel for corrections and steering. Course changes can take
+    the final orbit outside the estimated range. Reaching a station depends on your orbit.
+    To jump, you also need a drive
     from Flights → Upgrades.</p>
     <p>Burns and the hover run at 1×, burns after about a minute to align. Use the warp arrows
     or keys to limit the speed of a coast. Reviewing a jump sets this limit to 1× even if you
@@ -445,7 +446,9 @@ export function createAutopilot(
         : ready
           ? ready.summary
           : state === 'refused'
-            ? 'Unavailable · ' + (current!.reason || 'No plan found')
+            ? 'Unavailable · ' +
+              (current!.reason || 'No plan found') +
+              (request.program === 'transfer' ? transferAlternative(flight, request.targetId) : '')
             : searching[request.program],
     )
     hide(table, !ready?.legs.length)
@@ -477,7 +480,9 @@ export function createAutopilot(
     hide(fuel, !known)
     write(fuelLabel, known ? 'Est. fuel after margins' : '')
     write(remaining, known ? kilograms(kg) + ' kg' : '')
-    const advice = known ? transferReserve(session, kg) : null
+    const arrivingAt =
+      request?.program === 'transfer' && trip?.underway ? request.targetId : undefined
+    const advice = known ? transferReserve(session, kg, arrivingAt) : null
     const note = trip
       ? (advice?.warning ?? 'Fuel estimate unavailable. Choose another route.')
       : ready

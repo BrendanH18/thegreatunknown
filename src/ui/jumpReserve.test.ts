@@ -69,6 +69,10 @@ it('suggests a lunar fuel stop before departure and gives Sandbox its own servic
       confirm: kg < 500,
       warning: expect.stringMatching(/Before leaving.*Far Lantern.*Flights → Space stations/),
     })
+    const arrival = transferReserve(pilotAtMoon, kg, 'earth')
+    expect(arrival.confirm).toBe(kg < 500)
+    expect(arrival.warning).toMatch(/After capture.*Meridian.*Flights → Space stations/)
+    expect(arrival.warning).not.toMatch(/Before leaving|Far Lantern/)
   }
   const sandbox = { flight: lunar, journal: { ...journal, mode: 'sandbox' as const } }
   expect(transferReserve(sandbox, 0)).toEqual({

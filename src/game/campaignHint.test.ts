@@ -92,6 +92,11 @@ it.each([
   const advice = campaignHint(s, signals)!
   expect(advice.reason).toContain(name)
   expect(advice.reason).toContain('Flights → Space stations → Quote transfer')
+  for (const fuel of [1100, 1138.36, 1141]) {
+    expect(campaignHint(read(funded().journal, lowOrbit(id, fuel)), signals)?.reason).toContain(
+      name,
+    )
+  }
   expect(campaignHint({ ...s, assignment: 'Survey this world' }, signals)?.reason).not.toContain(
     name,
   )

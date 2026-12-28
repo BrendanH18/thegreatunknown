@@ -176,9 +176,25 @@ it('offers a lunar fuel stop after sampling and preserves the durable return mar
   const restored = createProgression('sol', 5, p.journal)
   const loaded = { ...session, journal: restored.journal, flight: home }
   expect(stationHint(loaded)).toBe('Low fuel · Flights → Space stations')
-  expect(stationHint({ ...loaded, flight: arrival(earth, 1100) })).toBeUndefined()
+  for (const fuel of [1100, 1137.95, 1140.93]) {
+    expect(stationHint({ ...loaded, flight: arrival(earth, fuel) })).toContain('Space stations')
+  }
+  expect(stationHint({ ...loaded, flight: arrival(earth, 1800) })).toBeUndefined()
   expect(stationHint({ ...loaded, flight })).toBeUndefined()
   expect(restored.journal.objective).toBe(complete)
+})
+
+it('offers Aster Vale on arrival and a usable route once Earth is selected', () => {
+  const p = departure()
+  const mars = source('mars', 577e6, null, 0)
+  const arrived = arrival(mars, 1138.36)
+  expect(hint(p, arrived)).toBe('Target Earth')
+  const flight = { ...arrived, target: arrived.sources.find((s) => s.body.id === 'earth')! }
+  expect(hint(p, flight)).toBe('Autopilot → Fly to… → Earth')
+  const session = { journal: p.journal, panel: 'flight' as const, scanProgress: 0, flight }
+  expect(stationHint(session)).toBe('Low fuel · Flights → Space stations')
+  expect(stationHint({ ...session, flight: arrival(mars, 17_953) })).toBeUndefined()
+  expect(hint(p, { ...flight, ship: { ...flight.ship, fuel: 0 } })).toBe('Check fuel reserve')
 })
 
 it('keeps hazards, missions, controls and active plans ahead of a fuel stop', () => {

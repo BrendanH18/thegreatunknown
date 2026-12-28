@@ -1,7 +1,7 @@
 import { floorRadius } from '../autopilot/orbits'
 import type { Flight, Journal, PortId, Session } from '../core/contracts'
 import { portIds } from '../core/ports'
-import { dustRange, onwardFuelKg } from './payload'
+import { dustRange } from './payload'
 import { driveTrade } from './upgradeCosts'
 
 export const complete = 'Survey complete · Explore another world'
@@ -175,7 +175,9 @@ export function fuelStation(s: GuideSession): PortId | 'beforeEarth' | undefined
     j.objective !== complete &&
     j.sampled?.includes('earth') &&
     j.sampled.includes('moon')
-  if (!returning && ship.fuel >= onwardFuelKg) return
+  // The 1,100 kg transfer reserve covers two jumps but often won't even
+  // lift the ship out of its arrival orbit. Offer service below 10% full.
+  if (!returning && ship.fuel >= 1800) return
 
   // The pose drops out beyond 30 km. A local station can still quote a
   // transfer there. Neither a safe orbit nor a quote guarantees a docking.
@@ -275,7 +277,14 @@ export function instruction(
 
   // Survey actions use mean radius and work independently of the predictor.
   if (opening && local && selected && height <= limit) return goal
-  if (id !== 'earth' && id !== 'moon') return 'Find Earth in the Sol system'
+  if (id !== 'earth' && id !== 'moon') {
+    // Earth leads back to the survey route, even when the next scan is
+    // lunar. From a moon of another planet the first hop is its parent.
+    if (id !== 'sun' && primary.body.parentId !== 'sun') return 'Return to the parent planet'
+    if (target?.body.id !== 'earth') return 'Target Earth'
+    if (!(ship.fuel > 0 && ship.deltaV > 0)) return 'Check fuel reserve'
+    return 'Autopilot → Fly to… → Earth'
+  }
   if (!selected && !(local && goal === home))
     return destination === 'earth' ? 'Target Earth' : 'Target the Moon'
   const speed2 = v.x * v.x + v.y * v.y + v.z * v.z

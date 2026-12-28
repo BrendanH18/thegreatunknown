@@ -2,7 +2,7 @@ import { test, expect, type Page } from '@playwright/test'
 import type * as Fixture from '../autopilot/transferDialog'
 import { touchViewport } from './touch'
 
-async function open(page: Page, departure: number | 'lunar return') {
+async function open(page: Page, departure: Fixture.Departure) {
   await page.route('**/transfer-reserve', (route) =>
     route.fulfill({
       contentType: 'text/html',
@@ -21,7 +21,9 @@ async function open(page: Page, departure: number | 'lunar return') {
   const warning = page.locator('.jumpReserve')
   const remaining = page.locator('#route-fuel')
   const actions = () => host.evaluate((host) => host.engagements)
-  await choose(departure === 'lunar return' ? 'Earth' : 'Mars').click()
+  await choose(
+    typeof departure === 'string' && departure.endsWith('return') ? 'Earth' : 'Mars',
+  ).click()
   return { host, choose, engage, risk, warning, remaining, actions }
 }
 
@@ -31,6 +33,31 @@ async function capture(page: Page, name: string) {
       path: 'artifacts/transfer/' + test.info().project.name + '-' + name + '.png',
     })
 }
+
+test('a stranded pilot gets directions to Aster Vale on a refused Earth quote', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 568 })
+  const { engage, risk } = await open(page, 'mars return')
+  const verdict = page.locator('.verdict')
+  await expect(verdict).toContainText(/Needs .*m\/s.*Aster Vale.*Flights → Space stations/)
+  await expect(verdict).toBeInViewport({ ratio: 1 })
+  await expect(risk).toBeHidden()
+  await expect(engage).toBeDisabled()
+  await capture(page, 'mars-return')
+})
+
+test('a reopened Mars capture keeps the quoted jump and points to fuel after capture', async ({
+  page,
+}) => {
+  const { engage, risk, warning, remaining } = await open(page, 'mars approach')
+  await expect(remaining).toContainText(/500(\.\d+)? kg/)
+  await expect(warning).toContainText(/one jump only.*After capture.*Aster Vale/)
+  await expect(warning).not.toContainText('Before leaving')
+  await expect(risk).toBeHidden()
+  await expect(engage).toBeEnabled()
+  await capture(page, 'mars-approach')
+})
 
 test('a stock return offers a lunar fuel stop without requiring confirmation', async ({ page }) => {
   const { engage, risk, warning, remaining } = await open(page, 'lunar return')

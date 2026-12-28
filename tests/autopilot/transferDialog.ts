@@ -10,19 +10,31 @@ import { solarSystem } from '../../src/universe'
 
 // The real opening orbit, transfer solver and paused panel. Vary the tank
 // independently of the orbit and record engagement without flying the leg.
-export function mount(departure: number | 'lunar return') {
+export type Departure = number | 'lunar return' | 'mars return' | 'mars approach'
+export function mount(departure: Departure) {
   const { bodies } = solarSystem()
   const opening = arrive(
     bodies.find((body) => body.id === 'earth')!,
     false,
   )
-  const fuel = typeof departure === 'number' ? departure : opening.ship.fuel
+  const fuel =
+    typeof departure === 'number'
+      ? departure
+      : departure === 'mars approach'
+        ? 15_500
+        : opening.ship.fuel
   let start = situationAt('earth', opening.ship, opening.time, fuel)
-  if (departure === 'lunar return') {
-    const moon = createTransfer({ program: 'transfer', targetId: 'moon' }, bodies)
-    const result = finish(moon.quote(start))
+  if (typeof departure !== 'number') {
+    const targetId = departure === 'lunar return' ? 'moon' : 'mars'
+    const outbound = createTransfer({ program: 'transfer', targetId }, bodies)
+    const result = finish(outbound.quote(start))
     if (!result.ok) throw new Error(result.reason)
-    start = fly((situation) => moon.next(situation), start).situation
+    start = fly(function* (situation) {
+      if (departure === 'mars approach' && situation.ship.frameId === 'mars')
+        return { kind: 'done', message: 'Reopen before capture' }
+      return yield* outbound.next(situation)
+    }, start).situation
+    if (start.ship.frameId !== targetId) throw new Error('Did not reach ' + targetId)
   }
   const {
     ship,

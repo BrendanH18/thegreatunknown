@@ -9,6 +9,24 @@ import { snap } from './view'
 
 test.use({ viewport: { width: 1152, height: 736 } })
 
+test('an ordinary departure shows how to get high enough for Saturn', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await lowDetail(page)
+  const file = 'tasks/ops/gameplay-repair/G16/evidence/ordinary-release.json'
+  await resume(page, JSON.parse(readFileSync(file, 'utf8')) as FlightRecord)
+  await page.getByRole('button', { name: 'Fly silent' }).click()
+  await page.keyboard.press('y')
+  const computer = page.getByRole('dialog', { name: 'Autopilot' })
+  await computer.getByRole('radio', { name: 'Saturn', exact: true }).click()
+  const verdict = computer.locator('.verdict')
+  await expect(verdict).toContainText(
+    /Unavailable.*high orbit.*Stormwatch.*Flights → Space stations/,
+  )
+  await expect(verdict).toBeInViewport({ ratio: 1 })
+  await expect(computer.locator('.engage')).toBeDisabled()
+  await snap(page, 'lift-directions')
+})
+
 test('a returning pilot can leave Stormwatch, fly to Shepherd and file for six merit', async ({
   page,
 }) => {
