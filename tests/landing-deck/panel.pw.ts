@@ -620,12 +620,18 @@ test('Rate follows the full footprint across falling and rising ground', async (
   await expect(page.locator('.ldHelp')).toContainText('try another direction')
   await page.clock.fastForward(120)
   await publish(page, { reading: { ...reading, gap: 15.9 }, east: 0.3 })
-  await expect(warning).toHaveText('Uneven ground · Zero rates to stop')
+  await expect(warning).toHaveText('Zero rates once clear')
   await publish(page, { siteHazard: '', east: 0 })
   await expect(site).toHaveText('✓ Clear site')
   await expect(pilot).toContainText('Settle −0.5 below')
   await expect(pilot).toBeInViewport({ ratio: 0.99 })
 
+  await publish(page, { reading: { ...reading, east: 1.3, hazard: 'Uneven ground' }, east: 0.3 })
+  await expect(warning).toHaveText('Uneven ground · Zero rates to stop')
+  await publish(page, { reading: { ...reading, east: 0.3, hazard: 'Slope too steep' } })
+  await expect(warning).toHaveText('Slope too steep · Zero rates to stop')
+  await publish(page, { reading: { ...reading, gap: 2.9, east: 0.3, hazard: 'Uneven ground' } })
+  await expect(warning).toHaveText('Low gap · Zero rates, then climb')
   await publish(page, {
     reading: { ...reading, gap: 4, east: 0.3, hazard: 'Slope too steep' },
     east: 0.3,
@@ -654,9 +660,8 @@ test('Rate follows the full footprint across falling and rising ground', async (
   await expect(warning).toContainText('Landing gear offline')
 })
 
-test('a low hover shows how to land only at a clear site', async ({ page }) => {
-  const pilot = page.locator('.ldPilot')
-  const reading = await page.evaluate(() => ({
+function hoverReading(page: Page) {
+  return page.evaluate(() => ({
     ...window.display.reading,
     gap: 8,
     vertical: 0,
@@ -664,6 +669,11 @@ test('a low hover shows how to land only at a clear site', async ({ page }) => {
     east: 0,
     north: 0,
   }))
+}
+
+test('a low hover shows how to land only at a clear site', async ({ page }) => {
+  const pilot = page.locator('.ldPilot')
+  const reading = await hoverReading(page)
   await page.clock.install()
   for (const [width, height] of [
     [375, 553],
@@ -694,13 +704,76 @@ test('a low hover shows how to land only at a clear site', async ({ page }) => {
     await expect(warning).toHaveText('Uneven ground · Rate to move')
     await expect(pilot).toBeEmpty()
     await publish(page, { mode: 'rate', east: 0.3 })
-    await expect(warning).toHaveText('Uneven ground · Zero rates to stop')
+    await expect(warning).toHaveText('Zero rates once clear')
     await page.clock.fastForward(120)
     await publish(page, { reading })
     await expect(pilot).toHaveText('Zero rates to stop drift')
     await publish(page, { mode: 'manual', east: 0 })
   }
 })
+
+for (const [width, height] of [
+  [320, 480],
+  [390, 844],
+] as const) {
+  test(`a slow sidestep at 8 m stops only after the site clears at ${width} × ${height}`, async ({
+    page,
+  }) => {
+    await page.clock.install()
+    await page.setViewportSize({ width, height })
+    const reading = await hoverReading(page)
+    const warning = page.locator('.ldWarn')
+    const pilot = page.locator('.ldPilot')
+    const rate = button(page, 'Rate')
+    await publish(page, {
+      mode: 'approach',
+      message: 'Hover · use Rate to move sideways',
+      siteHazard: 'Uneven ground',
+      throttle: 0.413,
+      reading,
+    })
+    await expect(warning).toHaveText('Uneven ground · Rate to move')
+    await reachable(rate)
+    await tap(rate)
+    expect(await last(page)).toEqual({ type: 'mode', mode: 'rate' })
+    await publish(page, { mode: 'rate', message: 'Rate · tracking surface speeds' })
+    await expect(warning).toHaveText('Uneven ground · Adjust East or North')
+    const east = button(page, /^East/)
+    await east.scrollIntoViewIfNeeded()
+    await reachable(east)
+    await tap(east)
+    const more = button(page, 'Increase east velocity')
+    await reachable(more)
+    for (let i = 1; i <= 3; i++) {
+      await tap(more)
+      expect(await last(page)).toEqual({ type: 'rate', vertical: 0, east: i / 10, north: 0 })
+      await publish(page, { east: i / 10, reading: { ...reading, east: (i - 1) / 10 } })
+      await expect(warning).toHaveText('Zero rates once clear')
+      await expect(warning).toBeInViewport({ ratio: 0.99 })
+      await expect(pilot).toBeEmpty()
+    }
+    // Hold the same speed across the boundary so only the footprint changes.
+    await page.clock.fastForward(120)
+    await publish(page, { reading: { ...reading, east: 0.3 } })
+    await expect(warning).toHaveText('Zero rates once clear')
+    await expect(page.locator('.ldHelp')).not.toContainText('Zero rates to stop')
+    const zero = button(page, 'Zero rates')
+    await zero.scrollIntoViewIfNeeded()
+    await reachable(zero)
+    await expect(warning).toBeInViewport({ ratio: 0.99 })
+    await page.screenshot({ path: test.info().outputPath('crossing.png') })
+    await publish(page, { siteHazard: '' })
+    await expect(warning).toBeEmpty()
+    await expect(pilot).toHaveText('Zero rates to stop drift')
+    await expect(pilot).toBeInViewport({ ratio: 0.99 })
+    await reachable(zero)
+    await page.screenshot({ path: test.info().outputPath('clear.png') })
+    await tap(zero)
+    expect(await last(page)).toEqual({ type: 'rate', vertical: 0, east: 0, north: 0 })
+    await publish(page, { east: 0, reading })
+    await expect(pilot).toContainText('Settle −0.5 below')
+  })
+}
 
 test('rate advice follows the requested motion as the ship lifts, hovers and settles', async ({
   page,
@@ -1332,6 +1405,9 @@ test('low fuel keeps the instructions to leave a rough site', async ({ page }) =
   await page.screenshot({ path: test.info().outputPath('rough-hover.png') })
   await show(0, null, { ...hover, eastTarget: 0.3, east: 0.3 })
   await expect(warning).toHaveText('Low fuel · Zero rates once clear')
+  await show(0, null, { ...hover, eastTarget: 0.3, east: 0.3, fuel: 34 })
+  await expect(warning).toHaveText('Low fuel · Move until clear')
+  await expect(warning).toBeInViewport({ ratio: 0.99 })
 
   const low = { ...hover, gap: 4, fuel: 52 }
   await show(0, null, low)
