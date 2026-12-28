@@ -238,7 +238,7 @@ test('starting over retains the previous flight across an interrupted first edit
   await expect(page.locator('.flight-menu .current')).toContainText('Seed 73')
 })
 
-// Deliver pagehide after IndexedDB has committed a replacement, but
+// Deliver pagehide after IndexedDB has committed the save, but
 // before the flight gets its completion callback and advances its revision.
 async function interruptCommit(page: Page) {
   await page.evaluate(() => {
@@ -250,6 +250,7 @@ async function interruptCommit(page: Page) {
         const complete = this.transaction.oncomplete
         this.transaction.oncomplete = function (event) {
           window.dispatchEvent(new Event('pagehide'))
+          document.body.dataset.exitDuringCommit = 'true'
           complete?.call(this, event)
         }
       }
@@ -292,6 +293,144 @@ for (const timing of ['during commit', 'after hiding'] as const)
       backup: original.digest,
       auto: null,
     })
+  })
+
+// Check the whole interruption and any displaced backup without taking
+// the flight records out of the browser.
+function retainedCopies(page: Page) {
+  return page.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const open = indexedDB.open('thegreatunknown-archive')
+      open.onsuccess = () => resolve(open.result)
+      open.onerror = () => reject(open.error)
+    })
+    const tx = db.transaction('slots')
+    const store = tx.objectStore('slots')
+    const recovery = store.get(['autosave', 1])
+    type Row = { bytes: Uint8Array<ArrayBuffer> }
+    const backup: IDBRequest<Row | undefined> = store.get(['before-transfer', 'sol'])
+    const preserved: IDBRequest<Row[]> = store.getAll(
+      IDBKeyRange.bound(['preserved'], ['preserved', []]),
+    )
+    db.close()
+    await new Promise<void>((resolve, reject) => {
+      tx.oncomplete = () => resolve()
+      tx.onabort = () => reject(tx.error)
+    })
+    const hash = async (bytes: Uint8Array<ArrayBuffer>) =>
+      Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)), (b) =>
+        b.toString(16).padStart(2, '0'),
+      ).join('')
+    return {
+      interruption: await hash(new TextEncoder().encode(JSON.stringify(recovery.result))),
+      backup: backup.result && (await hash(backup.result.bytes)),
+      preserved: await Promise.all(preserved.result.map((row) => hash(row.bytes))),
+    }
+  })
+}
+
+for (const choice of ['a fresh launch', 'Start over', 'Continue'] as const)
+  test(`closing during commit after ${choice} keeps the new Earth save and the reserved Sandbox interruption`, async ({
+    page,
+  }) => {
+    const read = () => flightStorage(page, 'sol')
+    const target = button(page, 'Select target')
+    const resume = button(page, 'Continue Exploration · Earth')
+    const restart = async () => {
+      await button(page, 'Start over…').click(ready)
+      await button(page, 'Start flight').click()
+    }
+    if (choice !== 'a fresh launch') {
+      // Give the first backup earned progress. Another restart must
+      // preserve that survey separately when Moon becomes the backup.
+      await page.goto('/play?mode=sol')
+      await opened(page)
+      await button(page, /^Scan/).click()
+      await expect(button(page, /^Collect/)).toBeEnabled(ready)
+      await flights(page)
+      const survey = (await read())!.slot
+      expect(survey.surveys).toBe(1)
+      await page.goto('/play?mode=sol')
+      await restart()
+      await target.click(ready)
+      await button(page, 'Moon').click()
+      await flights(page)
+      expect(await read()).toMatchObject({ slot: { target: 'moon' }, backup: survey.digest })
+    }
+
+    // Stop Sandbox in the same task as the edit. The next document
+    // must discover the occupied key before opening Earth.
+    await page.goto('/play?mode=sandbox')
+    await target.click(ready)
+    await button(page, 'Sun').evaluate((sun: HTMLElement) => {
+      sun.click()
+      window.dispatchEvent(new Event('pagehide'))
+    })
+    await expect.poll(read, ready).toMatchObject({ auto: { mode: 'sandbox', target: 'sun' } })
+    const before = (await read())!
+    const copies = await retainedCopies(page)
+    expect(copies.backup).toBe(before.backup)
+    expect(copies.preserved).toEqual([])
+    if (choice === 'a fresh launch') expect(before.slot.digest).toBeUndefined()
+
+    await page.goto('/play?mode=sol')
+    if (choice === 'Start over') await restart()
+    if (choice === 'Continue') await resume.click(ready)
+    await expect(target).toHaveAccessibleDescription(
+      choice === 'Continue' ? 'Moon' : 'Earth',
+      ready,
+    )
+    expect(await read()).toEqual(before)
+    const previous = before.slot.stamp
+    const continued = previous && 'commitId' in previous && previous.commitId
+    if (choice === 'Continue') {
+      expect(continued).toEqual(expect.any(String))
+      expect(await page.evaluate(() => history.state.startCommit)).toEqual({ continued })
+    }
+    await interruptCommit(page)
+    await target.click()
+    await button(page, 'Mars').click()
+    await expect(page.locator('body')).toHaveAttribute('data-exit-during-commit', 'true', ready)
+    const committed = (await read())!
+    const { slot } = committed
+    expect(slot).toMatchObject({
+      target: 'mars',
+      revision: (before.slot.revision ?? 0) + 1,
+      stamp: { digest: slot.digest, commitId: expect.any(String) },
+    })
+    expect(slot.digest).not.toBe(before.slot.digest)
+    expect(committed.auto).toEqual(before.auto)
+    const expected = {
+      interruption: copies.interruption,
+      backup: choice === 'Start over' ? before.slot.digest : before.backup,
+      preserved: choice === 'Start over' ? [before.backup] : [],
+    }
+    expect(committed.backup).toBe(expected.backup)
+    expect(await retainedCopies(page)).toEqual(expected)
+    const exit = await page.evaluate(() => history.state)
+    expect(exit.pendingStart).toBe('mode=sol')
+    await page.reload()
+    if (choice === 'Continue') {
+      // The verified choice still identifies Moon. The newer write
+      // needs a decision and must be available when the pilot accepts.
+      expect(exit.startCommit).toEqual({ continued })
+      await expect(resume).toBeFocused(ready)
+      expect(await read()).toEqual(committed)
+      await resume.click()
+      await expect(target).toHaveAccessibleDescription('Mars', ready)
+      // Accepting the new revision must break the prompt loop.
+      await page.reload()
+    } else {
+      await expect(target.or(resume)).toBeVisible(ready)
+      await expect(resume).toHaveCount(0)
+      expect(slot.stamp).toMatchObject({ commitId: exit.startCommit })
+      expect(await page.evaluate(() => history.state?.pendingStart)).toBeUndefined()
+      expect(await page.evaluate(() => history.state?.startCommit)).toBeUndefined()
+    }
+    await opened(page)
+    await expect(target).toHaveAccessibleDescription('Mars', ready)
+    expect(await read()).toEqual(committed)
+    expect(await retainedCopies(page)).toEqual(expected)
   })
 
 test('an interrupted offline pilot replacement resumes once and syncs without losing its backup', async ({
