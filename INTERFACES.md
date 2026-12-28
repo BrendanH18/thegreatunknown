@@ -994,6 +994,14 @@ takes the way out from a body for an arrival. The quote sets aside the push
 and the usual allowance for corrections, more when the ship drifts in slower
 than the planet's escape speed. Then it also says "in up to".
 
+Before an orbital Approach takes control, `descentProblem` checks the
+site and available Δv against braking, one minute at hover and a climb
+back to parking orbit. It assumes dry mass for the climb and does no
+search. Refusal leaves the current controls and burn plan intact. A
+later `stopAlert` survives consumption of the flight log message so
+the landing deck can explain a failed approach on its next tick.
+Impact and low fuel warnings take priority.
+
 After a burn or a long coast has changed the way in, a descent flies the
 rest on paper again from the real state, once, 15 s before it turns to brake.
 If the fuel no longer covers half a minute of hover and the climb back, it

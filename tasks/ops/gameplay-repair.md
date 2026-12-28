@@ -667,3 +667,7 @@ and run non-browser checks on their respective Boats.
 | Lead | `bx_sz7epup5` | Exercise guidance with the landing deck and steering on WebKit and Chromium, including an approach near the lunar surface. |
 | G124 | `bx_u8x3u25x` | Refuse an unaffordable orbital Approach before taking control. Explain any later refusal on the landing deck. |
 | OP69 | `bx_4cbjsd84` | Recheck OP68, steering during approach, sound and the landing deck on short phones, including a real lower-edge Pause tap. |
+| Lead | `bx_8z4dsdff` | Reproduce the stock guest descent burning fuel before the refusal through touch controls. |
+| Lead | `bx_8z4dsdff` | Reconcile check logs against each build, scenario and emulated browser while testing the first Moon approach. |
+| Lead | `bx_m8kk78c5` | Repeat the first tutorial trip to the Moon, refuse a low-fuel landing and keep the tank in Chromium and WebKit. |
+| G125 | `bx_feqec45j` | Reveal the two Auto choices after a real tap on a short phone and keep the refusal and crew controls readable. |

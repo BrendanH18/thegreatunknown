@@ -1160,3 +1160,7 @@ alongside Exploration when loading, transferring or replacing a save.
   current orbit for a station may put a moon beyond a full tank. At
   Jupiter the cost of escape alone cannot decide whether to suggest a
   lift for Callisto or Ganymede. Check the orbit and nearby moons.
+- A direct Approach from orbit gets the same initial fuel check as
+  Descend and hover, with a best-case climb. Estimate it before taking
+  over the pilot's controls. A later check can still stop the descent.
+  Keep the reason in the landing panel when the flight log is hidden.
