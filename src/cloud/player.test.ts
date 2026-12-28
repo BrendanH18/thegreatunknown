@@ -12,23 +12,69 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
+function signedInDevice() {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] })
+  vi.stubGlobal('window', Object.assign(new EventTarget(), { setTimeout }))
+  vi.spyOn(clerk, 'configuration').mockReturnValue({
+    origin: 'https://clerk.example',
+    selection: 'pilot',
+    key: 'test',
+  })
+  vi.stubGlobal('localStorage', { getItem: () => 'user_A' })
+  const device = archive.createPlayerArchive()
+  const create = vi.spyOn(archive, 'createPlayerArchive').mockReturnValue(device)
+  return { device, create }
+}
+
+test('a device flight opening during a retry stays offline until sync succeeds', async () => {
+  const { device } = signedInDevice()
+  vi.spyOn(device.transfer.log, 'state').mockResolvedValue({
+    base: null,
+    pending: null,
+    revision: 0,
+  })
+  let reachable = false
+  const list = vi.fn(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 1000))
+    if (!reachable) throw new Error('Cloud unavailable')
+    return { sol: [], unknown: [], sandbox: [] }
+  })
+  vi.spyOn(service, 'remoteSaves').mockReturnValue({ list, upload: vi.fn(), download: vi.fn() })
+  const player = createPlayer(vi.fn())
+  try {
+    await vi.advanceTimersByTimeAsync(500)
+    expect(player.status()).toBe('checking')
+    await vi.advanceTimersByTimeAsync(500)
+    expect(player.status()).toBe('offline')
+
+    // Graphics finish opening the device flight halfway through the scheduled retry.
+    await vi.advanceTimersByTimeAsync(5500)
+    expect(list).toHaveBeenCalledTimes(2)
+    expect(player.status()).toBe('offline')
+    await vi.advanceTimersByTimeAsync(500)
+    expect(player.status()).toBe('offline')
+
+    reachable = true
+    window.dispatchEvent(new Event('online'))
+    await vi.advanceTimersByTimeAsync(500)
+    expect(list).toHaveBeenCalledTimes(3)
+    expect(player.status()).toBe('offline')
+    await vi.advanceTimersByTimeAsync(500)
+    expect(player.status()).toBe('synced')
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(list).toHaveBeenCalledTimes(3)
+  } finally {
+    player.dispose()
+  }
+})
+
 test.each(['routine', 'pause', 'milestone'])(
   'an edit during a slow cloud upload respects the next %s sync',
   async (reason) => {
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] })
-    vi.stubGlobal('window', Object.assign(new EventTarget(), { setTimeout }))
-    vi.spyOn(clerk, 'configuration').mockReturnValue({
-      origin: 'https://clerk.example',
-      selection: 'pilot',
-      key: 'test',
-    })
-    vi.stubGlobal('localStorage', { getItem: () => 'user_A' })
-
+    const { device, create } = signedInDevice()
     // A receipt advances the base but cannot clear an edit made during the PUT.
     const empty: SyncState = { base: null, pending: null, revision: 0 }
     let slot = empty
-    const device = archive.createPlayerArchive()
-    const create = vi.spyOn(archive, 'createPlayerArchive').mockReturnValue(device)
     const { log } = device.transfer
     vi.spyOn(log, 'state').mockImplementation(async (mode) => (mode === 'sol' ? slot : empty))
     vi.spyOn(log, 'sending').mockResolvedValue(undefined)

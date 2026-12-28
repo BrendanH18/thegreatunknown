@@ -900,6 +900,7 @@ test('starting a new flight during a slow check keeps both devices’ saves for 
     await capture(phone, 'slow-new')
     await fresh.tap()
     await opened(phone)
+    await expect(phone.locator('.mission')).not.toContainText('Offline ·')
     await expect(button(phone, 'Select target')).toHaveAccessibleDescription('Earth')
     await button(phone, 'Select target').tap()
     await button(phone, 'Mars').tap()
@@ -1330,7 +1331,9 @@ test('signed-in edits sync with no menus, survive an outage and resume on a seco
     expect((await pilot.saved('sol')).voyage.snapshot.targetId).toBe('moon')
     await page.reload()
     await opened(page)
-    await expect(page.locator('.mission')).toContainText('Offline · Resumed this device’s save')
+    await expect(page.locator('.mission:visible')).toContainText(
+      'Offline · Resumed this device’s save',
+    )
     await expect(button(page, 'Select target')).toHaveAccessibleDescription('Mars')
     expect((await local())?.pending).toBe(offline.digest)
     await page.unroute(pilot.origin + '/api/saves**')
@@ -1341,6 +1344,7 @@ test('signed-in edits sync with no menus, survive an outage and resume on a seco
     await pilot.signIn(phone)
     await opened(phone)
     await expect(button(phone, 'Select target')).toHaveAccessibleDescription('Mars')
+    await expect(phone.locator('.mission')).not.toContainText('Offline ·')
     expect(await flightStorage(phone, 'sol')).toBeNull()
   } finally {
     await phone.close()

@@ -151,7 +151,9 @@ export function createPlayer(openWorld: OpenTransferWorld) {
       checkPlayer()
       // A reachable game origin can still have navigator.onLine === false
       // (notably WebKit on Linux). The save endpoint decides reachability.
-      update('checking')
+      // A device flight can open mid-retry. Keep the offline notice until
+      // the retry has a result, even if an online event triggered it.
+      if (status !== 'offline') update('checking')
       const list = await remote.list(signal)
       checkPlayer()
       // Edits made during the list request are already visible to this pass.
