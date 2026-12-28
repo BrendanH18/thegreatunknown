@@ -147,3 +147,5 @@ files and sends each change through independent Claude review.
 | Lead | `bx_7s38gpn4` | Verify and correct Rate coasting and the final metres of Approach before the hover prompt |
 | RA32 | `bx_3am9eua5` | Recheck Stormwatch and Earth fuel directions, and updated Mars re-entry assertions after RA26 and RA30 |
 | G52 | `bx_nuzpy83b` | Reconcile inbound catch and braking after an actual resume in the 14,400 kg Mars journey and check estimates |
+| RA33 | `bx_4euyvf38` | Recheck G43 and G51 plan corrections from abort and paused edit through real first burn and reload |
+| RA35 | `bx_sxzzdc4k` | Review G50 full manual Moon flight from planning through paid sampling and guest export |
