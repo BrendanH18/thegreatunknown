@@ -128,3 +128,5 @@ files and sends each change through independent Claude review.
 | G50 | `bx_72sfnfxt` | Fly the manual Moon route with real clocks from first departure to saved dust and verify exact epochs |
 | RA26 | `bx_w9xn9pbv` | Verify risk, capture and refuelling decisions, long route limits and corrected tow shortfall test |
 | RA27 | `bx_9zrbgk7h` | Recheck legible time edits, exact committed epochs and tutorial credit after changing a paused plan |
+| RA29 | `bx_gugaeyyd` | Recheck powered landing takeover and Stop rotation after G47 and G48 with G42 |
+| RA30 | `bx_j8k9z7zs` | Review the combined survey result, on-screen reward risk and real arrival autosave test |
