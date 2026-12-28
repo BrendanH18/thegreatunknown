@@ -245,12 +245,21 @@
       line-height: 1.25;
     }
   }
-  & .scrollHint {
-    display: none;
+  & .programEnd {
+    display: block;
+    height: 1px;
+  }
+  & .programHint {
+    margin-right: auto;
+  }
+  & :is(.scrollHint, .programHint) {
     margin-left: 10px;
     color: var(--ice);
     font-size: 13px;
     white-space: nowrap;
+  }
+  & .scrollHint {
+    display: none;
   }
   & .moreBelow .scrollHint {
     display: inline;

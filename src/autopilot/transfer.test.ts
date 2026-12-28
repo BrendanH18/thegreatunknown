@@ -225,10 +225,17 @@ describe('solar coast after reopening', { timeout: 60_000 }, () => {
       const draft = pilot.quote(request)
       expect(draft.reason).toBe('')
       const quote = draft.quote!
-      expect(quote).toMatchObject({ underway: true, fuelAfter: 0 })
+      expect(quote).toMatchObject({ underway: true, fuelAfter: 0, captureRisk: true })
       expect(quote.summary).toMatch(/^Capture at risk.*may fly past.*may use all fuel/)
       expect(quote.summary).not.toMatch(/×|departure/)
-      expect(transferReserve(pilot.play.read(), quote.fuelAfter!, targetId).confirm).toBe(true)
+      const risk = transferReserve(pilot.play.read(), quote.fuelAfter!, {
+        destination: targetId,
+        underway: true,
+        captureRisk: true,
+      })
+      expect(risk.confirm).toBe(true)
+      expect(risk.warning).toContain('miss orbit and be stranded')
+      if (targetId === 'mars') expect(risk.warning).toContain('If you reach orbit')
       expect(quote.legs.map(({ label }) => label)).toEqual([
         'Capture at ' + direct.flight().primary.body.name,
         'Corrections',

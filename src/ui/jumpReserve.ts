@@ -66,9 +66,10 @@ export function transferAlternative(
 export function transferReserve(
   { flight, journal }: Pick<Session, 'flight' | 'journal'>,
   kg: number,
-  arrivingAt?: string,
-  destination = arrivingAt,
+  route?: { destination: string; underway?: boolean; captureRisk?: boolean },
 ) {
+  const { destination, underway, captureRisk } = route ?? {}
+  const arrivingAt = underway ? destination : undefined
   const { jump } = journal.upgrades
   const { fuelKg } = jumpCost(jump || 1, flight.outfit, flight.merit)
   const limited = kg < 2 * fuelKg
@@ -85,11 +86,12 @@ export function transferReserve(
   // At Stormwatch the same high departure would also cost another lift.
   const departureFuel = 18_000 - (port === 'jupiter' ? highOrbitFeeKg : 0)
   const nearFull = departureFuel - flight.ship.fuel < stationApproachFuelKg
+  const after = captureRisk ? 'If you reach orbit' : 'After capture'
   const stop =
     !arrivingAt && nearFull
       ? ''
       : port
-        ? (arrivingAt ? 'After capture' : 'Before leaving') +
+        ? (arrivingAt ? after : 'Before leaving') +
           `, check if you can refuel at ${portNames[port]} via Flights → Space stations.`
         : (arrivingAt ? '' : 'Consider a cheaper route. ') + 'Only Sol stations offer refuelling.'
   // A tight but affordable return from a world without service needs both
@@ -118,8 +120,9 @@ export function transferReserve(
   const confirm = kg < fuelKg
   const fare = fuelLabel(fuelKg)
   const drive = jump ? 'Your drive' : 'A basic drive'
+  const hazard = captureRisk ? 'You could miss orbit and be stranded.' : 'You could be stranded.'
   const risk = confirm
-    ? `You could be stranded. ${drive} needs ${fare} per jump.`
+    ? `${hazard} ${drive} needs ${fare} per jump.`
     : `Fuel for one jump only. ${drive} needs ${fare} each way.`
   return { confirm, warning: stop ? risk + ' ' + stop : risk }
 }

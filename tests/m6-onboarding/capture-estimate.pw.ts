@@ -24,7 +24,7 @@ for (const [days, summary, fuel] of [
     await panel.getByRole('radio', { name: 'Saturn', exact: true }).check()
     const verdict = panel.locator('.verdict')
     const engage = panel.locator('.engage')
-    const risk = panel.getByRole('checkbox', { name: /risk of being stranded/ })
+    const risk = panel.getByRole('checkbox')
     await expect(verdict).toContainText(summary, { timeout: 60_000 })
     await expect(panel.locator('#route-fuel b')).toHaveText(fuel)
     await expect(panel.locator('.jumpReserve')).not.toContainText('Before leaving')
@@ -32,6 +32,8 @@ for (const [days, summary, fuel] of [
       await expect(part).toBeInViewport({ ratio: 1 })
     await snap(page, 'capture-' + days)
     if (fuel === '0 kg') {
+      await expect(risk).toHaveAccessibleName(/fly past and be stranded/)
+      await expect(risk).toHaveAccessibleDescription(/miss orbit.*stranded/)
       await expect(engage).toBeDisabled()
       await expect(risk).not.toBeChecked()
       await risk.tap()

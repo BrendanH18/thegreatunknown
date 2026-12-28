@@ -164,7 +164,7 @@ it('warns about a tight two-fare reserve only at unserviced Sol destinations', (
   const { flight, journal } = pilot(0)
   const sources = situationAt('earth', flight.ship, 100).tree.sources
   const sol = { flight: { ...flight, sources }, journal: { ...journal, mode: 'sol' as const } }
-  const check = (kg: number, id = 'venus') => transferReserve(sol, kg, undefined, id)
+  const check = (kg: number, id = 'venus') => transferReserve(sol, kg, { destination: id })
   expect(check(1100)).toEqual({
     confirm: false,
     warning: expect.stringMatching(/No station at Venus.*two jumps.*500 kg/),
@@ -177,7 +177,7 @@ it('warns about a tight two-fare reserve only at unserviced Sol destinations', (
     warning: expect.stringContaining('stranded'),
   })
   const sandbox = { ...sol, journal: createProgression('sandbox', 1).journal }
-  expect(transferReserve(sandbox, 400, undefined, 'venus').warning).toBe('')
+  expect(transferReserve(sandbox, 400, { destination: 'venus' }).warning).toBe('')
 })
 
 it('compares transfer margins with the real fare, even before buying a drive', () => {
@@ -208,7 +208,9 @@ it('never sends a full ship or a just-released Stormwatch pilot back for the sam
     warning: expect.stringContaining('stranded'),
   })
   expect(transferReserve(released, 0).warning).not.toContain('Stormwatch')
-  expect(transferReserve(released, 0, 'saturn').warning).toContain('Shepherd')
+  expect(transferReserve(released, 0, { destination: 'saturn', underway: true }).warning).toContain(
+    'Shepherd',
+  )
   for (const fuel of [17_499.9996, 17_490, 17_401, 17_400]) {
     const departure = { ...released.flight, ship: { ...flight.ship, fuel } }
     const { warning, confirm } = transferReserve({ journal, flight: departure }, 0)
@@ -227,7 +229,7 @@ it('suggests a lunar fuel stop before departure and gives Sandbox its own servic
       confirm: kg < 500,
       warning: expect.stringMatching(/Before leaving.*Far Lantern.*Flights → Space stations/),
     })
-    const arrival = transferReserve(pilotAtMoon, kg, 'earth')
+    const arrival = transferReserve(pilotAtMoon, kg, { destination: 'earth', underway: true })
     expect(arrival.confirm).toBe(kg < 500)
     expect(arrival.warning).toMatch(/After capture.*Meridian.*Flights → Space stations/)
     expect(arrival.warning).not.toMatch(/Before leaving|Far Lantern/)

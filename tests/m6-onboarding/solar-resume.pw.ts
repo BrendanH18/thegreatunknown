@@ -11,6 +11,23 @@ import { snap } from './view'
 
 test.use({ viewport: { width: 1280, height: 800 } })
 
+const solarCoast = () =>
+  JSON.parse(readFileSync('tests/fixtures/archive/mars-solar-12900.txt', 'utf8')) as FlightRecord
+
+test('a restored solar coast points back to the selected destination', async ({ page }) => {
+  await lowDetail(page)
+  await page.addInitScript(installClock)
+  await resume(page, solarCoast())
+  await page.getByRole('button', { name: 'Fly silent' }).click()
+  await advance(page, 660)
+  await expect(page.locator('.guidance')).toBeHidden()
+  await expect(page.getByRole('button', { name: 'Select target' })).toHaveAccessibleDescription(
+    'Mars',
+  )
+  await expect(page.locator('.objectiveText')).toHaveText('Autopilot · Review course in Fly to…')
+  await snap(page, 'solar-course')
+})
+
 test('resume the first solar coast from 12,900 kg at Earth and pay for Mars capture', async ({
   page,
 }) => {
@@ -44,9 +61,11 @@ test('resume the first solar coast from 12,900 kg at Earth and pay for Mars capt
     ])
     await expect(plan.locator('.needed')).toHaveText('1,260 of 1,260 m/s')
     await expect(plan.locator('#route-fuel b')).toHaveText('0 kg')
-    const risk = plan.getByRole('checkbox', { name: /risk of being stranded/ })
+    const risk = plan.getByRole('checkbox', { name: /fly past and be stranded/ })
     const engage = plan.getByRole('button', { name: 'Engage', exact: true })
-    await expect(risk).toHaveAccessibleDescription(/stranded.*500 kg.*After capture.*Aster Vale/)
+    await expect(risk).toHaveAccessibleDescription(
+      /miss orbit.*stranded.*500 kg.*If you reach orbit.*Aster Vale/,
+    )
     await expect(risk).not.toBeChecked()
     await expect(engage).toBeDisabled()
     await snap(page, evidence)
@@ -81,8 +100,7 @@ test('resume the first solar coast from 12,900 kg at Earth and pay for Mars capt
   // One seed at the first Sun-frame tick. The game writes both later saves.
   await lowDetail(page)
   await page.addInitScript(installClock)
-  const file = 'tests/fixtures/archive/mars-solar-12900.txt'
-  const record = JSON.parse(readFileSync(file, 'utf8')) as FlightRecord
+  const record = solarCoast()
   await resume(page, record)
   await click('Fly silent')
   const start = await slot()

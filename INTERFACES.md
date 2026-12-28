@@ -924,7 +924,11 @@ that could change the reserve tier make the high point uncertain. Keep
 the fuel warning and omit the range. `fuelAfter` estimates kg after margins.
 Compare against the current jump fare or the first drive's fare,
 including fitted discounts. Warn below two fares. In Exploration require
-specific consent below one fare. `underway` distinguishes refuelling
+specific consent below one fare. A quote carries `captureRisk: true`
+when corrections could leave too little fuel to enter orbit. Name that
+risk in the warning and consent and make any destination fuel stop
+conditional on reaching orbit. A possible change in the high point
+alone does not set the flag. `underway` distinguishes refuelling
 after capture from a stop before leaving. An estimate cannot guarantee
 the final orbit or fuel. The legs and totals scroll together. A compact
 display can fold the legs without hiding the decision behind them.
@@ -1597,8 +1601,9 @@ from staging at 160 m and chooses Capture. Inside 1 km, a free ship
 with an empty tank can request 40 kg without a transfer. Recheck range
 and fuel, release held jets and leave the trajectory unchanged.
 
-Keep Cancel available when quoting a transfer or tow. Delay Confirm
-for 450 ms when the quote appears, since it can occupy the same spot
+Keep Cancel available when quoting a transfer, tow or high-orbit
+departure. Delay Confirm for 450 ms when the quote appears, since it
+can occupy the same spot
 as the previous button on a phone. A double tap must not spend fuel
 or accept the journey.
 

@@ -84,6 +84,8 @@ export interface AutopilotQuote {
   readonly deltaV: number
   /** Transfers only. Estimated kg remaining after the quoted burns and margins. */
   readonly fuelAfter?: number
+  /** The correction allowance could leave too little fuel to enter orbit. */
+  readonly captureRisk?: true
   /** Transfers only. True when continuing a flight without a new departure. */
   readonly underway?: boolean
   /** Absolute simulation time at which the program should finish. */

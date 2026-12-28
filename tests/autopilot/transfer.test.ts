@@ -265,6 +265,8 @@ describe('interplanetary corrections leaving high orbit', { timeout: 60_000 }, (
   it('warns when even an all-fuel capture cannot cover the corrections', () => {
     const c = start(1600)
     const quote = c.quote(request).quote!
+    expect(quote.captureRisk).toBe(true)
+    expect(quote.summary).toMatch(/Encounter .* after departure/)
     expect(quote.summary).toMatch(
       /Capture at risk.*too little fuel to brake.*later departure.*may use all fuel/,
     )
@@ -281,6 +283,8 @@ describe('interplanetary corrections leaving high orbit', { timeout: 60_000 }, (
     const out = journey(c, request.targetId, 600_000)
     const quote = out.quote.quote!
     expect(quote.summary).toMatch(/High point uncertain.*may cost a jump/)
+    expect(quote.captureRisk).toBeUndefined()
+    expect(quote.summary).toMatch(/Encounter .* after departure/)
     expect(quote.summary).not.toContain('×')
     expect(quote.fuelAfter).toBe(500)
     expect(quote.deltaV).toBeCloseTo(budget, 6)

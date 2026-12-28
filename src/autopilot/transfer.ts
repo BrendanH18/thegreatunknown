@@ -496,7 +496,8 @@ export function createTransfer(
       legs: QuoteLeg[],
       margin: number,
       arrival: number,
-      orbit: { periapsis: number; apoapsis: number; nearest?: number | undefined } | string,
+      orbit:
+        { periapsis: number; apoapsis: number; nearest?: number | undefined } | 'fare' | 'capture',
       timing: string,
     ): QuoteResult => {
       if (margin > 0) legs.push({ label: 'Corrections', deltaV: margin, time: null })
@@ -506,13 +507,27 @@ export function createTransfer(
       // independent of whether this was an original or resumed route.
       const fuelAfter = remaining(deltaV)
       let outcome: string
-      if (typeof orbit === 'string') outcome = orbit
-      else {
+      if (typeof orbit === 'string') {
+        outcome =
+          orbit === 'capture' ? captureRisk + (underway ? '' : '. Try a later departure') : fareRisk
+        timing = 'Encounter ' + timing
+      } else {
         const size = orbitSize(radius, orbit.periapsis, orbit.apoapsis, orbit.nearest)
         outcome = `Orbit ${size.includes('×') ? '' : 'at '}about ${size}`
       }
       const summary = `${outcome} · ${timing}` + (fuelAfter < 0.5 ? ' · may use all fuel' : '')
-      return { ok: true, quote: { deltaV, arrival, legs, summary, fuelAfter, underway } }
+      return {
+        ok: true,
+        quote: {
+          deltaV,
+          arrival,
+          legs,
+          summary,
+          fuelAfter,
+          underway,
+          ...(orbit === 'capture' && { captureRisk: true as const }),
+        },
+      }
     }
     const entry = inside ? inbound(ship.frameId === targetId ? situation : free, target) : null
     const flown = entry
@@ -540,14 +555,14 @@ export function createTransfer(
       const { legs, end } = priced
       const margin = most - cost(priced)
       const timing = 'in ' + duration(end.time - situation.time)
-      if (!covered) return result(legs, margin, end.time, captureRisk, timing)
+      if (!covered) return result(legs, margin, end.time, 'capture', timing)
       // At a fare boundary the far side jumps down as we spend the fare
       // on braking. An intermediate correction can therefore leave a higher
       // orbit than either rehearsal. Keep the conservative fuel estimate.
       const best = remaining(cost(flown) + reserve)
       const worst = remaining(most + reserve)
       if (onwardFuel.some((kg) => worst < kg && kg <= best))
-        return result(legs, margin, end.time, fareRisk, timing)
+        return result(legs, margin, end.time, 'fare', timing)
       const { periapsis, apoapsis } = conic(flown.end.ship, mu)
       const other = conic(fallback.end.ship, mu).apoapsis!
       const orbit = {
@@ -617,14 +632,11 @@ export function createTransfer(
     const timing = path
       ? (drifting ? 'in up to ' : 'in ') + duration(flight)
       : duration(flight) + ' after departure'
-    if (!priced) {
-      const risk = path ? captureRisk : captureRisk + '. Try a later departure'
-      return result(legs, margin, arrival, risk, timing)
-    }
+    if (!priced) return result(legs, margin, arrival, 'capture', timing)
     // If corrections cost less than allowed, we may keep another fare
     // instead of bringing the far side down. Include any known push either way.
     const best = required === push ? base : price(push)
-    if (best?.kg !== priced.kg) return result(legs, margin, arrival, fareRisk, timing)
+    if (best?.kg !== priced.kg) return result(legs, margin, arrival, 'fare', timing)
     const nearest = braking >= priced.budget - 1 ? best.end.apoapsis : undefined
     return result(legs, margin, arrival, { ...priced.end, nearest }, timing)
   }

@@ -53,7 +53,11 @@ function field(name: string, label: string, unit: string) {
 }
 
 const markup = `
-<header><h2>${horizon}Autopilot</h2><button>Return to flight</button></header>
+<header>
+  <h2>${horizon}Autopilot</h2>
+  <span class="programHint" aria-hidden="true" hidden>More ↓</span>
+  <button>Return to flight</button>
+</header>
 <section aria-label="Programs">
   <p class="orbitNow"></p>
   <div role="group" aria-label="Program">
@@ -91,6 +95,7 @@ const markup = `
     Watch the pad gap, sideways drift and tilt.</p>
     <p>Autopilot is off when you load a flight. Engage it again to continue.</p>
   </details>
+  <span class="programEnd" aria-hidden="true"></span>
 </section>
 <aside aria-label="Flight plan">
   <div class="running" hidden>
@@ -116,7 +121,7 @@ const markup = `
     <div class="jumpReserve" id="route-reserve" role="status"></div>
     <label class="risk" hidden>
       <input type="checkbox" aria-describedby="route-fuel route-reserve" autocomplete="off">
-      I accept the risk of being stranded
+      <span></span>
     </label>
     <button class="engage" aria-describedby="route-fuel route-reserve" disabled>Engage</button>
     <p class="hint">Steer at any time to take over</p>
@@ -178,6 +183,7 @@ export function createAutopilot(
   const warning = find('.jumpReserve')
   const risk = find('.risk')
   const accept = find<HTMLInputElement>('.risk input')
+  const acceptance = find('.risk span')
   const engage = find<HTMLButtonElement>('.engage')
   const running = find('.running')
   const places = find('.places')
@@ -225,6 +231,14 @@ export function createAutopilot(
     { root: plan, threshold: 0.99 },
   )
   overflow.observe(engage)
+  // The program list scrolls independently. Its last item can expand
+  // to several screens of help, so observe the end rather than that item.
+  const programHint = find('.programHint')
+  const programsBelow = new IntersectionObserver(
+    (entries) => hide(programHint, entries.at(-1)!.isIntersecting),
+    { root: programList },
+  )
+  programsBelow.observe(find('.programEnd'))
 
   for (const name of ['circularize', 'coast'] as const)
     for (const at of ['periapsis', 'apoapsis'] as const)
@@ -484,9 +498,14 @@ export function createAutopilot(
     write(fuelLabel, known ? 'Est. fuel after margins' : '')
     write(remaining, known ? kilograms(kg) + ' kg' : '')
     const destination = request?.program === 'transfer' ? request.targetId : undefined
-    const advice = known
-      ? transferReserve(session, kg, trip?.underway ? destination : undefined, destination)
-      : null
+    const advice =
+      known && destination
+        ? transferReserve(session, kg, {
+            destination,
+            underway: !!trip?.underway,
+            captureRisk: !!trip?.captureRisk,
+          })
+        : null
     const note = trip
       ? (advice?.warning ?? 'Fuel estimate unavailable. Choose another route.')
       : ready
@@ -498,6 +517,12 @@ export function createAutopilot(
     const key = trip ? JSON.stringify([basis, request, trip, note]) : ''
     if (transfer !== key) accept.checked = false
     transfer = key
+    write(
+      acceptance,
+      trip?.captureRisk
+        ? 'I accept that I may fly past and be stranded'
+        : 'I accept the risk of being stranded',
+    )
     hide(risk, !advice?.confirm)
     armed = ready && (!trip || known) && (!advice?.confirm || accept.checked) ? request : null
     if (engage.disabled !== !armed) engage.disabled = !armed
@@ -601,6 +626,7 @@ export function createAutopilot(
     dispose() {
       resize.disconnect()
       overflow.disconnect()
+      programsBelow.disconnect()
       armed = null
     },
   }

@@ -23,7 +23,7 @@ async function open(page: Page, departure: Fixture.Departure, flying = false) {
     name: flying ? 'Engage instead' : 'Engage',
     exact: true,
   })
-  const risk = page.getByRole('checkbox', { name: /risk of being stranded/ })
+  const risk = page.getByRole('checkbox', { name: /stranded/ })
   const warning = page.locator('.jumpReserve')
   const remaining = page.locator('#route-fuel')
   const actions = () => host.evaluate((host) => host.engagements)
@@ -144,6 +144,35 @@ test('a first drive could make one jump but the pilot needs fuel for the return'
 
 test.describe('low fuel before buying a drive', () => {
   test.use(touchViewport(390, 844))
+
+  test('points out additional programs until the end of the list on a short phone', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 568 })
+    const { choose, engage } = await open(page, 14_000)
+    const list = page.getByRole('region', { name: 'Programs' })
+    const hint = page.locator('header .programHint')
+    await expect(choose('Mars')).toBeInViewport({ ratio: 1 })
+    await expect(hint).toBeInViewport({ ratio: 1 })
+    await expect(page.getByRole('button', { name: 'Return to flight' })).toBeInViewport({
+      ratio: 1,
+    })
+    await engage.scrollIntoViewIfNeeded()
+    await expect(hint).toBeVisible()
+    await capture(page, 'more-programs')
+    await list.evaluate((el) => {
+      el.scrollTop = el.scrollHeight
+    })
+    await expect(hint).toBeHidden()
+    await list.getByText('How it flies').tap()
+    await expect(hint).toBeVisible()
+    await list.evaluate((el) => {
+      el.scrollTop = el.scrollHeight
+    })
+    await expect(hint).toBeHidden()
+    await expect(choose('Mars')).toBeChecked()
+    await expect(engage).toBeDisabled()
+  })
 
   test('keeps the Venus reserve, price and jump advice together on a small screen', async ({
     page,
