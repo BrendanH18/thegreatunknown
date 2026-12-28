@@ -1,5 +1,10 @@
 # G41 · Steering from a powered hover
 
+> **Later changes**
+> This is the first hover fix. The steady-hover restriction described
+> below was replaced by [trim during braking](../G47/HANDOFF.md).
+> See [Stop rotation](../G48/HANDOFF.md) and the [current Level indicator](../lead/touch-recovery.png).
+
 I reproduced the Moon loss on `a5e817d4` in Boat `bx_ygraapsy`. The
 input sampler replaced the last assisted throttle with a neutral
 trigger before the landing controller switched to Manual.

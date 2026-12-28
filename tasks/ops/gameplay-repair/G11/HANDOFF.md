@@ -1,5 +1,10 @@
 # G11 · Emergency station tow
 
+> **Later changes**
+> The earlier quote called this an emergency tow. The current
+> [Station tow](../lead/tow-portrait.png) describes the free trip and the
+> remaining 160 m approach. A second tap cannot immediately accept it.
+
 Choose **Flights → Space stations → Quote transfer**. An affordable quote
 keeps **Confirm transfer**. If the ship cannot afford both burns and the
 approach reserve, the same verified route offers **Confirm tow** and

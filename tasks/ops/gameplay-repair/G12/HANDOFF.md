@@ -1,5 +1,10 @@
 # G12 · Fuel before a transfer
 
+> **Later changes**
+> These early frames include a clipped leg table. The [revised plan](../evidence/chromium-in-flight-1366-657.png)
+> lets the pilot scroll through all legs to the fuel estimate and consent.
+> The [current warning](../lead/saturn-flyby.png) names the possible missed orbit.
+
 The flight plan shows estimated kilograms left after all quoted margins,
 including steering. The tank can hold more on arrival if the ship spends
 less. A transfer with a missing or invalid estimate cannot engage.

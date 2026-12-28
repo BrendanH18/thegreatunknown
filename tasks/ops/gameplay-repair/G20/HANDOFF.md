@@ -1,5 +1,10 @@
 # G20 · Guest campaign through Meridian
 
+> **Later changes**
+> The berth now includes direct save, mission and departure controls
+> [as shown in G27](../G27/HANDOFF.md). Arrival and remaining fuel in
+> transfer plans are estimates.
+
 Run the [campaign test](../../../../tests/m6-onboarding/campaign.pw.ts)
 from the repository root on Boat. The two transfers take minutes with
 software rendering, so this lives in the optional onboarding suite.

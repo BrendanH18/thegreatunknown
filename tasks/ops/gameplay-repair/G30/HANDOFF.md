@@ -1,5 +1,9 @@
 # G30 · Stock Exploration flight to Mars
 
+> **Later changes**
+> This flight recorded the original late fuel hint. The [new alert](../evidence/earth-after-moon.png)
+> points to stations earlier. Route quotes now label arrival as an estimate.
+
 **Recovery passed on desktop and touch.** Fresh guests at `/play` chose
 **Fly on my own** and **Fly silent**. The desktop pilot pressed **Y**
 immediately. The phone pilot scanned and collected at Earth, then tapped

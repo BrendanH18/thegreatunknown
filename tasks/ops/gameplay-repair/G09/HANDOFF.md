@@ -1,5 +1,10 @@
 # G09 · Field collection and flight after touchdown
 
+> **Later changes**
+> Both browsers used I for forward motion and U for left strafe on foot.
+> The old climb hint pointed back to an open panel. See the revised
+> [landed](../lead/webkit-phone-mission.png) and [climbing](../lead/chromium-phone-climb.png) instructions.
+
 This patch addresses the [Moon walk and climb findings](../../basic-play/HANDOFF.md#5-controls-should-work-where-the-player-needs-them).
 It keeps the existing keyboard binding, field log, sampling radius and fuel use.
 

@@ -1,5 +1,10 @@
 # G26 · Fly from Stormwatch to Shepherd
 
+> **Later changes**
+> The berth now has [separate actions](../G27/HANDOFF.md). The lift
+> notice explains that there is no station in high orbit. Arrival times
+> and fuel in the route preview are estimates.
+
 Run the [browser journey](../../../../tests/m6-onboarding/stormwatch.pw.ts)
 in the optional onboarding suite on Boat.
 

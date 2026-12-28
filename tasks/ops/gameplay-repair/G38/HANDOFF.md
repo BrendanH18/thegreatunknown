@@ -23,8 +23,9 @@ again. An occupied save requires a new choice. The request contains no
 permission to replace a flight and cannot reopen the descent planner.
 The existing save, recovery and flight adoption paths retire it.
 
-The [confirmation](confirmation.png) distinguishes the empty guest slot
-from a replacement. The [end screen](restart.png) explains how to plan
+The [confirmation](confirmation.png) explains both possible outcomes.
+Everyone sees the same conditional text. This panel does not inspect
+the Earth slot. The [end screen](restart.png) explains how to plan
 another descent. No archive, sync, backup or simulation code changed.
 When integrating, update the Earth Return section of INTERFACES.md to
 describe removing the fragment while keeping the pending choice.

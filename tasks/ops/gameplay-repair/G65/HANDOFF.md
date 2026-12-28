@@ -1,5 +1,9 @@
 # G65 · Keep the lander in view
 
+> **Later changes**
+> The steering frames predate the [Level indicator](../lead/touch-recovery.png).
+> The ship is under landing assist when this view is open.
+
 At 390 × 844 the sound choice crossed the [nose](../G47/approach-stick.png)
 and [hull](../G48/touch-recovery.png). On `8dde8e00` the 44 px button row
 occupied y = 211–255 with Landing open and 314–358 with Controls open.

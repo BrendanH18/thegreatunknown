@@ -1,5 +1,10 @@
 # G18 · Choose browser flights for account transfer
 
+> **Later changes**
+> These screenshots predate the revised comparison and the [G63 warning](../G63/HANDOFF.md)
+> about leaving an unsaved flight. The walk test below now selects
+> Continue Sandbox before checking the restored walk.
+
 BA14 is fixed in the shared signup, account and in-flight dialog. A batch
 with a replacement offers every actionable slot when there is a choice.
 Safe copies start checked. Replacements start unchecked, including additions

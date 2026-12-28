@@ -1,5 +1,9 @@
 # G07 · Returning to a pilot flight
 
+> **Later changes**
+> The slow conflict frames predate the [G28 comparison](../G28/HANDOFF.md),
+> which distinguishes flights by seconds and seed.
+
 The [two-device report](../../basic-play/HANDOFF.md#4-a-different-flight-can-open-without-explanation)
 found that a remembered pilot could resume an older flight without knowing
 that sign-in had expired. The homepage now describes when cloud sync works.

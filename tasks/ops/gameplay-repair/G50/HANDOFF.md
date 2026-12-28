@@ -1,5 +1,10 @@
 # G50 · Manual Moon course in WebKit
 
+> **Later changes**
+> The ignition frame shows the earlier warning before a reward is earned.
+> The [current warning](../lead/survey-before.png) says Autosave paused
+> until there is a reward at risk.
+
 Boat `bx_72sfnfxt` ran the production game through `2eb6e106` on the
 prepared `28e6e9c2` checkout. The HTML and test log carry that checkout's
 build stamp. Linux WebKit used software WebGL2 at 900 × 600, DPR 1,

@@ -1,5 +1,10 @@
 # G16 · Stormwatch to Shepherd
 
+> **Later changes**
+> The screenshots predate the updated duration and Fast control.
+> The offer now warns that the trip can take over two hours and explains
+> how to shorten a long coast.
+
 Station to station is an optional local job. First light on Earth or Sea
 trials at Jupiter pays the two merit needed to see it. In Sol, visit Jupiter
 and open Missions while unberthed with room in the report log. Accept before
@@ -41,7 +46,7 @@ mission proofs. The outbound run resumed the saved berth with G22
 | [Ordinary release](evidence/ordinary-release.json) | Alternate branch from the berth. Depart → Move clear → close leaves 17,953 kg and the refused estimate above. Dock again to request the lift. |
 | [High orbit](evidence/high-orbit.json) | Free flight 6,000,000 km above Jupiter, 17,500 kg. Reloaded. Autopilot → Fly to… → Saturn estimated 5,810 m/s, 21.4 years and 1,100 kg remaining. Engaged and flew through capture. |
 | [Saturn arrival](evidence/saturn-arrival.json) | 1,135 kg left. The local transfer needed 17,566 m/s with 841 available. Quote transfer → Confirm tow at Shepherd, then Guided approach → Capture. |
-| [Shepherd](evidence/shepherd.json) | 1,106 kg at capture, 18,000 after Service ship. Both calls recorded, ready to file. |
+| [Shepherd](evidence/shepherd.json) | 18,000 kg after Service ship. Both calls recorded, ready to file. The earlier 1,106 kg at capture was a live reading without a separate record. |
 | [Filed](evidence/reported.json) | Filed for +6 merit, Navigator. Reloaded with no active mission. |
 
 The JSON files are raw version 7 FlightRecords for test fixtures. Supply the

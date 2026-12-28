@@ -1,5 +1,9 @@
 # G31 · When a survey has to wait for autosave
 
+> **Later changes**
+> The frames below predate the [reward and autosave states](../G42/HANDOFF.md).
+> The [current survey tray](../lead/survey-tray.png) keeps its target and range.
+
 The survey control shows **Autosave paused** for a manual plan during
 firing and for an Autopilot burn or steering leg, including its alignment
 and wait. The warning is a separate status and part of the control's

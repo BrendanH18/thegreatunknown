@@ -1,5 +1,9 @@
 # G06 · A shorter wait for a manual burn
 
+> **Later changes**
+> The early frames show the original clock and Target label. See the
+> [elapsed time check](../G43/HANDOFF.md) and [guided takeover](../lead/choose-hold.png).
+
 Orbit names the initial coast rate on the Execute button when ignition
 is more than 90 seconds away and the ship can warp. The selected rate
 leaves at least two seconds for the pilot to slow down or abort. A

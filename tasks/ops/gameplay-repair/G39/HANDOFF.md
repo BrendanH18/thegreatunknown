@@ -1,5 +1,10 @@
 # G39 · Saturn capture estimates
 
+> **Later changes**
+> The older frames suggested revisiting Stormwatch immediately after
+> paying for the lift. See the revised [departure risk](../lead/saturn-flyby.png)
+> and [fare margin](../lead/saturn-fare.png).
+
 The departure search switches to the star at the edge of a planet’s
 sphere of influence. Flight still feels that planet out to 1.25 times
 the radius. The quote now uses the planned finite burn to estimate the

@@ -1,5 +1,12 @@
 # G15 · Recover tagged shared locations
 
+> **Later changes**
+> The lead repeated the [explicit choice](webkit-tagged.png) and
+> [Moon approach](webkit-untagged.png) in Linux WebKit on `700093bc`.
+> The separate clean-link retry now allows 256 characters of known tags
+> in addition to the 256-character limit on the actual location.
+> The whole tagged address remains invalid for direct flight.
+
 On the original build, Linux WebKit showed **Location unavailable** and
 an Earth preview for `/play?seed=42&body=moon&lat=0&lon=0&fbclid=example`.
 All three new positive parser cases failed before the change.
@@ -27,10 +34,9 @@ fragments. The Chromium pilot's Moon journey left IndexedDB and the
 cloud record unchanged with no API writes. Guests could still load their
 Sandbox flight and return to their surveyed Earth.
 
-The local evidence directory `artifacts/ops/gameplay-repair/G15/` holds
-logs and captures. Compare `webkit-before.png`, `webkit-after.png` and
-`webkit-moon.png` for the original prompt, the focused clean link and
-the resulting 25 m hover on a 390 × 844 viewport. The Boat was deleted.
+The first run's ignored working files were local to that checkout.
+The retained pair above shows the prompt and resulting 25 m hover
+on a 390 × 844 viewport. The Boat was deleted.
 
 ## Integration
 

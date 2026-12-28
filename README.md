@@ -292,7 +292,7 @@ The **Exploration → Earth** survey completes when you return to a bound Earth 
 3. Choose **Begin return** (thrusters clear Meridian, then a 300 m/s deorbit burn), then **Brake** to monitor dynamic pressure and heat-shield temperature, followed by **Approach** for powered descent. Read the time estimate while the flight is held. **Wait** resumes descent in real time. Choose **Descend** or **Climb** before clearance falls to 830 m.
 4. Choose **Descend** (54 m), **Lower** (16 m), and **Land** to settle onto the gear with engines off. Use **View** to switch cameras or **Sunset** to preview lighting without advancing the flight clock.
 5. Choose **Depart → Ascend → Hover** to finish 20 m above the terrain (or **Coast** after liftoff for a brief engine cut).
-6. Choose **Close → Restart** to return to the game or **Return to menu** to open Flights. At `/play`, Restart checks for saved flights and recovery copies. If you just chose **Start Earth Exploration**, the game checks the Earth slot first, even after a refresh. Select **Continue** to keep an existing Earth flight. With no Earth flight, you start in Earth orbit. At the original Railway address (`/`), Restart opens a fresh flight. Use Flights to load a save there.
+6. Choose **Close → Restart** to return to the game or **Return to menu** to open Flights. At `/play`, Restart checks for saved flights and recovery copies. If you just chose **Start Earth Exploration**, the game checks the Earth slot first, even after a refresh. Restart at the original Railway address (`/`) also checks Earth. Select **Continue** to keep an existing Earth flight. With no Earth flight, you start in Earth orbit.
 
 </details>
 

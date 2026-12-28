@@ -1,5 +1,10 @@
 # G24 · Stormwatch high-orbit departure
 
+> **Later changes**
+> The berth now has [separate actions](../G27/HANDOFF.md).
+> The quote explains that high orbit has no station. [G66](../G66/HANDOFF.md)
+> also checks rapid taps on paid departures.
+
 Based on `722b0dbc`. At the Jupiter berth, **Service ship** fills the tank
 and enables **Quote high orbit** when departure is allowed. A ship already
 carrying 18,000 kg can ask immediately. **Depart** keeps its normal release.

@@ -1,5 +1,10 @@
 # G64 · Critical warnings and short portrait readings
 
+> **Later changes**
+> [G68](../G68/HANDOFF.md) remeasures the short portrait burn after
+> the layout change. The [current guidance display](../lead/choose-hold.png)
+> also distinguishes automatic steering from Face target.
+
 Impact, terrain and empty-tank warnings use a red edge, dark backing and
 bold text in the existing status region. Other flight cautions have an
 amber heading. A temporary log message keeps its usual styling. The order

@@ -1,5 +1,10 @@
 # G04 · Steering and keyboard recovery
 
+> **Later changes**
+> The burn frame shows the old Target label for guided steering.
+> [Heading holds under guidance](../lead/choose-hold.png) now explains
+> takeover and leaves all manual choices unselected.
+
 Controls adds Stop rotation and a Holds menu with Manual, Damp, Prograde,
 Retrograde and Face target. The landing deck keeps its own assists. Frame
 releases held axes and keeps the tray open. Recenter still preserves held

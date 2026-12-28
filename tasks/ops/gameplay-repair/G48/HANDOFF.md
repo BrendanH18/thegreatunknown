@@ -1,5 +1,9 @@
 # G48 · Stop rotation during a powered manual landing
 
+> **Later changes**
+> The original frames used Target for automatic steering. The
+> [current Level indicator](../lead/touch-recovery.png) names the assist.
+
 Use alongside G47 (`b1eb70e0`). Stop rotation selects the landing deck's
 Level assist when the pilot has set manual trim. The left trigger, Z and
 the touch button share this path. Level steers upright and counters drift

@@ -1,5 +1,9 @@
 # G29 · From the first lesson to Earth orbit
 
+> **Later changes**
+> The original return frame clips two leg rows. The [revised plan](../evidence/webkit-in-flight-1024-641.png)
+> keeps all four legs in the same scroll area as the estimates.
+
 On Boat `bx_se4meep9`, a new guest opened `/play` and tapped **Start
 tutorial**, scanned Earth and collected dust. In Orbit, **Use 10 m/s →
 Add burn → Review burn → Execute next burn** flew the default 60-second

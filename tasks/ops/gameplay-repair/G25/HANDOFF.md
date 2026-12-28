@@ -1,5 +1,9 @@
 # G25 · Reading a transfer on a phone
 
+> **Later changes**
+> These quotes predate the [program list scroll cue](../lead/more-programs.png)
+> and the revised [capture warning](../lead/saturn-flyby.png).
+
 Based on `7aa7bef5`, checked on Boat `bx_aphe52bs`. The original
 [short review](../G12/evidence/chrome-short.png) left a fraction of a leg
 in its own scroll area. The selected destination could disappear when the

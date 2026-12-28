@@ -1,5 +1,9 @@
 # G59 · Reload before the first solar correction
 
+> **Later changes**
+> The original warning did not name the risk in the confirmation.
+> The [revised Mars review](../lead/mars-flyby.png) warns about missing orbit.
+
 The [guest flight](../../../../tests/m6-onboarding/solar-resume.pw.ts)
 starts just after leaving Earth's sphere of influence on a Mars transfer.
 With Autopilot engaged and coasting, **Flights → New & saved flights**

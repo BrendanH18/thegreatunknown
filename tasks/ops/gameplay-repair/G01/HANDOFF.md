@@ -1,5 +1,9 @@
 # G01 · First flight
 
+> **Later changes**
+> The Orbit frames here predate the [elapsed time display](../G43/HANDOFF.md).
+> See [the correction cases](../G67/HANDOFF.md) for the current lesson.
+
 The lesson now checks the scheduled ignition and lets guidance determine
 whether the ship can align in time. Reopening Orbit checks the original
 node against a fresh paused forecast. A loaded plan needs **Review saved
