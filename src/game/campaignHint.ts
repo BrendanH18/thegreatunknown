@@ -1,6 +1,6 @@
 import { relativeState } from '../core'
 import type { Destination, Flight, Journal, Star } from '../core/contracts'
-import { pilotRange, portNames } from '../core/ports'
+import { dockingFuel, pilotRange, portNames } from '../core/ports'
 import { fuelStation, type GuideSession } from './guide'
 import { fuelLabel, quoteJump, stationJumpBlock } from './jump'
 import { dustRange, jumpCost, scanRange } from './payload'
@@ -234,9 +234,11 @@ export function campaignHint(session: GuideSession, o: Observations): CampaignHi
       ? 'For fuel before Earth, check ' + portNames.moon
       : 'For fuel, check ' + portNames[port]
   const local = f.station && f.station.range <= pilotRange
-  const route = local
-    ? 'Flights → Space stations.'
-    : 'Flights → Space stations → Quote transfer. Review the transfer or tow if offered.'
+  const route = !local
+    ? 'Flights → Space stations → Quote transfer. Review the transfer or tow if offered.'
+    : f.ship.fuel === 0
+      ? `Flights → Space stations → Request ${dockingFuel} kg of emergency fuel.`
+      : 'Flights → Space stations.'
   const dock = 'Within 1 km, try Guided approach → Capture → Service ship.'
   return { ...next, reason: `${next.reason}\n${stop}. ${route} ${dock}` }
 }

@@ -1,6 +1,6 @@
 import { floorRadius } from '../autopilot/orbits'
 import type { Flight, Journal, PortId, Session } from '../core/contracts'
-import { pilotRange, portIds } from '../core/ports'
+import { portIds } from '../core/ports'
 import { dustRange, onwardFuelKg } from './payload'
 import { driveTrade } from './upgradeCosts'
 
@@ -191,7 +191,6 @@ export function fuelStation(s: GuideSession): PortId | 'beforeEarth' | undefined
     f.rails ||
     f.nodes?.length !== 0 ||
     (station && (station.id !== id || station.docked || station.selected)) ||
-    (station && station.range <= pilotRange && !ship.fuel) ||
     !controls ||
     !orbit ||
     f.density !== 0 ||

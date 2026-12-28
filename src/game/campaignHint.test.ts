@@ -119,7 +119,10 @@ it('checks the fitted fare and the actual transfer controls without promising se
   const near = { ...lowOrbit('earth'), station }
   expect(next(near).reason).toContain('Guided approach')
   expect(next(near).reason).not.toMatch(/Quote transfer|tow/)
-  expect(next({ ...f, station }).reason).not.toMatch(/Quote transfer|tow|Guided approach/)
+  const dry = next({ ...f, station })
+  expect(dry.reason).not.toMatch(/Quote transfer|tow/)
+  expect(dry.reason).toMatch(/Request 40 kg of emergency fuel.*Guided approach.*Service ship/)
+  expect(next(near).reason).not.toContain('emergency fuel')
   expect(next({ ...near, station: { ...station, range: 1001 } }).reason).toContain('Quote transfer')
   for (const change of [{ docked: true }, { selected: true }])
     expect(next({ ...near, station: { ...station, ...change } }).reason).not.toContain(
