@@ -434,13 +434,15 @@ export function createPlay({
       onDeck = visible
     }
     const display = landing.view()
+    const session = actions.read()
     if (display)
       deck.update(
         display,
         visible,
-        actions.read().assignment,
-        t.nav.paused ? actions.read().flight : undefined,
+        session.assignment,
+        t.nav.paused,
         actions.landingHint(),
+        session,
       )
   }
   const hud: ReturnType<typeof createHud> = createHud(

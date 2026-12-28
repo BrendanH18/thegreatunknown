@@ -1,13 +1,14 @@
 import type {
-  Flight,
   GearPhase,
   LandingCommand,
   LandingDisplay,
   LandingMode,
+  Session,
   Settings,
 } from '../core/contracts'
 import { flightWarning } from '../game/guide'
 import { createExpedition } from './expedition'
+import { brakeAdvice, panelDescentAdvice } from './landingRisk'
 import { focusFlight } from './menus'
 import { modal } from './movementKeys'
 import { measure, writeReading } from './readings'
@@ -526,8 +527,9 @@ export function createLandingPanel(
     display: LandingDisplay,
     visible: boolean,
     assignment = '',
-    pausedFlight?: Flight,
+    flightPaused = false,
     holdHint = '',
+    session?: Pick<Session, 'flight' | 'autopilot'>,
   ) {
     if (lifetime.signal.aborted) return
     if (!visible || !display.active) {
@@ -538,9 +540,10 @@ export function createLandingPanel(
       }
       return
     }
-    const pauseChanged = paused !== !!pausedFlight
+    const pausedFlight = flightPaused ? session?.flight : undefined
+    const pauseChanged = paused !== flightPaused
     if (pauseChanged) {
-      paused = !!pausedFlight
+      paused = flightPaused
       deck.classList.toggle('ldPaused', paused)
       // Leave the pilot's draft, fold state, scroll position and selected
       // axis alone. The readouts and safety notices stay accessible.
@@ -695,44 +698,21 @@ export function createLandingPanel(
     if (tick.hidden !== match.disabled) tick.hidden = match.disabled
     tick.style.left = percent(hoverLevel)
     const final = flying && ground.gap < 40 && ground.vertical <= 0
-    const canBrake =
-      hasFuel && hoverLevel > 0 && hoverLevel < 1 && (mode === 'manual' || mode === 'level')
-    // Project ten seconds at the current vertical thrust, then allow for
-    // upright braking at full power. Cut and tilt can make the ship fall
-    // much faster during that interval. Don't count on continuing lift.
-    const down = -ground.vertical
-    let earlyBrake = false
-    if (canBrake && down > 0.7 && ground.gap <= 5000) {
-      const seconds = 10
-      const maxLift = ground.gravity / hoverLevel
-      const lift = power * maxLift * Math.cos((ground.tilt * Math.PI) / 180)
-      const acceleration = Math.max(0, ground.gravity - lift)
-      const speed = down + acceleration * seconds
-      const fall = ((down + speed) / 2) * seconds
-      earlyBrake = ground.gap <= fall + (speed * speed) / (2 * (maxLift - ground.gravity))
-    }
-    const fast = flying && down > 0.7 && (final || earlyBrake),
-      sideways = final && drift >= 0.5
+    const descent = flying ? panelDescentAdvice(display, session) : ''
+    const sideways = final && drift >= 0.5
     const tipped = final && ground.tilt >= 5
-    vertical.value.classList.toggle('ldCaution', fast)
+    vertical.value.classList.toggle('ldCaution', !!descent)
     motion[2]!.value.classList.toggle('ldCaution', sideways)
     tilt.classList.toggle('ldCaution', tipped)
-    deck.classList.toggle('ldCritical', critical)
-    const advice = fast
-      ? canBrake
-        ? 'Fast descent · Rate to brake'
-        : 'Slow descent to 0.5 m/s'
-      : sideways
-        ? 'Reduce drift below 0.5 m/s'
-        : tipped
-          ? 'Level to under 5° tilt'
-          : ''
+    deck.classList.toggle('ldCritical', critical || descent === brakeAdvice)
+    const advice =
+      descent || (sideways ? 'Reduce drift below 0.5 m/s' : tipped ? 'Level to under 5° tilt' : '')
     let caution = hazard || (!ground.eligible ? 'Landing unavailable' : advice)
     if (phase === 'offline')
       caution = hasFuel ? 'Landing gear offline · climb or retry' : 'Landing gear offline · retry'
-    // The site still reads “Check site”. Give the pilot the time-critical
-    // brake command now and describe the terrain once Rate takes over.
-    else if (fast && canBrake) caution = advice
+    // The site still reads “Check site”. Keep a forecast or the brake
+    // command visible above the changing terrain during a fast fall.
+    else if (descent && (!final || descent === brakeAdvice)) caution = descent
     if (phase === 'crashed' || phase === 'fault') caution = display.message || phases[phase]
     else if (!hasFuel) {
       const empty = throttleDemand > 0 ? 'No fuel · Thrust off' : 'Fuel exhausted'

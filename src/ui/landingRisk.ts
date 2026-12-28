@@ -1,9 +1,25 @@
-import type { Flight, LandingDisplay, LandingReading } from '../core/contracts'
+import type { Flight, LandingDisplay, LandingReading, Session } from '../core/contracts'
+import { flightWarning } from '../game/guide'
 import { inner } from '../physics/vectors'
 import { rotate } from '../ship/attitude'
 import { thrust } from '../ship/burn'
 
 const localRange = 5000
+
+// Orbital Descend (from Approach or the Autopilot panel) coasts and
+// brakes sideways before turning upright. Check that the ship could
+// still stop vertically, allowing the controller's three seconds to turn.
+export function canBrake(flight: Flight, landing: LandingDisplay | null | undefined) {
+  const { ship, primary, altitude } = flight
+  if (!(ship.fuel > 0 && ship.integrity > 0) || primary.body.atmosphere) return false
+  if (landing && (!landing.canFly || landing.fuel <= 0 || landing.message.startsWith('Impact ')))
+    return false
+  const radius = primary.body.radius + altitude
+  const gap = landing?.reading.gap ?? (flight.clearance ?? altitude) - 8
+  const down = Math.max(0, -inner(ship.position, ship.velocity) / radius)
+  const brake = thrust / (ship.dryMass + ship.fuel) - primary.body.mu / (radius * radius)
+  return brake > 0 && gap > 3 * down + (down * down) / (2 * brake)
+}
 
 // Match the deck's final approach and allowance for ten seconds to react
 // before full upright braking. An unsafe speed alone can be minutes away
@@ -48,12 +64,14 @@ export function trimRisk(
 const nose = { x: 0, y: 0, z: -1 }
 const axis = { x: 0, y: 0, z: 0 }
 
-function motionRisk(flight: Flight, gap: number, throttle: number) {
+function motionRisk(flight: Flight, gap: number, throttle: number, panel = false) {
   const { ship, primary } = flight
   const { body } = primary
   if (body.kind === 'gas') return false
-  // Only extend priority where air masks a surface crossing.
-  if (gap > localRange && (!body.atmosphere || flight.altitude > body.atmosphere.top)) return false
+  // The HUD already carries vacuum forecasts. The panel owns the whole
+  // warning when open, so it needs the braking estimate in vacuum too.
+  if (!panel && gap > localRange && (!body.atmosphere || flight.altitude > body.atmosphere.top))
+    return false
   const { position, velocity } = ship
   const radius = body.radius + flight.altitude
   const down = -inner(position, velocity) / radius
@@ -85,4 +103,36 @@ export function inLandingRange(flight: Flight, landing: LandingDisplay) {
 // Cut and direct thrust release the instruments. Allow 8 m for the pads.
 export function unassistedRisk(flight: Flight) {
   return motionRisk(flight, (flight.clearance ?? flight.altitude) - 8, flight.controls.throttle)
+}
+
+export const brakeAdvice = 'Fast descent · Rate to brake'
+
+export function panelDescentAdvice(
+  landing: LandingDisplay,
+  session?: Pick<Session, 'flight' | 'autopilot'>,
+) {
+  const { reading, mode, fuel, hover, throttle } = landing
+  const { gap, vertical } = reading
+  if (vertical >= -0.7 || landing.settling) return ''
+  // Descend started outside the deck leaves its mode set to Manual.
+  const auto = session?.autopilot
+  if (session && auto?.engaged && auto.request?.program === 'descend')
+    return canBrake(session.flight, landing) ? '' : 'Impact risk · Check thrust'
+  if (mode === 'approach' && !landing.message.startsWith('Impact ')) return ''
+  const manual = mode === 'manual' || mode === 'level'
+  if (!manual || !(fuel > 0 && hover > 0 && hover < 1))
+    return gap < 40 ? 'Slow descent to 0.5 m/s' : ''
+  if (gap < 40) return brakeAdvice
+  const upright = Math.cos((reading.tilt * Math.PI) / 180)
+  if (gap <= localRange) return trimRisk(reading, throttle, hover, upright) ? brakeAdvice : ''
+  if (!session) return ''
+  const { flight } = session
+  // Opening the deck replaces reference altitude with a terrain sample.
+  // Keep the earlier of the two warnings, including over a valley.
+  const clearance = Math.min(gap, (flight.clearance ?? flight.altitude) - 8)
+  if (motionRisk(flight, clearance, throttle, true)) return brakeAdvice
+  // A lunar impact forecast can precede the braking window by minutes.
+  if (flight.paused || !trimRisk(reading, throttle, hover, upright)) return ''
+  const forecast = flightWarning(flight, throttle > 0 ? 'powered' : undefined)
+  return forecast?.startsWith('Impact risk') || forecast?.startsWith('Terrain risk') ? forecast : ''
 }

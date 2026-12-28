@@ -3,7 +3,6 @@ import type {
   AutopilotDisplay,
   BurnPhase,
   Dispatch,
-  Flight,
   Hold,
   Hud,
   LandingDisplay,
@@ -13,13 +12,11 @@ import type {
 } from '../core/contracts'
 import { burnArmed, complete, flightWarning, returnHint, stationHint } from '../game/guide'
 import { targetName } from '../game/targetName'
-import { inner } from '../physics/vectors'
-import { thrust } from '../ship/burn'
 import { controls } from './controls'
 import { entryInstruments, type EntrySource } from './entry'
 import { glass } from './glass'
 import { engaged, guidanceBox } from './guidance'
-import { inLandingRange, trimRisk, unassistedRisk } from './landingRisk'
+import { canBrake, inLandingRange, trimRisk, unassistedRisk } from './landingRisk'
 import { lessonView, closedEditor, type LessonAdapter } from './lesson'
 import { focusFlight, menus } from './menus'
 import { disable, key, measure, write as writeText, writeReading } from './readings'
@@ -65,21 +62,6 @@ function controlledLanding(landing: LandingDisplay) {
     return !landing.message.startsWith('Impact ') && upright >= 0.7
   }
   return !trimRisk(reading, throttle, hover, upright)
-}
-
-// Orbital Descend (from Approach or the Autopilot panel) coasts and
-// brakes sideways before turning upright. Check that the ship could
-// still stop vertically, allowing the controller's three seconds to turn.
-function canBrake(flight: Flight, landing: LandingDisplay | null | undefined) {
-  const { ship, primary, altitude } = flight
-  if (!(ship.fuel > 0 && ship.integrity > 0) || primary.body.atmosphere) return false
-  if (landing && (!landing.canFly || landing.fuel <= 0 || landing.message.startsWith('Impact ')))
-    return false
-  const radius = primary.body.radius + altitude
-  const gap = landing?.reading.gap ?? (flight.clearance ?? altitude) - 8
-  const down = Math.max(0, -inner(ship.position, ship.velocity) / radius)
-  const brake = thrust / (ship.dryMass + ship.fuel) - primary.body.mu / (radius * radius)
-  return brake > 0 && gap > 3 * down + (down * down) / (2 * brake)
 }
 
 // One borrowed readout per HUD, reused across flight samples.
