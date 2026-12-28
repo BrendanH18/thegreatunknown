@@ -216,7 +216,12 @@ export function createPlanning(
     // Without it the editor changed that burn, which still holds the original
     // impulse. Discard it before allowing the pilot to enter a replacement.
     const stale = delivered && nodes.length > 0 && nodes.length === list.length
+    const countdown = !!active && !delivered && !display.own
     cancel('aborted by edit')
+    if (countdown)
+      notice = nodes.length
+        ? 'Countdown cancelled · review the new plan'
+        : 'Countdown cancelled · plan cleared'
     if (!stale)
       remaining(
         nodes.map(({ time, prograde, normal, radial }) => ({ time, prograde, normal, radial })),
