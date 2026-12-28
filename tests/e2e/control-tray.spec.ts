@@ -165,6 +165,7 @@ test.describe('touch tray', () => {
     await page.getByRole('button', { name: /Pitch ↑/ }).tap()
     await pause.tap()
     await expect(page.locator('.objective')).toContainText('Burn aborted by pilot')
+    await expect(page.locator('.objective')).toBeVisible()
     await pausedLayout(page)
     await page.setViewportSize({ width: 375, height: 553 })
     await pausedLayout(page)
