@@ -197,7 +197,7 @@ it('keeps the fuel warning if the pilot selects Settle early while braking on Io
   expect(pilot.ship.fuel).toBeGreaterThan(0)
 })
 
-async function settleOnIo(fuel: number) {
+async function settleOnIo(fuel: number, noticeGap = 5.2) {
   await landingRuntime()
   const pilot = hover('io', -15.787230748683214, -35.80138555727899, 8, fuel)
   pilot.rate(0, 0, 1)
@@ -223,10 +223,33 @@ async function settleOnIo(fuel: number) {
   pilot.rate(-0.5)
 
   for (let i = 0; i < 100 && !panel.instruction; i++) panel = pilot.step()
+  // Replay the original taps from 5.2 m unless the pilot sees the earlier warning.
+  for (let i = 0; i < 20 && panel.display.reading.gap > noticeGap; i++) {
+    expect(panel.instruction).toBe('Rough · Zero rates')
+    panel = pilot.step()
+  }
   expect(panel.hazard).toBe('Uneven ground')
+  expect(panel.display.reading.gap).toBeLessThanOrEqual(noticeGap)
   expect(panel.display.reading.gap).toBeGreaterThan(4.9)
   return { pilot, panel, react }
 }
+
+it('gives four seconds to stop above the gear as the Io fuel warning appears', async () => {
+  const { pilot, panel } = await settleOnIo(120.26, 5.7)
+  const stop = 'Rough · Zero rates'
+  expect(panel.instruction).toBe(stop)
+  let next = panel
+  for (let i = 0; i < 40; i++) {
+    next = pilot.step()
+    expect(next.instruction).toBe(next.cue ? 'Low fuel · ' + stop : stop)
+  }
+  expect(next.cue).toBe('Low fuel · ' + stop)
+  expect(next.display.reading.gap).toBeGreaterThan(3.5)
+  pilot.rate(0)
+  const { stopped } = await pilot.recover(0, 1, 2.5)
+  expect(stopped).toBe(true)
+  expect(pilot.ship.fuel).toBeGreaterThan(0)
+})
 
 it('stops over rough Io terrain before the fuel warning and keeps the same sidestep through it', async () => {
   // 57 s of hover. A climb here exhausts the tank on the northbound route.
@@ -282,7 +305,7 @@ it.each([
     let panel = flight.panel
 
     // The late pilot notices the warning at 5 m as in the original flight,
-    // tapping Zero rates at 20.2 s. The others respond to the first warning.
+    // tapping Zero rates at 20.2 s. The others respond to the fuel warning.
     const stopCue = 'Low fuel · Rough · Zero rates'
     if (timing === 'late') {
       for (let i = 0; i < 10 && panel.display.reading.gap > 5; i++) {

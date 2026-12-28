@@ -204,6 +204,18 @@ it('keeps the same manoeuvre as the fuel warning changes during a low sidestep',
     const reading = { ...display.reading, gap, vertical: -0.5 }
     check({ ...rough, reading, vertical: -0.5 }, 'Rough · Zero rates')
   }
+  // At 5.7 m only the ordinary descent reserve applies. The fuel
+  // threshold falls between 26 and 27 s, with the same action either way.
+  const falling = { ...display.reading, gap: 5.7, vertical: -0.5 }
+  const early = { ...rough, reading: falling, vertical: -0.5 }
+  expect(panelDescentAdvice(early, { ...session, flight: short })).toBe('')
+  expect(lowRateCue(early)).toBe('Rough · Zero rates')
+  expect(panelDescentAdvice(early, { ...session, flight: budget(26) })).toBe(fuelAdvice)
+  expect(lowFuelCue(early, budget(26))).toBe('Low fuel · Rough · Zero rates')
+  // Applying the earlier warning to a hover also delays a southbound stop on Mars.
+  const higher = { ...rough, reading: { ...display.reading, gap: 5.5 }, north: -1 }
+  expect(lowRateCue(higher)).toBe('')
+  expect(panelDescentAdvice(higher, { ...session, flight: budget(36) })).toBe('')
   // A slower descent on the sliders can also be interrupted with Zero rates.
   const sliding = { ...display.reading, gap: 4.96, vertical: -0.3, east: 0.4 }
   check({ ...rough, reading: sliding, vertical: -0.3, east: 0.5 }, 'Rough · Zero rates')

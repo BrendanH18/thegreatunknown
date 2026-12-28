@@ -13,6 +13,7 @@ const descentGap = gearGap + 0.5
 const settleSpeed = 0.5
 const switchSeconds = 5
 const settleSeconds = 3
+const roughStopSeconds = 4
 const reserveSeconds = 15
 const sidestepSeconds = 2 * settleSeconds + 5
 
@@ -106,10 +107,13 @@ function atApproachHover({ mode, reading }: LandingDisplay) {
   )
 }
 
-function lowRateHeight({ phase, reading }: LandingDisplay, hazard: string) {
-  // At −0.5 m/s the 5 m warning leaves exactly three seconds to tap
-  // Zero rates before 3.5 m. Allow 0.2 m for the first reading and drift.
-  const limit = hazard === 'Uneven ground' ? descentGap + settleSeconds * settleSpeed + 0.2 : lowGap
+function lowRateHeight(
+  { phase, reading }: LandingDisplay,
+  hazard: string,
+  seconds = settleSeconds,
+) {
+  // Allow 0.2 m for the first reading and drift before the 3.5 m stop limit.
+  const limit = hazard === 'Uneven ground' ? descentGap + seconds * settleSpeed + 0.2 : lowGap
   return phase === 'free' && reading.gap <= limit
 }
 
@@ -352,9 +356,12 @@ function lowRateAction(display: LandingDisplay) {
   const { reading, mode, throttle, hover, vertical } = display
   const { gap, tilt } = reading
   const hazard = display.siteHazard || reading.hazard
+  // Give the pilot four seconds to interrupt Settle. Extending the same
+  // window to a hover changes when the pilot is told to stop a traverse.
+  const descending = slowDescent(display)
   if (
     mode !== 'rate' ||
-    !lowRateHeight(display, hazard) ||
+    !lowRateHeight(display, hazard, descending ? roughStopSeconds : settleSeconds) ||
     !reading.eligible ||
     !display.canFly ||
     display.settling ||
@@ -369,7 +376,7 @@ function lowRateAction(display: LandingDisplay) {
   if (!slowTraverse(target, drift, tilt)) return ''
   // Interrupt Settle with half a metre left for braking. Once Zero rates
   // is selected, use the remaining fall at Rate's 1.5/s damping instead.
-  if (slowDescent(display) && gap >= descentGap && hazard) return 'arrest'
+  if (descending && gap >= descentGap && hazard) return 'arrest'
   if (vertical !== 0 || Math.abs(reading.vertical) >= settleSpeed) return ''
   if (gap + reading.vertical / 1.5 <= gearGap) return ''
   if (hazard) return target ? 'cross' : 'move'
