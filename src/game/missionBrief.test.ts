@@ -504,6 +504,7 @@ it.each(['enceladus', 'mimas', 'miranda', 'deimos'])(
     const job = { ...mission('baseline'), bodyId, fromId: bodyId }
     const step = currentStep(exploration(job, landed(18000, 8, bodyId)))
     expect(step.detail).toMatch(/Launch.*Scan at 1×/)
+    expect(currentStep(exploration(job, landed(18000, 8, bodyId), 1))).toEqual(step)
     expect(step.hint).toContain('first bearing')
     if (bodyId === 'deimos') expect(step.hint).toMatch(/Rate.*3 m\/s.*Pad gap.* m choose Cut/)
     else {
@@ -511,12 +512,42 @@ it.each(['enceladus', 'mimas', 'miranda', 'deimos'])(
       expect(step.hint).toMatch(/Level.*Cut at Up.*Pad gap.*km/)
     }
     const repeat = { ...job, proofs: [{ ...reading, bodyId }] }
-    expect(currentStep(exploration(repeat, landed(18000, 8, bodyId))).detail).not.toContain('Scan')
+    for (const drive of [0, 1]) {
+      const afterLanding = currentStep(exploration(repeat, landed(17500, 8, bodyId), drive))
+      expect(afterLanding.detail).toMatch(/Launch.*Orbit/)
+      expect(afterLanding.hint).toContain('First bearing recorded')
+      expect(afterLanding.hint).not.toMatch(/Jump|Buy|Scan/)
+    }
     expect(currentStep(exploration(job, landed(0, 8, bodyId))).detail).toContain(
       'Check saved flights',
     )
   },
 )
+
+it('keeps a high-latitude Mimas departure local even with a drive fitted', () => {
+  const bodyId = 'mimas'
+  const job = { ...mission('baseline'), bodyId, fromId: bodyId }
+  const flight = landed(18000, 8, bodyId)
+  const { pole, radius } = flight.primary.body
+  const site = { ...flight, ship: { ...flight.ship, position: times(pole, radius + 8) } }
+  const first = currentStep(exploration(job, site, 1))
+  expect(first.detail).toContain('First bearing only')
+  expect(first.hint).toMatch(/Cut at .*Scan at 1×.*Approach/)
+  const repeat = { ...job, proofs: [{ ...reading, bodyId, ...pole }] }
+  const step = currentStep(exploration(repeat, site, 1))
+  expect(step.detail).toContain('No survey course')
+  expect(step.hint).not.toMatch(/Jump|Buy|Coast/)
+  expect(currentStep(exploration(job, landed(1, 8, bodyId), 1)).detail).toContain(
+    'Check saved flights',
+  )
+})
+
+it('keeps assisted ascent available while rising for a second Moon bearing', () => {
+  const job = mission('baseline', reading)
+  expect(
+    currentStep({ ...exploration(job, lifting(17500, 15, 3, 0.1)), landingOpen: true }).detail,
+  ).toContain('Auto → To orbit')
+})
 
 it('follows the Enceladus Level climb through Cut, the coast and the actual reading', () => {
   const bodyId = 'enceladus'
@@ -533,8 +564,18 @@ it('follows the Enceladus Level climb through Cut, the coast and the actual read
   expect(guide(clear).detail).toBe('Close panel → Scan at 1×')
   expect(guide({ ...clear, target: null }).detail).toBe('Close panel → Target')
   expect(guide(clear, false).detail).toBe('Scan at 1× for a new reading')
+  expect(missionHint(exploration(job, clear, 1))).toBe('Scan at 1× for a new reading')
   const tracker = createMissionTracker({ active: job, reports: [] })
-  expect(tracker.finishReading(clear)).toContain('First bearing recorded')
+  expect(tracker.finishReading(clear)).toMatch(/First bearing recorded.*Orbit/)
+  expect(tracker.requestReading(clear)).not.toContain('Coast')
+  const repeat = tracker.ledger.active!
+  const turn = currentStep(exploration(repeat, clear, 1))
+  expect(turn.detail).toContain('Survey course')
+  expect(turn.hint).toMatch(/Fill draft.*Add burn.*execute.*Scan at 1×/)
+  const descent = lifting(17455, 3000, -85, 0, bodyId, 0)
+  expect(currentStep(exploration(repeat, descent)).hint).toMatch(/Approach.*Settle/)
+  const planned = { ...clear, nodes: [{ time: 750, normal: 100, prograde: 0, radial: 0 }] }
+  expect(missionHint(exploration(repeat, planned))).toContain('Review planned burn')
   tracker.dispose()
 })
 

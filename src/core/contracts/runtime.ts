@@ -1,6 +1,7 @@
 import type { AutopilotDisplay, AutopilotRequest } from './autopilot'
 import type { Outfit, StationView } from './ports'
 import type { PracticeApproach } from './landing'
+import type { OrbitReading } from './missions'
 import type { ExcursionDisplay } from './expedition'
 import type { PlanningDisplay } from './planning'
 import type {
@@ -246,6 +247,8 @@ export interface Session {
   readonly assignment?: string
   /** Scan takes precedence over collecting dust while this target needs a fresh pass. */
   readonly reading?: boolean
+  /** The first reading while Two bearings is waiting for a second one. */
+  readonly firstBearing?: OrbitReading | null
   readonly flight: Flight
   readonly planner?: PlanningDisplay
   /** Absent in fixtures without a flight computer. */

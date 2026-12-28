@@ -12,6 +12,7 @@ import type {
 } from '../core/contracts'
 import { burnArmed, complete, flightWarning, returnHint, stationHint } from '../game/guide'
 import { targetName } from '../game/targetName'
+import { surveyTurnHint } from '../core/missions'
 import { controls } from './controls'
 import { entryInstruments, type EntrySource } from './entry'
 import { glass } from './glass'
@@ -126,6 +127,14 @@ export function createFlightAlert() {
     if (unsafeDescent && fastRate) warning = 'Slow descent to 0.5 m/s'
     else if (unsafeDescent || lowTrim)
       warning = delivered > 0 && !dry ? 'Impact risk · Check thrust' : 'Impact risk · Thrust off'
+    else if (
+      session.firstBearing &&
+      session.assignment === surveyTurnHint &&
+      !flight.nodes.length &&
+      !flight.controls.throttle &&
+      warning === 'Impact risk · Check periapsis'
+    )
+      warning = 'Impact risk · Orbit → Survey course'
     // Repeating an input (including Scan or a rejected warp request)
     // must not hide a live impact warning for the rest of a descent.
     const message = critical && (session.messageIsStatus || unsafeDescent) ? '' : session.message

@@ -12,6 +12,7 @@ import type {
   Flight,
   Input,
   Journal,
+  OrbitReading,
   Panel,
   Progression,
   Session,
@@ -102,6 +103,7 @@ export function createActions(t: Ticks, io: IO) {
     messageIsStatus: false,
     assignment: '',
     reading: false,
+    firstBearing: null as OrbitReading | null,
     debug: null as Record<string, Stats> | null,
   }
   const lesson =
@@ -639,6 +641,11 @@ export function createActions(t: Ticks, io: IO) {
       !!order &&
       order.bodyId === t.nav.target &&
       missionPlans[order.kind].steps[order.proofs.length] === 'reading'
+    const first = order?.proofs[0]
+    session.firstBearing =
+      order?.kind === 'baseline' && order.proofs.length === 1 && first?.type === 'reading'
+        ? first
+        : null
     session.flight = t.present(alpha)
     // The camera takes its bearing once, from the first presented pose.
     // At high warp this can be far from the tick that received the command.

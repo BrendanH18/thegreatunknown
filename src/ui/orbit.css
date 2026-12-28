@@ -250,6 +250,12 @@
   & .chartData {
     display: none;
   }
+  & .burnSummary.surveyTurn {
+    display: block;
+    overflow-wrap: anywhere;
+    margin-block-end: 4px;
+    color: var(--ice);
+  }
   & .execute {
     width: 100%;
     border: 1px solid;

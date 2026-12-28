@@ -1,0 +1,83 @@
+import { farSide, floorRadius } from '../autopilot/orbits'
+import type { Flight, MissionScene, OrbitReading } from '../core/contracts'
+import { baselineDegrees, surveyTurnHint } from '../core/missions'
+import { bearingPlan } from '../physics/bearingPlan'
+import { inner, norm } from '../physics/vectors'
+import { ascentGoal } from '../ship/landingAscent'
+import { canCoastForReading, separation } from './missionOrbit'
+
+/** A short survey arc can fit where To orbit has no room for a parking orbit. */
+export function needsSurveyTurn(flight: Flight) {
+  const { primary } = flight
+  const { body } = primary
+  const floor = floorRadius(body, null)
+  return !body.atmosphere && ascentGoal(body, floor, farSide(flight, primary)) < floor + 5000
+}
+
+export function surveyCourse(flight: Flight, first: OrbitReading) {
+  if (
+    first.bodyId === flight.primary.body.id &&
+    separation(flight, first) < baselineDegrees &&
+    needsSurveyTurn(flight)
+  )
+    return bearingPlan(flight)
+}
+
+const landing = 'At a clear hover choose Rate → Settle −0.5.'
+
+/** A vertical pass can earn the first reading, but coasting on it can
+ * carry the pilot into the ground or out of a small moon's reach. */
+export function turnAdvice({ flight, landingOpen }: MissionScene, first: OrbitReading) {
+  if (canCoastForReading(flight) || separation(flight, first) >= baselineDegrees) return
+  const { ship, nodes, primary, altitude, controls } = flight
+  if (nodes.length)
+    return {
+      detail: 'Orbit → Review planned burn',
+      hint: 'Check that your burn keeps the path clear of the ground. After the turn watch the angle, then Scan at 1×.',
+    }
+  // Keep the ordinary Launch → To orbit instructions on larger worlds.
+  if (!needsSurveyTurn(flight)) return
+  const top = flight.reliefBound ?? 0
+  const up = inner(ship.position, ship.velocity) / norm(ship.position)
+  // A fresh launch after landing owns the instructions up to here.
+  if (up > 0 && altitude <= top) return
+  if (controls.throttle && up > 0 && altitude > top)
+    return {
+      detail: 'Cut thrust → Orbit',
+      hint: 'Cut thrust while rising and close the landing panel. Check Maps → Orbit for a survey course.',
+    }
+  if (surveyCourse(flight, first))
+    return {
+      detail: landingOpen ? 'Close panel → Maps → Orbit' : surveyTurnHint,
+      hint: 'While rising, open Maps → Orbit → Survey course. Fill draft → Add burn. Review the path and execute the burn. After the turn, watch for terrain and Scan at 1× from 45°.',
+    }
+  if (!ship.fuel)
+    return {
+      detail: 'Out of fuel · Check saved flights',
+      hint: 'Check Flights → New & saved flights for an earlier checkpoint.',
+    }
+  const gap = flight.clearance ?? altitude
+  if (primary.soi - primary.body.radius - top < 5000 && up > 0)
+    return {
+      detail: 'Brake the climb · Check Up',
+      hint:
+        'If still upright after Launch, hold Back until Up changes to Down. Release, then choose Auto → Approach. ' +
+        landing,
+    }
+  if (
+    gap > 0 &&
+    gap <= 4500 &&
+    (up <= 0 || (flight.orbit.apoapsis ?? Infinity) < primary.body.radius + 4500)
+  )
+    return {
+      detail: landingOpen ? 'Auto → Approach' : 'Landing controls → Auto → Approach',
+      hint: 'Land with Auto → Approach. ' + landing + ' Your first reading stays on record.',
+    }
+  return {
+    detail: 'Check path · Prepare to land',
+    hint:
+      'Keep 1×. On descent below 4.5 km Pad gap, use Auto → Approach. ' +
+      landing +
+      ' Your first reading stays on record.',
+  }
+}

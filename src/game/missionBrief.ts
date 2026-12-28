@@ -28,6 +28,7 @@ import {
 import { highOrbitAltitude, highOrbitFeeKg, pilotRange, portNames } from '../core/ports'
 import { apsisSpeed } from '../physics/kepler'
 import { launchAdvice } from './missionLaunch'
+import { canCoastForReading, separation } from './missionOrbit'
 import { canScanAboveAir, missionOffers, needsReturnPlan } from './missionOffers'
 import { dustRange, relayDiscountPercent, scanRange, spectrometerBonusPercent } from './payload'
 
@@ -138,7 +139,7 @@ function instruction(
       if (kind === 'baseline' && index === 1)
         return {
           label: `Take a second reading at least ${baselineDegrees}° away`,
-          hint: 'Coast with the engine off. Increase time warp, then slow to 1× and choose Scan. The angle is measured from the world’s centre. Turning the ship won’t count.',
+          hint: 'Coast only in a clear orbit with the engine off. Watch the angle at time warp, then slow to 1× and choose Scan. Turning the ship in place won’t count.',
         }
       return {
         label: kind === 'baseline' ? 'Take a first reading' : `Return to ${name} and scan`,
@@ -499,11 +500,10 @@ function scanHint(
     )
       return 'Climb clear of terrain and air'
     if (first?.type === 'reading') {
-      const { x, y, z } = ship.position
-      const r = Math.hypot(x, y, z)
-      const angle = readingAngle(first, { x: x / r, y: y / r, z: z / r })
+      const angle = separation(flight, first)
       // Don't round an unfinished pass up to the required separation.
       const shown = +angle.toFixed(1)
+      if (angle < baselineDegrees && !canCoastForReading(flight)) return 'Check your path in Orbit'
       if (angle < baselineDegrees)
         return shown === baselineDegrees
           ? `Keep coasting · Just under ${baselineDegrees}°`

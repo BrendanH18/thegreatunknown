@@ -2,7 +2,7 @@ import type { Burn, Dispatch, PlanningDisplay, Session } from '../core/contracts
 import { burnKeys as fields, pilotPlan } from '../core/burns'
 import { horizon } from './glass'
 import { jumpReserve, reserveWarning } from './jumpReserve'
-import { lunarDraft } from './lunarDraft'
+import { courseDraft } from './lunarDraft'
 import { assess, burnName, cost, delay, edit, problem } from './orbitPlan'
 import { orbitPlot, timeAt, type Track } from './orbitPlot'
 import { disable, measure, write } from './readings'
@@ -180,7 +180,7 @@ export function createOrbit(
   let follow = false
   let requested: { time: number; offset: number } | undefined
   let snapshot: LessonEditor | undefined
-  const moon = lunarDraft(find('.lunar'), () => {
+  const course = courseDraft(find('.lunar'), () => {
     next = 0
   })
 
@@ -246,7 +246,7 @@ export function createOrbit(
   }
   function validate() {
     snapshot = undefined
-    moon.lock(dirty)
+    course.lock(dirty)
     const node = draft()
     const edited = edit(plan, selected, node)
     // What applying it would leave. The autopilot's burn is not the pilot's to pay.
@@ -408,7 +408,7 @@ export function createOrbit(
   }
   function submit(nodes: Burn[], focusTime?: number) {
     // Invalidate synchronously, including the gap before the next HUD sample.
-    moon.invalidate()
+    course.invalidate()
     ready = false
     execute.disabled = true
     snapshot = undefined
@@ -479,7 +479,7 @@ export function createOrbit(
       )
         return
       if (changed || now !== flight.time || frame !== primary.body.id || budget !== ship.deltaV)
-        moon.invalidate()
+        course.invalidate()
       state = planner?.state
       lesson = teaching
       impulses = planner?.impulses
@@ -563,12 +563,20 @@ export function createOrbit(
         const burn = plan[0]
         const seconds = burn ? shortDelay(burn.time - now) : 0
         const rounded = burn && seconds + now !== burn.time
-        write(
-          find('.burnSummary'),
-          burn ? `Prograde ${burn.prograde} m/s · T+${rounded ? '≈' : ''}${seconds} s` : '',
-        )
+        const summary = find('.burnSummary')
+        const components = burn
+          ? [
+              burn.prograde && `Prograde ${burn.prograde} m/s`,
+              burn.normal && `Normal ${burn.normal} m/s`,
+              burn.radial && `Radial ${burn.radial} m/s`,
+            ]
+              .filter(Boolean)
+              .join(' · ')
+          : ''
+        summary.classList.toggle('surveyTurn', !!(session.firstBearing && burn?.normal))
+        write(summary, burn ? `${components} · T+${rounded ? '≈' : ''}${seconds} s` : '')
       }
-      const suggestion = moon.update(session, ready)
+      const suggestion = course.update(session, ready)
       if (suggestion && !dirty && !plan.length && reference === now) {
         populate(suggestion)
         dirty = follow = true

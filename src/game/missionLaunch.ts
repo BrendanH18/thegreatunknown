@@ -1,12 +1,15 @@
 import { farSide, floorRadius } from '../autopilot/orbits'
 import { accelerationOf } from '../autopilot/surfaceThrust'
 import type { Flight, Mission, MissionProof, MissionScene } from '../core/contracts'
-import { baselineDegrees, readingAngle } from '../core/missions'
+import { baselineDegrees } from '../core/missions'
 import { airSample, evaluateAir } from '../physics/air'
+import { bearingSite } from '../physics/bearingPlan'
 import { inner, norm } from '../physics/vectors'
 import { engineExhaust, thrust } from '../ship/burn'
 import { ascentEstimate, ascentGoal } from '../ship/landingAscent'
 import { remainingEvents } from './journalCapacity'
+import { needsSurveyTurn, turnAdvice } from './missionBearing'
+import { separation } from './missionOrbit'
 import { jumpCost } from './payload'
 import { driveTrade, price, upgradeNames } from './upgradeCosts'
 import { journalLimit } from './validation'
@@ -51,9 +54,7 @@ function localReading(flight: Flight, mission: Mission) {
   if (mission.kind !== 'baseline') return true
   const first = mission.proofs[0]
   if (first?.type !== 'reading') return false
-  const { x, y, z } = flight.ship.position
-  const r = norm(flight.ship.position)
-  return readingAngle(first, { x: x / r, y: y / r, z: z / r }) >= baselineDegrees
+  return separation(flight, first) >= baselineDegrees
 }
 
 // Allow for a +10 m/s Rate climb, stopping, using the scanner and coming
@@ -184,19 +185,21 @@ function gapKm(flight: Flight) {
   return Math.ceil((openHeight(flight) - flight.altitude) / 1000) + 1
 }
 
+// A survey pass needs sideways speed after the vertical launch. Reserve
+// up to the local escape speed for the turn, using the stock engine.
+function surveyReserve(flight: Flight) {
+  const { body } = flight.primary
+  const speed = Math.sqrt((2 * body.mu) / body.radius)
+  return 5 + flight.ship.dryMass * Math.expm1(speed / engineExhaust(0))
+}
+
 // Some small moons have no room for assisted insertion. A vertical climb
 // still permits the first bearing. Leave time to scan inside the same SOI.
-function firstBearing(scene: MissionScene, up: number) {
+function bearingClimb(scene: MissionScene, up: number, repeat: boolean) {
   const { flight, landingOpen } = scene
   const { primary, ship, altitude, controls, orbit } = flight
   const { body, soi } = primary
-  const floor = floorRadius(body, null)
-  if (
-    body.atmosphere ||
-    ship.heat >= 1 ||
-    ascentGoal(body, floor, farSide(flight, primary)) >= floor + 5000
-  )
-    return
+  if (ship.heat >= 1) return
   const top = openHeight(flight)
   const room = soi - body.radius - top
   if (room <= 0) return
@@ -209,37 +212,73 @@ function firstBearing(scene: MissionScene, up: number) {
   const normal = cutSpeed(flight)
   const escape = Math.sqrt(2 * body.mu * (1 / (body.radius + top) - 1 / soi))
   const speed = normal < escape ? normal : 10 * Math.ceil(Math.sqrt(2 * g * (2 * top + 2000)) / 10)
-  const scan =
-    'Close the panel, target this moon and Scan at 1× for the first bearing. ' +
-    (slow ? 'Scan before leaving the moon.' : 'Watch for descent.')
+  const action = repeat ? 'Orbit' : 'Scan at 1×'
+  const site = bearingSite(flight)
+  const scan = repeat
+    ? 'First bearing recorded. Close the panel and open Maps → Orbit for a survey turn while rising.'
+    : 'Close the panel, target this moon and Scan at 1× for the first bearing. Open Maps → Orbit while rising.'
   const available = soi - body.radius - Math.max(top, altitude)
   if (available < 15 * Math.max(up, slow ? 3 : speed) + (slow ? 50 : 2000)) return
   if (ship.landed) {
-    if (slow) {
-      const gap = Math.ceil(top - altitude) + 50
-      if (accelerationOf(ship) <= g || ship.deltaV < 3 + g * (gap / 3 + 15)) return
+    const gap = Math.ceil(top - altitude) + 50
+    const left = slow
+      ? (ship.dryMass + ship.fuel) * Math.exp(-(3 + g * (gap / 3 + 15)) / engineExhaust(0)) -
+        ship.dryMass
+      : boostFuel(scene, speed, 3, true)
+    if (!site || left < surveyReserve(flight)) {
+      if (slow || !canHop(flight, gap)) return
+      if (repeat)
+        return {
+          detail: 'First bearing recorded · No survey course',
+          hint: 'No assisted turn from here. Plan a sideways burn in Orbit only with enough fuel to stay clear of terrain. The second reading needs 45° of separation.',
+        }
       return {
-        detail: 'Launch · Rate +3 m/s → Scan at 1×',
+        detail: 'First bearing only · Launch → Rate +10 m/s',
+        hint: `No survey course from here. At Pad gap 6 m set Vertical to +10 m/s. Cut at ${gap} m. Close the panel, target this moon and Scan at 1×. Reopen Landing controls → Auto → Approach. At a clear hover choose Rate → Settle −0.5.`,
+      }
+    }
+    if (slow) {
+      if (accelerationOf(ship) <= g) return
+      return {
+        detail: 'Launch · Rate +3 m/s → ' + action,
         hint: `Keep Rate at +3 m/s. At Pad gap ${gap} m choose Cut. ${scan}`,
       }
     }
-    if (boostFuel(scene, speed) < 0) return
     return {
-      detail: 'Launch → Level → Cut → Scan at 1×',
+      detail: 'Launch → Level → Cut → ' + action,
       hint: `At Pad gap 6 m choose Level and full throttle. Cut at Up ${upLabel(speed)}. Coast to Pad gap ${gapKm(flight)} km. ${scan}`,
+    }
+  }
+  // A short Rate pass only earns a reading. Leave enough height for a
+  // gentle return and don't send that pilot back to full throttle.
+  if (
+    !repeat &&
+    !slow &&
+    up <= 11 &&
+    (!site || boostFuel(scene, speed, Math.max(3, up), true) < surveyReserve(flight))
+  ) {
+    const clear = altitude > top
+    if (clear && !landingOpen && !controls.throttle) return
+    return {
+      detail: !clear
+        ? 'Rate +10 m/s · Cut above terrain'
+        : (controls.throttle ? 'Cut → ' : '') +
+          (landingOpen ? 'Close panel → ' : '') +
+          (flight.target?.body.id === body.id ? action : 'Target'),
+      hint: 'Take the first reading at 1×. Reopen Landing controls → Auto → Approach. At a clear hover choose Rate → Settle −0.5.',
     }
   }
   if (altitude > top && (flight.clearance ?? altitude) > 0) {
     if (!landingOpen && !controls.throttle) return
-    const action = flight.target?.body.id === body.id ? 'Scan at 1×' : 'Target'
+    const next = repeat || flight.target?.body.id === body.id ? action : 'Target'
     return {
-      detail: (controls.throttle ? 'Cut → ' : '') + (landingOpen ? 'Close panel → ' : '') + action,
+      detail: (controls.throttle ? 'Cut → ' : '') + (landingOpen ? 'Close panel → ' : '') + next,
       hint: scan,
     }
   }
   if (up < 0.5) return
   if (!controls.throttle && (orbit.apoapsis ?? Infinity) > body.radius + top)
-    return { detail: 'Coast clear → Scan at 1×', hint: scan }
+    return { detail: 'Coast clear → ' + action, hint: scan }
   if (!landingOpen) return
   if (slow) return { detail: 'Rate +3 m/s · Climb clear', hint: scan }
   if (up < speed && boostFuel(scene, speed, up) < 0) return
@@ -356,6 +395,13 @@ export function launchAdvice(
 ) {
   const { flight, journal, landingOpen } = scene
   const { ship, altitude, primary } = flight
+  const baseline =
+    here && mission.kind === 'baseline' && flight.sources[0]?.body.id === mission.systemId
+  const first = mission.proofs[0]
+  if (baseline && first?.type === 'reading' && !ship.landed && !flight.station?.selected) {
+    const turn = turnAdvice(scene, first)
+    if (turn) return turn
+  }
   if (
     !ship.landed &&
     (flight.orbit.periapsis >= primary.body.radius ||
@@ -365,17 +411,17 @@ export function launchAdvice(
     return
   const up = ship.landed ? 0 : climbSpeed(flight)
   if (up === undefined) return
-  if (
-    here &&
-    mission.kind === 'baseline' &&
-    !mission.proofs.length &&
-    flight.sources[0]?.body.id === mission.systemId &&
-    !journal.upgrades.jump
-  ) {
-    const bearing = firstBearing(scene, up)
-    if (bearing) return bearing
-  }
   const reading = next === 'reading' && here && localReading(flight, mission)
+  // Owning a drive does not move a local survey to another system.
+  if (baseline && !reading && needsSurveyTurn(flight)) {
+    const bearing = bearingClimb(scene, up, !!first)
+    if (bearing || !ship.landed) return bearing
+    if (journal.mode !== 'sandbox')
+      return {
+        detail: (!ship.fuel ? 'Out of fuel' : 'No survey course') + ' · Check saved flights',
+        hint: 'Check Flights → New & saved flights for an earlier checkpoint. A vertical launch alone won’t put the ship in orbit.',
+      }
+  }
   const action = reading ? 'Scan at 1×' : surveyAction(scene, mission, next, here)
   const jumps = flight.sources[0]?.body.id === mission.systemId ? 2 : 1
   const reserve = jumps * jumpCost(journal.upgrades.jump, scene.shipLog.outfit, scene.merit).fuelKg

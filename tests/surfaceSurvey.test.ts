@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { afterEach, expect, it, onTestFinished, vi } from 'vitest'
 import { defaultSettings } from '../src/core'
 import { readingAngle } from '../src/core/missions'
-import type { Burn, Flight, FlightRecord } from '../src/core/contracts'
+import type { FlightRecord } from '../src/core/contracts'
 import { createActions } from '../src/flight/actions'
 import { openGame, type Passage } from '../src/flight/journey'
 import { flightSurface, restoredShip } from '../src/flight/journeyOrbit'
@@ -15,7 +15,8 @@ import { createTicks } from '../src/flight/ticks'
 import { createProgression } from '../src/game'
 import { currentRecord, verifyFlight } from '../src/game/flightRecord'
 import { quoteJump } from '../src/game/jump'
-import { buildMissionBoard } from '../src/game/missionBrief'
+import { surveyCourse } from '../src/game/missionBearing'
+import { buildMissionBoard, missionHint } from '../src/game/missionBrief'
 import { createMissionTracker } from '../src/game/missionTracker'
 import { createForecast, createOrbitStepper } from '../src/physics'
 import { createPilot } from '../src/ship'
@@ -433,28 +434,13 @@ it.each([600, 1000, 2600])(
   15000,
 )
 
-// Player-entered Orbit drafts for these specific launches, immediately
-// after the first scan. The burn epoch is relative to the paused chart.
-function bearingPlan(flight: Flight): Burn | undefined {
-  const { time, ship } = flight
-  switch (ship.frameId) {
-    case 'enceladus':
-      return { time: time + 1120, prograde: 0, normal: 153, radial: 0 }
-    case 'miranda':
-      return { time: time + 1980, prograde: 0, normal: 115, radial: 0 }
-    case 'mimas':
-      return { time: time + 400, prograde: 0, normal: 113, radial: 0 }
-    case 'deimos':
-      // The ship leaves Deimos before apoapsis. Brake while turning.
-      return { time: time + 300, prograde: -2.3, normal: 3.7, radial: 0 }
-  }
-}
-
 async function turnForSurvey({ t, play, until, ship }: ReturnType<typeof flightControls>) {
   expect(apsisIssue('apoapsis', 'circularize', t.current())).not.toBe('')
   play.dispatch({ type: 'panel', panel: 'orbit' })
   expect(play.read().panel).toBe('orbit')
-  const node = bearingPlan(t.current())
+  const first = play.present(1, 0).firstBearing
+  if (!first) throw Error('Orbit needs the first bearing after reload')
+  const node = surveyCourse(t.current(), first)
   expect(node).toBeDefined()
   play.dispatch({ type: 'burn', nodes: [node!] })
   for (let i = 0; i < 1000 && play.read().planner?.state === 'computing'; i++) play.present(1, 0)
@@ -514,7 +500,21 @@ it.each([
     })
     const first = missions.ledger.active!.proofs[0]!
     if (first.type !== 'reading') throw Error('Missing first bearing')
+    const scene = () => ({
+      flight: restored.t.current(),
+      journal: restored.game.journal,
+      shipLog: restored.t.ports!.log,
+      samples: restored.t.landing!.field.samples,
+      ledger: missions.ledger,
+      merit: missions.merit,
+    })
+    expect(missionHint(scene())).toContain('Orbit → Survey course')
+    expect(buildMissionBoard(scene(), [], '', false).active!.steps[1]!.hint).toContain(
+      'Fill draft → Add burn',
+    )
+    expect(missions.requestReading(scene().flight)).not.toContain('Coast')
     await turnForSurvey(restored)
+    expect(missionHint(scene())).toContain('Coast')
     restored.play.dispatch({ type: 'warp', factor: 100 })
     await restored.until(() => {
       const p = restored.ship.position
@@ -523,11 +523,14 @@ it.each([
     }, 60)
     restored.play.dispatch({ type: 'warp', factor: 1 })
     await restored.until(() => restored.t.current().warp === 1, 2)
+    expect(missionHint(scene())).toContain('Scan at 1×')
     restored.play.dispatch({ type: 'scan' })
     expect(restored.game.stats().scanning, restored.play.read().message).toBe(bodyId)
     await restored.until(() => missions.ledger.active?.proofs.length === 2, 5)
     const second = missions.ledger.active!.proofs[1]!
     if (second.type !== 'reading') throw Error('Missing second bearing')
+    const { primary, orbit, reliefBound } = restored.t.current()
+    expect(orbit.periapsis).toBeGreaterThan(primary.body.radius + reliefBound!)
     expect(readingAngle(first, second)).toBeGreaterThanOrEqual(45)
     expect(missions.file(restored.t.current().time)).toContain('+3 merit')
     const filed = await resume(restored.log.snapshot())

@@ -13,6 +13,7 @@ import type {
 
 export const reportLimit = 1024
 export const baselineDegrees = 45
+export const surveyTurnHint = 'Maps → Orbit → Survey course'
 export const transectDegrees = 0.25
 
 export interface MissionPlan {

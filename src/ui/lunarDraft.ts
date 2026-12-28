@@ -1,9 +1,10 @@
 import type { Burn, Session } from '../core/contracts'
+import { surveyCourse } from '../game/missionBearing'
 import { lunarPlan } from '../physics/lunarPlan'
 
 // A disclosure inside the existing editor. The only output is an editable
 // burn. The session and trajectory are borrowed for one HUD update only.
-export function lunarDraft(host: HTMLElement, refresh: () => void) {
+export function courseDraft(host: HTMLElement, refresh: () => void) {
   host.innerHTML = `
     <button class="course" aria-label="Moon course" aria-expanded="false" aria-controls="moon-course">Moon course<span></span></button>
     <div class="courseBody" id="moon-course" hidden>
@@ -22,6 +23,7 @@ export function lunarDraft(host: HTMLElement, refresh: () => void) {
   let shown: Burn | undefined
   let pending = false
   let sampled = false
+  let survey = false
 
   function expand(open: boolean) {
     toggle.ariaExpanded = String(open)
@@ -51,17 +53,28 @@ export function lunarDraft(host: HTMLElement, refresh: () => void) {
       if (fill.disabled !== (dirty || pending)) fill.disabled = dirty || pending
       const note = dirty
         ? 'Finish your edit or choose Reset to discard it.'
-        : 'Edit or Reset the draft. Add burn previews an ideal impulse. Warp in flight. At the burn alert, reopen Orbit within 10 s to execute.'
+        : survey
+          ? 'Fill draft, then Add burn to preview the turn. Check the path before you execute the burn.'
+          : 'Edit or Reset the draft. Add burn previews an ideal impulse. Warp in flight. At the burn alert, reopen Orbit within 10 s to execute.'
       if (next.textContent !== note) next.textContent = note
     },
     update(session: Session, ready: boolean) {
-      const { flight } = session
-      if (!ready || !flight.paused || flight.target?.body.id !== 'moon') {
+      const { flight, firstBearing } = session
+      if (!ready || !flight.paused || (!firstBearing && flight.target?.body.id !== 'moon')) {
         if (sampled) invalidate()
         return
       }
       if (sampled && !pending) return
-      const advice = lunarPlan(session)
+      const turn = firstBearing && surveyCourse(flight, firstBearing)
+      survey = !!turn
+      const advice = turn
+        ? {
+            title: 'Second bearing',
+            detail:
+              'This burn adds sideways speed for a short survey pass. Watch for terrain and changes in your path as you fly. Return to 1× and Scan at 45°.',
+            burn: turn,
+          }
+        : lunarPlan(session)
       const burn = flight.nodes.length ? undefined : advice?.burn
       const accepted =
         pending &&
@@ -76,12 +89,18 @@ export function lunarDraft(host: HTMLElement, refresh: () => void) {
       shown = burn
       host.hidden = !advice
       if (!advice) return
+      const label = survey ? 'Survey course' : 'Moon course'
+      toggle.firstChild!.textContent = label
+      toggle.ariaLabel = label
       title.textContent = advice.title
       toggle.ariaDescription = advice.title
       detail.textContent = advice.detail
       fill.hidden = epoch.hidden = !burn
       if (burn) {
-        epoch.textContent = `${burn.time} s TDB · ${burn.prograde} / ${burn.normal} / ${burn.radial} m/s (prograde / normal / radial)`
+        epoch.textContent = survey
+          ? `T+${Math.round(burn.time - flight.time)} s · Normal ${burn.normal} m/s` +
+            (burn.prograde ? ` · Prograde ${burn.prograde} m/s` : '')
+          : `${burn.time} s TDB · ${burn.prograde} / ${burn.normal} / ${burn.radial} m/s (prograde / normal / radial)`
       } else {
         next.textContent = flight.nodes.length
           ? 'At the burn alert, open Orbit within 10 s to allow time to turn. Execute next burn arms finite thrust and uses fuel.'
