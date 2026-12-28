@@ -275,3 +275,5 @@ and run non-browser checks on their respective Boats.
 | OP21 | `bx_runufs7y` | G73 and G74, fuel refusal guidance, Titan and Saturn capture after reload and solar transfer integration |
 | OP12 | `bx_7gaabzua` | All first approach and instrument changes, compact invitations and tutorial, legibility and focus, critical warnings, sound and screen budgets after G64 G65 G68 G75 |
 | OP20 | `bx_q3wz7mtc` | Recheck integrated autosave and cloud, active transfer warning, future dates, station assertions, regression safety and stale writes |
+| G77 | `bx_hpdrhahw` | Preserve a deliberate older flight on refresh after jump and service, before the first safe verified write (OP18) |
+| G78 | `bx_6f5x2sag` | Align the Survey guide with available actions in transit, after arrival and below one fare, without hiding the selected survey or easier return (OP19) |
