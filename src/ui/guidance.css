@@ -152,15 +152,14 @@
   }
 }
 
-/* Keep the lesson and all four burn readings side by side below the
-   toolbar. The cockpit display hangs lower on tablets and rises between
-   the two panels on wider screens. */
+/* Keep all four burn readings beside the lesson, invitation or Replay.
+   A pilot's own burn needs the same space as the tutorial burn. The
+   cockpit display hangs lower on tablets and rises between the panels
+   on wider screens. */
 @media (min-width: 761px) and (height > 510px) {
   .tgu:not(.paused):has(> section[hidden]):is(
-      :has(
-        > .guidance:not([data-auto])
-          ~ .lesson:is([data-stage='countdown'], [data-stage='firing'], [data-stage='check'])
-      ),
+      :has(> .guidance:not([hidden], [data-auto]) ~ .lesson),
+      :has(> .guidance[hidden] ~ .lesson[data-stage='check']),
       .cockpit:has(> .guidance[hidden] ~ .lesson:not([hidden], [data-stage='replay']))
     ) {
     --burn-width: clamp(350px, 50% - var(--edge) - 30vh - 8px, 420px);
@@ -203,12 +202,12 @@
       & button {
         padding-inline: 6px;
       }
-      &:not([data-stage='countdown'], [data-stage='firing']) {
-        left: var(--edge);
-        right: auto;
-      }
     }
-    & > .mission.feedback {
+    & > .guidance[hidden] ~ .lesson {
+      left: var(--edge);
+      right: auto;
+    }
+    & > .mission {
       position: absolute;
       top: calc(min(3vh, 34px) + 148px);
       margin: 0;
@@ -223,7 +222,7 @@
     }
     /* Below the display and beside the sight when there's no side lane. */
     @media (width < 1200px), (aspect-ratio < 5/3) {
-      &.cockpit > .mission.feedback {
+      &.cockpit > .mission {
         top: 46%;
       }
     }
@@ -244,7 +243,8 @@
   @media (max-width: 960px) {
     #hud:has(
         .tgu:not(.paused, .cockpit)
-          > .lesson:is([data-stage='countdown'], [data-stage='firing'])
+          > .guidance:not([hidden], [data-auto])
+          ~ .lesson
           ~ section[hidden]
       )
       > .flight-sound:has([aria-expanded='true']) {
