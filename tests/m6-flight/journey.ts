@@ -362,9 +362,15 @@ test('survey Sol, earn an Unknown expedition and refuel in Sandbox', async ({ pa
       .poll(async () => (await flightStorage(page, 'sandbox'))?.slot, ready)
       .toMatchObject({ version: 7, system: sandboxStar, fuel: 18000 })
 
-    // Come back to Earth the next day on touch. Advance only the calendar
-    // after the real-time cooldown and refuelling checks have finished.
-    if (touch) await page.clock.setFixedTime((await page.evaluate(() => Date.now())) + 86_400_000)
+    // Leave the flight before installing the clock. Replacing the animation
+    // time origin mid-flight would send the simulator a backwards frame.
+    if (touch) {
+      const tomorrow = (await page.evaluate(() => Date.now())) + 86_400_000
+      await page.goto('about:blank')
+      await page.clock.install({ time: tomorrow })
+      await page.goto(root)
+      await flight('next-day-sandbox', sandboxStar, 18000)
+    }
     await load('sol')
     await flight('restored-sol', 'sun', 18000, 'Blue Harbour')
     await flights('Flight journal')
