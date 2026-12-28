@@ -568,6 +568,77 @@
         max-width: var(--tip-action, none);
         white-space: normal;
       }
+      /* During a coast, put flight feedback above the sight and clear
+         of the lesson buttons and sound choices. */
+      & ~ .mission.feedback {
+        top: auto;
+        bottom: calc(50% + 14px);
+        box-sizing: border-box;
+        max-width: calc(100% - var(--edge) - var(--tip-right, var(--edge)));
+        padding-block: 1px;
+        & svg {
+          display: none;
+        }
+      }
+    }
+    /* During a burn the warp row is free. A two-line survey receipt
+       fits below Disengage and above the physical cockpit display. */
+    &.cockpit > .guidance[data-auto='burning'] ~ .lesson[data-tip] ~ .mission.feedback {
+      top: 102px;
+      bottom: auto;
+      max-width: calc(100% - 2 * var(--edge));
+    }
+    /* Keep the controls still as feedback appears and disappears. Use
+       the same underlined action as Frame, with the full 44px target. */
+    @media (height <= 560px) {
+      &.cockpit:has(> .guidance:not([hidden]) ~ .lesson[data-tip]) {
+        & nav svg {
+          width: 18px;
+          height: 18px;
+        }
+        & .flight :is(.alt, .speed) {
+          font-size: 16px;
+        }
+        & .flight .fuel {
+          line-height: 1.15;
+          gap: 2px;
+          padding-inline: 1px;
+        }
+        & .flight .mass {
+          font-size: clamp(14px, 0.875rem, 18px);
+        }
+        & .scan:enabled:not(:active, :hover, :focus-visible) {
+          border-color: transparent;
+          & .surveyAction {
+            text-decoration: underline;
+          }
+        }
+      }
+      &.cockpit:has(> .guidance[data-auto='burning'] ~ .lesson[data-tip]) {
+        & :is(.entry, .lesson, .range, .guidance, .surveyLimit),
+        & :is(.flight, .guidance, .target) small,
+        & .mission.feedback:not(.critical) {
+          font-size: 11px;
+        }
+        & .mission.feedback:not(.critical) {
+          letter-spacing: -0.02em;
+        }
+        & :is(.target .name, .flight .thrust, .controls, .frameTarget, .flights, .guidance .abort) {
+          font-size: 12px;
+        }
+        /* While the receipt is showing, prioritise height over centre
+           distance. Both distance and temperature remain in Scan's
+           description. Keep the range and action in their usual rows. */
+        &
+          > .mission.feedback:not([hidden], .warning)
+          ~ footer
+          .target:has(.temperature:not(:empty)) {
+          & :is(.centre, .centreLabel, .temperature) {
+            position: absolute;
+            clip-path: inset(50%);
+          }
+        }
+      }
     }
     /* WebKit can leave :hover on Rates after a tap in the briefing. */
     @media (hover: none) {

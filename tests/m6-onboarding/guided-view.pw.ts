@@ -3,9 +3,14 @@ import { layout } from '../../tools/compact-flight/layout'
 import { lowDetail } from '../e2e/lowDetail'
 import { touchViewport } from '../e2e/touch'
 import { advance, installClock } from '../lunar/clock'
-import { opening, reachable, snap } from './view'
+import { opening, reachable, readableAction, snap } from './view'
 
 test.use(touchViewport(320, 480))
+
+const shortPhones = [
+  { width: 320, height: 480 },
+  { width: 375, height: 600 },
+] as const
 
 test('Moon departure leaves the flight view clear through the first firing', async ({ page }) => {
   await departure(page, false)
@@ -62,9 +67,15 @@ async function departure(page: Page, offered: boolean) {
   }
   await opening(page, 'coast', true)
 
+  const feedback = page.locator('.mission.feedback')
   async function sound(name: string, skip: string) {
     await speaker.tap()
     await snap(page, name)
+    if (await feedback.isVisible()) {
+      const panel = (await feedback.boundingBox())!
+      const menu = (await page.locator('.flight-sound').boundingBox())!
+      expect(panel.y + panel.height < menu.y || panel.x + panel.width < menu.x).toBe(true)
+    }
     for (const control of [
       button('Enable sound'),
       button('Fly silent'),
@@ -76,13 +87,42 @@ async function departure(page: Page, offered: boolean) {
       await reachable(control)
     await speaker.tap()
   }
+  async function cockpitFeedback(text: string | RegExp) {
+    const objective = feedback.locator('.objective')
+    await expect(objective).toHaveText(text)
+    expect(await objective.evaluate((el) => el.scrollHeight <= el.clientHeight)).toBe(true)
+    await expect(feedback).toBeInViewport({ ratio: 1 })
+    const panel = (await feedback.boundingBox())!
+    const instruments = (await guidance.boundingBox())!
+    const sight = (await page.locator('.bore').boundingBox())!
+    expect(panel.y).toBeGreaterThan(instruments.y + instruments.height)
+    expect(panel.y + panel.height).toBeLessThan(sight.y)
+    expect((await brief.boundingBox())!.y).toBeGreaterThan(sight.y + sight.height)
+    for (const control of [exit, speaker, button('Pause'), button('Start lesson'), scan])
+      await reachable(control)
+    await reachable(page.locator('.lessonSkip'))
+  }
   if (offered) {
     await sound('coast-sound', 'Skip lesson')
     await page.locator('.cycleView').tap()
     await advance(page, 8)
     await expect(page.locator('.tgu')).toHaveClass(/cockpit/)
     await opening(page, 'coast-cockpit', true)
+    await button('Decrease time warp').tap()
+    await advance(page, 8)
+    for (const size of shortPhones) {
+      await page.setViewportSize(size)
+      await expect(brief).toContainText('Welcome to orbit')
+      await cockpitFeedback('Autopilot · warp up to 10000×')
+      await reachable(button('Decrease time warp'))
+      await reachable(button('Increase time warp'))
+      await opening(page, 'warp-' + size.width, true)
+    }
+    await page.setViewportSize(shortPhones[0])
     await sound('coast-cockpit-sound', 'Skip lesson')
+    await button('Increase time warp').tap()
+    await advance(page, 8)
+    await expect(guidance.locator('.factor')).toHaveText('100000×')
     await page.locator('.cycleView').tap()
     await advance(page, 8)
   }
@@ -128,7 +168,67 @@ async function departure(page: Page, offered: boolean) {
       path: test.info().outputPath('daylight.png'),
       style: '#space {visibility:hidden!important} html,body {background:white!important}',
     })
+    await scan.tap()
+    await advance(page, 8)
+    await cockpitFeedback('Approach within 1000 km of Moon')
+    await check('cockpit-range')
+
+    // The stock Moon departure is safe. Use a copy of the live status
+    // region for a terrain alert while the simulation holds this firing.
+    const warning = 'Terrain risk · Check predicted path'
+    const live = await feedback.evaluateHandle((node, text) => {
+      const alert = node.cloneNode(true) as HTMLElement
+      alert.classList.add('warning', 'critical')
+      alert.querySelector('small')!.textContent = 'Flight warning'
+      alert.querySelector('.objectiveText')!.textContent = text
+      node.replaceWith(alert)
+      return node
+    }, warning)
+    for (const size of shortPhones) {
+      await page.setViewportSize(size)
+      await cockpitFeedback(warning)
+      await readableAction(feedback)
+      expect((await page.evaluate(layout)).issues).toEqual([])
+      await snap(page, 'cockpit-terrain-' + size.width)
+    }
+    await page.setViewportSize(shortPhones[0])
     await sound('cockpit-sound', 'Hide tips')
+    await feedback.evaluate((alert, original) => alert.replaceWith(original), live)
+    await live.dispose()
+
+    // Scan a target in range. The dust receipt wraps even at the default
+    // text size and the warning has to stay visible through collection.
+    await button('Select target').tap()
+    await button('Earth').tap()
+    await scan.tap()
+    await advance(page, 16)
+    await cockpitFeedback(/^Scanning Earth/)
+    await scan.locator('.surveyProgress').evaluate(async (bar) => {
+      await Promise.all(bar.getAnimations().map((animation) => animation.finished))
+    })
+    await opening(page, 'cockpit-scan', true)
+    await advance(page, 280)
+    await cockpitFeedback(/Unsaved.*\+4 data/)
+    await opening(page, 'cockpit-survey', true)
+    await scan.tap()
+    await advance(page, 8)
+    for (const size of shortPhones) {
+      await page.setViewportSize(size)
+      await cockpitFeedback(/Unsaved.*\+2 resources/)
+      await expect(page.locator('.saveWait')).toHaveText('Reload loses rewards')
+      await expect(page.locator('.saveWait')).toBeInViewport({ ratio: 1 })
+      await expect(scan).toHaveAccessibleDescription(
+        /To centre.*Height.*288 K.*Reload loses rewards/,
+      )
+      expect((await page.evaluate(layout)).issues).toEqual([])
+      await opening(page, 'cockpit-dust-' + size.width, true)
+    }
+    await page.setViewportSize(shortPhones[0])
+    await sound('cockpit-dust-sound', 'Hide tips')
+    await advance(page, 260)
+    await expect(feedback).toBeHidden()
+    for (const reading of ['.centre', '.temperature'])
+      await expect(page.locator('.target ' + reading)).toHaveCSS('clip-path', 'none')
     await button('Hide tips').tap()
     await advance(page, 8)
     await reachable(button('Replay lesson'))
