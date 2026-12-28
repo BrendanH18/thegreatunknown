@@ -565,3 +565,5 @@ and run non-browser checks on their respective Boats.
 | Lead | `bx_ex695bt9` | Combined · Buy an engine and trade it for the drive on reload at Venus in webkit |
 | Lead | `bx_gtuna23c` | Reproduce when Controls returns over cockpit guidance on a short tablet or a pilot leaves an offer open |
 | G120 | `bx_nmvh7xf3` | Reproduce OP62 steering, short portrait offer and cockpit instrument clearance without Controls during coasts and powered flight |
+| G121 | `bx_44332wjg` | Keep guidance and view buttons distinct with Controls open on short landscape phones |
+| G122 | `bx_6g6ssbjw` | Short portrait steering tray and instrument legibility when Controls is open |
