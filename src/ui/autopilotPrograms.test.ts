@@ -134,6 +134,13 @@ describe('station clearance on an altitude quote', () => {
     expect(stationDeparture(flight, request, { ...leg, deltaV: 2 }, level)).toBeNull()
   })
 
+  it('checks for a return to the lane or a crossing before ignition', () => {
+    for (const flight of [near(0, 110, 0, -2.5), near(117, stagingRange, -1)])
+      expect(stationDeparture(flight, request, leg, level)?.blocked).toBe(false)
+    expect(stationDeparture(near(117, stagingRange, 1), request, leg, level)).toBeNull()
+    expect(stationDeparture(near(0, 110, 2, -2.5), request, leg, level)).toBeNull()
+  })
+
   it('stays quiet after Move clear, behind the station, passing across it or far away', () => {
     for (const flight of [near(125), near(0, -160), near(0, stagingRange, 3), near(0, 20_000)])
       expect(stationDeparture(flight, request, leg, level)).toBeNull()

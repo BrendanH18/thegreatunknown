@@ -60,7 +60,7 @@ export function stationDeparture(
 
   const dock = dockReading()
   readDock(ship, station.pose, dock)
-  if (dock.gap < 0 || dock.offset >= stationFenderRadius) return null
+  if (dock.gap < 0) return null
   const burn = { ignition: 0, duration: 0, mainKg: 0 }
   scheduleBurn(ship, first.time, first.deltaV, engineExhaust(level), 1, burn)
   const wait = burn.ignition - time
@@ -70,18 +70,21 @@ export function stationDeparture(
   const axial = Math.abs(dock.closing) * seconds
   // The quoted time is the thrust centroid. This is travel due to thrust by cutoff.
   const travel = first.deltaV * (burn.ignition + burn.duration - first.time)
-  if (drift > stationFenderRadius || axial > stagingRange) {
-    // A ship clear by cutoff may still cross the fender early in the burn.
-    // Include the signed motion during alignment and check that thrust can
-    // close the remaining gap before the engine cuts out.
+  if (dock.offset >= stationFenderRadius || drift > stationFenderRadius || axial > stagingRange) {
+    // The ship can drift back into the lane, or reach the fender while
+    // still aligning. Check sideways clearance at the first crossing.
     const gap = dock.gap - dock.closing * wait
-    if (gap < 0 || gap > pilotRange || travel + dock.closing * burn.duration < gap) return null
-
-    // Solve gap = closing * t + a * t² / 2. Initial acceleration slightly
-    // overestimates the crossing time as fuel burns off.
-    const a = thrust / (ship.dryMass + ship.fuel)
-    const t = (Math.sqrt(dock.closing ** 2 + 2 * a * gap) - dock.closing) / a
-    const crossing = wait + Math.min(t, burn.duration)
+    let crossing: number
+    if (gap <= 0) {
+      crossing = dock.closing > 0 ? dock.gap / dock.closing : 0
+    } else {
+      if (gap > pilotRange || travel + dock.closing * burn.duration < gap) return null
+      // Solve gap = closing * t + a * t² / 2. Initial acceleration slightly
+      // overestimates the crossing time as fuel burns off.
+      const a = thrust / (ship.dryMass + ship.fuel)
+      const t = (Math.sqrt(dock.closing ** 2 + 2 * a * gap) - dock.closing) / a
+      crossing = wait + Math.min(t, burn.duration)
+    }
     const offset = Math.hypot(
       dock.right + dock.across * crossing,
       dock.up + dock.vertical * crossing,
