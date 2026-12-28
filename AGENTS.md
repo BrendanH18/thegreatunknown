@@ -43,6 +43,10 @@ settings or store knowledge in agent memory.
   files. Compare what the player is told with what the ship, controls
   and saved flight actually do. Record coverage gaps and reproducible
   findings separately from preferences and unverified suspicions.
+* For the 28 December gameplay repairs, the owner wants the findings
+  fixed across a large group of subagents and Claude to review all
+  changes. Stage the work as for the polish pass. Recheck the combined
+  game, the new tests and every subsequent correction.
 * Except for the GPU work below, every project command runs on Boat, including
   installs, linters, builds, tests, servers, browsers, profiling, data generation
   and CI. Use ops/BOAT.md and ops/SANDBOXES.md. Start each fork with an
