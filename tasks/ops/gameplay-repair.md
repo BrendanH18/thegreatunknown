@@ -852,3 +852,4 @@ and run non-browser checks on their respective Boats.
 | G165 | `bx_55wge8y6` | Follow the paid Triton ascent from the pads to Galaxy and keep the correct next control through coasting. |
 | G166 | `bx_ye3773u3` | Allow enough warning for rough terrain, sidestep, braking and Settle. Verify short and delayed pilot responses on all four axes. |
 | G167 | `bx_b9vac7eq` | Fly real hover and braking sequences with three seconds per control on different terrain and test the remaining trade-offs. Tests only. |
+| Lead | `bx_9v9sk6ye` | Show the immediate survey or recovery action in a live impact warning and verify a missed burn in flight. |
