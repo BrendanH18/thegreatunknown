@@ -27,13 +27,17 @@ async function flight(bodyId: string, gap: number, fuel: number, vertical: numbe
   const { t, ship, play, close } = openJourney(system, 1, 'sandbox', start)
   onTestFinished(close)
   const deck = t.landing!
-  function rate(speed: number) {
-    deck.command({ type: 'rate', vertical: speed, east: 0, north: 0 })
+  function rate(speed: number, east = 0) {
+    deck.command({ type: 'rate', vertical: speed, east, north: 0 })
   }
   rate(vertical)
   function step(seconds = 0.5) {
     for (let i = 0; i < 60 * seconds; i++) play.step(1 / 60)
     return deck.view()!
+  }
+  async function stepWithGear() {
+    // Gear preparation suspends the simulation clock.
+    if (step().phase === 'preparing') await new Promise<void>((resolve) => setImmediate(resolve))
   }
   function trim(mode: 'level' | 'manual') {
     const { hover } = step(3)
@@ -88,26 +92,30 @@ async function flight(bodyId: string, gap: number, fuel: number, vertical: numbe
   async function flySettle(checkFuel?: () => void) {
     await landingRuntime()
     rate(-0.5)
-    // Gear preparation suspends the simulation clock.
     for (let s = 0; s < 90 && !ship.landed && ship.fuel > 0; s += 0.5) {
-      if (step().phase === 'preparing') await new Promise<void>((resolve) => setImmediate(resolve))
+      await stepWithGear()
       if (ship.fuel > 0) checkFuel?.()
     }
   }
-  async function selectRateAndLand() {
+  async function settleAndLand() {
     const alert = status()
-    // The panel reveals Settle after the pilot selects Rate.
-    deck.command({ type: 'mode', mode: 'rate' })
-    expect(step().mode, alert).toBe('rate')
+    expect(deck.view()!.mode, alert).toBe('rate')
     await flySettle()
     expect(deck.view()!.phase, alert).toBe('supported')
     expect(ship.integrity).toBe(1)
     expect(ship.fuel, alert).toBeGreaterThan(0)
   }
+  async function selectRateAndLand() {
+    // The panel reveals Settle after the pilot selects Rate.
+    deck.command({ type: 'mode', mode: 'rate' })
+    step()
+    await settleAndLand()
+  }
   return {
     deck,
     ship,
     step,
+    stepWithGear,
     rate,
     trim,
     advice,
@@ -116,6 +124,7 @@ async function flight(bodyId: string, gap: number, fuel: number, vertical: numbe
     waitForFuel,
     approach,
     flySettle,
+    settleAndLand,
     selectRateAndLand,
     status,
   }
@@ -158,6 +167,55 @@ it.each([
     pilot.step(3)
     expect(pilot.advice(), pilot.status()).toBe(fuelAdvice)
     await pilot.selectRateAndLand()
+  },
+)
+
+it.each([
+  ['moon', 56],
+  ['moon', 90],
+  ['mercury', 130],
+] as const)(
+  'Settle arrests sideways Rate from 8 m on %s with %i kg after the fuel caution',
+  async (body, fuel) => {
+    const { rate, waitForFuel, step, advice, settleAndLand } = await flight(body, 8, fuel, 0)
+    rate(0, 1)
+    expect(waitForFuel(20)).toMatchObject({ phase: 'free', east: 1, vertical: 0, siteHazard: '' })
+    const { reading, siteHazard } = step(3)
+    expect(advice()).toBe(fuelAdvice)
+    expect(siteHazard).toBe('')
+    expect(reading.east).toBeGreaterThan(0.5)
+    // Settle clears East and North as it commands the descent.
+    await settleAndLand()
+  },
+)
+
+it.each([0, 1])(
+  'can still land from a 3 m lunar hover with the gear active and East set to %i m/s',
+  async (east) => {
+    const pilot = await flight('moon', 3, 50, 0)
+    await landingRuntime()
+    pilot.rate(0, east)
+    await pilot.stepWithGear()
+    expect(pilot.waitForFuel(10)).toMatchObject({
+      phase: 'contact',
+      settling: false,
+      east,
+      vertical: 0,
+    })
+    const display = pilot.step(3)
+    expect(pilot.advice()).toBe(fuelAdvice)
+    expect(display.siteHazard).toBe('')
+    expect(display.reading.gap).toBeCloseTo(3, 0)
+    if (east) {
+      expect(display.reading.east).toBeGreaterThan(0.5)
+      // Zero rates first. Allow the ship to brake before asking it to descend.
+      pilot.rate(0)
+      const { reading } = pilot.step(6)
+      expect(Math.abs(reading.east)).toBeLessThan(0.5)
+      expect(reading.tilt).toBeLessThan(5)
+      expect(pilot.advice()).toBe(fuelAdvice)
+    }
+    await pilot.settleAndLand()
   },
 )
 
