@@ -715,8 +715,8 @@
           padding: 0;
           text-shadow: inherit;
         }
-        /* Time warp moves into guidance on a coast. Keep the arrows in
-         their original header row, clear of the countdown. */
+        /* On rotation the arrows can still be inside guidance until the
+           next HUD update. Keep them in their header row throughout. */
         & .warp {
           left: 0;
           top: -46px;
@@ -785,6 +785,9 @@
           font-size: 13px;
           margin-right: 4px;
         }
+        &[data-stage='check'] b {
+          display: inline-block;
+        }
         & button {
           padding: 0 3px;
           max-width: none;
@@ -822,7 +825,7 @@
         }
       }
       /* With both sound choices visible on the right, use the space under
-       the lesson for the receipt instead. */
+         the lesson for the receipt instead. */
       @media (width > 760px) and (height > 350px) {
         & > .guidance[hidden] ~ .mission {
           inset: 46% auto auto var(--edge);
@@ -846,8 +849,18 @@
             grid-row: 2;
           }
         }
-        &.cockpit > .guidance ~ .lesson[data-stage] {
+        &.cockpit > .guidance:not([hidden]) ~ .lesson {
           top: 46%;
+        }
+        /* When guidance clears, use its row above the central display.
+           The result and both actions fit beside one another here. */
+        &.cockpit > .guidance[hidden] ~ .lesson {
+          top: 54px;
+          width: calc(100% - 2 * var(--edge));
+          flex-wrap: nowrap;
+          & .brief {
+            flex-basis: 0;
+          }
         }
       }
       &:has(> .lesson:is([data-stage='scan'], [data-stage='collect'])) .scan:enabled,
@@ -914,7 +927,7 @@
           font-size: 12px;
         }
       }
-      @media (width < 600px) and (height <= 350px) {
+      @media (width < 600px) and (height <= 380px) {
         & .bore {
           filter: drop-shadow(1px 0 var(--key)) drop-shadow(-1px 0 var(--key))
             drop-shadow(0 1px var(--key)) drop-shadow(0 -1px var(--key));
@@ -948,15 +961,12 @@
           padding: 0;
         }
 
-        & .flight .fuel {
-          line-height: 1;
-        }
-        & .flight .mass {
+        & .flight :is(.fuel, .mass) {
           line-height: 1;
         }
 
         /* As in portrait, prioritise height and the unsaved receipt during
-         an Autopilot burn. Inspect still describes distance and temperature. */
+           an Autopilot burn. Inspect still describes distance and temperature. */
         &
           > .guidance[data-auto='burning']
           ~ .mission.feedback:not([hidden], .warning)
@@ -969,7 +979,7 @@
       }
     }
     /* Use the existing sound disclosure when two live columns leave no
-     room for inline choices. Keep its menu away from the message. */
+       room for inline choices. */
     & > .flight-sound:not([hidden]):has(.soundOptions) {
       @media (width <= 760px), (height <= 350px) {
         & .soundOptions {
@@ -992,15 +1002,39 @@
           }
         }
       }
+      /* Fit the two choices beside Controls above the entry readings.
+         Keep the speaker in place for the second tap. */
       &:has([aria-expanded='true']) {
-        top: calc(env(safe-area-inset-top) + 56px);
-        width: max-content;
-        flex-wrap: nowrap;
-        padding: 0 2px;
+        /* Release the lesson's reserved speaker row. */
+        top: auto !important;
+        bottom: calc(50px + env(safe-area-inset-bottom));
+        right: calc(var(--tool-space, 230px) + env(safe-area-inset-right));
+        width: 118px;
+        flex-wrap: wrap;
+        padding: 0;
         gap: 0;
+        font-size: 13px;
+        --glass-inset: 0px;
         & span {
-          width: auto;
-          margin-inline: 5px;
+          width: 100%;
+          padding: 0;
+          border: 0;
+        }
+        & button {
+          padding-inline: 3px;
+        }
+        @media (width < 530px) {
+          --tool-space: 192px;
+        }
+        @media (530px <= width < 600px) {
+          --tool-space: 204px;
+        }
+        @media (width < 700px) {
+          & .soundOptions {
+            position: fixed;
+            top: 44%;
+            right: calc(10px + env(safe-area-inset-right));
+          }
         }
       }
     }

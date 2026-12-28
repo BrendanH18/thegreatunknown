@@ -154,7 +154,7 @@ export function lessonView(
   const lifetime = new AbortController()
   const pointer = globalThis.matchMedia?.('(pointer: coarse)')
   const portrait = globalThis.matchMedia?.('(width < 388px) and (480px <= height <= 600px)')
-  const landscape = globalThis.matchMedia?.('(471px <= width < 600px) and (height <= 350px)')
+  const landscape = globalThis.matchMedia?.('(471px <= width < 600px) and (height <= 380px)')
   const box = document.createElement('div')
   box.className = 'lesson'
   box.setAttribute('role', 'group')
