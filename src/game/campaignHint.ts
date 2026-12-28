@@ -3,6 +3,7 @@ import type { Destination, Flight, Journal, Star } from '../core/contracts'
 import { dockingFuel, pilotRange, portNames } from '../core/ports'
 import {
   beforeTrade,
+  checkDust,
   complete,
   considerDetour,
   driveFunding,
@@ -391,10 +392,28 @@ function nextStep(f: Flight, j: Journal, o: Observations, atHome: boolean, hasSt
           'Review the approach',
           'Autopilot → Fly to… · Check whether you can enter orbit before trading your upgrade.',
         )
-      if (!course) {
+      const fare = fuelLabel(jumpCost(1, f.outfit, f.merit).fuelKg)
+      if (typeof course === 'number') {
+        const { body } = f.primary
+        // Aim inside the collection limit so small orbit errors still leave dust in reach.
+        const km = dustRange(body) / 1000 - 50
+        return hint(
+          checkDust,
+          `Check Autopilot → Change altitude → ${km} km. Only fly if the estimate is under ${course} m/s to keep ${fare} for a jump. Then scan ${body.name} and collect dust. Otherwise check Flights → Upgrades. Scanning ends the shield trade-in.`,
+          next.unmet,
+          body.id,
+        )
+      }
+      if (course === 'fuel')
+        return hint(
+          'Check fuel reserves',
+          `Even after a trade, a jump needs ${fare}. Check Flights → New & saved flights for an earlier checkpoint.`,
+        )
+      if (!course || course === 'trade') {
         return hint(
           'Review drive trade-in',
-          `Flights → Upgrades · Trade your ${trade.item} upgrade for Jump drive 1 before your next survey.`,
+          `Flights → Upgrades · Trade your ${trade.item} upgrade for Jump drive 1 before your next survey.` +
+            (course === 'trade' ? ` Keep ${fare} for a jump.` : ''),
           next.unmet,
         )
       }

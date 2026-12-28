@@ -136,10 +136,12 @@ it('keeps the survey plan after the Earth return or a spent Callisto visit', () 
   const low = stock(0, 10_000)
   low.dispatch({ type: 'target', id: 'moon' })
   expect(low.flight().target?.body.id).toBe('moon')
-  expect(campaignHint({ ...low.play.read(), journal: earthReturn.journal }, signals)).toMatchObject({
-    title: 'Review the Stormwatch lift',
-    reason: expect.stringMatching(/Stormwatch.*Service ship.*Quote high orbit/),
-  })
+  expect(campaignHint({ ...low.play.read(), journal: earthReturn.journal }, signals)).toMatchObject(
+    {
+      title: 'Review the Stormwatch lift',
+      reason: expect.stringMatching(/Stormwatch.*Service ship.*Quote high orbit/),
+    },
+  )
   const passing = {
     ...f,
     target: f.primary,

@@ -1,6 +1,14 @@
 import { relativeState } from '../core'
 import type { Flight, Journal, MissionScans, Mode, Outcome, Progression } from '../core/contracts'
-import { beforeTrade, complete, instruction, milestone, solReturn, surveyStatus } from './guide'
+import {
+  beforeTrade,
+  checkDust,
+  complete,
+  instruction,
+  milestone,
+  solReturn,
+  surveyStatus,
+} from './guide'
 import { eventFull, primaryFits, remainingEvents, trackCapacity } from './journalCapacity'
 import { fuelLabel, quoteJump as driveQuote } from './jump'
 import { baseScanSeconds, dustRange, scanRange, scannerScale } from './payload'
@@ -162,15 +170,17 @@ export function createProgression(
     const home = solReturn(f, j)
     if (home === 'last')
       return j.cooldown > 0 ? 'Drive cooling · Wait in flight' : 'Maps → Galaxy → Sol · Review jump'
+    const choice = exchange ? beforeTrade(f, j) : undefined
+    if (typeof choice === 'number') return checkDust
+    if (choice === 'fuel') return 'Low fuel · Check saved flights'
+    if (choice === 'trade') return goal
+    if (choice === 'transfer' || choice === 'approach')
+      return 'Autopilot · Review course in Fly to…'
     if (status === 'sampled') {
       const nearby = nearbySurvey(f, range)
       if (nearby) return nearby
       if (j.cooldown > 0) return 'Drive cooling · Wait in flight'
-      if (exchange) {
-        const choice = beforeTrade(f, j)
-        if (choice === 'survey') return selectPrimary + ' near periapsis'
-        if (choice) return 'Autopilot · Review course in Fly to…'
-      }
+      if (choice === 'survey') return selectPrimary + ' near periapsis'
       return mode === 'sol' ? 'Galaxy · Review a return to Sol' : goal
     }
     if (!f.target) {

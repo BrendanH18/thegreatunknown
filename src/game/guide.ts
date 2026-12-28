@@ -4,12 +4,13 @@ import { portIds } from '../core/ports'
 import { engineExhaust } from '../ship/burn'
 import { fuelLabel } from './jump'
 import { needsStormwatchLift } from './missionBrief'
-import { dustRange, jumpCost, scanRange } from './payload'
+import { dustRange, jumpCost, scanRange, stationApproachFuelKg } from './payload'
 import { driveTrade, price } from './upgradeCosts'
 import { dataAward } from './validation'
 
 export const complete = 'Survey complete · Explore another world'
 export const burnArmed = 'Burn armed · steer to cancel'
+export const checkDust = 'Check dust range before scanning'
 const earthScan = 'Scan Earth'
 const earthDust = 'Collect Earth dust'
 const moonScan = 'Scan the Moon'
@@ -406,7 +407,26 @@ export function beforeTrade(f: Flight, j: Journal) {
     undefined,
     course ? f.altitude : undefined,
   )
-  return survey ? 'survey' : course
+  if (survey) return 'survey'
+  if (course) return course
+  // A second discovery ends the first shield exchange. When only the
+  // scan is in reach, check the cost of getting dust before committing.
+  if (
+    j.mode === 'unknown' &&
+    j.resources < drive.resources &&
+    !j.sampled.includes(f.primary.body.id) &&
+    f.altitude <= scanRange(j.upgrades.scanner, f.outfit, f.merit)
+  ) {
+    const fare = jumpCost(1, f.outfit, f.merit).fuelKg
+    const { dryMass, fuel } = f.ship
+    if (fuel < fare) return 'fuel'
+    // Change altitude quotes Δv. Reserve a jump to Sol and the
+    // usual station approach allowance before showing a limit in m/s.
+    const reserve = fare + stationApproachFuelKg
+    const budget =
+      engineExhaust(j.upgrades.engine) * Math.log((dryMass + fuel) / (dryMass + reserve))
+    return budget >= 1 ? Math.floor(budget) : 'trade'
+  }
 }
 
 /** In a bound Jupiter orbit, after returnViaStar found no funded return. */
