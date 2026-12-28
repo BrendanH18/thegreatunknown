@@ -476,3 +476,5 @@ and run non-browser checks on their respective Boats.
 | Lead | `bx_hy83yh5x` | Reconcile verified browser logs, static checks, mask counts and flight evidence against the review index |
 | OP51 | `bx_a7rua58d` | Recheck solar coast refuelling, high-speed arrival estimates, risk flags and normal journeys after OP45 |
 | OP52 | `bx_ca6yp536` | Recheck dust pass planning and the price of changing altitude on seed 47 and the previous OP48 cases |
+| G112 | `bx_5f958hss` | Reproduce the two OP51 cases that spent a promised jump fare on a fast Jupiter approach and keep consent honest |
+| Lead | `bx_e9kcsygy` | Repeat the signed-in interruption timing in ordinary play and after replacement, checking reconnect and backup ownership |
