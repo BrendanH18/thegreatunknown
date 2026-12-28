@@ -1539,7 +1539,17 @@ for (const [width, height] of [
     const more = button(page, 'Increase vertical velocity')
     await more.scrollIntoViewIfNeeded()
     await reachable(more)
-    for (let i = 0; i < 10; i++) await tap(more)
+    // During a real climb the panel refreshes between taps. The requested
+    // speed can turn positive before the ship stops sinking.
+    for (let i = 1; i <= 10; i++) {
+      await tap(more)
+      const rate = i / 10
+      await show(rate - 0.2, null, { ...climb, gap: 4.5 + rate, rate })
+      if (i < 8) {
+        await expect(warning).toHaveText('Low gap · Set Vertical to +1 m/s')
+        await expect(warning).toBeInViewport({ ratio: 0.99 })
+      }
+    }
     expect(await last(page)).toEqual({ type: 'rate', vertical: 1, east: 0, north: 0 })
     await show(0.8, null, { ...climb, gap: 5.1 })
     await expect(warning).toHaveText('Rough · Zero rates at 7 m')
