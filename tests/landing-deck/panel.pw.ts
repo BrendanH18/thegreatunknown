@@ -78,6 +78,25 @@ for (const takeover of ['distinct tap', 'keyboard', 'later tap'] as const) {
   })
 }
 
+test('a repeated tap on Modes cannot start a descent on a short phone', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 480 })
+  await publish(page, { mode: 'rate', vertical: 0 })
+  const auto = page.locator('.ldAuto')
+  const settle = page.locator('.ldSettle')
+  const { x, y, width, height } = (await settle.boundingBox())!
+  const point = { x: x + width / 2, y: y + height / 2 }
+  await tap(auto)
+  await expect(auto).toContainText('Modes')
+  const sameSpot = () => page.touchscreen.tap(point.x, point.y)
+  await sameSpot()
+  await expect(settle).toBeVisible()
+  await sameSpot()
+  await sameSpot()
+  expect(await page.evaluate(() => window.commands)).toHaveLength(0)
+  await settle.press('Enter')
+  expect(await last(page)).toEqual({ type: 'rate', vertical: -0.5, east: 0, north: 0 })
+})
+
 test('the edge of Modes cannot hand control to Rate on a repeated tap', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 553 })
   await publish(page, { mode: 'manual' })
@@ -220,7 +239,7 @@ test('Manual can take over external guidance even at zero thrust', async ({ page
     page.evaluate((owner) => {
       // Keep the same control sample through a change of owner.
       const session = {
-        flight: { paused: false },
+        flight: { paused: false, primary: { body: { id: 'earth', atmosphere: { top: 100_000 } } } },
         autopilot: { engaged: owner === 'auto' || owner === 'approach' },
         planner: { guidance: owner === 'burn' ? { phase: 'waiting' } : null },
       } as Session
@@ -1098,6 +1117,81 @@ test('live fuel advice offers Approach while there is time and fuel to use it', 
   await expect(warning).toBeEmpty()
 })
 
+test('the last fuel warning keeps the landing step and both taps in reach', async ({ page }) => {
+  await page.clock.install()
+  const show = surfaceSample(page, false)
+  const warning = page.locator('.ldWarn')
+  const hover = { gap: 8, throttle: 0.041, fuel: 44, mode: 'approach' } as const
+  const low = { ...hover, fuel: 37 }
+  const rate = button(page, 'Rate')
+  const settle = button(page, /Settle/)
+  for (const [width, height] of [
+    [320, 480],
+    [375, 553],
+    [390, 844],
+  ] as const) {
+    await page.setViewportSize({ width, height })
+    await show(0, null, { ...hover, message: 'Hover · take control to land' })
+    await expect(warning).toHaveText('Low fuel · Rate → Settle −0.5')
+    await show(0, null, low)
+    await expect(warning).toHaveText('Low fuel · Rate → Settle −0.5')
+    await expect(warning).toBeInViewport({ ratio: 0.99 })
+    await reachable(rate)
+    await page.screenshot({ path: test.info().outputPath('reserve-' + width + '.png') })
+    await tap(rate)
+    expect(await last(page)).toEqual({ type: 'mode', mode: 'rate' })
+    await show(0, null, { ...low, mode: 'rate', rate: 0 })
+    await expect(warning).toHaveText('Low fuel · Settle −0.5 now')
+    await expect(warning).toBeInViewport({ ratio: 0.99 })
+    await reachable(settle)
+    await reachable(button(page, 'Cut thrust'))
+    await page.screenshot({ path: test.info().outputPath('settle-' + width + '.png') })
+    await tap(settle)
+    expect(await last(page)).toEqual({ type: 'rate', vertical: -0.5, east: 0, north: 0 })
+    await show(-0.5, null, { ...low, mode: 'rate', rate: -0.5 })
+    await expect(warning).toHaveText('Low fuel · Impact risk')
+  }
+  const late = { ...hover, fuel: 29, message: 'Low fuel · under 15 s of hover' }
+  // The pilot's generic warning must not send a ship to an unaffordable finish.
+  await show(0, null, late)
+  await expect(warning).toHaveText('Low fuel · Impact risk')
+  await show(0, null, { ...late, gap: 6, mode: 'rate', rate: 0 })
+  await expect(warning).toHaveText('Low fuel · Settle −0.5 now')
+  await tap(page.locator('.ldAuto'))
+  await show(0, null, { ...late, gap: 6, mode: 'rate', rate: 0 })
+  await expect(warning).toHaveText('Low fuel · Close Auto')
+  await page.setViewportSize({ width: 320, height: 480 })
+  await show(0, null, { ...late, gap: 6, mode: 'rate', rate: 0 })
+  await expect(warning).toHaveText('Low fuel · Back to Modes')
+  await expect(page.locator('.ldAuto')).toContainText('Modes')
+  await show(0, null, { ...late, phase: 'supported' })
+  await expect(warning).toBeEmpty()
+})
+
+test('low fuel never sends the pilot to Settle on rough or fast approaches', async ({ page }) => {
+  await page.clock.install()
+  await page.setViewportSize({ width: 320, height: 480 })
+  const show = surfaceSample(page, false)
+  const warning = page.locator('.ldWarn')
+  const low = { gap: 8, throttle: 0.041, fuel: 22, mode: 'approach' } as const
+  await show(-3, null, { ...low, gap: 39, mode: 'rate', rate: -3 })
+  await expect(warning).toHaveText('Low fuel · Impact risk')
+  await show(-3, null, { ...low, mode: 'manual' })
+  await expect(warning).toContainText('Rate to brake')
+  await show(0.04, null, { ...low, mode: 'level', gap: 15, fuel: 80 })
+  await expect(warning).toHaveText('Low fuel · Rate → Settle −0.5')
+  await show(0, null, { ...low, east: 1 })
+  await expect(warning).toHaveText('Low fuel · Impact risk')
+  await page.evaluate(() => {
+    window.display = { ...window.display, siteHazard: 'Uneven ground' }
+  })
+  await show(0, null, { ...low, message: 'Low fuel · under 15 s of hover' })
+  await expect(warning).toHaveText('Low fuel · Uneven ground')
+  await expect(warning).toBeInViewport({ ratio: 0.99 })
+  await expect(page.locator('.ldSite')).toHaveText('Check site')
+  await expect(page.locator('.ldPilot')).toBeEmpty()
+})
+
 test('paused Rate budgets the drop from hover and the time holding a descent rate', async ({
   page,
 }) => {
@@ -1170,7 +1264,19 @@ test('paused Approach budgets the fall, braking burn and drift before trusting t
     await show(vertical, null, { mode: 'approach', gap, fuel, east })
     await expect(forecast).toHaveText('Impact risk · Thrust off')
     await expect(forecast).toHaveClass(/ldCaution/)
-    await show(vertical, null, { mode: 'approach', gap, fuel: east ? 18000 : 250, east })
+    // From 1,600 m at 97 m/s down, 250 kg covers the stop but leaves
+    // too little for the hover, reaction time and 0.5 m/s finish.
+    if (gap === 1600) {
+      await show(vertical, null, { mode: 'approach', gap, fuel: 250, east })
+      await expect(forecast).toHaveText('Impact risk · Thrust off')
+      await expect(page.locator('.ldWarn')).toHaveText('Low fuel · Impact risk')
+    }
+    await show(vertical, null, {
+      mode: 'approach',
+      gap,
+      fuel: east ? 18000 : gap === 1600 ? 275 : 250,
+      east,
+    })
     await expect(forecast).toHaveText('Impact risk without thrust')
     await expect(forecast).not.toHaveClass(/ldCaution/)
   }

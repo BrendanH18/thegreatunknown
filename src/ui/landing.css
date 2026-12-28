@@ -308,6 +308,23 @@
   & .ldModes {
     border-block: 1px solid var(--line);
     background: #061322a6;
+    &:has(.ldSettle:not([hidden])) {
+      padding-inline: 2px;
+      & button {
+        padding-inline: 2px;
+        font-size: clamp(12px, 3.75cqi, 14px);
+        line-height: 1.15;
+      }
+      & .ldSettle {
+        flex: 1 1 48px;
+        text-wrap: balance;
+        &:enabled {
+          border-color: var(--signal);
+          color: var(--signal);
+          background: #173248;
+        }
+      }
+    }
   }
   & .ldAuto span:last-child {
     display: none;

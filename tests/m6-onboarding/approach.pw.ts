@@ -108,7 +108,7 @@ test('Approach from Damp at 100× shows how to land from the lunar hover', async
   await expect(hint).toBeInViewport({ ratio: 0.99 })
   await snap(page, 'warp-rate')
   const settle = deck.locator('.ldSettle')
-  await settle.scrollIntoViewIfNeeded()
+  // Short phones have one row for the entire handover, including Settle.
   await reachable(settle)
   await settle.tap()
   await advance(page, 90 * 60, '.ldStatus', 'Landed')

@@ -317,6 +317,26 @@ export function createLandingPanel(
     )
   }
 
+  // On a short phone only the first row may be visible. Reserve the
+  // same spot for Settle before and after selecting Rate, so a repeated
+  // tap on Rate never starts the descent. Keep one button and tab stop.
+  const short = window.matchMedia?.(
+    '(orientation: portrait) and (300px <= width) and (height < 700px)',
+  )
+  function placeSettle() {
+    if (short?.matches) auto.before(settle)
+    else zero.before(settle)
+  }
+  if (short?.matches) placeSettle()
+  short?.addEventListener(
+    'change',
+    () => {
+      placeSettle()
+      controls()
+    },
+    options,
+  )
+
   function controls() {
     const pilot = mode === 'approach' || mode === 'ascent'
     const guided = pilot || autoMenu
@@ -341,7 +361,8 @@ export function createLandingPanel(
     match.hidden = adjust.hidden || rate
     match.disabled = !(hoverLevel >= 0 && hoverLevel <= 1)
     zero.hidden = adjust.hidden || !rate
-    settle.hidden = zero.hidden || phase === 'offline'
+    settle.disabled = zero.hidden || phase === 'offline'
+    settle.hidden = short?.matches ? !fly || autoMenu : settle.disabled
     approach.hidden = ascent.hidden = !fly || !guided
     approach.ariaPressed = String(mode === 'approach')
     ascent.ariaPressed = String(mode === 'ascent')
@@ -383,7 +404,9 @@ export function createLandingPanel(
     demand.east = demand.north = 0
     trim(vertical)
   }
-  settle.onclick = () => preset(-0.5)
+  settle.onclick = (event) => {
+    if (!repeatedChoice(event)) preset(-0.5)
+  }
   zero.onclick = () => preset(0)
   for (const target of targets)
     target.node.onclick = () => {
@@ -398,18 +421,22 @@ export function createLandingPanel(
     lastChoice =
       event.detail > 0 ? { x: event.clientX, y: event.clientY, at: event.timeStamp } : undefined
   }
+  function repeatedChoice(event: MouseEvent) {
+    if (
+      lastChoice &&
+      event.detail > 0 &&
+      event.timeStamp - lastChoice.at < 500 &&
+      Math.hypot(event.clientX - lastChoice.x, event.clientY - lastChoice.y) <= 12
+    ) {
+      lastChoice.at = event.timeStamp
+      return true
+    }
+    lastChoice = undefined
+    return false
+  }
   for (const key of ['manual', 'level', 'rate'] as const)
     direct[key].onclick = (event) => {
-      if (
-        lastChoice &&
-        event.detail > 0 &&
-        event.timeStamp - lastChoice.at < 500 &&
-        Math.hypot(event.clientX - lastChoice.x, event.clientY - lastChoice.y) <= 12
-      ) {
-        lastChoice.at = event.timeStamp
-        return
-      }
-      lastChoice = undefined
+      if (repeatedChoice(event)) return
       autoMenu = false
       if (key !== mode || external) issue({ type: 'mode', mode: key })
       else controls()
@@ -584,6 +611,39 @@ export function createLandingPanel(
     ).split(' ')
     writeReading(item.value, amount!)
     writeReading(item.unit, unit ?? '')
+  }
+
+  // Keep the action in the warning itself. The pilot's low-fuel message
+  // replaces its hover message, and the note can be below the fold.
+  function lowFuelCue(display: LandingDisplay, drift: number, flight?: Session['flight']) {
+    const { reading: ground } = display
+    if (hazard && ground.gap <= 40) return 'Low fuel · ' + hazard
+    if (flight && !hazard && canTryApproach(flight, display))
+      return autoMenu ? 'Low fuel · Choose Approach' : 'Low fuel · Try Auto → Approach'
+
+    // Don't request the slow finish during a fall or when holding
+    // 0.5 m/s to the pads already costs more than the remaining fuel.
+    if (
+      hazard ||
+      !ground.eligible ||
+      !flight ||
+      !(display.hover >= 0 && display.hover < 1) ||
+      ground.gap <= 0 ||
+      ground.gap > 40 ||
+      ground.tilt >= 5 ||
+      drift >= 0.5 ||
+      Math.abs(ground.vertical) >= 0.5 ||
+      flight.ship.deltaV < ground.gravity * (ground.gap / 0.5)
+    )
+      return fuelAdvice
+    if (
+      mode === 'approach' &&
+      (Math.abs(ground.gap - 8) >= 0.15 || Math.abs(ground.vertical) >= 0.08)
+    )
+      return fuelAdvice
+    if (mode === 'rate' && (demand.vertical || demand.east || demand.north)) return fuelAdvice
+    if (autoMenu) return short?.matches ? 'Low fuel · Back to Modes' : 'Low fuel · Close Auto'
+    return mode === 'rate' ? 'Low fuel · Settle −0.5 now' : 'Low fuel · Rate → Settle −0.5'
   }
 
   function update(
@@ -799,8 +859,16 @@ export function createLandingPanel(
       const empty = throttleDemand > 0 ? 'No fuel · Thrust off' : 'Fuel exhausted'
       caution = caution ? caution + ' · ' + empty : empty
     }
-    if (caution === fuelAdvice && session && !hazard && canTryApproach(session.flight, display))
-      caution = 'Low fuel · Try Auto → Approach'
+    if (
+      !critical &&
+      flying &&
+      phase === 'free' &&
+      !external &&
+      !settling &&
+      mode !== 'ascent' &&
+      (descent === fuelAdvice || (!descent && display.message.startsWith('Low fuel')))
+    )
+      caution = lowFuelCue(display, drift, session?.flight)
     // The mission below the gauges can be unrelated to the landing.
     // Rate holds altitude. Keep the next step visible over falling terrain
     // and warn in time to stop a sideways move into rising ground.
