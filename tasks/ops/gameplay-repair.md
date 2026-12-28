@@ -402,3 +402,5 @@ and run non-browser checks on their respective Boats.
 | Lead | `bx_v8mwr45v` | Recheck page exit during a device write when an unrelated pilot already occupies recovery |
 | OP40 | `bx_qd4pu6zd` | Check the Earth Return quality decision against sustained slow redraws, long pauses and healthy devices |
 | G102 | `bx_ckmya96v` | Verify the remaining missed or false refill claims against a real quote with full tanks |
+| Lead | `bx_8mb3784c` | Exercise the combined landing panel, guidance refusal and descent recovery in both engines |
+| OP41 | `bx_kryysrrg` | Verify the open panel and refused mode safety fixes across slow and fast descents in atmosphere and vacuum |
