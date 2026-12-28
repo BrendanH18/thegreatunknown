@@ -193,6 +193,37 @@ for (const stop of ['abort', 'pause']) {
   })
 }
 
+test('Orbit credits a revised burn after coasting into the lesson window', async ({ page }) => {
+  test.setTimeout(240_000)
+  const { button, chart, stage } = await openLesson(page)
+  await button('Use 10 m/s').tap()
+  await button('Add burn').tap()
+  await stage('compare')
+  await button('Execute next burn').tap()
+  await advance(page, 120)
+  await button('Abort burn').tap()
+  await stage('stopped')
+  await page.keyboard.press('m')
+  await stage('review')
+  const time = chart.locator('[name=time]')
+  await time.fill('65')
+  await button('Update burn').tap()
+  await stage('correct')
+  await button('Return to flight').tap()
+  await advance(page, 8 * 60)
+  await expect(button('Review saved burn')).toBeVisible()
+  await page.keyboard.press('m')
+  await expect(time).toHaveValue('57')
+  await button('Execute next burn').tap()
+  await stage('countdown')
+  await advance(page, 59 * 60)
+  await stage('check')
+  await expect(page.locator('.lesson')).toContainText('Apoapsis raised by 35.4 km')
+  await snap(page, 'revised-burn')
+  await page.reload()
+  await stage('replay')
+})
+
 for (const wait of [6, 10, 20]) {
   test(`one lesson burn still counts after reading for ${wait} seconds in flight${wait === 6 ? ' with warp' : ''}`, async ({
     page,
