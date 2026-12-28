@@ -708,3 +708,4 @@ and run non-browser checks on their respective Boats.
 | OP82 | `bx_n8aj2prd` | Opus 5.6 High recheck OP77 and the low hover instructions after a 100× approach. Include the 375 × 553 uneven ground recovery and the 390 × 700 wrapped refusal. |
 | G137 | `bx_8vvzj9qw` | Correct the paused forecast on Rate, settled descents and low fuel per OP83. Use real landing and unsafe descent tests. Preserve healthy coasts and Cut. |
 | OP86 | `bx_mmt882gx` | Opus 5.6 High recheck OP85 on station departures in 15f26783. Verify cautions beside the arrays, during the burn and after a safe Move clear. |
+| OP87 | `bx_9pwpq4h4` | Opus 5.6 High verify OP84's pending Approach cancellation, hover message and pace. Include the short phone feedback and tests at 1a925169. |
