@@ -2233,3 +2233,17 @@ and burn guidance state to identify who is actually flying. A Manual
 tap under external guidance hands control back at zero thrust, even
 when the local mode already reads `manual`. The deck's own Approach
 and To orbit controls keep their names during computer-assisted legs.
+
+A deferred orbital Approach may take several frames. Repeating
+Approach preserves the running check or the deck's own descent.
+A pilot's coast slows to 1× for the check, even when a burn is armed.
+The computer retains control of its own warp. Refusal preserves the
+active hold, plan and throttle. Check for a changed trajectory as
+well as a changed frame, fuel, mass and engine. Replan the first leg
+after a long estimate. The later hover check is still necessary.
+
+For a nearby station, the altitude quote checks an immediate lowering
+burn before offering Engage. A close alignment through the fender
+blocks it. In the wider lane, check the crossing time when drift
+would take the ship clear by cutoff. The resulting caution lets the
+pilot proceed. The estimate covers departure in the current port frame.

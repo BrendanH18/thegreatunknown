@@ -1164,3 +1164,18 @@ alongside Exploration when loading, transferring or replacing a save.
   Descend and hover, with a best-case climb. Estimate it before taking
   over the pilot's controls. A later check can still stop the descent.
   Keep the reason in the landing panel when the flight log is hidden.
+- Check for a station crossing during the departure burn. A pilot can
+  be opening away from the collar and still turn back into it before
+  cutoff. Keep the hard stop for clear conflicts and leave borderline
+  cases as cautions. Offer Move clear before retrying.
+- Slow a pilot's coast to 1× for the orbital Approach estimate. The
+  ship keeps its heading hold, trim and any armed plan until an
+  affordable descent takes over. A slow estimate may need a fresh
+  ignition time. Keep the later braking check for that path.
+- Distinguish a planned coast from a loss of braking while paused.
+  Rate and Approach must still have enough thrust, fuel and upright
+  authority. A hazard at the ship takes priority over a message about
+  an unavailable command. Distant terrain need not hide that message.
+- Put the short phone's Auto menu in the space occupied by the direct
+  controls. Protect the change of target under a repeated tap while
+  keeping Cut, keyboard commands and distinct touches available.
