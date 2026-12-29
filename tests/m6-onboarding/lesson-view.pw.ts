@@ -8,7 +8,7 @@ import { opening, reachable, snap, steeringTray } from './view'
 
 test.use(touchViewport(320, 480))
 
-async function survey(page: Page, offered = false) {
+async function openingLesson(page: Page, offered = false) {
   const button = (name: string) => page.getByRole('button', { name, exact: true })
   const lesson = page.locator('.lesson')
   const chart = page.getByRole('dialog', { name: 'Orbit planner' })
@@ -48,6 +48,12 @@ async function survey(page: Page, offered = false) {
   await page.goto(offered ? '/play?mode=sol' : '/play')
   if (!offered) await button('Start tutorial').tap()
   await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', { timeout: 60_000 })
+  return { button, lesson, chart, guidance, feedback, stage, frame, portraits }
+}
+
+async function survey(page: Page, offered = false) {
+  const flight = await openingLesson(page, offered)
+  const { stage, lesson, feedback } = flight
   await page.locator('.scan').tap()
   await advance(page, 260)
   await stage(offered ? 'offer' : 'collect')
@@ -56,8 +62,50 @@ async function survey(page: Page, offered = false) {
   await stage(offered ? 'offer' : 'orbit')
   await expect(lesson).toContainText('Dust collected')
   await expect(feedback).toContainText('Earth orbital dust')
-  return { button, lesson, chart, guidance, feedback, stage, frame, portraits }
+  return flight
 }
+
+test('a pending save leaves the short phone lesson and reward readable', async ({ page }) => {
+  const { frame, stage, feedback, button } = await openingLesson(page)
+  const scan = page.locator('.scan')
+  const warning = page.locator('.saveWait')
+  // Keep the ordinary save in verification through both rewards. A fast
+  // disk can otherwise clear the warning before the first measurement.
+  const resume = await page.evaluateHandle(() => {
+    const digest = crypto.subtle.digest.bind(crypto.subtle)
+    let finish!: () => void
+    const waiting = new Promise<void>((resolve) => (finish = resolve))
+    crypto.subtle.digest = async (algorithm, data) => {
+      await waiting
+      return digest(algorithm, data)
+    }
+    return () => {
+      crypto.subtle.digest = digest
+      finish()
+    }
+  })
+  await scan.tap()
+  await advance(page, 260)
+  await stage('collect')
+  await expect(feedback).toContainText(/Unsaved.*\+4 data/)
+  await expect(warning).toHaveText('Rewards unsaved')
+  await expect(warning).toBeInViewport({ ratio: 1 })
+  await reachable(scan)
+  await frame('survey-pending')
+  await scan.tap()
+  await advance(page, 8)
+  await stage('orbit')
+  await expect(feedback).toContainText(/Unsaved.*Earth orbital dust.*\+2 resources/)
+  await expect(warning).toBeInViewport({ ratio: 1 })
+  await expect(scan).toHaveAccessibleDescription(/Sample collected.*Wait to reload/)
+  await reachable(scan)
+  await reachable(button('Open Orbit'))
+  await frame('sample-pending')
+  await resume.evaluate((finish) => finish())
+  await expect(warning).toBeHidden()
+  await expect(feedback).not.toContainText('Unsaved')
+  await frame('sample-verified')
+})
 
 test('an unarmed plan can expire and a partial burn still needs a new plan', async ({ page }) => {
   const { button, lesson, chart, guidance, stage, portraits } = await survey(page)
