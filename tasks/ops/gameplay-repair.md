@@ -1366,3 +1366,4 @@ and run non-browser checks on their respective Boats.
 | G200 | `bx_6x49tfye` | Astra High · Test the 1× slowdown on a small touch flight after taking the second reading and filing, including the live descent warning and reload. |
 | Lead | `bx_jgn5y9qd` | OP150 · Exercise the landing reserve, Approach ceiling and controller changes. |
 | OP152 | `bx_r5w428uu` | Opus 5.6 High Recheck OP151 survey warp after the second reading, filing and reload, coasting and dry flights, commands and recovery. |
+| OP153 | `bx_t8brdpnv` | Opus 5.6 High Recheck OP150 on rising trim, fuel reserve at Approach limits, braking and late taps on return. Review G199 and final tests. |
