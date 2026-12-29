@@ -1584,6 +1584,18 @@ The phone test now allows up to four 45-second legs, checking the
 visible action at each one and stopping at the first clear reading.
 The landing criteria, controls, terrain and pilot speed are unchanged.
 
+I replayed both legs by touch in Chromium at 375 × 553 on `758b3592`.
+For a repeatable slope I set the Moon archive's starting pose to
+0.895281615° N, 12.275532952° W, 17,008 m above the site, moving
+down at 72 m/s with 7,200 kg of fuel. The game loaded that guest
+flight. I switched to Rate and then Approach. The [hover](lead/paused-rate/hover.png)
+stopped above a 5.3° slope. I set [East to +0.3 m/s](lead/paused-rate/leg-0.png).
+After [45 seconds](lead/paused-rate/leg-1.png) the slope was still 5.4°
+and the gap was 7.11 m. At 62.6 seconds the display changed to
+[Zero rates to stop drift](lead/paused-rate/stop.png). The gap was
+6.69 m. I stopped, selected [Settle](lead/paused-rate/warp-rate.png)
+and [landed](lead/paused-rate/supported.png) with 5,652 kg left.
+
 ## Finding Cut after closing the landing panel
 
 OP140 reproduced a standing reminder that hid the next step after

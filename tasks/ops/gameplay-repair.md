@@ -1144,3 +1144,34 @@ and run non-browser checks on their respective Boats.
 | OP141 | `bx_nw3ayw8s` | Opus 5.6 High Check pause and resume telemetry, direct trim, Cut, and the longer lunar test crossing. Verify commands and warnings remain accurate. |
 | Lead | `bx_8acmq3xg` | Build from clean output, verify all release inventory bytes and freeze after the closed-panel recovery fix. |
 | OP142 | `bx_yqb3gfpa` | Opus 5.6 High Recheck the closed Rate warning after a missed survey turn, OP140's five holds, timed messages, Terrain and the phone replay. |
+| Lead | `bx_36wayzuq` | Combined · chromium · production flight and interface checks 1 of 4 |
+| Lead | `bx_xgtvf3rq` | Combined · chromium · production flight and interface checks 2 of 4 |
+| Lead | `bx_mcqs6dn2` | Combined · chromium · production flight and interface checks 3 of 4 |
+| Lead | `bx_8j7tbhm4` | Combined · chromium · production flight and interface checks 4 of 4 |
+| Lead | `bx_uhfky76a` | Combined · chrome · production flight and interface checks 1 of 4 |
+| Lead | `bx_g2fuek26` | Combined · chrome · production flight and interface checks 2 of 4 |
+| Lead | `bx_e2mr25j3` | Replay a sustained rough lunar crossing by touch at 375 × 553 through the second leg and touchdown, using the measured coordinates. |
+| Lead | `bx_vevmpcfa` | Combined · chrome · production flight and interface checks 3 of 4 |
+| Lead | `bx_qb6956vs` | Combined · chrome · production flight and interface checks 4 of 4 |
+| Lead | `bx_yfd539y7` | Combined · webkit · production flight and interface checks 1 of 4 |
+| Lead | `bx_bgp48d2g` | Combined · webkit · production flight and interface checks 2 of 4 |
+| Lead | `bx_aeu8rm3f` | Combined · webkit · production flight and interface checks 3 of 4 |
+| Lead | `bx_8kar3y23` | Combined · webkit · production flight and interface checks 4 of 4 |
+| Lead | `bx_gk2nhs89` | Combined · Check active tutorial, abort and comparison against HUD budget in chromium |
+| Lead | `bx_cam87zdq` | Combined · Check active tutorial, abort and comparison against HUD budget in webkit |
+| Lead | `bx_gnwhvdqz` | Combined · Measure offered lesson, cockpit, first ignition and feedback in chromium including the unfinished tutorial |
+| Lead | `bx_6u4ee62p` | Combined · Measure offered lesson, cockpit, first ignition and feedback in webkit including the unfinished tutorial |
+| Lead | `bx_xgs9vdgn` | Combined · Chromium · Inbound Mars flight reload, capture and tow |
+| Lead | `bx_qx434s6n` | Combined · WebKit · Inbound Mars flight reload, capture and tow |
+| Lead | `bx_p2j2af4s` | Combined · Chromium · First lift, departure intervals and Shepherd mission |
+| Lead | `bx_xfx3b2sv` | Combined · WebKit · First lift, departure intervals and Shepherd mission |
+| Lead | `bx_cn2pdcjh` | Combined · Chromium · Stock Moon survey, paid jumps, Meridian service |
+| Lead | `bx_6ap5sfzk` | Combined · WebKit · Stock Moon survey, paid jumps, Meridian service |
+| Lead | `bx_e9snsft9` | Combined · Read and fly a restored solar coast in chromium |
+| Lead | `bx_fh5du3m5` | Combined · Full lunar and transfer sweeps, style, static checks and local HTTP |
+| Lead | `bx_ctusbvjc` | Combined · First survey from Venus all the way home in chromium |
+| Lead | `bx_vswx4mkr` | Combined · Buy an engine and trade it for the drive on reload at Venus in chromium |
+| Lead | `bx_3845jur4` | Combined · First survey from Venus all the way home in webkit |
+| Lead | `bx_75kdz83x` | Combined · Read and fly a restored solar coast in webkit |
+| Lead | `bx_yu68gcg8` | Combined · Buy an engine and trade it for the drive on reload at Venus in webkit |
+| Lead | `bx_em8j8q2f` | Test the real heading-hold refusal, Scan opportunity and persistent mission advice in a high survey hold. |
