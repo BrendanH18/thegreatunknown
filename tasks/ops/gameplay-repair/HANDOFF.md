@@ -303,6 +303,73 @@ behind the landing panel, closes the panel and uses the real Skip
 control. The silent flight waits for a verified Earth save before
 checking Continue. Leaving during a pending write can offer Recover.
 
+## What was checked on the combined build
+
+The [run list](lead/checks.csv) covers 63 batches. Sixty started at
+`c2f0ad663dc7`. Three landing and input batches used the corrected
+tests at `eaf9efbc`. Both revisions contain the same game. Each
+sandbox checked its clean checkout against the expected revision
+and verified the same 109 production files before starting.
+To reproduce the file check on that build, use
+`find dist -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum | sha256sum`.
+The result was `9fbc3cb2d52b8b1f1e18fb44c59b8704a5a21b8d8e192e18ff2eb8c4a5660c17`.
+The browser tests include both the actual production build and focused
+development scenarios that can place the ship in difficult states.
+
+- Formatting, lint, type checks, bundling, local HTTPS, shipped data and
+  notice checks passed. The full unit run passed 3,454 tests. It skipped
+  the database deletion race. That test ran with disposable PostgreSQL
+  16, where all 50 selected tests passed. The two totals overlap.
+- All 484 production scenarios passed in Chromium. Chrome passed
+  471 and skipped 13. Linux WebKit passed 468 and skipped 16. That
+  adds up to 1,423 passes and 29 skips. Another 64 focused test groups recorded 614 passes
+  and 13 skips. Every skipped title passed in another configuration.
+  Eight HTTP checks also passed. The browser totals count runs, including
+  repeated scenarios on different engines.
+- The [display measurements](lead/final-views.csv) cover 423 matched
+  views in Chromium and Linux WebKit across 26 screen sizes. All 802
+  frames with the steering tray closed kept the HUD below 15% of
+  the view. The highest reading was 14.96%. The 44 open-tray frames
+  used up to 35.385%. All 16 steering keys were present and the HUD
+  covered zero pixels in the cockpit instrument area. The overlap
+  column reports only those open-tray tests. These checks cannot
+  establish whether a new pilot can read the labels while steering.
+- Of the [25 cold launches](lead/startup.csv), 19 reached flight in
+  six seconds. The other six were all first runs on a sandbox in
+  Linux WebKit or Firefox. None transferred 4 MB or more by the time
+  the pilot could fly. See the [comparison with the previous build](EVIDENCE.md#from-the-guest-briefing-to-a-responsive-ship).
+  Native performance is still open. Vite warns about the boot,
+  rendering and Rapier chunks over 500 kB.
+
+### Failed runs and repeats
+
+Three Linux WebKit runs stopped with a segmentation fault while
+creating a new browser context, before opening the affected page.
+The complete affected groups passed on fresh sandboxes. The run list
+retains the earlier sandbox IDs. This does not establish a cause.
+
+The first landing and input runs caught two obsolete test assumptions.
+The manual takeover case omitted the orbit supplied in flight. The
+other case expected a clear forecast on a climb where three seconds of
+full power could leave too little fuel to land. One WebKit setup also
+timed out. All three groups passed with the corrected tests. Another
+[234 panel checks](EVIDENCE.md#flying-the-climb-by-touch) at
+`2623baba` checked the exact Cut instruction and the quiet climbs.
+Those 234 extra checks are outside the totals above.
+
+Seven other sandboxes failed the file check before running tests.
+Their inherited build directories contained 42 extra files. The lead
+unpacked the verified bundle into an empty location and rechecked
+the inventory before using it.
+
+The [file index](coverage.csv) maps changes since `28e6e9c2` to
+[Opus reviews](../../../reviews/LOG.md#integrated-gameplay-reviews--opus-56-high).
+For each of the 269 files under public, src, tests and tools, the
+matching column names focused reviews whose checkout contained the
+same file contents. A matching version establishes which build was
+available for a review. Consult each verdict for the paths actually
+exercised and the limits of the evidence.
+
 ## What to watch in a playtest
 
 Use the [session plan](../flight-polish/PLAYTEST.md) with a preview of
@@ -357,4 +424,7 @@ for the observer.
   WebKit does not establish native Safari behaviour. Live account sync,
   physical controller input, Apple hardware and an uncoached first
   flight remain [release checks](../flight-polish/PLAYTEST.md).
-  This pass did not publish the game.
+  Use a preview of the reviewed revision for those checks. The
+  [earlier Dev attempt](../flight-polish/HANDOFF.md#remaining-evidence)
+  stopped at **Verifying your request** on a different deployment.
+  This pass did not publish the game or verify a live sign-in.

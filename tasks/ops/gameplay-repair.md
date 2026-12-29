@@ -1444,3 +1444,7 @@ and run non-browser checks on their respective Boats.
 | Lead | `bx_jqby5h3h` | Repeat all 78 landing panel tests in each of three browsers with the exact Cut cue present and the safe climb clear. |
 | Lead | `bx_v52kdb92` | Compare cold starts before and after the gameplay fixes on one host. Alternate the two builds over three pairs. |
 | OP155 | `bx_mb6d4xa3` | Opus 5.6 High Recheck the exact on-screen instruction and elapsed time notes from OP154, and assess startup timing evidence for the integrated builds. |
+| Lead | `bx_v73v2ba3` | Pair 4 on a fresh sandbox. Compare launch times across five browsers, running the previous build first. |
+| Lead | `bx_m7bt96dz` | Pair 5 on a fresh sandbox. Compare launch times across five browsers, running the repair build first. |
+| Lead | `bx_hbs5gusn` | Pair 6 on a fresh sandbox. Compare launch times across five browsers, running the previous build first. |
+| Lead | `bx_6x5sq56a` | Pair 7 on a fresh sandbox. Compare launch times across five browsers, running the repair build first. |
