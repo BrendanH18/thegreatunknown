@@ -1493,9 +1493,10 @@ Chromium, Firefox and Linux WebKit at 320 × 480 and 390 × 844.
 OP138 found that closing Landing while Rate held the ship high
 hid the Cut cue. The lead reproduced this on Enceladus at 60% of
 the planned burn. Opening the panel still gave the right advice.
-The flight strip now keeps the risk and the way back to Cut together.
-The panel retains the forecast without thrust. This change only
-applies to a controlled high hold during a missed survey turn.
+On `cd32343e` the warning included the route back to Cut. OP140
+found that the pilot still saw **Surface assist on** instead.
+The test checked the forecast without checking which message won.
+The open panel retained the forecast without thrust.
 
 The other replay used a 90% abort on Mimas. The pilot chose Zero
 rates at about 6 km and Cut two seconds after the cue. At 100×
@@ -1504,8 +1505,9 @@ two seconds later worked in the probe. It also removed the mission
 cue while the ship was still descending. The dedicated test brakes
 first, waits for vertical speed under 0.1 m/s, closes the panel and
 scans while Rate stays on. The second reading counts. The mission
-brief now explains that option. The flight warning still calls for
-braking. A completed reading does not make the orbit safe.
+brief now explains that option. During the fall the warning calls
+for braking. During the hold the forecast assumes thrust stops.
+A completed reading does not make the orbit safe.
 
 Both flight checks and the two mission brief checks failed on
 `9268a0d7` before the change. All 154 tests in the flight, guide,
@@ -1538,3 +1540,41 @@ See [Chromium chase](lead/slow-reward/invitation/coast/chromium/chase-sound.png)
 and [WebKit cockpit](lead/slow-reward/invitation/coast/webkit/cockpit-sound.png).
 The open sound menu was checked for reachability and overlap, separately
 from the ordinary view counts.
+
+## Keeping the same controls after Pause
+
+On `6f353209`, moving the Moon hover from 390 × 844 to 844 × 390,
+pausing, opening and closing sound, then resuming intermittently
+moved the landing controls in Linux WebKit. Six of eleven instrumented
+runs lost 20 pixels of scroll. Before the next physics tick the
+power reading fell from 16.2% to zero. The Settle hint vanished and
+the controls grew from 146 to 170 pixels tall. The browser clamped
+the scroll position from 148 to 128. Restoring the hint did not
+restore the position.
+
+The two timing assertions on `124057cd` failed at both 16.2% Rate
+and 25% Level trim. On `cad32f79` the display keeps the assisted
+reading until the next simulation step or a replacement command.
+Input still clears. Cut and direct trim replace the reading without
+waiting for a step. All 113 flight, action and tick tests passed.
+Six repeats of the unchanged phone test and two instrumented runs
+passed. In each measured run the East adjustment stayed selected
+and the scroll position was 148 [before Pause](lead/paused-rate/original.png)
+and [after Resume](lead/paused-rate/recovered.png).
+
+### A longer lunar crossing
+
+One Chromium run at 375 × 553 still had [uneven ground](lead/paused-rate/rough-crossing.png)
+after the 45 seconds allowed by the test. The pilot could see
+**Zero rates once clear**, an 8.58 m gap and an eastward speed
+of 0.30 m/s. Six more browser runs started on clear sites. A
+separate controller replay used an 8.5 m hover above the Moon at
+0.895281615° N, 12.275359781° W with the same speed and seed 1.
+After 45 seconds the gap was 7.52 m and the site still too steep.
+The first clear reading came at 59.05 seconds. Zero rates, then
+Settle at 67 seconds, led to stable support at 86.10 seconds with
+full integrity. This was a different patch on the same world.
+
+The phone test now allows up to four 45-second legs, checking the
+visible action at each one and stopping at the first clear reading.
+The landing criteria, controls, terrain and pilot speed are unchanged.

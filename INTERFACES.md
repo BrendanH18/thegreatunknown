@@ -2485,3 +2485,8 @@ describes who can use cloud saves. A returning guest sees where the
 local save lives. A selected pilot sees when sync is available. This
 is not a live session or upload check. No request or save read is
 needed beyond the existing key checks.
+
+Pausing clears physical input. The landing instruments keep the last
+assisted power reading across Resume until the next simulation step.
+Changing mode, Cut, a throttle adjustment or loss of available thrust
+can replace it sooner. It is display state only and never drives thrust.
