@@ -171,7 +171,8 @@ export function createFlightAlert() {
       session.assignment === bearingSteps.coastFromFlight
     ) {
       if (warning === 'Impact risk without thrust') warning = 'Impact risk · ' + session.assignment
-      if (warning === 'Terrain risk without thrust') warning = 'Terrain risk · ' + session.assignment
+      if (warning === 'Terrain risk without thrust')
+        warning = 'Terrain risk · ' + session.assignment
     }
     // Repeating an input (including Scan or a rejected warp request)
     // must not hide a live impact warning for the rest of a descent.
