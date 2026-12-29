@@ -76,6 +76,8 @@ async function openTaggedSpot(page: Page, path: string, tags: string) {
 test('a shared approach and rejected links leave the existing campaign intact', async ({
   page,
 }, info) => {
+  // Each of the seven rejected links boots a new flight and opens Saved flights.
+  test.setTimeout(300_000)
   const pilot = info.project.name === 'chromium' ? await testPilot() : null
   try {
     if (pilot) await pilot.signIn(page)
