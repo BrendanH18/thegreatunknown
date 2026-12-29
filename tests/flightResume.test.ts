@@ -957,6 +957,59 @@ test.each(['unchanged', 'newer flight edit'])(
   },
 )
 
+test.each(['resumed interruption', 'failed recovery refresh'])(
+  'a warp edit still lets the verified save retire an older copy after a %s',
+  async (scenario) => {
+    const resumed = scenario === 'resumed interruption'
+    const { progress, journal, ticks, autosave, announce, write, slot } = setup({
+      recovered: resumed ? 'claimed' : '',
+      writeDelay: 25,
+    })
+    if (resumed) {
+      expect(autosave.claim).toHaveBeenCalledWith('claimed', 'sol')
+      expect(autosave.write).not.toHaveBeenCalled()
+    } else {
+      // Retain the older copy, then fail to refresh it with the survey.
+      ticks.nav.target = 'moon'
+      progress.preserve()
+      await vi.advanceTimersByTimeAsync(0)
+      const older = autosave.write.mock.calls[0]![3]
+      expect(older).toBeTruthy()
+      autosave.write.mockRejectedValueOnce(new DOMException('Disk full', 'QuotaExceededError'))
+      journal.discoveries = ['earth']
+      progress.observe()
+      expect(autosave.write.mock.calls[1]![4]).toBe(older)
+    }
+    expect(write).toHaveBeenCalledOnce()
+    ticks.nav.warp = 2
+    progress.observe()
+    ticks.nav.warp = 1
+    progress.observe()
+    await vi.advanceTimersByTimeAsync(24)
+    expect(autosave.clear).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(1)
+    expect(slot.revision).toBe(2)
+    expect(progress.stats().unsaved).toBe(true)
+    expect(autosave.clear).toHaveBeenCalledExactlyOnceWith('sol')
+    expect(autosave.clear).toHaveBeenCalledBefore(announce)
+    expect(announce).toHaveBeenCalledExactlyOnceWith(null)
+
+    // Collect on the receipt can insert immediately, without a guarded read.
+    journal.sampled = ['earth']
+    progress.observe()
+    expect(autosave.write.mock.calls.at(-1)!).toEqual([
+      { target: ticks.nav.target },
+      2,
+      false,
+      expect.any(String),
+      undefined,
+      {},
+    ])
+    await vi.advanceTimersByTimeAsync(25)
+    expect(progress.surveySave()).toBe('ready')
+  },
+)
+
 test('Collect during retirement compares the old ID and keeps its own new reservation', async () => {
   const { progress, journal, write, autosave } = setup()
   let retire!: () => void
