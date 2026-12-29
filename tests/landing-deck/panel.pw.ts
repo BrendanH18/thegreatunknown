@@ -316,7 +316,11 @@ test('Manual can take over external guidance even at zero thrust', async ({ page
     page.evaluate((owner) => {
       // Keep the same control sample through a change of owner.
       const session = {
-        flight: { paused: false, primary: { body: { id: 'earth', atmosphere: { top: 100_000 } } } },
+        flight: {
+          paused: false,
+          primary: { body: { id: 'earth', atmosphere: { top: 100_000 } } },
+          orbit: { energy: -1, periapsis: 0 },
+        },
         autopilot: { engaged: owner === 'auto' || owner === 'approach' },
         planner: { guidance: owner === 'burn' ? { phase: 'waiting' } : null },
       } as Session
@@ -2018,6 +2022,13 @@ test('paused Level and Manual distinguish a fuel shortfall from a powered climb'
       await show(3, null, sample)
       await expect(forecast).toHaveClass(/ldCaution/)
       await show(3, null, { ...sample, fuel: 300 })
+      if (throttle === 1) {
+        // Three more seconds of full thrust puts the peak beyond Approach's
+        // 5 km limit. At 13% the same fuel still covers the return.
+        await expect(forecast).toHaveText('Impact risk · Check thrust')
+        await expect(forecast).toHaveClass(/ldCaution/)
+        await show(3, null, { ...sample, fuel: 900 })
+      }
       await expect(forecast).not.toHaveClass(/ldCaution/)
     }
   }
