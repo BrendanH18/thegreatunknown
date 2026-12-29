@@ -1383,3 +1383,26 @@ A competing tab may still own the only interruption slot. A failed
 cleanup can also leave an identity check ahead of the next write.
 Wait for the new reward's own warning to clear before leaving.
 An ordinary receipt says nothing about a collection made after it.
+
+## Waiting for rewards on a short phone
+
+The full lesson replay in Chromium caught an [unsaved sample](lead/slow-reward/old-sample.png)
+at 320 × 480. The HUD occupied 24,517 pixels, above the 23,040 limit.
+Most replays miss that frame because the archive verifies quickly.
+The [regression](../../../tests/m6-onboarding/lesson-view.pw.ts) delays the
+browser digest through Scan and Collect. With the earlier build
+`45b1ea56`, both pending stages exceeded the limit on both engines.
+
+The lead ran the same case on Boat `bx_j5wcy3d9` with `df73d582`.
+Both engines passed. Scan and its next actions kept their rectangle
+and all five tap points. Height, the collection limit and the warning
+stay in view. While the receipt is visible and the reward is unsaved,
+centre distance and temperature remain in the accessible description.
+Inspect also leaves out the duplicate sample line. All three readings
+return when the save finishes.
+
+| Engine | Survey pending | Sample pending | Verified |
+| --- | --- | --- | --- |
+| Chromium | [22,428](lead/slow-reward/chromium/survey-pending.png) | [22,720](lead/slow-reward/chromium/sample-pending.png) | [22,864](lead/slow-reward/chromium/sample-verified.png) |
+| Linux WebKit | [22,368](lead/slow-reward/webkit/survey-pending.png) | [22,685](lead/slow-reward/webkit/sample-pending.png) | [22,821](lead/slow-reward/webkit/sample-verified.png) |
+
