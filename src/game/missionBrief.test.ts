@@ -636,6 +636,21 @@ it.each(['enceladus', 'mimas'])('brakes a partial survey turn relative to %s', (
   expect(currentStep({ ...open, flight: { ...fast, clearance: 4501 } }).detail).toContain(
     'Prepare to land',
   )
+  // An early Zero rates can hold height just above the approach zone.
+  // The slight climb is the controller correcting the descent.
+  const high = lifting(16000, 6560, 0.001, 0.005, bodyId, 0)
+  const early = { ...open, flight: high, zeroRates: true }
+  expect(currentStep(early).detail).toBe('Cut · Coast to 4.5 km')
+  expect(currentStep({ ...early, landingOpen: false }).detail).toContain('Landing → Cut')
+  expect(currentStep({ ...early, flight: { ...high, clearance: 4500 } }).detail).toBe(
+    'Auto → Approach',
+  )
+  expect(currentStep({ ...early, zeroRates: false }).detail).toBe('Cut thrust → Orbit')
+  // Rate can also reach a clear orbit while braking an almost complete
+  // turn. Closing the panel alone would leave the assist running.
+  const safe = orbit(bodyId, 4200, 60)
+  expect(currentStep({ ...early, flight: safe }).detail).toBe('Cut · Keep this orbit')
+  expect(currentStep({ ...open, flight: safe }).detail).toContain('Scan')
   const wide = { ...job, proofs: [{ ...reading, bodyId, x: 0, y: 1 }] }
   const braking = {
     ...exploration(wide, falling(87, 0.001)),
@@ -643,7 +658,8 @@ it.each(['enceladus', 'mimas'])('brakes a partial survey turn relative to %s', (
     zeroRates: true,
   }
   const cue = currentStep(braking)
-  expect(cue.detail).toBe('Slowing to 75 m/s')
+  expect(cue.detail).toBe('Drift goal ≤75 m/s')
+  expect(cue.hint).toContain('minutes')
   expect(('Mission · ' + cue.detail + ' · Pace 4×').length).toBeLessThanOrEqual(40)
   expect(currentStep({ ...braking, flight: slow }).detail).toBe('Auto → Approach')
   const coasting = { ...braking, flight: falling(75.8), zeroRates: false, approaching: true }

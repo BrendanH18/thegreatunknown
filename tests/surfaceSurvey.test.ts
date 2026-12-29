@@ -622,11 +622,12 @@ async function firstBearing(bodyId: string, latitude: number, speed: number) {
 
 it.each([
   { bodyId: 'enceladus', percent: 50, latitude: -30, cutSpeed: 100, needsRate: true },
+  { bodyId: 'enceladus', percent: 60, latitude: -30, cutSpeed: 100, needsRate: true, early: true },
   { bodyId: 'mimas', percent: 75, latitude: 0, cutSpeed: 30, needsRate: true },
   { bodyId: 'enceladus', percent: 25, latitude: -30, cutSpeed: 100, needsRate: false },
 ])(
   'lands on $bodyId with the first bearing after Abort at $percent% of the survey burn',
-  async ({ bodyId, percent, latitude, cutSpeed, needsRate }) => {
+  async ({ bodyId, percent, latitude, cutSpeed, needsRate, early = false }) => {
     const run = await firstBearing(bodyId, latitude, cutSpeed)
     const { t, play, ship, log, deck, reading, missionScene, rate, until } = run
     const proof = structuredClone(play.present(1, 0).firstBearing!)
@@ -650,6 +651,19 @@ it.each([
     expect(play.read().message).toContain('Burn aborted')
     play.dispatch({ type: 'warp', factor: 100 })
     expect(t.nav.warp).toBe(100)
+    if (early) {
+      await until(() => (t.current().clearance ?? t.current().altitude) <= 7000, 60)
+      play.dispatch({ type: 'warp', factor: 1 })
+      deck.command({ type: 'toggle' })
+      rate(0)
+      await until(() => Math.abs(reading().vertical) < 0.1, 40)
+      await wait(4)
+      expect(reading().gap).toBeGreaterThan(5000)
+      expect(hint()).toBe('Cut · Coast to 4.5 km')
+      deck.command({ type: 'cut' })
+      deck.command({ type: 'close' })
+      await until(() => (t.current().clearance ?? t.current().altitude) <= 4500, 400)
+    }
     await until(() => t.nav.warp === 1, 60)
     expect(t.current().clearance ?? t.current().altitude).toBeGreaterThan(4000)
     expect(instruments().warning).toBe(
@@ -668,7 +682,7 @@ it.each([
       rate(0)
       await wait(2)
       const slowing = hint()
-      expect(slowing).toContain('Slowing to 75 m/s')
+      expect(slowing).toBe('Drift goal ≤75 m/s')
       deck.command({ type: 'pace' })
       expect(deck.pace).toBe(4)
       // On Mimas the angle passes 45° while still braking. Follow the
