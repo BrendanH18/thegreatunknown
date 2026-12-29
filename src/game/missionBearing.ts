@@ -63,7 +63,11 @@ const saved = ' Your first reading stays on record.'
 function recovery({ landingOpen, zeroRates }: MissionScene, drift: number) {
   if (drift > surveyApproachDrift)
     return {
-      detail: zeroRates ? bearingSteps.slowing : landingOpen ? bearingSteps.zero : bearingSteps.slow,
+      detail: zeroRates
+        ? bearingSteps.slowing
+        : landingOpen
+          ? bearingSteps.zero
+          : bearingSteps.slow,
       hint: 'Open Landing controls. ' + slowDown + saved,
     }
   return {
@@ -148,6 +152,9 @@ export function turnAdvice(scene: MissionScene, first: OrbitReading) {
     detail: bearingSteps.prepare,
     hint:
       'Time warp slows to 1× on final descent. Below 4.5 km Pad gap, open Landing controls. ' +
-      slowDown + ' ' + landing + saved,
+      slowDown +
+      ' ' +
+      landing +
+      saved,
   }
 }

@@ -774,8 +774,7 @@ export function createLandingPanel(
     }
     if (deck.hidden) deck.hidden = false
     const showRates =
-      mode !== 'rate' &&
-      (assignment === bearingSteps.zero || assignment === bearingSteps.slowing)
+      mode !== 'rate' && (assignment === bearingSteps.zero || assignment === bearingSteps.slowing)
     const showAuto = lastAssignment === bearingSteps.slowing && assignment === bearingSteps.approach
     mode = display.mode
     external = controller
@@ -1002,7 +1001,9 @@ export function createLandingPanel(
     // Show the result once beside the instruments, behind safety warnings.
     const showNotice = !critical && !caution && notice
     const feedback =
-      modesMenu && display.message === driftRequired ? driftWarning + ' · ' + backToRate : display.message
+      modesMenu && display.message === driftRequired
+        ? driftWarning + ' · ' + backToRate
+        : display.message
     writeReading(
       note,
       heavy || showNotice || display.message === warning.textContent ? '' : display.message,

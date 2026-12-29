@@ -316,6 +316,20 @@ describe('landing pilot', () => {
     expect(solution.controls.throttle).toBe(1)
   })
 
+  it('keeps the local drift limit and offers Rate where Descend has no parking orbit', () => {
+    const f = flight('enceladus', 4050, -80, 48, 64)
+    const plan = (north: number) =>
+      f.assist.plan(f.body, f.ship, { ...f.read(), east: 48, north }, demand('approach'), idle, 0)
+    expect(plan(64).outcome).toBe('flying')
+    expect(plan(64.01)).toMatchObject({
+      outcome: 'abort',
+      message: expect.stringMatching(/80 m.s.*Rate → Zero rates/),
+      controls: idle,
+      aim: null,
+    })
+    expect(f.plan(demand('rate')).outcome).toBe('flying')
+  })
+
   it('limits rate commands to 10 m/s vertically and 5 m/s on each horizontal axis', () => {
     const f = flight('moon', 500)
     const g = f.run(demand('rate', -30, 15, -15), 25)

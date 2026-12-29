@@ -98,6 +98,28 @@ async function lunarHover() {
   return rig(false, false, false, start)
 }
 
+it('reports zero Rate targets separately from Approach, manual control and movement', async () => {
+  const { t, play, run } = await lunarHover()
+  const deck = t.landing!
+  run()
+  deck.command({ type: 'mode', mode: 'rate' })
+  expect(deck.hovering).toBe(true)
+  for (const axis of ['east', 'north', 'vertical']) {
+    deck.command({ type: 'rate', east: 0, north: 0, vertical: 0, [axis]: 1 })
+    expect(deck.hovering).toBe(false)
+  }
+  deck.command({ type: 'rate', east: 0, north: 0, vertical: 0 })
+  expect(deck.hovering).toBe(true)
+  deck.command({ type: 'mode', mode: 'approach' })
+  deck.command({ type: 'close' })
+  expect(deck.hovering).toBe(false)
+  expect(deck.approaching).toBe(true)
+  deck.command({ type: 'cut' })
+  expect(deck.hovering).toBe(false)
+  expect(deck.approaching).toBe(false)
+  play.dispose()
+})
+
 it('keeps a critical warning eligible through closed-deck trim, burnout and Cut', async () => {
   const { t, ship, play, run } = await lunarHover()
   const deck = t.landing!

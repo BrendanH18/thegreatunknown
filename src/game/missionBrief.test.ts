@@ -25,7 +25,7 @@ import {
 import { telemetry, zeroControls } from '../flight/telemetry'
 import { createEphemeris } from '../physics'
 import { makePort } from '../physics/ports'
-import { cross, times } from '../physics/vectors'
+import { add, cross, norm, times, unit } from '../physics/vectors'
 import { flightReliefBound } from '../planet/flightGround'
 import { createPilot, createShip } from '../ship'
 import { solarSystem } from '../universe'
@@ -607,6 +607,49 @@ it('follows the Enceladus Level climb through Cut, the coast and the actual read
   const planned = { ...clear, nodes: [{ time: 750, normal: 100, prograde: 0, radial: 0 }] }
   expect(missionHint(exploration(repeat, planned))).toContain('Review planned burn')
   tracker.dispose()
+})
+
+it.each(['enceladus', 'mimas'])('brakes a partial survey turn relative to %s', (bodyId) => {
+  const descent = lifting(17000, 4200, -2, 0, bodyId, 0)
+  const { ship, primary } = descent
+  const east = unit(cross(primary.body.pole, ship.position))
+  function falling(speed: number, up = -2) {
+    const velocity = add(add(ship.velocity, east, speed), unit(ship.position), up + 2)
+    const flight = readFlight(createEphemeris(system), { ...ship, velocity })
+    return { ...flight, reliefBound: descent.reliefBound! }
+  }
+  const job = { ...mission('baseline', { ...reading, bodyId }), bodyId, fromId: bodyId }
+  // Eastbound, the ground moves with us. Westbound it moves against us.
+  const fast = falling(-81)
+  expect(norm(fast.ship.velocity)).toBeLessThan(80)
+  const slow = falling(74.99)
+  expect(norm(slow.ship.velocity)).toBeGreaterThan(80)
+  const crew = exploration(job, fast)
+  const first = currentStep(crew)
+  expect(first.detail).toBe('Landing → Rate → Zero rates')
+  expect(('Impact risk · ' + first.detail).length).toBeLessThanOrEqual(48)
+  expect(first.hint).toMatch(/Rate → Zero rates.*75 m.s.*Auto → Approach.*first reading/)
+  const open = { ...crew, landingOpen: true }
+  expect(currentStep(open).detail).toBe('Rate → Zero rates')
+  expect(currentStep({ ...open, flight: falling(79) }).detail).toBe('Rate → Zero rates')
+  expect(currentStep({ ...open, flight: slow }).detail).toBe('Auto → Approach')
+  expect(currentStep({ ...open, flight: { ...fast, clearance: 4501 } }).detail).toContain(
+    'Prepare to land',
+  )
+  const wide = { ...job, proofs: [{ ...reading, bodyId, x: 0, y: 1 }] }
+  const braking = {
+    ...exploration(wide, falling(87, 0.001)),
+    landingOpen: true,
+    zeroRates: true,
+  }
+  const cue = currentStep(braking)
+  expect(cue.detail).toBe('Slowing to 75 m/s')
+  expect(('Mission · ' + cue.detail + ' · Pace 4×').length).toBeLessThanOrEqual(40)
+  expect(currentStep({ ...braking, flight: slow }).detail).toBe('Auto → Approach')
+  const coasting = { ...braking, flight: falling(75.8), zeroRates: false, approaching: true }
+  expect(currentStep(coasting).detail).toBe('Approach in progress')
+  expect(currentStep({ ...braking, flight: falling(0, 0) }).detail).toContain('Scan')
+  expect(currentStep(exploration(job, orbit(bodyId, 4200))).detail).toContain('Coast')
 })
 
 it('keeps two fitted jump fares after the Mars climb and rejects an unaffordable boost', () => {
