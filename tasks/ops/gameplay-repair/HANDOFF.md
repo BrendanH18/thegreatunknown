@@ -328,6 +328,14 @@ for the observer.
   checks the braking leg, a hover and a best-case climb. A long wait,
   a different site, manual flight or extra time hovering can still
   exhaust the tank.
+- The landing reserve covers a local approach. A long powered climb
+  can leave the layer where it applies. In Opus's simulations some
+  Manual climbs drifted beyond 0.5 m/s and some heavy Level climbs
+  continued past 10 km without actionable fuel advice. Monitor fuel
+  during ascent. A missed warning on the return can still be fatal.
+- Confirming Abandon ends the survey's warp protection. Check the
+  orbit before accelerating again. After filing, Zero rates can take
+  several simulated minutes to remove sideways drift.
 - Saving cannot replace a damaged oversized backup safely. Preserve
   the file and resolve the warning. Storage failure, unsafe flight
   and an occupied interruption slot can all prevent a new checkpoint.

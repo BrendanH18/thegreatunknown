@@ -2033,3 +2033,14 @@ guard against warping through the surface on the same pass.
 Eight small-phone replays slowed to 1×, including four reloads.
 Three controller replays continued to full support with five merit
 and an intact hull.
+
+Opus 5.6 High approved both rechecks. In OP152 the old warp code
+reproduced three crashes. Keeping the report on file, accepting
+Ground truth and running out of fuel all preserved the new slowdown.
+OP153 independently reproduced all nine Level failures. On the
+revision, 131 simulated pilots followed the first available action
+and landed. Another 23 flights had no action to follow, and 35
+deliberately ignored the early prompts. A long climb can still
+exhaust the tank beyond the local guidance limits. See the
+[review notes](reviews/LOG.md#integrated-gameplay-reviews--opus-56-high)
+and [remaining limits](tasks/ops/gameplay-repair/HANDOFF.md#limits-before-promotion).

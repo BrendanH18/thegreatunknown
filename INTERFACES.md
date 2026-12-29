@@ -2289,8 +2289,11 @@ On pause, local guidance can coast with zero measured throttle.
 and a settling allowance. The ascent check above the atmosphere budgets
 the remaining speed to reach orbit. For Rate, budget the remaining drop
 and the cost of maintaining a requested descent. Allow for a slow powered
-arrival on deployed pads and for liftoff. On airless bodies from 40 m
-to 5 km, include the fall back from a climb on a bound trajectory.
+arrival on deployed pads and for liftoff. Between 40 m and 5 km
+include the fall back from a bound climb. In air this check covers
+slow descents and climbs in free flight. Allow for drag on Rate
+without assuming denser air below. In dense air the vacuum braking
+estimate no longer applies after Approach takes control.
 Budget the controller's braking and taper to 8 m and a 16 s Settle.
 For Rate, Level and Manual allow 15 s of hover to switch modes.
 Only suggest Auto → Approach over a clear site with room to brake,
@@ -2531,11 +2534,14 @@ passed. A clear orbit, an outbound escape or an old report does not
 acquire a new lock. The check runs on the warp command and during
 the coast. It needs no new field in the save.
 
-For the landing panel, estimate the cost of a slow powered descent
-using local drag at the current density and mass. Leave the last
-40 m fully powered in the estimate. When a fixed throttle lets
-the ship climb, include time to select Approach and coast to the
-peak. Suppress that suggestion if the rise would take the ship
-above 5 km. During a return through the ceiling, a braking warning
-takes precedence over fuel advice. The panel never applies thrust
-or changes mode on the strength of an estimate.
+For the landing panel, leave the last 40 m fully powered in the
+estimate. When a fixed throttle lets the ship climb, include time
+to select Approach and coast to the peak. Suppress that suggestion
+if the rise would take the ship above 5 km. In Manual or Level
+with drift below 0.5 m/s, follow a bound rise or unpowered return
+through the 4.5–10 km band. When the reserve allows, show Cut, then
+the coast to the peak or back to 5 km. Recheck Approach on return.
+An urgent braking warning takes precedence over fuel advice.
+The panel never applies thrust or changes mode on the strength of
+an estimate. A long powered climb beyond this band can run dry
+without another warning.
