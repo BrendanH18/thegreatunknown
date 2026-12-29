@@ -1123,3 +1123,22 @@ and run non-browser checks on their respective Boats.
 | Lead | `bx_bxy27eqj` | Measure the open landing panel before and after pausing, sound selection and Flights on touch WebKit. |
 | OP140 | `bx_xxvj92pf` | Opus 5.6 High Recheck OP138 and OP139 follow-ups together. Check the advice, high hold, Mimas scan, short portrait Moon coast, controls, before and after counts and regressions. |
 | Lead | `bx_v9zzuq7w` | Build from clean output, verify all release inventory bytes and freeze for the final cross-browser run. |
+| Lead | `bx_d7f9q296` | Combined · chromium · production flight and interface checks 1 of 4 |
+| Lead | `bx_rzkzpy77` | Combined · chromium · production flight and interface checks 2 of 4 |
+| Lead | `bx_4watgwfb` | Combined · chromium · production flight and interface checks 3 of 4 |
+| Lead | `bx_k9z8d6n4` | Combined · chromium · production flight and interface checks 4 of 4 |
+| Lead | `bx_y4a395vz` | Combined · chrome · production flight and interface checks 1 of 4 |
+| Lead | `bx_vxn2236g` | Combined · chrome · production flight and interface checks 2 of 4 |
+| Lead | `bx_2xqtwhez` | Combined · chrome · production flight and interface checks 3 of 4 |
+| Lead | `bx_tb3r56gw` | Combined · chrome · production flight and interface checks 4 of 4 |
+| Lead | `bx_qe647yun` | Combined · webkit · production flight and interface checks 1 of 4 |
+| Lead | `bx_64x9564p` | Combined · webkit · production flight and interface checks 2 of 4 |
+| Lead | `bx_renqnadc` | Combined · webkit · production flight and interface checks 3 of 4 |
+| Lead | `bx_y57f7hyy` | Combined · webkit · production flight and interface checks 4 of 4 |
+| Lead | `bx_sy9ve5dg` | Check closed landing alerts in five early Rate holds and a phone flight after an aborted survey burn. |
+| Lead | `bx_q6ua5v9u` | Reproduce the reminder masking the Cut control in the flight strip and check both Impact and Terrain wording. |
+| Lead | `bx_smnjtbhe` | Combined · Check active tutorial, abort and comparison against HUD budget in chromium |
+| Lead | `bx_wvx5t9sr` | Combined · Check active tutorial, abort and comparison against HUD budget in webkit |
+| Lead | `bx_bc2g8gr3` | Combined · Measure offered lesson, cockpit, first ignition and feedback in chromium including the unfinished tutorial |
+| Lead | `bx_df8msgce` | Combined · Measure offered lesson, cockpit, first ignition and feedback in webkit including the unfinished tutorial |
+| OP141 | `bx_nw3ayw8s` | Opus 5.6 High Check pause and resume telemetry, direct trim, Cut, and the longer lunar test crossing. Verify commands and warnings remain accurate. |
