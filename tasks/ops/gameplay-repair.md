@@ -1098,3 +1098,4 @@ and run non-browser checks on their respective Boats.
 | OP136 | `bx_umbbtbfa` | Opus 5.6 High Recheck OP134's two variants. Check recovery of claimed and refreshed copies when time warp changes and an older interruption remains. |
 | OP137 | `bx_7ngj9rhc` | Opus 5.6 High Verify the delayed Scan and Collect warnings in the short portrait tutorial, coverage and stills. |
 | Lead | `bx_j5wcy3d9` | Replay OP135 early Rate and near-orbit cases, timed storage and the matched control layout across browser engines. |
+| OP138 | `bx_r28un3nf` | Opus 5.6 High Verify early Rate, coasting advice above 4.5 km and the second reading from a clear orbit. Check control reachability and the drift goal. |
