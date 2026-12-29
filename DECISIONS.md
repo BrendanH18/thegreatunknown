@@ -1,5 +1,13 @@
 # Decision record
 
+## 2026-12-28 · Independent reviews
+
+The owner's choice of Claude Opus 5.6 High for this project supersedes
+the reviewer selections below. The [project instructions](AGENTS.md#execution)
+now exclude Fable from every review. The two unfinished reviews were
+cancelled. Opus reassessed the changes from the beginning of the
+[gameplay repair pass](reviews/LOG.md#integrated-gameplay-reviews--opus-56-high).
+
 ## 2026-12-14 · Reviewer for the rest of this run
 
 The owner switched the independent reviewer from Fable 5.2 to Opus 5.5
