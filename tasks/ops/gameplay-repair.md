@@ -1448,3 +1448,4 @@ and run non-browser checks on their respective Boats.
 | Lead | `bx_m7bt96dz` | Pair 5 on a fresh sandbox. Compare launch times across five browsers, running the repair build first. |
 | Lead | `bx_hbs5gusn` | Pair 6 on a fresh sandbox. Compare launch times across five browsers, running the previous build first. |
 | Lead | `bx_6x5sq56a` | Pair 7 on a fresh sandbox. Compare launch times across five browsers, running the repair build first. |
+| OP27 | `bx_8zzxyet8` | Opus 5.6 High Final independent review of the whole gameplay repair since 28e6e9c2. Judge the combined player journeys, the fixes and rechecks, actual evidence, release claims and remaining risks. |
