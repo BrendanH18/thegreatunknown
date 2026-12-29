@@ -72,7 +72,8 @@ const shortTips: Partial<Record<Invitation | Hint['stage'] | 'replay', Tip>> = {
   offer: [offers.offer[0], 'Scan Earth. Try a short burn.'],
   surveyed: offers.surveyed,
   sampled: offers.sampled,
-  retarget: offers.retarget,
+  // Resume lesson and Skip already sit beside the target cue.
+  retarget: ['Target → Earth', ''],
   guiding: ['', 'Burn stays armed.'],
   custom: offers.custom,
   target: ['Select Earth', 'The scanner follows your target.'],
@@ -368,6 +369,7 @@ export function lessonView(
       label = value === 'offer' || value === 'guiding' ? 'Start lesson' : 'Resume lesson'
     start.hidden = !label
     start.textContent = label
+    start.ariaDescription = value === 'retarget' ? offers.retarget[1] : null
     start.ariaHasPopup = openOrbit ? 'dialog' : null
     const armed = action === 'abortBurn' || plan === 'guiding'
     skip.hidden = replay

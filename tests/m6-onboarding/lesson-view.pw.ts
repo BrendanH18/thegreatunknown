@@ -91,6 +91,74 @@ async function delayVerification(page: Page) {
   })
 }
 
+for (const offered of [false, true]) {
+  const kind = offered ? 'invitation' : 'lesson'
+  test(`Moon coast after collecting dust keeps the ${kind} and sound controls clear`, async ({
+    page,
+  }) => {
+    const { button, stage, lesson, feedback, guidance } = await openingLesson(page, offered)
+    const verify = await delayVerification(page)
+    const scan = page.locator('.scan')
+    const warning = page.locator('.saveWait')
+    await scan.tap()
+    await advance(page, 260)
+    await scan.tap()
+    await advance(page, 8)
+    await expect(feedback).toContainText(/Unsaved.*Earth orbital dust/)
+
+    // Switching targets replaces the receipt, but cannot verify the save.
+    await button('Select target').tap()
+    await button('Moon').tap()
+    await advance(page, 8)
+    await stage(offered ? 'offer' : 'target')
+    await expect(feedback).toBeHidden()
+    await expect(warning).toBeInViewport({ ratio: 1 })
+    await opening(page, 'selected', true)
+    await verify.evaluate((finish) => finish())
+    await expect(warning).toBeHidden()
+
+    await button('Open map').tap()
+    await page.locator('dialog.picker').getByRole('button', { name: /^Autopilot/ }).tap()
+    await page.getByRole('radio', { name: 'Moon', exact: true }).tap()
+    await button('Engage').tap()
+    await advance(page, 40)
+    await expect(guidance).toHaveAttribute('data-auto', 'coasting')
+    await expect(lesson).toContainText('Target → Earth')
+    if (offered)
+      await expect(button('Resume lesson')).toHaveAccessibleDescription(
+        'Select Earth to continue the lesson.',
+      )
+    const stop = button('Disengage')
+    const speaker = page.locator('.flight-sound .soundOptions')
+    for (const cockpit of [false, true]) {
+      if (cockpit) {
+        await page.locator('.cycleView').tap()
+        await advance(page, 8)
+      }
+      const name = cockpit ? 'cockpit' : 'chase'
+      await opening(page, name, true, cockpit ? instrumentFace(320, 480) : undefined)
+      await speaker.tap()
+      await advance(page, 8)
+      await snap(page, name + '-sound')
+      expect((await page.evaluate(layout)).issues).toEqual([])
+      for (const control of [
+        button('Pause'),
+        stop,
+        button('Enable sound'),
+        button('Fly silent'),
+        speaker,
+        ...await lesson.locator('button:visible').all(),
+      ])
+        await reachable(control)
+      await speaker.tap()
+      await advance(page, 8)
+    }
+    await stop.tap()
+    await advance(page, 8)
+    await expect(guidance).toBeHidden()
+  })
+}
+
 test('a pending save keeps the warning when the receipt clears or the target changes', async ({
   page,
 }) => {
