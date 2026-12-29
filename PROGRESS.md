@@ -2086,3 +2086,10 @@ The [checkpoint test](tasks/ops/gameplay-repair/HANDOFF.md#browser-checks-after-
 now compares against the last Sandbox autosave before recovery. All ten
 focused browser runs passed on Boat. CI splits each browser across five
 jobs to give landing and mission tests separate time budgets.
+
+The [two-device check](tasks/ops/gameplay-repair/HANDOFF.md#shared-flights-on-two-devices)
+now leaves Earth on the phone before the desktop saves Sandbox. A
+35-second replay reproduced the unwanted Earth upload and verified
+the new sequence through conflict recovery. The shared approach test
+has time for all seven rejected links. Eleven tests moved out of the
+last group, with all 484 cases still listed once per browser.

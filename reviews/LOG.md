@@ -2597,3 +2597,23 @@ the last write and pauses the coast before the test reads Sandbox.
 On `bx_975bndsm` the reviewer reproduced the five group lists and
 passed all 13 workflow tests. The first and last groups still have
 the same workload. Slow runners could still hit a time limit.
+
+## Shared flight checks · 29 December 2026 UTC
+
+Claude Opus 5.6 High approved `6945caac` subject to the
+[Chromium replays](../tasks/ops/gameplay-repair/HANDOFF.md#shared-flights-on-two-devices)
+and static checks. The reviewer traced the cloud status across all
+three modes and confirmed that the homepage does not open the flight
+archive. A write already in progress could still finish late. The
+test continues to check the specific Sandbox conflict and the full
+cloud record after recovery.
+
+A second Opus 5.6 High review approved `3726750b` to `901cb776`.
+On `bx_dwm8e9gy` the reviewer matched both sets of group weights
+to the full list of 484 cases per browser. The reviewer confirmed
+that the link and save assertions were intact and flagged the short
+time left to upload traces and the old four-group contributor command.
+
+An independent Opus 5.6 High source review approved the correction
+in `d5135ef7`. Only the end-to-end jobs gained time. A cancelled or
+timed-out job still fails verification and could still lose its trace.

@@ -520,3 +520,44 @@ waited for Sandbox to advance from revision 1 to 2. Linux WebKit
 (`bx_9v4svrxa`) passed all four journeys. The
 [independent review](../../../reviews/LOG.md#browser-checks--29-december-2026-utc)
 also checked that the workflow still requires every group to pass.
+
+## Shared flights on two devices
+
+On `3726750b`, the [Chromium trace](https://github.com/BrendanH18/thegreatunknown/actions/runs/52620076883/job/162832062878)
+showed the phone uploading Earth eight seconds before the desktop
+saved Sandbox. Both writes succeeded. The desktop correctly reported
+an available Earth save before the test reached the Sandbox conflict.
+At `6945caac` the phone returns to the homepage before the desktop
+begins. Two Chromium runs passed on `bx_kayu9fw6`.
+
+On `bx_s4n8nsqm`, a temporary 35-second pause during desktop setup
+reproduced the extra Earth save with the old sequence. With the same
+pause the new sequence passed the conflict, cancellation, reload,
+restore and backup checks. The cloud record stayed unchanged.
+The committed test has no added delay.
+
+In the [last Chromium group](https://github.com/BrendanH18/thegreatunknown/actions/runs/52620076883/job/162832063022)
+the seventh rejected link opened 170 seconds into a 180-second test.
+At `901cb776` this one journey has five minutes to check all seven
+links, the local and cloud records and the absence of writes.
+Both Chromium repeats passed on `bx_s4n8nsqm`. Chrome and Linux
+WebKit also passed on `bx_kayu9fw6`.
+
+The [WebKit signup check](https://github.com/BrendanH18/thegreatunknown/actions/runs/52620076883/job/162832063105)
+clicked the expected link but received no response before teardown.
+Six unchanged runs passed on `bx_djr6p4bf`. The cause of the stalled
+navigation remains unknown.
+
+On `bx_kayu9fw6` the five group lists matched all 484 tests once
+each in Chromium, Chrome and WebKit. The groups now contain 141,
+102, 63, 68 and 110 cases. Eleven moved from the last group to the
+fourth. All tests still run without retries.
+The 13 workflow tests, three TypeScript checks, lint and formatting
+passed on the same tree as `901cb776`.
+
+The last Chromium job took 34.5 minutes including setup. At
+`d5135ef7` the end-to-end jobs have a 45-minute limit to leave time
+for traces on slow runners. The 13 workflow tests and formatting
+passed again. Listing the updated contributor example returned all 63
+tests in Chrome's third group. See the
+[independent reviews](../../../reviews/LOG.md#shared-flight-checks--29-december-2026-utc).
