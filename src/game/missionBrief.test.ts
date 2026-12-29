@@ -650,7 +650,10 @@ it.each(['enceladus', 'mimas'])('brakes a partial survey turn relative to %s', (
   // turn. Closing the panel alone would leave the assist running.
   const safe = orbit(bodyId, 4200, 60)
   expect(currentStep({ ...early, flight: safe }).detail).toBe('Cut · Keep this orbit')
-  expect(currentStep({ ...open, flight: safe }).detail).toContain('Scan')
+  expect(currentStep({ ...open, flight: safe }).detail).toContain('Close panel → Scan')
+  expect(currentStep({ ...open, flight: { ...safe, target: null } }).detail).toContain(
+    'Close panel → Target',
+  )
   const wide = { ...job, proofs: [{ ...reading, bodyId, x: 0, y: 1 }] }
   const braking = {
     ...exploration(wide, falling(87, 0.001)),

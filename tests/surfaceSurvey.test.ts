@@ -18,7 +18,7 @@ import { currentRecord, verifyFlight } from '../src/game/flightRecord'
 import { quoteJump } from '../src/game/jump'
 import { surveyCourse } from '../src/game/missionBearing'
 import { buildMissionBoard, missionHint } from '../src/game/missionBrief'
-import { separation } from '../src/game/missionOrbit'
+import { canCoastForReading, separation } from '../src/game/missionOrbit'
 import { createMissionTracker } from '../src/game/missionTracker'
 import { createForecast, createOrbitStepper } from '../src/physics'
 import { createPilot } from '../src/ship'
@@ -620,6 +620,48 @@ async function firstBearing(bodyId: string, latitude: number, speed: number) {
   return resume(log.snapshot())
 }
 
+async function interruptTurn(run: ReturnType<typeof flightControls>, percent: number) {
+  const { t, play, until } = run
+  await planSurvey(run)
+  play.dispatch({ type: 'execute' })
+  await until(() => play.read().planner?.guidance?.phase === 'burning', 120)
+  // Use the settled ignition time, excluding the long coast and alignment.
+  const { ignition, duration } = play.read().planner!.guidance!
+  await until(() => t.current().time >= ignition + (duration * percent) / 100, 30)
+  expect(play.read().planner?.guidance?.phase).toBe('burning')
+  play.dispatch({ type: 'abortBurn' })
+  expect(play.read().message).toContain('Burn aborted')
+}
+
+it('releases Rate when a late survey stop reaches a clear orbit', async () => {
+  const run = await firstBearing('enceladus', -30, 100)
+  const { t, play, ship, game, deck, missionScene, rate, until } = run
+  const hint = () => missionHint(missionScene())
+  await interruptTurn(run, 85)
+  // A light ship can turn its remaining fall into a clear pass.
+  ship.fuel = 1500
+  t.refresh(game.journal.upgrades.engine)
+  play.dispatch({ type: 'warp', factor: 100 })
+  await until(() => t.nav.warp === 1, 60)
+  expect(hint()).toContain('Zero rates')
+  const reacting = t.current().time + 5
+  await until(() => t.current().time >= reacting, 6)
+  deck.command({ type: 'toggle' })
+  rate(0)
+  await until(() => canCoastForReading(t.current()), 20)
+  expect(deck.hovering).toBe(true)
+  expect(hint()).toBe('Cut · Keep this orbit')
+  deck.command({ type: 'cut' })
+  expect(deck.hovering).toBe(false)
+  expect(hint()).toContain('Close panel → Scan')
+  deck.command({ type: 'close' })
+  expect(hint()).toContain('Scan at 1×')
+  play.dispatch({ type: 'scan' })
+  await until(() => t.missions!.ledger.active?.proofs.length === 2, 6)
+  expect(canCoastForReading(t.current())).toBe(true)
+  expect(hint()).toContain('File report')
+}, 30000)
+
 it.each([
   { bodyId: 'enceladus', percent: 50, latitude: -30, cutSpeed: 100, needsRate: true },
   { bodyId: 'enceladus', percent: 60, latitude: -30, cutSpeed: 100, needsRate: true, early: true },
@@ -640,15 +682,7 @@ it.each([
       await until(() => t.current().time >= end, seconds + 1)
     }
 
-    await planSurvey(run)
-    play.dispatch({ type: 'execute' })
-    await until(() => play.read().planner?.guidance?.phase === 'burning', 120)
-    // Use the settled ignition time, excluding the long coast and alignment.
-    const { ignition, duration } = play.read().planner!.guidance!
-    await until(() => t.current().time >= ignition + (duration * percent) / 100, 30)
-    expect(play.read().planner?.guidance?.phase).toBe('burning')
-    play.dispatch({ type: 'abortBurn' })
-    expect(play.read().message).toContain('Burn aborted')
+    await interruptTurn(run, percent)
     play.dispatch({ type: 'warp', factor: 100 })
     expect(t.nav.warp).toBe(100)
     if (early) {
