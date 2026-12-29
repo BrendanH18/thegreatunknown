@@ -714,6 +714,11 @@ it.each([
     play.dispatch({ type: 'warp', factor: 1 })
     await until(() => t.current().warp === 1, 2)
     expect(strip()).toBe('Impact risk · Scan at 1×')
+    // Scanning spends no fuel. An empty tank only rules out a burn.
+    const dry = play.read()
+    const dryFlight = { ...dry.flight, ship: { ...dry.flight.ship, fuel: 0 } }
+    const dryAlert = createFlightAlert()({ ...dry, flight: dryFlight }, false, null)
+    expect(dryAlert.warning).toBe('Impact risk · Scan at 1×')
     // Even with an otherwise valid reading, a sudden drop in clearance
     // at speed must keep the urgent thrust warning ahead of Scan.
     const session = play.read()
@@ -735,6 +740,30 @@ it.each([
     play.dispatch({ type: 'scan' })
     expect(game.stats().scanning, play.read().message).toBe(bodyId)
     await until(() => t.missions!.ledger.active?.proofs.length === 2, 5)
+    // Completing the report doesn't lift the ship out of its descent.
+    // Try a fresh warp request before filing, after filing and on reload.
+    if (percent !== 92) expect(t.missions!.file(t.current().time)).toContain('+3 merit')
+    const coast = percent === 98 ? await resume(run.log.snapshot()) : run
+    const { play: pilot, t: clock } = coast
+    expect(pilot.present(1, 0).firstBearing).toBeNull()
+    pilot.dispatch({ type: 'warp', factor: 100 })
+    expect(clock.nav.warp).toBe(100)
+    if (percent === 100) {
+      // The full turn's forecast clears again before it reaches the ground.
+      await coast.until(() => canCoastForReading(clock.current()), 90)
+      expect(clock.nav.warp).toBe(100)
+    } else {
+      await coast.until(() => clock.nav.warp === 1, 60)
+      const f = clock.current()
+      expect(f.clearance ?? f.altitude).toBeGreaterThan(4000)
+      expect(f.clearance ?? f.altitude).toBeLessThanOrEqual(4500)
+      expect(flightInstruments(coast)().message).toBe('Back to 1× · Prepare to land')
+      pilot.dispatch({ type: 'warp', factor: 100 })
+      expect(clock.nav.warp).toBe(1)
+      expect(pilot.read().message).toContain('Warp limit 1×')
+    }
+    expect(coast.ship.integrity).toBe(1)
+    expect(clock.missions!.merit).toBe(percent === 92 ? 2 : 5)
   },
   30000,
 )
@@ -1032,6 +1061,9 @@ it.each([
       active: null,
       reports: [{ kind: 'survey' }, { kind: 'baseline', bodyId, proofs: [first, second] }],
     })
+    filed.play.present(1, 0)
+    filed.play.dispatch({ type: 'warp', factor: 1000 })
+    expect(filed.t.nav.warp).toBe(1000)
   },
   30000,
 )

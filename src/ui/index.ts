@@ -75,14 +75,22 @@ function bearingAction({ assignment, flight, planner, firstBearing }: Session) {
     !firstBearing ||
     firstBearing.bodyId !== flight.primary.body.id ||
     planner?.guidance ||
-    flight.controls.throttle ||
-    !flight.ship.fuel
+    flight.controls.throttle
   )
     return
   if (flight.nodes.length) {
-    if (assignment === bearingSteps.review) return 'Orbit → Review burn'
+    if (flight.ship.fuel && assignment === bearingSteps.review) return 'Orbit → Review burn'
     return
   }
+  // A reading needs no propellant. At warp the mission asks for 1×
+  // before it checks the selected target.
+  if (assignment?.endsWith('Return to 1× to scan'))
+    return flight.target?.body.id === firstBearing.bodyId
+      ? 'Return to 1× to scan'
+      : bearingSteps.target
+  if (assignment?.endsWith(bearingSteps.scan)) return 'Scan at 1×'
+  if (assignment?.endsWith(bearingSteps.target)) return bearingSteps.target
+  if (!flight.ship.fuel) return
   switch (assignment) {
     case bearingSteps.plan:
       return 'Orbit → Survey course'
@@ -93,14 +101,6 @@ function bearingAction({ assignment, flight, planner, firstBearing }: Session) {
     case bearingSteps.prepare:
       return 'Prepare to land'
   }
-  // The second reading includes the angle before the instruction. At
-  // warp the mission asks for 1× before it checks the selected target.
-  if (assignment?.endsWith('Return to 1× to scan'))
-    return flight.target?.body.id === firstBearing.bodyId
-      ? 'Return to 1× to scan'
-      : bearingSteps.target
-  if (assignment?.endsWith(bearingSteps.scan)) return 'Scan at 1×'
-  if (assignment?.endsWith(bearingSteps.target)) return bearingSteps.target
   return landingStep(assignment)
 }
 

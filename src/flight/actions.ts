@@ -148,9 +148,25 @@ export function createActions(t: Ticks, io: IO) {
   function steering() {
     return pressed !== null || axes.some((axis) => extra[axis] || keyboard[axis])
   }
-  // A vertical launch may leave a moon before the planned turn. Give the
-  // pilot one chance to brake, then honour a deliberate outbound coast.
-  function checkSurveyCoast(first: OrbitReading) {
+  function checkSurveyCoast() {
+    const first = session.firstBearing
+    if (!first) {
+      // Taking the second reading or filing it does not change the fall.
+      // Protect the rest of this pass, including after a reload. An old
+      // report must not limit a later trip or an outbound escape.
+      const ledger = t.missions?.ledger
+      const order = ledger?.active
+      const last = order?.kind === 'baseline' ? order : ledger?.reports.at(-1)
+      const second = last?.kind === 'baseline' ? last.proofs[1] : undefined
+      if (second?.type !== 'reading' || second.bodyId !== t.ship.frameId) return Infinity
+      const flight = t.current()
+      const { period } = flight.orbit
+      if (!period || flight.time - second.time >= period) return Infinity
+      const limit = surveyWarpLimit(flight, second)
+      return limit === 'escape' ? Infinity : limit
+    }
+    // A vertical launch may leave a moon before the planned turn. Give the
+    // pilot one chance to brake, then honour a deliberate outbound coast.
     const limit = surveyWarpLimit(t.current(), first)
     if (limit !== 'escape') {
       escapeNoticeFor = null
@@ -478,10 +494,11 @@ export function createActions(t: Ticks, io: IO) {
         // An unavailable rate must not count as accepting the risk of escape.
         if (t.nav.paused) return refuseWarp('Warp unavailable')
         if (rate > 1 && t.landing?.assisted) return refuseWarp(assistLock)
-        if (rate > 1 && session.firstBearing && !planning.display.guidance) {
-          if (t.landing?.local) return refuseWarp('Landing gear · Warp locked at 1×')
-          if (steering()) return refuseWarp(steeringLock)
-          const limit = checkSurveyCoast(session.firstBearing)
+        if (rate > 1 && !planning.display.guidance) {
+          if (session.firstBearing && t.landing?.local)
+            return refuseWarp('Landing gear · Warp locked at 1×')
+          if (session.firstBearing && steering()) return refuseWarp(steeringLock)
+          const limit = checkSurveyCoast()
           if (limit === 'escape') return refuseWarp(escapePrompt)
           if (rate > limit) return refuseWarp('Check survey path · Warp limit ' + limit + '×')
         }
@@ -590,12 +607,15 @@ export function createActions(t: Ticks, io: IO) {
     const guiding = t.planning.display.guidance !== null
     const drops = t.stats().warpDrops
     const supported = t.ship.landed
-    if (!automatic && !guiding && session.firstBearing && t.nav.warp > 1) {
-      const limit = checkSurveyCoast(session.firstBearing)
+    if (!automatic && !guiding && t.nav.warp > 1) {
+      const limit = checkSurveyCoast()
       if (limit === 'escape') {
         if (t.warp(1)) note('Leaving moon · Check survey path', 'alert')
-      } else if (t.nav.warp > limit && t.warp(limit))
-        note('Back to ' + limit + '× · Check survey path', 'alert')
+      } else if (t.nav.warp > limit && t.warp(limit)) {
+        const advice =
+          limit === 1 && !session.firstBearing ? 'Prepare to land' : 'Check survey path'
+        note('Back to ' + limit + '× · ' + advice, 'alert')
+      }
     } else if (
       automatic ||
       guiding ||
