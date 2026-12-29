@@ -1,5 +1,18 @@
 import type { Flight, OrbitReading } from '../core/contracts'
 import { readingAngle } from '../core/missions'
+import { norm } from '../physics/vectors'
+
+/** Tangential speed in the rotating frame used by the landing instruments. */
+export function groundDrift({ primary, ship }: Flight, up: number) {
+  const { position: p, velocity: v } = ship
+  const { spinRate, pole } = primary.body
+  const radial = up / norm(p)
+  return Math.hypot(
+    v.x - radial * p.x - spinRate * (pole.y * p.z - pole.z * p.y),
+    v.y - radial * p.y - spinRate * (pole.z * p.x - pole.x * p.z),
+    v.z - radial * p.z - spinRate * (pole.x * p.y - pole.y * p.x),
+  )
+}
 
 export function clearOfSurface(f: Flight) {
   const { ship, altitude, density } = f

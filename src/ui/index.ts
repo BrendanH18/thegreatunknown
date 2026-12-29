@@ -83,6 +83,10 @@ function bearingAction({ assignment, flight, planner, firstBearing }: Session) {
       return 'Check escape in Orbit'
     case bearingSteps.prepare:
       return 'Prepare to land'
+    case bearingSteps.slow:
+      return bearingSteps.slow
+    case bearingSteps.slowing:
+      return bearingSteps.slowing
     case bearingSteps.land:
       return 'Landing → Approach'
   }

@@ -104,6 +104,10 @@ export interface MissionScene {
   readonly landingOpen?: boolean
   /** To orbit still owns the ship, including with the surface panel closed. */
   readonly ascending?: boolean
+  /** Rate is targeting zero on all three axes. The ship can still be moving. */
+  readonly zeroRates?: boolean
+  /** Local Approach is flying, including with the landing panel closed. */
+  readonly approaching?: boolean
   readonly journal: Journal
   readonly shipLog: ShipLog
   readonly samples: readonly FieldSample[]

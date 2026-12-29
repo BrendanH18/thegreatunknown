@@ -1,10 +1,10 @@
 import { farSide, floorRadius } from '../autopilot/orbits'
 import type { Flight, MissionScene, OrbitReading } from '../core/contracts'
-import { baselineDegrees, bearingSteps } from '../core/missions'
+import { baselineDegrees, bearingSteps, surveyApproachDrift } from '../core/missions'
 import { bearingPlan } from '../physics/bearingPlan'
 import { inner, norm } from '../physics/vectors'
 import { ascentGoal } from '../ship/landingAscent'
-import { canCoastForReading, separation } from './missionOrbit'
+import { canCoastForReading, groundDrift, inOrbit, separation } from './missionOrbit'
 
 /** A short survey arc can fit where To orbit has no room for a parking orbit. */
 export function needsSurveyTurn(flight: Flight) {
@@ -57,12 +57,29 @@ export function surveyWarpLimit(flight: Flight, first: OrbitReading) {
 }
 
 const landing = 'At a clear hover choose Rate → Settle −0.5.'
+const slowDown = `If Drift is above ${surveyApproachDrift} m/s, choose Rate → Zero rates. Wait for Drift to fall to ${surveyApproachDrift} m/s or less before Auto → Approach.`
+const saved = ' Your first reading stays on record.'
+
+function recovery({ landingOpen, zeroRates }: MissionScene, drift: number) {
+  if (drift > surveyApproachDrift)
+    return {
+      detail: zeroRates ? bearingSteps.slowing : landingOpen ? bearingSteps.zero : bearingSteps.slow,
+      hint: 'Open Landing controls. ' + slowDown + saved,
+    }
+  return {
+    detail: landingOpen ? bearingSteps.approach : bearingSteps.land,
+    hint: 'Land with Auto → Approach. ' + landing + saved,
+  }
+}
 
 /** A vertical pass can earn the first reading, but coasting on it can
  * carry the pilot into the ground or out of a small moon's reach. */
-export function turnAdvice({ flight, landingOpen }: MissionScene, first: OrbitReading) {
-  if (canCoastForReading(flight) || separation(flight, first) >= baselineDegrees) return
+export function turnAdvice(scene: MissionScene, first: OrbitReading) {
+  const { flight, landingOpen, zeroRates, approaching } = scene
+  if (canCoastForReading(flight)) return
   const { ship, nodes, primary, altitude, controls } = flight
+  const wide = separation(flight, first) >= baselineDegrees
+  if (wide && nodes.length) return
   if (nodes.length)
     return {
       detail: bearingSteps.review,
@@ -71,7 +88,27 @@ export function turnAdvice({ flight, landingOpen }: MissionScene, first: OrbitRe
   // Keep the ordinary Launch → To orbit instructions on larger worlds.
   if (!needsSurveyTurn(flight)) return
   const top = flight.reliefBound ?? 0
+  const gap = flight.clearance ?? altitude
   const up = inner(ship.position, ship.velocity) / norm(ship.position)
+  const leavingClear = clearDeparture(flight)
+  // The turn can pass 45° during a long stop. Keep the recovery in
+  // sight through that crossing and through tiny positive Up readings
+  // while Rate holds height. A clear orbit or settled hover can scan.
+  if (ship.fuel && gap > 0 && !leavingClear && !inOrbit(flight)) {
+    const drift = groundDrift(flight, up)
+    if (approaching && (!wide || gap > 40 || drift >= 0.5))
+      return {
+        detail: bearingSteps.approaching,
+        hint: 'Let Approach reach a low hover. ' + landing + saved,
+      }
+    if (
+      gap <= approachHeight &&
+      (zeroRates || up <= 0) &&
+      (!wide || drift > surveyApproachDrift || (zeroRates && drift >= 0.5))
+    )
+      return recovery(scene, drift)
+  }
+  if (wide) return
   // A fresh launch after landing owns the instructions up to here.
   if (up > 0 && altitude <= top) return
   if (controls.throttle && up > 0 && altitude > top)
@@ -89,8 +126,6 @@ export function turnAdvice({ flight, landingOpen }: MissionScene, first: OrbitRe
       detail: 'Out of fuel · Check saved flights',
       hint: 'Check Flights → New & saved flights for an earlier checkpoint.',
     }
-  const gap = flight.clearance ?? altitude
-  const leavingClear = clearDeparture(flight)
   if (!leavingClear && primary.soi - primary.body.radius - top < 5000 && up > 0)
     return {
       detail: bearingSteps.brake,
@@ -108,15 +143,11 @@ export function turnAdvice({ flight, landingOpen }: MissionScene, first: OrbitRe
     gap <= approachHeight &&
     (up <= 0 || (flight.orbit.apoapsis ?? Infinity) < primary.body.radius + approachHeight)
   )
-    return {
-      detail: landingOpen ? bearingSteps.approach : bearingSteps.land,
-      hint: 'Land with Auto → Approach. ' + landing + ' Your first reading stays on record.',
-    }
+    return recovery(scene, groundDrift(flight, up))
   return {
     detail: bearingSteps.prepare,
     hint:
-      'Time warp slows to 1× on final descent. Below 4.5 km Pad gap, use Auto → Approach. ' +
-      landing +
-      ' Your first reading stays on record.',
+      'Time warp slows to 1× on final descent. Below 4.5 km Pad gap, open Landing controls. ' +
+      slowDown + ' ' + landing + saved,
   }
 }

@@ -6,7 +6,8 @@ import type {
   Session,
   Settings,
 } from '../core/contracts'
-import { bearingSteps } from '../core/missions'
+import { driftRequired, driftWarning } from '../core/landing'
+import { bearingSteps, surveyApproachDrift } from '../core/missions'
 import { flightWarning } from '../game/guide'
 import { createExpedition } from './expedition'
 import {
@@ -307,6 +308,10 @@ export function createLandingPanel(
     if (mode === 'approach' && roughApproach)
       return 'At hover, choose Rate. Adjust East or North to find a clear site.'
     if (mode === 'approach') return 'At a low hover, choose Rate and Settle −0.5 over clear ground.'
+    if (lastAssignment === bearingSteps.zero || lastAssignment === bearingSteps.slowing)
+      return `Use Rate → Zero rates. Wait until Drift is ${surveyApproachDrift} m/s or less before Auto → Approach.`
+    if (lastAssignment === bearingSteps.approach)
+      return 'Choose Auto → Approach to reach a low hover.'
     if (autoMenu)
       return 'Approach slows to a low hover. To orbit guides ascent. Neither follows a mark.'
     if (external) return 'Manual cuts thrust. Adjusting throttle takes control.'
@@ -424,6 +429,7 @@ export function createLandingPanel(
     if (!repeatedChoice(event)) preset(-0.5)
   }
   zero.onclick = (event) => {
+    if (repeatedChoice(event)) return
     preset(0)
     // On a short screen only one row may fit. Keep the axes in reach
     // over rough ground and bring back Settle once the site clears.
@@ -463,6 +469,8 @@ export function createLandingPanel(
     direct[key].onclick = (event) => {
       if (repeatedChoice(event)) return
       autoMenu = false
+      if (key === 'rate' && lastAssignment === bearingSteps.zero && short?.matches)
+        rememberChoice(event)
       if (key !== mode || external) issue({ type: 'mode', mode: key })
       else controls()
     }
@@ -502,7 +510,9 @@ export function createLandingPanel(
   outside.onclick = () => {
     if (!outside.hidden) issue({ type: 'disembark' })
   }
-  pace.onclick = () => issue({ type: 'pace' })
+  pace.onclick = (event) => {
+    if (!repeatedChoice(event)) issue({ type: 'pace' })
+  }
   night.onclick = () => issue({ type: 'night' })
   retry.onclick = () => issue({ type: 'retry' })
   fold.onclick = () => {
@@ -680,6 +690,9 @@ export function createLandingPanel(
     if (
       (recovering || display.settling) &&
       (instruction === bearingSteps.approach ||
+        instruction === bearingSteps.approaching ||
+        instruction === bearingSteps.zero ||
+        instruction === bearingSteps.slowing ||
         instruction === bearingSteps.brake ||
         instruction === bearingSteps.climb ||
         instruction === bearingSteps.check)
@@ -760,6 +773,10 @@ export function createLandingPanel(
       axis = 'vertical'
     }
     if (deck.hidden) deck.hidden = false
+    const showRates =
+      mode !== 'rate' &&
+      (assignment === bearingSteps.zero || assignment === bearingSteps.slowing)
+    const showAuto = lastAssignment === bearingSteps.slowing && assignment === bearingSteps.approach
     mode = display.mode
     external = controller
     phase = display.phase
@@ -949,11 +966,43 @@ export function createLandingPanel(
     writeReading(warning, heavy ? 'Impact risk · ' + display.message : caution)
     // The normal objective strip is hidden while the landing panel owns the HUD.
     // Keep mission instructions separate from terrain and gear warnings.
+    const modesMenu = autoMenu && short?.matches
+    const backToRate = 'Modes → Rate → Zero rates'
+    if (instruction === bearingSteps.zero && modesMenu) instruction = backToRate
+    if (
+      instruction === bearingSteps.slowing &&
+      !paused &&
+      !tools.hidden &&
+      !pace.hidden &&
+      !pace.disabled &&
+      mode === 'rate' &&
+      ticks === 1
+    )
+      instruction += ' · Pace 4×'
     writeReading(missionText, instruction)
     if (mission.hidden === !!instruction) mission.hidden = !instruction
+    // A short portrait screen may fit only one row. Reveal the next
+    // command once at each handover. Leave later scrolling and edits alone.
+    if (
+      (showRates || showAuto) &&
+      short?.matches &&
+      mode === 'rate' &&
+      !paused &&
+      !tools.hidden &&
+      !zero.hidden &&
+      !display.vertical &&
+      !display.east &&
+      !display.north
+    ) {
+      if (showRates) revealChoice(zero)
+      else if (zero.getBoundingClientRect().bottom > tools.getBoundingClientRect().top)
+        revealChoice(auto)
+    }
     // On short phones the Auto buttons can scroll the note out of view.
     // Show the result once beside the instruments, behind safety warnings.
     const showNotice = !critical && !caution && notice
+    const feedback =
+      modesMenu && display.message === driftRequired ? driftWarning + ' · ' + backToRate : display.message
     writeReading(
       note,
       heavy || showNotice || display.message === warning.textContent ? '' : display.message,
@@ -961,22 +1010,22 @@ export function createLandingPanel(
     writeReading(
       pilot,
       showNotice
-        ? display.message
+        ? feedback
         : (!critical && !caution && (holdHint || landingStep)) || (paused ? note.textContent : ''),
     )
     // A zero sample can be a deliberate coast. Level leaves thrust to
     // the pilot, and a scheduled burn need not brake the ship.
-    const auto = session?.autopilot
+    const autopilot = session?.autopilot
     const local =
       flying &&
-      !auto?.engaged &&
+      !autopilot?.engaged &&
       !session?.planner?.guidance &&
       (mode === 'ascent' || mode === 'approach' || mode === 'rate')
     const guided =
       pausedFlight &&
-      (auto?.engaged
-        ? auto.request?.program === 'descend' ||
-          (auto.request?.program === 'ascend' && auto.phase === 'steering')
+      (autopilot?.engaged
+        ? autopilot.request?.program === 'descend' ||
+          (autopilot.request?.program === 'ascend' && autopilot.phase === 'steering')
         : local) &&
       canBrake(pausedFlight, display, local ? 'local' : 'orbital')
     // Pausing can retain the last local burn even when it will run dry.

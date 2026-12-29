@@ -9,7 +9,7 @@ import { engineExhaust, thrust } from '../ship/burn'
 import { ascentEstimate, ascentGoal } from '../ship/landingAscent'
 import { remainingEvents } from './journalCapacity'
 import { needsSurveyTurn, turnAdvice } from './missionBearing'
-import { separation } from './missionOrbit'
+import { groundDrift, separation } from './missionOrbit'
 import { jumpCost } from './payload'
 import { driveTrade, price, upgradeNames } from './upgradeCosts'
 import { journalLimit } from './validation'
@@ -299,18 +299,11 @@ function bearingClimb(scene: MissionScene, up: number, repeat: boolean) {
 
 // Keep the instruction through a vertical climb. A normal pass, descent or
 // orbit insertion must keep its own guidance, even with little fuel left.
-function climbSpeed({ primary, ship }: Flight) {
+function climbSpeed(flight: Flight) {
+  const { ship } = flight
   const up = inner(ship.position, ship.velocity) / norm(ship.position)
   if (up < -0.1) return
-  const { position: p, velocity: v } = ship
-  const { spinRate, pole } = primary.body
-  const radial = up / norm(p)
-  const drift = Math.hypot(
-    v.x - radial * p.x - spinRate * (pole.y * p.z - pole.z * p.y),
-    v.y - radial * p.y - spinRate * (pole.z * p.x - pole.x * p.z),
-    v.z - radial * p.z - spinRate * (pole.x * p.y - pole.y * p.x),
-  )
-  if (drift <= 60) return up
+  if (groundDrift(flight, up) <= 60) return up
 }
 
 function climbAdvice(

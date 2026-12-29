@@ -1,4 +1,5 @@
 import type { Flight, LandingDisplay, LandingReading, Session } from '../core/contracts'
+import { approachDriftLimit } from '../core/landing'
 import { flightWarning } from '../game/guide'
 import { inner } from '../physics/vectors'
 import { rotate } from '../ship/attitude'
@@ -155,7 +156,7 @@ function landingFuelRisk(flight: Flight, landing: LandingDisplay) {
   // Leave time to switch modes, including Rate → Settle at the 8 m hover.
   const drift = Math.hypot(east, north)
   const arrest = approachBrake(flight, gravity)
-  if (drift <= 80 && arrest > 0) {
+  if (drift <= approachDriftLimit && arrest > 0) {
     if (mode === 'approach')
       return ship.deltaV < approachCost(reading, arrest) + (switchSeconds + settleSeconds) * gravity
     // Allow three seconds per tap to start and stop, and about five to

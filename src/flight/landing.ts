@@ -13,9 +13,10 @@ import type {
   Ship,
   Vec3,
 } from '../core/contracts'
+import { relativePosition } from '../core/frames'
+import { approachDriftLimit, driftRequired } from '../core/landing'
 import { sampleReport } from '../game/fieldSites'
 import { createLandingGear } from '../physics/landingGear'
-import { relativePosition } from '../core/frames'
 import { hasFlightGround } from '../planet/flightGround'
 import { createLandingMap, shipSite } from '../planet/landingMap'
 import { thrust } from '../ship/burn'
@@ -235,6 +236,10 @@ export function createLanding(
   function pilotMessage(hover: number, cancelled: string) {
     // Burning fuel can restore enough lift before the refusal expires.
     if (hover < 1 && refusal === 'Too heavy to hover') refusal = ''
+    if (refusal === driftRequired && display) {
+      const { east, north } = display.reading
+      if (hovering() || Math.hypot(east, north) <= approachDriftLimit) refusal = ''
+    }
     if (refusalRequest && computer?.display.request !== refusalRequest) refusal = ''
     if (refusal && performance.now() >= refusalUntil) refusal = ''
     // The HUD relies on the live impact warning even with the deck closed.
@@ -686,6 +691,9 @@ export function createLanding(
     },
     get ascending() {
       return display?.mode === 'ascent'
+    },
+    get approaching() {
+      return display?.mode === 'approach' && !descending
     },
     get hovering() {
       return hovering()
