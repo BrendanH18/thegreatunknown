@@ -1340,3 +1340,8 @@ and run non-browser checks on their respective Boats.
 | Lead | `bx_br2973pb` | Combined · Earth Return full flight, landing, takeoff and recovery on phone with Mesa |
 | Lead | `bx_vjp8nne8` | Combined · WebKit · Teaching and flying freely across screen sizes |
 | Lead | `bx_aed9nsfq` | Collect test results, verify coverage, links, file sizes and release documentation. |
+| Lead | `bx_86bdbd5f` | Combined · Three manual burns from Earth to the Moon and a full orbit in webkit |
+| OP146 | `bx_f9ga3u5r` | Opus 5.6 High · OP01, OP05, OP20. Recheck account starts, transfers, archive history and save ownership on the final build. |
+| OP147 | `bx_gadc6knu` | Opus 5.6 High · OP41, OP74, OP80, OP88, OP98 and OP113. Recheck station departures, ascent fuel, approach controls and descent warnings, including their tests. |
+| OP148 | `bx_4tqjrgbd` | Opus 5.6 High · OP44, OP65, OP73, OP121, OP122 and OP140. Recheck guidance, lesson and compact flight controls, HUD and measured coverage tests. |
+| OP149 | `bx_4ea9r3qv` | Opus 5.6 High · OP31, OP107, OP140 and OP144. Recheck mission sequencing, second bearings, saved Enceladus and sky test expectations. |
