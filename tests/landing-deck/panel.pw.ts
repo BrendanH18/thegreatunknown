@@ -581,11 +581,18 @@ for (const [width, height] of [
 
     // While the deck is still open, the pilot may need Cut, then
     // the close button to reach the next scan.
-    await sample(bearingSteps.coastDown, { mode: 'rate', reading: { ...braking, gap: 6560 } })
-    await check(mission, 'Mission · Cut · Coast to 4.5 km', '105.9')
-    await sample(bearingSteps.coastFree, { reading: { ...braking, north: 170.5 } })
+    await sample(bearingSteps.coastDown, {
+      mode: 'rate',
+      reading: { ...braking, gap: 6560, north: 122.7 },
+    })
+    await check(mission, 'Mission · Cut · Coast to 4.5 km', '122.7')
+    await reachable(button(page, 'Cut thrust'))
+    await page.screenshot({ path: test.info().outputPath('high.png') })
+    await sample(bearingSteps.coastFree, { reading: { ...braking, gap: 4233, north: 170.5 } })
     await check(mission, 'Mission · Cut · Keep this orbit', '170.5')
-    await sample('65.8° · Close panel → Scan at 1×', { mode: 'manual' })
+    await reachable(button(page, 'Cut thrust'))
+    await page.screenshot({ path: test.info().outputPath('coast.png') })
+    await sample('65.8° · Close panel → Scan at 1×', { mode: 'manual', throttle: 0 })
     await check(mission, 'Mission · 65.8° · Close panel → Scan at 1×', '170.5')
     await reachable(button(page, 'Close surface flight'))
     await page.screenshot({ path: test.info().outputPath('clear-orbit.png') })
