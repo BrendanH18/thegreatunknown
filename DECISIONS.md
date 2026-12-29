@@ -1305,3 +1305,13 @@ alongside Exploration when loading, transferring or replacing a save.
   reload. Keep the check for anyone who acts while the warning is up.
   A failed delete leaves a valid ordinary save. Overlapping refreshes
   that encounter a full disk must follow the last confirmed identity.
+- If the pilot changes warp while a survey is saving, finish retiring
+  that survey's interruption before announcing success. Leave the
+  warp edit pending. The same rule protects the identity of a
+  newer interruption, including one written from a different tab.
+- After an interrupted survey turn, ask for Zero rates when Drift
+  exceeds 75 m/s. At almost 80 m/s both test flights accepted
+  Approach, coasted, exceeded the controller limit and crashed.
+  [Both landed intact](tasks/ops/gameplay-repair/G193/HANDOFF.md)
+  with 5 m/s in reserve. Leave control with the pilot and keep the
+  existing flight model and cutoff.

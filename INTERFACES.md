@@ -2054,9 +2054,12 @@ record ID in the same mode on an older copy without a pending commit.
 Without an owner use an insert. A queued refresh follows the last
 confirmed copy if a prior transaction failed. A superseded request is
 not proof of ownership. An occupied slot remains protected.
-After the latest write commits, let retirement of its interruption
+After a verified write commits, let retirement of its interruption
 copy finish before clearing the reward warning and notifying other
-tabs. While it retires, a new collection still checks the previous ID.
+tabs. If the pilot changed time warp during the write, the receipt
+can still retire the same generation's copy. Keep later edits dirty
+and protect any newer copy. While retirement is pending, a new
+collection still checks the previous ID.
 A failed retirement retains that ownership check. It does not undo the
 verified save or suppress the cross-tab notification.
 Neither a queued write nor a fresh safe orbit proves the reward was
@@ -2391,6 +2394,21 @@ coast. A departing path with periapsis above the terrain can keep
 its speed, even if the ship is still descending toward periapsis.
 The pilot chooses when to use Approach. An active engine fault or
 a need for immediate braking takes priority.
+
+`MissionScene.zeroRates` reports zero targets on all three Rate axes.
+The ship can still be moving. `MissionScene.approaching` reports local
+Approach even when the panel is closed. Both come from the active
+controller. Neither adds a field to saved flights.
+
+After an interrupted survey burn, check sideways speed relative to the
+rotating ground. Above 75 m/s, guide the pilot to Rate → Zero rates.
+Keep the braking instructions through the 45° crossing and small
+changes in vertical speed. At 75 m/s or less offer Auto → Approach.
+This leaves room for drift to rise during the coast before braking.
+Approach still enforces its 80 m/s limit throughout descent. A short
+phone shows the path through Modes when Rate is behind that menu.
+Reveal the braking controls on entry and Auto at handoff, then leave
+scrolling to the pilot. Show the active approach until low hover.
 
 At a free Rate hover within 5 m, a sideways move can add 11 seconds
 to the fuel warning. Uneven ground adds the same allowance within

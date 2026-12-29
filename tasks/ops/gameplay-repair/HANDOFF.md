@@ -1,4 +1,4 @@
-# Gameplay repairs · 28 December 2026 UTC
+# Gameplay repairs · 28–29 December 2026 UTC
 
 The [earlier review](../basic-play/HANDOFF.md) found five ways to lose a
 first flight or lose confidence in the controls. This pass starts from
@@ -197,6 +197,13 @@ reloaded at the survey save notification. The warning had disappeared
 too early. It now stays up until cleanup finishes. All nine repeats
 kept both rewards and restored the burn disarmed. Wait for the
 warning to clear after each new reward.
+
+[G191](G191/HANDOFF.md) found two ways for a save notification to
+arrive early. The test now waits for the survey write before it
+listens. The game also finishes retiring that survey's recovery copy
+when the pilot changes time warp during the save. Later edits remain
+pending. If storage fails during cleanup, the verified survey survives.
+A following sample may still need to check who owns the older copy.
 
 The [replacement test](G93/HANDOFF.md) and [occupied recovery slot](G106/HANDOFF.md)
 exercise the moment IndexedDB commits and the game has yet to see the
