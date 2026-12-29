@@ -222,7 +222,9 @@ On Level the ship can slowly climb as the tank empties. Follow the
 while Approach is available. If the rise would carry the ship above
 5 km, look for Cut and watch the height as the ship starts to fall.
 Approach can take over again within range if there is room to stop.
-A fast return needs braking first.
+A fast return needs braking first. On a [320 × 480 phone layout](EVIDENCE.md#flying-the-climb-by-touch)
+all four Mercury flights landed intact, including two that used Cut
+after missing the first prompt.
 
 ## What interruption testing established
 

@@ -1777,6 +1777,43 @@ The full landing reserve and risk suites passed 88 tests. A warning
 cannot guarantee recovery after a delay. One very late Mars trial
 ran dry just 11 cm above the surface.
 
+### Flying the climb by touch
+
+On `c2f0ad66` the [first prompt](lead/level/webkit-early-first.png)
+offered Approach. In a second flight I kept Level engaged until
+[the instruction changed to Cut](lead/level/chromium-late-cut.png).
+The ship was 4,955 m above the pads and still climbing at 6.85 m/s.
+After another five seconds I tapped Cut. The panel showed
+[Coast to peak](lead/level/chromium-late-coast.png), then
+[offered Approach again](lead/level/chromium-late-return.png) on the
+way down. At [the 8 m hover](lead/level/chromium-late-hover.png) I
+used Rate, then Settle. Both flights in Chromium and both in Linux
+WebKit reached [full support](lead/level/webkit-early-support.png)
+with 100% hull and 20–23 kg of fuel left. The warning about reloading
+in flight reflects the pause in saving during the manoeuvre.
+
+These four 320 × 480 touch tests used the development build on Boat
+`bx_2t94attv`. To reproduce the start, open
+`/play?seed=1&body=mercury&lat=0&lon=0` on low detail. In the test
+setup before creating the flight ticks, raise the ship 4,775 m to
+a 4,800 m pad gap and set fuel to 1,100 kg. Command Rate with three
+zero targets, wait three seconds and tap Level. In the early cases
+wait 2.5 seconds each before tapping Auto and Approach. On the
+return after Cut, allow 1.5 seconds for each tap. At hover allow
+1.5 seconds each before Rate and Settle. The test used the lunar
+clock and checked the warning fit and control reach before tapping.
+Only the initial position, fuel and Rate setting were supplied by
+the test. The pilot still had to act on each warning.
+
+The [paused panel checks](../../../tests/landing-deck/panel.pw.ts)
+also cover 300 kg remaining on the Moon, rising at 3 m/s from
+1,600 m. With three seconds at full thrust the simulated ship reached
+114 m/s and its estimated peak passed 5 km. At 13% thrust it reached
+13 m/s with a peak under 1.7 km. A test that expected both climbs
+to be clear now requires a warning for the full burn and checks a
+900 kg control. The manual takeover test now supplies the bound orbit
+that a live flight carries. Both changes are confined to the tests.
+
 ## Taking the second reading with the engine off
 
 At 1× a coasting pilot saw [an impact forecast](G198/before.png)
