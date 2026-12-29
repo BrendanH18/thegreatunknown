@@ -1091,3 +1091,4 @@ and run non-browser checks on their respective Boats.
 | Lead | `bx_v933gp8h` | Combined · m8-device · Device self-test workflow in isolated local storage |
 | G194 | `bx_q5yudvht` | Show the interrupted survey recovery on a small phone, test the visible controls and record the transition between Zero rates and Approach. |
 | LeadReceipt | `bx_3khynkg7` | Check that an intervening steering edit cannot make the survey save receipt arrive ahead of recovery cleanup. |
+| OP134 | `bx_uppen9zp` | Opus 5.6 High Verify the survey save repair with intervening time warp, cleanup and the corrected test trigger. Check the touch tray assertion raised by OP133. |
