@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { afterEach, expect, it, onTestFinished, vi } from 'vitest'
 import type { Coordinates } from '../src/core/contracts'
 import { createLocalPose } from '../src/core/localPose'
@@ -30,6 +31,10 @@ async function flight(
   vertical: number,
   site?: Coordinates,
 ) {
+  if (bodyId === 'earth')
+    vi.stubGlobal('fetch', () =>
+      Promise.resolve(new Response(new Uint8Array(readFileSync('public/approach.bin')))),
+    )
   const start = await nearSurfaceStart(
     system,
     1,
@@ -81,8 +86,10 @@ async function flight(
   }
   function trim(mode: 'level' | 'manual') {
     const { hover } = step(3)
+    const warned = !!fuelCue()
     deck.command({ type: 'mode', mode })
     expect(deck.view()).toMatchObject({ mode, throttle: hover })
+    return warned
   }
   const session = () => play.present(1, 0)
   const advice = () => panelDescentAdvice(deck.view()!, session())
@@ -122,7 +129,7 @@ async function flight(
     expect(fuelCue(), status()).toContain(cue)
   }
   function approach(mode: 'rate' | 'manual' | 'level' | 'paused') {
-    if (mode === 'manual' || mode === 'level') trim(mode)
+    const warnedBeforeTrim = (mode === 'manual' || mode === 'level') && trim(mode)
     let display = waitForFuel(350, mode === 'paused' ? pausedRisk : undefined)
     const alert = status()
     expect(display.active).toBe(true)
@@ -131,12 +138,14 @@ async function flight(
     expect(advice(), alert).toBe(fuelAdvice)
     expect(suggestsApproach(), alert).toBe(true)
 
-    // Allow three seconds to react, then hold Approach down to its 8 m hover.
-    step(3)
+    // After three seconds in an already warned hover, there may no longer
+    // be time to recommend a mode change. Keep the caution as fuel runs down.
+    if (mode === 'paused') step(3)
+    else react(warnedBeforeTrim ? 'Low fuel' : 'Auto → Approach', 3)
     deck.command({ type: 'mode', mode: 'approach' })
     display = step()
     expect(display.mode, alert).toBe('approach')
-    for (let s = 0.5; s < 150 && ship.fuel > 0; s += 0.5) {
+    for (let s = 0.5; s < 240 && ship.fuel > 0; s += 0.5) {
       const { gap, vertical } = display.reading
       if (Math.abs(gap - 8) < 0.15 && Math.abs(vertical) < 0.08) break
       display = step()
@@ -210,7 +219,23 @@ it.each([
   ['manual', 'moon', 3500, 300, 0],
   ['level', 'moon', 1000, 200, 0],
   ['level', 'mercury', 3500, 500, 0],
+  ['level', 'mercury', 3500, 600, 0],
   ['paused', 'moon', 3500, 300, 0],
+  // In thin air a long powered descent can consume the landing reserve
+  // kilometres before the pilot enters the last 40 m.
+  ['rate', 'mars', 3500, 2500, -5],
+  ['rate', 'mars', 3500, 1500, -5],
+  ['rate', 'mars', 2000, 921, -3],
+  ['rate', 'mars', 1000, 900, 0],
+  ['rate', 'mars', 150, 487, -1],
+  ['rate', 'mars', 2000, 900, -10],
+  ['rate', 'io', 2000, 543, -5],
+  ['manual', 'mars', 2000, 480, 0],
+  ['level', 'mars', 2000, 1100, 0],
+  ['level', 'io', 2000, 543, 0],
+  ['rate', 'venus', 2000, 1650, 0],
+  ['rate', 'titan', 2000, 350, -3],
+  ['rate', 'earth', 1000, 1700, -2],
   // The selected Rate fits the tank, but slowing to Settle at 40 m does not.
   ['rate', 'moon', 150, 190, -3],
   ['rate', 'moon', 150, 150, -5],
@@ -221,6 +246,27 @@ it.each([
   async (mode, body, gap, fuel, vertical) => {
     const pilot = await flight(body, gap, fuel, vertical)
     pilot.approach(mode)
+    await pilot.selectRateAndLand()
+  },
+)
+
+it.each([
+  ['venus', 'rate', 2900],
+  ['titan', 'rate', 485],
+  ['venus', 'approach', 800],
+  ['titan', 'approach', 145],
+] as const)(
+  'allows for drag on %s during a powered %s descent with %i kg',
+  async (body, mode, fuel) => {
+    const pilot = await flight(body, 2000, fuel, -10)
+    if (mode === 'approach') pilot.deck.command({ type: 'mode', mode })
+    for (let s = 0; s < 250; s += 0.5) {
+      const display = pilot.step()
+      expect(display.mode).toBe(mode)
+      expect(pilot.fuelCue(), pilot.status()).toBe('')
+      if (mode === 'rate' ? display.reading.gap <= 40 : display.reading.gap <= 8.15) break
+    }
+    expect(pilot.deck.view()!.reading.gap).toBeLessThanOrEqual(mode === 'rate' ? 40 : 8.15)
     await pilot.selectRateAndLand()
   },
 )

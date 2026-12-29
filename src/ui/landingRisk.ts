@@ -1,6 +1,7 @@
 import type { Flight, LandingDisplay, LandingReading, Session } from '../core/contracts'
 import { approachDriftLimit } from '../core/landing'
 import { flightWarning } from '../game/guide'
+import { dragFactor } from '../physics/air'
 import { inner } from '../physics/vectors'
 import { rotate } from '../ship/attitude'
 import { thrust } from '../ship/burn'
@@ -64,14 +65,21 @@ function approachCost(reading: LandingReading, arrest: number) {
 // Budget the initial stop, then hold the selected Rate until the deck
 // calls for Settle. A hover or fixed trim has no promised descent speed,
 // but the pilot still needs to cover the final gap at 0.5 m/s.
-function rateCost(reading: LandingReading, rate: number, brake: number) {
+function rateCost(reading: LandingReading, rate: number, brake: number, flight: Flight) {
   const { vertical, gap, gravity } = reading
   const down = Math.max(0, -vertical)
   const remaining = Math.max(0, gap - (down * down) / (2 * brake))
   const final = Math.min(finalGap, remaining)
   const cruise = rate < 0 ? (remaining - final) / -rate : 0
   const finish = final / (rate < 0 && rate >= -0.7 ? -rate : settleSpeed)
-  const hold = gravity * (cruise + finish)
+  // At a steady Rate, drag supplies part of the lift. Use the current
+  // density and mass. Do not assume air will get thicker or count on
+  // sideways motion, and leave the slow final drop fully powered.
+  const drag =
+    cruise && flight.density > 0
+      ? (dragFactor(flight.density, -rate) * -rate) / (flight.ship.dryMass + flight.ship.fuel)
+      : 0
+  const hold = gravity * (cruise + finish) - Math.min(drag, gravity) * cruise
   return down * (1 + gravity / brake) + Math.max(hold, fallCost(0, remaining, gravity, brake))
 }
 
@@ -137,11 +145,23 @@ function landingFuelRisk(flight: Flight, landing: LandingDisplay) {
     if (action === 'climb' || action === 'hover')
       return ship.deltaV < gravity * (gap / settleSpeed + reserveSeconds) + Math.hypot(east, north)
   }
-  if (primary.body.atmosphere) {
+  if (primary.body.atmosphere && gap > finalGap) {
+    // Rate or fixed trim can spend the whole reserve before the final
+    // 40 m. Include a rise on inherited trim, but skip faster falls than
+    // Rate can command. Once Approach takes over in dense air, its coast
+    // and braking profile no longer follows the vacuum estimate.
+    if (
+      (mode === 'approach' && primary.body.atmosphere.density > 0.02) ||
+      landing.phase !== 'free' ||
+      vertical < -10 ||
+      Math.hypot(east, north) > approachDriftLimit
+    )
+      return false
+  } else if (primary.body.atmosphere) {
     // A Settle from hover takes longer than the pilot's 15 s warning.
     // Budget the slow final drop on either side of gear deployment.
     // A rough site still consumes hover fuel while the pilot looks for a better one.
-    if (gap > finalGap || (landing.phase !== 'free' && landing.phase !== 'contact')) return false
+    if (landing.phase !== 'free' && landing.phase !== 'contact') return false
     const slowRate =
       mode === 'rate' &&
       landing.vertical >= -0.7 &&
@@ -178,7 +198,7 @@ function landingFuelRisk(flight: Flight, landing: LandingDisplay) {
       return ship.deltaV < (gravity * finalGap) / settleSpeed + drift + reserve
     const brake = thrust / (ship.dryMass + ship.fuel) - gravity
     const rate = mode === 'rate' ? landing.vertical : 0
-    return ship.deltaV < rateCost(reading, rate, brake) + drift + reserve
+    return ship.deltaV < rateCost(reading, rate, brake, flight) + drift + reserve
   }
   // Beyond the local pilot's drift limit, test only an ideal stop and
   // credit the radial support from sideways motion at the pads.
@@ -236,7 +256,7 @@ export function canBrake(
       const arrest = Math.min(4, 0.6 * brake)
       need = fallCost(vertical, gap - hoverGap, gravity, arrest) + turn * gravity
     } else if (local.mode === 'rate' && local.vertical <= 0) {
-      need = rateCost(local.reading, local.vertical, brake)
+      need = rateCost(local.reading, local.vertical, brake, flight)
     }
     need += Math.hypot(east, north)
   }
