@@ -144,13 +144,16 @@ test('an unchecked outbound coast keeps the earlier Earth orbit through reload',
   await expect
     .poll(async () => (await flightStorage(page, 'sandbox'))?.slot.target, ready)
     .toBe('mars')
-  const sandbox = await flightStorage(page, 'sandbox')
-  expect(sandbox!.slot.stamp!.savedAt).toBeGreaterThan(latest!.slot.stamp!.savedAt)
   await button(page, 'Flights').click()
   await button(page, 'New & saved flights').click()
   const earlier = button(page, /^Earlier checkpoint/)
   await expect(earlier).toBeVisible()
   await expect(page.locator('[data-slot="sol"] .record')).toContainText('In flight near Earth')
+  // Sandbox can autosave another coast before Flights pauses it. The menu
+  // waits for the last write before offering the Earth checkpoint.
+  const sandbox = await flightStorage(page, 'sandbox')
+  expect(sandbox!.slot.target).toBe('mars')
+  expect(sandbox!.slot.stamp!.savedAt).toBeGreaterThan(latest!.slot.stamp!.savedAt)
   await earlier.click()
   await button(page, 'Load checkpoint').click()
   // Loading alone leaves the latest flight intact. Fly from the earlier

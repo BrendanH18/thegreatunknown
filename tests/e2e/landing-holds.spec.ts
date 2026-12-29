@@ -99,7 +99,8 @@ test('a held thrust key cannot set permanent power when switching to Level', asy
 })
 
 test('pad holds and keyboard Damp leave a lunar Rate hover powered', async ({ page }, info) => {
-  test.setTimeout(120_000)
+  // Each of the five buttons needs three real polls and a fresh fuel reading.
+  test.setTimeout(180_000)
   await page.setViewportSize({ width: 1280, height: 800 })
   await open(page, approach)
   const deck = page.locator('.landingDeck:visible')

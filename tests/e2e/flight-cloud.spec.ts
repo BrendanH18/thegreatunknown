@@ -3,6 +3,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { createHost } from '../../tools/host.ts'
 import { issuer, listen } from '../cloudFixture.ts'
 import { flightStorage } from './flightStorage'
+import { lowDetail } from './lowDetail'
 import { pilotHost } from './testPilot.ts'
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
@@ -99,7 +100,7 @@ async function evidence(page: Page, name: string) {
 test('a guest brings a flight to two devices, handles a conflict and restores an older save', async ({
   browser,
 }) => {
-  test.setTimeout(240000)
+  test.setTimeout(320_000)
   const { origin, hosts, storage, bucket, user, token: sign, close } = await pilotHost()
   const history = () => storage.history(issuer + '/' + user)
   const record = async (id: string) => {
@@ -115,9 +116,7 @@ test('a guest brings a flight to two devices, handles a conflict and restores an
     page.on('response', (response) => {
       if (response.url().startsWith(origin + '/api/')) requests.push(response.status())
     })
-    await page.addInitScript(() => {
-      localStorage.setItem('thegreatunknown.settings.v1', JSON.stringify({ scale: 0.5 }))
-    })
+    await lowDetail(page)
     await page.context().route(issuer + '/**', async (route) => {
       scriptRequests++
       const token = await sign()

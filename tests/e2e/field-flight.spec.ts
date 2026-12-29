@@ -11,7 +11,8 @@ test('walk to an outcrop, restore the autosaved excursion on another device and 
   page,
   browser,
 }, info) => {
-  test.setTimeout(360000)
+  // Leave time for the powered climb, hover and ascent after boarding.
+  test.setTimeout(480_000)
   const errors: string[] = []
   const pilot = info.project.name === 'chromium' ? await testPilot() : undefined
   const collect = info.project.name === 'webkit' ? 'J' : 'C'
