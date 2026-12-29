@@ -1092,3 +1092,4 @@ and run non-browser checks on their respective Boats.
 | G194 | `bx_q5yudvht` | Show the interrupted survey recovery on a small phone, test the visible controls and record the transition between Zero rates and Approach. |
 | Lead | `bx_3khynkg7` | Check that an intervening time warp change cannot make the survey save receipt arrive ahead of recovery cleanup. |
 | OP134 | `bx_uppen9zp` | Opus 5.6 High Verify the survey save repair with intervening time warp, cleanup and the corrected test trigger. Check the touch tray assertion raised by OP133. |
+| Lead | `bx_62rggzj5` | Build the combined game without any previous output. Check every release file. |
