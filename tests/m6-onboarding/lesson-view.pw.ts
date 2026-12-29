@@ -73,21 +73,10 @@ test('a pending save leaves the short phone invitation and reward readable', asy
   await slowReward(page, true)
 })
 
-async function slowReward(page: Page, offered: boolean) {
-  const { frame, stage, feedback, button } = await openingLesson(page, offered)
-  const scan = page.locator('.scan')
-  const warning = page.locator('.saveWait')
-  async function reward(name: string) {
-    for (const field of ['.heightLabel', '.height']) {
-      const reading = page.locator('.target ' + field)
-      await expect(reading).toHaveCSS('clip-path', 'none')
-      await expect(reading).toBeInViewport({ ratio: 1 })
-    }
-    await frame(name)
-  }
+async function delayVerification(page: Page) {
   // Keep the ordinary save in verification through both rewards. A fast
   // disk can otherwise clear the warning before the first measurement.
-  const resume = await page.evaluateHandle(() => {
+  return page.evaluateHandle(() => {
     const digest = crypto.subtle.digest.bind(crypto.subtle)
     let finish!: () => void
     const waiting = new Promise<void>((resolve) => (finish = resolve))
@@ -100,6 +89,61 @@ async function slowReward(page: Page, offered: boolean) {
       finish()
     }
   })
+}
+
+test('a pending save keeps the warning when the receipt clears or the target changes', async ({
+  page,
+}) => {
+  const { button, frame, stage, feedback } = await openingLesson(page)
+  const resume = await delayVerification(page)
+  const scan = page.locator('.scan')
+  const warning = page.locator('.saveWait')
+  await scan.tap()
+  await advance(page, 260)
+  await scan.tap()
+  await advance(page, 8)
+  await expect(feedback).toContainText(/Unsaved.*Earth orbital dust/)
+  await expect(scan.locator('.temperature')).not.toHaveCSS('clip-path', 'none')
+
+  await advance(page, 630)
+  await expect(feedback).toBeHidden()
+  await expect(warning).toBeInViewport({ ratio: 1 })
+  await expect(scan.locator('.temperature')).toHaveCSS('clip-path', 'none')
+  await expect(scan.locator('.surveyLimit')).toHaveCSS('clip-path', 'none')
+  await frame('expired-pending')
+
+  await button('Select target').tap()
+  await button('Moon').tap()
+  await advance(page, 8)
+  await stage('target')
+  await expect(warning).toBeInViewport({ ratio: 1 })
+  await expect(page.locator('.target .centre')).toHaveCSS('clip-path', 'none')
+  await expect(scan.locator('.surveyLimit')).toContainText('Too far')
+  await frame('moon-pending')
+  await button('Select target').tap()
+  await button('Earth').tap()
+  await advance(page, 8)
+  await stage('orbit')
+  await expect(warning).toBeInViewport({ ratio: 1 })
+  await expect(scan.locator('.temperature')).toHaveCSS('clip-path', 'none')
+  await frame('returned-pending')
+  await resume.evaluate((finish) => finish())
+  await expect(warning).toBeHidden()
+})
+
+async function slowReward(page: Page, offered: boolean) {
+  const { frame, stage, feedback, button } = await openingLesson(page, offered)
+  const scan = page.locator('.scan')
+  const warning = page.locator('.saveWait')
+  async function reward(name: string) {
+    for (const field of ['.heightLabel', '.height']) {
+      const reading = page.locator('.target ' + field)
+      await expect(reading).toHaveCSS('clip-path', 'none')
+      await expect(reading).toBeInViewport({ ratio: 1 })
+    }
+    await frame(name)
+  }
+  const resume = await delayVerification(page)
   await scan.tap()
   await advance(page, 260)
   await stage(offered ? 'offer' : 'collect')
