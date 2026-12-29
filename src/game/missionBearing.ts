@@ -57,7 +57,7 @@ export function surveyWarpLimit(flight: Flight, first: OrbitReading) {
 }
 
 const landing = 'At a clear hover choose Rate → Settle −0.5.'
-const slowDown = `If Drift is above ${surveyApproachDrift} m/s, choose Rate → Zero rates. Wait for Drift to fall to ${surveyApproachDrift} m/s or less before Auto → Approach.`
+const slowDown = `If Drift is above ${surveyApproachDrift} m/s, choose Rate → Zero rates. Drift can rise at first. Braking can take many minutes even at Pace 4×. Wait for ${surveyApproachDrift} m/s or less before Auto → Approach.`
 const saved = ' Your first reading stays on record.'
 
 function recovery({ landingOpen, zeroRates }: MissionScene, drift: number) {
@@ -80,8 +80,15 @@ function recovery({ landingOpen, zeroRates }: MissionScene, drift: number) {
  * carry the pilot into the ground or out of a small moon's reach. */
 export function turnAdvice(scene: MissionScene, first: OrbitReading) {
   const { flight, landingOpen, zeroRates, approaching } = scene
-  if (canCoastForReading(flight)) return
   const { ship, nodes, primary, altitude, controls } = flight
+  // Rate can briefly be coasting without giving up control. Closing
+  // the deck leaves it free to brake again and spoil a clear orbit.
+  if (zeroRates && !nodes.length && inOrbit(flight) && needsSurveyTurn(flight))
+    return {
+      detail: landingOpen ? bearingSteps.coastFree : 'Landing → ' + bearingSteps.coastFree,
+      hint: 'In Landing controls, choose Cut to stop Rate. Close the panel and coast to the next reading.',
+    }
+  if (canCoastForReading(flight)) return
   const wide = separation(flight, first) >= baselineDegrees
   if (wide && nodes.length) return
   if (nodes.length)
@@ -100,6 +107,19 @@ export function turnAdvice(scene: MissionScene, first: OrbitReading) {
   // while Rate holds height. A clear orbit or settled hover can scan.
   if (ship.fuel && gap > 0 && !leavingClear && !inOrbit(flight)) {
     const drift = groundDrift(flight, up)
+    // An early assist can arrest the descent above Approach's range.
+    // Small vertical corrections here are not the start of a new launch.
+    if (
+      zeroRates &&
+      !wide &&
+      gap > approachHeight &&
+      Math.abs(up) < 1 &&
+      (flight.orbit.apoapsis ?? Infinity) < primary.soi
+    )
+      return {
+        detail: landingOpen ? bearingSteps.coastDown : 'Landing → ' + bearingSteps.coastDown,
+        hint: 'Choose Cut in Landing controls. Coast down to 4.5 km Pad gap. ' + slowDown + saved,
+      }
     if (approaching && (!wide || gap > 40 || drift >= 0.5))
       return {
         detail: bearingSteps.approaching,

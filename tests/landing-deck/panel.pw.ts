@@ -531,7 +531,7 @@ for (const [width, height] of [
       message: 'Turning upright · thrust off',
     })
     await expect(status).toHaveText('Rate assist')
-    await check(mission, 'Mission · Slowing to 75 m/s · Pace 4×', '94.8')
+    await check(mission, 'Mission · Drift goal ≤75 m/s · Pace 4×', '94.8')
     await reachable(zero)
     await reachable(pace)
     await page.screenshot({ path: test.info().outputPath('brake.png') })
@@ -547,7 +547,7 @@ for (const [width, height] of [
       fuel: 16605,
       message: 'Rate · tracking surface speeds',
     })
-    await check(mission, 'Mission · Slowing to 75 m/s', '105.9')
+    await check(mission, 'Mission · Drift goal ≤75 m/s', '105.9')
     await reachable(button(page, 'Pace 4×'))
     await page.screenshot({ path: test.info().outputPath('slowing.png') })
 
@@ -555,7 +555,7 @@ for (const [width, height] of [
     // waiting for the safer handover. Updated readings leave Pace in reach.
     await page.clock.fastForward(120)
     await sample(bearingSteps.slowing, { reading: { ...braking, north: 79 } })
-    await check(mission, 'Mission · Slowing to 75 m/s', '79.0')
+    await check(mission, 'Mission · Drift goal ≤75 m/s', '79.0')
     await reachable(button(page, 'Pace 4×'))
     await sample(bearingSteps.approach, { reading: { ...braking, north: 75 } })
     await check(mission, 'Mission · Auto → Approach', '75.0')

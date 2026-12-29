@@ -309,7 +309,11 @@ export function createLandingPanel(
       return 'At hover, choose Rate. Adjust East or North to find a clear site.'
     if (mode === 'approach') return 'At a low hover, choose Rate and Settle −0.5 over clear ground.'
     if (lastAssignment === bearingSteps.zero || lastAssignment === bearingSteps.slowing)
-      return `Use Rate → Zero rates. Wait until Drift is ${surveyApproachDrift} m/s or less before Auto → Approach.`
+      return `Zero rates can take minutes. Drift may rise at first. At ${surveyApproachDrift} m/s or less, choose Auto → Approach.`
+    if (lastAssignment === bearingSteps.coastDown)
+      return 'Choose Cut to stop Rate. Watch Pad gap as you coast down to 4.5 km.'
+    if (lastAssignment === bearingSteps.coastFree)
+      return 'Choose Cut to stop Rate. Close this panel to scan.'
     if (lastAssignment === bearingSteps.approach)
       return 'Choose Auto → Approach to reach a low hover.'
     if (autoMenu)
