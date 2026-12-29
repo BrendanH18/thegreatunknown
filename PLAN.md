@@ -455,7 +455,7 @@ Keep the native hardware and real account checks in the playtest plan.
 ## Gameplay repairs · 28 December 2026 UTC
 
 Follow the [repair assignments](tasks/ops/gameplay-repair.md) and
-[review log](reviews/LOG.md#gameplay-repairs--28-december-2026-utc).
+[review log](reviews/LOG.md#integrated-gameplay-reviews--opus-56-high).
 Check a complete flight from a blank browser and from a damaged or
 depleted legacy save. Verify both modes and the separate Earth Return
 sequence. Keep physical controller, native Apple, real account and
@@ -502,6 +502,8 @@ as a separate decision before promotion.
 
 ### 29 December · Verification
 
+Claude Opus 5.6 High [approved the combined repairs](reviews/LOG.md#final-gameplay-review--29-december-2026-utc)
+at `a6812a95` for observed playtesting.
 The [flight and return evidence](tasks/ops/gameplay-repair/HANDOFF.md)
 covers the stock round trip, interruption during a countdown,
 tutorial timing, flight selection and input recovery. The

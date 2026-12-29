@@ -8,6 +8,25 @@ record the work that followed. The [flight captures](EVIDENCE.md) show
 what changed on screen. Earlier screenshots in individual handoffs
 belong to the revisions identified there.
 
+## Decision before promotion
+
+**Ready for an observed playtest. Hold public promotion.** After 154
+focused reviews and rechecks, Claude Opus 5.6 High
+[approved the combined repairs](../../../reviews/LOG.md#final-gameplay-review--29-december-2026-utc)
+at `a6812a95`. The tested production build is `c2f0ad66`. All eight
+independent simulations of the Moon trip made it home. In 20 more
+trials, a ship with an empty tank took a tow, docked and refuelled.
+The reviewer also confirmed that an interrupted countdown kept its
+rewards and could not fire on its own.
+
+Start with a fresh profile on desktop and on a phone. Record time to
+the first response to thrust separately from time spent reading. Then
+use the [flight prompts](#what-to-watch-in-a-playtest) without hints.
+Check a physical controller and Apple devices. In isolated Railway Dev,
+use two test profiles to exercise sign-in, expiry, browser transfer,
+an offline change and conflict recovery. Keep both originals until
+the profiles agree on the chosen flight.
+
 ## What a pilot can do now
 
 1. **Fly home and keep playing.** The [stock guest flight](G20/HANDOFF.md)
@@ -397,14 +416,20 @@ for the observer.
 
 ## Limits before promotion
 
-- A station tow requires a viable local approach. Outcomes vary with
-  departure, engine, orbit and fuel. Near a fare boundary the estimate
-  can request consent even if the ship will keep the fare. Reopening
-  a transfer can change the estimate. The dust guide declines some
-  manually possible passes on short or circular orbits. An eccentric
-  Jupiter orbit crossing Io's band can omit a useful lift suggestion.
+- Station tows are available only in Sol and require a viable local
+  approach. Running dry elsewhere can mean going back to a checkpoint.
+  Outcomes vary with departure, engine, orbit and fuel. Near a fare
+  boundary the estimate can request consent even if the ship will keep
+  the fare. Reopening a transfer can change the estimate. The dust
+  guide declines some manually possible passes on short or circular
+  orbits. An eccentric Jupiter orbit crossing Io's band can omit a
+  useful lift suggestion.
   From a refusal alone the game cannot tell whether the ship is already
   approaching a moon.
+- The pilot can take time to read, but guidance still needs time to
+  turn the ship. With about 14 seconds or less left in the reviewer's
+  trials, Execute could miss ignition. The engine stayed off and the
+  lesson explained how to [retime the burn](G43/HANDOFF.md).
 - The station caution estimates the crossing at departure. It cannot
   predict a later encounter. The [descent estimate](G128/HANDOFF.md)
   checks the braking leg, a hover and a best-case climb. A long wait,

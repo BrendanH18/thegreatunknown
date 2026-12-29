@@ -2045,7 +2045,6 @@ exhaust the tank beyond the local guidance limits. See the
 [review notes](reviews/LOG.md#integrated-gameplay-reviews--opus-56-high)
 and [remaining limits](tasks/ops/gameplay-repair/HANDOFF.md#limits-before-promotion).
 
-
 ## 2026-12-29 · Integrated gameplay repairs
 
 The [repair handoff](tasks/ops/gameplay-repair/HANDOFF.md) connects
@@ -2067,3 +2066,12 @@ The [paired launches](tasks/ops/gameplay-repair/lead/startup-pairs.csv)
 showed that the previous build could also miss the six-second
 target. All launches met the transfer budget. Two fresh bundles
 matched all 109 files from the combined checks.
+
+[Opus 5.6 High approved the combined repairs](reviews/LOG.md#final-gameplay-review--29-december-2026-utc)
+at `a6812a95`. The independent reviewer brought eight stock ships
+home from the Moon and took 20 dry ships through tow, docking and
+service. The [file index](tasks/ops/gameplay-repair/coverage.csv)
+identifies matching builds from the 154 focused reviews and rechecks.
+The combined review brings the total to 155. Live account checks in
+Dev and [observed play on real hardware](tasks/ops/flight-polish/PLAYTEST.md)
+remain open. The hosted game is unchanged.

@@ -2538,3 +2538,43 @@ integrated browser checks are repeated by Astra.
 | OP153 | `c2f0ad66` | Approved with follow-ups | Reproduced the nine failed recoveries with the old warnings. All 83 landing reserve and 346 related tests, type checking, lint and formatting passed. In 189 simulated climbs, all 131 that followed the first action landed, including 35 beginning with Cut. The other 58 either received no action or deliberately ignored prompts. Drift above 0.5 m/s, heavy climbs beyond 10 km and late returns can lose guidance. Requested updated interface notes. Read G195, G196 and G199. No screen or touch test. Boat deleted. |
 | OP154 | `8975de62` | Approved with follow-ups | Confirmed the missing orbit was test-only. All four guidance owners worked with the supplied orbit. On the Moon with 300 kg, three seconds at full power took the ship to a 5,828 m peak and a crash, while 13% led to a 1,677 m peak and a landing. A 900 kg control landed. Manual Cut after 1.5 s worked, after two seconds failed. The independent Mercury replay matched the 4,955 m Cut and return, and the six supplied captures fit. It also identified the wait at hover missing from the written recipe. The lead recorded that wait, the results for the three browsers and the distinction between trim and full thrust, and added a check for the actual instruction. Opus ran 83 reserve and 161 related tests, main types, lint and format. Only the separate reruns count after an interrupted check. Manual only in the Moon replay, no browser use. |
 | OP155 | `3884dec5` | Approved with evidence corrections | Replayed the Moon Cut instruction in Level and Manual, checked the quiet climbs, three Mercury stills and the intentional hover wait. Passed 83 reserve tests, five risk tests and 190 related tests. Found no material launch regression in source. All six slow launches were the first pass on a sandbox, a distinction hidden in pooled medians. Asked to separate them, include prior timings and alternate build order. No browser run or native performance claim. |
+| OP27 | `a6812a95` | Approved the integrated repairs | No material regression or unresolved serious finding from the original five. Verified the 109-file build, the 269 matching files in focused review builds and the lead's reported results. See the [flight checks and limits](#final-gameplay-review--29-december-2026-utc). |
+
+### Final gameplay review · 29 December 2026 UTC
+
+Claude Opus 5.6 High approved the repairs from `28e6e9c2` through
+`a6812a95` for observed playtesting. The reviewer confirmed the
+[build and test records](../tasks/ops/gameplay-repair/HANDOFF.md#what-was-checked-on-the-combined-build).
+The production files came from `c2f0ad66`. Only documentation and a
+landing panel test had changed since that build.
+
+- All eight simulated stock Earth–Moon–Earth trips returned with
+  about 1,138 kg despite different departure waits. All eight could
+  reach Meridian by tow. All 300 sampled low or empty orbits around
+  the five station worlds offered a tow. In 20 complete trials a dry
+  ship took a tow, docked and filled the tank.
+- A saved countdown retained the sample, four data, two resources
+  and a 10 m/s plan. The engine stayed disarmed for the next 90
+  seconds after reload. The ship used no fuel.
+- Across nine reading delays, including attempts that began with the
+  wrong burn direction, each qualifying burn that fired earned credit
+  once. Reverting the countdown, tow, reserve and lesson timing fixes
+  separately made the corresponding tests fail.
+- The reviewer inspected the save, start, tutorial, guide, transfer and
+  station paths. Controls and landing assessment also drew on the
+  focused reviews, tests and five supplied stills. The reviewer sampled
+  the project documents and code. There was no independent browser,
+  live service or device run in this pass.
+
+Three type checks and lint passed. The reviewer discarded a timed-out
+unit run. The repeat reported 3,442 passes and three skips. A temporary
+diagnostic in the Boat copy of `journeyRecord.ts` overlapped the run.
+After restoring the file, all 574 dependent tests passed again. The
+separate optional sweeps passed 20 of 20. These numbers overlap the
+lead's results. Only the reviewer's scratch files drew formatting
+warnings.
+
+**Hold public promotion.** Check Dev sign-in, expiry and two-device
+sync, native Apple startup, touch and sound, a physical controller,
+and new and returning pilots without coaching. See the
+[remaining limits](../tasks/ops/gameplay-repair/HANDOFF.md#limits-before-promotion).
