@@ -728,7 +728,29 @@ it.each([
       expect(reading().gap).toBeGreaterThan(5000)
       expect(hint()).toBe('Cut · Coast to 4.5 km')
       deck.command({ type: 'close' })
-      expect(instruments().warning).toBe('Impact risk · Landing → Cut · Coast to 4.5 km')
+      const route = 'Landing → Cut · Coast to 4.5 km'
+      const closed = instruments()
+      expect(closed.message || closed.warning).toBe('Impact risk · ' + route)
+      expect(closed.critical).toBe(false)
+      await wait(5)
+      const { message, warning } = instruments()
+      expect(message).toBe('')
+      expect(warning).toBe('Impact risk · ' + route)
+
+      // A temporary receipt still takes priority over the forecast. A
+      // coast through the relief envelope should give the same way back.
+      const session = play.present(1, 0)
+      const { flight } = session
+      const alert = createFlightAlert()
+      const receipt = { ...session, message: 'Sample collected', messageIsStatus: false }
+      expect(alert(receipt, false, deck.instruments()).message).toBe(receipt.message)
+      const orbit = { ...flight.orbit!, periapsis: flight.primary.body.radius }
+      const terrain = alert(
+        { ...session, flight: { ...flight, reliefBound: 100, orbit } },
+        false,
+        deck.instruments(),
+      )
+      expect(terrain.message || terrain.warning).toBe('Terrain risk · ' + route)
       deck.command({ type: 'toggle' })
       expect(instruments().warning).toBe('Impact risk without thrust')
       deck.command({ type: 'cut' })
