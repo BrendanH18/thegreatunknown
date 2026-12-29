@@ -100,6 +100,7 @@ export function createLanding(
   let cancelledUntil = 0
   let requestedPace = 1
   let manual = 0
+  let holdingPowerReading = false
   let canTrim = false
   let engine = 0
   let info = ''
@@ -197,6 +198,7 @@ export function createLanding(
   }
   function setMode(mode: LandingMode, orbitalDescent = false) {
     resetNotices()
+    holdingPowerReading = false
     const d = read()
     if (descending && !orbitalDescent) computer?.disengage('')
     descending = orbitalDescent
@@ -423,6 +425,7 @@ export function createLanding(
     planning.cancel('stopped by landing controls')
     if (c.type === 'throttle') {
       if (!Number.isFinite(c.value)) return
+      holdingPowerReading = false
       if (d.mode !== 'level' && d.mode !== 'manual') setMode('manual')
       if (d.mode === 'manual') ship.hold = 'manual'
       manual = Math.max(0, Math.min(c.value, 1))
@@ -460,6 +463,7 @@ export function createLanding(
 
   // Read the committed state before either solver can spend a tick.
   function prepare(now: number, level: number) {
+    holdingPowerReading = false
     updateClock(now)
     if (pending) {
       const issue = pending(now, level, manual > 0)
@@ -626,10 +630,11 @@ export function createLanding(
     d.refused =
       (!!refusal && d.message === refusal) || (!!lastStop?.failed && d.message === lastStop.message)
     d.fuel = ship.fuel
-    // Pause clears physical input. The panel can still show the last
-    // assisted setting or trim without feeding it back to the controls.
+    // Resume can paint before the next tick. Keep the last assisted
+    // reading until then without feeding it back to the controls.
     if (!canFire(d.settling)) d.throttle = 0
-    else if (!nav.paused || !controlled()) d.throttle = nav.controls.throttle
+    else if ((!nav.paused && !holdingPowerReading) || !controlled())
+      d.throttle = nav.controls.throttle
     // Keep the slider on the requested trim even when the engine cannot fire.
     // Cut clears both manual trim and the current control sample.
     d.throttleDemand = ship.fuel <= 0 ? manual || nav.controls.throttle : d.throttle
@@ -652,6 +657,10 @@ export function createLanding(
     site,
     shareSite,
     command,
+    pause() {
+      field.release()
+      holdingPowerReading = !!controlled()
+    },
     cancelApproachCheck,
     override,
     prepare,

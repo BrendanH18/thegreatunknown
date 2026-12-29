@@ -146,7 +146,7 @@ export function createTicks(
   }
   function pause(value: boolean) {
     if (value) {
-      landing?.field.release()
+      landing?.pause()
       ports?.release()
     }
     nav.paused = value || contact || destroyed
