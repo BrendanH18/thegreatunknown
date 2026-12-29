@@ -557,6 +557,16 @@ for (const [width, height] of [
     await sample(bearingSteps.slowing, { reading: { ...braking, north: 79 } })
     await check(mission, 'Mission · Drift goal ≤75 m/s', '79.0')
     await reachable(button(page, 'Pace 4×'))
+    // While the deck is still open, the pilot may need Cut, then
+    // the close button to reach the next scan.
+    await sample(bearingSteps.coastDown, { reading: { ...braking, gap: 6560 } })
+    await check(mission, 'Mission · Cut · Coast to 4.5 km', '105.9')
+    await sample(bearingSteps.coastFree, { reading: { ...braking, north: 170.5 } })
+    await check(mission, 'Mission · Cut · Keep this orbit', '170.5')
+    await sample('65.8° · Close panel → Scan at 1×', { mode: 'manual' })
+    await check(mission, 'Mission · 65.8° · Close panel → Scan at 1×', '170.5')
+    await page.screenshot({ path: test.info().outputPath('clear-orbit.png') })
+    await sample(bearingSteps.slowing, { mode: 'rate', reading: { ...braking, north: 79 } })
     await sample(bearingSteps.approach, { reading: { ...braking, north: 75 } })
     await check(mission, 'Mission · Auto → Approach', '75.0')
     await reachable(auto)
