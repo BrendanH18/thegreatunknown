@@ -77,7 +77,8 @@ jobs:
   e2e:
     name: e2e (${{ matrix.browser }}, ${{ matrix.shard }}/5)
     runs-on: ubuntu-24.04
-    timeout-minutes: 35
+    # Leave time to upload traces even when a browser group takes 35 minutes.
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
