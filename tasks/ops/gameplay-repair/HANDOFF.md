@@ -224,7 +224,8 @@ while Approach is available. If the rise would carry the ship above
 Approach can take over again within range if there is room to stop.
 A fast return needs braking first. On a [320 × 480 phone layout](EVIDENCE.md#flying-the-climb-by-touch)
 all four Mercury flights landed intact, including two that used Cut
-after missing the first prompt.
+after missing the first prompt. **At full thrust, cut immediately when
+prompted.** In one Moon flight even two seconds was too long.
 
 ## What interruption testing established
 

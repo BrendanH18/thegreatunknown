@@ -2027,9 +2027,11 @@ test('paused Level and Manual distinguish a fuel shortfall from a powered climb'
         // 5 km limit. At 13% the same fuel still covers the return.
         await expect(forecast).toHaveText('Impact risk · Check thrust')
         await expect(forecast).toHaveClass(/ldCaution/)
+        await expect(page.locator('.ldWarn')).toHaveText('Low fuel · Cut · Approach on descent')
         await show(3, null, { ...sample, fuel: 900 })
       }
       await expect(forecast).not.toHaveClass(/ldCaution/)
+      await expect(page.locator('.ldWarn')).toBeEmpty()
     }
   }
 })
