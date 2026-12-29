@@ -2081,3 +2081,8 @@ remain open. The hosted game is unchanged.
 Account creation now keeps the requested flight and public galaxy seed
 in the [first briefing](tasks/ops/gameplay-repair/HANDOFF.md#registration-follow-up).
 Choosing **Continue playing** after a transfer still resumes the latest save.
+
+The [checkpoint test](tasks/ops/gameplay-repair/HANDOFF.md#browser-checks-after-registration)
+now compares against the last Sandbox autosave before recovery. All ten
+focused browser runs passed on Boat. CI splits each browser across five
+jobs to give landing and mission tests separate time budgets.

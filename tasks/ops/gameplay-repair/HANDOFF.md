@@ -486,3 +486,37 @@ WebKit. One WebKit process crashed creating a browser context before
 the signup test ran. Three consecutive repeats of signup and transfer
 on the same build passed all six cases. These checks complete the
 [independent review](../../../reviews/LOG.md#registration-follow-up--29-december-2026-utc).
+
+## Browser checks after registration
+
+On `8ca7aaf0`, [Chrome](https://github.com/BrendanH18/thegreatunknown/actions/runs/52611896762/job/162804298295)
+saved the active Sandbox coast a second time while the pilot opened
+Saved flights. The pilot chose the earlier Earth checkpoint 644 ms
+later. A Boat replay that let the coast save again reproduced the
+comparison against revision 1. The test now records Sandbox after the
+menu has finished saving. It checks the Mars target, the relative save
+dates and the complete stored records through both reloads. The first
+Earth edit must still leave Sandbox untouched.
+
+The [Moon excursion](https://github.com/BrendanH18/thegreatunknown/actions/runs/52611896762/job/162804298322)
+had three seconds left for the hover check. The two-device transfer
+ran out of time opening the original guest archive. The
+[third Chromium group](https://github.com/BrendanH18/thegreatunknown/actions/runs/52611896762/job/162804298320)
+reported a failed controller test and reached the job limit before
+uploading the trace. The exact controller failure was unavailable.
+
+At `1877755c` three journeys have more time for software rendering.
+The transfer uses the same low graphics preset as the other save tests.
+The 35-minute job limit, individual assertions and zero retries stay
+in place. On Boat `bx_9v4svrxa`, Playwright listed the same 484 cases
+once each on Chromium, Chrome and WebKit across five groups of 141,
+102, 63, 57 and 121. The 13 workflow tests, three TypeScript checks,
+formatting and lint passed.
+
+All ten focused runs passed on Boat. Chromium (`bx_fpghygp2`) passed
+the excursion, checkpoint and controller tests. Chrome (`bx_6zdxr4u9`)
+passed the transfer and checkpoint tests, plus the separate replay that
+waited for Sandbox to advance from revision 1 to 2. Linux WebKit
+(`bx_9v4svrxa`) passed all four journeys. The
+[independent review](../../../reviews/LOG.md#browser-checks--29-december-2026-utc)
+also checked that the workflow still requires every group to pass.

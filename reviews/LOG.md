@@ -2587,3 +2587,13 @@ The reviewer traced all three Clerk redirect settings, public seed
 validation, the Earth tutorial and resume after a transfer. Eight unit
 tests, TypeScript and lint passed on `bx_ckr8gk8e`. This separate review
 covered the correction only. Live identity providers remain untested.
+
+## Browser checks · 29 December 2026 UTC
+
+Claude Opus 5.6 High approved `8ca7aaf0` to `1877755c` subject to the
+[browser reruns](../tasks/ops/gameplay-repair/HANDOFF.md#browser-checks-after-registration)
+and CI. The reviewer confirmed that opening Saved flights waits for
+the last write and pauses the coast before the test reads Sandbox.
+On `bx_975bndsm` the reviewer reproduced the five group lists and
+passed all 13 workflow tests. The first and last groups still have
+the same workload. Slow runners could still hit a time limit.
