@@ -1924,6 +1924,14 @@ with each build and restarted the entire comparison.
   browser ranged from 55 ms faster in WebKit to 159 ms slower in
   Chromium.
 
+On the slowest WebKit launch, the boot script and stylesheet had
+arrived by 1.11 seconds. The first sky submission took until 10.48
+seconds and the ship was ready at 10.66. In the slow Firefox case
+the same points were 0.86, 6.70 and 6.76 seconds. These marks narrow
+the interval to investigate. They include other data requests and
+work to prepare the scene, so they cannot assign the delay to any
+one of them.
+
 The previous build can also miss six seconds. The measurements are
 sensitive to the order of the runs and the machine. They do not isolate
 a cause or establish a speedup. They do not supersede the six slow
