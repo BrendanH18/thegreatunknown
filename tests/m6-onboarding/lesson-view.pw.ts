@@ -66,9 +66,25 @@ async function survey(page: Page, offered = false) {
 }
 
 test('a pending save leaves the short phone lesson and reward readable', async ({ page }) => {
-  const { frame, stage, feedback, button } = await openingLesson(page)
+  await slowReward(page, false)
+})
+
+test('a pending save leaves the short phone invitation and reward readable', async ({ page }) => {
+  await slowReward(page, true)
+})
+
+async function slowReward(page: Page, offered: boolean) {
+  const { frame, stage, feedback, button } = await openingLesson(page, offered)
   const scan = page.locator('.scan')
   const warning = page.locator('.saveWait')
+  async function reward(name: string) {
+    for (const field of ['.heightLabel', '.height']) {
+      const reading = page.locator('.target ' + field)
+      await expect(reading).toHaveCSS('clip-path', 'none')
+      await expect(reading).toBeInViewport({ ratio: 1 })
+    }
+    await frame(name)
+  }
   // Keep the ordinary save in verification through both rewards. A fast
   // disk can otherwise clear the warning before the first measurement.
   const resume = await page.evaluateHandle(() => {
@@ -86,7 +102,8 @@ test('a pending save leaves the short phone lesson and reward readable', async (
   })
   await scan.tap()
   await advance(page, 260)
-  await stage('collect')
+  await stage(offered ? 'offer' : 'collect')
+  if (offered) await reachable(button('Resume lesson'))
   await expect(feedback).toContainText(/Unsaved.*\+4 data/)
   await expect(warning).toHaveText('Rewards unsaved')
   await expect(warning).toBeInViewport({ ratio: 1 })
@@ -95,17 +112,27 @@ test('a pending save leaves the short phone lesson and reward readable', async (
   await expect(scan).toHaveAccessibleDescription(/To centre.*6771 km.*288 K.*Rewards unsaved/)
   await reachable(scan)
   const position = await scan.boundingBox()
-  await frame('survey-pending')
+  await reward('survey-pending')
   await scan.tap()
   await advance(page, 8)
-  await stage('orbit')
+  await stage(offered ? 'offer' : 'orbit')
   await expect(feedback).toContainText(/Unsaved.*Earth orbital dust.*\+2 resources/)
   await expect(warning).toBeInViewport({ ratio: 1 })
   await expect(scan).toHaveAccessibleDescription(/Sample collected.*Wait to reload/)
   await reachable(scan)
   expect(await scan.boundingBox()).toEqual(position)
   await reachable(button('Open Orbit'))
-  await frame('sample-pending')
+  await reward('sample-pending')
+  if (!offered) {
+    await button('Increase time warp').tap()
+    await advance(page, 8)
+    await stage('coast')
+    await expect(warning).toBeInViewport({ ratio: 1 })
+    await reward('coast-pending')
+    await button('Decrease time warp').tap()
+    await advance(page, 8)
+    await stage('orbit')
+  }
   await resume.evaluate((finish) => finish())
   await expect(warning).toBeHidden()
   await expect(feedback).not.toContainText('Unsaved')
@@ -113,8 +140,8 @@ test('a pending save leaves the short phone lesson and reward readable', async (
   expect(await scan.boundingBox()).toEqual(position)
   await expect(scan.locator('.temperature')).toBeInViewport({ ratio: 1 })
   await expect(scan.locator('.surveyLimit')).toBeInViewport({ ratio: 1 })
-  await frame('sample-verified')
-})
+  await reward('sample-verified')
+}
 
 test('an unarmed plan can expire and a partial burn still needs a new plan', async ({ page }) => {
   const { button, lesson, chart, guidance, stage, portraits } = await survey(page)
