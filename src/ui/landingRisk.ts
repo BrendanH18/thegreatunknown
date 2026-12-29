@@ -7,6 +7,8 @@ import { rotate } from '../ship/attitude'
 import { thrust } from '../ship/burn'
 
 const localRange = 5000
+const handoverGap = 4500
+const maxDescentRate = 10
 const finalGap = 40
 const hoverGap = 8
 const lowGap = 5
@@ -83,6 +85,19 @@ function rateCost(reading: LandingReading, rate: number, brake: number, flight: 
   return down * (1 + gravity / brake) + Math.max(hold, fallCost(0, remaining, gravity, brake))
 }
 
+// Local Approach cuts thrust on a climb and cancels above 5 km. Include
+// time on the current trim while the pilot opens Auto, then the unpowered
+// rise. Don't count on atmospheric drag to keep the ship in range.
+function outgrowsApproach({ reading, hover, throttle }: LandingDisplay, seconds: number) {
+  const { vertical, gravity, gap } = reading
+  if (vertical <= 0 || gravity <= 0) return false
+  // After Cut the pilot is already coasting through the reaction time.
+  if (!throttle) return gap + vertical ** 2 / (2 * gravity) > localRange
+  const acceleration = hover > 0 ? gravity * Math.max(0, throttle / hover - 1) : 0
+  const speed = vertical + seconds * acceleration
+  return gap + ((vertical + speed) * seconds) / 2 + speed ** 2 / (2 * gravity) > localRange
+}
+
 // Only suggest the local command with room to turn, a clear site and
 // time to select both Approach and Settle. Future terrain is still unknown.
 export function canTryApproach(flight: Flight, landing: LandingDisplay) {
@@ -100,6 +115,7 @@ export function canTryApproach(flight: Flight, landing: LandingDisplay) {
     !landing.siteHazard &&
     gap >= finalGap &&
     gap <= localRange &&
+    !outgrowsApproach(landing, switchSeconds) &&
     tilt < 5 &&
     Math.hypot(east, north) < 0.5 &&
     arrest > 0 &&
@@ -130,9 +146,21 @@ function landingFuelRisk(flight: Flight, landing: LandingDisplay) {
   const { ship, primary, orbit } = flight
   const { reading, mode } = landing
   const { gravity, gap, vertical, east, north } = reading
+  const drift = Math.hypot(east, north)
+  const fixedTrim = mode === 'manual' || mode === 'level'
+  // Keep a bound climb and the coast back through 5 km in view. Outside
+  // this local band the orbital forecast owns the warning.
+  const returning =
+    fixedTrim &&
+    landing.phase === 'free' &&
+    orbit.energy < 0 &&
+    drift < 0.5 &&
+    gap >= handoverGap &&
+    gap <= 2 * localRange &&
+    (vertical > 0 || !landing.throttle)
   if (
     gap < 0 ||
-    gap > localRange ||
+    (gap > localRange && !returning) ||
     landing.settling ||
     landing.phase === 'supported' ||
     landing.phase === 'lifting'
@@ -150,11 +178,12 @@ function landingFuelRisk(flight: Flight, landing: LandingDisplay) {
     // 40 m. Include a rise on inherited trim, but skip faster falls than
     // Rate can command. Once Approach takes over in dense air, its coast
     // and braking profile no longer follows the vacuum estimate.
+    // Keep the warning through the returning coast even above 10 m/s.
     if (
       (mode === 'approach' && primary.body.atmosphere.density > 0.02) ||
       landing.phase !== 'free' ||
-      vertical < -10 ||
-      Math.hypot(east, north) > approachDriftLimit
+      (vertical < -maxDescentRate && !returning) ||
+      drift > approachDriftLimit
     )
       return false
   } else if (primary.body.atmosphere) {
@@ -174,7 +203,6 @@ function landingFuelRisk(flight: Flight, landing: LandingDisplay) {
   const pads = radius - gap
   if ((vertical >= 0 && orbit.energy >= 0) || orbit.periapsis > pads) return false
   // Leave time to switch modes, including Rate → Settle at the 8 m hover.
-  const drift = Math.hypot(east, north)
   const arrest = approachBrake(flight, gravity)
   if (drift <= approachDriftLimit && arrest > 0) {
     if (mode === 'approach')
@@ -192,8 +220,16 @@ function landingFuelRisk(flight: Flight, landing: LandingDisplay) {
       (lowHover || landing.vertical === -settleSpeed) &&
       (moving || hazard === 'Uneven ground')
     const reserve = (reserveSeconds + (sidestep ? sidestepSeconds : 0)) * gravity
+    // If fixed trim is about to carry us past the Approach ceiling,
+    // leave enough fuel to get back to the 4.5 km handover at Rate's
+    // fastest descent (10 m/s). Warn while Approach is still available.
     // Do not charge a ship already settling for climbing back to hover.
-    if (gap > finalGap && ship.deltaV < approachCost(reading, arrest) + reserve) return true
+    if (gap > finalGap) {
+      const nearLimit =
+        returning || (fixedTrim && drift < 0.5 && outgrowsApproach(landing, reserveSeconds))
+      const recovery = nearLimit ? gravity * ((localRange - handoverGap) / maxDescentRate) : 0
+      if (ship.deltaV < approachCost(reading, arrest) + reserve + recovery) return true
+    }
     if (gap > finalGap && (mode !== 'rate' || landing.vertical >= 0))
       return ship.deltaV < (gravity * finalGap) / settleSpeed + drift + reserve
     const brake = thrust / (ship.dryMass + ship.fuel) - gravity
@@ -487,6 +523,30 @@ export function lowFuelCue(
   const hazard = display.siteHazard || ground.hazard
   if (flight && !hazard && canTryApproach(flight, display))
     return autoMenu ? 'Low fuel · Choose Approach' : 'Low fuel · Try Auto → Approach'
+  if (
+    flight &&
+    (mode === 'level' || mode === 'manual') &&
+    gap > finalGap &&
+    !hazard &&
+    ground.eligible &&
+    flight.orbit.energy < 0 &&
+    ground.tilt < 5 &&
+    Math.hypot(ground.east, ground.north) < 0.5 &&
+    (gap > localRange || outgrowsApproach(display, switchSeconds))
+  ) {
+    const arrest = approachBrake(flight, gravity)
+    if (
+      arrest > 0 &&
+      flight.ship.deltaV >= approachCost(ground, arrest) + (switchSeconds + settleSeconds) * gravity
+    ) {
+      if (vertical > 0 && display.throttle > 0)
+        return gap > localRange
+          ? 'Low fuel · Cut · Coast to 5 km'
+          : 'Low fuel · Cut · Approach on descent'
+      if (!display.throttle)
+        return gap > localRange ? 'Low fuel · Coast to 5 km' : 'Low fuel · Coast to peak'
+    }
+  }
   const risk = hazard && gap <= finalGap ? 'Low fuel · ' + hazard : fuelAdvice
   if (
     !ground.eligible ||
@@ -607,6 +667,12 @@ export function panelDescentAdvice(
     if (fast && gap < 40) return urgent
     if ((fast || hover >= 1) && trimRisk(reading, throttle, hover, upright)) return urgent
   }
+  if (session && manual && gap > localRange && vertical <= 0 && fuel > 0 && hover > 0) {
+    // Never replace an urgent braking command with a fuel cue on return.
+    const { flight } = session
+    const clearance = Math.min(gap, (flight.clearance ?? flight.altitude) - 8)
+    if (motionRisk(flight, clearance, throttle, true)) return urgent
+  }
   if (
     session &&
     !session.autopilot?.engaged &&
@@ -622,10 +688,6 @@ export function panelDescentAdvice(
   if (!manual || !(fuel > 0 && hover > 0)) return fast && gap < 40 ? 'Slow descent to 0.5 m/s' : ''
   if (!session || gap <= localRange) return ''
   const { flight } = session
-  // Opening the deck replaces reference altitude with a terrain sample.
-  // Keep the earlier of the two warnings, including over a valley.
-  const clearance = Math.min(gap, (flight.clearance ?? flight.altitude) - 8)
-  if (motionRisk(flight, clearance, throttle, true)) return urgent
   // A deorbit can cross terrain while the ship is still nearly horizontal.
   const upright = Math.cos((reading.tilt * Math.PI) / 180)
   if (flight.paused || !trimRisk(reading, throttle, hover, upright)) return ''

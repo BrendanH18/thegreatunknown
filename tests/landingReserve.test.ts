@@ -8,6 +8,7 @@ import { flightWarning } from '../src/game/guide'
 import { landingRuntime } from '../src/physics/landingContact'
 import { add, unit, vec } from '../src/physics/vectors'
 import {
+  brakeAdvice,
   canBrake,
   canTryApproach,
   fuelAdvice,
@@ -128,9 +129,9 @@ async function flight(
     }
     expect(fuelCue(), status()).toContain(cue)
   }
-  function approach(mode: 'rate' | 'manual' | 'level' | 'paused') {
+  function approach(mode: 'rate' | 'manual' | 'level' | 'paused', delay = 3) {
     const warnedBeforeTrim = (mode === 'manual' || mode === 'level') && trim(mode)
-    let display = waitForFuel(350, mode === 'paused' ? pausedRisk : undefined)
+    const display = waitForFuel(350, mode === 'paused' ? pausedRisk : undefined)
     const alert = status()
     expect(display.active).toBe(true)
     expect(display.mode).toBe(mode === 'paused' ? 'rate' : mode)
@@ -141,9 +142,14 @@ async function flight(
     // After three seconds in an already warned hover, there may no longer
     // be time to recommend a mode change. Keep the caution as fuel runs down.
     if (mode === 'paused') step(3)
-    else react(warnedBeforeTrim ? 'Low fuel' : 'Auto → Approach', 3)
+    else react(warnedBeforeTrim ? 'Low fuel' : 'Auto → Approach', delay)
+    flyApproach()
+  }
+
+  function flyApproach() {
+    const alert = status()
     deck.command({ type: 'mode', mode: 'approach' })
-    display = step()
+    let display = step()
     expect(display.mode, alert).toBe('approach')
     for (let s = 0.5; s < 240 && ship.fuel > 0; s += 0.5) {
       const { gap, vertical } = display.reading
@@ -204,6 +210,7 @@ async function flight(
     waitForFuel,
     react,
     approach,
+    flyApproach,
     flySettle,
     settleAndLand,
     selectRateAndLand,
@@ -249,6 +256,77 @@ it.each([
     await pilot.selectRateAndLand()
   },
 )
+
+// Level inherits hover throttle, so an unattended ship rises as fuel burns.
+// The 5 km ceiling applies while Approach coasts to the peak too.
+it.each([
+  ['earth', 2000, 3500],
+  ['earth', 2200, 3500],
+  ['mars', 3500, 1350],
+  ['io', 4450, 720],
+  ['mercury', 4800, 1100],
+  ['mercury', 4800, 975],
+] as const)(
+  'leaves five seconds to choose Approach on rising %s trim at %i m with %i kg',
+  async (body, gap, fuel) => {
+    const p = await flight(body, gap, fuel, 0)
+    p.approach('level', 5)
+    await p.selectRateAndLand()
+  },
+)
+
+it.each([
+  ['earth', 2200, 3500, false],
+  ['io', 4450, 720, true],
+  ['mercury', 4800, 1100, true],
+] as const)(
+  'recovers with Cut after missing the first Approach cue on %s',
+  async (body, gap, fuel, crossesLimit) => {
+    const p = await flight(body, gap, fuel, 0)
+    p.trim('level')
+    const missed = p.waitForFuel(200, () => p.fuelCue().includes('Cut'), 0.1)
+    expect(missed.reading.gap).toBeLessThan(5000)
+    expect(p.suggestsApproach()).toBe(false)
+    expect(p.fuelCue()).toContain('Approach on descent')
+    p.step(5)
+    p.deck.command({ type: 'cut' })
+    let crossed = false
+    for (let i = 0; i < 300; i++) {
+      const { reading } = p.step(0.1)
+      if (reading.gap > 5000) {
+        crossed = true
+        expect(p.fuelCue(), p.status()).toBe('Low fuel · Coast to 5 km')
+      } else if (reading.vertical < 0) break
+    }
+    expect(crossed).toBe(crossesLimit)
+    expect(p.deck.view()!.reading.vertical).toBeLessThan(0)
+    p.react('Auto → Approach', 3)
+    p.flyApproach()
+    await p.selectRateAndLand()
+  },
+)
+
+it('prioritises braking over a fuel cue when returning too fast above 5 km', async () => {
+  const p = await flight('mars', 5400, 500, 0)
+  p.deck.command({ type: 'cut' })
+  p.ship.velocity = add(p.ship.velocity, unit(p.ship.position), -400)
+  const display = p.step(1 / 60)
+  expect(display.reading.gap).toBeGreaterThan(5000)
+  expect(display.reading.vertical).toBeLessThan(-390)
+  expect(p.advice()).toBe(brakeAdvice)
+  expect(p.fuelCue()).toBe('')
+})
+
+it('leaves a well-fuelled climb through the Approach ceiling alone', async () => {
+  const p = await flight('earth', 4800, 18000, 0)
+  p.trim('level')
+  for (let i = 0; i < 180; i++) {
+    if (p.step().reading.gap > 5050) break
+    expect(p.fuelCue()).toBe('')
+  }
+  expect(p.deck.view()!.reading.gap).toBeGreaterThan(5000)
+  expect(p.fuelCue()).toBe('')
+})
 
 it.each([
   ['venus', 'rate', 2900],
