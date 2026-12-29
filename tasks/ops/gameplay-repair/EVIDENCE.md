@@ -1823,7 +1823,7 @@ The full panel suite on `eaf9efbc` passed all 78 tests in Chromium
 (`bx_mf4jscu2`), Firefox (`bx_cmmeppqr`) and Linux WebKit
 (`bx_43frfvue`). The final two assertions on `2623baba` check the
 pilot's **Low fuel · Cut · Approach on descent** instruction as well
-as the forecast, and verify that the clear cases have no instruction.
+as the forecast, and verify that the clear climbs have no instruction.
 All 234 panel checks passed again on `bx_jqby5h3h` using
 `xvfb-run -a pnpm exec playwright test -c tests/landing-deck/playwright.config.ts --workers=2 --output=artifacts/check/landing-deck`.
 These repeat the same cases and count only once in the run totals.
@@ -1876,8 +1876,23 @@ check twice on each of two more sandboxes, using fresh browser
 profiles each time. All five Chromium, Chrome and Edge runs per
 browser met the time target. WebKit and Firefox each missed it
 three times in five runs, with medians of 7.04 and 6.01 seconds.
-These results measure software rendering on Linux. They cannot
+Each median mixes two conditions. All six misses came on the first
+pass in a sandbox. The second pass had a fresh browser profile on a
+machine that had just run the test. These Linux software runs cannot
 establish the time to flight on a pilot's own device.
+
+| Browser | First pass in each sandbox, seconds | Second pass in the same sandbox, seconds |
+| --- | --- | --- |
+| Linux WebKit | 9.13, 7.04, 8.68 | No repeat, 2.07, 3.19 |
+| Firefox | 8.27, 6.01, 6.57 | No repeat, 2.07, 2.54 |
+
+Launch times varied before these repairs. The [M8 release](../m8-release/HANDOFF.md)
+records WebKit at 1.69 and 4.99 seconds and Firefox at 2.82 and 4.30.
+The [M8 delivery test](../../w10/m8-finish/HANDOFF.md) recorded 3.45
+and 2.15 seconds respectively. In the [orbital graphics pass](../orbital-light/HANDOFF.md)
+one WebKit launch took 8.27 seconds and all 12 launches in an alternating
+comparison met the target. Those runs had different assets and code.
+None isolates what changed in this pass.
 
 To repeat the check, run `xvfb-run -a node tools/perf/release/browser.ts`
 after bundling. The test checks the initial response sizes and
