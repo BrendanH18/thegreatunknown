@@ -1121,3 +1121,4 @@ and run non-browser checks on their respective Boats.
 | Lead | `bx_zb9rcqsa` | Replay the OP138 Enceladus early hold with the deck closed and the Mimas second reading at handover. |
 | Lead | `bx_s8vtdf2z` | Replay the Moon approach and find a clear patch by following the panel across longer stretches of uneven ground. |
 | Lead | `bx_bxy27eqj` | Measure the open landing panel before and after pausing, sound selection and Flights on touch WebKit. |
+| OP140 | `bx_xxvj92pf` | Opus 5.6 High Recheck OP138 and OP139 follow-ups together. Check the advice, high hold, Mimas scan, short portrait Moon coast, controls, before and after counts and regressions. |
