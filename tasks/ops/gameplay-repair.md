@@ -1443,3 +1443,4 @@ and run non-browser checks on their respective Boats.
 | Lead | `bx_yh7czrnk` | Two more cold launches per browser with fresh profiles on the verified build after slow Linux WebKit and Firefox results. |
 | Lead | `bx_jqby5h3h` | Repeat all 78 landing panel tests in each of three browsers with the exact Cut cue present and the safe climb clear. |
 | Lead | `bx_v52kdb92` | Compare cold starts before and after the gameplay fixes on one host. Alternate the two builds over three pairs. |
+| OP155 | `bx_mb6d4xa3` | Opus 5.6 High Recheck the exact on-screen instruction and elapsed time notes from OP154, and assess startup timing evidence for the integrated builds. |
