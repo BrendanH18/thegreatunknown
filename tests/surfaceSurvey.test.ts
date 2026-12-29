@@ -593,6 +593,34 @@ it('shows the recovery action in the live impact warning after a missed survey t
   expect(t.missions!.ledger.active?.proofs).toHaveLength(1)
 }, 30000)
 
+it('keeps the survey route while Rate coasts through a climb with the deck closed', async () => {
+  const run = await land('enceladus', 'sol', 18000, -30)
+  const { t, play, deck, rate, launch, nextMission, until, reading } = run
+  const instruments = flightInstruments(run)
+  await nextMission('baseline')
+  await launch()
+  rate(10)
+  deck.command({ type: 'close' })
+  await until(() => reading().gap > 300 && t.current().altitude > 0, 180)
+  play.dispatch({ type: 'scan' })
+  await until(() => t.missions!.ledger.active?.proofs.length === 1, 6)
+  const receipt = t.current().time
+  await until(() => t.current().time > receipt + 6, 7)
+  expect(instruments().message).toContain('Surface assist on')
+  deck.command({ type: 'toggle' })
+  rate(0)
+  deck.command({ type: 'close' })
+  await until(() => t.current().time > receipt + 12, 7)
+  expect(reading().vertical).toBeGreaterThan(0)
+  expect(deck.hovering).toBe(true)
+  expect(instruments()).toMatchObject({
+    throttle: 0,
+    critical: false,
+    message: '',
+    warning: 'Impact risk · Landing → Approach',
+  })
+}, 15000)
+
 async function firstBearing(bodyId: string, latitude: number, speed: number) {
   const moon = await land(bodyId, 'sol', 18000, latitude)
   await moon.nextMission('baseline')

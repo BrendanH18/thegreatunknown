@@ -94,10 +94,16 @@ function landingStep(assignment: Session['assignment']) {
   if (assignment === bearingSteps.land) return 'Landing → Approach'
 }
 
-function heldSurveyStep(assignment: string) {
-  if (assignment === bearingSteps.coastFromFlight) return assignment
-  if (assignment.endsWith(bearingSteps.target)) return bearingSteps.target
-  return landingStep(assignment)
+function heldSurveyWarning(assignment: string, warning: string) {
+  // Rate can command zero thrust while gravity slows a climb. The
+  // primary's coast forecast still applies in both parts of the hold.
+  if (!warning.startsWith('Impact risk') && !warning.startsWith('Terrain risk')) return
+  const risk = warning.startsWith('Impact') ? 'Impact risk' : 'Terrain risk'
+  if (assignment.endsWith(bearingSteps.scan))
+    return (warning.endsWith('without thrust') ? warning : risk) + ' · Scan at 1×'
+  if (assignment.endsWith(bearingSteps.target)) return risk + ' · ' + bearingSteps.target
+  const step = assignment === bearingSteps.coastFromFlight ? assignment : landingStep(assignment)
+  if (step) return risk + ' · ' + step
 }
 
 // One borrowed readout per HUD, reused across flight samples.
@@ -177,16 +183,8 @@ export function createFlightAlert() {
       landing.mode === 'rate' &&
       session.firstBearing?.bodyId === flight.primary.body.id &&
       session.assignment
-    if (
-      heldAssignment &&
-      (warning === 'Impact risk without thrust' || warning === 'Terrain risk without thrust')
-    ) {
-      const step = heldSurveyStep(heldAssignment)
-      if (step)
-        warning =
-          (warning === 'Impact risk without thrust' ? 'Impact' : 'Terrain') + ' risk · ' + step
-      else if (heldAssignment.endsWith(bearingSteps.scan)) warning += ' · Scan at 1×'
-    }
+    const surveyWarning =
+      heldAssignment && warning ? heldSurveyWarning(heldAssignment, warning) : undefined
     // Repeating an input (including Scan or a rejected warp request)
     // must not hide a live impact warning for the rest of a descent.
     // A heading refusal is also a status. Keep it visible during a safe
@@ -194,7 +192,7 @@ export function createFlightAlert() {
     const message =
       unsafeDescent ||
       (critical && session.messageIsStatus) ||
-      (heldAssignment && session.message === surfaceReminder)
+      (heldAssignment && (!warning || surveyWarning) && session.message === surfaceReminder)
         ? ''
         : session.message
     result.throttle = throttle
@@ -203,7 +201,7 @@ export function createFlightAlert() {
       action && message === missedBurn
         ? 'Burn missed · ' + action
         : message || (!warning && landing?.settling ? 'Gear settling' : '')
-    result.warning = warning
+    result.warning = surveyWarning ?? warning
     result.critical = critical
     return result
   }

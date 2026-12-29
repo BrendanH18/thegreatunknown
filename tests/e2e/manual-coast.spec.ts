@@ -314,4 +314,19 @@ test('Rate above Approach range keeps the way back to Cut in view after Abort', 
   await snap(page, 'drift-closed')
   await expect(objective).toHaveText('Impact risk · Drift goal ≤75 m/s')
   await expect(objective).toBeInViewport({ ratio: 0.99 })
+
+  // Zero rates can command no thrust while gravity slows a climb.
+  // Thrust would take control away from Rate, which is still braking.
+  await button('Flights').tap()
+  await button('Landing controls').tap()
+  const vertical = deck.locator('input[type=range]')
+  await vertical.fill('5')
+  await advance(page, 8 * 60)
+  await deck.locator('.ldZero').tap()
+  await deck.locator('.ldClose').tap()
+  await advance(page, 6 * 60)
+  await expect(page.locator('.thrust')).toHaveText('0%')
+  await snap(page, 'rate-coasting')
+  await expect(objective).toHaveText('Impact risk · Drift goal ≤75 m/s')
+  await expect(objective).toBeInViewport({ ratio: 0.99 })
 })

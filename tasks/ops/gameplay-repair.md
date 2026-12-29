@@ -1231,3 +1231,39 @@ and run non-browser checks on their respective Boats.
 | Lead | `bx_38v5ge8w` | Combined · chrome · production flight and interface checks 3 of 4 |
 | Lead | `bx_t22yshzn` | Combined · chrome · production flight and interface checks 4 of 4 |
 | OP144 | `bx_7sskhsdc` | Opus 5.6 High Verify the remaining OP143 Rate instructions for a clear orbit, drift, retargeting and critical feedback after a survey interruption. |
+| Lead | `bx_s2yyh824` | Combined · webkit · production flight and interface checks 1 of 4 |
+| Lead | `bx_vns4zkf8` | Combined · webkit · production flight and interface checks 2 of 4 |
+| Lead | `bx_8yazb9ry` | Combined · webkit · production flight and interface checks 3 of 4 |
+| Lead | `bx_xa3bamwu` | Combined · webkit · production flight and interface checks 4 of 4 |
+| Lead | `bx_m9wbbdcb` | Combined · Check active tutorial, abort and comparison against HUD budget in chromium |
+| Lead | `bx_x8vraf84` | Combined · Check active tutorial, abort and comparison against HUD budget in webkit |
+| Lead | `bx_znn7frbx` | Combined · Measure offered lesson, cockpit, first ignition and feedback in chromium including the unfinished tutorial |
+| Lead | `bx_z8kcb9cq` | Combined · Measure offered lesson, cockpit, first ignition and feedback in webkit including the unfinished tutorial |
+| Lead | `bx_sne4wgaf` | Combined · Chromium · Inbound Mars flight reload, capture and tow |
+| Lead | `bx_yhauxtg5` | Combined · WebKit · Inbound Mars flight reload, capture and tow |
+| Lead | `bx_jdxm7cby` | Combined · Chromium · First lift, departure intervals and Shepherd mission |
+| Lead | `bx_g7j9svh8` | Combined · WebKit · First lift, departure intervals and Shepherd mission |
+| Lead | `bx_gjt25c2t` | Combined · Chromium · Stock Moon survey, paid jumps, Meridian service |
+| Lead | `bx_jrf259tb` | Combined · WebKit · Stock Moon survey, paid jumps, Meridian service |
+| Lead | `bx_hgsmh9qv` | Combined · Read and fly a restored solar coast in chromium |
+| Lead | `bx_ebmku8ea` | Combined · Full lunar and transfer sweeps, style, static checks and local HTTP |
+| Lead | `bx_28hytvn8` | Combined · First survey from Venus all the way home in chromium |
+| Lead | `bx_ph8nvc2m` | Combined · Buy an engine and trade it for the drive on reload at Venus in chromium |
+| Lead | `bx_pnyhece7` | Combined · First survey from Venus all the way home in webkit |
+| Lead | `bx_k8yhabjr` | Combined · Read and fly a restored solar coast in webkit |
+| Lead | `bx_pn4ffemg` | Combined · Buy an engine and trade it for the drive on reload at Venus in webkit |
+| Lead | `bx_bzg44tk2` | Combined · Renderer pixels, idle and recovery, loopback HTTPS and Observatory revisit |
+| Lead | `bx_b5g9catc` | Combined · Disposable PostgreSQL 16 and local archive verification, notices and shipped assets |
+| Lead | `bx_zr748c8r` | Combined · Cold start, controls and device reporting in five desktop browsers |
+| Lead | `bx_ns635bb8` | Combined · chromium · interrupted input, sound, landing, station and mission controls |
+| Lead | `bx_7vw79ths` | Combined · firefox · interrupted input, sound, landing, station and mission controls |
+| Lead | `bx_rvm3tf2m` | Combined · webkit · interrupted input, sound, landing, station and mission controls |
+| Lead | `bx_jfxm5dq7` | Combined · Original Earth Return deorbit check with the first burn setting |
+| Lead | `bx_xmj67rv6` | Combined · First burn, elapsed time and Moon course |
+| Lead | `bx_9sccf2m8` | Combined · Chromium · Teaching and flying freely across screen sizes |
+| Lead | `bx_snb6b6rm` | Combined · WebKit · Teaching and flying freely across screen sizes |
+| Lead | `bx_x4s9j5ub` | Combined · Both independent Exploration flights and saves |
+| Lead | `bx_wdqcajwf` | Combined · Observatory return and opening guidance |
+| Lead | `bx_9tkh6239` | Combined · Flight controls, survey coverage and sound capacity |
+| Lead | `bx_xmteyys2` | Reproduce and fix misleading thrust advice when Rate coasts after a first scan, including 320 × 480 and noncritical cue priority. |
+| Lead | `bx_ghuj58ws` | Build the controller coast correction with the frozen dependencies. Record the full inventory and share it for integration checks. |

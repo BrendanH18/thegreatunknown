@@ -2004,7 +2004,8 @@ On the Moon a [two-leg crossing](tasks/ops/gameplay-repair/EVIDENCE.md#a-longer-
 reached clear ground in 62.6 seconds and ended in stable support.
 
 Opus approved the refusal and power readings. Seven more interrupted
-turns exposed the same reminder over drift, a clear orbit and a target
-change. On `0f345d0e` the [survey step](tasks/ops/gameplay-repair/EVIDENCE.md#drift-and-a-clear-orbit)
+turns exposed the same reminder over drift and a clear orbit. It also
+hid the prompt to retarget for the second reading.
+On `0f345d0e` the [survey step](tasks/ops/gameplay-repair/EVIDENCE.md#drift-and-a-clear-orbit)
 remains visible after closing the controls. Brief feedback and urgent
 warnings keep their place.

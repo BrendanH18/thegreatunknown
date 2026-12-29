@@ -2418,6 +2418,13 @@ produced a clear orbit, ask for Cut so Rate does not brake again.
 Point back to the next reading, including closing the panel when
 it covers the target picker or Scan. Retain both readings for filing.
 
+While Rate holds a survey flight, gravity can slow a climb with the
+engine at 0%. Keep the throttle reading at zero. On the closed panel
+view, pair a noncritical impact or terrain forecast with the next
+survey action through both coasting and braking. When there is no
+matching action, keep the reminder for reopening Landing controls.
+Critical warnings, refusals and receipts retain their priority.
+
 At a free Rate hover within 5 m, a sideways move can add 11 seconds
 to the fuel warning. Uneven ground adds the same allowance within
 5.2 m, even when holding position. Keep this allowance
