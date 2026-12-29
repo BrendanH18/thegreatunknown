@@ -1354,3 +1354,14 @@ and run non-browser checks on their respective Boats.
 | OP151 | `bx_3dfmncmm` | Opus 5.6 High · Recheck OP149 and combined survey guidance, coasting, retargeting, urgent and Rate alerts, filing, regressions and G197–198 evidence. |
 | OP150 | `bx_6a8wc496` | · Opus 5.6 High · Recheck OP147 atmospheric fuel guidance, getting back to orbit, station and approach controls, regressions and G195–196 evidence. |
 | Lead | `bx_axeqjcnf` | Combined · Production build and inventory after OP147 and OP149. |
+| Lead | `bx_mhv3buzm` | Combined · Check active tutorial, abort and comparison against HUD budget in chromium |
+| Lead | `bx_6sb33689` | Combined · chrome · production flight and interface checks 3 of 4 |
+| Lead | `bx_vte8q22q` | Combined · chrome · production flight and interface checks 4 of 4 |
+| Lead | `bx_4tv395k6` | Combined · chromium · production flight and interface checks 3 of 4 |
+| Lead | `bx_eyfjdcqh` | Combined · chrome · production flight and interface checks 2 of 4 |
+| Lead | `bx_meqvwsw7` | Combined · chromium · production flight and interface checks 2 of 4 |
+| Lead | `bx_rd5t778v` | Combined · chromium · production flight and interface checks 4 of 4 |
+| Lead | `bx_2h83uyhq` | OP151 · Replay an unassisted fall after the second reading and filing. Check safe and departing orbits, existing warp guards and tested mission controls. |
+| G199 | `bx_75557pcj` | Astra High · Reproduce and fly through the Approach ceiling issue on bound climbs. Check reserves, command eligibility and actual landing. |
+| G200 | `bx_6x49tfye` | Astra High · Test the 1× slowdown on a small touch flight after taking the second reading and filing, including the live descent warning and reload. |
+| Lead | `bx_jgn5y9qd` | OP150 · Exercise the landing reserve, Approach ceiling and controller changes. |
