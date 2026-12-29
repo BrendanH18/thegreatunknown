@@ -2044,3 +2044,26 @@ deliberately ignored the early prompts. A long climb can still
 exhaust the tank beyond the local guidance limits. See the
 [review notes](reviews/LOG.md#integrated-gameplay-reviews--opus-56-high)
 and [remaining limits](tasks/ops/gameplay-repair/HANDOFF.md#limits-before-promotion).
+
+
+## 2026-12-29 · Integrated gameplay repairs
+
+The [repair handoff](tasks/ops/gameplay-repair/HANDOFF.md) connects
+the five [earlier problems](tasks/ops/basic-play/HANDOFF.md) to
+flight evidence and tests. A pilot flying the stock ship can return from the Moon,
+buy a drive, pay for two jumps and reach service. Reloading an
+interrupted countdown kept the survey and required a fresh command to
+ignite. A slower tutorial run earned credit for the burn the pilot
+actually flew. The phone checks include steering, input recovery,
+fuel warnings, takeoff and a second survey reading.
+
+The combined [test runs](tasks/ops/gameplay-repair/lead/checks.csv)
+used the same 109 production files from `c2f0ad66`. The subsequent
+test edits supply the orbit missing in a takeover fixture and check
+the actual Cut cue on a fuel-limited climb. The [screen measurements](tasks/ops/gameplay-repair/lead/final-views.csv)
+separate the steering tray from the normal flight view.
+
+The [paired launches](tasks/ops/gameplay-repair/lead/startup-pairs.csv)
+showed that the previous build could also miss the six-second
+target. All launches met the transfer budget. Two fresh bundles
+matched all 109 files from the combined checks.

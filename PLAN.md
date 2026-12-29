@@ -499,3 +499,17 @@ Record the outcomes in the [repair handoff](tasks/ops/gameplay-repair/HANDOFF.md
 and [Opus 5.6 High log](reviews/LOG.md#integrated-gameplay-reviews--opus-56-high).
 Keep [observed play and real devices](tasks/ops/flight-polish/PLAYTEST.md)
 as a separate decision before promotion.
+
+### 29 December · Verification
+
+The [flight and return evidence](tasks/ops/gameplay-repair/HANDOFF.md)
+covers the stock round trip, interruption during a countdown,
+tutorial timing, flight selection and input recovery. The
+[review record](reviews/LOG.md#integrated-gameplay-reviews--opus-56-high)
+links findings to checks on the combined work.
+
+Before promotion, run the [player sessions](tasks/ops/flight-polish/PLAYTEST.md)
+on a matching preview. Include a first visit over a fast connection
+on real hardware. The [startup results](tasks/ops/gameplay-repair/EVIDENCE.md#from-the-guest-briefing-to-a-responsive-ship)
+include six launches over the time target. Check live Dev account
+transfer and conflicts, Apple devices and a physical controller.
