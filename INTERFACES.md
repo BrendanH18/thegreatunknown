@@ -2506,7 +2506,9 @@ it first names the need to target the survey world. The same strip
 gives the drift goal or the way to Approach as the pilot brakes.
 If Rate reaches a clear orbit, the assignment itself tells the pilot
 to Cut. These cues replace the standing surface reminder on the
-survey world. Timed receipts and heading refusals still show.
+survey world even when Rate coasts at 0% throttle. If the forecast
+has no matching survey action, keep the reminder about where to
+find the controls. Timed receipts and heading refusals still show.
 The hold does not acquire the priority of an unsafe descent.
 
 `createFlightAlert` returns delivered throttle as an unrounded

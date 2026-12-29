@@ -1327,6 +1327,10 @@ alongside Exploration when loading, transferring or replacing a save.
 - Keep a rejected heading command visible briefly during a stable
   survey hold. Resume the forecast with the current action, including
   Scan if the second bearing has opened. Continue to put unsafe
-  descents first. Reserve zero for an actual cut or an empty tank.
+  descents first. Show zero only when the engine delivers no thrust.
   [A hold on Enceladus](tasks/ops/gameplay-repair/EVIDENCE.md#waiting-for-the-second-bearing-in-rate)
   used fuel continuously at about 0.19% throttle.
+- During a [climb under Rate control](tasks/ops/gameplay-repair/EVIDENCE.md#coasting-under-rate-control),
+  gravity can slow the ship while the engine rests. Keep the drift
+  goal or next survey action visible at 0%. Pressing Thrust would
+  take control away from Rate.

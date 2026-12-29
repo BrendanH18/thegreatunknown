@@ -2014,3 +2014,5 @@ OP144 found an ambiguous warning when Rate let gravity slow a climb.
 [The same climb](tasks/ops/gameplay-repair/EVIDENCE.md#coasting-under-rate-control)
 now shows 0% throttle and the next action. The Chromium and Linux
 WebKit replays kept the drift goal visible with Landing closed.
+OP145 reproduced the old message and approved the fix after replaying
+the climb on Enceladus and Mimas. All 787 selected tests passed.
