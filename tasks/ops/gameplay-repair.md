@@ -1176,3 +1176,10 @@ and run non-browser checks on their respective Boats.
 | Lead | `bx_yu68gcg8` | Combined · Buy an engine and trade it for the drive on reload at Venus in webkit |
 | Lead | `bx_em8j8q2f` | Test the real heading-hold refusal, Scan opportunity and persistent mission advice in a high survey hold. |
 | Lead | `bx_85mxauez` | Clean production build, verify the asset inventory and confirm held subpercent thrust on three engines. |
+| Lead | `bx_9nvvpmp2` | Combined · chromium · production flight and interface checks 1 of 4 |
+| Lead | `bx_dycb6r8s` | Combined · chromium · production flight and interface checks 2 of 4 |
+| Lead | `bx_kgw45h3t` | Combined · chromium · production flight and interface checks 3 of 4 |
+| Lead | `bx_ndnft7j5` | Combined · chromium · production flight and interface checks 4 of 4 |
+| Lead | `bx_uy4ypmgz` | Combined · chrome · production flight and interface checks 1 of 4 |
+| Lead | `bx_672ad5sj` | Combined · chrome · production flight and interface checks 2 of 4 |
+| OP143 | `bx_ksycr8zg` | Opus 5.6 High Recheck both OP142 follow-ups and the new low-thrust and fuel gauges against an interrupted Enceladus turn, cockpit and landing actions. |
