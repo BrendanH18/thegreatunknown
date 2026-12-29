@@ -1346,3 +1346,40 @@ By 26 seconds, all four failed. Settling also failed at that point.
 Telling every pilot to settle over rough ground would have lost
 all 80 ships in a further test at 3.8 m with 14 seconds of fuel.
 The deck keeps the warning if it cannot identify an affordable move.
+
+## Changing time warp during an autosave
+
+One Chromium flight on `e26386c1` lost the sample at the survey
+notification. All 12 immediate repeats passed. [G191](G191/HANDOFF.md)
+showed that a notification from the earlier plan could also trigger
+the test. The test now listens only after the single writer queues
+the survey. It still clicks Collect and reloads in the same task.
+
+Changing warp up and back after queuing the survey exposed a separate
+problem. The survey was verified but its interruption had yet to
+retire. The next write needed to check the old copy's identity and
+the browser could abandon that check on reload. Both Chromium repeats
+on the earlier product restored **Collect C** instead of **Inspect**.
+The original run did not record enough to tell which ordering it hit.
+
+With `df9bfe0a`, the lead's Boat `bx_3khynkg7` passed 567 focused
+checks. All 18 receipt reloads kept both rewards, the verified copy
+and a disarmed burn. These were three repeats with and without the
+warp change in Chromium, Chrome and Linux WebKit. The three touch
+takeover checks from OP133 also passed. The button was visible in
+the tested layout. The visibility assertion alone cannot establish
+contrast or rule out clipping.
+
+OP134 also found two ways to retain an older interruption during a
+warp edit. One flight had just resumed from it. The other had failed
+to refresh it on a full disk. The lead's two tests on `138e8f7d`
+confirmed that neither attempted cleanup. After `b4eb3044`, the
+archive can retire a copy at or before the version it contains.
+The newer warp change still needs saving. All 140 checks across
+resume, checkpoint and archive lifecycle passed. Those last two
+failure tests use controlled storage and time.
+
+A competing tab may still own the only interruption slot. A failed
+cleanup can also leave an identity check ahead of the next write.
+Wait for the new reward's own warning to clear before leaving.
+An ordinary receipt says nothing about a collection made after it.
