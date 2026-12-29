@@ -88,8 +88,8 @@ even before the computer takes control.
 
 ### Braking and touchdown
 
-At low
-hover a pilot can [move off rough ground and land](EVIDENCE.md#from-time-warp-to-touchdown).
+At low hover a pilot can
+[move off rough ground and land](EVIDENCE.md#from-time-warp-to-touchdown).
 The [site check](EVIDENCE.md#how-to-land-on-a-slope) allows for
 movement as the pads settle. Zero rates and climb if the terrain
 rises underneath the ship. When a chosen descent risks running dry,
@@ -313,6 +313,17 @@ and verified the same 109 production files before starting.
 To reproduce the file check on that build, use
 `find dist -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum | sha256sum`.
 The result was `9fbc3cb2d52b8b1f1e18fb44c59b8704a5a21b8d8e192e18ff2eb8c4a5660c17`.
+
+A second build in the original checkout and a clean build from
+a Git archive of `c2f0ad66` both reproduced that result. The
+archive used Node 24.22.1, pnpm 10.34.5 and Vite 8.4.2 on Linux
+with the original commit in `RAILWAY_GIT_COMMIT_SHA`. Keep
+`node_modules` in the checkout. Linking that directory from a
+different checkout changed the generated chunk names. Restoring
+the same dependencies inside the archive gave the matching build.
+The game embeds its source revision, so a build at a later commit
+can have a different digest even after a documentation change.
+
 The browser tests include both the actual production build and focused
 development scenarios that can place the ship in difficult states.
 
@@ -322,8 +333,9 @@ development scenarios that can place the ship in difficult states.
   16, where all 50 selected tests passed. The two totals overlap.
 - All 484 production scenarios passed in Chromium. Chrome passed
   471 and skipped 13. Linux WebKit passed 468 and skipped 16. That
-  adds up to 1,423 passes and 29 skips. Another 64 focused test groups recorded 614 passes
-  and 13 skips. Every skipped title passed in another configuration.
+  adds up to 1,423 passes and 29 skips. Another 64 focused test
+  groups recorded 614 passes and 13 skips. Every skipped title
+  passed in another configuration.
   Eight HTTP checks also passed. The browser totals count runs, including
   repeated scenarios on different engines.
 - The [display measurements](lead/final-views.csv) cover 423 matched
