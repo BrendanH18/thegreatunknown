@@ -1898,3 +1898,34 @@ To repeat the check, run `xvfb-run -a node tools/perf/release/browser.ts`
 after bundling. The test checks the initial response sizes and
 separately records the time to flight. A successful exit alone
 does not establish that the flight was ready within six seconds.
+
+### Running the two builds side by side
+
+I compared `28e6e9c2` and `c2f0ad66` with the same browser script
+and fresh profiles. I checked the source revision and the hash of
+the full file list on each switch. Each [pair](lead/startup-pairs.csv)
+is two consecutive groups of five browser launches on one sandbox.
+An early setup mistake left the old inventory beside the new bundle.
+The host refused to start those three groups. I kept the inventory
+with each build and restarted the entire comparison.
+
+- Pairs 1–3 ran on the sandbox used for preparation. The previous
+  build ran first, then the repair build ran first, then the previous
+  one again. All 30 launches took between 0.78 and 1.78 seconds.
+- Pairs 4–7 each ran in a separate new fork. The previous build went
+  first twice. WebKit took 6,000.72 and 10,658.06 ms and Firefox took
+  3,600.76 and 6,761.14 ms on those first runs. The repair went
+  first twice. WebKit took 4,054.46 and 3,658.64 ms and Firefox took
+  4,851.02 and 2,637.06 ms. Both browsers were faster on the second
+  pass in all four forks, whichever build went first.
+- All 35 repair launches and 32 of the 35 previous launches met
+  six seconds. The repair transferred 47,580 more bytes at readiness
+  in each comparison. The median of the seven time differences per
+  browser ranged from 55 ms faster in WebKit to 159 ms slower in
+  Chromium.
+
+The previous build can also miss six seconds. The measurements are
+sensitive to the order of the runs and the machine. They do not isolate
+a cause or establish a speedup. They do not supersede the six slow
+openings above. Measure a genuinely new visit on a real phone and
+desktop before relying on the time target.
