@@ -1273,3 +1273,70 @@ and run non-browser checks on their respective Boats.
 | Lead | `bx_f7rkytek` | Confirm the exact below-4.5 km coasting reproduction on 0f345d0e before the change. |
 | Lead | `bx_szdsuxhk` | Rebuild after the test correction for the coasting Rate replay. Verify the final browser and delivery checks on the same revision. |
 | OP145 | `bx_3m8t657w` | Opus 5.6 High Recheck OP144's Rate coasting issue and ordinary survey actions with the landing deck closed. Check the real controller, warning precedence, tests and phone captures. Focus on consequential defects. |
+| Lead | `bx_xjv2jxa6` | Combined · Full lunar and transfer sweeps, style, static checks and local HTTP |
+| Lead | `bx_tqaeqsfa` | Combined · chromium · production flight and interface checks 1 of 4 |
+| Lead | `bx_39d69g8s` | Combined · chromium · production flight and interface checks 2 of 4 |
+| Lead | `bx_cmecbn43` | Combined · chromium · production flight and interface checks 3 of 4 |
+| Lead | `bx_sqddz2mh` | Combined · chromium · production flight and interface checks 4 of 4 |
+| Lead | `bx_xtftgeny` | Combined · chrome · production flight and interface checks 1 of 4 |
+| Lead | `bx_zs864hr7` | Combined · chrome · production flight and interface checks 2 of 4 |
+| Lead | `bx_59r594ev` | Combined · chrome · production flight and interface checks 3 of 4 |
+| Lead | `bx_eq84vv6n` | Combined · chrome · production flight and interface checks 4 of 4 |
+| Lead | `bx_984q8guw` | Combined · webkit · production flight and interface checks 1 of 4 |
+| Lead | `bx_hjsydfdw` | Combined · webkit · production flight and interface checks 2 of 4 |
+| Lead | `bx_vw7wvtvj` | Combined · webkit · production flight and interface checks 3 of 4 |
+| Lead | `bx_my86pcn4` | Combined · webkit · production flight and interface checks 4 of 4 |
+| Lead | `bx_u7teg8hw` | Combined · Check active tutorial, abort and comparison against HUD budget in chromium |
+| Lead | `bx_cf2ht8qc` | Combined · Check active tutorial, abort and comparison against HUD budget in webkit |
+| Lead | `bx_4xbeet3q` | Combined · Measure offered lesson, cockpit, first ignition and feedback in chromium including the unfinished tutorial |
+| Lead | `bx_8d3cnpxp` | Combined · Measure offered lesson, cockpit, first ignition and feedback in webkit including the unfinished tutorial |
+| Lead | `bx_tre3j2us` | Combined · Chromium · Inbound Mars flight reload, capture and tow |
+| Lead | `bx_gzem54y6` | Combined · WebKit · Inbound Mars flight reload, capture and tow |
+| Lead | `bx_46df5eks` | Combined · Chromium · First lift, departure intervals and Shepherd mission |
+| Lead | `bx_96dd8r8e` | Combined · WebKit · First lift, departure intervals and Shepherd mission |
+| Lead | `bx_gbktthp2` | Combined · Chromium · Stock Moon survey, paid jumps, Meridian service |
+| Lead | `bx_s9zadt7m` | Combined · WebKit · Stock Moon survey, paid jumps, Meridian service |
+| Lead | `bx_ga86jb62` | Combined · First survey from Venus all the way home in chromium |
+| Lead | `bx_3q3c7acx` | Combined · Read and fly a restored solar coast in chromium |
+| Lead | `bx_jh897cqq` | Combined · Buy an engine and trade it for the drive on reload at Venus in chromium |
+| Lead | `bx_dh3j2g5s` | Combined · Read and fly a restored solar coast in webkit |
+| Lead | `bx_6ankjncs` | Combined · First survey from Venus all the way home in webkit |
+| Lead | `bx_aj7t36v8` | Combined · Buy an engine and trade it for the drive on reload at Venus in webkit |
+| Lead | `bx_8bbucmd9` | Combined · Renderer pixels, idle and recovery, loopback HTTPS and Observatory revisit |
+| Lead | `bx_jmatkfcm` | Combined · Disposable PostgreSQL 16 and local archive verification, notices and shipped assets |
+| Lead | `bx_qmj5cqqe` | Combined · Cold start, controls and device reporting in five desktop browsers |
+| Lead | `bx_g562cwq4` | Combined · chromium · interrupted input, sound, landing, station and mission controls |
+| Lead | `bx_detxdkjy` | Combined · webkit · interrupted input, sound, landing, station and mission controls |
+| Lead | `bx_uxvbumnv` | Combined · Check active tutorial, abort and comparison against HUD budget in webkit |
+| Lead | `bx_z8m34cs2` | Combined · Measure offered lesson, cockpit, first ignition and feedback in webkit including the unfinished tutorial |
+| Lead | `bx_wa2xg58w` | Combined · firefox · interrupted input, sound, landing, station and mission controls |
+| Lead | `bx_vnr94cth` | Combined · First burn, elapsed time and Moon course |
+| Lead | `bx_5mk6uucu` | Combined · Chromium · Teaching and flying freely across screen sizes |
+| Lead | `bx_sbb67u3u` | Combined · Original Earth Return deorbit check with the first burn setting |
+| Lead | `bx_jaf967q6` | Combined · Both independent Exploration flights and saves |
+| Lead | `bx_6mg4km64` | Combined · WebKit · Teaching and flying freely across screen sizes |
+| Lead | `bx_269pjfqz` | Combined · Flight controls, survey coverage and sound capacity |
+| Lead | `bx_zdn4ceja` | Combined · Observatory return and opening guidance |
+| Lead | `bx_yv6rpwec` | Combined · m5-flight · Binary system flight, autosave and the journey home |
+| Lead | `bx_sw83ndx4` | Combined · m5-navigation · Target navigation and camera feedback |
+| Lead | `bx_aju6msqr` | Combined · m6-codex · Collection log, field notes and presentation |
+| Lead | `bx_7awsmxvm` | Combined · m6-readout · Cockpit and flight instrument readouts |
+| Lead | `bx_82t3j7fa` | Combined · m7-craft · Ship appearance in flight |
+| Lead | `bx_np72297y` | Combined · m7-deck · Deck layout and optical controls |
+| Lead | `bx_3thxqqeu` | Combined · m7-owner · Optical failure, cancellation, retarget and pause |
+| Lead | `bx_ty42j7g7` | Combined · m7-pilot · Pilot response and observations |
+| Lead | `bx_8zq8gj22` | Combined · m8-contrast · Cockpit legibility in light and shade |
+| Lead | `bx_j85qxsjc` | Combined · m8-craft · Phone opening and texture budget |
+| Lead | `bx_r9uenp22` | Combined · m8-device · Device self-test workflow in isolated local storage |
+| Lead | `bx_uxgj2z98` | Combined · m8-endurance · Repeated observations and renderer reuse |
+| Lead | `bx_dad6v53z` | Combined · m8-telescope · Telescope operation and rendering |
+| Lead | `bx_m4mtgvw9` | Combined · m8-worlds · World relief in motion |
+| Lead | `bx_74abtxgm` | Combined · Three manual burns from Earth to the Moon and a full orbit in chromium |
+| Lead | `bx_mwxqbcgu` | Combined · Three manual burns from Earth to the Moon and a full orbit in webkit |
+| Lead | `bx_g4szz8zp` | Combined · Chromium · Survey before and after a verified Moon departure save on the revised capture and warning build |
+| Lead | `bx_esshtr69` | Combined · WebKit · Survey before and after a verified Moon departure save on the revised capture and warning build |
+| Lead | `bx_fbwv8ucz` | Combined · Earth Return full flight, landing, takeoff and recovery on desktop with Mesa |
+| Lead | `bx_g3rs3x39` | Combined · WebKit · four timed lunar burns, orbital sampling and guest export |
+| Lead | `bx_br2973pb` | Combined · Earth Return full flight, landing, takeoff and recovery on phone with Mesa |
+| Lead | `bx_vjp8nne8` | Combined · WebKit · Teaching and flying freely across screen sizes |
+| Lead | `bx_aed9nsfq` | Collect test results, verify coverage, links, file sizes and release documentation. |
