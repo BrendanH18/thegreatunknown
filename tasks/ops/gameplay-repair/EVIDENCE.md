@@ -1558,9 +1558,14 @@ reading until the next simulation step or a replacement command.
 Input still clears. Cut and direct trim replace the reading without
 waiting for a step. All 113 flight, action and tick tests passed.
 Six repeats of the unchanged phone test and two instrumented runs
-passed. In each measured run the East adjustment stayed selected
-and the scroll position was 148 [before Pause](lead/paused-rate/original.png)
-and [after Resume](lead/paused-rate/recovered.png).
+passed. The [test](../../../tests/e2e/landing-flight.spec.ts)
+checked the selected East adjustment. The [scroll log](lead/paused-rate/scroll.txt)
+records position 148 [before Pause](lead/paused-rate/original.png)
+and [after Resume](lead/paused-rate/recovered.png). The same hint
+and power reading are visible in both captures. OP141 also compared
+612 paused flights to uninterrupted twins and found no discrepancies
+in the readings, advice or warnings on Resume, or in the ship state
+one and 60 steps later.
 
 ### A longer lunar crossing
 

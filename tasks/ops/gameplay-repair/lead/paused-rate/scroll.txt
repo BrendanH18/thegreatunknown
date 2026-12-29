@@ -1,0 +1,16 @@
+Linux WebKit, 844 × 390. Values are scrollTop, scrollHeight and clientHeight in CSS pixels.
+The first column in a metrics line gives the viewport width. In observations the first column is a timestamp in milliseconds.
+
+6f353209, one failed run
+metrics observations [[1798506182484,"148 298 146 landingDeck To land · choose Settle −0.5 below//16.2%/\n        Pad gap25.0 m\n        Vertical0.00 m/s\n        Drift0.00 m/s\n      /Rate · tracking surface speeds/ "],[1798506183336,"0 0 0 landingDeck ldPaused Rate · tracking surface speeds//16.2%/\n        Pad gap25.0 m\n        Vertical0.00 m/s\n        Drift0.00 m/s\n      /Rate · tracking surface speeds/Impact risk without thrust flying"],[1798506183975,"128 298 170 landingDeck //0.0%/\n        Pad gap25.0 m\n        Vertical0.00 m/s\n        Drift0.00 m/s\n      /Rate · tracking surface speeds/ flying"],[1798506184014,"128 298 146 landingDeck To land · choose Settle −0.5 below//16.2%/\n        Pad gap25.0 m\n        Vertical0.00 m/s\n        Drift0.00 m/s\n      /Rate · tracking surface speeds/ flying"]]
+
+cad32f79, two repeats with the same checks
+metrics 844 original 148 298 146 231.96875 97.953125  landingDeck
+metrics 844 verify 148 298 146 231.96875 97.953125 flying landingDeck
+metrics observations [[1798506480479,"148 298 146 landingDeck To land · choose Settle −0.5 below//16.2%/\n        Pad gap25.0 m\n        Vertical0.00 m/s\n        Drift0.00 m/s\n      /Rate · tracking surface speeds/ "],[1798506481462,"0 0 0 landingDeck ldPaused Rate · tracking surface speeds//16.2%/\n        Pad gap25.0 m\n        Vertical0.00 m/s\n        Drift0.00 m/s\n      /Rate · tracking surface speeds/Impact risk without thrust flying"],[1798506481939,"148 298 146 landingDeck To land · choose Settle −0.5 below//16.2%/\n        Pad gap25.0 m\n        Vertical0.00 m/s\n        Drift0.00 m/s\n      /Rate · tracking surface speeds/ flying"]]
+  ✓  1 [webkit] › tests/e2e/scroll-play.spec.ts:63:3 › paused surface instruments › a shared hover stays read-only through pause, rotation and Flights (11.9s)
+metrics 844 original 148 298 146 231.96875 97.953125  landingDeck
+metrics 844 verify 148 298 146 231.96875 97.953125 flying landingDeck
+metrics observations [[1798506493155,"148 298 146 landingDeck To land · choose Settle −0.5 below//16.2%/\n        Pad gap25.0 m\n        Vertical0.00 m/s\n        Drift0.00 m/s\n      /Rate · tracking surface speeds/ "],[1798506494445,"0 0 0 landingDeck ldPaused Rate · tracking surface speeds//16.2%/\n        Pad gap25.0 m\n        Vertical0.00 m/s\n        Drift0.00 m/s\n      /Rate · tracking surface speeds/Impact risk without thrust flying"],[1798506495026,"148 298 146 landingDeck To land · choose Settle −0.5 below//16.2%/\n        Pad gap25.0 m\n        Vertical0.00 m/s\n        Drift0.00 m/s\n      /Rate · tracking surface speeds/ flying"]]
+  ✓  2 [webkit] › tests/e2e/scroll-play.spec.ts:63:3 › paused surface instruments › a shared hover stays read-only through pause, rotation and Flights (13.9s)
+  2 passed (31.0s)
