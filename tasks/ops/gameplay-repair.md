@@ -1349,3 +1349,5 @@ and run non-browser checks on their respective Boats.
 | Lead | `bx_msjmpv3p` | Airborne landing reserve on Mars and Io. Reproduce OP147 and check recovery and urgent warnings. |
 | G195 | `bx_2t7mu44x` | Astra High · Fly the OP147 Mars and Io examples with the cockpit on small touch screens before and after the correction. Preserve player-facing captures. |
 | G196 | `bx_rppz6s38` | Astra High · Simulate the OP147 flight through the final approach. Test the effect of drag, pilot delay, trim, high drift and fast descents on false alarms. |
+| G197 | `bx_99m3pgfp` | Astra High · Keep the second reading, retarget step and 1× cue legible alongside a coasting forecast. Exercise the actual strip. |
+| G198 | `bx_rsuhn5q5` | Astra High · Capture the second reading on a small touch flight after an interrupted and a completed turn, including retarget where practical. |
