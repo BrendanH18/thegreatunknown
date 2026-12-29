@@ -208,6 +208,22 @@ When [Rate lets gravity slow a climb](EVIDENCE.md#coasting-under-rate-control),
 the engine reads 0% and the survey instruction stays visible. Thrust
 takes manual control. Leave Rate engaged to keep braking automatically.
 
+### While coasting after a turn
+
+Keep the [forecast in view](EVIDENCE.md#taking-the-second-reading-with-the-engine-off)
+to see when to return to 1×, target the survey world or scan. Even a
+ship out of fuel can take a reading. Filing the report earns merit
+but leaves the orbit unchanged. If time slows near the surface,
+check drift and altitude before choosing Approach. The pilot still
+has to brake and land.
+
+On Level the ship can slowly climb as the tank empties. Follow the
+[first fuel prompt](EVIDENCE.md#choosing-approach-before-the-ship-climbs-out-of-range)
+while Approach is available. If the rise would carry the ship above
+5 km, look for Cut and watch the height as the ship starts to fall.
+Approach can take over again within range if there is room to stop.
+A fast return needs braking first.
+
 ## What interruption testing established
 
 On Linux WebKit, reloading in the same action as Collect could lose

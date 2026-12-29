@@ -1739,3 +1739,69 @@ All three show Rate, 0% and 117.0 m/s. Only the first tells the pilot
 An earlier +5 m/s setup reached the 4.5 km boundary and could call
 for a different step. The test now checks the altitude before it
 asserts the drift instruction.
+
+## Choosing Approach before the ship climbs out of range
+
+On `60e8143f` a pilot following the first warning on
+[Mars](G195/mars-before.png) had just 68 kg left. On
+[Io](G195/io-before.png) the same decision came with 33 kg.
+Both ships crashed. In the [phone trials](G195/HANDOFF.md),
+the warning appeared at 2 km while the pilot still had a choice.
+[Auto](G195/mars-auto.png) exposed Approach and [Rate](G195/mars-settle.png)
+led to Settle at the hover. These images show the trials identified
+in G195. The [dense air checks](G196/HANDOFF.md) then found false
+warnings on Venus and Titan. The estimate on `1ac6bc4d` accounts for
+drag at the current speed during a steady Rate descent. OP150 landed
+135 of 135 simulated Rate flights including 104 that used the cue.
+
+A fixed throttle poses a different problem. As fuel burns off the
+ship gets lighter. A pilot who chose Level in a hover can find the
+ship climbing. It keeps climbing for a while even after engine cutoff.
+In the [Level trials](G199/HANDOFF.md), tapping Approach immediately
+was already too late in two flights. The controller either refused the
+command above 5 km or accepted it and then cancelled on crossing 5 km.
+
+On the second trial all 24 responses at three or five seconds ended
+with full support. Sixteen well-fuelled controls stayed quiet. Ignoring
+both prompts and climbing through the ceiling could leave a gap in
+the warning on return. The final change keeps the caution while the
+ship coasts back, with an urgent braking command first. It only offers
+a manoeuvre while the fuel estimate supports it.
+
+The [regression flights](../../../tests/landingReserve.test.ts) wait
+five seconds before acting on six climbs across Earth, Mars, Io and
+Mercury. Three more miss the first prompt, use Cut, then wait for
+Approach. All nine failed against the old warning and landed on
+`eb9d1588`. A healthy climb and a rapid fall above 5 km also passed.
+The full landing reserve and risk suites passed 88 tests. A warning
+cannot guarantee recovery after a delay. One very late Mars trial
+ran dry just 11 cm above the surface.
+
+## Taking the second reading with the engine off
+
+At 1× a coasting pilot saw [an impact forecast](G198/before.png)
+through the entire Scan window. [The warning](G197/HANDOFF.md)
+keeps the risk and shows [when to scan](G198/scan.png) or
+[which world to target](G198/retarget.png). The
+[seven touch flights](G198/HANDOFF.md) reached five merit in five
+Chromium and two Linux WebKit runs. A dry ship can also scan.
+Immediate collision warnings still take priority.
+
+OP151 found that selecting 100× again after the reading or filing
+could carry the ship into the surface about 10 to 32 real seconds
+later. On `55c1c0ec`, the [eight phone replays](G200/HANDOFF.md)
+include both moons, two engines and direct play or a reload.
+The ship [slowed to 1×](G200/slowdown.png) near 4.5 km and
+[refused another increase](G200/refused.png) on all 32 attempts.
+The [impact warning](G200/urgent.png) stayed visible on the low pass.
+The phone runs stopped before touchdown.
+
+In three separate flight simulations the pilot filed at Enceladus
+after 88% and 92% of the turn and at Mimas after 98%. The slowdown
+left 4,474 m, 4,474 m and 4,497 m to the ground. After three seconds
+the pilot selected Landing, Rate and Zero rates. Pace at 4× let the
+drift fall below 75 m/s. The pilot then chose Approach, waited for
+Hover, and used Rate and Settle at −0.5 m/s. All three reached stable
+support with five merit, full hull and no reported save error. Earlier
+attempts to skip the drift or hover step did not complete this route.
+A pilot who ignores the slowdown can still crash.

@@ -2016,3 +2016,20 @@ now shows 0% throttle and the next action. The Chromium and Linux
 WebKit replays kept the drift goal visible with Landing closed.
 OP145 reproduced the old message and approved the fix after replaying
 the climb on Enceladus and Mimas. All 787 selected tests passed.
+
+## 2026-12-29 · Late landing and survey warnings
+
+The [fuel checks](tasks/ops/gameplay-repair/EVIDENCE.md#choosing-approach-before-the-ship-climbs-out-of-range)
+now account for slow descents in air and the rise on fixed trim.
+Opus landed 135 Rate flights but found a different failure on Level.
+In two examples the pilot was already too late at the first prompt.
+Six rising flights now leave five seconds to choose Approach. Three
+more land after a missed prompt. The nine checks fail on the old
+code. Both focused suites passed all 88 tests on the revision.
+
+The [second bearing](tasks/ops/gameplay-repair/EVIDENCE.md#taking-the-second-reading-with-the-engine-off)
+is visible during a coasting forecast. Filing now preserves the
+guard against warping through the surface on the same pass.
+Eight small-phone replays slowed to 1×, including four reloads.
+Three controller replays continued to full support with five merit
+and an intact hull.

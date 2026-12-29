@@ -2517,3 +2517,25 @@ positive throttle below 1%. The landing panel uses tenths and shows
 `<0.1%` below that resolution. The flight and cockpit fuel gauges
 show `<1 kg` for the last fraction of a kilogram. Zero fuel still
 means zero delivered thrust even if a command remains active.
+
+While coasting around the first survey world, the ordinary impact
+or terrain forecast carries the next bearing action on the same
+line. Retargeting and Scan work without fuel. An empty tank rules
+out directions to burn. A live descent warning still takes priority.
+
+After the second reading, the manual warp check uses its body and
+time from the active Two bearings order or the latest filed report.
+It applies the existing survey crossing limits while the ship is
+bound to that body and less than one current orbital period has
+passed. A clear orbit, an outbound escape or an old report does not
+acquire a new lock. The check runs on the warp command and during
+the coast. It needs no new field in the save.
+
+For the landing panel, estimate the cost of a slow powered descent
+using local drag at the current density and mass. Leave the last
+40 m fully powered in the estimate. When a fixed throttle lets
+the ship climb, include time to select Approach and coast to the
+peak. Suppress that suggestion if the rise would take the ship
+above 5 km. During a return through the ceiling, a braking warning
+takes precedence over fuel advice. The panel never applies thrust
+or changes mode on the strength of an estimate.

@@ -1334,3 +1334,13 @@ alongside Exploration when loading, transferring or replacing a save.
   gravity can slow the ship while the engine rests. Keep the drift
   goal or next survey action visible at 0%. Pressing Thrust would
   take control away from Rate.
+- Show the next [survey action](tasks/ops/gameplay-repair/EVIDENCE.md#taking-the-second-reading-with-the-engine-off)
+  alongside a long forecast. An engine failure still leaves a
+  working scanner. Taking or filing the reading cannot remove the
+  terrain under the orbit. Keep the manual warp check for that
+  pass and derive it from the existing evidence on reload.
+- Allow time to act on a [landing fuel warning](tasks/ops/gameplay-repair/EVIDENCE.md#choosing-approach-before-the-ship-climbs-out-of-range).
+  At a fixed throttle the ship can start climbing as it burns
+  propellant. The coasting rise after cutoff matters even if the
+  pilot reacts immediately. Keep the 5 km Approach limit, the
+  controller and the cost of thrust unchanged.
