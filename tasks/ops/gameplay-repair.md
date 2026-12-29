@@ -1101,3 +1101,23 @@ and run non-browser checks on their respective Boats.
 | OP138 | `bx_r28un3nf` | Opus 5.6 High Verify early Rate, coasting advice above 4.5 km and the second reading from a clear orbit. Check control reachability and the drift goal. |
 | OP139 | `bx_yjymm3cw` | Opus 5.6 High Recheck the short phone invitation, coasting, changing target and receipt expiry during slow survey saves. |
 | Lead | `bx_hszju3xj` | Build and verify the flight candidate inventory from clean output. |
+| Lead | `bx_cd5eeytr` | Combined · chromium · production flight and interface checks 1 of 4 |
+| Lead | `bx_w2uqhva9` | Combined · chromium · production flight and interface checks 2 of 4 |
+| Lead | `bx_ugk9ax5g` | Combined · chromium · production flight and interface checks 3 of 4 |
+| Lead | `bx_e24fa4bd` | Combined · chromium · production flight and interface checks 4 of 4 |
+| Lead | `bx_8s94et27` | Combined · chrome · production flight and interface checks 1 of 4 |
+| Lead | `bx_pnfjf4xf` | Combined · chrome · production flight and interface checks 2 of 4 |
+| Lead | `bx_xxa6e8xn` | Replay the short phone Moon coast with sound open, a survey pending and an unanswered invitation on the clean build. |
+| Lead | `bx_kxghg7v9` | Combined · chrome · production flight and interface checks 3 of 4 |
+| Lead | `bx_kgee5482` | Combined · chrome · production flight and interface checks 4 of 4 |
+| Lead | `bx_8xhbd8mk` | Combined · webkit · production flight and interface checks 1 of 4 |
+| Lead | `bx_wfayve2q` | Combined · webkit · production flight and interface checks 2 of 4 |
+| Lead | `bx_9xnvnptf` | Combined · webkit · production flight and interface checks 3 of 4 |
+| Lead | `bx_hgpnmtxa` | Combined · webkit · production flight and interface checks 4 of 4 |
+| Lead | `bx_mwf2vyg3` | Combined · Check active tutorial, abort and comparison against HUD budget in chromium |
+| Lead | `bx_h5mvde9n` | Combined · Check active tutorial, abort and comparison against HUD budget in webkit |
+| Lead | `bx_6n79fsq7` | Combined · Measure offered lesson, cockpit, first ignition and feedback in chromium including the unfinished tutorial |
+| Lead | `bx_nw6ft2qv` | Combined · Measure offered lesson, cockpit, first ignition and feedback in webkit including the unfinished tutorial |
+| Lead | `bx_zb9rcqsa` | Replay the OP138 Enceladus early hold with the deck closed and the Mimas second reading at handover. |
+| Lead | `bx_s8vtdf2z` | Replay the Moon approach and find a clear patch by following the panel across longer stretches of uneven ground. |
+| Lead | `bx_bxy27eqj` | Measure the open landing panel before and after pausing, sound selection and Flights on touch WebKit. |

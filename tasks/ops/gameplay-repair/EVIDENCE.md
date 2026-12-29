@@ -1409,9 +1409,12 @@ return when the save finishes.
 ### Collecting before accepting the lesson
 
 OP137 pointed out that a pilot can use Scan before accepting the
-invitation. The lead delayed the same write on `df73d582`. Both
-engines exceeded 23,040 painted pixels on the 320 × 480 phone.
-Chromium counted [30,780](lead/slow-reward/invitation/earlier/sample-pending.json)
+invitation. The lead delayed the same write on `df73d582`. The
+320 × 480 phone has a limit of 23,040 painted pixels. The earlier
+Linux WebKit run counted 28,657 at survey, 30,556 at collection,
+29,433 after saving and 42,092 when coasting at 2× during the
+write. The retained earlier captures are from Chromium, which
+counted [30,780](lead/slow-reward/invitation/earlier/sample-pending.json)
 while the [invitation and sample](lead/slow-reward/invitation/earlier/sample-pending.png)
 were visible. Starting the lesson and increasing warp left
 [42,325 pixels](lead/slow-reward/invitation/earlier/coast-pending.json)
@@ -1437,7 +1440,7 @@ after choosing [the Moon](lead/slow-reward/invitation/chromium/moon-pending.png)
 and [returning to Earth](lead/slow-reward/invitation/chromium/returned-pending.png).
 Both engines passed. Only the eventual successful write removed the warning.
 
-### Braking after an interrupted survey turn
+## Braking after an interrupted survey turn
 
 On Enceladus an aborted turn left the ship moving sideways at
 94.8 m/s. The [earlier refusal](G194/before.png) sent the pilot back
@@ -1484,3 +1487,54 @@ focused files passed after the fix. One WebKit mount exceeded
 30 seconds during the concurrent run. Both WebKit cases passed
 alone, then all six deck checks passed on the current fixtures in
 Chromium, Firefox and Linux WebKit at 320 × 480 and 390 × 844.
+
+### The landing panel and the second reading
+
+OP138 found that closing Landing while Rate held the ship high
+hid the Cut cue. The lead reproduced this on Enceladus at 60% of
+the planned burn. Opening the panel still gave the right advice.
+The flight strip now keeps the risk and the way back to Cut together.
+The panel retains the forecast without thrust. This change only
+applies to a controlled high hold during a missed survey turn.
+
+The other replay used a 90% abort on Mimas. The pilot chose Zero
+rates at about 6 km and Cut two seconds after the cue. At 100×
+the coast ended at 4,494 m with 46.6° between readings. Scanning
+two seconds later worked in the probe. It also removed the mission
+cue while the ship was still descending. The dedicated test brakes
+first, waits for vertical speed under 0.1 m/s, closes the panel and
+scans while Rate stays on. The second reading counts. The mission
+brief now explains that option. The flight warning still calls for
+braking. A completed reading does not make the orbit safe.
+
+Both flight checks and the two mission brief checks failed on
+`9268a0d7` before the change. All 154 tests in the flight, guide,
+mission brief and surface survey files passed on `8470e11d`, as
+did the three type checks. `44f681a8` wraps one line for Prettier.
+
+## Moon coast after collecting dust
+
+OP139 asked whether selecting the Moon while the sample receipt
+was still visible would hide a button or the warning. It dismisses
+the receipt. **Rewards unsaved** stays visible until verification
+finishes. The pilot then engages Autopilot to the Moon without
+answering the invitation to resume the Earth tutorial.
+
+On `6f353209` the old invitation exceeded the 23,040 pixel limit
+in chase view. The short portrait version now says **Target → Earth**
+beside **Resume lesson** and **Skip**. The full instruction is the
+accessible description of Resume lesson. The table gives painted
+pixels at 320 × 480 on the same low setting. The earlier replay reached
+the coast eight ticks later. The other columns are from `72feaa30`.
+
+| Engine | Earlier chase | Target change | Chase | Cockpit |
+| --- | ---: | ---: | ---: | ---: |
+| Chromium | [24,293](lead/slow-reward/invitation/coast/earlier/chromium/chase.png) | [19,175](lead/slow-reward/invitation/coast/chromium/selected.png) | [22,756](lead/slow-reward/invitation/coast/chromium/chase.png) | [21,192](lead/slow-reward/invitation/coast/chromium/cockpit.png) |
+| Linux WebKit | [24,234](lead/slow-reward/invitation/coast/earlier/webkit/chase.png) | [19,165](lead/slow-reward/invitation/coast/webkit/selected.png) | [22,704](lead/slow-reward/invitation/coast/webkit/chase.png) | [21,141](lead/slow-reward/invitation/coast/webkit/cockpit.png) |
+
+All four new checks passed. With sound open in both cameras, Pause,
+Disengage, the sound choices and the lesson buttons stayed reachable.
+See [Chromium chase](lead/slow-reward/invitation/coast/chromium/chase-sound.png)
+and [WebKit cockpit](lead/slow-reward/invitation/coast/webkit/cockpit-sound.png).
+The open sound menu was checked for reachability and overlap, separately
+from the ordinary view counts.
