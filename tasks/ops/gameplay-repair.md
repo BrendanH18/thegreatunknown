@@ -1183,3 +1183,42 @@ and run non-browser checks on their respective Boats.
 | Lead | `bx_uy4ypmgz` | Combined · chrome · production flight and interface checks 1 of 4 |
 | Lead | `bx_672ad5sj` | Combined · chrome · production flight and interface checks 2 of 4 |
 | OP143 | `bx_ksycr8zg` | Opus 5.6 High Recheck both OP142 follow-ups and the new low-thrust and fuel gauges against an interrupted Enceladus turn, cockpit and landing actions. |
+| Lead | `bx_3p66k3vw` | Combined · chrome · production flight and interface checks 3 of 4 |
+| Lead | `bx_setecsvu` | Combined · chrome · production flight and interface checks 4 of 4 |
+| Lead | `bx_hb5uj227` | Combined · webkit · production flight and interface checks 1 of 4 |
+| Lead | `bx_kepue2xj` | Combined · webkit · production flight and interface checks 2 of 4 |
+| Lead | `bx_egx5495p` | Combined · webkit · production flight and interface checks 3 of 4 |
+| Lead | `bx_kh57n5pt` | Combined · webkit · production flight and interface checks 4 of 4 |
+| Lead | `bx_6q5akpjd` | Combined · Check active tutorial, abort and comparison against HUD budget in chromium |
+| Lead | `bx_nwaqwv5k` | Combined · Check active tutorial, abort and comparison against HUD budget in webkit |
+| Lead | `bx_su623tuu` | Combined · Measure offered lesson, cockpit, first ignition and feedback in chromium including the unfinished tutorial |
+| Lead | `bx_jrzfqnx5` | Combined · Measure offered lesson, cockpit, first ignition and feedback in webkit including the unfinished tutorial |
+| Lead | `bx_6cej2eez` | Combined · Chromium · Inbound Mars flight reload, capture and tow |
+| Lead | `bx_be766ekm` | Combined · WebKit · Inbound Mars flight reload, capture and tow |
+| Lead | `bx_v8c6yuns` | Combined · Chromium · First lift, departure intervals and Shepherd mission |
+| Lead | `bx_jbtu77bh` | Combined · WebKit · First lift, departure intervals and Shepherd mission |
+| Lead | `bx_tjx2exn2` | Combined · Chromium · Stock Moon survey, paid jumps, Meridian service |
+| Lead | `bx_bs7cfvrd` | Combined · WebKit · Stock Moon survey, paid jumps, Meridian service |
+| Lead | `bx_nuse8q45` | Combined · Read and fly a restored solar coast in chromium |
+| Lead | `bx_mc3tjave` | Combined · Full lunar and transfer sweeps, style, static checks and local HTTP |
+| Lead | `bx_n2cbs4md` | Combined · First survey from Venus all the way home in chromium |
+| Lead | `bx_rnvqfxug` | Combined · Buy an engine and trade it for the drive on reload at Venus in chromium |
+| Lead | `bx_pfj3wdhh` | Combined · First survey from Venus all the way home in webkit |
+| Lead | `bx_be3ywt4y` | Combined · Read and fly a restored solar coast in webkit |
+| Lead | `bx_69pqy2sh` | Combined · Buy an engine and trade it for the drive on reload at Venus in webkit |
+| Lead | `bx_de5p7nru` | Combined · Renderer pixels, idle and recovery, loopback HTTPS and Observatory revisit |
+| Lead | `bx_czr3p728` | Combined · Disposable PostgreSQL 16 and local archive verification, notices and shipped assets |
+| Lead | `bx_d3ahanqr` | Combined · Cold start, controls and device reporting in five desktop browsers |
+| Lead | `bx_rdja9nkx` | Combined · chromium · interrupted input, sound, landing, station and mission controls |
+| Lead | `bx_3v34srun` | Combined · firefox · interrupted input, sound, landing, station and mission controls |
+| Lead | `bx_g2yb24dd` | Combined · webkit · interrupted input, sound, landing, station and mission controls |
+| Lead | `bx_uqxbzjtv` | Combined · Original Earth Return deorbit check with the first burn setting |
+| Lead | `bx_7y4c9pyg` | Combined · First burn, elapsed time and Moon course |
+| Lead | `bx_pexn8uma` | Combined · Chromium · Teaching and flying freely across screen sizes |
+| Lead | `bx_85nqtppj` | Combined · WebKit · Teaching and flying freely across screen sizes |
+| Lead | `bx_nwctz8bx` | Combined · Both independent Exploration flights and saves |
+| Lead | `bx_jxurzjqe` | Combined · Observatory return and opening guidance |
+| Lead | `bx_r28zwz8b` | Prove when the standing surface reminder hides other survey controls and compare controls across Rate holds. |
+| Lead | `bx_7a3zupb2` | Combined · Flight controls, survey coverage and sound capacity |
+| Lead | `bx_zfmvkf4x` | Isolate the timed-out Chrome flight transfer test using the original four-minute allowance with one worker. |
+| Lead | `bx_2vyjgeva` | Build the survey guidance candidate from a clean checkout and verify the release inventory. |

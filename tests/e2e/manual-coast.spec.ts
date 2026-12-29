@@ -295,4 +295,23 @@ test('Rate above Approach range keeps the way back to Cut in view after Abort', 
   await deck.locator('.ldClose').tap()
   await advance(page, 24)
   await expect(page.locator('.thrust')).toHaveText('0%')
+
+  // Coast to 4.5 km, then re-engage Rate. Its drift goal should stay
+  // visible when the pilot closes the landing controls.
+  for (let i = 0; i < 3; i++) await button('Increase time warp').tap()
+  await advance(page, 120 * 60, '.objectiveText', 'Landing → Rate')
+  await expect(page.locator('.factor')).toHaveText('1×')
+  await expect(objective).toContainText('Landing → Rate → Zero rates')
+  await button('Flights').tap()
+  await button('Landing controls').tap()
+  await deck.locator('.ldRate').tap()
+  await advance(page, 60)
+  await deck.locator('.ldZero').tap()
+  await advance(page, 6 * 60)
+  await expect(deck.locator('.ldMission')).toContainText('Drift goal')
+  await deck.locator('.ldClose').tap()
+  await advance(page, 5 * 60)
+  await snap(page, 'drift-closed')
+  await expect(objective).toHaveText('Impact risk · Drift goal ≤75 m/s')
+  await expect(objective).toBeInViewport({ ratio: 0.99 })
 })

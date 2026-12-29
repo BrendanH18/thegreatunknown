@@ -514,7 +514,7 @@ function scanHint(
     if (flight.warp !== 1 || flight.rails) return bearing + 'Return to 1× to scan'
   }
   const covered = scene.landingOpen && type === 'reading' && first?.type === 'reading'
-  if (!selected) return bearing + (covered ? 'Close panel → Target' : 'Target this world to scan')
+  if (!selected) return bearing + (covered ? 'Close panel → Target' : bearingSteps.target)
   if (type === 'discover' && !canScanAboveAir(scene)) return 'Upgrade scanner to stay above air'
   const limit = scanRange(journal.upgrades.scanner, shipLog.outfit, merit)
   if (altitude > limit) return bearing + `Approach within ${limit / 1000} km`

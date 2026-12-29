@@ -85,13 +85,19 @@ function bearingAction({ assignment, flight, planner, firstBearing }: Session) {
       return 'Check escape in Orbit'
     case bearingSteps.prepare:
       return 'Prepare to land'
-    case bearingSteps.slow:
-      return bearingSteps.slow
-    case bearingSteps.slowing:
-      return bearingSteps.slowing
-    case bearingSteps.land:
-      return 'Landing → Approach'
   }
+  return landingStep(assignment)
+}
+
+function landingStep(assignment: Session['assignment']) {
+  if (assignment === bearingSteps.slow || assignment === bearingSteps.slowing) return assignment
+  if (assignment === bearingSteps.land) return 'Landing → Approach'
+}
+
+function heldSurveyStep(assignment: string) {
+  if (assignment === bearingSteps.coastFromFlight) return assignment
+  if (assignment.endsWith(bearingSteps.target)) return bearingSteps.target
+  return landingStep(assignment)
 }
 
 // One borrowed readout per HUD, reused across flight samples.
@@ -161,28 +167,25 @@ export function createFlightAlert() {
         ? bearingAction(session)
         : undefined
     if (action) warning = 'Impact risk · ' + action
-    // Rate can hold a missed turn above Approach range. The bearing
-    // can still open during that hold, making Scan available without Cut.
-    let recovery = false
-    if (
+    // A closed deck leaves Rate in control. Show the next survey step
+    // in place of its standing reminder, even if the orbit is now clear.
+    const heldAssignment =
       !deckOpen &&
       !auto &&
       !critical &&
       controlled &&
       landing.mode === 'rate' &&
-      session.firstBearing &&
+      session.firstBearing?.bodyId === flight.primary.body.id &&
+      session.assignment
+    if (
+      heldAssignment &&
       (warning === 'Impact risk without thrust' || warning === 'Terrain risk without thrust')
     ) {
-      if (session.assignment === bearingSteps.coastFromFlight) {
+      const step = heldSurveyStep(heldAssignment)
+      if (step)
         warning =
-          (warning === 'Impact risk without thrust' ? 'Impact' : 'Terrain') +
-          ' risk · ' +
-          session.assignment
-        recovery = true
-      } else if (session.assignment?.endsWith(bearingSteps.scan)) {
-        warning += ' · Scan at 1×'
-        recovery = true
-      }
+          (warning === 'Impact risk without thrust' ? 'Impact' : 'Terrain') + ' risk · ' + step
+      else if (heldAssignment.endsWith(bearingSteps.scan)) warning += ' · Scan at 1×'
     }
     // Repeating an input (including Scan or a rejected warp request)
     // must not hide a live impact warning for the rest of a descent.
@@ -191,7 +194,7 @@ export function createFlightAlert() {
     const message =
       unsafeDescent ||
       (critical && session.messageIsStatus) ||
-      (recovery && session.message === surfaceReminder)
+      (heldAssignment && session.message === surfaceReminder)
         ? ''
         : session.message
     result.throttle = throttle

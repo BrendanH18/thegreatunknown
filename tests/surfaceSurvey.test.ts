@@ -660,6 +660,12 @@ it('takes the second Mimas reading while Rate is still braking after a late abor
   const board = buildMissionBoard(missionScene(), [], '', false)
   expect(board.active?.steps[1]?.hint).toContain('Scan at 1×')
   deck.command({ type: 'close' })
+  const instruments = flightInstruments(run)
+  expect(instruments()).toMatchObject({
+    message: '',
+    warning: 'Impact risk · Drift goal ≤75 m/s',
+    critical: false,
+  })
   play.dispatch({ type: 'scan' })
   await until(() => t.missions!.ledger.active?.proofs.length === 2, 6)
   expect(deck.hovering).toBe(true)
@@ -684,6 +690,11 @@ it('releases Rate when a late survey stop reaches a clear orbit', async () => {
   await until(() => canCoastForReading(t.current()), 20)
   expect(deck.hovering).toBe(true)
   expect(hint()).toBe('Cut · Keep this orbit')
+  deck.command({ type: 'close' })
+  const instruments = flightInstruments(run)
+  expect(instruments()).toMatchObject({ message: '', warning: undefined })
+  expect(play.read().assignment).toBe('Landing → Cut · Keep this orbit')
+  deck.command({ type: 'toggle' })
   deck.command({ type: 'cut' })
   expect(deck.hovering).toBe(false)
   expect(hint()).toContain('Close panel → Scan')
@@ -726,6 +737,11 @@ it('shows a rejected hold, then the next survey action as the bearing opens in R
   expect(strip()).toBe('Impact risk without thrust · Scan at 1×')
   expect(instruments().throttle).toBeGreaterThan(0)
   expect(instruments().throttle).toBeLessThan(0.5)
+  play.dispatch({ type: 'target', id: 'saturn' })
+  await until(() => strip().includes('Target this world'), 6)
+  expect(strip()).toBe('Impact risk · Target this world to scan')
+  play.dispatch({ type: 'target', id: 'enceladus' })
+  await until(() => strip().includes('Scan at 1×'), 6)
   play.dispatch({ type: 'scan' })
   expect(game.stats().scanning).toBe('enceladus')
   await until(() => t.missions!.ledger.active?.proofs.length === 2, 6)
