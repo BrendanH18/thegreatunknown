@@ -1222,3 +1222,12 @@ and run non-browser checks on their respective Boats.
 | Lead | `bx_7a3zupb2` | Combined · Flight controls, survey coverage and sound capacity |
 | Lead | `bx_zfmvkf4x` | Isolate the timed-out Chrome flight transfer test using the original four-minute allowance with one worker. |
 | Lead | `bx_2vyjgeva` | Build the survey guidance candidate from a clean checkout and verify the release inventory. |
+| Lead | `bx_6rc9c5wt` | Combined · chromium · production flight and interface checks 1 of 4 |
+| Lead | `bx_yey3cp4j` | Combined · chromium · production flight and interface checks 2 of 4 |
+| Lead | `bx_762d4trv` | Combined · chromium · production flight and interface checks 3 of 4 |
+| Lead | `bx_7y4a48ky` | Combined · chromium · production flight and interface checks 4 of 4 |
+| Lead | `bx_e2a4pz7b` | Combined · chrome · production flight and interface checks 1 of 4 |
+| Lead | `bx_62xhjxr2` | Combined · chrome · production flight and interface checks 2 of 4 |
+| Lead | `bx_38v5ge8w` | Combined · chrome · production flight and interface checks 3 of 4 |
+| Lead | `bx_t22yshzn` | Combined · chrome · production flight and interface checks 4 of 4 |
+| OP144 | `bx_7sskhsdc` | Opus 5.6 High Verify the remaining OP143 Rate instructions for a clear orbit, drift, retargeting and critical feedback after a survey interruption. |
