@@ -1324,3 +1324,9 @@ alongside Exploration when loading, transferring or replacing a save.
   join the lesson. Both Scan and Collect work at that point.
   Keep the reward, height, collection range and saving warning
   readable even if the pilot changes warp before the write finishes.
+- Keep a rejected heading command visible briefly during a stable
+  survey hold. Resume the forecast with the current action, including
+  Scan if the second bearing has opened. Continue to put unsafe
+  descents first. Reserve zero for an actual cut or an empty tank.
+  [A hold on Enceladus](tasks/ops/gameplay-repair/EVIDENCE.md#waiting-for-the-second-bearing-in-rate)
+  used fuel continuously at about 0.19% throttle.

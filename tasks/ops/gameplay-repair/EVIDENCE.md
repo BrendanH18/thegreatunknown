@@ -1632,3 +1632,53 @@ the first reading in the save. It also substitutes a periapsis in
 the relief envelope to check the Terrain variant and a timed sample
 receipt to check that the pilot still sees the reward. Those two
 inputs are synthetic.
+
+## Waiting for the second bearing in Rate
+
+OP142 found two ways to miss feedback in a powered hold. On
+`758b3592` the Cut instruction still covered a refused heading
+change, and the standing surface reminder returned at 45°. In
+the controller replay, the pilot could still take the reading and
+finish the survey at full integrity. The controls worked, but the
+pilot had to guess when to use them.
+
+On `1e2e46d5` the warning displaces only the routine surface
+reminder during this hold. The test takes the first reading on
+Enceladus, stops the turn at 75%, drops out of warp near 6 km,
+arrests the descent with Zero rates, then closes the panel.
+Stop rotation briefly explains why it cannot take over. After
+four seconds the Cut instruction returns. If the pilot keeps
+hovering, the bearing can reach 45°. The warning keeps the
+forecast and names Scan at 1×. The test takes the second reading,
+checks the receipt and confirms the return of the surface reminder.
+
+That replay also revealed a throttle display problem. The pilot
+could see the fuel count fall while the whole-percent gauge read
+zero. A separate controller replay from the browser archive measured
+0.189% power six seconds after the refused hold and 0.195% at the
+second reading. Both the flight readout and the cockpit glyph test
+failed before `680f01fb`. Now a positive value below 1% reads
+**<1%**. The cockpit test decodes the selected texture coordinates
+for low power, one per cent and an empty tank, including the last
+fraction of a kilogram. The panel test supplies less than a tenth
+of one per cent, a normal correction, a cut and an empty tank in
+Chromium, Linux WebKit and Firefox. All three passed.
+
+For the phone replay I used the [saved flight and touch steps](../../../tests/e2e/manual-coast.spec.ts)
+at 320 × 480. Flying 528 ticks of the turn, then 832 ticks at
+100×, left a 5.96 km gap in Rate. Stop rotation gave feedback and
+the next cue led back to Cut. Both the open and closed panel read
+zero afterwards. In a second, temporary variant I used 660 ticks
+and 1,032 ticks respectively. I left Rate on, waited for the Scan
+cue, scanned and filed the report for 5 merit. These four runs used
+the same production sources as `680f01fb`. The older pictures show
+the corrected Scan cue before the throttle change.
+
+| Moment | Chromium | Linux WebKit |
+| --- | --- | --- |
+| Holding after 60% of the turn | [Power](lead/high-rate/power-chromium.png) | [Power](lead/high-rate/power-webkit.png) |
+| Holding after 75% of the turn | [Cut cue](lead/high-rate/closed-chromium.png) | [Cut cue](lead/high-rate/closed-webkit.png) |
+| Stop rotation while Rate is active | [Refusal](lead/high-rate/refused-chromium.png) | [Refusal](lead/high-rate/refused-webkit.png) |
+| Previous gauge at the second reading | [Rounded to zero](lead/high-rate/old-chromium.png) | [Rounded to zero](lead/high-rate/old-webkit.png) |
+| Corrected gauge at the second reading | [Scan](lead/high-rate/ready-chromium.png) | [Scan](lead/high-rate/ready-webkit.png) |
+| Second reading accepted | [Receipt](lead/high-rate/receipt-chromium.png) | [Receipt](lead/high-rate/receipt-webkit.png) |

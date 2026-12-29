@@ -1994,3 +1994,11 @@ now checks the displayed warning and activates Cut on a small
 phone. All five interrupted turns retained the route for 40 seconds.
 The [landing controls](tasks/ops/gameplay-repair/EVIDENCE.md#keeping-the-same-controls-after-pause)
 also keep their scroll position across the first frame after Resume.
+
+OP142 approved the Cut cue. A [second touch replay](tasks/ops/gameplay-repair/EVIDENCE.md#waiting-for-the-second-bearing-in-rate)
+confirmed the two remaining gaps. Both engines now show the heading
+refusal, the return of the Cut instruction and the change to Scan at
+45°. A pilot can take the second reading and file the report. The
+throttle gauge distinguishes a powered hold below 1% from Cut.
+On the Moon a [two-leg crossing](tasks/ops/gameplay-repair/EVIDENCE.md#a-longer-lunar-crossing)
+reached clear ground in 62.6 seconds and ended in stable support.
