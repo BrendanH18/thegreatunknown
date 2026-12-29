@@ -82,7 +82,7 @@ test('decodes signed altitude above the reference surface, mass, normalized heat
     let text = ''
     for (let i = 0; i < count; i++) {
       const u = uv.getX((1 + start + i) * 4)
-      text = '0123456789- '[Math.floor(u * 32)]! + text
+      text = '0123456789- <'[Math.floor(u * 32)]! + text
     }
     return text
   }
@@ -104,6 +104,20 @@ test('decodes signed altitude above the reference surface, mass, normalized heat
   orbit.periapsis = radius + 203
   panel.update(session)
   expect(read(0, 7)).toBe('    203')
+  expect(panel.stats().atlasUpdates).toBe(2)
+  // A Rate hold on Enceladus can burn fuel for a minute at 0.19%.
+  ship.fuel = 0.25
+  controls.throttle = 0.0019
+  panel.update(session)
+  expect(read(7, 5)).toBe('   <1')
+  expect(read(15, 3)).toBe(' <1')
+  controls.throttle = 0.01
+  panel.update(session)
+  expect(read(15, 3)).toBe('  1')
+  ship.fuel = 0
+  panel.update(session)
+  expect(read(7, 5)).toBe('    0')
+  expect(read(15, 3)).toBe('  0')
   expect(panel.stats().atlasUpdates).toBe(2)
   panel.dispose()
 })

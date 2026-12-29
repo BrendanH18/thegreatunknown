@@ -11,6 +11,7 @@ import type {
   SurveySave,
 } from '../core/contracts'
 import { missedBurn } from '../core/burns'
+import { wholeReading } from '../core/labels'
 import { surfaceReminder } from '../core/landing'
 import { bearingSteps } from '../core/missions'
 import { burnArmed, complete, flightWarning, returnHint, stationHint } from '../game/guide'
@@ -107,7 +108,7 @@ export function createFlightAlert() {
     const delivered = landing?.throttle ?? controls.throttle
     const demand = landing?.throttleDemand ?? delivered
     const dry = ship.fuel === 0
-    const throttle = dry ? 0 : Math.round(100 * delivered)
+    const throttle = dry ? 0 : 100 * delivered
     const forecast = flightWarning(
       flight,
       landing ? (delivered > 0 && !dry ? 'powered' : 'unpowered') : undefined,
@@ -852,12 +853,13 @@ export function createHud(
       ),
     )
     lastFuel = ship.fuel
-    const fuel = lastFuel > 0 && lastFuel < 1 ? '<1' : Math.round(lastFuel)
+    const fuel = wholeReading(lastFuel)
     instrument('.mass', fuel + ' kg')
     instrument('.reserve', 'Δv  ' + measure(ship.deltaV, true))
     write('.dial small', dry ? 'No fuel' : 'Throttle')
-    instrument('.thrust', throttle + '%')
-    const arc = throttle + ' 100'
+    const thrust = wholeReading(throttle) + '%'
+    instrument('.thrust', thrust)
+    const arc = Math.round(throttle) + ' 100'
     if (power.getAttribute('stroke-dasharray') !== arc) power.setAttribute('stroke-dasharray', arc)
 
     const idChanged = targetId !== target?.body.id
@@ -925,7 +927,7 @@ export function createHud(
       } else {
         instrument(
           '.traySummary',
-          `${view} · ${dry ? 'No thrust' : throttle + '% throttle'} · Fuel ${fuel} kg · Δv ${measure(ship.deltaV, true)}`,
+          `${view} · ${dry ? 'No thrust' : thrust + ' throttle'} · Fuel ${fuel} kg · Δv ${measure(ship.deltaV, true)}`,
         )
       }
     }

@@ -7,6 +7,26 @@ import { button, last, mount, publish } from './fixture'
 
 test.beforeEach(mount)
 
+test('tiny hover corrections remain distinct from a cut engine', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 480 })
+  // The deck samples live telemetry at 10 Hz. Keep feeding it each
+  // reading until the actual display reflects that sample.
+  async function check(throttle: number, expected: string, fuel = 15000) {
+    await expect
+      .poll(async () => {
+        await publish(page, { mode: 'rate', throttle, hover: 0.0004, fuel })
+        return page.locator('.ldPower').textContent()
+      })
+      .toBe(expected)
+  }
+  await check(0.0003, '<0.1%')
+  await expect(page.locator('.ldHover')).toHaveText('<0.1%')
+  await check(0.0019, '0.2%')
+  await check(0, '0.0%')
+  await check(0.0003, '<0.1%')
+  await check(0.0003, '0.0%', 0)
+})
+
 // Locator.tap() can silently scroll a clipped command into reach.
 async function tap(control: Locator) {
   const { x, y, width, height } = (await control.boundingBox())!

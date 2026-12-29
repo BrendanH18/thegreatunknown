@@ -724,6 +724,8 @@ it('shows a rejected hold, then the next survey action as the bearing opens in R
   await until(() => missionHint(run.missionScene()).includes('Scan at 1×'), 100)
   expect(reading().gap).toBeGreaterThan(5000)
   expect(strip()).toBe('Impact risk without thrust · Scan at 1×')
+  expect(instruments().throttle).toBeGreaterThan(0)
+  expect(instruments().throttle).toBeLessThan(0.5)
   play.dispatch({ type: 'scan' })
   expect(game.stats().scanning).toBe('enceladus')
   await until(() => t.missions!.ledger.active?.proofs.length === 2, 6)

@@ -2492,6 +2492,15 @@ Changing mode, Cut, a throttle adjustment or loss of available thrust
 can replace it sooner. It is display state only and never drives thrust.
 
 With the panel closed during a controlled high survey hold, the
-Impact or Terrain forecast includes the route to Cut. It takes
-precedence over the standing surface reminder. Timed receipts still
-show. The hold does not acquire the priority of an unsafe descent.
+Impact or Terrain forecast includes the route to Cut. If the two
+bearings separate enough to allow a reading during the hold, the
+forecast names Scan at 1× instead. These cues replace the standing
+surface reminder. Timed receipts and heading refusals still show.
+The hold does not acquire the priority of an unsafe descent.
+
+`createFlightAlert` returns delivered throttle as an unrounded
+percentage. The flight readout, cockpit and planner show `<1%` for
+positive throttle below 1%. The landing panel uses tenths and shows
+`<0.1%` below that resolution. The flight and cockpit fuel gauges
+show `<1 kg` for the last fraction of a kilogram. Zero fuel still
+means zero delivered thrust even if a command remains active.

@@ -1175,3 +1175,4 @@ and run non-browser checks on their respective Boats.
 | Lead | `bx_75kdz83x` | Combined · Read and fly a restored solar coast in webkit |
 | Lead | `bx_yu68gcg8` | Combined · Buy an engine and trade it for the drive on reload at Venus in webkit |
 | Lead | `bx_em8j8q2f` | Test the real heading-hold refusal, Scan opportunity and persistent mission advice in a high survey hold. |
+| Lead | `bx_85mxauez` | Clean production build, verify the asset inventory and confirm held subpercent thrust on three engines. |

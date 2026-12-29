@@ -63,6 +63,9 @@ function signed(value: number) {
 function percent(value: number) {
   return fixed(value * 100) + '%'
 }
+function powerLabel(value: number) {
+  return value > 0 && value < 0.001 ? '<0.1%' : percent(value)
+}
 function coordinates(lat: number, lon: number) {
   return fixed(lat, 5) + '°, ' + fixed(lon, 5) + '°'
 }
@@ -287,7 +290,7 @@ export function createLandingPanel(
     range.max = String(rate ? limit : 1)
     range.step = rate ? '0.1' : '0.001'
     range.value = String(rate ? demand[axis] : throttleDemand)
-    const value = rate ? signed(demand[axis]) + ' m/s' : percent(throttleDemand)
+    const value = rate ? signed(demand[axis]) + ' m/s' : powerLabel(throttleDemand)
     range.ariaValueText = value
     if (rate) writeReading(trimLabel, names[axis] + '\n' + value)
     for (const target of targets) {
@@ -853,8 +856,8 @@ export function createLandingPanel(
     writeReading(slope, fixed(ground.slope) + '°')
     writeReading(site, hazard || !ground.eligible ? 'Check site' : '✓ Clear site')
     site.classList.toggle('ldCaution', !!hazard || !ground.eligible)
-    writeReading(thrust, percent(power))
-    writeReading(hover, percent(hoverLevel))
+    writeReading(thrust, powerLabel(power))
+    writeReading(hover, powerLabel(hoverLevel))
     writeReading(
       fuel,
       (display.fuel > 0 && display.fuel < 1 ? '<1' : fixed(display.fuel, 0)) + ' kg',

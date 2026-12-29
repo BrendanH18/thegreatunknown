@@ -1,5 +1,6 @@
 import type { Burn, Dispatch, PlanningDisplay, Session } from '../core/contracts'
 import { burnKeys as fields, pilotPlan } from '../core/burns'
+import { wholeReading } from '../core/labels'
 import { horizon } from './glass'
 import { jumpReserve, reserveWarning } from './jumpReserve'
 import { courseDraft } from './lunarDraft'
@@ -514,7 +515,7 @@ export function createOrbit(
       dialog.classList.toggle('safe', safe)
       const thrust =
         ship.fuel > 0
-          ? 'Manual thrust ' + Math.round(100 * axes.throttle) + '%'
+          ? 'Manual thrust ' + wholeReading(100 * axes.throttle) + '%'
           : 'No fuel · No thrust'
       write(
         find('.live'),
