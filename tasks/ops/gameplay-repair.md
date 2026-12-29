@@ -1096,3 +1096,4 @@ and run non-browser checks on their respective Boats.
 | OP135 | `bx_t32yq45d` | Opus 5.6 High Check OP132's interrupted survey flights from the warning through landing, including 75 m/s recovery, the mission handover and the small phone evidence. |
 | Lead | `bx_j5wcy3d9` | Reproduce recovery and quota cases from OP134 during a warp edit. Check stale writers, clean release and browser reload. |
 | OP136 | `bx_umbbtbfa` | Opus 5.6 High Recheck OP134's two variants. Check recovery of claimed and refreshed copies when time warp changes and an older interruption remains. |
+| OP137 | `bx_7ngj9rhc` | Opus 5.6 High Verify the delayed Scan and Collect warnings in the short portrait tutorial, coverage and stills. |
