@@ -1,5 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import type { GearPhase, LandingMode, Session } from '../../src/core/contracts'
+import type { GearPhase, LandingDisplay, LandingMode, Session } from '../../src/core/contracts'
+import { driftRequired } from '../../src/core/landing'
+import { bearingSteps } from '../../src/core/missions'
 import { reachable } from '../m6-onboarding/view'
 import { button, last, mount, publish } from './fixture'
 
@@ -441,6 +443,141 @@ for (const [width, height] of [
     await expect(warning).toBeInViewport({ ratio: 0.99 })
     await reachable(auto)
     expect(await page.evaluate(() => window.commands)).toHaveLength(2)
+  })
+}
+
+// Readings from an Enceladus survey turn aborted halfway through the burn.
+// Rate starts with zero targets, so the first update can already say Slowing.
+for (const [width, height] of [
+  [320, 480],
+  [390, 844],
+] as const) {
+  test(`interrupted survey keeps the next braking control in reach at ${width} × ${height}`, async ({
+    page,
+  }) => {
+    await page.clock.install()
+    await page.setViewportSize({ width, height })
+    const auto = page.locator('.ldAuto')
+    const approach = button(page, 'Approach')
+    const rate = button(page, 'Rate')
+    const zero = button(page, 'Zero rates')
+    const pace = button(page, 'Pace 1×')
+    const mission = page.locator('.ldMission')
+    const pilot = page.locator('.ldPilot')
+    const status = page.locator('.ldStatus')
+    const drift = page.locator('.ldMotion div:last-child b')
+    const sample = (assignment: string, change: Partial<LandingDisplay>) =>
+      publish(page, change, true, assignment)
+    const reading = {
+      ...(await page.evaluate(() => window.display.reading)),
+      bodyId: 'enceladus',
+      name: 'Enceladus',
+      gravity: 0.11,
+      gap: 4065,
+      vertical: -80.6,
+      east: 0,
+      north: 94.8,
+      tilt: 68.3,
+    }
+    async function check(line: Locator, text: string, speed: string) {
+      await expect(line).toHaveText(text)
+      await expect(drift).toHaveText(speed)
+      for (const row of [page.locator('.ldMotion'), line, page.locator('.ldFuel')]) {
+        await expect(row).toBeInViewport({ ratio: 0.99 })
+        const clear = await row.evaluate((node) => {
+          const { x, y, width, height } = node.getBoundingClientRect()
+          return [0.05, 0.5, 0.95].every((part) =>
+            node.contains(document.elementFromPoint(x + width * part, y + height / 2)),
+          )
+        })
+        expect(clear, String(row)).toBe(true)
+      }
+      await reachable(button(page, 'Cut thrust'))
+    }
+
+    await sample(bearingSteps.zero, {
+      mode: 'manual',
+      reading,
+      fuel: 17050,
+      hover: 0.011,
+      throttle: 0,
+    })
+    await check(mission, 'Mission · Rate → Zero rates', '94.8')
+    await reachable(rate)
+    await reachable(auto)
+    await tap(auto)
+    await reachable(approach)
+    await tap(approach)
+    expect(await last(page)).toEqual({ type: 'mode', mode: 'approach' })
+    await sample(bearingSteps.zero, { refused: true, message: driftRequired })
+    const back = height < 700 ? 'Modes → ' : ''
+    await check(pilot, 'Drift > 80 m/s · ' + back + 'Rate → Zero rates', '94.8')
+    await expect(status).toHaveText('Manual')
+    await reachable(auto)
+    await page.screenshot({ path: test.info().outputPath('refused.png') })
+    if (back) {
+      await expect(auto).toHaveAccessibleName(/Modes/)
+      await tap(auto)
+      await page.clock.fastForward(120)
+      await sample(bearingSteps.zero, {})
+      await check(pilot, 'Drift > 80 m/s · Rate → Zero rates', '94.8')
+    }
+    await reachable(rate)
+    await tap(rate)
+    expect(await last(page)).toEqual({ type: 'mode', mode: 'rate' })
+    await sample(bearingSteps.slowing, {
+      mode: 'rate',
+      refused: false,
+      message: 'Turning upright · thrust off',
+    })
+    await expect(status).toHaveText('Rate assist')
+    await check(mission, 'Mission · Slowing to 75 m/s · Pace 4×', '94.8')
+    await reachable(zero)
+    await reachable(pace)
+    await page.screenshot({ path: test.info().outputPath('brake.png') })
+    await tap(zero)
+    expect(await last(page)).toEqual({ type: 'rate', vertical: 0, east: 0, north: 0 })
+    await tap(pace)
+    expect(await last(page)).toEqual({ type: 'pace' })
+    const braking = { ...reading, gap: 3520, vertical: 0, tilt: 26.6, north: 105.9 }
+    await sample(bearingSteps.slowing, {
+      pace: 4,
+      reading: braking,
+      throttle: 0.007,
+      fuel: 16605,
+      message: 'Rate · tracking surface speeds',
+    })
+    await check(mission, 'Mission · Slowing to 75 m/s', '105.9')
+    await reachable(button(page, 'Pace 4×'))
+    await page.screenshot({ path: test.info().outputPath('slowing.png') })
+
+    // The pilot can read the progress below the 80 m/s hard limit while
+    // waiting for the safer handover. Updated readings leave Pace in reach.
+    await page.clock.fastForward(120)
+    await sample(bearingSteps.slowing, { reading: { ...braking, north: 79 } })
+    await check(mission, 'Mission · Slowing to 75 m/s', '79.0')
+    await reachable(button(page, 'Pace 4×'))
+    await sample(bearingSteps.approach, { reading: { ...braking, north: 75 } })
+    await check(mission, 'Mission · Auto → Approach', '75.0')
+    await reachable(auto)
+    await page.screenshot({ path: test.info().outputPath('ready.png') })
+    await tap(auto)
+    await reachable(approach)
+    await tap(approach)
+    expect(await last(page)).toEqual({ type: 'mode', mode: 'approach' })
+    await sample(bearingSteps.approaching, {
+      mode: 'approach',
+      pace: 1,
+      reading: { ...braking, north: 75.4 },
+      message: 'Approach · slowing drift',
+    })
+    await expect(status).toHaveText('Approach')
+    await expect(drift).toHaveText('75.4')
+    await expect(approach).toHaveAttribute('aria-pressed', 'true')
+    await expect(mission).toBeHidden()
+    await expect(pilot).toBeEmpty()
+    await expect(page.locator('.ldWarn')).toBeEmpty()
+    await reachable(button(page, 'Cut thrust'))
   })
 }
 
