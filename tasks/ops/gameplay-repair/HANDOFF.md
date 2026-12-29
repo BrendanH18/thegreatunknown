@@ -189,6 +189,8 @@ high, follow the Cut cue to coast down to 4.5 km first.
 The world can turn far enough for the second reading while Rate is
 holding height. If **Scan at 1×** appears, take the reading. A
 heading command during the hold explains why it cannot take over.
+Closing the controls keeps [the drift goal or the route back to Cut](EVIDENCE.md#drift-and-a-clear-orbit)
+on screen. If you have changed targets, select the survey moon again.
 Check the throttle before leaving the ship hovering. Even **<1%**
 uses fuel. See [the phone replay in both engines](EVIDENCE.md#waiting-for-the-second-bearing-in-rate).
 

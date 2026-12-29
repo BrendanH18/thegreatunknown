@@ -1682,3 +1682,35 @@ the corrected Scan cue before the throttle change.
 | Previous gauge at the second reading | [Rounded to zero](lead/high-rate/old-chromium.png) | [Rounded to zero](lead/high-rate/old-webkit.png) |
 | Corrected gauge at the second reading | [Scan](lead/high-rate/ready-chromium.png) | [Scan](lead/high-rate/ready-webkit.png) |
 | Second reading accepted | [Receipt](lead/high-rate/receipt-chromium.png) | [Receipt](lead/high-rate/receipt-webkit.png) |
+
+## Drift and a clear orbit
+
+With Rate still on after closing the panel, the pilot could miss
+the drift goal, the need to Cut to keep a clear orbit, or the need
+to retarget before scanning. Tests covering all three cases failed
+on `680f01fb`. On `0f345d0e`, the Mimas pilot sees the drift goal.
+The lighter Enceladus ship reaches a clear orbit and the pilot sees
+**Landing → Cut · Keep this orbit**. Changing targets at the second
+bearing brings up **Target this world to scan**. Switching back to
+Enceladus restores the Scan cue.
+
+For the [phone replay](../../../tests/e2e/manual-coast.spec.ts),
+I continued the 60% stop after Cut. I increased warp three steps
+until the ship slowed to 1× at 4.5 km, chose Rate → Zero rates
+again and closed Landing. These [Chromium](lead/high-rate/drift-chromium.png)
+and [Linux WebKit](lead/high-rate/drift-webkit.png) captures show the
+goal at 4.43 km. Both use the 320 × 480 working build before narrowing
+the retarget change to Rate. The test follows the visible controls
+and reads the same line the pilot sees.
+
+I also compared the controller before and after this change using
+the 30° S start, interrupting the actual guided burn at 50%, 60%,
+70%, 75%, 80%, 85% and 90%. At 85% I set fuel to 1,500 kg before
+the descent. I used 100× until automatic slowdown, waited five
+seconds, chose Zero rates and closed the panel after six more
+seconds. I sampled the assignment, flight log, forecast and
+urgency each second for four simulated minutes. The earlier build
+showed the surface reminder at all seven stops. The later build
+left the clear orbit instruction visible at 85% and showed the
+drift goal with the forecast at the other six stops. All 132 tests
+in the survey, mission brief and flight action files passed.

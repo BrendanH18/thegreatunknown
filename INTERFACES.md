@@ -2494,8 +2494,12 @@ can replace it sooner. It is display state only and never drives thrust.
 With the panel closed during a controlled high survey hold, the
 Impact or Terrain forecast includes the route to Cut. If the two
 bearings separate enough to allow a reading during the hold, the
-forecast names Scan at 1× instead. These cues replace the standing
-surface reminder. Timed receipts and heading refusals still show.
+forecast names Scan at 1× instead. If the pilot has changed targets,
+it first names the need to target the survey world. The same strip
+gives the drift goal or the way to Approach as the pilot brakes.
+If Rate reaches a clear orbit, the assignment itself tells the pilot
+to Cut. These cues replace the standing surface reminder on the
+survey world. Timed receipts and heading refusals still show.
 The hold does not acquire the priority of an unsafe descent.
 
 `createFlightAlert` returns delivered throttle as an unrounded
