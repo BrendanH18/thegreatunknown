@@ -675,10 +675,13 @@ test('flying from a shared place cannot displace an unseen cloud flight on a sec
   const phone = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true })
   try {
     await lowDetail(phone)
-    await pilot.signIn(page)
-    await opened(page)
     await pilot.signIn(phone)
     await opened(phone)
+    // Leave Earth before setting up Sandbox. A phone still coasting can
+    // upload an unrelated Earth save and change the desktop's cloud status.
+    await phone.goto(pilot.origin)
+    await pilot.signIn(page)
+    await opened(page)
     await page.goto(pilot.origin + '/play?mode=sandbox')
     await opened(page)
     await button(page, 'Select target').click()
