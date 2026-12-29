@@ -606,7 +606,12 @@
          range in sight. The lesson already confirms the sample. Restore
          the extra readings in place as soon as verification finishes. */
       &
-        > .lesson:is([data-stage='offer'], [data-stage='collect'], [data-stage='orbit'], [data-stage='coast'])
+        > .lesson:is(
+          [data-stage='offer'],
+          [data-stage='collect'],
+          [data-stage='orbit'],
+          [data-stage='coast']
+        )
         ~ .mission.feedback:not([hidden], .warning)
         ~ footer
         .target:has(.temperature:not(:empty)):has(.saveWait:not(:empty)) {
