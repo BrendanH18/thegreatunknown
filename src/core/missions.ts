@@ -33,6 +33,7 @@ export const bearingSteps = {
   slowing: `Drift goal ≤${surveyApproachDrift} m/s`,
   coastDown,
   coastFromFlight: `Landing → ${coastDown}`,
+  scan: 'Scan at 1× for a new reading',
   coastFree: 'Cut · Keep this orbit',
   land: 'Landing controls → Auto → Approach',
   approach: 'Auto → Approach',

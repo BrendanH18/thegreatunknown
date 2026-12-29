@@ -14,7 +14,7 @@ import type {
   Vec3,
 } from '../core/contracts'
 import { relativePosition } from '../core/frames'
-import { approachDriftLimit, driftRequired } from '../core/landing'
+import { approachDriftLimit, driftRequired, surfaceReminder } from '../core/landing'
 import { sampleReport } from '../game/fieldSites'
 import { createLandingGear } from '../physics/landingGear'
 import { hasFlightGround } from '../planet/flightGround'
@@ -689,7 +689,7 @@ export function createLanding(
       if (cancelled) return cancelled
       if (display?.mode === 'level') return 'Level on · open Flights for landing controls'
       if (manual > 0) return 'Throttle set · open Flights for landing controls'
-      if (controlled()) return 'Surface assist on · open Flights for landing controls'
+      if (controlled()) return surfaceReminder
       return ''
     },
     get local() {

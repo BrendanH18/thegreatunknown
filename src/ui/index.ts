@@ -11,6 +11,7 @@ import type {
   SurveySave,
 } from '../core/contracts'
 import { missedBurn } from '../core/burns'
+import { surfaceReminder } from '../core/landing'
 import { bearingSteps } from '../core/missions'
 import { burnArmed, complete, flightWarning, returnHint, stationHint } from '../game/guide'
 import { targetName } from '../game/targetName'
@@ -159,27 +160,39 @@ export function createFlightAlert() {
         ? bearingAction(session)
         : undefined
     if (action) warning = 'Impact risk · ' + action
-    // Rate can hold a missed turn above Approach range even with the panel
-    // closed. Keep the forecast and the route back to Cut together.
-    const recovery =
+    // Rate can hold a missed turn above Approach range. The bearing
+    // can still open during that hold, making Scan available without Cut.
+    let recovery = false
+    if (
       !deckOpen &&
       !auto &&
       !critical &&
       controlled &&
       landing.mode === 'rate' &&
       session.firstBearing &&
-      session.assignment === bearingSteps.coastFromFlight &&
       (warning === 'Impact risk without thrust' || warning === 'Terrain risk without thrust')
-    if (recovery)
-      warning =
-        (warning === 'Impact risk without thrust' ? 'Impact' : 'Terrain') +
-        ' risk · ' +
-        session.assignment
+    ) {
+      if (session.assignment === bearingSteps.coastFromFlight) {
+        warning =
+          (warning === 'Impact risk without thrust' ? 'Impact' : 'Terrain') +
+          ' risk · ' +
+          session.assignment
+        recovery = true
+      } else if (session.assignment?.endsWith(bearingSteps.scan)) {
+        warning += ' · Scan at 1×'
+        recovery = true
+      }
+    }
     // Repeating an input (including Scan or a rejected warp request)
     // must not hide a live impact warning for the rest of a descent.
-    // During a controlled hold, only displace the standing reminder.
+    // A heading refusal is also a status. Keep it visible during a safe
+    // hold, then resume the survey cue when the standing reminder returns.
     const message =
-      unsafeDescent || ((critical || recovery) && session.messageIsStatus) ? '' : session.message
+      unsafeDescent ||
+      (critical && session.messageIsStatus) ||
+      (recovery && session.message === surfaceReminder)
+        ? ''
+        : session.message
     result.throttle = throttle
     // After Cut even the ordinary mission objective may describe a coast.
     result.message =

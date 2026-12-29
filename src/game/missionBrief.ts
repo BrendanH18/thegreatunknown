@@ -519,7 +519,7 @@ function scanHint(
   const limit = scanRange(journal.upgrades.scanner, shipLog.outfit, merit)
   if (altitude > limit) return bearing + `Approach within ${limit / 1000} km`
   if (covered) return bearing + 'Close panel → Scan at 1×'
-  return bearing + (type === 'discover' ? 'Scan this world' : 'Scan at 1× for a new reading')
+  return bearing + (type === 'discover' ? 'Scan this world' : bearingSteps.scan)
 }
 
 /** Called in flight. Only the active proofs, current instruments and one indexed camp are needed. */

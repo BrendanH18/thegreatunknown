@@ -695,6 +695,43 @@ it('releases Rate when a late survey stop reaches a clear orbit', async () => {
   expect(hint()).toContain('File report')
 }, 30000)
 
+it('shows a rejected hold, then the next survey action as the bearing opens in Rate', async () => {
+  const run = await firstBearing('enceladus', -30, 100)
+  const { t, play, deck, reading, rate, until, game, ship } = run
+  const instruments = flightInstruments(run)
+  const strip = () => {
+    const { message, warning } = instruments()
+    return message || warning || ''
+  }
+  await interruptTurn(run, 75)
+  play.dispatch({ type: 'warp', factor: 100 })
+  await until(() => (t.current().clearance ?? t.current().altitude) <= 6000, 110)
+  play.dispatch({ type: 'warp', factor: 1 })
+  deck.command({ type: 'toggle' })
+  rate(0)
+  await until(() => Math.abs(reading().vertical) < 0.1, 80)
+  const stable = t.current().time + 4
+  await until(() => t.current().time >= stable, 5)
+  deck.command({ type: 'close' })
+  const coast = 'Impact risk · Landing → Cut · Coast to 4.5 km'
+  expect(strip()).toBe(coast)
+  play.dispatch({ type: 'hold', hold: 'damp' })
+  expect(strip()).toContain('Heading holds off')
+  expect(instruments().warning).toBe(coast)
+  expect(deck.hovering).toBe(true)
+  await until(() => strip() === coast, 6)
+  // The moon can turn far enough for Scan while Rate still holds height.
+  await until(() => missionHint(run.missionScene()).includes('Scan at 1×'), 100)
+  expect(reading().gap).toBeGreaterThan(5000)
+  expect(strip()).toBe('Impact risk without thrust · Scan at 1×')
+  play.dispatch({ type: 'scan' })
+  expect(game.stats().scanning).toBe('enceladus')
+  await until(() => t.missions!.ledger.active?.proofs.length === 2, 6)
+  expect(strip()).toContain('Reading recorded')
+  await until(() => strip().startsWith('Surface assist on'), 6)
+  expect(ship.integrity).toBe(1)
+}, 30000)
+
 it.each([
   { bodyId: 'enceladus', percent: 50, latitude: -30, cutSpeed: 100, needsRate: true },
   { bodyId: 'enceladus', percent: 60, latitude: -30, cutSpeed: 100, needsRate: true, early: true },
