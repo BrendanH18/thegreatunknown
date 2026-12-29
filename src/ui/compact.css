@@ -602,6 +602,19 @@
           }
         }
       }
+      /* On a slow save keep the warning, the reward and the collection
+         range in sight. The lesson already confirms the sample. Restore
+         the extra readings in place as soon as verification finishes. */
+      &
+        > .lesson:is([data-stage='collect'], [data-stage='orbit'])
+        ~ .mission.feedback:not([hidden], .warning)
+        ~ footer
+        .target:has(.temperature:not(:empty)):has(.saveWait:not(:empty)) {
+        & :is(.centre, .centreLabel, .temperature, .scan.sampled .surveyLimit) {
+          position: absolute;
+          clip-path: inset(50%);
+        }
+      }
       &.cockpit:has(> .guidance[data-auto='burning'] ~ .lesson[data-tip]) {
         /* While the receipt is showing, prioritise height over centre
            distance. Both distance and temperature remain in Scan's
