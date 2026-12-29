@@ -1973,3 +1973,17 @@ notification. With the warning held until cleanup finished, nine
 immediate reloads preserved the sample in Chromium, Chrome and Linux
 WebKit. The lead also kept [the climb target](tasks/ops/gameplay-repair/EVIDENCE.md#where-to-stop-on-a-slope)
 visible between taps. All 27 related phone checks passed.
+
+G191 tightened the [survey notification test](tasks/ops/gameplay-repair/G191/HANDOFF.md).
+OP136 verified cleanup after loading an interruption and after a failed
+refresh. A newer interruption still takes precedence. The lead reproduced
+and fixed [crowded rewards](tasks/ops/gameplay-repair/EVIDENCE.md#collecting-before-accepting-the-lesson)
+in the short phone lesson, invitation and coast. Six delayed-write
+checks passed, including expiry and target changes.
+
+G192–G194 [recovered interrupted survey turns](tasks/ops/gameplay-repair/EVIDENCE.md#braking-after-an-interrupted-survey-turn)
+on Enceladus and Mimas. OP135 exposed two more outcomes. After an
+early stop, release Rate and coast down. After a turn that leaves
+a clear orbit, release Rate and take the reading in flight. Both
+paths passed on the integrated controllers. At 320 × 480 and
+390 × 844, six checks kept the next control in reach.

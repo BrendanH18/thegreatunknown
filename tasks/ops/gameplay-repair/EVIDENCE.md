@@ -1406,3 +1406,81 @@ return when the save finishes.
 | Chromium | [22,428](lead/slow-reward/chromium/survey-pending.png) | [22,720](lead/slow-reward/chromium/sample-pending.png) | [22,864](lead/slow-reward/chromium/sample-verified.png) |
 | Linux WebKit | [22,368](lead/slow-reward/webkit/survey-pending.png) | [22,685](lead/slow-reward/webkit/sample-pending.png) | [22,821](lead/slow-reward/webkit/sample-verified.png) |
 
+### Collecting before accepting the lesson
+
+OP137 pointed out that a pilot can use Scan before accepting the
+invitation. The lead delayed the same write on `df73d582`. Both
+engines exceeded 23,040 painted pixels on the 320 × 480 phone.
+Chromium counted [30,780](lead/slow-reward/invitation/earlier/sample-pending.json)
+while the [invitation and sample](lead/slow-reward/invitation/earlier/sample-pending.png)
+were visible. Starting the lesson and increasing warp left
+[42,325 pixels](lead/slow-reward/invitation/earlier/coast-pending.json)
+on the [coasting screen](lead/slow-reward/invitation/earlier/coast-pending.png).
+
+On `f4d04c5c`, the same 44 px actions and compact hints now work
+before the pilot accepts the lesson. The [phone test](../../../tests/m6-onboarding/lesson-view.pw.ts)
+also checks Height, the target range, the save warning and each next
+action. The first three columns follow the invitation. For the last
+one the pilot accepted the lesson and changed warp with the sample
+still pending. All four runs passed on Boat `bx_j5wcy3d9`.
+
+| Engine | Survey pending | Sample pending | Sample verified | Coast at 2× |
+| --- | --- | --- | --- | --- |
+| Chromium | [21,725](lead/slow-reward/invitation/chromium/survey-pending.png) | [22,899](lead/slow-reward/invitation/chromium/sample-pending.png) | [22,972](lead/slow-reward/invitation/chromium/sample-verified.png) | [21,978](lead/slow-reward/invitation/chromium/coast-pending.png) |
+| Linux WebKit | [21,668](lead/slow-reward/invitation/webkit/survey-pending.png) | [22,861](lead/slow-reward/invitation/webkit/sample-pending.png) | [22,942](lead/slow-reward/invitation/webkit/sample-verified.png) | [21,939](lead/slow-reward/invitation/webkit/coast-pending.png) |
+
+The six checks at `93f36766` against the same bundle included two
+more runs. While verification was still blocked, [the receipt
+expired](lead/slow-reward/invitation/chromium/expired-pending.png).
+The pilot could still see the save warning and the correct distance
+after choosing [the Moon](lead/slow-reward/invitation/chromium/moon-pending.png)
+and [returning to Earth](lead/slow-reward/invitation/chromium/returned-pending.png).
+Both engines passed. Only the eventual successful write removed the warning.
+
+### Braking after an interrupted survey turn
+
+On Enceladus an aborted turn left the ship moving sideways at
+94.8 m/s. The [earlier refusal](G194/before.png) sent the pilot back
+to the very control that had just refused. [G192](G192/HANDOFF.md)
+followed the ground-relative drift instead. [G193](G193/HANDOFF.md)
+tried handing over to Approach just below its limit. While coasting
+the drift rose above 80 m/s on Enceladus and Mimas. Both ships crashed.
+Waiting for 75 m/s led to intact landings on both moons.
+
+[G194](G194/HANDOFF.md) flew the actual controls on the short phone
+through [the early refusal](G194/refused.png), [the handover](G194/ready.png)
+and [descent](G194/lower.png). The deck's tilt and site row can need
+scrolling. The next action, fuel and drift stayed in view.
+The earlier “Slowing” label in G194 is superseded. In OP135's late
+stops the wait to reach 75 m/s took 5,203 simulated seconds on
+Enceladus and 4,840 on Mimas. That is about 22 and 20 minutes
+respectively at Pace 4×. The guidance now says this can take minutes.
+
+The lead replayed two more cases on Boat `bx_j5wcy3d9`. These
+[automated flights](../../../tests/surfaceSurvey.test.ts) use the real
+burn, flight controls and mission ledger. The separate
+[deck checks](../../../tests/landing-deck/panel.pw.ts) use supplied
+instrument readings to check layout and touch targets. The images
+below show that isolated panel at 320 × 480 on `c4978bdb`.
+
+- After a 60% abort on Enceladus the pilot started Rate near 7 km.
+  The first advice had been to cut and open Orbit. Now the panel
+  says [coast to 4.5 km](lead/abort/chromium/high.png). On descent
+  [Zero rates](lead/abort/chromium/brake.png) and
+  [the drift goal](lead/abort/chromium/slowing.png) give way to
+  [Approach](lead/abort/chromium/ready.png). The flight landed with
+  full integrity and kept the first reading across reload.
+- After an 85% abort the test sets fuel to 1,500 kg to exercise a
+  lighter ship. The turn gave it a clear orbit. Leaving Rate on
+  could spoil the pass. The [Cut cue](lead/abort/chromium/coast.png)
+  preserves that orbit. The next cue now says
+  [close the panel to scan](lead/abort/chromium/clear-orbit.png).
+  The pilot recorded the second reading at 1×. A separate replay
+  coasted another 1,800 simulated seconds and stayed clear.
+
+The three flight and advice regressions first failed with a scan
+cue that omitted the open panel. All 87 tests across the three
+focused files passed after the fix. One WebKit mount exceeded
+30 seconds during the concurrent run. Both WebKit cases passed
+alone, then all six deck checks passed on the current fixtures in
+Chromium, Firefox and Linux WebKit at 320 × 480 and 390 × 844.

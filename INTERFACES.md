@@ -2057,8 +2057,9 @@ not proof of ownership. An occupied slot remains protected.
 After a verified write commits, let retirement of its interruption
 copy finish before clearing the reward warning and notifying other
 tabs. If the pilot changed time warp during the write, the receipt
-can still retire the same generation's copy. Keep later edits dirty
-and protect any newer copy. While retirement is pending, a new
+can still retire its own copy at or before the saved generation,
+including a resumed interruption or a copy left by a failed refresh.
+Keep later edits dirty and protect any newer copy. While retirement is pending, a new
 collection still checks the previous ID.
 A failed retirement retains that ownership check. It does not undo the
 verified save or suppress the cross-tab notification.
@@ -2409,6 +2410,13 @@ Approach still enforces its 80 m/s limit throughout descent. A short
 phone shows the path through Modes when Rate is behind that menu.
 Reveal the braking controls on entry and Auto at handoff, then leave
 scrolling to the pilot. Show the active approach until low hover.
+
+Treat 75 m/s as a goal. Drift can rise while the ship turns.
+If the pilot selected Zero rates early on a descending pass, ask
+for Cut and a coast to 4.5 km of Pad gap. If the turn itself
+produced a clear orbit, ask for Cut so Rate does not brake again.
+Point back to the next reading, including closing the panel when
+it covers the target picker or Scan. Retain both readings for filing.
 
 At a free Rate hover within 5 m, a sideways move can add 11 seconds
 to the fuel warning. Uneven ground adds the same allowance within

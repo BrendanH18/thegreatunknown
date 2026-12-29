@@ -179,6 +179,24 @@ a target speed and names the height to return to hover.
   be removed through [Open clean link](G15/HANDOFF.md). Unrecognised
   fields do not become launch instructions.
 
+### After a partial survey burn
+
+If you abort a survey turn, watch Drift as the ship falls back.
+Above 75 m/s, open Landing → Rate and choose Zero rates. On a
+short phone, open Modes to find Rate. If you started Rate too
+high, follow the Cut cue to coast down to 4.5 km first.
+
+Drift can rise at first. Use Pace 4× and wait for the Auto →
+Approach cue. Very late stops on Enceladus and Mimas took about
+20 minutes of real time even at that pace. Once Approach takes
+over, Pace can go up to 16×. Check the site at hover and Settle
+over clear ground. If the turn puts the ship into a clear orbit,
+the panel tells you to Cut to keep the orbit. Close the panel
+and scan at 1× once the two bearings are far enough apart.
+
+See [the control changes](G192/HANDOFF.md), [the handover margin](G193/HANDOFF.md),
+[the phone flight](G194/HANDOFF.md) and [the final cues](EVIDENCE.md#braking-after-an-interrupted-survey-turn).
+
 ## What interruption testing established
 
 On Linux WebKit, reloading in the same action as Collect could lose
@@ -204,6 +222,12 @@ listens. The game also finishes retiring that survey's recovery copy
 when the pilot changes time warp during the save. Later edits remain
 pending. If storage fails during cleanup, the verified survey survives.
 A following sample may still need to check who owns the older copy.
+The same can happen when a tab has a newer interruption stored or
+queued, or storage fills while refreshing a copy during cleanup.
+Wait for the warning on the **new reward** to clear before reloading.
+The [short phone captures](EVIDENCE.md#collecting-before-accepting-the-lesson)
+show how to check this before starting the lesson and after changing
+target.
 
 The [replacement test](G93/HANDOFF.md) and [occupied recovery slot](G106/HANDOFF.md)
 exercise the moment IndexedDB commits and the game has yet to see the

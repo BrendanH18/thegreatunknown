@@ -1315,3 +1315,12 @@ alongside Exploration when loading, transferring or replacing a save.
   [Both landed intact](tasks/ops/gameplay-repair/G193/HANDOFF.md)
   with 5 m/s in reserve. Leave control with the pilot and keep the
   existing flight model and cutoff.
+- Give the pilot a drift goal on the way to Approach. Drift can
+  rise during the turn, and late interruptions can take minutes
+  to recover. An early hold above 4.5 km needs a coast down, but
+  a clear orbit can keep its speed for the next reading. Show
+  which applies before asking for Cut.
+- Use compact hints while the pilot is still deciding whether to
+  join the lesson. Both Scan and Collect work at that point.
+  Keep the reward, height, collection range and saving warning
+  readable even if the pilot changes warp before the write finishes.
