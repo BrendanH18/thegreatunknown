@@ -2009,3 +2009,8 @@ hid the prompt to retarget for the second reading.
 On `0f345d0e` the [survey step](tasks/ops/gameplay-repair/EVIDENCE.md#drift-and-a-clear-orbit)
 remains visible after closing the controls. Brief feedback and urgent
 warnings keep their place.
+
+OP144 found an ambiguous warning when Rate let gravity slow a climb.
+[The same climb](tasks/ops/gameplay-repair/EVIDENCE.md#coasting-under-rate-control)
+now shows 0% throttle and the next action. The Chromium and Linux
+WebKit replays kept the drift goal visible with Landing closed.

@@ -1714,3 +1714,28 @@ showed the surface reminder at all seven stops. The later build
 left the clear orbit instruction visible at 85% and showed the
 drift goal with the forecast at the other six stops. All 132 tests
 in the survey, mission brief and flight action files passed.
+
+### Coasting under Rate control
+
+Rate can stop the engine while gravity slows a climb. Pressing Thrust
+then gives the pilot manual control. In a first-reading replay on
+Enceladus, OP144 saw **Thrust off** for the entire minute after selecting
+Zero rates. The pilot needed the way to Approach. I repeated this
+[with the flight controller](../../../tests/surfaceSurvey.test.ts) at
+30° S. After six seconds of slowing, the ship was still climbing at
+9.3 m/s. On `53c79649`, the closed view points to **Landing → Approach**
+at 0% throttle. Before the stop it keeps the reminder for finding
+Landing controls. All 133 tests in the survey, mission brief and
+flight action files passed.
+
+For the [touch replay](../../../tests/e2e/manual-coast.spec.ts), I
+resumed the 60% stop at the drift goal. I chose a +2 m/s vertical
+target for eight seconds, tapped Zero rates, closed Landing and
+advanced six seconds. Compare the [old Chromium reading](lead/high-rate/coast-before.png)
+on `0f345d0e` with [Chromium](lead/high-rate/coast-chromium.png) and
+[Linux WebKit](lead/high-rate/coast-webkit.png) on `53c79649`.
+All three show Rate, 0% and 117.0 m/s. Only the first tells the pilot
+“Thrust off”. Both corrected views keep **Drift goal ≤75 m/s**.
+An earlier +5 m/s setup reached the 4.5 km boundary and could call
+for a different step. The test now checks the altitude before it
+asserts the drift instruction.

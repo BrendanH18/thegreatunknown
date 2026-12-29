@@ -1267,3 +1267,8 @@ and run non-browser checks on their respective Boats.
 | Lead | `bx_9tkh6239` | Combined · Flight controls, survey coverage and sound capacity |
 | Lead | `bx_xmteyys2` | Reproduce and fix misleading thrust advice when Rate coasts after a first scan, including 320 × 480 and noncritical cue priority. |
 | Lead | `bx_ghuj58ws` | Build the controller coast correction with the frozen dependencies. Record the full inventory and share it for integration checks. |
+| Lead | `bx_yy9gncts` | Verify a Rate climb followed by Zero rates at 320 × 480 in chromium, including the powered and unpowered drift goal. |
+| Lead | `bx_ffpx33uv` | Verify a Rate climb followed by Zero rates at 320 × 480 in webkit, including the powered and unpowered drift goal. |
+| Lead | `bx_4p6mmmqg` | Repeat the Chrome pad and keyboard hover twice with the original timeout and one worker. |
+| Lead | `bx_f7rkytek` | Confirm the exact below-4.5 km coasting reproduction on 0f345d0e before the change. |
+| Lead | `bx_szdsuxhk` | Rebuild after the test correction for the coasting Rate replay. Verify the final browser and delivery checks on the same revision. |

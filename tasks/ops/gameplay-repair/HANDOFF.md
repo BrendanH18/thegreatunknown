@@ -204,6 +204,9 @@ and scan at 1× once the two bearings are far enough apart.
 
 See [the control changes](G192/HANDOFF.md), [the handover margin](G193/HANDOFF.md),
 [the phone flight](G194/HANDOFF.md) and [the final cues](EVIDENCE.md#braking-after-an-interrupted-survey-turn).
+When [Rate lets gravity slow a climb](EVIDENCE.md#coasting-under-rate-control),
+the engine reads 0% and the survey instruction stays visible. Thrust
+takes manual control. Leave Rate engaged to keep braking automatically.
 
 ## What interruption testing established
 
