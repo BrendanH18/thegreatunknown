@@ -1352,3 +1352,5 @@ and run non-browser checks on their respective Boats.
 | G197 | `bx_99m3pgfp` | Astra High · Keep the second reading, retarget step and 1× cue legible alongside a coasting forecast. Exercise the actual strip. |
 | G198 | `bx_rsuhn5q5` | Astra High · Capture the second reading on a small touch flight after an interrupted and a completed turn, including retarget where practical. |
 | OP151 | `bx_3dfmncmm` | Opus 5.6 High · Recheck OP149 and combined survey guidance, coasting, retargeting, urgent and Rate alerts, filing, regressions and G197–198 evidence. |
+| OP150 | `bx_6a8wc496` | · Opus 5.6 High · Recheck OP147 atmospheric fuel guidance, getting back to orbit, station and approach controls, regressions and G195–196 evidence. |
+| Lead | `bx_axeqjcnf` | Combined · Production build and inventory after OP147 and OP149. |
