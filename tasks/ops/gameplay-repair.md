@@ -1272,3 +1272,4 @@ and run non-browser checks on their respective Boats.
 | Lead | `bx_4p6mmmqg` | Repeat the Chrome pad and keyboard hover twice with the original timeout and one worker. |
 | Lead | `bx_f7rkytek` | Confirm the exact below-4.5 km coasting reproduction on 0f345d0e before the change. |
 | Lead | `bx_szdsuxhk` | Rebuild after the test correction for the coasting Rate replay. Verify the final browser and delivery checks on the same revision. |
+| OP145 | `bx_3m8t657w` | Opus 5.6 High Recheck OP144's Rate coasting issue and ordinary survey actions with the landing deck closed. Check the real controller, warning precedence, tests and phone captures. Focus on consequential defects. |
