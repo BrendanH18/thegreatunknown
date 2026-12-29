@@ -2578,3 +2578,12 @@ warnings.
 sync, native Apple startup, touch and sound, a physical controller,
 and new and returning pilots without coaching. See the
 [remaining limits](../tasks/ops/gameplay-repair/HANDOFF.md#limits-before-promotion).
+
+## Registration follow-up · 29 December 2026 UTC
+
+Claude Opus 5.6 High approved the change from `96140d68` to `0839df1d`
+subject to the [browser checks](../tasks/ops/gameplay-repair/HANDOFF.md#registration-follow-up).
+The reviewer traced all three Clerk redirect settings, public seed
+validation, the Earth tutorial and resume after a transfer. Eight unit
+tests, TypeScript and lint passed on `bx_ckr8gk8e`. This separate review
+covered the correction only. Live identity providers remain untested.

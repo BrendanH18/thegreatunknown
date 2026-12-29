@@ -465,3 +465,24 @@ for the observer.
   [earlier Dev attempt](../flight-polish/HANDOFF.md#remaining-evidence)
   stopped at **Verifying your request** on a different deployment.
   This pass did not publish the game or verify a live sign-in.
+
+## Registration follow-up
+
+On `96140d68`, Chromium showed that signing up dropped the requested
+galaxy and that a Sandbox welcome link opened Exploration. On
+`0839df1d` the briefing offers the requested start. Only the pilot's
+final choice launches a flight. A transferred Earth save still takes
+precedence when the pilot selects **Continue playing**.
+
+The lead used `bx_xmkwn5x9` and the Clerk fixture. All four direct
+registration probes passed in Chromium, including seed zero, Sandbox,
+a private seed and an unrelated parameter. Changing the selection then
+requested seed 83 in each case. Type checks, formatting and lint passed
+for the code. The focused unit run passed 57 tests and skipped the
+database-only case. Live sign-in remains a Dev check.
+
+All seven account scenarios passed on Chromium, Chrome and Linux
+WebKit. One WebKit process crashed creating a browser context before
+the signup test ran. Three consecutive repeats of signup and transfer
+on the same build passed all six cases. These checks complete the
+[independent review](../../../reviews/LOG.md#registration-follow-up--29-december-2026-utc).

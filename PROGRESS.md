@@ -2075,3 +2075,9 @@ identifies matching builds from the 154 focused reviews and rechecks.
 The combined review brings the total to 155. Live account checks in
 Dev and [observed play on real hardware](tasks/ops/flight-polish/PLAYTEST.md)
 remain open. The hosted game is unchanged.
+
+### Registration follow-up
+
+Account creation now keeps the requested flight and public galaxy seed
+in the [first briefing](tasks/ops/gameplay-repair/HANDOFF.md#registration-follow-up).
+Choosing **Continue playing** after a transfer still resumes the latest save.
