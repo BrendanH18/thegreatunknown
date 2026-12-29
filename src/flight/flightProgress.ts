@@ -186,9 +186,11 @@ export function flightProgress(
         dirty = false
         if (t.nav.warp <= 1) window.removeEventListener('beforeunload', leaving)
       }
-      // A warp change can leave the flight dirty even though this save
-      // covers the whole interruption copy. A newer copy needs to stay.
-      if (current || preserved?.generation === version) await retireCopy()
+      // A warp edit can leave the flight dirty after this write. The
+      // snapshot still covers a copy we resumed or failed to refresh.
+      // Leave a newer interruption in place for its own verified save.
+      const copy = preserved ?? claimed
+      if (current || (copy && copy.generation <= version)) await retireCopy()
     }
     // Until the old recovery copy retires, Collect needs a guarded
     // read before it can write. Reloading on the receipt can discard
