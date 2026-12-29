@@ -1437,3 +1437,5 @@ and run non-browser checks on their respective Boats.
 | Lead | `bx_cmmeppqr` | Repeat with the corrected landing test · Combined · firefox · interrupted input, sound, landing, station and mission controls |
 | Lead | `bx_43frfvue` | Repeat with the corrected landing test · Combined · webkit · interrupted input, sound, landing, station and mission controls |
 | Lead | `bx_wzshew2w` | Clean production build for the final combined checks at `c2f0ad66` with a verified 109-file inventory. |
+| Lead | `bx_e6kk33ad` | Combined · Read and fly a restored solar coast in webkit |
+| OP154 | `bx_e97ggqwg` | Opus 5.6 High Check full and partial thrust in the updated paused Moon test, the takeover fixture and the four Mercury touch flights against OP153. |
