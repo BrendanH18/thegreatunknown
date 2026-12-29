@@ -118,7 +118,10 @@ for (const offered of [false, true]) {
     await expect(warning).toBeHidden()
 
     await button('Open map').tap()
-    await page.locator('dialog.picker').getByRole('button', { name: /^Autopilot/ }).tap()
+    await page
+      .locator('dialog.picker')
+      .getByRole('button', { name: /^Autopilot/ })
+      .tap()
     await page.getByRole('radio', { name: 'Moon', exact: true }).tap()
     await button('Engage').tap()
     await advance(page, 40)
@@ -147,7 +150,7 @@ for (const offered of [false, true]) {
         button('Enable sound'),
         button('Fly silent'),
         speaker,
-        ...await lesson.locator('button:visible').all(),
+        ...(await lesson.locator('button:visible').all()),
       ])
         await reachable(control)
       await speaker.tap()

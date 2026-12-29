@@ -663,6 +663,8 @@ it.each(['enceladus', 'mimas'])('brakes a partial survey turn relative to %s', (
   const cue = currentStep(braking)
   expect(cue.detail).toBe('Drift goal ≤75 m/s')
   expect(cue.hint).toContain('minutes')
+  expect(cue.hint).toContain('Scan at 1×')
+  expect(first.hint).not.toContain('Scan at 1×')
   expect(('Mission · ' + cue.detail + ' · Pace 4×').length).toBeLessThanOrEqual(40)
   expect(currentStep({ ...braking, flight: slow }).detail).toBe('Auto → Approach')
   const coasting = { ...braking, flight: falling(75.8), zeroRates: false, approaching: true }

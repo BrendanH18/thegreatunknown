@@ -633,6 +633,39 @@ async function interruptTurn(run: ReturnType<typeof flightControls>, percent: nu
   expect(play.read().message).toContain('Burn aborted')
 }
 
+it('takes the second Mimas reading while Rate is still braking after a late abort', async () => {
+  const run = await firstBearing('mimas', 0, 30)
+  const { t, play, deck, rate, until, missionScene } = run
+  const first = structuredClone(play.present(1, 0).firstBearing!)
+  const hint = () => missionHint(missionScene())
+  await interruptTurn(run, 90)
+  play.dispatch({ type: 'warp', factor: 100 })
+  await until(() => (t.current().clearance ?? t.current().altitude) <= 6000, 120)
+  play.dispatch({ type: 'warp', factor: 1 })
+  deck.command({ type: 'toggle' })
+  rate(0)
+  await until(() => hint() === 'Cut · Coast to 4.5 km', 80)
+  const cut = t.current().time + 2
+  await until(() => t.current().time >= cut, 3)
+  deck.command({ type: 'cut' })
+  deck.command({ type: 'close' })
+  play.dispatch({ type: 'warp', factor: 100 })
+  await until(() => t.nav.warp === 1, 120)
+  expect(separation(t.current(), first)).toBeGreaterThanOrEqual(45)
+  expect(hint()).toBe('Landing → Rate → Zero rates')
+  deck.command({ type: 'toggle' })
+  rate(0)
+  await until(() => Math.abs(run.reading().vertical) < 0.1, 40)
+  expect(hint()).toBe('Drift goal ≤75 m/s')
+  const board = buildMissionBoard(missionScene(), [], '', false)
+  expect(board.active?.steps[1]?.hint).toContain('Scan at 1×')
+  deck.command({ type: 'close' })
+  play.dispatch({ type: 'scan' })
+  await until(() => t.missions!.ledger.active?.proofs.length === 2, 6)
+  expect(deck.hovering).toBe(true)
+  expect(hint()).toContain('File report')
+}, 30000)
+
 it('releases Rate when a late survey stop reaches a clear orbit', async () => {
   const run = await firstBearing('enceladus', -30, 100)
   const { t, play, ship, game, deck, missionScene, rate, until } = run
@@ -694,6 +727,10 @@ it.each([
       await wait(4)
       expect(reading().gap).toBeGreaterThan(5000)
       expect(hint()).toBe('Cut · Coast to 4.5 km')
+      deck.command({ type: 'close' })
+      expect(instruments().warning).toBe('Impact risk · Landing → Cut · Coast to 4.5 km')
+      deck.command({ type: 'toggle' })
+      expect(instruments().warning).toBe('Impact risk without thrust')
       deck.command({ type: 'cut' })
       deck.command({ type: 'close' })
       await until(() => (t.current().clearance ?? t.current().altitude) <= 4500, 400)
