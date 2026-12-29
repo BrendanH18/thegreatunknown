@@ -71,7 +71,14 @@ function controlledLanding(landing: LandingDisplay) {
 // These actions are short enough to keep the risk and the remedy on
 // the same line. Never replace another body's forecast or a thrust fault.
 function bearingAction({ assignment, flight, planner, firstBearing }: Session) {
-  if (!firstBearing || planner?.guidance || flight.controls.throttle || !flight.ship.fuel) return
+  if (
+    !firstBearing ||
+    firstBearing.bodyId !== flight.primary.body.id ||
+    planner?.guidance ||
+    flight.controls.throttle ||
+    !flight.ship.fuel
+  )
+    return
   if (flight.nodes.length) {
     if (assignment === bearingSteps.review) return 'Orbit → Review burn'
     return
@@ -86,6 +93,14 @@ function bearingAction({ assignment, flight, planner, firstBearing }: Session) {
     case bearingSteps.prepare:
       return 'Prepare to land'
   }
+  // The second reading includes the angle before the instruction. At
+  // warp the mission asks for 1× before it checks the selected target.
+  if (assignment?.endsWith('Return to 1× to scan'))
+    return flight.target?.body.id === firstBearing.bodyId
+      ? 'Return to 1× to scan'
+      : bearingSteps.target
+  if (assignment?.endsWith(bearingSteps.scan)) return 'Scan at 1×'
+  if (assignment?.endsWith(bearingSteps.target)) return bearingSteps.target
   return landingStep(assignment)
 }
 
@@ -168,11 +183,14 @@ export function createFlightAlert() {
     if (unsafeDescent && fastRate) warning = 'Slow descent to 0.5 m/s'
     else if (unsafeDescent || lowTrim)
       warning = delivered > 0 && !dry ? 'Impact risk · Check thrust' : 'Impact risk · Thrust off'
-    const action =
-      !deckOpen && !auto && warning === 'Impact risk · Check periapsis'
-        ? bearingAction(session)
-        : undefined
-    if (action) warning = 'Impact risk · ' + action
+    const coastRisk =
+      warning === 'Impact risk · Check periapsis'
+        ? 'Impact risk'
+        : warning === 'Terrain risk · Check predicted path'
+          ? 'Terrain risk'
+          : undefined
+    const action = !deckOpen && !landing && !auto && coastRisk ? bearingAction(session) : undefined
+    if (action) warning = coastRisk + ' · ' + action
     // A closed deck leaves Rate in control. Show the next survey step
     // in place of its standing reminder, even if the orbit is now clear.
     const heldAssignment =
