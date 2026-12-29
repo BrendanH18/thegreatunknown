@@ -14,16 +14,18 @@ it('returns a pilot to the chosen slot without publishing a private seed', () =>
 })
 
 it('keeps only a canonical pending start on the account and flight paths', () => {
-  for (const start of [
-    'mode=sol',
-    'mode=sandbox',
-    'mode=unknown',
-    'mode=unknown&galaxy=0',
-    'mode=unknown&galaxy=4294967295',
-  ])
+  for (const [start, mode, seed] of [
+    ['mode=sol', 'sol', 1],
+    ['mode=sandbox', 'sandbox', 1],
+    ['mode=unknown', 'unknown', 1],
+    ['mode=unknown&galaxy=0', 'unknown', 0],
+    ['mode=unknown&galaxy=4294967295', 'unknown', 4294967295],
+  ] as const)
     expect(accountLinks(start)).toEqual({
       signInUrl: '/account?' + start,
       signUpUrl: '/account?signup&' + start,
+      welcomeUrl: '/account?welcome=1&' + start,
+      briefing: { mode, seed },
       playUrl: '/play?' + start,
     })
 
@@ -44,6 +46,8 @@ it('keeps only a canonical pending start on the account and flight paths', () =>
     expect(accountLinks(other)).toEqual({
       signInUrl: '/account',
       signUpUrl: '/account?signup',
+      welcomeUrl: '/account?welcome=1',
+      briefing: { mode: 'sol', seed: 1 },
       playUrl: '/play',
     })
 })

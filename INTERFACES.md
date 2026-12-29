@@ -1226,8 +1226,10 @@ identical time. It still owns its own published and staged vectors.
   shows the cloud save note below the first launch group. The GitHub link
   and flight mode links are native anchors on both versions of the page.
 - The two signed-out Clerk forms use hash routing. Switching forms passes
-  the email in memory. Clerk sends registrations to `/account?welcome=1`
-  for a single tutorial or independent flight choice. Ordinary sign-ins
+  the email in memory. Clerk sends registrations to `/account?welcome=1`.
+  A validated flight request appends its mode and any public distant
+  seed to preselect the briefing controls. Pilots can change that choice,
+  learn at Earth or resume a transferred save. Ordinary sign-ins
   go to `/account` for **Continue to flight**. The launch
   action verifies the session and the original device selection before
   selecting an archive. A one-use tutorial request in session storage

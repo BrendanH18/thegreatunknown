@@ -8,11 +8,11 @@ import {
   type Clerk,
   configuration,
   connectClerk,
+  firstFlightUrl,
   playAsGuest,
   selectedPlayer,
   SessionChanged,
   signOut,
-  signUpLanding,
 } from './clerk'
 import styles from './account.css?inline'
 
@@ -134,7 +134,7 @@ function mountForms(
   clerk: Clerk,
   panel: HTMLElement,
   note: HTMLElement,
-  { signInUrl, signUpUrl }: ReturnType<typeof accountLinks>,
+  { signInUrl, signUpUrl, welcomeUrl }: ReturnType<typeof accountLinks>,
 ) {
   const registering = () => new URLSearchParams(location.search).has('signup')
   let signup = registering()
@@ -146,7 +146,7 @@ function mountForms(
         routing: 'hash',
         initialValues,
         signInUrl,
-        forceRedirectUrl: signUpLanding,
+        forceRedirectUrl: welcomeUrl,
         signInForceRedirectUrl: signInUrl,
       })
     } else {
@@ -156,7 +156,7 @@ function mountForms(
         initialValues,
         signUpUrl,
         forceRedirectUrl: signInUrl,
-        signUpForceRedirectUrl: signUpLanding,
+        signUpForceRedirectUrl: welcomeUrl,
       })
     }
   }
@@ -210,7 +210,10 @@ export async function showAccount() {
   }, 10000)
   try {
     const query = new URLSearchParams(location.search)
+    const managing = query.has('manage')
+    const welcome = query.get('welcome') === '1' && !managing
     query.delete('signup')
+    if (welcome && query.getAll('welcome').length === 1) query.delete('welcome')
     const links = accountLinks(query.toString())
     const clerk = await connectClerk(config, links)
     const user = clerk.user
@@ -228,8 +231,6 @@ export async function showAccount() {
       location.replace('/')
     })
     if (unsubscribe) window.addEventListener('pagehide', unsubscribe, { once: true })
-    const managing = query.has('manage')
-    const welcome = query.get('welcome') === '1' && !managing
     const pilot = user.primaryEmailAddress?.emailAddress ?? 'pilot ' + user.id.slice(-6)
     const session = clerk.session
     const previous = selectedPlayer(config)
@@ -250,16 +251,17 @@ export async function showAccount() {
       localStorage.setItem(config.selection, user.id)
       if (choice !== undefined)
         firstOrbit(config.origin + '/' + user.id).choose(choice === 'tutorial')
-      // Ordinary entry can resume an existing or newly transferred flight.
       if (choice === 'tutorial') location.replace('/play?mode=sol')
       else if (choice) location.replace('/play?' + launchQuery(choice))
-      else location.replace(links.playUrl)
+      // Continue after a transfer resumes the latest save, regardless of the briefing preset.
+      else location.replace(welcome ? '/play' : links.playUrl)
     }
     if (welcome) {
       const { showBriefing } = await import('./briefing')
       if (clerk.user?.id !== user.id) throw new SessionChanged()
       showBriefing(main, button, fly, {
         pilot,
+        start: links.briefing,
         transfer,
         resume: () => fly(),
         guest,
@@ -289,7 +291,7 @@ export async function showAccount() {
     else {
       const guide = document.createElement('a')
       guide.className = 'first-flight'
-      guide.href = signUpLanding
+      guide.href = firstFlightUrl
       guide.textContent = 'First flight tutorial'
       actions.after(guide)
     }

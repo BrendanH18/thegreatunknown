@@ -197,7 +197,9 @@ test('a guest transfers a real autosave at signup, resumes and keeps flying in t
       .poll(async () => (await flightStorage(page, 'sol'))?.slot.target, ready)
       .toBe('moon')
     expect(pilot.writes).toEqual([])
-    await page.goto(pilot.origin + '/account?welcome=1')
+    // Continuing a transfer resumes the guest flight even if signup requested another slot.
+    await page.goto(pilot.origin + '/account?welcome=1&mode=sandbox')
+    await expect(page.getByLabel('Flight mode')).toHaveValue('sandbox')
     const guest = await flightStorage(page, 'sol')
     await button(page, transfer).click()
     await expect(panel(page)).toContainText('1 flight uploaded.')

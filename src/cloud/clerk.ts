@@ -1,5 +1,5 @@
 import { clerkOrigin, clerkUser, playerSelection } from '../core/cloudProtocol'
-import { launchQuery, pendingQuery, readPendingLaunch } from '../core/flightStart'
+import { launchQuery, pendingQuery, readLaunch, readPendingLaunch } from '../core/flightStart'
 
 interface FormOptions {
   routing: 'hash'
@@ -28,25 +28,26 @@ export interface Clerk {
 
 export class SessionChanged extends Error {}
 
+export const firstFlightUrl = '/account?welcome=1'
+
 // History can carry a custom seed for any slot. Sign-in keeps the selected
 // slot, but only a distant start can include a seed in its public URL.
 export function accountLinks(pending: unknown, source: 'url' | 'history' = 'url') {
-  let start = ''
+  let request = new URLSearchParams()
   if (typeof pending === 'string' && pending) {
     const choice = readPendingLaunch(new URLSearchParams(pending))
     const canonical = source === 'history' ? pendingQuery : launchQuery
-    if (canonical(choice).toString() === pending) start = launchQuery(choice).toString()
+    if (canonical(choice).toString() === pending) request = launchQuery(choice)
   }
+  const start = request.toString()
   return {
     signInUrl: start ? '/account?' + start : '/account',
     signUpUrl: start ? '/account?signup&' + start : '/account?signup',
+    welcomeUrl: start ? firstFlightUrl + '&' + start : firstFlightUrl,
+    briefing: readLaunch(request),
     playUrl: start ? '/play?' + start : '/play',
   }
 }
-
-// Registration has a separate destination from ordinary sign-in, including
-// when a social sign-in transfers into account creation.
-export const signUpLanding = '/account?welcome=1'
 
 export function configuration() {
   const key = document.querySelector<HTMLMetaElement>('meta[name="flight-account"]')?.content
@@ -154,7 +155,7 @@ export function connectClerk(config: AccountConfig, interactive?: ReturnType<typ
         signInUrl: interactive.signInUrl,
         signUpUrl: interactive.signUpUrl,
         signInForceRedirectUrl: interactive.signInUrl,
-        signUpForceRedirectUrl: signUpLanding,
+        signUpForceRedirectUrl: interactive.welcomeUrl,
         afterSignOutUrl: '/',
       }),
     })

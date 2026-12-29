@@ -334,16 +334,23 @@ test('Switch to guest keeps the first briefing for absent and empty archives', a
   }
 })
 
-test('a new pilot can start Exploration in a seeded system without an Earth flight', async ({
+test('signing up preserves the requested distant start through briefing and first save', async ({
   page,
 }) => {
   test.setTimeout(120000)
   const { origin, button, requests, close } = await setup(page)
   try {
-    await page.goto(origin + '/account?signup')
+    const request = 'mode=unknown&galaxy=42'
+    const welcome = '/account?welcome=1&' + request
+    await page.goto(origin + '/account?' + request)
+    await expect(page.locator('.identity > div')).toHaveAttribute('data-signup', welcome)
+    expect(await page.evaluate(() => sessionStorage.getItem('registration'))).toBe(welcome)
+    await page.getByRole('link', { name: 'Sign up' }).click()
+    await expect(page).toHaveURL(origin + '/account?signup&' + request)
     await button('Create test pilot').click()
-    await page.getByLabel('Starting point').selectOption('unknown')
-    await page.getByLabel('Seed', { exact: true }).fill('42')
+    await expect(page).toHaveURL(origin + welcome)
+    await expect(page.getByLabel('Starting point')).toHaveValue('unknown')
+    await expect(page.getByLabel('Seed', { exact: true })).toHaveValue('42')
     await expect(button('Launch The Great Unknown')).toHaveAccessibleDescription(/automatic/)
     await button('Launch The Great Unknown').click()
     await expect(page).toHaveURL(origin + '/play')
@@ -1066,7 +1073,7 @@ test('skip starts free flight, a different selection blocks launch, and sign-in 
     await expect(button('Replay lesson')).toBeVisible()
     await button('Replay lesson').click()
     await expect(page.locator('.lesson')).toHaveAttribute('data-stage', 'scan')
-    await page.goto(origin + '/account')
+    await page.goto(origin + '/account?mode=sandbox')
     await expect(page.getByRole('heading', { name: 'Pilot account' })).toBeVisible()
     await expect(page.getByRole('link', { name: 'First flight tutorial' })).toHaveAttribute(
       'href',
