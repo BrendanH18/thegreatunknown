@@ -70,8 +70,13 @@ type Tip = readonly [string, string]
 const completed: Tip = ['Lesson complete', 'Preview in Autopilot. Engage to depart.']
 const shortTips: Partial<Record<Invitation | Hint['stage'] | 'replay', Tip>> = {
   offer: [offers.offer[0], 'Scan Earth. Try a short burn.'],
+  surveyed: offers.surveyed,
+  sampled: offers.sampled,
+  retarget: offers.retarget,
   guiding: ['', 'Burn stays armed.'],
   custom: offers.custom,
+  target: ['Select Earth', 'The scanner follows your target.'],
+  coast: ['Coast at 1×', 'Release flight controls before planning.'],
   scan: ['Survey Earth', 'Scans go in your journal.'],
   scanning: ['Scanning Earth', 'Keep Earth selected until the scan ends.'],
   collect: ['Collect orbital dust', 'Earth surveyed. Use dust for upgrades.'],
