@@ -19,6 +19,7 @@ export const baselineDegrees = 45
 export const surveyApproachDrift = approachDriftLimit - 5
 // The mission strip, landing deck and impact warning share the same
 // next action. A collision warning takes the strip's place in flight.
+const coastDown = 'Cut · Coast to 4.5 km'
 export const bearingSteps = {
   check: 'Check your path in Orbit',
   climb: 'Climb above the mean surface',
@@ -30,7 +31,8 @@ export const bearingSteps = {
   slow: 'Landing → Rate → Zero rates',
   zero: 'Rate → Zero rates',
   slowing: `Drift goal ≤${surveyApproachDrift} m/s`,
-  coastDown: 'Cut · Coast to 4.5 km',
+  coastDown,
+  coastFromFlight: `Landing → ${coastDown}`,
   coastFree: 'Cut · Keep this orbit',
   land: 'Landing controls → Auto → Approach',
   approach: 'Auto → Approach',

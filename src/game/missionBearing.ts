@@ -60,7 +60,10 @@ const landing = 'At a clear hover choose Rate → Settle −0.5.'
 const slowDown = `If Drift is above ${surveyApproachDrift} m/s, choose Rate → Zero rates. Drift can rise at first. Braking can take many minutes even at Pace 4×. Wait for ${surveyApproachDrift} m/s or less before Auto → Approach.`
 const saved = ' Your first reading stays on record.'
 
-function recovery({ landingOpen, zeroRates }: MissionScene, drift: number) {
+const scanWhileBraking =
+  ' The angle is wide enough. Once Rate holds height above the mean surface, close the panel, target this world and Scan at 1×. Rate stays on.'
+
+function recovery({ landingOpen, zeroRates }: MissionScene, drift: number, wide: boolean) {
   if (drift > surveyApproachDrift)
     return {
       detail: zeroRates
@@ -68,7 +71,7 @@ function recovery({ landingOpen, zeroRates }: MissionScene, drift: number) {
         : landingOpen
           ? bearingSteps.zero
           : bearingSteps.slow,
-      hint: 'Open Landing controls. ' + slowDown + saved,
+      hint: 'Open Landing controls. ' + slowDown + (wide ? scanWhileBraking : '') + saved,
     }
   return {
     detail: landingOpen ? bearingSteps.approach : bearingSteps.land,
@@ -117,7 +120,7 @@ export function turnAdvice(scene: MissionScene, first: OrbitReading) {
       (flight.orbit.apoapsis ?? Infinity) < primary.soi
     )
       return {
-        detail: landingOpen ? bearingSteps.coastDown : 'Landing → ' + bearingSteps.coastDown,
+        detail: landingOpen ? bearingSteps.coastDown : bearingSteps.coastFromFlight,
         hint: 'Choose Cut in Landing controls. Coast down to 4.5 km Pad gap. ' + slowDown + saved,
       }
     if (approaching && (!wide || gap > 40 || drift >= 0.5))
@@ -130,7 +133,7 @@ export function turnAdvice(scene: MissionScene, first: OrbitReading) {
       (zeroRates || up <= 0) &&
       (!wide || drift > surveyApproachDrift || (zeroRates && drift >= 0.5))
     )
-      return recovery(scene, drift)
+      return recovery(scene, drift, wide)
   }
   if (wide) return
   // A fresh launch after landing owns the instructions up to here.
@@ -167,7 +170,7 @@ export function turnAdvice(scene: MissionScene, first: OrbitReading) {
     gap <= approachHeight &&
     (up <= 0 || (flight.orbit.apoapsis ?? Infinity) < primary.body.radius + approachHeight)
   )
-    return recovery(scene, groundDrift(flight, up))
+    return recovery(scene, groundDrift(flight, up), wide)
   return {
     detail: bearingSteps.prepare,
     hint:

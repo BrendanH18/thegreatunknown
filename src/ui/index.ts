@@ -159,6 +159,20 @@ export function createFlightAlert() {
         ? bearingAction(session)
         : undefined
     if (action) warning = 'Impact risk · ' + action
+    // Rate can hold a missed turn above Approach range even with the panel
+    // closed. Keep the forecast and the route back to Cut together.
+    if (
+      !deckOpen &&
+      !auto &&
+      !critical &&
+      controlled &&
+      landing.mode === 'rate' &&
+      session.firstBearing &&
+      session.assignment === bearingSteps.coastFromFlight
+    ) {
+      if (warning === 'Impact risk without thrust') warning = 'Impact risk · ' + session.assignment
+      if (warning === 'Terrain risk without thrust') warning = 'Terrain risk · ' + session.assignment
+    }
     // Repeating an input (including Scan or a rejected warp request)
     // must not hide a live impact warning for the rest of a descent.
     const message = critical && (session.messageIsStatus || unsafeDescent) ? '' : session.message
