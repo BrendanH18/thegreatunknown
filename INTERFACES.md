@@ -2490,3 +2490,8 @@ Pausing clears physical input. The landing instruments keep the last
 assisted power reading across Resume until the next simulation step.
 Changing mode, Cut, a throttle adjustment or loss of available thrust
 can replace it sooner. It is display state only and never drives thrust.
+
+With the panel closed during a controlled high survey hold, the
+Impact or Terrain forecast includes the route to Cut. It takes
+precedence over the standing surface reminder. Timed receipts still
+show. The hold does not acquire the priority of an unsafe descent.

@@ -1578,3 +1578,40 @@ full integrity. This was a different patch on the same world.
 The phone test now allows up to four 45-second legs, checking the
 visible action at each one and stopping at the first clear reading.
 The landing criteria, controls, terrain and pilot speed are unchanged.
+
+## Finding Cut after closing the landing panel
+
+OP140 reproduced a standing reminder that hid the next step after
+the pilot interrupted a survey turn and selected Rate above Approach
+range. Both the controller test on `f97a9dab` and a Chromium replay of
+the previous build showed [the reminder](lead/landing/survey-reminder.png).
+The warning was present in memory but absent from the flight screen.
+
+On `84f34576`, resume the saved Enceladus bearing, fill the survey
+course, execute and abort about 60% through the burn. Return to 1×
+above 6 km. Open Landing controls and choose Rate and Zero rates.
+The [open panel](lead/landing/survey-hold.png) named Cut and the
+coast to 4.5 km. Five seconds after closing it, at a 5.958 km gap,
+both [Chromium](lead/landing/survey-cut.png) and
+[Linux WebKit](lead/landing/survey-cut-webkit.png) showed
+**Impact risk · Landing → Cut · Coast to 4.5 km** on two lines
+at 320 × 480. In each replay the pilot reopened the panel from
+Flights and tapped Cut. Power fell to 0.0%.
+
+A second check held Rate for 40 simulated seconds after closing
+the panel. The same warning won over the reminder on closing and
+at the end in all five cases. Distances below are gaps over terrain.
+
+| Moon | Burn flown | Switch to Rate near | Panel closed | After 40 s |
+| --- | ---: | ---: | ---: | ---: |
+| Enceladus | 50% | 8 km | 7.445 km | 7.448 km |
+| Enceladus | 60% | 7 km | 6.632 km | 6.639 km |
+| Enceladus | 75% | 6 km | 5.796 km | 5.743 km |
+| Mimas | 60% | 7 km | 6.994 km | 7.019 km |
+| Mimas | 90% | 7 km | 6.968 km | 7.017 km |
+
+The 60% Enceladus controller test continues to touchdown and checks
+the first reading in the save. It also substitutes a periapsis in
+the relief envelope to check the Terrain variant and a timed sample
+receipt to check that the pilot still sees the reward. Those two
+inputs are synthetic.

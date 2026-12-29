@@ -1142,3 +1142,4 @@ and run non-browser checks on their respective Boats.
 | Lead | `bx_bc2g8gr3` | Combined · Measure offered lesson, cockpit, first ignition and feedback in chromium including the unfinished tutorial |
 | Lead | `bx_df8msgce` | Combined · Measure offered lesson, cockpit, first ignition and feedback in webkit including the unfinished tutorial |
 | OP141 | `bx_nw3ayw8s` | Opus 5.6 High Check pause and resume telemetry, direct trim, Cut, and the longer lunar test crossing. Verify commands and warnings remain accurate. |
+| Lead | `bx_8acmq3xg` | Build from clean output, verify all release inventory bytes and freeze after the closed-panel recovery fix. |

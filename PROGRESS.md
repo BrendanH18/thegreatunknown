@@ -1987,3 +1987,10 @@ early stop, release Rate and coast down. After a turn that leaves
 a clear orbit, release Rate and take the reading in flight. Both
 paths passed on the integrated controllers. At 320 × 480 and
 390 × 844, six checks kept the next control in reach.
+
+OP140 found that the closed Rate panel still hid the way back to
+Cut. [The replay](tasks/ops/gameplay-repair/EVIDENCE.md#finding-cut-after-closing-the-landing-panel)
+now checks the displayed warning and activates Cut on a small
+phone. All five interrupted turns retained the route for 40 seconds.
+The [landing controls](tasks/ops/gameplay-repair/EVIDENCE.md#keeping-the-same-controls-after-pause)
+also keep their scroll position across the first frame after Resume.
