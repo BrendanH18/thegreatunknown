@@ -1100,3 +1100,4 @@ and run non-browser checks on their respective Boats.
 | Lead | `bx_j5wcy3d9` | Replay OP135 early Rate and near-orbit cases, timed storage and the matched control layout across browser engines. |
 | OP138 | `bx_r28un3nf` | Opus 5.6 High Verify early Rate, coasting advice above 4.5 km and the second reading from a clear orbit. Check control reachability and the drift goal. |
 | OP139 | `bx_yjymm3cw` | Opus 5.6 High Recheck the short phone invitation, coasting, changing target and receipt expiry during slow survey saves. |
+| Lead | `bx_hszju3xj` | Build and verify the flight candidate inventory from clean output. |
