@@ -1345,3 +1345,7 @@ and run non-browser checks on their respective Boats.
 | OP147 | `bx_gadc6knu` | Opus 5.6 High · OP41, OP74, OP80, OP88, OP98 and OP113. Recheck station departures, ascent fuel, approach controls and descent warnings, including their tests. |
 | OP148 | `bx_4tqjrgbd` | Opus 5.6 High · OP44, OP65, OP73, OP121, OP122 and OP140. Recheck guidance, lesson and compact flight controls, HUD and measured coverage tests. |
 | OP149 | `bx_4ea9r3qv` | Opus 5.6 High · OP31, OP107, OP140 and OP144. Recheck mission sequencing, second bearings, saved Enceladus and sky test expectations. |
+| Lead | `bx_xer2533e` | Combined · Flight controls, survey coverage and sound capacity |
+| Lead | `bx_msjmpv3p` | Airborne landing reserve on Mars and Io. Reproduce OP147 and check recovery and urgent warnings. |
+| G195 | `bx_2t7mu44x` | Astra High · Fly the OP147 Mars and Io examples with the cockpit on small touch screens before and after the correction. Preserve player-facing captures. |
+| G196 | `bx_rppz6s38` | Astra High · Simulate the OP147 flight through the final approach. Test the effect of drag, pilot delay, trim, high drift and fast descents on false alarms. |
