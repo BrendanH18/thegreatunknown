@@ -1093,3 +1093,4 @@ and run non-browser checks on their respective Boats.
 | Lead | `bx_3khynkg7` | Check that an intervening time warp change cannot make the survey save receipt arrive ahead of recovery cleanup. |
 | OP134 | `bx_uppen9zp` | Opus 5.6 High Verify the survey save repair with intervening time warp, cleanup and the corrected test trigger. Check the touch tray assertion raised by OP133. |
 | Lead | `bx_62rggzj5` | Build the combined game without any previous output. Check every release file. |
+| OP135 | `bx_t32yq45d` | Opus 5.6 High Check OP132's interrupted survey flights from the warning through landing, including 75 m/s recovery, the mission handover and the small phone evidence. |
