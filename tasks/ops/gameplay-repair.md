@@ -1441,3 +1441,5 @@ and run non-browser checks on their respective Boats.
 | OP154 | `bx_e97ggqwg` | Opus 5.6 High Check full and partial thrust in the updated paused Moon test, the takeover fixture and the four Mercury touch flights against OP153. |
 | Lead | `bx_tbn63sn8` | Two more cold launches per browser with fresh profiles on the verified build after slow Linux WebKit and Firefox results. |
 | Lead | `bx_yh7czrnk` | Two more cold launches per browser with fresh profiles on the verified build after slow Linux WebKit and Firefox results. |
+| Lead | `bx_jqby5h3h` | Repeat all 78 landing panel tests in each of three browsers with the exact Cut cue present and the safe climb clear. |
+| Lead | `bx_v52kdb92` | Compare cold starts before and after the gameplay fixes on one host. Alternate the two builds over three pairs. |

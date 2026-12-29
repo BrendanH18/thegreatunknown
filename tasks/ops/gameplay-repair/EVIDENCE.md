@@ -1821,7 +1821,12 @@ to be clear now requires a warning for the full burn and checks a
 that a live flight carries. Both changes are confined to the tests.
 The full panel suite on `eaf9efbc` passed all 78 tests in Chromium
 (`bx_mf4jscu2`), Firefox (`bx_cmmeppqr`) and Linux WebKit
-(`bx_43frfvue`).
+(`bx_43frfvue`). The final two assertions on `2623baba` check the
+pilot's **Low fuel · Cut · Approach on descent** instruction as well
+as the forecast, and verify that the clear cases have no instruction.
+All 234 panel checks passed again on `bx_jqby5h3h` using
+`xvfb-run -a pnpm exec playwright test -c tests/landing-deck/playwright.config.ts --workers=2 --output=artifacts/check/landing-deck`.
+These repeat the same cases and count only once in the run totals.
 
 The five-second response above applies to slowly rising Level trim.
 In the Moon replay with 300 kg and full manual throttle, Cut after
@@ -1856,3 +1861,25 @@ Hover, and used Rate and Settle at −0.5 m/s. All three reached stable
 support with five merit, full hull and no reported save error. Earlier
 attempts to skip the drift or hover step did not complete this route.
 A pilot who ignores the slowdown can still crash.
+
+## From the guest briefing to a responsive ship
+
+All 25 [cold launches](lead/startup.csv) on `c2f0ad66` opened the
+Earth briefing, chose **Fly on my own**, reached the high-detail
+flight and accepted and released thrust. The clock starts at navigation
+and includes the automated choice. Every transfer stayed below 4 MB
+at flight readiness. The target is 15 MB and six seconds.
+
+The first pass on Boat used software graphics. Linux WebKit and
+Firefox took 9.13 and 8.27 seconds. I repeated the same five-browser
+check twice on each of two more sandboxes, using fresh browser
+profiles each time. All five Chromium, Chrome and Edge runs per
+browser met the time target. WebKit and Firefox each missed it
+three times in five runs, with medians of 7.04 and 6.01 seconds.
+These results measure software rendering on Linux. They cannot
+establish the time to flight on a pilot's own device.
+
+To repeat the check, run `xvfb-run -a node tools/perf/release/browser.ts`
+after bundling. The test checks the initial response sizes and
+separately records the time to flight. A successful exit alone
+does not establish that the flight was ready within six seconds.
