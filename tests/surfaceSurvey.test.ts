@@ -45,7 +45,13 @@ async function jumpRoute(mode: 'sol' | 'sandbox') {
   return { voyage, star: destination.star }
 }
 
-async function land(bodyId: string, mode: 'sol' | 'sandbox', fuel: number, latitude = 0) {
+async function land(
+  bodyId: string,
+  mode: 'sol' | 'sandbox',
+  fuel: number,
+  latitude = 0,
+  kind: 'survey' | 'shakedown' = 'survey',
+) {
   // Borrow just the last 25 m of a practice approach for both ships. The
   // journey supplies the real upgrades, mission tracker and gear contact.
   const site = { latitude, longitude: 0 }
@@ -55,7 +61,6 @@ async function land(bodyId: string, mode: 'sol' | 'sandbox', fuel: number, latit
   const { t, ship, play, game } = flight
   const controls = flightControls(flight)
   const missions = t.missions!
-  const kind = mode === 'sol' ? 'survey' : 'shakedown'
   const order = { bodyId, systemId: 'sun', kind } as const
   play.dispatch({ type: 'target', id: bodyId })
   missions.accept(order, t.current(), game.journal, t.ports!.log, [])
@@ -413,6 +418,8 @@ it.each([600, 1000, 2600])(
       'moon',
       'sandbox',
       fuel,
+      0,
+      'shakedown',
     )
     const { voyage, star } = await jumpRoute('sandbox')
     // Substitute the view exchange only. Verify the service record, restore
@@ -621,8 +628,13 @@ it('keeps the survey route while Rate coasts through a climb with the deck close
   })
 }, 15000)
 
-async function firstBearing(bodyId: string, latitude: number, speed: number) {
-  const moon = await land(bodyId, 'sol', 18000, latitude)
+async function firstBearing(
+  bodyId: string,
+  latitude: number,
+  speed: number,
+  mode: 'sol' | 'sandbox' = 'sol',
+) {
+  const moon = await land(bodyId, mode, 18000, latitude)
   await moon.nextMission('baseline')
   const { deck, play, t, log, ship, game, climb, until, reading } = await openFlight(
     moon.log.snapshot(),
@@ -660,6 +672,72 @@ async function interruptTurn(run: ReturnType<typeof flightControls>, percent: nu
   play.dispatch({ type: 'abortBurn' })
   expect(play.read().message).toContain('Burn aborted')
 }
+
+it.each([
+  { bodyId: 'mimas', latitude: 0, speed: 30, percent: 100 },
+  { bodyId: 'enceladus', latitude: -30, speed: 100, percent: 88 },
+  { bodyId: 'enceladus', latitude: -30, speed: 100, percent: 92 },
+  { bodyId: 'mimas', latitude: 0, speed: 30, percent: 98 },
+])(
+  'keeps the scan cue on the coasting strip over $bodyId after $percent% of the turn',
+  async ({ bodyId, latitude, speed, percent }) => {
+    const run = await firstBearing(bodyId, latitude, speed, percent === 100 ? 'sandbox' : 'sol')
+    const { play, t, until, game } = run
+    const instruments = flightInstruments(run)
+    const strip = () => {
+      const { message, warning } = instruments()
+      return message || warning || play.read().assignment || ''
+    }
+    const first = structuredClone(play.present(1, 0).firstBearing!)
+    if (percent === 100) await turnForSurvey(run)
+    else await interruptTurn(run, percent)
+    play.dispatch({ type: 'warp', factor: 100 })
+    expect(t.nav.warp).toBe(100)
+    const angle = () => separation(t.current(), first)
+    await until(() => angle() >= 44, 80)
+    expect(strip()).not.toMatch(/scan/i)
+    await until(() => angle() >= 49.2, 80)
+    if (percent === 100) {
+      // A complete burn leaves the path clear at first. The forecast
+      // changes twice while the pilot is still coasting at 100×.
+      expect(strip()).toContain('Return to 1× to scan')
+      await until(() => angle() >= 55, 10)
+      expect(strip()).toBe('Terrain risk · Return to 1× to scan')
+      play.dispatch({ type: 'target', id: 'saturn' })
+      await until(() => strip() === 'Terrain risk · Target this world to scan', 2)
+      play.dispatch({ type: 'target', id: bodyId })
+      await until(() => strip() === 'Terrain risk · Return to 1× to scan', 2)
+      await until(() => angle() >= 68, 10)
+    }
+    expect(t.current().warp).toBe(100)
+    expect(strip()).toBe('Impact risk · Return to 1× to scan')
+    play.dispatch({ type: 'warp', factor: 1 })
+    await until(() => t.current().warp === 1, 2)
+    expect(strip()).toBe('Impact risk · Scan at 1×')
+    // Even with an otherwise valid reading, a sudden drop in clearance
+    // at speed must keep the urgent thrust warning ahead of Scan.
+    const session = play.read()
+    const { flight } = session
+    const { position } = flight.ship
+    const down = -10 / norm(position)
+    const velocity = { x: position.x * down, y: position.y * down, z: position.z * down }
+    const falling = { ...flight, clearance: 20, ship: { ...flight.ship, velocity } }
+    const urgent = createFlightAlert()({ ...session, flight: falling }, false, null)
+    expect(urgent).toMatchObject({
+      critical: true,
+      message: '',
+      warning: 'Impact risk · Thrust off',
+    })
+    play.dispatch({ type: 'target', id: 'saturn' })
+    await until(() => strip() === 'Impact risk · Target this world to scan', 6)
+    play.dispatch({ type: 'target', id: bodyId })
+    await until(() => strip() === 'Impact risk · Scan at 1×', 6)
+    play.dispatch({ type: 'scan' })
+    expect(game.stats().scanning, play.read().message).toBe(bodyId)
+    await until(() => t.missions!.ledger.active?.proofs.length === 2, 5)
+  },
+  30000,
+)
 
 it('takes the second Mimas reading while Rate is still braking after a late abort', async () => {
   const run = await firstBearing('mimas', 0, 30)
