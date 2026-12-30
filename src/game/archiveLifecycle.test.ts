@@ -5,8 +5,9 @@ import { createShip } from '../ship'
 import { solarSystem } from '../universe'
 import { checksum, createFlightArchive, createPlayerArchive } from './archive'
 import { serialize } from './archiveCodec'
-import { encodeOriginal } from './archiveRecovery'
+import { BackupPreservationError, encodeOriginal, reviewLimit } from './archiveRecovery'
 import * as storage from './archiveStorage'
+import { recoverySlot } from './autosave'
 import { currentRecord, flightEnvelope, verifyFlight } from './flightRecord'
 import { createProgression, readHistory } from './index'
 
@@ -129,6 +130,46 @@ async function device(record: FlightRecord, damaged = false) {
   return { row, put, add, store, access, observe, live, transfer }
 }
 
+it.each([true, false])(
+  'a reward can refresh a legacy interruption only while its claimed ID matches (%s)',
+  async (matches) => {
+    const record = await checkpoint(7)
+    const id = crypto.randomUUID()
+    // Two tabs claimed the same older copy with no pending commit. The
+    // other tab may already have replaced it, even with an earlier date.
+    const stored = { id: matches ? id : crypto.randomUUID(), savedAt: 1, record }
+    const request = { result: stored, onsuccess: undefined as (() => void) | undefined }
+    const put = vi.fn()
+    const tx = {
+      objectStore: () => ({ get: () => request, put }),
+      commit: vi.fn(),
+      oncomplete: undefined as (() => void) | undefined,
+    }
+    const db = {
+      transaction() {
+        queueMicrotask(() => {
+          request.onsuccess?.()
+          tx.oncomplete?.()
+        })
+        return tx
+      },
+      close: vi.fn(),
+    }
+    vi.spyOn(storage, 'connections').mockReturnValue(async () => db as unknown as IDBDatabase)
+    const slot = recoverySlot()
+    try {
+      await slot.prepare()
+      slot.claim(id, 'sandbox')
+      const written = await slot.write(record, 1, false, crypto.randomUUID())
+      expect(written).toBe(matches)
+      expect(put).toHaveBeenCalledTimes(matches ? 1 : 0)
+      expect(slot.reserved).toBe(matches ? undefined : 'existing')
+    } finally {
+      slot.dispose()
+    }
+  },
+)
+
 it.each([3, 4, 5, 6, 7] as const)(
   'reads v%i without modifying bytes, digest or revision until save',
   async (version) => {
@@ -220,6 +261,139 @@ it('keeps an unverified start separate from the backup on the first edit of a ne
   live.dispose()
 })
 
+it('accepts only a valid date bound to the exact, verified backup bytes', async () => {
+  const { live, transfer, row, store } = await device(await checkpoint(3))
+  const savedAt = 1704000000000
+  const stamp = { owner: row.digest, savedAt }
+  const read = (metadata: unknown) => {
+    vi.mocked(storage.transact).mockImplementationOnce(async (_, key, _signal, options, visit) => {
+      expect(key).toEqual(['before-transfer', header.mode])
+      expect(options.copy).toEqual(['previous-approach', header.mode])
+      return visit(row, store, header.revision, metadata)
+    })
+    return transfer.backup(header.mode, signal)
+  }
+  const original = { bytes: row.bytes, currentRevision: header.revision }
+  expect(await read(stamp)).toEqual({ ...original, savedAt })
+  for (const metadata of [
+    storage.absent,
+    null,
+    { ...stamp, owner: '0'.repeat(64) },
+    ...[undefined, 0, -1, 1.5, 8.64e15, Infinity, NaN, String(savedAt)].map((savedAt) => ({
+      ...stamp,
+      savedAt,
+    })),
+  ]) {
+    expect(await read(metadata)).toEqual(original)
+  }
+  row.bytes[0] = 0
+  await expect(read(stamp)).rejects.toThrow('Invalid flight archive')
+  live.dispose()
+})
+
+it('keeps a verified menu selection’s write ID local to that observation', async () => {
+  const { live, transfer, observe, row, put } = await device(await checkpoint(7))
+  const commitId = crypto.randomUUID()
+  observe.mockResolvedValueOnce({ value: row, mark: header.revision, commitId })
+  const select = async () => {
+    const assessment = await live.assessSlot(header.mode, open, signal)
+    if (assessment.kind !== 'healthy') throw new Error('Expected a verified flight')
+    expect(assessment.header).toStrictEqual(header)
+    return assessment.header
+  }
+  const chosen = await select()
+  expect(transfer.commitId(chosen)).toBe(commitId)
+  expect(transfer.commitId(await select())).toBeUndefined()
+  expect(transfer.commitId(chosen)).toBe(commitId)
+  expect(put).not.toHaveBeenCalled()
+  live.dispose()
+})
+
+it.each(['original file', 'device export'])(
+  'rechecks a duplicate %s without rotating history or queuing an upload',
+  async (source) => {
+    const { live, transfer, access, observe, store } = await device(await checkpoint(3))
+    const state = { revision: header.revision, base: crypto.randomUUID(), pending: null }
+    const file = await serialize({ ...header, revision: 1 }, await checkpoint(7), signal)
+    const first = await transfer.replace(header.mode, state, file, open, signal)
+    const row = access.mock.calls.at(-1)![3]!.next!
+    access.mockClear()
+    vi.mocked(storage.transact).mockClear()
+    const commitId = crypto.randomUUID()
+    const savedAt = 1704000000000
+    const checkpointDigest = 'a'.repeat(64)
+    observe.mockResolvedValue({
+      value: row,
+      mark: first.revision,
+      commitId,
+      savedAt,
+      checkpoint: checkpointDigest,
+      retry: true,
+    })
+    const verifyStart = vi.fn()
+    const world = async () => ({ ...(await open()), verifyStart })
+    const saved = await transfer.replace(
+      header.mode,
+      { ...state, revision: first.revision },
+      source === 'original file' ? file : row.bytes,
+      world,
+      signal,
+    )
+    expect(verifyStart).toHaveBeenCalledOnce()
+    expect(saved).toStrictEqual(first)
+    expect(transfer.details(saved).savedAt).toBe(savedAt)
+    expect(transfer.commitId(saved)).toBe(commitId)
+    expect(transfer.hasCheckpoint(saved)).toBe(true)
+    expect(access).toHaveBeenCalledExactlyOnceWith(
+      expect.anything(),
+      header.mode,
+      expect.anything(),
+      {
+        previous: row,
+        mark: first.revision,
+      },
+    )
+    expect(storage.transact).not.toHaveBeenCalled()
+    expect(store.put).not.toHaveBeenCalled()
+    expect(live.stats().writes).toBe(1)
+    live.dispose()
+  },
+)
+
+it('rejects a stale duplicate file offer before and during the final device comparison', async () => {
+  const { live, transfer, access, row, observe } = await device(await checkpoint(3))
+  const apply = (revision: number) =>
+    transfer.replace(header.mode, { revision, base: null, pending: null }, row.bytes, open, signal)
+  await expect(apply(header.revision - 1)).rejects.toThrow(storage.ArchiveConflict)
+  // A legacy writer may have updated just the row, leaving the old counter.
+  observe.mockResolvedValueOnce({ value: row, mark: header.revision - 1 })
+  await expect(apply(header.revision - 1)).rejects.toThrow(storage.ArchiveConflict)
+  expect(access).not.toHaveBeenCalled()
+  access.mockRejectedValueOnce(new storage.ArchiveConflict())
+  await expect(apply(header.revision)).rejects.toThrow(storage.ArchiveConflict)
+  expect(access.mock.calls[0]?.[3]).toEqual({ previous: row, mark: header.revision })
+  expect(live.stats().writes).toBe(0)
+  live.dispose()
+})
+
+it('refuses a first retry when a damaged backup exceeds the raw preservation limit', async () => {
+  const { live, access, store } = await device(await checkpoint(3))
+  const damaged = { bytes: new Uint8Array(reviewLimit + 1), digest: '0'.repeat(64) }
+  vi.mocked(storage.transact).mockImplementationOnce(async (_, key, _s, _options, visit) => {
+    expect(key).toEqual(['before-transfer', header.mode])
+    return visit(damaged, store, header.revision, storage.absent)
+  })
+  await expect(
+    live.write(header, await checkpoint(4), authority, signal, {
+      preservePrevious: true,
+      retry: true,
+    }),
+  ).rejects.toThrow(BackupPreservationError)
+  expect(access).not.toHaveBeenCalled()
+  expect(live.stats().writes).toBe(0)
+  live.dispose()
+})
+
 it('checks a preserved original and cloud receipt together on a replacement', async () => {
   const { live, transfer, access, row, store, put, add } = await device(await checkpoint(6))
   const bytes = await serialize(header, await checkpoint(4), signal)
@@ -268,6 +442,48 @@ it('cancelling the outgoing start check aborts the import and preserves both slo
   ).rejects.toMatchObject({ name: 'AbortError' })
   expect(dispose).toHaveBeenCalledTimes(2)
   expect(access).not.toHaveBeenCalled()
+  live.dispose()
+})
+
+it('archives both interrupted and launch poses only against the selected device flight', async () => {
+  const { live, transfer, row, store, add, put } = await device(await checkpoint(7))
+  const selected = await live.inspect(header.mode, signal)
+  await live.read(selected, authority, signal)
+  const copy = {
+    id: crypto.randomUUID(),
+    savedAt: Date.now(),
+    record: await checkpoint(6),
+    launch: await checkpoint(3),
+    approach: true as const,
+  }
+  const save = () => transfer.preserveInterruption(selected, copy, signal, () => {})
+  const compare = (device: storage.Row, revision: number, original: unknown) => {
+    vi.mocked(storage.transact).mockImplementationOnce(async (_open, key, _s, options, visit) => {
+      expect(key).toBe(header.mode)
+      expect(options).toMatchObject({ write: true, track: header.mode, copy: storage.recoveryKey })
+      return visit(device, store, revision, copy, original, storage.absent)
+    })
+  }
+  const changed = structuredClone(row)
+  changed.bytes[0] = 0
+  compare(changed, header.revision, storage.absent)
+  await expect(save()).rejects.toThrow(storage.ArchiveConflict)
+  compare(row, header.revision + 1, storage.absent)
+  await expect(save()).rejects.toThrow(storage.ArchiveConflict)
+  compare(row, header.revision, row)
+  await expect(save()).rejects.toThrow(storage.ArchiveConflict)
+  expect(add).not.toHaveBeenCalled()
+  expect(put).not.toHaveBeenCalled()
+  expect(store.delete).not.toHaveBeenCalled()
+  compare(row, header.revision, storage.absent)
+  await save()
+  for (const record of [copy.record, copy.launch]) {
+    const { mode, seed, time } = header
+    const bytes = await serialize({ mode, revision: 1, seed, time }, record, signal)
+    const digest = await checksum(bytes)
+    expect(add).toHaveBeenCalledWith({ bytes, digest }, ['preserved', header.mode, digest])
+  }
+  expect(store.delete).toHaveBeenCalledExactlyOnceWith(storage.recoveryKey)
   live.dispose()
 })
 
@@ -410,6 +626,7 @@ it.each([
   [7, 'guest'],
   [7, 'history'],
   [7, 'undated history'],
+  [7, 'undated backup'],
 ] as const)(
   'queues the complete v%i %s transfer and backs up the previous v5 slot',
   async (version, source) => {
@@ -417,11 +634,10 @@ it.each([
     const state = { revision: header.revision, base: null, pending: null }
     const aboard = flightEnvelope(await checkpoint(version))
     const bytes = await serialize(header, aboard, signal)
-    const remote =
-      source !== 'guest'
-        ? { head: crypto.randomUUID(), latest: false, digest: await checksum(bytes) }
-        : undefined
-    const savedAt = source === 'undated history' ? undefined : 1704000000000
+    const remote = source.includes('history')
+      ? { head: crypto.randomUUID(), latest: false, digest: await checksum(bytes) }
+      : undefined
+    const savedAt = source.startsWith('undated') ? undefined : 1704000000000
     const restored = await transfer.replace(header.mode, state, bytes, open, signal, {
       ...(savedAt && { savedAt }),
       ...(remote && { remote }),

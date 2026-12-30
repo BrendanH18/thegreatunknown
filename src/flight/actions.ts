@@ -5,11 +5,14 @@ import type {
   Action,
   AutopilotRequest,
   Binding,
+  Body,
   CockpitAudio,
   Controls,
   Dispatch,
+  Flight,
   Input,
   Journal,
+  OrbitReading,
   Panel,
   Progression,
   Session,
@@ -17,8 +20,13 @@ import type {
   Stats,
   View,
 } from '../core/contracts'
+import { engagementNotice } from './autopilot'
 import { deviceAllowed } from './deviceAllowed'
 import { missionPlans } from '../core/missions'
+import { burnArmed } from '../game/guide'
+import { surveyWarpLimit } from '../game/missionBearing'
+import { targetName } from '../game/targetName'
+import { frameBlocker } from './frameVisibility'
 import { flightLesson, type LessonCampaign } from './lesson'
 import { zeroControls } from './telemetry'
 import { warpRates, type Ticks } from './ticks'
@@ -27,7 +35,14 @@ const defaultKeys = defaultSettings().bindings
 const keys = Object.keys(defaultKeys) as Binding[]
 const axes = Object.keys(zeroControls()) as (keyof Controls)[]
 const maxPitch = (89 * Math.PI) / 180
-const cameraFacing = 'Camera facing '
+const pausedHold = 'Heading holds locked while paused'
+const landingHold = 'Landing controls active · Heading holds off'
+const trimmedHold = 'Heading holds off · Try Stop rotation'
+const levelNotice = 'Level on · Throttle unchanged'
+const trimNotice = 'Manual · Throttle set · Cut stops thrust'
+const escapePrompt = 'Leaving moon · Press again to warp'
+const assistLock = 'Landing controls · Warp locked at 1×'
+const steeringLock = 'Release flight controls to warp'
 
 function applyPatch(before: Settings, patch: Partial<Settings>): Settings | null {
   const next = { ...before, ...patch }
@@ -76,18 +91,24 @@ export function createActions(t: Ticks, io: IO) {
   const keyboard = zeroControls()
   const look = { yaw: 0, pitch: 0 }
   const framing = { revision: 0, id: null as string | null }
+  let frameMessage = ''
+  let frameTime: number | undefined
   const session = {
     flight: t.present(0),
     planner: t.planning.display,
     ...(t.autopilot && { autopilot: t.autopilot.display }),
     view: 'chase' as View,
+    trayInstruments: false,
     panel: 'flight' as Panel,
     settings,
     journal: game.journal as Journal,
     scanProgress: 0,
+    surveySave: undefined as Session['surveySave'],
     message: '',
+    messageIsStatus: false,
     assignment: '',
     reading: false,
+    firstBearing: null as OrbitReading | null,
     debug: null as Record<string, Stats> | null,
   }
   const lesson =
@@ -97,25 +118,70 @@ export function createActions(t: Ticks, io: IO) {
   let info = false
   let debugIn = 0
   let timeout = 0
+  let warpRefusal: string | null = null
   let restorePause = false
+  let escapeNoticeFor: OrbitReading | null = null
   let disposed = false
   let thermalIn = 0
   let status = ''
   let warning = ''
-  /** A touch control was pressed since the last tick, if only for a moment. */
-  let pressed = false
+  /** Remember even a brief touch. A thrust tap must also release trim. */
+  let pressed: keyof Controls | null = null
 
   function release() {
     t.landing?.field.release()
     t.ports?.release()
     for (const axis of axes) extra[axis] = keyboard[axis] = controls[axis] = 0
-    pressed = false
+    pressed = null
     input.rebind(settings.bindings)
   }
   function note(text: string, cue: Parameters<CockpitAudio['cue']>[0] = 'select') {
     timeout = 4
     session.message = text
+    session.messageIsStatus = false
     audio.cue(cue)
+  }
+  function refuseWarp(reason: string) {
+    warpRefusal = reason
+    note(reason, 'alert')
+  }
+  function steering() {
+    return pressed !== null || axes.some((axis) => extra[axis] || keyboard[axis])
+  }
+  function checkSurveyCoast() {
+    const first = session.firstBearing
+    if (!first) {
+      // Taking the second reading or filing it does not change the fall.
+      // Protect the rest of this pass, including after a reload. An old
+      // report must not limit a later trip or an outbound escape.
+      const ledger = t.missions?.ledger
+      const order = ledger?.active
+      const last = order?.kind === 'baseline' ? order : ledger?.reports.at(-1)
+      const second = last?.kind === 'baseline' ? last.proofs[1] : undefined
+      if (second?.type !== 'reading' || second.bodyId !== t.ship.frameId) return Infinity
+      const flight = t.current()
+      const { period } = flight.orbit
+      if (!period || flight.time - second.time >= period) return Infinity
+      const limit = surveyWarpLimit(flight, second)
+      return limit === 'escape' ? Infinity : limit
+    }
+    // A vertical launch may leave a moon before the planned turn. Give the
+    // pilot one chance to brake, then honour a deliberate outbound coast.
+    const limit = surveyWarpLimit(t.current(), first)
+    if (limit !== 'escape') {
+      escapeNoticeFor = null
+      return limit
+    }
+    if (escapeNoticeFor === first) return 100
+    escapeNoticeFor = first
+    return 'escape'
+  }
+  // Level or trim can leave too little power to slow a descent. Keep
+  // the acknowledgement for the deck, but let the HUD show the danger
+  // immediately. The state and throttle gauges confirm the command.
+  function landingStatus(text: string, cue: 'select' | 'alert' = 'select') {
+    note(text, cue)
+    session.messageIsStatus = true
   }
   function pause(value: boolean) {
     release()
@@ -204,9 +270,18 @@ export function createActions(t: Ticks, io: IO) {
     } else release() // A key still held down is not a wish to take over.
     note(autopilot.message())
   }
+  function describeFrame(flight: Flight) {
+    function label(body: Body) {
+      const alias = game.journal.discoveries.find((d) => d.bodyId === body.id)?.name
+      return alias ? targetName(body, alias, flight.sources) : body.name
+    }
+    const name = label(flight.target!.body)
+    const blocker = frameBlocker(flight)
+    return blocker ? name + ' is behind ' + label(blocker) : 'Camera facing ' + name
+  }
   function view(mode: View) {
     if (mode === 'photo') return note('Photo mode is unavailable in this build', 'alert')
-    if (framing.id && session.message.startsWith(cameraFacing)) session.message = ''
+    if (framing.id && session.message === frameMessage) session.message = ''
     framing.id = null
     look.yaw = look.pitch = 0
     session.view = mode
@@ -215,6 +290,10 @@ export function createActions(t: Ticks, io: IO) {
 
   const dispatch: Dispatch = (a: Action) => {
     if (disposed) return
+    if (a.type === 'collect' && t.landing?.field.display && !t.ports?.active) {
+      if (!t.nav.paused && session.panel === 'flight') t.landing.command({ type: 'sample' })
+      return
+    }
     if (t.landing?.field.display || t.ports?.active) {
       switch (a.type) {
         case 'control':
@@ -251,12 +330,17 @@ export function createActions(t: Ticks, io: IO) {
     }
     if (a.type === 'engage') return engage(a.request, a.target)
     if (a.type === 'abortBurn' || a.type === 'disengage') {
-      if (t.landing?.assisted) {
+      // A deferred Approach has no control of the ship yet. Cancel it even
+      // when X should leave paused trim alone or abort a separate countdown.
+      const cancelled = t.landing?.cancelApproachCheck()
+      const engaged = t.autopilot?.engaged
+      const keepTrim =
+        a.type === 'abortBurn' && t.nav.paused && !planning.display.guidance && !engaged
+      if (t.landing?.assisted && !keepTrim) {
         t.landing.command({ type: 'cut' })
         extra.throttle = 0
-        return note('Landing controls released · engines off', 'alert')
+        return landingStatus('Landing controls released · engines off', 'alert')
       }
-      const engaged = t.autopilot?.engaged
       if (engaged || (planning.display.guidance && a.type === 'abortBurn')) {
         if (engaged) t.autopilot!.disengage()
         else planning.cancel()
@@ -264,6 +348,10 @@ export function createActions(t: Ticks, io: IO) {
         note(engaged ? t.autopilot!.message() : planning.message(), 'alert')
         // The disappearing Abort button must not retain keyboard or pad focus.
         if (lesson && session.panel === 'flight' && io.campaign?.live) io.focus()
+      } else if (cancelled) {
+        // Let the deck retire its HUD reminder immediately on a retry.
+        timeout = 0
+        audio.cue('alert')
       }
       return
     }
@@ -279,27 +367,37 @@ export function createActions(t: Ticks, io: IO) {
         return note('Use the orbit planner in free flight', 'alert')
       if (t.landing?.assisted) return note('Cut landing controls before planning a burn', 'alert')
       if (a.type === 'burn') {
-        const first = !t.nav.nodes.length && a.nodes.length === 1
         const plan = t.nav.nodes
         const issue = planning.edit(a.nodes, t.current().time)
         // Any accepted edit replaces the list, and takes the ship back.
         const aborted = issue || planning.message()
         if (t.nav.nodes !== plan) t.autopilot?.disengage(issue || undefined)
         const stopped = t.autopilot?.message() || aborted
+        // An accepted edit can also end a countdown. Publish the changed
+        // node before showing that notice, never a rejected or spent burn.
+        if (!issue && a.nodes.length === 1 && t.nav.nodes !== plan && plan.length <= 1)
+          lesson?.changed(plan.length ? 'updated' : 'added')
         if (stopped) return note(stopped, 'alert')
-        if (first) lesson?.changed('added')
         return note(a.nodes.length ? 'Plan updated · no burn armed' : 'Plan cleared')
       }
       // The chart shows the computer's own burn while it flies it.
       if (t.autopilot?.busy && planning.display.guidance)
         return note('The autopilot is flying this burn · Disengage to plan your own', 'alert')
+      const coast = planning.display.coastRate
       const issue = planning.arm(t.current().time, game.journal.upgrades.engine)
       if (issue) return note(issue, 'alert')
       t.autopilot?.drop()
+      // Select the advertised rate once. A pilot slowdown or a safety
+      // stop must never be undone by the next tick.
+      if (coast > 1 && !t.warp(coast)) {
+        planning.cancel('cancelled · unsafe to coast')
+        planning.project(t.current().time)
+        return note(planning.message(), 'alert')
+      }
       restorePause = false
       panel('flight')
       lesson?.changed('armed')
-      return note('Burn armed · steer to cancel')
+      return note(coast > 1 ? 'Burn armed · alignment and thrust at 1×' : burnArmed)
     }
     if (a.type === 'settings') {
       const updated = applyPatch(settings, a.patch)
@@ -327,7 +425,7 @@ export function createActions(t: Ticks, io: IO) {
       case 'control': {
         if (!t.nav.paused && axes.includes(a.axis) && Number.isFinite(a.value)) {
           extra[a.axis] = Math.max(a.axis === 'throttle' ? 0 : -1, Math.min(1, a.value))
-          if (extra[a.axis]) pressed = true
+          if (extra[a.axis] && pressed !== 'throttle') pressed = a.axis
         }
         return
       }
@@ -347,13 +445,16 @@ export function createActions(t: Ticks, io: IO) {
         }
         return
       case 'frameTarget': {
-        const target = t.current().target
+        const flight = t.current()
+        const { target } = flight
         if (!target) return note('Select a body to frame', 'alert')
         framing.id = target.body.id
         framing.revision++
         look.yaw = look.pitch = 0
         session.view = 'chase'
-        return note(cameraFacing + target.body.name)
+        frameTime = flight.time
+        frameMessage = describeFrame(flight)
+        return note(frameMessage)
       }
       case 'cycleView':
         return view(session.view === 'chase' ? 'cockpit' : 'chase')
@@ -367,18 +468,49 @@ export function createActions(t: Ticks, io: IO) {
         const i = warpRates.findIndex((x) => x === t.nav.warp)
         const rate = a.type === 'warp' ? a.factor : warpRates[i + (a.type === 'faster' ? 1 : -1)]
         if (t.autopilot?.engaged && !t.nav.paused) {
+          const fast = t.autopilot.display.fastCoast
           const cap = t.autopilot.limit(a.type === 'warp' ? a.factor : a.type)
           if (cap === null) return
+          if (a.type === 'slower' && (fast === 'active' || fast === 'armed'))
+            return note('Fast coasts off · Warp limit ' + cap + '×')
+          if (t.autopilot.display.fastCoast === 'active')
+            return note('Fast coasts on · Decrease time warp to cancel')
           return note(cap > 1 ? 'Autopilot · warp up to ' + cap + '×' : 'Autopilot · stays at 1×')
         }
         if (rate === undefined) return
-        if (rate > 1 && t.inGas()) return note('Atmosphere · time warp locked at 1×', 'alert')
-        if (rate > 1 && planning.display.guidance)
-          return note('Burn in progress · time warp locked at 1×', 'alert')
+        if (rate > 1 && t.inGas()) return refuseWarp('Atmosphere · time warp locked at 1×')
+        if (rate > 1 && planning.display.guidance && !planning.display.coasting) {
+          const phase = planning.display.guidance.phase
+          const status =
+            phase === 'burning'
+              ? 'Firing'
+              : phase === 'waiting'
+                ? 'Waiting for ignition'
+                : 'Aligning'
+          return refuseWarp(status + ' · time warp locked at 1×')
+        }
         if (rate > 1 && planning.coastLeft(t.current().time) <= 0)
-          return note('Approaching burn · execute or clear the plan', 'alert')
+          return refuseWarp('Approaching burn · execute or clear the plan')
+        // An unavailable rate must not count as accepting the risk of escape.
+        if (t.nav.paused) return refuseWarp('Warp unavailable')
+        if (rate > 1 && t.landing?.assisted) return refuseWarp(assistLock)
+        if (rate > 1 && !planning.display.guidance) {
+          if (session.firstBearing && t.landing?.local)
+            return refuseWarp('Landing gear · Warp locked at 1×')
+          if (session.firstBearing && steering()) return refuseWarp(steeringLock)
+          const limit = checkSurveyCoast()
+          if (limit === 'escape') return refuseWarp(escapePrompt)
+          if (rate > limit) return refuseWarp('Check survey path · Warp limit ' + limit + '×')
+        }
         const hold = t.ship.hold
-        if (t.nav.paused || !t.warp(rate, true)) return note('Warp unavailable', 'alert')
+        if (!t.warp(rate, true)) return refuseWarp('Warp unavailable')
+        // The next press can succeed before the earlier alert expires.
+        // Leave unrelated notices (e.g. survey progress) alone.
+        if (session.message === warpRefusal) {
+          session.message = ''
+          timeout = 0
+        }
+        warpRefusal = null
         if (t.ship.hold !== hold)
           return note(
             'Attitude hold released · ' + (rate >= 1000 ? 'Kepler coast' : 'Manual control'),
@@ -403,6 +535,24 @@ export function createActions(t: Ticks, io: IO) {
         return
       }
       case 'hold': {
+        if (t.nav.paused) return note(pausedHold, 'alert')
+        const landing = t.landing
+        if (landing?.assisted) {
+          // Only manual trim can opt into Level. An orbital hold would
+          // release the landing controls, even with the deck closed.
+          if (!landing.trimmed) return landingStatus(landingHold, 'alert')
+          const display = landing.view()
+          if (
+            !display?.canFly ||
+            display.phase === 'preparing' ||
+            display.settling ||
+            t.ship.landed
+          )
+            return landingStatus(landingHold, 'alert')
+          if (a.hold !== 'damp') return landingStatus(trimmedHold, 'alert')
+          landing.command({ type: 'mode', mode: 'level' })
+          return landingStatus(levelNotice)
+        }
         if (!t.hold(a.hold)) return note('Attitude hold unavailable', 'alert')
         const aborted = planning.message()
         const stopped = t.autopilot?.message() || aborted
@@ -435,8 +585,7 @@ export function createActions(t: Ticks, io: IO) {
     if (!t.ports?.active || t.nav.paused) input.read(keyboard)
     if (t.nav.paused) return
     const outside = !!t.landing?.field.display || !!t.ports?.active
-    let override = !outside && pressed
-    pressed = false
+    let override = !outside && pressed !== null
     for (const axis of axes) {
       if (outside) {
         controls[axis] = 0
@@ -446,7 +595,8 @@ export function createActions(t: Ticks, io: IO) {
       if (extra[axis] || keyboard[axis]) override = true
       controls[axis] = Math.max(axis === 'throttle' ? 0 : -1, Math.min(1, value))
     }
-    if (override) t.landing?.override()
+    if (override && t.landing?.override(pressed === 'throttle')) landingStatus(trimNotice)
+    pressed = null
     if (override && (t.autopilot?.engaged || t.planning.display.guidance)) {
       const throttle = controls.throttle
       if (t.autopilot?.engaged) t.autopilot.disengage()
@@ -457,6 +607,25 @@ export function createActions(t: Ticks, io: IO) {
     const guiding = t.planning.display.guidance !== null
     const drops = t.stats().warpDrops
     const supported = t.ship.landed
+    if (!automatic && !guiding && t.nav.warp > 1) {
+      const limit = checkSurveyCoast()
+      if (limit === 'escape') {
+        if (t.warp(1)) note('Leaving moon · Check survey path', 'alert')
+      } else if (t.nav.warp > limit && t.warp(limit)) {
+        const advice =
+          limit === 1 && !session.firstBearing ? 'Prepare to land' : 'Check survey path'
+        note('Back to ' + limit + '× · ' + advice, 'alert')
+      }
+    } else if (
+      automatic ||
+      guiding ||
+      override ||
+      supported ||
+      t.landing?.assisted ||
+      !session.firstBearing
+    ) {
+      escapeNoticeFor = null
+    }
     t.tick(dt, game.journal.upgrades.engine, game.journal.upgrades.shield)
     if (guiding) lesson?.guidance()
     const message = t.planning.message()
@@ -469,7 +638,12 @@ export function createActions(t: Ticks, io: IO) {
       note(t.endCause, 'alert')
     } else if (t.stats().reason === 'station contact') {
       release()
-      note('Station contact · Thrust off · Space stations → Move clear', 'alert')
+      note(
+        t.nav.nodes.length
+          ? 'Station contact · Orbit → Clear all burns before Move clear'
+          : 'Station contact · Thrust off · Space stations → Move clear',
+        'alert',
+      )
     } else if (supported !== t.ship.landed) {
       note(t.ship.landed ? 'Touchdown · stable support' : 'Liftoff · powered ascent', 'select')
     } else if (message) note(message, message.startsWith('Burn complete') ? 'select' : 'alert')
@@ -481,7 +655,7 @@ export function createActions(t: Ticks, io: IO) {
       note('Back to 1× · ' + t.stats().reason)
   }
 
-  function present(alpha: number, seconds: number): Session {
+  function present(alpha: number, seconds: number, trayInstruments = false): Session {
     if (session.panel === 'orbit') t.planning.slice(game.journal.upgrades.engine)
     if (session.panel === 'autopilot') {
       t.autopilot?.estimate()
@@ -494,6 +668,18 @@ export function createActions(t: Ticks, io: IO) {
     if (!io.campaign || io.campaign.live) game.advance(t.current(), t.ports?.frozen ? 0 : seconds)
     lesson?.advanced(seconds)
     timeout -= seconds
+    if (
+      (!t.autopilot?.engaged && session.message.startsWith(engagementNotice)) ||
+      (session.message === escapePrompt && (t.nav.warp > 1 || !escapeNoticeFor)) ||
+      (session.message === assistLock && !t.landing?.assisted) ||
+      (session.message === steeringLock && !steering()) ||
+      (session.message === pausedHold && !t.nav.paused) ||
+      (session.message === landingHold && (t.nav.paused || !t.landing?.assisted)) ||
+      (session.message === levelNotice && (t.nav.paused || t.landing?.view()?.mode !== 'level')) ||
+      ((session.message === trimmedHold || session.message === trimNotice) &&
+        (t.nav.paused || !t.landing?.trimmed))
+    )
+      timeout = 0
     if (timeout <= 0) {
       if (io.entryInstrument || (thermalIn -= seconds) <= 0) {
         thermalIn = 0.25
@@ -519,6 +705,7 @@ export function createActions(t: Ticks, io: IO) {
         }
       }
       session.message = t.endCause || status || t.landing?.reminder || ''
+      session.messageIsStatus = session.panel === 'flight' && !t.endCause && !!session.message
     }
     if (session.panel === 'settings' && timeout <= 0) session.message = io.qualityNotice?.() ?? ''
     if (game.journal.discoveries.length > count) {
@@ -536,7 +723,25 @@ export function createActions(t: Ticks, io: IO) {
       !!order &&
       order.bodyId === t.nav.target &&
       missionPlans[order.kind].steps[order.proofs.length] === 'reading'
+    const first = order?.proofs[0]
+    session.firstBearing =
+      order?.kind === 'baseline' && order.proofs.length === 1 && first?.type === 'reading'
+        ? first
+        : null
     session.flight = t.present(alpha)
+    session.trayInstruments =
+      trayInstruments && session.view === 'cockpit' && session.panel === 'flight'
+    // The camera takes its bearing once, from the first presented pose.
+    // At high warp this can be far from the tick that received the command.
+    if (frameTime !== undefined) {
+      if (
+        session.flight.time !== frameTime &&
+        session.flight.target?.body.id === framing.id &&
+        session.message === frameMessage
+      )
+        session.message = frameMessage = describeFrame(session.flight)
+      frameTime = undefined
+    }
     session.scanProgress = game.scanProgress
     if (!info) session.debug = null
     else if ((debugIn -= seconds) <= 0) {
@@ -568,19 +773,32 @@ export function createActions(t: Ticks, io: IO) {
     preview: () => ({
       ...t.current(),
       paused: session.panel === 'galaxy' ? restorePause : t.nav.paused,
+      ...(t.autopilot?.engaged && { autopilotCap: t.autopilot.display.cap }),
     }),
     prepareJump() {
-      // The atlas still owns the pause. Closing it will resume at 1×,
-      // even if the pilot cancels the subsequent confirmation.
+      // The atlas keeps its pause. Also limit the next automatic coast tick,
+      // or it can immediately override 1× when the pilot cancels and returns.
       if (disposed || session.panel !== 'galaxy' || !t.nav.paused || !t.warp(1)) return
+      if (t.autopilot?.engaged) t.autopilot.limit(1)
       t.nav.rails = false
       restorePause = false
     },
     look,
     framing,
     read: (): Session => session,
+    // The surface deck replaces the ordinary flight log.
+    landingHint() {
+      const { message } = session
+      if (t.nav.paused) return message === pausedHold ? message : ''
+      if (message === trimmedHold || message === trimNotice)
+        return t.landing?.trimmed ? message : ''
+      return message === landingHold || message === levelNotice ? message : ''
+    },
     assign(hint: string) {
       session.assignment = hint
+    },
+    watchSurveySave(read: NonNullable<Session['surveySave']>) {
+      session.surveySave = read
     },
     dispose() {
       if (disposed) return

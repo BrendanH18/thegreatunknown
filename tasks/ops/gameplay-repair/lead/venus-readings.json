@@ -1,0 +1,16 @@
+{
+  "quote": "5,375 of 6,118 m/s",
+  "orbit": "In orbit · 386 × 20,199 km at Venus",
+  "objective": "Scan for jump drive data",
+  "venusFuelKg": 1139.3057327092442,
+  "arrivalGuide": "Survey guide\nScan Venus\nDismiss\nStay within 1000 km for 4 data. Then collect dust within 500 km.\nStill needed\nDrive needs 2 more data\nDrive needs 1 resource\nTarget ID · venus",
+  "earthTarget": "Target Venus → Scan",
+  "return": "Unavailable · Needs 3,540 m/s · 692 available after margins · Scan Venus and collect dust near periapsis. Check Flights → Upgrades for a jump drive, then jump out and back to Sol.",
+  "sampleGuide": "Survey guide\nReview Jump drive 1\nDismiss\nFlights → Upgrades · 2 data + 1 resource. Reserve this amount for paid travel before buying other gear.",
+  "afterPurchase": "Survey guide\nReturn to Earth by jump drive\nDismiss\nMaps → Galaxy. Jump to another star, let the drive cool in flight, then choose Sol. Each jump costs 500 kg.",
+  "Lalande 21185 fuel (kg)": 639.3057327092442,
+  "Sol fuel (kg)": 139.30573270924424,
+  "homeObjective": "Low fuel · Flights → Space stations",
+  "meridianTransferKg": 3.66,
+  "dockedFuelKg": 107.74918082077096
+}

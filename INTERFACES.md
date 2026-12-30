@@ -219,6 +219,21 @@ attitude. The Recenter camera button, its binding and a canvas double-click
 send recenter. Clear the offsets and Frame target bearing, retaining the
 current view, target, flight controls and pause state.
 
+**Controls → Stop rotation** requests damping. **Holds** also offers
+Manual, Prograde, Retrograde and Face target. On a standard pad use the
+left trigger for damping, the left stick click for Manual, D-pad right
+and left for Prograde and Retrograde, and the right stick click to face
+the target. Respect the active deck, pause and landing assist before
+applying an orbital hold. Frame releases held axes and leaves the tray
+open. Escape closes Holds first, then the tray and restores canvas focus.
+In orbit South scans and Back / Select (button 8) collects dust. On
+foot, D-pad down samples or boards. The Collect binding requests the
+current field sample even with Shift held for brisk walking. Ignore
+pad flight axes and holds while walking, including while a menu covers
+the walk. Require neutral before returning to flight controls. When a
+manual landing has nonzero trim, Stop rotation selects Level if the
+landing controller can fly. It leaves the pilot's throttle in place.
+
 JobPool.submit sends a Job and receives {id, result: Float64Array} or
 {id, error: string} from one handler per Worker. W1 exports
 serveJobs(handler: JobHandler): void from src/core/jobs.worker.ts for use in
@@ -471,13 +486,23 @@ publication and re-stages the same ship on exit. Only its preview clock moves.
 Restart, Return to menu and Fresh orbit keep the pathname and unrelated
 query options, including during transfer recovery. The restart helper
 carries `flightStarted` through reload so the briefing check recognises
-the active flight. A confirmed `#fresh-orbit` skips ordinary resume and
+the active flight. Earth Return sends `#fresh-orbit` together with
+`history.state.earthRestart`. Only this pair skips ordinary resume and
 consumes a valid shared location so that Sol starts with launch history.
-The orbital display clears the history state when it consumes `#flights`
-or `#fresh-orbit`. Once flight is active at `/play`, startup sets
+Startup consumes the one-use confirmation. A copied fragment alone
+follows normal entry.
+On `/play`, a confirmed restart leaves a plain Earth request in
+`pendingStart`. Removing `#flights` or `#fresh-orbit` keeps that request.
+After Stay in orbit or Restart, reopening checks the Earth slot again.
+The request cannot reopen the descent planner or authorise replacement.
+Once flight is active at `/play`, startup sets
 `flightStarted` again. The original Railway address also accepts `/`,
 where ordinary resume is disabled. A query can select the game at the
 public root.
+
+Hold the descent decision until the pilot chooses. Show the estimated
+time to 830 m using pad clearance and vertical speed. Wait releases the
+hold. A pause stops the clock and refreshes the estimate before Resume.
 
 ### Ordinary flight near a surface
 
@@ -505,6 +530,10 @@ Stop the viewport before disposing the common terrain queue.
   This rechecks the destination and departure conditions, sets the return
   to flight to 1× and obtains a fresh quote. The atlas stays paused.
   Only a confirmed, revalidated jump can debit fuel.
+  `JumpQuote.freeService` is true for Sandbox, where the pilot can refuel
+  after the jump. In a paid flight to a star other than Sol, warn before
+  spending the last affordable fare. Compare the unrounded fuel left to
+  a second jump at the current fitted cost.
 - `AtlasQuery` accepts `{kind:'binaries'}` for a bounded, lazy sample of
   generated addresses with two stars. `profile(dialog)` in
   `src/ui/atlas/profile.ts` returns `open(sample,id)`, `close()` and
@@ -813,14 +842,37 @@ Opening the dialog pauses the flight, which ends a scan as any pause does.
 plan edit or arming, contact, destruction or disposal disengages at once.
 The pilot's input on that tick still applies.
 Target changes, other panels, pause, scans and view changes do not.
-`[` and `]` set a warp cap while engaged. `Session.autopilot` is the
+`[` and `]` normally set a warp cap while engaged. For a transfer
+coasting on rails at the top cap and rate with more than ten real
+seconds to the next event, `fastCoast` becomes `available`. Another
+`]` or **Fast** opts in. While `active`, `pacedSteps` repeats ordinary
+solver steps with a limit of 96 and a 4 ms time check. Stop batching
+on pause, an unaccepted step or loss of eligibility. With two real
+seconds or less left at that rate, and through burns and frame changes,
+Fast stays `armed` for the next eligible coast. The first `[` cancels
+either state and leaves the warp limit unchanged. A numeric speed
+choice, disengagement or reload also clears Fast.
+
+`Session.autopilot` is the
 reused `AutopilotDisplay`. The debug overlay has an `autopilot` row with
 programs, legs, burns, slices, lastMs, worstMs and disengagements.
 
+**Execute next burn** flies one manual node. When ignition is more than
+90 s away and coasting is safe, quote a rate that leaves at least two
+real seconds to intervene. End the coast 40 simulated seconds before
+ignition and use 1× for alignment and firing. A warning on approach or
+entry into air ends the coast and disarms the plan. The saved copy of
+an unfired countdown has no guidance or temporary attitude hold.
+Editing the armed plan cancels its countdown. Require another explicit
+execution after review. Orbit can display an elapsed delay with ≈
+and show the exact delay in Flight model and units. Keep the original
+epoch for component edits. Only deliberate time edits change it.
+
 Autopilot state is not saved, and the notice of a save made while it coasts
 says so. While a burn or steering leg is active,
-saves, jumps, upgrades, photos, the Observatory and the atlas ask the
-pilot to disengage first. Coasting allows what coasting allowed before.
+autosave waits for the manoeuvre to finish. Jumps, upgrades, photos,
+the Observatory and the atlas require disengagement first.
+Coasting allows what coasting allowed before.
 Any tick flown by the computer makes the flight ineligible for Earth
 Return. The binding `autopilot` is `KeyY`, giving 33 bindings. Older
 stored layouts gain it, and a stored layout that already uses Y keeps
@@ -836,9 +888,9 @@ Ring particles have no mass, so orbits may cross rings. `parkingRadius` is
 the usual low circular orbit, or null where none fits. `descentRadius` is the
 highest apoapsis to descend from. It only applies before the descent begins. Transfers and the climb to orbit keep a
 25 m/s reserve for guidance errors, listed as its own leg. Margins come
-after the burns with a null `QuoteLeg.time`, shown as "if needed". Quotes say "uses
-all fuel" when a capture spends the rest, and give the far side as a range
-when corrections that go unused would bring it down. A climb left with too
+after the burns with a null `QuoteLeg.time`, shown as "if needed". Quotes say
+"may use all fuel" when a capture could spend the rest. Show the far side
+as a range when both rehearsals preserve the same reserve tier. A climb left with too
 little for its goal raises periapsis as far as it can, and stops if that does
 not clear the ground. `RoutePlan.excess` is signed,
 negative on a path already bound to the target, and counted as `arriving` does. Inside the target's sphere
@@ -855,9 +907,66 @@ starts beside a moon just left is planned from `release` too. If the target is
 that moon and it takes the ship back, the quote and the flight are the fall
 back, approach and capture.
 The speed of an arrival counts the target's pull from 1.25 spheres out
-(`arriving`), as the flight feels it. Quotes set aside 50 m/s for
-corrections, and 140 between moons, for a ship leaving a moon or one that
-drifts in. With less than that to spare a quote says "uses all fuel". Inside the target's sphere the approach is
+(`arriving`), as the flight feels it. Allow 50 m/s for corrections,
+or 140 between moons, when leaving a moon or drifting in. For new
+interplanetary departures use the larger of that allowance and 1.5
+times the estimated speed loss from one to 1.25 departure spheres,
+rounded up in m/s. This empirical margin can still fall short. Warn
+when the wider allowance puts a fare or capture at risk. Omit an
+unreliable high point.
+
+When resuming a solar coast towards an unbound encounter, include the
+next known push in the minimum cost. If the ship can still steer and
+capture but cannot cover a fresh correction allowance on top, quote
+the remaining margin and require the pilot to accept the capture risk.
+Drifting encounters and new departures keep their full minimum reserve.
+
+Prefer a safe capture retaining 1,100 kg, then 500 kg, then a capture
+using the remaining budget. Reconsider all three choices from the actual
+approach before braking, whether or not the player reloaded. Corrections
+that could change the reserve tier make the high point uncertain. Keep
+the fuel warning and omit the range. `fuelAfter` estimates kg after margins.
+Compare against the current jump fare or the first drive's fare,
+including fitted discounts. Warn below two fares. In Exploration require
+specific consent below one fare. A quote carries `captureRisk: true`
+when corrections could leave too little fuel to enter orbit. Name that
+risk in the warning and consent and make any destination fuel stop
+conditional on reaching orbit. A possible change in the high point
+alone does not set the flag. `underway` distinguishes refuelling
+after capture from a stop before leaving. An estimate cannot guarantee
+the final orbit or fuel. The legs and totals scroll together. A compact
+display can fold the legs without hiding the decision behind them.
+The optional `needsFuel` flag on a refused route, quote or draft means
+the solver found a departure or capture shortfall. `shortfallDeltaV`
+records the unrounded deficit in m/s including required margins. Only
+suggest fuel if a refill could cover it and add at least 100 kg. Use the
+fitted engine and allow for the shield mass restored at a station and
+Stormwatch's lift fee when applicable. The orbit and time change on a
+station visit, so ask for a new estimate. Sandbox offers free in-place
+refuelling in Flights. A navigation failure alone never requests fuel.
+
+After a reload, `moonReturn` recognises a safe bound approach whose high
+point is in a moon's orbital band and low point is within 4% of parking
+radius. Keep the planet in the picker over the last 1% of the orbital
+period before apoapsis, with a minimum window of 30 minutes. On a climb
+`moonReturn` gives the estimated seconds to the high point. The quote
+explains how long to coast using time warp. The separate Coast to
+program may reject the close departure from the moon. On descent
+`moonReturn` gives `approach`. No prior program is restored.
+Only a descending ship can accept a quote. Both rehearsals must lower
+the high point by at least 10% before the next apoapsis. When no such
+burn fits, one additional estimate with a full tank can distinguish a
+fuel shortfall from a missed pass. This does not change the live flight.
+An instantaneous burn can fit the budget while the simulated burn
+would exceed it. A rejected correction or capture can supply an
+internal `brakingShortfall` in m/s. A null value means the ship tried
+the manoeuvre but could not obtain a usable price. Before suggesting
+a refill, check the entire approach on the same pass at full mass.
+An affordable first correction alone is insufficient. If even that
+ship is too late, keep the missed-pass reason. Never persist a
+hypothetical burn or offer it for execution.
+
+Inside the target's sphere the approach is
 corrected to end up as quoted while the tank still holds the whole capture.
 Otherwise only when the push costs less than the same change of a circle would
 later, or when the pass is too low or above every orbit that holds.
@@ -884,6 +993,14 @@ returns the first pass that near, so the push aims at that one. It never
 takes the way out from a body for an arrival. The quote sets aside the push
 and the usual allowance for corrections, more when the ship drifts in slower
 than the planet's escape speed. Then it also says "in up to".
+
+Before an orbital Approach takes control, `descentProblem` checks the
+site and available Δv against braking, one minute at hover and a climb
+back to parking orbit. It assumes dry mass for the climb and does no
+search. Refusal leaves the current controls and burn plan intact. A
+later `stopAlert` survives consumption of the flight log message so
+the landing deck can explain a failed approach on its next tick.
+Impact and low fuel warnings take priority.
 
 After a burn or a long coast has changed the way in, a descent flies the
 rest on paper again from the real state, once, 15 s before it turns to brake.
@@ -1047,6 +1164,13 @@ identical time. It still owns its own published and staged vectors.
   A packed target stores RGB with four bytes per sample. The shader
   still outputs four components. A stalled presentation queue needs a
   timely completion before it can return to three outstanding frames.
+  For Earth Return, `presentationQueue.slow()` also covers a pilot who
+  opens Flights before the moving view has enough samples. Count a
+  completed batch over 100 ms once the queue drains. Each prompt
+  completion poll lowers that count, even if the next frame is already
+  queued. At three or more (maximum six) use the existing 112,000 pixel
+  fallback during the transfer. Idle polls have no effect. This changes
+  neither simulation time nor the saved graphics preset.
 
 ## Pilot accounts and save transfer
 
@@ -1076,7 +1200,11 @@ identical time. It still owns its own published and staged vectors.
   manoeuvres trigger a write roughly every four seconds and an advancing
   coast every 30 seconds. Pause, a hidden tab, an accepted mission,
   journal changes, landing, docking, refits and jumps flush eligible progress.
-  Keep the last safe copy through an unfinished burn, approach or loss.
+  Save a manual burn's node while aligning or counting down. Clear
+  guidance and its temporary heading hold in the copy. Reload at 1×
+  with no ignition armed. Keep the last safe copy during firing,
+  autopilot guidance, an unsafe approach or loss. Tell the pilot when
+  guidance prevents saving a survey or collection.
   A failed storage request leaves changes pending and reports the problem.
   Changing flights preserves one displaced version under
   `['before-transfer', mode]` when the first new autosave commits.
@@ -1098,8 +1226,10 @@ identical time. It still owns its own published and staged vectors.
   shows the cloud save note below the first launch group. The GitHub link
   and flight mode links are native anchors on both versions of the page.
 - The two signed-out Clerk forms use hash routing. Switching forms passes
-  the email in memory. Clerk sends registrations to `/account?welcome=1`
-  for a single tutorial or independent flight choice. Ordinary sign-ins
+  the email in memory. Clerk sends registrations to `/account?welcome=1`.
+  A validated flight request appends its mode and any public distant
+  seed to preselect the briefing controls. Pilots can change that choice,
+  learn at Earth or resume a transferred save. Ordinary sign-ins
   go to `/account` for **Continue to flight**. The launch
   action verifies the session and the original device selection before
   selecting an archive. A one-use tutorial request in session storage
@@ -1119,9 +1249,10 @@ identical time. It still owns its own published and staged vectors.
   slot keys without creating a database or reading saved flights. An empty
   database still permits the briefing. An explicit guest choice starts a
   fresh flight even if another tab saved while the briefing was open.
-  On a failed first launch, Restart stores the choice on this history
-  entry for one reload. Consume it before starting, recheck the selected
-  pilot and keep the choice out of shared URLs. An entry without a choice
+  On a failed first launch, Restart can retry a guest choice once.
+  Recheck the selected pilot and keep the choice out of shared URLs.
+  The entry's requested start remains separate from that retry and
+  from any permission to replace a slot. An entry without a choice
   keeps its ordinary save lookup. Once the flight is active, mark that history
   entry with `flightStarted`. A reload can offer the lesson in flight
   without showing a second briefing. **Switch to guest** clears the
@@ -1147,11 +1278,26 @@ identical time. It still owns its own published and staged vectors.
   unambiguous latest flight goes through the same verified scene exchange
   as **Load**. A clean device can follow a newer cloud head at launch.
   An interrupted download leaves the device copy available. Offer a choice
-  for tied or missing dates, unrelated copies and conflicts. A remote head
+  for tied or missing dates, a clock more than a minute ahead when
+  comparing flights, unrelated copies and conflicts. Show distant
+  seeds and seconds for otherwise ambiguous same-minute choices.
+  Mark a known save time more than a minute ahead as **Future date**
+  in the chooser, transfer and saved flight history. Use the original
+  save time when available, including an explicit unknown date.
+  Matching summaries do not establish identical flight contents. A remote head
   never replaces an offline edit without an explicit resolution.
-  A mode, briefing, location or test link bypasses this lookup. A
-  remembered pilot with no local flight and a `signIn` sync status
-  gets a direct **Sign in** action to `/account` alongside **New flight**.
+  A requested mode checks only its own slot. Location and test links
+  bypass ordinary resume. A remembered pilot at `signIn` gets a direct
+  **Sign in** action even with a device copy. Explain that this copy may
+  be older. Carry only the validated launch mode and optional distant
+  seed through sign-in. Recheck the pilot and slot before playing.
+  A slow cloud check offers the appropriate local action after 3.5 s.
+  Distinguish empty storage from a failed read. An ordinary offline
+  launch can resume a clear device save or linked interruption, with a
+  local play notice. Keep the choice for ambiguous saves, conflicts,
+  storage warnings, pending sync decisions and explicit requests. For
+  the latter, the only offline exception is this history entry's own
+  verified, committed interruption, as described under `startCommit`.
 - Keep the four-field `SlotHeader` and original v3–v7 bytes. Each device
   write stores `{digest, savedAt, commitId?}` under `['saved-at', mode]` in
   the same transaction. Ignore dates and IDs for other bytes. The optional
@@ -1175,14 +1321,20 @@ identical time. It still owns its own published and staged vectors.
   the mode, next revision and digest-bound `commitId` match its
   `pendingCommit`. This allows a later edit to resume without rotating
   the backup again. A different writer or a missing ID cannot prove
-  that relationship. A refresh may replace an existing interruption
-  record only when its previous commit ID matches, even if the clock
-  moved backwards. Other writes delayed by opening the database or by
+  that relationship. A refresh of an interruption must match the
+  previous commit ID, even if the clock moved backwards. A pilot
+  claiming an older record without that field must still match its
+  exact record ID and mode. Other writes delayed by opening the database or by
   an earlier insert compare dates within the transaction so an older
   capture cannot replace a newer checkpoint. A warm connection can queue
   the write and commit inside the page lifecycle event.
   A mode, briefing or shared launch reserves an existing recovery copy
   for its original flight.
+  When a device flight competes with an interruption in the same
+  slot, **Keep current flight** preserves the interruption and any
+  distinct launch pose as exportable files before retiring that ID.
+  Check identity, revision, bytes and preservation keys together.
+  **Continue without archiving** leaves that decision for next time.
   **Flight ended** presents a local **Recover** action with the location,
   survey count and date. Recheck the displayed checkpoint ID when
   it is chosen and again before adopting the flight. A retry protects the prior copy even during the initial read.
@@ -1208,6 +1360,12 @@ identical time. It still owns its own published and staged vectors.
   For a remote replacement, compare the expected cloud base and any
   existing preserved file in the same transaction as the slot write.
   Reject a different preserved row. An identical file can be reused.
+  Reimporting the current verified file, including one renumbered on
+  an earlier import, leaves its save, backup and upload queue alone.
+  The 8 MiB damaged-row limit includes the complete preservation
+  encoding. A successful replacement of the active slot keeps the
+  displaced scene paused. Offer **Load restored flight** only for the
+  confirmed replacement. Recheck the slot if it changed again.
 - The `account` panel pauses flight. Both it and the transfer menu share
   the same player. `/account?manage` opens Clerk's profile in a separate
   tab. Session changes invalidate cloud access in the flight tab.
@@ -1217,6 +1375,17 @@ identical time. It still owns its own published and staged vectors.
   Scan current flights, backups and the interruption record. Compare
   both the verified archive digest and a revision-one fingerprint.
   Skip modes with pending account work or their own recovery record.
+  A verified guest interruption follows its own parent or matching
+  pending commit, even after a clock correction. Recheck the source
+  before transfer. Leave an unrelated revision for local review and
+  allow other modes to transfer. Legacy copies without a parent use dates.
+  For a mixed batch with replacements, preselect only safe additions.
+  An unchecked mode sends no files and gets no receipt. Include the
+  mode's history impact in the decision. When an in-flight review
+  includes the active mode, tell the pilot if the checked transfers
+  will end that flight and lose any unsaved progress. Remove the warning
+  when the active slot is deselected. A single replacement still requires
+  confirmation.
   Commit `['browser-transfer', 1, mode]` fingerprints alongside the new
   account slot and cloud receipt. Remember batches already in the cloud
   without changing newer account progress. Keep at most three fingerprints
@@ -1290,9 +1459,24 @@ planetocentric degrees in [−90,90]. Slopes and tilt are degrees.
   A command returns a borrowed solution for the next tick. Manual uses
   the pilot's controls. Level keeps manual throttle. Rate damps surface
   drift and tracks the requested velocities. Approach flies to a low
-  hover for the pilot. Ascent aims for a safe orbit. Ship attitude, engine,
+  hover for the pilot. Its local target speed `v` in m/s satisfies
+  `distance = v² / (2 × brake) + 2.25 × v` with distance to the target
+  height in metres and braking acceleration in m/s². The extra distance
+  gives the pilot time to act after a takeover. Ascent aims for a safe orbit. Ship attitude, engine,
   propellant and heating remain part of the simulation. A non-null aim is
   an inertial direction for target hold. No assistance invents fuel.
+  Steering takes over immediately. Retain the manual trim from Level.
+  A valid `canTrim` solution lets Manual or Level take over at upright
+  hover throttle for the current mass and local gravity. The ship must
+  face sufficiently upwards for the controller to allow thrust. This
+  includes coasting and braking in both Rate and local Approach.
+  Orbital descent under the flight computer and Ascent remain separate.
+  Changing to Rate sets all target rates to zero. Gear support,
+  settling, preparation and empty tanks still prevent a powered takeover.
+  Do not inherit a braking burn. Cut or explicit thrust takes priority.
+  In Manual the fixed trim no longer compensates for fuel burn or tilt.
+  A held key or trigger supplies temporary power. Switching between
+  Manual and Level retains only the trim set on the landing panel.
 * `src/physics/landingGear.ts` exports `createLandingGear(ship, surface): LandingGear`.
   The integrator calls enter once on safe approach at a nominal pad gap
   of 3 m or less, or to restore a supported save. Local contact owns ship
@@ -1311,7 +1495,22 @@ planetocentric degrees in [−90,90]. Slopes and tilt are degrees.
   owns its styles and touch/keyboard commands. The host owns its toggle,
   pause, normal flight inputs and visibility. The panel is nonmodal. Pilot
   input takes priority over assists. A marker indicates bearing and distance
-  only.
+  only. Validate a new guidance request before releasing the active
+  controller. A refused request keeps the old mode, trim and thrust.
+  `LandingDisplay.refused` flags an explanation in `message`. A rejected
+  command yields to the running pilot after five real seconds. If orbital
+  Approach fails after starting, keep the reason through closing and
+  reopening the deck. A new mode, guidance, thrust or change of primary
+  retires that result and any engine-off notice. Committed transfers,
+  docking and service invalidate the old result. Cancelling a station
+  quote preserves it. Safety warnings take priority. Above 5 km an
+  explanation may replace a distant terrain warning while the site's
+  own caution remains visible.
+  At up to 5 km in Manual and Level, the fast descent cue allows
+  ten seconds at the current vertical acceleration (ignoring net lift)
+  before full upright braking. This is an estimate for choosing Rate.
+  It does not model terrain ahead, drag, fuel exhaustion or the time
+  needed to turn upright.
 * In a fresh Sandbox, an optional `approach` on the `new` action chooses a
   solid body and coordinates instead of a starting orbit. The UI owns the
   choice. The lead passes it through the journey to
@@ -1451,8 +1650,14 @@ epoch before admitting a replacement flight. Ordinary flight, landing,
 surface exploration and the other modal tools must not take simultaneous
 control of the ship.
 
+Outside local guidance, `DockReading.rangeRate` is the change in distance
+to the station in m/s. Positive means opening. Project the relative
+inertial velocity along the line from station to ship. At zero range
+report zero. This value is for display only and is never stored.
+
 The collar extends 8.4 m ahead of the ship centre. Measure gap from
-the collar, closing positive toward the port. The gate accepts a gap
+the collar along the rotating port axis. Positive `closing` reduces
+that gap regardless of which way the range is changing. The gate accepts a gap
 of −0.30 to 0.85 m, closing from −0.08 to 0.30 m/s, offset up to
 0.65 m, transverse drift at most 0.16 m/s, nose error at most 5° and
 relative spin up to 0.9°/s. Roll is free. The port panel controls
@@ -1460,6 +1665,29 @@ translation in the port frame, including while Align turns the ship.
 A confirmed quote recomputes the transfer at the held epoch before
 charging the tank. Capture is explicit. Departure applies 0.55 m/s
 outward and clears the berth without clearing the log.
+
+Paid jump arrivals at Earth use Meridian's plane, 20 km ahead along
+the orbit. For a safe station transfer outside 1 km, if both burns and
+the approach reserve are unaffordable, offer a separately confirmed
+tow. Recheck the quote at the held epoch. The tug pays for both burns
+and brings the tank up to 40 kg if necessary. The pilot still flies
+from staging at 160 m and chooses Capture. Inside 1 km, a free ship
+with an empty tank can request 40 kg without a transfer. Recheck range
+and fuel, release held jets and leave the trajectory unchanged.
+
+Keep Cancel available when quoting a transfer, tow or high-orbit
+departure. Delay Confirm for 450 ms when the quote appears, since it
+can occupy the same spot
+as the previous button on a phone. A double tap must not spend fuel
+or accept the journey.
+
+The optional sixth `planMeeting` argument `'highOrbit'` selects
+Stormwatch's high departure. Require a verified berth and a full
+18,000 kg tank. Confirm the distinct quote again before billing
+500 kg, advancing the two-burn tug journey and releasing into free
+flight 6,000,000 km above Jupiter. Cancellation keeps the berth.
+At a berth, **Missions** opens the board for filing and **Saves**
+opens the flight archive. Only filing pays out the report.
 
 Flight records can be saved aboard a verified berth. Close station
 controls before saving in free flight or requesting a jump. The
@@ -1551,6 +1779,17 @@ preview flag in the current history entry for one retry. Do not
 reconstruct the rejected location. A normal reload still resumes
 the last flight.
 
+Known campaign tags (`utm_source`, `utm_medium`, `utm_campaign`,
+`utm_content`, `utm_term`, `fbclid`, `gclid`, `msclkid`, `igshid`, `twclid`,
+`gbraid`, `wbraid`, `_gl`, `mc_cid`, `mc_eid` and `mibextid`) still invalidate an
+incoming location.
+`untaggedSpot` may offer **Open clean link** only if every key is unique
+and removing just those tags yields a valid location. For this retry
+alone, inspect at most 512 characters. The discarded tags have a
+separate limit of 256 serialized characters. The clean location still
+has to pass the original 256-character limit. The pilot must
+choose the clean URL and it must pass the usual world and terrain checks.
+
 Resolve bodies through the seeded authority. Share a circular orbit
 clear of air, rings and child spheres or a validated site 25 m above
 local terrain with the landing controls active. When offering or opening
@@ -1559,6 +1798,10 @@ Keep the exact coordinates and the original contact limits. Reject unavailable
 destinations and unsuitable ground before replacing the flight. A
 rejected location opens the fallback as a preview. Opening either a
 valid or rejected location does not load, replace or save a slot.
+If there is a local flight, show its details and offer review before
+letting a change start an autosave. Identify the fallback explicitly when
+the shared destination is unavailable. An unseen remote version remains
+subject to the normal cloud comparison and explicit conflict decision.
 Keep the original URL for an untouched preview, including the initial
 automatic hover. Once the pilot makes a change eligible for autosaving,
 remove the location keys so a reload can resume the flight. Retain
@@ -1614,6 +1857,11 @@ The active flight ticket supplies audio and a separate Settings control
 for the same gate. Only the adopted flight can read its phase or choose
 sound after the first volume update. Settings keeps focus in its dialog.
 The station's `flights` command opens the flight menu while berthed.
+Only **Fly silent** writes `tgu.flightSound.silent.v1` in local storage.
+Only a successful enable clears that choice. A new visit never inherits
+permission to play audio. `?sound=choice` requests the sound prompt.
+Failure to access the preference must leave flight and sound controls
+available.
 
 `ReturnTarget` and `MissionBrief` can include a verified `catalogueName`
 when a pilot has renamed a world. Search still matches the alias and
@@ -1634,6 +1882,76 @@ value only for that exact pair of query keys. The existing `seed` and
 `body` pair still belongs to shared Sandbox locations. Normal entry and
 Continue playing after a transfer still use the latest saved flight.
 
+`EntryIntent` distinguishes ordinary resume, a requested slot and the
+Earth Return restart confirmed by the pilot. An occupied requested slot
+offers Continue first. Preserve the inspected revision through the first
+write, including the empty-slot case. Another tab can invalidate this
+selection. A request survives reload as a mode and seed in
+`history.state.pendingStart` on that entry, even after the first
+scene opens. Refresh before the first save repeats the slot check.
+A queued exit write records its local commit ID in
+`history.state.startCommit` alongside the request. Consume that ID
+once. Resume only the matching, unambiguous write for the same pilot,
+mode and seed after the normal checks. If another tab won the recovery
+slot and the write failed, keep the requested start.
+
+Hand off that same ID on either `pagehide` or `beforeunload` while the
+writer is live. A hidden flush can already have queued the write.
+Another tab reserving recovery blocks a new copy. Keep the matching
+in-progress write's ID even if the reservation predates launch. Require
+the same edit generation and preserve a verified Continue choice during
+an uncommitted jump or service. A disposed writer cannot update history.
+An offline pilot can resume this entry's committed interruption without
+the chooser only when the verified slot follows its base revision and
+the write ID, seed, mode and one-use exit receipt agree. Keep the
+offline notice in flight. Fresh requests, Continue and checkpoint
+receipts still need the offline check.
+
+After Continue or a successful New flight or Load from Flights, retain
+the actual mode and seed for this history entry. `pendingQuery` allows
+non-default Earth and Sandbox seeds here. Public launch links accept
+a galaxy only for The Great Unknown. For a canonical request in history,
+sign-in keeps the slot even if the public URL must omit a private seed.
+A verified device copy can also carry its local write ID as
+`startCommit.continued`. An explicit Earlier checkpoint choice adds
+`startCommit.checkpoint`. Reopen only the earlier snapshot belonging to
+that exact local write, subject to the archive's usual checks. A jump or
+Sandbox service keeps the current choice until a verified save. Check again on every
+reload. An unrelated write, a recovery choice, a future date, an account
+warning or missing proof can require another decision. A verified new
+save, replacement of the active slot or switch to guest clears the
+choice. A new menu choice retires the previous ID even when the seeds
+match. A confirmed Earth restart retires the old receipt
+before booting the new flight. Neither field authorises replacement.
+The one-use Earth Return restart needs both the current entry's
+`earthRestart` flag and `#fresh-orbit`. A copied fragment alone confers
+no authority to start over.
+
+Opening or cancelling a review preserves a shared location. Accepting
+Load or New in Flights supersedes the preview. Committing Transfer into
+Earth Return ends it too, even without a Fresh orbit decision. Preserve
+unrelated tags and fragments.
+
+When switching to another slot, name the flight being left and explain
+that the saves are independent. Only describe a replacement in the
+destination slot if it has a save. The recovery prompt and rewind action
+both refer to the selected slot, including after a selection change.
+
+The lesson reads the current Earth survey, sample and unarmed nodes.
+Offer review only for a matching node with sufficient lead and an
+eligible ship. After a pre-ignition abort, the same active lesson can
+recognise its exact absolute-time node while ignition is still ahead.
+Leaving the chart discards the comparison. Recheck the forecast, epoch,
+cost and guidance when it reopens. Suggest a minute in the editor.
+Accept a committed shorter lead only while ignition is still ahead
+and the same forecast passes. Support retiming an unfired attempt and
+entering a replacement after expiry. Clearing it before the scheduled
+time cancels its reminder. An imported or reloaded node has no
+proof of an earlier alignment. Verify a matching completion by firing,
+fuel spent and a rise in apoapsis. The optional comparison does not
+affect credit. Drafts and the tutorial
+state machine stay transient.
+
 ## End of flight and pilot input
 
 `Ticks.endCause` reports a terminal loss separately from a manual pause.
@@ -1647,6 +1965,47 @@ Only pilot requests opt into releasing a pointing hold on warp. The walking
 and docking decks map pitch, yaw and roll through the live settings. The
 lesson can suggest a destination to the Autopilot panel without changing
 the ship's target. These choices add no save or settings fields.
+
+In closed-deck flight, `Session.messageIsStatus` identifies thermal
+and landing reminders, changes to trim and refusals of heading holds.
+These yield to critical alerts. Near the ground, imminent impact takes
+precedence over other log entries and routine drag reports, including
+after Cut or a pilot takeover. Use the ship's radial velocity, clearance
+and thrust direction when the landing instruments are no longer active.
+The open deck retains its own warnings. Throttle shows delivered thrust.
+`LandingDisplay.throttleDemand` preserves a request even at burnout.
+
+For Manual and Level, use signed vertical speed and the acceleration
+at the current tilt and trim. Check whether the ship can exceed 0.7 m/s
+down within ten seconds and would still exceed that speed at the pads.
+Within 5 km, give this risk priority in the final 40 m, when full thrust
+cannot brake the ship, or when ten seconds of travel plus full upright
+braking would use up the clearance. Above 5 km in atmosphere, also
+check a descending surface crossing within one minute of travel at
+current speed plus the stopping distance without gravity. Account for
+tangential speed, mass, attitude and current thrust before giving the
+warning priority. The open panel also checks the braking window in
+vacuum, even when the current mass makes hover impossible. Retain an
+earlier impact or terrain forecast as the panel opens and allow for
+the closer of the sampled pads and the HUD estimate. A rejected Rate
+request leaves the prior mode and thrust intact. Clear the weight
+warning when the remaining mass permits hover.
+These estimates rank the warning. They never set thrust.
+
+During a guided descent on an airless world, check that the ship has
+thrust and room to turn and brake. A healthy coast or sideways burn
+can have a projected impact without needing intervention. Handover,
+fuel loss and controller failure must restore the relevant warnings.
+Cut keeps settling telemetry while the gear supports the ship. Rate
+warns about the requested speed in the last 40 m. The HUD reuses
+one alert readout across samples.
+
+The flight focus callback calls `hud.dismissPanel()` before focusing the
+canvas. An accepted command can return to flight in the same event as
+the button press. Clean up the current chart or Settings synchronously
+so the next key works even if painting is delayed. The flight controller
+decides whether to accept the command. Keep the explanation and focus
+inside the panel when it refuses.
 
 The committed station and each interpolated presentation keep separate
 poses. A sampler may reuse its own pose only at the same port and the
@@ -1674,6 +2033,43 @@ This test applies to a single coast. Later burns can change the orbit.
 `saveProblem()` allows an unarmed over-budget plan to be omitted as a
 whole. `problem()` keeps the full checks for service and travel.
 
+`Session.surveySave()` reports local progress independently of cloud sync.
+`approach` marks the untouched automatic hover. The pilot sees how to
+start saving without a warning to wait indefinitely. An edit ends the
+preview, even if the pilot later hovers again. Storage errors and changes
+of pilot or slot take priority.
+`blocked` warns that autosave is paused. `blockedWithRewards` means the
+pilot has already earned a discovery or sample missing from the last
+verified checkpoint. During an assisted descent, hover or local contact
+before touchdown, `landingWithRewards` directs the pilot to land or
+reach open space. This also applies after the temporary receipt expires.
+Landing does not itself certify a write. A safe flight with an outstanding reward write is
+`pending`.
+The HUD asks without taking a checkpoint. A reward earned when the ship
+cannot save gets an unsaved receipt. Keep the warning until the local
+writer verifies a snapshot at or after the latest reward generation.
+For a safe reward, queue the local interruption copy before starting
+the ordinary archive read. If another checkpoint is still saving,
+protect the edit against that write and rebase it only on success.
+A refresh must still own the same pending commit, or the same claimed
+record ID in the same mode on an older copy without a pending commit.
+Without an owner use an insert. A queued refresh follows the last
+confirmed copy if a prior transaction failed. A superseded request is
+not proof of ownership. An occupied slot remains protected.
+After a verified write commits, let retirement of its interruption
+copy finish before clearing the reward warning and notifying other
+tabs. If the pilot changed time warp during the write, the receipt
+can still retire its own copy at or before the saved generation,
+including a resumed interruption or a copy left by a failed refresh.
+Keep later edits dirty and protect any newer copy. While retirement is pending, a new
+collection still checks the previous ID.
+A failed retirement retains that ownership check. It does not undo the
+verified save or suppress the cross-tab notification.
+Neither a queued write nor a fresh safe orbit proves the reward was
+saved. A cross-tab notification prompts a revision check. It carries
+no flight data and grants no write authority. Cloud sync has its own
+status. No survey or warning keys are added to saved files.
+
 The browser's revision stamp binds optional `checkpoint`, `unchecked` and `retry`
 metadata to the current slot digest. The earlier row is stored under
 `['before-approach', mode]`. The corresponding backup, when present,
@@ -1698,7 +2094,22 @@ The next retry protects whichever earned flight would otherwise disappear,
 including one that a restore moved into the backup. Older attempts remain
 exportable. These keys belong to the local pilot archive.
 
-If a retry would replace a damaged backup, use the same bounded raw
+Before an explicit restart, first retry, file import or cloud restore
+rotates a previous save out of the slot, retain its exact bytes if it
+has earned progress. Check both the outgoing and incoming digests so a
+simple swap does not create an extra copy. This includes surveys, orbital
+and surface samples, visits beyond the starting system, earned upgrades,
+station calls and active or reported missions. A practice landing or
+the standard Sandbox equipment alone does not count.
+
+For new preserved flights, write a small local description under
+`['preserved-info', mode, digest]` in the same transaction. The optional
+`PreservedPage.summaries` maps visible fingerprints to verified display
+details. Read at most 16 descriptions per page and keep legacy copies
+exportable even without a valid label. Authorise export by the checked
+mode, cursor and original bytes. Never use the label to select a file.
+
+If a replacement would displace a damaged backup, use the same bounded raw
 encoding and fingerprint as slot repair. Compare the backup again inside
 the slot transaction. Keep the exact original under its preservation key
 and put the healthy outgoing flight in the previous-save slot. Do not
@@ -1709,8 +2120,430 @@ Only the latest flight goes through normal sync. A file preview reports
 the body and survey count without guessing an unverified trajectory.
 Exported flights and the cloud protocol retain their existing versions.
 
+When a slow initial check leaves interruption storage unavailable but
+the device slot opens, repeat the ownership check before adoption. A
+selected recovery still uses its own exact ID. The first check has
+three seconds. Give a retry five seconds, opening the writer in
+parallel on a jump or refit. Cancelling the transition stops the wait.
+If the slot is still unavailable and the adopted flight has no
+verified save after 900 ms, warn that recovery is unavailable.
+An occupied slot remains protected.
+After a paid jump, queue interruption recovery synchronously once the
+new view is active and before verification or disposal of the previous
+view. A rejected view must never claim a save. Keep the pending write identity
+when claiming that arrival. A stale tab hiding without an edit must not
+rewrite the recovery copy. Recheck ownership on an edit and retire only
+the interruption represented by the verified save.
+
+Check recovery ownership again after graphics startup. If the copy
+changed, show the updated choices. On a slow first view, expose **Retry
+loading** after four seconds. The adapter and device share an eight-second
+acquisition limit. A timeout selects WebGL2 without granting a late
+device ownership of the canvas. Neither limit changes save verification.
+
+After a cloud check fails, keep the offline status through a pending
+retry. A successful list request changes it to checking. Wait for
+any upload receipt before claiming the save is current. This also applies
+when a device flight opens during a retry or the browser reports that
+connectivity has returned. The save endpoint determines reachability.
+
 `driveTrade` computes eligibility and the exact credit from the journal.
+Both Exploration starts qualify with exactly one discovery and its dust.
+Only a blocking level-one engine or heat shield is eligible. Apply its
+credit to Jump drive 1 in the same operation and retain the scanner.
 The upgrade action names the item being exchanged. Only the eligible
 first drive exchange permits a level decrease in the event log and
 history. `dustRange(body)` returns metres for collection, survey offers,
 navigation and display. Existing accepted surveys use the same function.
+
+The Survey guide uses the committed flight. After validating the journal
+and checking current input, keep an active scan or engaged transfer in
+view. Check flight hazards before resuming a solar route or considering
+the fare for another jump. Preserve an explicitly selected survey when
+it can fund the trip. If fuel is short of even one fare, include the
+shortfall and a way back to saved flights. Before proposing a drive
+exchange, check for a solar coast or an unsettled planet or moon
+approach even if the pilot changed the target. This also applies at
+the star where The Great Unknown starts. Use the same outer limit as
+Autopilot's **Here · enter orbit**. A second world within survey range
+may pay for the drive without giving up an engine or shield upgrade.
+On an unsettled pass, use the current range. In a settled orbit, the
+guide and journal can also suggest a survey near the next periapsis.
+A suggestion never engages a program, spends fuel or makes a trade.
+
+In The Great Unknown, price the drive needed for the remaining fuel.
+If the first drive's 500 kg fare is out of reach, include the upgrade to
+the 250 kg fare when comparing local rewards and the exchange. Keep the
+option of trading before a scan which would otherwise close it.
+
+In Sol, check the *two* fares for leaving the system and coming back.
+If the trade followed by the next survey and dust can fund both, show
+the ordering before the second scan. The guide, cockpit and refused
+Earth transfer share this advice even for an unpriced refusal. Never
+count an inaccessible sample or spend a station reserve twice.
+
+Before suggesting a second scan that would end the shield exchange,
+check whether the pilot still needs dust for the drive. If so, agree
+on collection access in the guide and objective. For a lower orbit,
+budget the fitted jump fare and 100 kg for the station approach.
+The pilot must compare this limit to a live quote before scanning.
+For a long ellipse, `dustBrake` can instead price one retrograde burn
+at apoapsis. Use the engine still aboard, round to the editor's 0.1 m/s
+and check the resulting periapsis against the collection margin. Budget
+the actual fare and 25 m/s for steering. State explicitly when the
+extra 100 kg for the station approach does not fit. Recompute at the
+high point. A recommendation never arms the burn.
+
+In bound Jupiter orbit, try the local survey, existing upgrades and
+both fares before recommending a moon for the return to Earth.
+`jupiterDetour` considers Callisto and Ganymede in that order when
+their remaining survey or dust can help. Its 4,800 and 5,300 m/s
+screens come from high orbit trials. Neither estimates the current
+transfer. An out-of-range Jupiter selection or a moon already sampled
+must not hide this option. Preserve a deliberate new target.
+Require the pilot to check that the new quote leaves enough
+fuel for both jumps at the actual fitted fare. Service and the
+Stormwatch lift are separate actions. At either moon, show how to
+earn the missing data or resources, buy a drive and return via Sol.
+
+For a resumed unbound solar approach, `canBrake` checks a nominal
+finite burn at the quoted reserve, including the mass of that fuel.
+Try smaller reserves only if the larger one will not work. Report the
+first feasible reserve in m/s. Reduce the quoted remaining fuel when
+necessary and request the usual Exploration consent below one jump
+fare. If even the smallest reserve fails, return null and warn of a
+possible flyby. The pilot still decides whether to engage.
+
+If a moon encounter prevents a fresh departure, the incoming trajectory
+can still explain a fuel shortfall. Prefer an affordable alternative when
+one is available. The full-tank check for this fallback only rehearses
+the incoming pass. It cannot launch a second departure search. An orbit
+that is already safe may still be expensive to lower.
+
+`leastAltitudeCost` returns an ideal change in velocity in m/s for
+reaching a circular orbit, using the cheaper of the two apses as a
+starting point. Autopilot and the dust guide share this calculation.
+The guide uses it to reject an unaffordable suggestion early. Only a
+live quote accounts for all burn and steering costs.
+
+The Autopilot price names the burn that was actually priced. A failed
+transfer can have a correction cost without a complete capture estimate.
+The refusal shows the usable Δv after margins. The bar reports the
+ship's total before margins and hides the arrival while refused. Keep
+the distance unit with its reading at the metre, kilometre and gigametre
+boundaries.
+
+When a refill would make an estimate affordable, distinguish in-place
+Sandbox service from docking. The Stormwatch and Shepherd warnings cover
+departures that can cost more from the berth than from the pilot's orbit.
+For Callisto or Ganymede, explain how to request a separate paid lift
+and get a new quote. When even a full tank would fall short, limit that
+suggestion to orbits below the moons or circular orbits in Io's band
+more than two spheres of influence from Io. For Titan, Iapetus and
+Phoebe, suggest a fresh departure at Shepherd if the orbit clears
+every moon's band by more than four of that moon's spheres of influence.
+When the live flight still sees Shepherd within 30 km and a refill
+would be insufficient or add less than the approach allowance, tell
+the pilot to get clear, let time pass in flight and check again.
+These detours require a priced shortfall and a bound local orbit clear
+of the surface. They never guarantee a tow, an arrival or a return fare.
+
+The HUD uses the visible guidance state to position time controls.
+When the tray and map picker are closed and flight is running, move
+the controls next to the countdown during coasting or planning at
+widths up to 470 CSS pixels. Respond to the media query independently
+of the instrument refresh. Hide tips, Replay and the absence of a
+lesson have no effect on a pilot's authority to stop guidance.
+
+The flight sound strip can remain visible when the options toggle
+is closed. Account for starting, playing, interrupted and failed
+audio while positioning the log and the steering tray. Muting must
+leave an armed burn intact.
+
+While the landing deck is open it owns the lesson's space. Closing
+it restores the same pending invitation. Landing mode `manual` means
+that no local landing assist is active. Use the session's Autopilot
+and burn guidance state to identify who is actually flying. A Manual
+tap under external guidance hands control back at zero thrust, even
+when the local mode already reads `manual`. The deck's own Approach
+and To orbit controls keep their names during computer-assisted legs.
+
+A deferred orbital Approach may take several frames. Repeating
+Approach preserves the running check or the deck's own descent.
+A pilot's coast slows to 1× for the check, even when a burn is armed.
+The computer retains control of its own warp. Refusal preserves the
+active hold, plan and throttle. Check for a changed trajectory as
+well as a changed frame, fuel, mass and engine. Replan the first leg
+after a long estimate. The later hover check is still necessary.
+Night, Mark and Pace leave this check running. The deck shows the actual
+1× pace and remembers the selection for a refusal. X, Cut and Disengage
+withdraw a pending request, even when no assist has taken over. Closing
+the deck before the handover cancels a pending request too.
+Show the fuel check and its cancellation beside the gauges using
+`LandingDisplay.approachNotice`. Safety warnings have priority. The
+cancellation can last five seconds, clearing on a fresh request.
+Closing after engagement keeps guidance active. If a separate Descend
+and hover already owns the flight, keep its chosen height. At hover
+the pilot can choose Approach to continue down to 8 m.
+
+On pause, local guidance can coast with zero measured throttle.
+`canBrake` checks the available Δv against the fall, braking, drift
+and a settling allowance. The ascent check above the atmosphere budgets
+the remaining speed to reach orbit. For Rate, budget the remaining drop
+and the cost of maintaining a requested descent. Allow for a slow powered
+arrival on deployed pads and for liftoff. Between 40 m and 5 km
+include the fall back from a bound climb. In air this check covers
+slow descents and climbs in free flight. Allow for drag on Rate
+without assuming denser air below. In dense air the vacuum braking
+estimate no longer applies after Approach takes control.
+Budget the controller's braking and taper to 8 m and a 16 s Settle.
+For Rate, Level and Manual allow 15 s of hover to switch modes.
+Only suggest Auto → Approach over a clear site with room to brake,
+little tilt or drift and at least 5 s of estimated spare hover. An
+urgent braking warning has priority. Outside the local controller's
+drift or thrust limits the fuel check estimates an ideal stop. These
+warnings neither switch modes nor guarantee a safe landing.
+
+For a nearby station, the altitude quote checks an immediate lowering
+burn before offering Engage. A close alignment through the fender
+blocks it. In the wider lane, check the crossing time when drift
+would take the ship clear by cutoff. Include ships already alongside.
+Check sideways drift between the front and rear faces during alignment
+and the burn. The resulting caution lets the pilot proceed. The estimate
+covers departure in the current port frame.
+
+When the landing keys change after a pointer choice of Approach or
+To orbit, ignore repeated pointer clicks within 12 CSS pixels of the
+original tap on the returning direct modes for 500 ms. Measure from
+the return of those keys, renewing the interval on each repeat. Keep
+Cut, keyboard activation and deliberate taps elsewhere available.
+
+During a visible low approach at or below 40 m, the optional
+`LandingDisplay.siteHazard` includes room for the feet to move as
+they settle. Use it alongside `reading.hazard` for advice. Only the
+actual footprint governs contact. Keep sideways Rate instructions
+across changes in ground height. At 5 m or less with low clearance,
+call for Zero rates and a climb before further lateral motion. Rate
+holds a vertical speed relative to the body. It cannot follow terrain.
+Outside safe gear handover, a nonpositive pad gap counts as impact
+even if the ship's radial speed is positive.
+
+In vacuum, budget the selected descent to 40 m and the final drop at
+0.5 m/s unless the selected Rate already meets touchdown limits. Count
+the time to switch modes and settle from the 8 m Approach hover. Keep a
+warning visible through low hover and trim. Recommend Settle only over
+clear ground with enough estimated fuel to finish. An urgent brake or
+gear warning takes precedence. Preserve touch positions as Rate enables
+Settle on short portrait screens. Keep Launch and Step outside within
+reach after the pads support the ship.
+
+Settle clears both lateral targets. At more than 5 m over a clear
+site, a slow traverse in Rate may brake during the descent. Limit the
+suggestion to a target of at most 1 m/s, drift at most 1.1 m/s and
+tilt below 10°. When only a short unpowered drop might save the ship,
+show the risk alongside Try Settle. For faster drift or near the
+pads, ask for Zero rates first. Show that the ship is braking, then
+offer Settle when the remaining descent can absorb the drift. Do not
+repeat the stop command once the target is zero. The display allows
+for the controller's small tilt during braking. The actual touchdown
+limits are unchanged. Move off rough ground before settling.
+
+On the pads, check whether the active survey can continue here. The
+scanner needs nonnegative mean height. Even an empty tank allows a
+first scan and dust collection from a suitable site. Disable Launch
+when dry. For a reachable reading above a valley, allow fuel for Rate,
+Zero rates, the survey and a return via Approach and Settle. Keep the
+target in metres of Pad gap and the live speed visible near the slider.
+
+Check thrust, air, the orbital goal and the ascent controller's fuel
+estimate before recommending To orbit. If that fails, an affordable
+vertical climb may still clear both high terrain and the atmosphere.
+Service requires Sandbox. For an Exploration jump, budget for the
+necessary fares and journal space. A quote still needs confirmation.
+Show saved flights when none of these actions is available.
+
+The pilot can open Flights directly from the landing controls. On
+support, keep the next field or filing action even if the fuel warning
+disables Launch. Use the same equipment names on the review, receipt
+and mission. Price any drive purchase or trade-in using the available
+balance and the engine the pilot will have after the trade. For two
+jumps allow space for both arrivals and a new planet in the journal.
+The first bearing on a small moon can come from a climb in scanner
+range even if the moon has no room for assisted orbit.
+
+`Session.firstBearing` exposes the first recorded proof while Two bearings
+awaits its second scan. It is borrowed for display. The proof already
+travels in the mission ledger. Restoring it requires no new save field.
+
+On small airless moons without room for assisted ascent, the mission
+checks launch latitude and a conservative fuel reserve for the turn.
+During a rising coast, `surveyCourse` checks the body, angle, clearances,
+remaining time to point, and the predicted apsides after the rounded
+impulse. **Survey course** in the paused Orbit chart can fill an empty
+draft. The pilot still chooses Add burn and confirms execution. The
+forecast is an estimate. Tides and finite thrust change the actual path.
+The board and scanner reserve their time-warp advice for a clear, bound
+orbit with the engine off and no queued burn.
+
+`MissionScene.ascending` is true while the surface pilot is in To orbit.
+The mission office reads the mode even with the panel closed. The board
+and the flight strip describe the active climb until the controller
+finishes or releases it. The pre-launch estimate still sets the offer
+before the pilot chooses a mode.
+
+When a pilot has one reading on a small moon, the impact warning can
+carry the next survey action. An unassisted flight there with no
+queued burn, clear orbit or clear departure has a 100× ceiling. It
+returns to 1× when falling within 4.5 km of the ground. A vertical
+escape prompts a check once. A second warp request can resume that
+coast. A departing path with periapsis above the terrain can keep
+its speed, even if the ship is still descending toward periapsis.
+The pilot chooses when to use Approach. An active engine fault or
+a need for immediate braking takes priority.
+
+`MissionScene.zeroRates` reports zero targets on all three Rate axes.
+The ship can still be moving. `MissionScene.approaching` reports local
+Approach even when the panel is closed. Both come from the active
+controller. Neither adds a field to saved flights.
+
+After an interrupted survey burn, check sideways speed relative to the
+rotating ground. Above 75 m/s, guide the pilot to Rate → Zero rates.
+Keep the braking instructions through the 45° crossing and small
+changes in vertical speed. At 75 m/s or less offer Auto → Approach.
+This leaves room for drift to rise during the coast before braking.
+Approach still enforces its 80 m/s limit throughout descent. A short
+phone shows the path through Modes when Rate is behind that menu.
+Reveal the braking controls on entry and Auto at handoff, then leave
+scrolling to the pilot. Show the active approach until low hover.
+
+Treat 75 m/s as a goal. Drift can rise while the ship turns.
+If the pilot selected Zero rates early on a descending pass, ask
+for Cut and a coast to 4.5 km of Pad gap. If the turn itself
+produced a clear orbit, ask for Cut so Rate does not brake again.
+Point back to the next reading, including closing the panel when
+it covers the target picker or Scan. Retain both readings for filing.
+
+While Rate holds a survey flight, gravity can slow a climb with the
+engine at 0%. Keep the throttle reading at zero. On the closed panel
+view, pair a noncritical impact or terrain forecast with the next
+survey action through both coasting and braking. When there is no
+matching action, keep the reminder for reopening Landing controls.
+Critical warnings, refusals and receipts retain their priority.
+
+At a free Rate hover within 5 m, a sideways move can add 11 seconds
+to the fuel warning. Uneven ground adds the same allowance within
+5.2 m, even when holding position. Keep this allowance
+through a low Settle while moving or over uneven ground. Over a clear
+site, keep the separate stop until the drop alone would leave less
+than three seconds of hover fuel. After Zero rates, show Stopping drift
+while at least 15 seconds of hover remain beyond descent and braking
+and drift is at least 0.08 m/s. With less time, Settle can combine
+braking a slow drift with descent. Gear limits and fuel use are unchanged.
+
+Over uneven ground, a powered Settle or slower Rate descent calls for
+Zero rates from 5.7 m down to 3.5 m. That allows four seconds at
+0.5 m/s and 0.2 m for sampling and changes in clearance. The 5.2 m
+hover and fuel thresholds stay fixed. Use the same stop instruction with or without
+a fuel warning. After the pilot selects zero vertical speed, keep the
+slow sidestep available in powered free flight above 3 m when the
+projected stop also clears 3 m. Estimate the stop from the current gap
+plus vertical speed divided by the Rate damping of 1.5/s. This assumes
+unchanged ground height. A steep slope or unsafe move can still call
+for a climb.
+
+In a powered Rate hover, keep **Zero rates once clear** while moving
+sideways over uneven ground. Above 5 m through 40 m this also applies
+on a steep slope. Allow tilt under 27° there so Rate can make its
+normal turn, provided the vertical component of full thrust can still
+support the ship. At or below 5 m keep the 10° limit and only offer
+the low sidestep over uneven ground. Limit the target to 1 m/s and
+drift to 1.1 m/s. The projected stop must clear the 3 m gear margin.
+With less than three seconds spare the crossing cue can shorten to
+**Move until clear**.
+
+For a low climb away from rough ground, set Vertical to +1 m/s.
+While rising slowly with no sideways target, advise Zero rates at
+7 m, then Zero rates to hover. Low fuel can call for stopping sooner
+above 5 m or rule out another move. Launch at +3 m/s has its own
+departure instructions. After Zero rates, short portrait screens
+show the Rate axes over rough ground and Settle over a clear site.
+
+If a pilot already sees the command to stop on a clear patch when
+the fuel warning appears, keep that command only while a slow,
+powered crossing remains clear between 5 and 40 m. Require enough
+Δv for drift plus local gravity times the descent at 0.5 m/s and
+six seconds for the two taps. A hidden prompt does not count.
+With a shorter reserve, Settle may need to brake while descending.
+No cue forecasts the next footprint or takes control of the ship.
+
+Landing contact uses Rapier’s internal edge correction
+on the terrain. It leaves the terrain heights, three-pad test,
+120-tick hold, crash limits and saved footprint unchanged.
+
+The optional Session.trayInstruments flag moves the side readouts into
+the steering tray in the cockpit on a phone up to 470 px wide and
+480 to under 640 px high. During Pause the keys move up to make room
+for sound and credits, so the same layout applies through 830 px high.
+Returning to flight restores the active layout. The landing panel and
+exterior camera keep their own layouts. The readings use the same live
+flight as the physical display. Pe is the orbital periapsis
+minus the radius of the primary. A uniform masks the old legends, leaving
+the horizon in place. No new texture is needed. Closing Controls restores
+the physical legends. The flag is presentation state and is never saved.
+
+On an account host the introduction uses the same selection and guest
+keys for the hero note as for Continue playing. The public fallback
+describes who can use cloud saves. A returning guest sees where the
+local save lives. A selected pilot sees when sync is available. This
+is not a live session or upload check. No request or save read is
+needed beyond the existing key checks.
+
+Pausing clears physical input. The landing instruments keep the last
+assisted power reading across Resume until the next simulation step.
+Changing mode, Cut, a throttle adjustment or loss of available thrust
+can replace it sooner. It is display state only and never drives thrust.
+
+With the panel closed during a controlled high survey hold, the
+Impact or Terrain forecast includes the route to Cut. If the two
+bearings separate enough to allow a reading during the hold, the
+forecast names Scan at 1× instead. If the pilot has changed targets,
+it first names the need to target the survey world. The same strip
+gives the drift goal or the way to Approach as the pilot brakes.
+If Rate reaches a clear orbit, the assignment itself tells the pilot
+to Cut. These cues replace the standing surface reminder on the
+survey world even when Rate coasts at 0% throttle. If the forecast
+has no matching survey action, keep the reminder about where to
+find the controls. Timed receipts and heading refusals still show.
+The hold does not acquire the priority of an unsafe descent.
+
+`createFlightAlert` returns delivered throttle as an unrounded
+percentage. The flight readout, cockpit and planner show `<1%` for
+positive throttle below 1%. The landing panel uses tenths and shows
+`<0.1%` below that resolution. The flight and cockpit fuel gauges
+show `<1 kg` for the last fraction of a kilogram. Zero fuel still
+means zero delivered thrust even if a command remains active.
+
+While coasting around the first survey world, the ordinary impact
+or terrain forecast carries the next bearing action on the same
+line. Retargeting and Scan work without fuel. An empty tank rules
+out directions to burn. A live descent warning still takes priority.
+
+After the second reading, the manual warp check uses its body and
+time from the active Two bearings order or the latest filed report.
+It applies the existing survey crossing limits while the ship is
+bound to that body and less than one current orbital period has
+passed. A clear orbit, an outbound escape or an old report does not
+acquire a new lock. The check runs on the warp command and during
+the coast. It needs no new field in the save.
+
+For the landing panel, leave the last 40 m fully powered in the
+estimate. When a fixed throttle lets the ship climb, include time
+to select Approach and coast to the peak. Suppress that suggestion
+if the rise would take the ship above 5 km. In Manual or Level
+with drift below 0.5 m/s, follow a bound rise or unpowered return
+through the 4.5–10 km band. When the reserve allows, show Cut, then
+the coast to the peak or back to 5 km. Recheck Approach on return.
+An urgent braking warning takes precedence over fuel advice.
+The panel never applies thrust or changes mode on the strength of
+an estimate. A long powered climb beyond this band can run dry
+without another warning.

@@ -42,7 +42,8 @@
   & [hidden] {
     display: none !important;
   }
-  & :is(.ldHelp, .ldWarn, .ldNote, .ldMission, .ldBearing, .ldError):empty {
+  & :is(.ldHelp, .ldWarn, .ldNote, .ldPilot, .ldForecast, .ldMission, .ldBearing, .ldError):empty,
+  &:not(.ldPaused) .ldPausedLabel {
     display: none;
   }
   & .ldTools,
@@ -182,8 +183,14 @@
   }
   /* Keep a scrollable bank of full-size controls below the live instruments,
      including when a warning and a bearing wrap onto several lines. */
-  &:has(.ldTools:not([hidden])) .ldReadings {
+  &:has(.ldTools:not([hidden], [inert])) .ldReadings {
     max-height: max(0px, var(--available) - 110px);
+    /* Leave the header and the four mode buttons a full row each.
+       Use the spare space for the fuel and throttle figures when a
+       site warning adds a line on a short phone. */
+    @media (width < 540px) and (height < 640px) {
+      max-height: max(0px, var(--available) - 96px);
+    }
   }
   /* A short browser window has room for only one full row under the
      header. Use one scrolling area with Cut pinned above it. */
@@ -257,6 +264,8 @@
   }
   & .ldWarn,
   & .ldMission,
+  & .ldPilot,
+  & .ldForecast,
   & .ldBearing,
   & .ldError {
     padding-bottom: 5px;
@@ -264,8 +273,22 @@
     font-weight: 600;
     overflow-wrap: anywhere;
   }
+  /* In portrait the note sits above the gauge. In short landscape
+     windows free its space to keep the takeover note in view. */
+  @media (width < 540px) and (height < 640px) {
+    @media (orientation: landscape) {
+      &:not(.ldPaused):has(.ldAuto:disabled) .ldGauge:has(+ .ldPilot:not(:empty)) {
+        display: none;
+      }
+    }
+    &:not(.ldPaused) .ldPilot {
+      font-size: 12px;
+      line-height: 16px;
+    }
+  }
   & .ldWarn,
   & .ldError,
+  & .ldForecast.ldCaution,
   & .ldMotion .ldCaution,
   & .ldLine .ldCaution {
     color: var(--caution);
@@ -285,6 +308,137 @@
   & .ldModes {
     border-block: 1px solid var(--line);
     background: #061322a6;
+    &:has(.ldSettle:not([hidden])) {
+      padding-inline: 2px;
+      & button {
+        padding-inline: 2px;
+        font-size: clamp(12px, 3.75cqi, 14px);
+        line-height: 1.15;
+      }
+      & .ldSettle {
+        flex: 1 1 48px;
+        text-wrap: balance;
+        &:enabled {
+          border-color: var(--signal);
+          color: var(--signal);
+          background: #173248;
+        }
+      }
+    }
+  }
+  & .ldAuto span:last-child {
+    display: none;
+  }
+  /* A short phone may only show one row. Keep the toggle on the right
+     so a second tap in the same spot goes back to the direct modes. */
+  @media (orientation: portrait) and (height < 700px) {
+    &:not(.ldPaused):has(.ldModes:not([hidden]) .ldAuto[aria-expanded='true']:enabled) {
+      & .ldTools {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 2px;
+        padding: 2px 6px;
+      }
+      & .ldCommands {
+        display: contents;
+      }
+      & .ldModes {
+        grid-area: 1 / 3;
+        border: 0;
+        padding: 0;
+      }
+      & .ldModes button:not(.ldAuto),
+      & .ldAuto span:first-child {
+        display: none;
+      }
+      & .ldAuto span:last-child {
+        display: inline;
+      }
+      & :is(.ldNote, .ldHelp, .ldLog) {
+        grid-column: 1 / -1;
+      }
+    }
+  }
+  /* Reserve the same space before and after opening Auto. Taller phones
+     show both rows. Keep the reason above the fuel even when it wraps
+     to a second line. Extra readings and marks still scroll. */
+  @media (orientation: portrait) and (width < 760px) {
+    /* Once the pads support the ship, keep the next action and the
+       fuel on screen with both surface controls. Allow the remaining
+       instruments to scroll independently, as they do in flight. */
+    @media (height < 700px) {
+      &:not(.ldPaused, .onFoot):has(.ldTools:not([hidden]) .ldLaunch:not([hidden])) {
+        & .ldReadings {
+          display: grid;
+          max-height: max(75px, var(--available) - 96px);
+        }
+        & :is(.ldWarn, .ldMission, .ldLine:has(.ldFuel)) {
+          order: -1;
+        }
+        /* While supported, the speeds are near zero. Use one line for
+           them when a warning and a mission share the short display. */
+        @media (height < 550px) {
+          & .ldMotion {
+            margin-bottom: 10px;
+          }
+          & .ldReadings:has(.ldWarn:not(:empty)):has(.ldMission:not([hidden])) .ldMotion {
+            display: flex;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            & small {
+              display: inline;
+              margin-right: 4px;
+              letter-spacing: normal;
+              text-transform: none;
+              font-family: inherit;
+            }
+            & b {
+              font-size: 13px;
+            }
+          }
+        }
+      }
+    }
+    &:not(.ldPaused, .onFoot):has(.ldTools:not([hidden]) .ldModes:not([hidden])) {
+      /* A short phone can show the instruments and one control row.
+         Scroll from the mode keys to the slider without losing Pad gap
+         or the speed at which the pilot needs to cut thrust. */
+      @media (width < 540px) and (470px <= height < 550px) {
+        display: flex;
+        overflow: hidden;
+        & .ldTools {
+          min-height: 46px;
+        }
+        /* Keep the fuel reading clear of whichever command row is visible. */
+        & :is(.ldWarn, .ldPilot) {
+          padding-bottom: 2px;
+        }
+      }
+      & .ldReadings {
+        display: grid;
+        max-height: calc(var(--available) - 144px);
+        @media (height < 700px) {
+          max-height: max(75px, var(--available) - 96px);
+        }
+      }
+      & :is(.ldMotion, .ldWarn, .ldPilot) {
+        order: -2;
+      }
+      & .ldLine:has(.ldFuel) {
+        order: -1;
+      }
+      & .ldReadings:has(.ldWarn:empty):has(.ldPilot:empty) .ldMission {
+        order: -1;
+        margin-bottom: 6px;
+      }
+    }
+    @media (height < 700px) {
+      & .ldMission {
+        font-size: 12px;
+        line-height: 16px;
+        padding-bottom: 2px;
+      }
+    }
   }
   & .ldAxes {
     flex: 1;
@@ -299,6 +453,9 @@
     & button[aria-pressed='true'] small {
       color: inherit;
     }
+  }
+  & .ldTrim {
+    display: none;
   }
   & .ldAdjust {
     flex-wrap: wrap;
@@ -318,6 +475,32 @@
     }
     &:has(.ldAxes:not([hidden])) input {
       flex-basis: 100%;
+    }
+    /* The selected axis can scroll out of view while the pilot trims.
+       Repeat its name and target on the same row as the slider. */
+    @media (orientation: portrait) and (height < 700px) {
+      @container (width >= 270px) {
+        &:has(.ldAxes:not([hidden])) {
+          display: grid;
+          grid-template-columns: 44px 32px minmax(0, 1fr) 44px;
+          & .ldAxes {
+            grid-column: 2 / 4;
+          }
+          & .ldTrim {
+            display: block;
+            grid-column: 1 / 3;
+            text-align: center;
+            white-space: pre;
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--signal);
+          }
+          & input {
+            grid-column: 3 / 5;
+            width: calc(100% - 10px);
+          }
+        }
+      }
     }
   }
   & .ldCommands button,
@@ -402,6 +585,16 @@
     & .ldGauge {
       margin: 3px 0 4px;
     }
+    /* Fit the gauge and the first row of commands at 320 × 480,
+       without taking space from a warning or shrinking a button. */
+    @media (width < 540px) and (height < 550px) {
+      & .ldLine {
+        line-height: 1.25;
+      }
+      & .ldGauge {
+        margin-block: 2px;
+      }
+    }
     & .ldCommands:has(button:not([hidden])) {
       margin-block: 2px;
     }
@@ -425,8 +618,14 @@
       display: none;
     }
   }
+  /* Leave room for Rate assist on one line. Wrapping the status
+     pushes the bottom of Auto out of reach on short phones. */
+  @container (width < 336px) {
+    & .ldHead > svg {
+      display: none;
+    }
+  }
   @container (width < 295px) {
-    & .ldHead > svg,
     & .ldMark span {
       display: none;
     }
@@ -522,6 +721,76 @@
     }
     & .ldModes button {
       padding-inline: 1px;
+    }
+  }
+}
+
+/* Use the paused flight's grid row, above credits and sound. The HUD
+   already applies the safe-area insets to that row. */
+.landingDeck.ldPaused {
+  position: absolute;
+  left: var(--edge);
+  bottom: var(--edge);
+  --available: calc(100% - 70px);
+  & .ldTools,
+  & .ldFold svg {
+    display: none;
+  }
+  & .ldHead .ldFold:disabled {
+    opacity: 1;
+  }
+  & .ldPausedLabel {
+    padding-inline: var(--pad);
+    color: var(--ice);
+  }
+  & .ldReadings {
+    max-height: none;
+    flex: 0 1 auto;
+    padding-bottom: 4px;
+  }
+  & .ldPilot,
+  & .ldForecast {
+    font-size: 13px;
+  }
+  & .ldForecast:not(.ldCaution) {
+    color: var(--ice);
+    font-weight: 500;
+  }
+}
+#hud .tgu.landingOpen.paused > section,
+#hud .tgu.landingOpen.paused > footer .controls {
+  display: none;
+}
+
+@media (width < 760px) and (orientation: portrait), (width < 540px) {
+  /* Let the actual height of the readings place the thermal instrument.
+     Wrapped warnings and enlarged credits may need a scroll on short phones. */
+  #hud:has(> #credits):not(:has(dialog[open]))
+    > div:not([hidden]):has(> .landingDeck.ldPaused:not([hidden])) {
+    display: grid;
+    grid-template-rows: minmax(min-content, 1fr) auto;
+    & > .tgu.landingOpen.paused:not([hidden]) {
+      grid-row: 1;
+      min-height: 180px;
+      & > footer {
+        bottom: 6px;
+        & .entryBlock {
+          grid-template-columns: 1fr;
+          justify-items: center;
+          width: 100%;
+          & .entry {
+            max-width: none;
+          }
+        }
+      }
+    }
+    & > .landingDeck.ldPaused {
+      grid-row: 2;
+      position: static;
+      justify-self: center;
+      width: min(460px, 100% - 2 * var(--edge));
+      margin-bottom: var(--edge);
+      max-height: none;
     }
   }
 }

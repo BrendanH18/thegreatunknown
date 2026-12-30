@@ -1,0 +1,387 @@
+import { expect, test, type Page } from '@playwright/test'
+import { advance, installClock } from '../lunar/clock'
+import { reachable, snap } from '../m6-onboarding/view'
+import { flightStorage } from './flightStorage'
+import { lowDetail } from './lowDetail'
+
+test.use({ hasTouch: true, viewport: { width: 390, height: 844 } })
+
+async function openLesson(page: Page) {
+  await lowDetail(page)
+  await page.addInitScript(installClock)
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  const chart = page.getByRole('dialog', { name: 'Orbit planner' })
+  const stage = (name: string) =>
+    expect(page.locator('.lesson')).toHaveAttribute('data-stage', name, { timeout: 45_000 })
+  await page.goto('/play')
+  await button('Start tutorial').tap()
+  await stage('scan')
+  await page.locator('.scan').tap()
+  await stage('scanning')
+  await advance(page, 260)
+  await stage('collect')
+  await page.locator('.scan').tap()
+  await stage('orbit')
+  await page.keyboard.press('m')
+  await stage('edit')
+  return { button, chart, stage }
+}
+
+test('the first burn compares live altitudes and keeps arming separate from editing', async ({
+  page,
+}) => {
+  test.setTimeout(150_000)
+  const { button, chart, stage } = await openLesson(page)
+  await button('Use 10 m/s').tap()
+  await stage('add')
+  await reachable(button('Add burn'))
+  await button('Add burn').tap()
+  await stage('compare')
+
+  const inset = chart.locator('.altitudeDetail')
+  const execute = button('Execute next burn')
+  await expect(chart.locator('.brief')).toBeFocused()
+  await expect(inset.locator('.rise')).toContainText('+35.4 km predicted')
+  await expect(inset.locator('.altitudeScale > span')).toHaveText(['Before', 'Preview'])
+  await expect(inset.locator('strong')).toHaveText(['400.0', '435.4'])
+  await expect(inset.locator('.limits span')).toHaveText(['395', '440'])
+  const positions = await inset.locator('i').evaluateAll((tracks) =>
+    tracks.map((track) => {
+      const left = getComputedStyle(track, '::after').left
+      return left.endsWith('%') ? parseFloat(left) / 100 : parseFloat(left) / track.clientWidth
+    }),
+  )
+  expect(positions[0]).toBeCloseTo(5 / 45, 2)
+  expect(positions[1]).toBeCloseTo(40.4 / 45, 2)
+  await expect(chart.locator('.legend')).toContainText('Drag to adjust burn time')
+  await expect(execute).toBeEnabled()
+  await reachable(button('Review burn'))
+  await button('Review burn').tap()
+  await stage('consent')
+  await page.keyboard.press('Enter')
+  await stage('consent')
+  for (const [width, height] of [
+    [390, 844],
+    [844, 390],
+    [480, 320],
+    [1440, 900],
+  ] as const) {
+    await page.setViewportSize({ width, height })
+    await button('Show control').tap()
+    await expect(chart.locator('.model')).toBeFocused()
+    await expect(inset).toBeInViewport({ ratio: 0.99 })
+    await reachable(execute)
+    await reachable(button('Return to flight'))
+    await expect(chart.locator('.remove, .clearPlan').filter({ visible: true })).toHaveCount(0)
+  }
+  await button('Edit plan').tap()
+  await expect(chart.locator('.pick select')).toBeFocused()
+  await expect(button('Delete')).toBeVisible()
+  await expect(button('Clear all burns')).toBeVisible()
+  await chart.locator('[name=normal]').fill('1')
+  await expect(inset).toBeHidden()
+  await expect(execute).toBeHidden()
+  await expect(chart.locator('.execute')).toBeDisabled()
+  await button('Return to flight').tap()
+  await expect(page.locator('.guidance')).toBeHidden()
+  await expect(page.locator('.mass')).toHaveText('18000 kg')
+})
+
+test('Review saved burn allows a pilot to retime an aborted lesson and earn credit', async ({
+  page,
+}) => {
+  test.setTimeout(180_000)
+  const { button, chart, stage } = await openLesson(page)
+  await button('Use 10 m/s').tap()
+  await button('Add burn').tap()
+  await stage('compare')
+  await button('Execute next burn').tap()
+  await advance(page, 120)
+  await button('Abort burn').tap()
+  await stage('stopped')
+  await button('Review saved burn').tap()
+  await stage('compare')
+  await button('Edit plan').tap()
+  const time = chart.locator('[name=time]')
+  await expect(time).toHaveValue('58')
+  await time.fill('60')
+  await stage('update')
+  await snap(page, 'retime')
+  await button('Update burn').tap()
+  await stage('compare')
+  await button('Execute next burn').tap()
+  await stage('countdown')
+  await advance(page, 62 * 60)
+  await stage('check')
+  await expect(page.locator('.lesson')).toContainText('Apoapsis raised by 35.4 km')
+  await snap(page, 'retime-success')
+})
+
+test('editing a paused countdown cancels ignition and lets the pilot review the new time', async ({
+  page,
+}) => {
+  test.setTimeout(180_000)
+  const { button, chart, stage } = await openLesson(page)
+  await button('Use 10 m/s').tap()
+  await button('Add burn').tap()
+  await stage('compare')
+  await button('Execute next burn').tap()
+  await advance(page, 120)
+  await page.keyboard.press('m')
+  await stage('frozen')
+  const time = chart.locator('[name=time]')
+  await expect(time).toHaveValue('58')
+  await time.fill('60')
+  await button('Update burn').tap()
+  await stage('compare')
+  await expect(button('Abort burn')).toBeHidden()
+  await expect(chart).toContainText('Countdown cancelled · review the new plan')
+  await snap(page, 'paused-update')
+  await button('Execute next burn').tap()
+  await stage('countdown')
+  await advance(page, 62 * 60)
+  await stage('check')
+  await expect(page.locator('.lesson')).toContainText('Apoapsis raised by 35.4 km')
+})
+
+for (const stop of ['abort', 'pause']) {
+  test(`correcting a committed custom edit after ${stop} earns first burn credit`, async ({
+    page,
+  }) => {
+    test.setTimeout(180_000)
+    const { button, chart, stage } = await openLesson(page)
+    await button('Use 10 m/s').tap()
+    await button('Add burn').tap()
+    await stage('compare')
+    await button('Execute next burn').tap()
+    await advance(page, 120)
+    if (stop === 'abort') {
+      await button('Abort burn').tap()
+      await stage('stopped')
+    }
+    await page.keyboard.press('m')
+    await stage(stop === 'abort' ? 'review' : 'frozen')
+    const time = chart.locator('[name=time]')
+    const normal = chart.locator('[name=normal]')
+    await expect(time).toHaveValue('58')
+    if (stop === 'abort') await time.fill('120')
+    else await normal.fill('3')
+    await button('Update burn').tap()
+    await stage('correct')
+    await expect(button('Abort burn')).toBeHidden()
+    await expect(time).toHaveAttribute('data-lesson-field', '')
+    await button('Use 60 s').tap()
+    if (stop === 'pause') {
+      await expect(normal).toHaveAttribute('data-lesson-field', '')
+      await snap(page, 'correct-normal')
+      await button('Use 0 m/s').tap()
+    }
+    await stage('update')
+    await expect(time).toHaveValue('60')
+    await expect(normal).toHaveValue('0')
+    await button('Update burn').tap()
+    await stage('compare')
+    await expect(chart.locator('.altitudeDetail .rise')).toContainText('+35.4 km predicted')
+    await button('Execute next burn').tap()
+    await stage('countdown')
+    await advance(page, 62 * 60)
+    await stage('check')
+    await expect(page.locator('.lesson')).toContainText('Apoapsis raised by 35.4 km')
+    await snap(page, 'corrected-' + stop)
+    await page.reload()
+    await stage('replay')
+  })
+}
+
+for (const [correction, action] of [
+  ['prograde', 'correcting Prograde from 20 to 10 m/s'],
+  ['time', 'changing T+65 s to T+60 s'],
+  ['coast', 'coasting from T+65 s to T+57 s'],
+] as const) {
+  test(`direct Execute credits a first Add after ${action}`, async ({ page }) => {
+    test.setTimeout(240_000)
+    const { button, chart, stage } = await openLesson(page)
+    const time = chart.locator('[name=time]')
+    const prograde = chart.locator('[name=prograde]')
+    const overspeed = correction === 'prograde'
+    await prograde.fill(overspeed ? '20' : '10')
+    if (!overspeed) await time.fill('65')
+    await button('Add burn').tap()
+    await expect(button('Update burn')).toBeVisible()
+    await stage('correct')
+    const field = overspeed ? prograde : time
+    await expect(field).toHaveAttribute('data-lesson-field', '')
+    await expect(field).toHaveValue(overspeed ? '20' : '65')
+    await snap(page, 'mistake-' + correction)
+    if (correction === 'coast') {
+      await button('Return to flight').tap()
+      await advance(page, 8 * 60)
+      await expect(button('Review saved burn')).toBeVisible()
+      await page.keyboard.press('m')
+      await expect(time).toHaveValue('57')
+    } else {
+      if (overspeed) await prograde.fill('10')
+      else await button('Use 60 s').tap()
+      await stage('update')
+      await expect(time).toHaveValue('60')
+      await expect(prograde).toHaveValue('10')
+      await button('Update burn').tap()
+    }
+    await stage('compare')
+    await expect(chart.locator('.altitudeDetail .rise')).toContainText('+35.4 km predicted')
+    await expect(page.locator('.mass')).toHaveText('18000 kg')
+    await button('Execute next burn').tap()
+    await stage('countdown')
+    await advance(page, (correction === 'coast' ? 59 : 62) * 60)
+    await stage('check')
+    await expect(page.locator('.objective')).toContainText('Burn complete · 0.000 m/s remaining')
+    await expect(page.locator('.mass')).toHaveText('17944 kg')
+    await expect(page.locator('.lesson')).toContainText('Apoapsis raised by 35.4 km')
+    await snap(page, 'credited-' + correction)
+    await page.reload()
+    await stage('replay')
+  })
+}
+
+for (const stop of ['abort', 'edit'] as const) {
+  test(`direct Execute credits a corrected first Add after arming 20 m/s and choosing ${stop}`, async ({
+    page,
+  }) => {
+    test.setTimeout(240_000)
+    const { button, chart, stage } = await openLesson(page)
+    const time = chart.locator('[name=time]')
+    const prograde = chart.locator('[name=prograde]')
+    await prograde.fill('20')
+    await button('Add burn').tap()
+    await stage('correct')
+    await button('Execute next burn').tap()
+    await advance(page, 120)
+    if (stop === 'abort') await button('Abort burn').tap()
+    await page.keyboard.press('m')
+    await expect(time).toHaveValue('58')
+    if (stop === 'abort') {
+      await expect(time).toHaveAttribute('data-lesson-field', '')
+      await snap(page, 'reopened')
+    }
+    await time.fill('60')
+    if (stop === 'abort') {
+      await expect(prograde).toHaveAttribute('data-lesson-field', '')
+      await snap(page, 'retimed')
+    }
+    await prograde.fill('10')
+    await button('Update burn').tap()
+    await stage('compare')
+    await expect(button('Abort burn')).toBeHidden()
+    await expect(chart.locator('.altitudeDetail .rise')).toContainText('+35.4 km predicted')
+    await button('Execute next burn').tap()
+    await stage('countdown')
+    await advance(page, 62 * 60)
+    await stage('check')
+    await expect(page.locator('.objective')).toContainText('Burn complete · 0.000 m/s remaining')
+    await expect(page.locator('.mass')).toHaveText('17944 kg')
+    await expect(page.locator('.lesson')).toContainText('Apoapsis raised by 35.4 km')
+    await snap(page, 'completed')
+    await page.reload()
+    await stage('replay')
+  })
+}
+
+test('Orbit credits a revised burn after coasting into the lesson window', async ({ page }) => {
+  test.setTimeout(240_000)
+  const { button, chart, stage } = await openLesson(page)
+  await button('Use 10 m/s').tap()
+  await button('Add burn').tap()
+  await stage('compare')
+  await button('Execute next burn').tap()
+  await advance(page, 120)
+  await button('Abort burn').tap()
+  await stage('stopped')
+  await page.keyboard.press('m')
+  await stage('review')
+  const time = chart.locator('[name=time]')
+  await time.fill('65')
+  await button('Update burn').tap()
+  await stage('correct')
+  await button('Return to flight').tap()
+  await advance(page, 8 * 60)
+  await expect(button('Review saved burn')).toBeVisible()
+  await page.keyboard.press('m')
+  await expect(time).toHaveValue('57')
+  await button('Execute next burn').tap()
+  await stage('countdown')
+  await advance(page, 59 * 60)
+  await stage('check')
+  await expect(page.locator('.lesson')).toContainText('Apoapsis raised by 35.4 km')
+  await snap(page, 'revised-burn')
+  await page.reload()
+  await stage('replay')
+})
+
+for (const wait of [6, 10, 20]) {
+  test(`one lesson burn still counts after reading for ${wait} seconds in flight${wait === 6 ? ' with warp' : ''}`, async ({
+    page,
+  }) => {
+    test.setTimeout(240_000)
+    if (wait === 10) await page.setViewportSize({ width: 1280, height: 800 })
+    const { button, chart, stage } = await openLesson(page)
+    if (wait === 20) {
+      const revision = async () => (await flightStorage(page, 'sol'))?.slot.revision ?? 0
+      const surveyed = await revision()
+      await chart.locator('[name=prograde]').fill('-10')
+      await button('Add burn').tap()
+      await stage('revise')
+      await expect(chart.locator('.brief')).toContainText('Update burn')
+      await expect(chart.locator('[name=prograde]')).toHaveAttribute('data-lesson-field', '')
+      await snap(page, 'wrong-sign')
+      await expect.poll(revision, { timeout: 20_000 }).toBeGreaterThan(surveyed)
+      await button('Use 10 m/s').tap()
+      await stage('update')
+      await reachable(button('Update burn'))
+      const before = await revision()
+      await button('Update burn').tap()
+      await stage('compare')
+      await expect.poll(revision, { timeout: 20_000 }).toBeGreaterThan(before)
+      await page.reload()
+      await stage('offer')
+      await expect(button('Abort burn')).toBeHidden()
+      await button('Review saved burn').tap()
+    } else {
+      await button('Use 10 m/s').tap()
+      await button('Add burn').tap()
+    }
+    await stage('compare')
+    await button('Review burn').tap()
+    await button('Return to flight').tap()
+    if (wait === 6) {
+      await advance(page, 2 * 60)
+      await page.keyboard.press(']')
+      await advance(page, 2 * 60)
+      await expect(page.locator('.factor')).toHaveText('2×')
+    } else await advance(page, wait * 60)
+    await expect(button('Review saved burn')).toBeVisible()
+    if (wait === 20) await button('Review saved burn').tap()
+    else await page.keyboard.press('m')
+    await stage('compare')
+    await expect(chart.locator('[name=time]')).toHaveValue(String(60 - wait))
+    await expect(chart.locator('[name=prograde]')).toHaveValue('10')
+    // Skip the second comparison. The original absolute node must still fire.
+    await button('Execute next burn').tap()
+    await stage('countdown')
+    await expect(page.locator('.factor')).toHaveText('1×')
+    await advance(page, (62 - wait) * 60)
+    await stage('check')
+    await expect(page.locator('.lesson')).toContainText('Apoapsis raised by 35.4 km')
+    await expect(page.locator('.mass')).toHaveText('17944 kg')
+    await snap(page, 'credited')
+    await button('Open Orbit').tap()
+    await stage('done')
+    await expect(chart.locator('.altitudeDetail strong')).toHaveText(['400.0', '435.4', '435.4'])
+    await expect(chart.locator('.execute')).toBeDisabled()
+    await snap(page, 'result')
+    await expect
+      .poll(async () => (await flightStorage(page, 'sol'))?.slot.fuel, { timeout: 20_000 })
+      .toBeLessThan(17950)
+    await page.reload()
+    await stage('replay')
+  })
+}

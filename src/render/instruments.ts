@@ -12,6 +12,7 @@ import {
 } from 'three/webgpu'
 import { color, mix, materialColor, positionLocal, uniform, vec2, vec3 } from 'three/tsl'
 import type { Session } from '../core/contracts'
+import { wholeReading } from '../core/labels'
 
 // A display face and a strip of digits. Numeric readings steer existing
 // UVs instead of repainting the atlas.
@@ -43,7 +44,8 @@ function paint(canvas: HTMLCanvasElement, primary: string, target: string, unit:
   ctx.fillText(label(target), 63, 50, 112)
   ctx.textAlign = 'center'
   ctx.font = '600 21px monospace'
-  for (let i = 0; i < 11; i++) ctx.fillText(i === 10 ? '-' : String(i), 8 + 16 * i, 114)
+  const glyphs = '0123456789- <'
+  for (let i = 0; i < glyphs.length; i++) ctx.fillText(glyphs[i]!, 8 + 16 * i, 114)
   ctx.globalAlpha = 0.62
   for (let i = 0; i < 36; i++) {
     ctx.save()
@@ -134,7 +136,11 @@ export function instruments() {
   // minification so ACES does not lift the fringe of every bright digit.
   const coverage = materialColor.r.smoothstep(0.09, 0.89)
   const text = mix(color(0x0c1e2c), ink.mul(1.65), coverage)
-  const readouts = mix(text, bar, line)
+  // On short phones the side keys cover both sets of figures. Keep the
+  // horizon and its graduations lit while the tray carries the readings.
+  const legends = uniform(1)
+  const show = positionLocal.x.abs().lessThan(55).select(1, legends)
+  const readouts = mix(color(0x0c1e2c), mix(text, bar, line), show)
   material.colorNode = mix(face, readouts, radius.smoothstep(0.98, 1))
   const mesh = new Mesh(geometry, material)
   mesh.name = 'instruments'
@@ -142,12 +148,14 @@ export function instruments() {
     atlasUpdates = 0,
     digitUpdates = 0
   let primary: string | undefined, target: string | undefined, unit: string | undefined
-  function writeNumber(value: number, start: number, count: number) {
-    let n = Math.abs(value)
-    let sign = value < 0
+  function writeNumber(value: number | '<1', start: number, count: number) {
+    const small = value === '<1'
+    let n = small ? 1 : Math.abs(value)
+    let sign = small || value < 0
+    const prefix = small ? 12 : 10
     const overflow = !Number.isFinite(n) || n >= 10 ** (count - Number(sign))
     for (let i = 0; i < count; i++) {
-      const digit = overflow ? 10 : i === 0 || n > 0 ? n % 10 : sign ? 10 : 11
+      const digit = overflow ? 10 : i === 0 || n > 0 ? n % 10 : sign ? prefix : 11
       if (!n) sign = false
       n = Math.floor(n / 10)
       const slot = start + i
@@ -167,6 +175,7 @@ export function instruments() {
     mesh,
     up: up.value,
     update(session: Session) {
+      legends.value = session.trayInstruments ? 0 : 1
       const { flight } = session
       const ref = flight.primary.body
       const name = selected(session)
@@ -202,17 +211,19 @@ export function instruments() {
         atlasUpdates++
       }
       dirty = false
-      levels.value.set(flight.ship.heat, flight.controls.throttle)
+      const throttle = flight.ship.fuel > 0 ? flight.controls.throttle : 0
+      levels.value.set(flight.ship.heat, throttle)
       writeNumber(Math.round(pe / scale), 0, 7)
-      writeNumber(Math.round(flight.ship.fuel), 7, 5)
+      writeNumber(wholeReading(flight.ship.fuel), 7, 5)
       writeNumber(Math.round(100 * flight.ship.heat), 12, 3)
-      writeNumber(Math.round(100 * flight.controls.throttle), 15, 3)
+      writeNumber(wholeReading(100 * throttle), 15, 3)
       if (dirty) {
         digitUpdates++
         uv.needsUpdate = true
       }
     },
     stats: () => ({
+      cockpitSideReadings: Boolean(legends.value),
       atlasUpdates,
       digitUpdates,
       ...(canvas && {

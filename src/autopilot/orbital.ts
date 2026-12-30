@@ -8,9 +8,9 @@ import type {
   Vec3,
 } from '../core/contracts'
 import {
-  apsisSpeed,
   conic,
   kepler,
+  leastAltitudeCost,
   nextApoapsis,
   nextPeriapsis,
   radial,
@@ -276,12 +276,7 @@ function changeAltitude(altitude: number): Goal {
       return escaping(field.source, field.floor)
     },
     least({ field, orbit: { periapsis, apoapsis } }) {
-      const { mu } = field
-      const goal = goalIn(field)
-      const from = (near: number, far: number) =>
-        Math.abs(apsisSpeed(mu, near, goal) - apsisSpeed(mu, near, far)) +
-        Math.abs(apsisSpeed(mu, goal, near) - circularSpeed(mu, goal))
-      return Math.min(from(periapsis, apoapsis!), from(apoapsis!, periapsis))
+      return leastAltitudeCost(field.mu, periapsis, apoapsis!, goalIn(field))
     },
     options({ field, orbit }) {
       const goal = goalIn(field)

@@ -10,9 +10,36 @@ import type {
   OrbitReading,
   PortId,
 } from './contracts'
+import { approachDriftLimit } from './landing'
 
 export const reportLimit = 1024
 export const baselineDegrees = 45
+// Approach coasts before braking. On the way down, sideways speed
+// can rise past the controller's limit even after a successful start.
+export const surveyApproachDrift = approachDriftLimit - 5
+// The mission strip, landing deck and impact warning share the same
+// next action. A collision warning takes the strip's place in flight.
+const coastDown = 'Cut · Coast to 4.5 km'
+export const bearingSteps = {
+  check: 'Check your path in Orbit',
+  climb: 'Climb above the mean surface',
+  escape: 'Leaving this moon · Check Orbit',
+  plan: 'Maps → Orbit → Survey course',
+  review: 'Orbit → Review planned burn',
+  brake: 'Brake the climb · Check Up',
+  prepare: 'Check path · Prepare to land',
+  slow: 'Landing → Rate → Zero rates',
+  zero: 'Rate → Zero rates',
+  slowing: `Drift goal ≤${surveyApproachDrift} m/s`,
+  coastDown,
+  coastFromFlight: `Landing → ${coastDown}`,
+  target: 'Target this world to scan',
+  scan: 'Scan at 1× for a new reading',
+  coastFree: 'Cut · Keep this orbit',
+  land: 'Landing controls → Auto → Approach',
+  approach: 'Auto → Approach',
+  approaching: 'Approach in progress',
+} as const
 export const transectDegrees = 0.25
 
 export interface MissionPlan {

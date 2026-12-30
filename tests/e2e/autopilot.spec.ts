@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { returnToControls } from './flightFocus'
 
 // The real game, not a fixture: the flight computer plans, warps and burns on
 // its own clock. Software graphics run the simulation at a fraction of real
@@ -126,7 +127,7 @@ test.describe('desktop', () => {
     await dialog.getByText('Change altitude', { exact: true }).click()
     await expect(dialog.getByRole('radio', { name: 'Change altitude' })).toBeChecked()
     await chooseAltitude(page, '600')
-    await dialog.getByRole('button', { name: 'Engage' }).click()
+    await returnToControls(dialog.getByRole('button', { name: 'Engage' }))
 
     await expect(dialog).toHaveCount(0)
     await expect(page.locator('#space')).toBeFocused()
@@ -252,6 +253,10 @@ test.describe('phone', () => {
     await expect(dialog.locator('.verdict')).toHaveText(
       /^Unavailable · Needs [\d,]+ m\/s · [\d,]+ available after margins$/,
     )
+    await expect(dialog.getByText('Ship Δv before margins', { exact: true })).toBeVisible()
+    await expect(dialog.locator('.needed')).toHaveText(/^[\d,]+ m\/s$/)
+    await expect(dialog.locator('.arrival')).toBeHidden()
+    await expect(dialog.locator('.sums .bar')).toBeHidden()
     await expect(dialog.locator('table')).toBeHidden()
     await expect(engage).toBeDisabled()
 
@@ -266,6 +271,9 @@ test.describe('phone', () => {
       text.replace(/T\+ \d.*/, 'T+'),
     )
     expect(when.slice(-3)).toEqual(['T+', 'if needed', 'if needed'])
+    await expect(dialog.getByText('Δv with margins', { exact: true })).toBeVisible()
+    await expect(dialog.locator('.sums .bar')).toBeVisible()
+    await expect(dialog.locator('.arrival')).toBeVisible()
     await expect(dialog.locator('.needed')).toHaveText(/^[\d,]+ of [\d,]+ m\/s$/)
     await expect(dialog.locator('.arrival')).toHaveText(/^T\+ \d/)
     // Returning to the same destination while paused should restore the
@@ -299,6 +307,15 @@ test.describe('phone', () => {
     await expect(disengage).toBeInViewport({ ratio: 1 })
     // Days to the departure window: the computer warps without being asked.
     await expect.poll(() => coastWarp(page), { timeout: 60_000 }).toBeGreaterThan(1)
+    const slower = page.getByRole('button', { name: 'Decrease time warp' })
+    await slower.tap()
+    await expect(page.locator('.warp small')).toHaveText(/^Max /)
+    // Keep both warp arrows and Disengage clear of the first-flight buttons.
+    const invitation = (await page.locator('.lessonStart').boundingBox())!
+    for (const control of [slower, page.locator('.faster'), disengage]) {
+      const box = (await control.boundingBox())!
+      expect(box.y + box.height).toBeLessThanOrEqual(invitation.y)
+    }
     await disengage.tap()
     await handedBack(page)
     expect(errors).toEqual([])

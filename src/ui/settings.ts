@@ -74,18 +74,25 @@ const markup = `
   <div class="gamepad" hidden tabindex="0" role="region" aria-label="Standard gamepad">
     <strong role="status"></strong>
     <p>Press a button to connect. Release all buttons and centre the sticks before returning to flight.</p>
+    <p>Pause and landing assist block heading holds. With manual landing trim, the left trigger selects Level and keeps your throttle setting. Other heading holds stay off.</p>
     <dl>
       <dt>Left stick</dt><dd>Yaw and pitch</dd>
       <dt>Right stick</dt><dd>Slide and lift</dd>
       <dt>Shoulder buttons</dt><dd>Roll left and right</dd>
       <dt>D-pad up / down</dt><dd>Forward / backward</dd>
+      <dt>D-pad left / right</dt><dd>Retrograde / prograde</dd>
+      <dt>Left trigger</dt><dd>Stop rotation (Damp)</dd>
+      <dt>Press left stick</dt><dd>Manual rotation</dd>
+      <dt>Press right stick</dt><dd>Face target</dd>
       <dt>Right trigger</dt><dd>Main thrust</dd>
       <dt>East button</dt><dd>Cut thrust</dd>
       <dt>South button</dt><dd>Scan</dd>
+      <dt>Back / Select</dt><dd>Collect orbital dust</dd>
       <dt>West button</dt><dd>Change view</dd>
       <dt>North button</dt><dd>Orbit map</dd>
       <dt>Start / Menu</dt><dd>Pause / resume</dd>
     </dl>
+    <p>On foot, use the left stick to walk, the right stick to turn and the right trigger for brisk pace. Use the shoulder buttons to switch targets. Press D-pad up to face the target and down to collect a sample or board.</p>
     <p>Use touch, a mouse or the keyboard for menus.</p>
   </div>
   <aside role="status"></aside>
@@ -269,10 +276,6 @@ export function createSettings(root: HTMLElement, dispatch: Dispatch, sound?: Fl
       window.clearInterval(timer)
       dialog.close()
       dialog.remove()
-      // Until close(), the native modal makes the canvas inert. A touch
-      // opener may be a HUD button that is now hidden.
-      if (returning && !document.hidden && canvas?.isConnected)
-        canvas.focus({ preventScroll: true })
     },
   }
 }

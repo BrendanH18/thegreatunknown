@@ -82,6 +82,12 @@ export interface QuoteLeg {
 export interface AutopilotQuote {
   /** Total m/s over all legs, with the margins the program will insist on. */
   readonly deltaV: number
+  /** Transfers only. Estimated kg remaining after the quoted burns and margins. */
+  readonly fuelAfter?: number
+  /** The correction allowance could leave too little fuel to enter orbit. */
+  readonly captureRisk?: true
+  /** Transfers only. True when continuing a flight without a new departure. */
+  readonly underway?: boolean
   /** Absolute simulation time at which the program should finish. */
   readonly arrival: number
   readonly legs: readonly QuoteLeg[]
@@ -89,9 +95,16 @@ export interface AutopilotQuote {
   readonly summary: string
 }
 
+export interface TransferShortfall {
+  /** The solver found a route with a departure or capture shortfall. */
+  readonly needsFuel?: true
+  /** Extra m/s needed for the priced manoeuvre, including required margins. */
+  readonly shortfallDeltaV?: number
+}
+
 export type QuoteResult =
   | { readonly ok: true; readonly quote: AutopilotQuote }
-  | { readonly ok: false; readonly reason: string }
+  | ({ readonly ok: false; readonly reason: string } & TransferShortfall)
 
 /** One instance per request. It may remember its own search between calls.
  * Both generators yield between small steps of work, hold no resources and
@@ -104,7 +117,7 @@ export interface AutopilotProgram {
   next(situation: Situation): Generator<void, AutopilotLeg, void>
 }
 
-export interface AutopilotDraft {
+export interface AutopilotDraft extends TransferShortfall {
   readonly request: AutopilotRequest
   readonly state: 'computing' | 'ready' | 'refused'
   readonly quote: AutopilotQuote | null
@@ -125,6 +138,9 @@ export interface AutopilotDisplay {
   readonly steering: SteeringStatus | null
   /** Fastest warp the pilot allows while it coasts. */
   readonly cap: number
+  /** An extra press at maximum warp can batch normal ticks on a long
+   * transfer. Armed between eligible coasts, cleared on takeover or reload. */
+  readonly fastCoast?: 'available' | 'armed' | 'active' | undefined
   /** The program being considered in the dialog. */
   readonly draft: AutopilotDraft | null
 }

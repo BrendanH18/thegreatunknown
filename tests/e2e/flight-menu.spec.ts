@@ -141,6 +141,9 @@ test('a live slot or active flight change invalidates confirmation even with the
   }
   await update(page, { slots: [saved, sandbox] })
   await button(page, 'Load Sandbox').click()
+  await expect(page.getByRole('alertdialog')).toHaveAccessibleDescription(
+    /You’ll leave Exploration · Earth\. These flights save separately\./,
+  )
   await update(page, { slots: [saved, { ...sandbox, revision: 4 }] })
   await expect(page.getByRole('alertdialog')).toHaveCount(0)
   await button(page, 'New flight').click()
@@ -155,7 +158,7 @@ test('only reviewed loads dispatch and recoverable slots retain a local export',
   page,
 }) => {
   await page.goto(url)
-  await expect(button(page, 'Load Exploration · The Great Unknown')).toBeDisabled()
+  await expect(button(page, 'Load Exploration · The Great Unknown')).toBeHidden()
   await button(page, 'Load Exploration · Earth').click()
   await update(page, { slots: [{ ...saved }] })
   await button(page, 'Load flight').press('Space')
@@ -177,8 +180,8 @@ test('only reviewed loads dispatch and recoverable slots retain a local export',
     notice: '',
     slots: [{ mode: 'sol', revision: 0, time: null, seed: null }],
   })
-  await expect(button(page, 'Load Exploration · Earth')).toBeDisabled()
-  await expect(button(page, 'Export Exploration · Earth')).toBeDisabled()
+  await expect(button(page, 'Load Exploration · Earth')).toBeHidden()
+  await expect(button(page, 'Export Exploration · Earth')).toBeHidden()
   await page.evaluate(() => window.flightMenu.fail(true))
   await button(page, 'Galaxy atlas').click()
   await expect(page.locator('.notice')).toHaveText(/Request failed/)
@@ -200,6 +203,14 @@ test('two flight modes keep three save slots and show only the relevant starts',
     'Exploration · The Great Unknown',
     'Sandbox',
   ])
+  await expect(page.locator('[data-slot][aria-current]')).toHaveAttribute('data-slot', 'sol')
+  const empty = page.locator('[data-slot=unknown]')
+  await expect(empty.locator('.record')).toHaveText('No local save')
+  await expect(empty.getByRole('button')).toHaveCount(0)
+  await update(page, { mode: 'unknown', canListPreserved: true })
+  await expect(empty).toHaveAttribute('aria-current', 'true')
+  await expect(empty.getByRole('button')).toHaveText('Preserved copies')
+  await expect(page.locator('[data-slot=sol]')).not.toHaveAttribute('aria-current')
   await button(page, 'New flight').click()
   const modes = page.getByRole('group', { name: 'Flight mode', exact: true })
   await expect(modes.getByRole('radio')).toHaveCount(2)
@@ -234,13 +245,15 @@ test('new flights use only exact uint32 decimal seeds and explicit approval', as
   await update(page, { notice: 'Storage offline' })
   await button(page, /The Great Unknown/).click()
   await expect(page.getByRole('alertdialog')).toHaveAccessibleDescription(
-    /Seed 0.*may replace the autosave for Exploration · The Great Unknown.*ends your current flight/,
+    /Seed 0.*new Exploration · The Great Unknown save.*You’ll leave Exploration · Earth\. These flights save separately\./,
   )
+  await expect(page.getByRole('alertdialog')).not.toContainText(/backup|previous local save/i)
   await button(page, 'Cancel').click()
   await button(page, /^Earth\b/).click()
   await expect(page.getByRole('alertdialog')).toHaveAccessibleDescription(
-    /Seed 0.*may replace the autosave for Exploration · Earth.*You can restore this flight/,
+    /Seed 0.*Replacing · Exploration · Earth.*first autosave moves this flight to backup.*ends your current flight.*Any previous local save could be lost/,
   )
+  await expect(page.getByRole('alertdialog')).not.toContainText('save separately')
   await button(page, 'Start flight').click()
   await seed.fill('4294967295')
   await button(page, /The Great Unknown/).click()
@@ -257,7 +270,7 @@ test('a new launch reviews the destination autosave again if it changes', async 
   await page.getByRole('radio', { name: 'Sandbox', exact: true }).check()
   await button(page, /^Sandbox · Earth/).click()
   await expect(page.getByRole('alertdialog')).toHaveAccessibleDescription(
-    /may replace the autosave for Sandbox.*You can restore this flight/,
+    /Replacing · Sandbox.*Restore it from Saved flights/,
   )
   await update(page, { slots: [{ ...saved, revision: 6 }, sandbox] })
   await expect(button(page, 'Cancel')).toBeFocused()
@@ -275,13 +288,15 @@ test('starting again after a loss still warns about the chosen autosave', async 
   await expect(button(page, 'New flight')).toHaveAttribute('aria-pressed', 'true')
   await button(page, /^Earth\b/).click()
   const review = page.getByRole('alertdialog')
-  await expect(review).toHaveAccessibleDescription(
-    /may replace the autosave for Exploration · Earth/,
-  )
+  await expect(review).toHaveAccessibleDescription(/Replacing · Exploration · Earth/)
   await expect(review).not.toContainText('ends your current flight')
   await expect(button(page, 'Cancel')).toBeFocused()
   await button(page, 'Cancel').click()
+  await button(page, /The Great Unknown/).click()
+  await expect(review).not.toContainText('You’ll leave')
+  await button(page, 'Cancel').click()
   await button(page, 'Saved flights').click()
+  await expect(page.locator('[data-slot][aria-current]')).toHaveCount(0)
   await expect(button(page, 'Load Exploration · Earth')).toBeEnabled()
   expect(await actions(page)).toEqual([])
 })
@@ -300,6 +315,7 @@ test.describe('touch preview', () => {
     await expect(menu.locator('.row[data-slot] .record')).toHaveCount(3)
     await expect(button(page, 'Copy link')).toBeEnabled()
     await expect(button(page, 'Export Sandbox')).toBeEnabled()
+    await expect(menu.locator('[data-slot=sandbox] .record')).toContainText('Seed 0')
     await button(page, 'Load Sandbox').tap()
     await button(page, 'Cancel').tap()
     await button(page, 'Service').tap()
@@ -309,9 +325,7 @@ test.describe('touch preview', () => {
     await page.setViewportSize({ width: 568, height: 320 })
     await button(page, 'Landing').tap()
     await button(page, 'Practice landing').tap()
-    await expect(page.getByRole('alertdialog')).toContainText(
-      'may replace the autosave for Sandbox',
-    )
+    await expect(page.getByRole('alertdialog')).toContainText('Replacing · Sandbox')
     for (const name of ['Cancel', 'Start flight']) {
       await expect(button(page, name)).toBeInViewport({ ratio: 0.99 })
     }

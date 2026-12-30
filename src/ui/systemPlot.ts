@@ -7,8 +7,12 @@ export class Marker {
   private readonly position = { x: NaN, y: NaN, z: NaN }
   x = 0
   y = 0
+  catalogueName = ''
   name = ''
-  search = ''
+  label = ''
+  caption = ''
+  compact = ''
+  search: string[] = []
   star = false
   index = 0
   radius = 0
@@ -172,13 +176,22 @@ export function plot(surface: ChartSurface, view: Projection) {
 
     function label(m: Marker, color: string) {
       if (!m.visible) return
-      const text = m.name.length > 18 ? m.name.slice(0, 13) + '…' + m.name.slice(-4) : m.name
-      const w = g.measureText(text).width + 10
+      let text = m.caption || m.name
+      let w = g.measureText(text).width + 10
+      // On a phone, keep the selected label beside its marker even if the
+      // usual leader and full name cannot fit on either side of the point.
+      if (m === target && w + 10 > Math.max(m.x, width - m.x)) {
+        text = m.compact
+        w = g.measureText(text).width + 10
+      }
       const side = m.parent && m.x < m.parent.x ? -1 : 1
       const up = m.parent && m.y > m.parent.y ? 24 : -24
       for (const dy of [up, -up, 0, 2 * up, -2 * up])
         for (const dx of [side, -side]) {
-          const left = m.x + (dx === 1 ? 24 : -24 - w)
+          const room = dx === 1 ? width - m.x : m.x
+          const gap = m === target && dy ? Math.min(24, room - w - 2) : 24
+          if (gap < 8) continue
+          const left = m.x + (dx === 1 ? gap : -gap - w)
           const top = m.y + dy - 10
           const right = left + w
           if (

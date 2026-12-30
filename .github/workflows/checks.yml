@@ -75,14 +75,15 @@ jobs:
             artifacts/w10/revisit/*.png
 
   e2e:
-    name: e2e (${{ matrix.browser }}, ${{ matrix.shard }}/4)
+    name: e2e (${{ matrix.browser }}, ${{ matrix.shard }}/5)
     runs-on: ubuntu-24.04
-    timeout-minutes: 35
+    # Leave time to upload traces even when a browser group takes 35 minutes.
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
         browser: [chromium, chrome, webkit]
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5]
     env:
       DIAGNOSTIC_LABEL: ${{ matrix.browser }}-${{ matrix.shard }}
     steps:
@@ -93,12 +94,13 @@ jobs:
         run: pnpm run bundle
       - &browser
         run: bash tests/ci/install-browsers.sh "${{ matrix.browser }}"
-      - run: pnpm run test:e2e --project=${{ matrix.browser }} --shard=${{ matrix.shard }}/4
+      - run: pnpm run test:e2e --project=${{ matrix.browser }} --shard=${{ matrix.shard }}/5
         env:
           TGU_SCREEN_MATRIX: '1'
-          # Leave more room for the long landing and mission flights in group 3.
+          # Keep landing and mission flights separate. Put Observatory links
+          # with missions to leave room for the orbit lesson and shared launches.
           # If Playwright drops the weight hint, --shard still runs every file.
-          PWTEST_SHARD_WEIGHTS: '4:5:3:4'
+          PWTEST_SHARD_WEIGHTS: '7:6:3:4:6'
       - *diagnostics
 
   browser-release:

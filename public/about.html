@@ -67,7 +67,7 @@
             <a data-account hidden href="/account?signup">Get started</a>
             <a data-play href="/play?intro=1">Play now</a>
           </div>
-          <p class="hero-note" data-cloud hidden>Cloud saves sync automatically.</p>
+          <p class="hero-note" data-cloud hidden>Cloud saves for signed-in pilots.</p>
         </div>
         <div class="scene">
           <img
@@ -281,6 +281,7 @@
                 <strong id="sol-title">Earth</strong>
                 <p id="sol-info">
                   New to flight? Learn the controls above Earth, then set a course for the Moon.
+                  <span data-guest-slot="sol"></span>
                 </p>
               </a>
               <a
@@ -298,6 +299,7 @@
                 <strong id="unknown-title">The Great Unknown</strong>
                 <p id="unknown-info">
                   Scan an uncharted world and collect orbital dust to unlock your jump drive.
+                  <span data-guest-slot="unknown"></span>
                 </p>
               </a>
             </div>
@@ -320,6 +322,7 @@
                 <strong id="sandbox-title">Launch Sandbox</strong>
                 <p id="sandbox-info">
                   Fly above Earth, then choose another orbit or practise a landing from Flights.
+                  <span data-guest-slot="sandbox"></span>
                 </p>
               </a>
             </div>
@@ -338,7 +341,8 @@
                 />
               </svg>
               <span
-                ><strong>Cloud saves</strong> · Pick up where you left off on another device.</span
+                ><strong>Cloud saves</strong> · Sign in on another device to pick up where you left
+                off.</span
               >
             </p>
           </div>

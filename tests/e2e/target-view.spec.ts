@@ -105,6 +105,32 @@ test('target choices follow shorter and reordered lists and updated discovery na
   expect(await actions(page)).toEqual([{ type: 'target', id: 'earth' }])
 })
 
+test('a saved alias matching a neighbour keeps distinct visible and accessible targets', async ({
+  page,
+}) => {
+  await page.goto(url)
+  await page.evaluate(() => window.targetView.replaceTargets(['earth', 'moon'], 'earth', 'Moon'))
+  const alias = 'Earth (alias Moon)'
+  await expect(choose(page)).toHaveAccessibleDescription(alias)
+  await expect(frame(page)).toHaveAccessibleName('Frame target · ' + alias)
+  const picker = page.getByRole('dialog', { name: 'Select target' })
+  const option = (name: string) => picker.getByRole('button', { name, exact: true })
+  await choose(page).click()
+  await expect(option(alias)).toHaveText(alias)
+  await expect(option(alias)).toBeFocused()
+  await expect(option('Moon')).toHaveText('Moon')
+  await option('Moon').click()
+  await expect(choose(page)).toHaveAccessibleDescription('Moon')
+  await choose(page).click()
+  await expect(option('Moon')).toBeFocused()
+  await option(alias).press('Enter')
+  await expect(choose(page)).toHaveAccessibleDescription(alias)
+  expect(await actions(page)).toEqual([
+    { type: 'target', id: 'moon' },
+    { type: 'target', id: 'earth' },
+  ])
+})
+
 test('a cancelled press does nothing and a mouse click releases held flight keys', async ({
   page,
 }) => {

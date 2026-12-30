@@ -1,15 +1,24 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { createJobs, createRandom, defaultSettings } from '../core'
 import type { Dispatch, Session } from '../core/contracts'
+import type { createHud } from '../ui'
 import { solarSystem } from '../universe'
 import { createPlay } from './play'
 
 let human: Dispatch
 const update = vi.fn<(session: Session) => void>()
 vi.mock('../ui', () => ({
-  createHud(_root: HTMLElement, dispatch: Dispatch) {
+  createHud(_root: HTMLElement, dispatch: Dispatch): ReturnType<typeof createHud> {
     human = dispatch
-    return { update, dispose() {} }
+    return {
+      update,
+      trayInstruments: () => false,
+      dismissPanel() {},
+      landingVisible() {},
+      stationVisible() {},
+      stats: () => ({}),
+      dispose() {},
+    }
   },
 }))
 afterEach(() => vi.unstubAllGlobals())

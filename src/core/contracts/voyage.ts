@@ -73,6 +73,8 @@ export interface JumpQuote {
   readonly cooldownSeconds: number
   readonly afterJumpSeconds: number
   readonly blocked: string | null
+  /** Sandbox pilots can refuel at any star, even after spending their last fare. */
+  readonly freeService?: boolean
   /** Atlas preview only. Reviewing this fare prepares the clock before confirmation. */
   readonly preparation?: string
 }

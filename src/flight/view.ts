@@ -500,6 +500,7 @@ export async function openView(
             earthStatus() === 'ready',
           seconds,
           mapWidth,
+          queue?.slow() ?? false,
         )
     }
     observer.observe(canvas)

@@ -3,9 +3,25 @@ import type {
   LandingCommand,
   LandingDisplay,
   LandingMode,
+  Session,
   Settings,
 } from '../core/contracts'
+import { driftRequired, driftWarning } from '../core/landing'
+import { bearingSteps, surveyApproachDrift } from '../core/missions'
+import { flightWarning } from '../game/guide'
 import { createExpedition } from './expedition'
+import {
+  brakeAdvice,
+  climbAdvice,
+  canBrake,
+  canFinishStop,
+  fuelAdvice,
+  lowFuelCue,
+  lowRateCue,
+  panelDescentAdvice,
+  roughSite,
+  thrustAdvice,
+} from './landingRisk'
 import { focusFlight } from './menus'
 import { modal } from './movementKeys'
 import { measure, writeReading } from './readings'
@@ -13,6 +29,8 @@ import landingStyles from './landing.css?inline'
 import expeditionStyles from './expedition.css?inline'
 
 const axes = ['vertical', 'east', 'north'] as const
+const driftAdvice = 'Reduce drift below 0.5 m/s'
+const rateKeys = ' ↑↓ vertical · ←→ east · Shift ↑↓ north.'
 type Axis = (typeof axes)[number]
 const names = { vertical: 'Vertical', east: 'East', north: 'North' }
 const directions = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW']
@@ -45,8 +63,16 @@ function signed(value: number) {
 function percent(value: number) {
   return fixed(value * 100) + '%'
 }
+function powerLabel(value: number) {
+  return value > 0 && value < 0.001 ? '<0.1%' : percent(value)
+}
 function coordinates(lat: number, lon: number) {
   return fixed(lat, 5) + '°, ' + fixed(lon, 5) + '°'
+}
+
+function externalGuidance(session?: Pick<Session, 'autopilot' | 'planner'>) {
+  if (session?.autopilot?.engaged) return 'Autopilot'
+  return session?.planner?.guidance ? 'Guidance' : ''
 }
 
 export function createLandingPanel(
@@ -77,9 +103,10 @@ export function createLandingPanel(
       <button class="ldClose" aria-label="Close surface flight" title="Close surface flight">
         <svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20"><path d="m4 4 12 12m0-12L4 16"/></svg>
       </button>
+      <small class="ldPausedLabel">Paused</small>
     </div>
     <div class="ldReadings">
-      <div class="ldMotion">
+      <div class="ldMotion" role="group" aria-label="Pad gap and speeds relative to the ground">
         <div><small>Pad gap</small><b></b> <span></span></div>
         <div><small>Vertical</small><b></b> <span></span></div>
         <div><small>Drift</small><b></b> <span></span></div>
@@ -88,7 +115,9 @@ export function createLandingPanel(
       <div class="ldLine"><span>Tilt <b class="ldTilt"></b></span><span>Slope <b class="ldSlope"></b></span><b class="ldSite"></b></div>
       <div class="ldLine"><span>Throttle <b class="ldPower"></b></span><span>Hover <b class="ldHover"></b></span><span>Fuel <b class="ldFuel"></b></span></div>
       <div class="ldGauge" aria-hidden="true"><i></i><span></span></div>
-      <div class="ldMission" role="status" aria-label="Mission"></div>
+      <div class="ldPilot" role="status"></div>
+      <div class="ldForecast" role="status"></div>
+      <div class="ldMission" role="status" hidden>Mission · <span></span></div>
       <div class="ldBearing"></div>
     </div>
     <div class="ldTools">
@@ -114,6 +143,7 @@ export function createLandingPanel(
         ${axes.map((axis) => `<button title="Adjust ${axis} speed target"><small>${names[axis]}</small><b></b> m/s</button>`).join('')}
       </div>
       <button class="ldMore">+</button>
+      <span class="ldTrim" aria-hidden="true"></span>
       <input type="range">
     </div>
     <form hidden>
@@ -153,7 +183,10 @@ export function createLandingPanel(
   const bar = find('.ldGauge i'),
     tick = find('.ldGauge span')
   const warning = find('.ldWarn'),
+    pilot = find('.ldPilot'),
+    forecast = find('.ldForecast'),
     mission = find('.ldMission'),
+    missionText = find('.ldMission span'),
     bearing = find('.ldBearing')
   const note = find('.ldNote'),
     help = find('.ldHelp')
@@ -167,10 +200,12 @@ export function createLandingPanel(
     close = button('Close')
   const fold = button('Fold'),
     tools = find('.ldTools')
+  const readings = find('.ldReadings')
   const modeRow = find('.ldModes'),
     auto = button('Auto')
   const direct = { manual: button('Manual'), level: button('Level'), rate: button('Rate') }
   const adjust = find('.ldAdjust'),
+    trimLabel = find('.ldTrim'),
     choices = find('.ldAxes')
   const targets = [...choices.querySelectorAll('button')].map((node, index) => ({
     node,
@@ -201,20 +236,27 @@ export function createLandingPanel(
     next = 0
   let phase: GearPhase = 'free',
     mode: LandingMode = 'manual',
+    external = '',
     axis: Axis = 'vertical'
   let flying = false,
+    paused = false,
     enabled = false,
     autoMenu = false
   let body = '',
     hazard = '',
+    lastAssignment = '',
     lat = 0,
     lon = 0,
     targetLat = NaN,
     targetLon = NaN
-  let power = 0,
+  let throttleDemand = 0,
     hoverLevel = 0,
+    hasFuel = false,
     ticks = 1,
     nearGround = false,
+    inFinalApproach = false,
+    stopPending = false,
+    roughApproach = false,
     settling = false,
     nightOn = false,
     rings = 0
@@ -230,7 +272,7 @@ export function createLandingPanel(
   )
 
   function issue(command: LandingCommand) {
-    if (deck.hidden || field.walking || lifetime.signal.aborted) return
+    if (paused || deck.hidden || field.walking || lifetime.signal.aborted) return
     if (command.type !== 'close' && !enabled) return
     commands++
     next = 0
@@ -247,13 +289,75 @@ export function createLandingPanel(
     range.min = String(rate ? -limit : 0)
     range.max = String(rate ? limit : 1)
     range.step = rate ? '0.1' : '0.001'
-    range.value = String(rate ? demand[axis] : power)
-    range.ariaValueText = rate ? signed(demand[axis]) + ' m/s' : percent(power)
+    range.value = String(rate ? demand[axis] : throttleDemand)
+    const value = rate ? signed(demand[axis]) + ' m/s' : powerLabel(throttleDemand)
+    range.ariaValueText = value
+    if (rate) writeReading(trimLabel, names[axis] + '\n' + value)
     for (const target of targets) {
       target.node.ariaPressed = String(target.axis === axis)
       writeReading(target.value, signed(demand[target.axis]))
     }
   }
+
+  function guidance() {
+    if (!enabled || !form.hidden || !hasFuel) return ''
+    if (phase === 'offline')
+      return 'Keep clear of the ground. Hover uses fuel. Climb away if retry fails.'
+    if (phase === 'supported')
+      return hoverLevel < 1 ? 'Launch sets a 3 m/s climb. Choose Zero rates to hover.' : ''
+    if (settling) return 'Wait for stable support before launch.'
+    if (mode === 'ascent')
+      return 'To orbit guides the climb, coast and final burn. Cut cancels ascent.'
+    if (mode === 'approach' && roughApproach)
+      return 'At hover, choose Rate. Adjust East or North to find a clear site.'
+    if (mode === 'approach') return 'At a low hover, choose Rate and Settle −0.5 over clear ground.'
+    if (lastAssignment === bearingSteps.zero || lastAssignment === bearingSteps.slowing)
+      return `Zero rates can take minutes. Drift may rise at first. At ${surveyApproachDrift} m/s or less, choose Auto → Approach.`
+    if (lastAssignment === bearingSteps.coastDown)
+      return 'Choose Cut to stop Rate. Watch Pad gap as you coast down to 4.5 km.'
+    if (lastAssignment === bearingSteps.coastFree)
+      return 'Choose Cut to stop Rate. Close this panel to scan.'
+    if (lastAssignment === bearingSteps.approach)
+      return 'Choose Auto → Approach to reach a low hover.'
+    if (autoMenu)
+      return 'Approach slows to a low hover. To orbit guides ascent. Neither follows a mark.'
+    if (external) return 'Manual cuts thrust. Adjusting throttle takes control.'
+    if (mode === 'rate') {
+      if (roughApproach)
+        return 'Watch Pad gap. Climb if needed, then try another direction.' + rateKeys
+      if (demand.vertical > 0)
+        return '↑↓ adjust climb. Zero rates to hover. On airless worlds, try Auto → To orbit once clear.'
+      if (demand.vertical < 0)
+        return 'Aim for 0.5 m/s down, drift below 0.5 m/s and tilt below 5°.' + rateKeys
+      if (demand.east || demand.north)
+        return 'Zero rates stops drift in a hover. Settle slows drift as you descend.' + rateKeys
+      return 'Hover uses fuel. Choose Settle −0.5 to land on clear ground.' + rateKeys
+    }
+    return (
+      (mode === 'level' ? 'Level keeps you upright. ' : 'Choose Level to stop spinning. ') +
+      '↑↓ trim thrust. Hover balances weight when upright.'
+    )
+  }
+
+  // On a short phone only the first row may be visible. Reserve the
+  // same spot for Settle before and after selecting Rate, so a repeated
+  // tap on Rate never starts the descent. Keep one button and tab stop.
+  const short = window.matchMedia?.(
+    '(orientation: portrait) and (300px <= width) and (height < 700px)',
+  )
+  function placeSettle() {
+    if (short?.matches) auto.before(settle)
+    else zero.before(settle)
+  }
+  if (short?.matches) placeSettle()
+  short?.addEventListener(
+    'change',
+    () => {
+      placeSettle()
+      controls()
+    },
+    options,
+  )
 
   function controls() {
     const pilot = mode === 'approach' || mode === 'ascent'
@@ -261,13 +365,16 @@ export function createLandingPanel(
     const rate = mode === 'rate'
     const edit = !form.hidden
     const fly = flying && !edit
-    fold.ariaExpanded = String(!tools.hidden)
-    mark.hidden = !enabled
+    fold.ariaExpanded = String(!paused && !tools.hidden)
+    fold.disabled = paused
+    close.hidden = paused
+    mark.hidden = paused || !enabled
     mark.ariaExpanded = String(edit)
-    cut.hidden = !flying
+    cut.hidden = paused || !flying
     modeRow.hidden = !fly
     for (const key of ['manual', 'level', 'rate'] as const)
-      direct[key].ariaPressed = String(mode === key)
+      direct[key].ariaPressed = String(!external && mode === key)
+    direct.manual.ariaDescription = external ? 'Take control and cut thrust' : ''
     auto.ariaExpanded = String(guided)
     auto.ariaPressed = String(pilot)
     auto.disabled = pilot
@@ -276,7 +383,8 @@ export function createLandingPanel(
     match.hidden = adjust.hidden || rate
     match.disabled = !(hoverLevel >= 0 && hoverLevel <= 1)
     zero.hidden = adjust.hidden || !rate
-    settle.hidden = zero.hidden || phase === 'offline'
+    settle.disabled = zero.hidden || phase === 'offline'
+    settle.hidden = short?.matches ? !fly || autoMenu : settle.disabled
     approach.hidden = ascent.hidden = !fly || !guided
     approach.ariaPressed = String(mode === 'approach')
     ascent.ariaPressed = String(mode === 'ascent')
@@ -289,30 +397,19 @@ export function createLandingPanel(
     writeReading(night, nightOn ? 'Night ' + rings + '\u00a0m' : 'Night view')
     night.ariaDescription = nightOn ? 'Range rings every ' + rings + ' metres' : ''
     outside.hidden = launch.hidden = !enabled || phase !== 'supported' || edit
+    launch.disabled = !hasFuel
+    launch.ariaDescription = hasFuel ? '' : 'No fuel for liftoff'
     if (!adjust.hidden) syncTrim()
-    help.hidden = !fly
-    if (phase === 'offline') {
-      writeReading(help, 'Keep clear of the ground. Hover uses fuel. Climb away if retry fails.')
-      return
-    }
-    writeReading(
-      help,
-      guided
-        ? 'Approach slows to a low hover. To orbit climbs under power. Neither follows a mark.'
-        : rate
-          ? 'Aim for 0.5 m/s down, drift below 0.5 m/s and tilt below 5°. ↑↓ vertical · ←→ east · Shift ↑↓ north.'
-          : (mode === 'level' ? 'Level keeps you upright. ' : 'Steer with flight controls. ') +
-            '↑↓ trim thrust. Hover balances weight when upright.',
-    )
+    writeReading(help, guidance())
   }
 
   function trim(value: number) {
-    if (!flying || adjust.hidden) return
+    if (paused || !flying || adjust.hidden) return
     if (mode === 'rate') {
       demand[axis] = value
       issue({ type: 'rate', ...demand })
     } else {
-      power = value
+      throttleDemand = value
       issue({ type: 'throttle', value })
     }
     syncTrim()
@@ -322,8 +419,12 @@ export function createLandingPanel(
     trim(range.valueAsNumber)
   }
   range.addEventListener('input', () => trim(range.valueAsNumber), options)
-  less.onclick = () => step(-1)
-  more.onclick = () => step(1)
+  less.onclick = (event) => {
+    if (!repeatedChoice(event)) step(-1)
+  }
+  more.onclick = (event) => {
+    if (!repeatedChoice(event)) step(1)
+  }
   match.onclick = () => trim(hoverLevel)
   function preset(vertical: number) {
     if (mode !== 'rate') return
@@ -331,25 +432,82 @@ export function createLandingPanel(
     demand.east = demand.north = 0
     trim(vertical)
   }
-  settle.onclick = () => preset(-0.5)
-  zero.onclick = () => preset(0)
+  settle.onclick = (event) => {
+    if (!repeatedChoice(event)) preset(-0.5)
+  }
+  zero.onclick = (event) => {
+    if (repeatedChoice(event)) return
+    preset(0)
+    // On a short screen only one row may fit. Keep the axes in reach
+    // over rough ground and bring back Settle once the site clears.
+    if (short?.matches && (nearGround || inFinalApproach) && event.detail) {
+      rememberChoice(event)
+      revealChoice(roughApproach ? choices : settle)
+    }
+  }
   for (const target of targets)
-    target.node.onclick = () => {
+    target.node.onclick = (event) => {
+      if (repeatedChoice(event)) return
       axis = target.axis
       syncTrim()
     }
+  // On a short phone the direct keys replace the Auto choices in place.
+  // Quick repeats stay with the original spot, even in a burst of taps.
+  // Leave Cut, keyboard input and taps elsewhere available immediately.
+  let lastChoice: { x: number; y: number; at: number } | undefined
+  function rememberChoice(event: MouseEvent) {
+    lastChoice =
+      event.detail > 0 ? { x: event.clientX, y: event.clientY, at: event.timeStamp } : undefined
+  }
+  function repeatedChoice(event: MouseEvent) {
+    if (
+      lastChoice &&
+      event.detail > 0 &&
+      event.timeStamp - lastChoice.at < 500 &&
+      Math.hypot(event.clientX - lastChoice.x, event.clientY - lastChoice.y) <= 12
+    ) {
+      lastChoice.at = event.timeStamp
+      return true
+    }
+    lastChoice = undefined
+    return false
+  }
   for (const key of ['manual', 'level', 'rate'] as const)
-    direct[key].onclick = () => {
+    direct[key].onclick = (event) => {
+      if (repeatedChoice(event)) return
       autoMenu = false
-      if (key !== mode) issue({ type: 'mode', mode: key })
+      if (key === 'rate' && lastAssignment === bearingSteps.zero && short?.matches)
+        rememberChoice(event)
+      if (key !== mode || external) issue({ type: 'mode', mode: key })
       else controls()
     }
-  auto.onclick = () => {
+  const autoLabel = document.createElement('span')
+  autoLabel.textContent = auto.textContent
+  const backLabel = document.createElement('span')
+  backLabel.textContent = '‹ Modes'
+  auto.replaceChildren(autoLabel, backLabel)
+  function revealChoice(choice: HTMLElement) {
+    // The pilot may have scrolled down to a mark or mission. Reveal
+    // command feedback on a tap, without fighting later scrolling.
+    deck.scrollTop = readings.scrollTop = 0
+    choice.scrollIntoView({ block: 'nearest' })
+  }
+  auto.onclick = (event) => {
+    if (autoMenu) rememberChoice(event)
+    else lastChoice = undefined
     autoMenu = !autoMenu
     controls()
+    revealChoice(autoMenu ? approach : auto)
   }
-  approach.onclick = () => issue({ type: 'mode', mode: 'approach' })
-  ascent.onclick = () => issue({ type: 'mode', mode: 'ascent' })
+  for (const [choice, program] of [
+    [approach, 'approach'],
+    [ascent, 'ascent'],
+  ] as const)
+    choice.onclick = (event) => {
+      rememberChoice(event)
+      revealChoice(choice)
+      issue({ type: 'mode', mode: program })
+    }
   cut.onclick = () => issue({ type: 'cut' })
   close.onclick = () => {
     issue({ type: 'close' })
@@ -359,7 +517,9 @@ export function createLandingPanel(
   outside.onclick = () => {
     if (!outside.hidden) issue({ type: 'disembark' })
   }
-  pace.onclick = () => issue({ type: 'pace' })
+  pace.onclick = (event) => {
+    if (!repeatedChoice(event)) issue({ type: 'pace' })
+  }
   night.onclick = () => issue({ type: 'night' })
   retry.onclick = () => issue({ type: 'retry' })
   fold.onclick = () => {
@@ -446,6 +606,7 @@ export function createLandingPanel(
     'keydown',
     (event) => {
       if (
+        paused ||
         !flying ||
         deck.hidden ||
         root.hidden ||
@@ -494,7 +655,14 @@ export function createLandingPanel(
     writeReading(item.unit, unit ?? '')
   }
 
-  function update(display: LandingDisplay, visible: boolean, assignment = '') {
+  function update(
+    display: LandingDisplay,
+    visible: boolean,
+    assignment = '',
+    flightPaused = false,
+    holdHint = '',
+    session?: Pick<Session, 'flight' | 'autopilot' | 'planner'>,
+  ) {
     if (lifetime.signal.aborted) return
     if (!visible || !display.active) {
       if (!deck.hidden) {
@@ -504,12 +672,39 @@ export function createLandingPanel(
       }
       return
     }
+    const pausedFlight = flightPaused ? session?.flight : undefined
+    const pauseChanged = paused !== flightPaused
+    if (pauseChanged) {
+      paused = flightPaused
+      deck.classList.toggle('ldPaused', paused)
+      // Leave the pilot's draft, fold state, scroll position and selected
+      // axis alone. The readouts and safety notices stay accessible.
+      tools.inert = paused
+    }
+    const fuelAvailable = display.fuel > 0
     const critical =
       display.phase === 'crashed' ||
       display.phase === 'fault' ||
       display.phase === 'offline' ||
-      display.fuel <= 0
-    const instruction = critical ? '' : assignment
+      !fuelAvailable
+    // A dry tank rules out liftoff. It does not prevent a field
+    // excursion or filing the report that survived a reload.
+    let instruction = !critical || display.phase === 'supported' ? assignment : ''
+    // Once Approach is flying, its hover and Settle prompts take over.
+    const recovering =
+      display.mode === 'approach' ||
+      (display.mode === 'rate' && display.vertical <= 0 && display.reading.gap < 40)
+    if (
+      (recovering || display.settling) &&
+      (instruction === bearingSteps.approach ||
+        instruction === bearingSteps.approaching ||
+        instruction === bearingSteps.zero ||
+        instruction === bearingSteps.slowing ||
+        instruction === bearingSteps.brake ||
+        instruction === bearingSteps.climb ||
+        instruction === bearingSteps.check)
+    )
+      instruction = ''
     const returning = field.walking
     if (display.excursion) {
       phase = display.phase
@@ -530,18 +725,27 @@ export function createLandingPanel(
       display.phase !== 'fault' &&
       display.phase !== 'preparing'
     const now = performance.now()
+    // Manual means no local assist. A program started outside the deck can
+    // still own the ship. Orbital Approach uses the same computer itself.
+    const controller = display.mode === 'manual' ? externalGuidance(session) : ''
     const changed =
       returning ||
+      external !== controller ||
       mode !== display.mode ||
       phase !== display.phase ||
       enabled !== ready ||
       body !== ground.bodyId
     const near = ground.gap <= 4 || display.phase !== 'free'
+    // The ship's centre can shift as the pads settle on a slope.
+    const siteHazard = display.siteHazard || ground.hazard
     // Changes to the available controls bypass the telemetry sampling interval.
     const hoverUnavailable = !(display.hover >= 0 && display.hover <= 1)
+    const requested = display.throttleDemand ?? display.throttle
     const refresh =
       changed ||
-      mission.textContent !== instruction ||
+      pauseChanged ||
+      hasFuel !== fuelAvailable ||
+      lastAssignment !== assignment ||
       settling !== display.settling ||
       deck.hidden ||
       near !== nearGround ||
@@ -552,8 +756,8 @@ export function createLandingPanel(
     if (
       !refresh &&
       now < next &&
-      hazard === ground.hazard &&
-      Boolean(power) === Boolean(display.throttle) &&
+      hazard === siteHazard &&
+      Boolean(throttleDemand) === Boolean(requested) &&
       Object.is(targetLat, display.target?.latitude ?? NaN) &&
       Object.is(targetLon, display.target?.longitude ?? NaN)
     )
@@ -561,6 +765,12 @@ export function createLandingPanel(
     samples++
     next = now + 100
     if (changed || deck.hidden) {
+      stopPending = false
+      // A fuel check can outlast the repeat window. Time the replacement
+      // from when the direct keys actually return under the pilot's finger.
+      if (deck.hidden) lastChoice = undefined
+      else if (autoMenu && lastChoice && (display.mode === 'approach' || display.mode === 'ascent'))
+        lastChoice.at = now
       if (returning || deck.hidden || !ready || body !== ground.bodyId || phase !== display.phase) {
         form.hidden = true
         if (returning || deck.hidden || phase !== display.phase) tools.hidden = false
@@ -570,14 +780,21 @@ export function createLandingPanel(
       axis = 'vertical'
     }
     if (deck.hidden) deck.hidden = false
+    const showRates =
+      mode !== 'rate' && (assignment === bearingSteps.zero || assignment === bearingSteps.slowing)
+    const showAuto = lastAssignment === bearingSteps.slowing && assignment === bearingSteps.approach
     mode = display.mode
+    external = controller
     phase = display.phase
     body = ground.bodyId
-    hazard = ground.hazard
+    hazard = siteHazard
+    lastAssignment = assignment
+    roughApproach = roughSite(ground.gap, hazard)
     enabled = ready
     flying = ready && phase !== 'supported'
     ticks = display.pace
     nearGround = near
+    inFinalApproach = ground.gap <= 40
     settling = display.settling
     nightOn = !!display.night
     rings = display.nightRings ?? 0
@@ -586,17 +803,38 @@ export function createLandingPanel(
     targetLat = display.target?.latitude ?? NaN
     targetLon = display.target?.longitude ?? NaN
     const sync =
-      (display.throttle !== power && mode !== 'rate') ||
+      (requested !== throttleDemand && mode !== 'rate') ||
       display.vertical !== demand.vertical ||
       display.east !== demand.east ||
       display.north !== demand.north
-    power = display.throttle
+    throttleDemand = requested
     hoverLevel = display.hover
+    hasFuel = fuelAvailable
+    const power = hasFuel ? display.throttle : 0
     for (const key of axes) demand[key] = display[key]
     if (refresh) controls()
-    else if (!adjust.hidden && sync) syncTrim()
+    else {
+      if (!adjust.hidden && sync) syncTrim()
+      writeReading(help, guidance())
+    }
 
-    const state = settling ? 'Settling' : phases[phase] || (enabled ? modes[mode] : 'Standby')
+    const drift = Math.hypot(ground.east, ground.north)
+    const hovering =
+      enabled &&
+      phase === 'free' &&
+      mode === 'rate' &&
+      power > 0 &&
+      !hoverUnavailable &&
+      !display.vertical &&
+      !display.east &&
+      !display.north &&
+      Math.abs(ground.vertical) < 0.08 &&
+      drift < 0.08 &&
+      ground.tilt < 5
+    const assist = external || modes[mode]
+    const state = settling
+      ? 'Settling'
+      : phases[phase] || (paused && hovering ? 'Rate assist · Hover' : enabled ? assist : 'Standby')
     if (refresh || title.textContent !== ground.name)
       fold.ariaDescription = ground.name + ' · ' + state
     writeReading(title, ground.name)
@@ -608,7 +846,6 @@ export function createLandingPanel(
       ground.vertical < -0.005 ? 'Down' : ground.vertical > 0.005 ? 'Up' : 'Vertical',
     )
     read(1, Math.abs(ground.vertical))
-    const drift = Math.hypot(ground.east, ground.north)
     const direction = Math.round((4 * Math.atan2(ground.east, ground.north)) / Math.PI)
     writeReading(
       motion[2]!.label,
@@ -619,8 +856,8 @@ export function createLandingPanel(
     writeReading(slope, fixed(ground.slope) + '°')
     writeReading(site, hazard || !ground.eligible ? 'Check site' : '✓ Clear site')
     site.classList.toggle('ldCaution', !!hazard || !ground.eligible)
-    writeReading(thrust, percent(power))
-    writeReading(hover, percent(hoverLevel))
+    writeReading(thrust, powerLabel(power))
+    writeReading(hover, powerLabel(hoverLevel))
     writeReading(
       fuel,
       (display.fuel > 0 && display.fuel < 1 ? '<1' : fixed(display.fuel, 0)) + ' kg',
@@ -629,34 +866,189 @@ export function createLandingPanel(
     if (tick.hidden !== match.disabled) tick.hidden = match.disabled
     tick.style.left = percent(hoverLevel)
     const final = flying && ground.gap < 40 && ground.vertical <= 0
-    const fast = final && ground.vertical < -0.7,
-      sideways = final && drift >= 0.5
+    const descent = flying ? panelDescentAdvice(display, session) : ''
+    const sideways = final && drift >= 0.5
     const tipped = final && ground.tilt >= 5
-    vertical.value.classList.toggle('ldCaution', fast)
+    vertical.value.classList.toggle('ldCaution', !!descent)
     motion[2]!.value.classList.toggle('ldCaution', sideways)
     tilt.classList.toggle('ldCaution', tipped)
-    deck.classList.toggle('ldCritical', critical)
-    const advice = fast
-      ? 'Slow descent to 0.5 m/s'
-      : sideways
-        ? 'Reduce drift below 0.5 m/s'
-        : tipped
-          ? 'Level to under 5° tilt'
-          : ''
-    writeReading(
-      warning,
-      phase === 'crashed' || phase === 'fault'
-        ? display.message || phases[phase]
-        : display.fuel <= 0
-          ? 'Fuel exhausted'
-          : phase === 'offline'
-            ? 'Landing gear offline · climb or retry'
-            : hazard || (!ground.eligible ? 'Landing unavailable' : advice),
-    )
+    const urgent = descent === brakeAdvice || descent === thrustAdvice
+    deck.classList.toggle('ldCritical', critical || urgent)
+    const advice = descent || (sideways ? driftAdvice : tipped ? 'Level to under 5° tilt' : '')
+    // Above the 5 km local approach, the site under the orbit can change
+    // every second. Keep “Check site” but give the command status its line.
+    const notice = display.refused || display.approachNotice
+    const deferSite = notice && flying && phase === 'free' && hasFuel && ground.gap > 5000
+    let caution = (!deferSite && hazard) || (!ground.eligible ? 'Landing unavailable' : advice)
+    if (phase === 'offline')
+      caution = hasFuel ? 'Landing gear offline · climb or retry' : 'Landing gear offline · retry'
+    // The site still reads “Check site”. Keep a forecast or the brake
+    // command visible above the changing terrain during a fast fall.
+    else if (descent && (!final || urgent)) caution = descent
+    if (phase === 'crashed' || phase === 'fault') caution = display.message || phases[phase]
+    else if (!hasFuel) {
+      const empty = throttleDemand > 0 ? 'No fuel · Thrust off' : 'Fuel exhausted'
+      // On the pads the mission can pair the empty tank warning with
+      // an action the pilot can still take, such as Scan. Keep one line.
+      if (
+        phase === 'supported' &&
+        !caution &&
+        !throttleDemand &&
+        assignment.startsWith('Out of fuel · ')
+      ) {
+        caution = assignment
+        instruction = ''
+      } else caution = caution ? caution + ' · ' + empty : empty
+    }
+    let showStop = false
+    if (
+      !critical &&
+      flying &&
+      (phase === 'free' || phase === 'contact') &&
+      !external &&
+      !settling &&
+      mode !== 'ascent' &&
+      (descent === fuelAdvice || (!descent && display.message.startsWith('Low fuel')))
+    ) {
+      showStop =
+        stopPending &&
+        mode === 'rate' &&
+        phase === 'free' &&
+        !paused &&
+        !autoMenu &&
+        !notice &&
+        !!session &&
+        canFinishStop(display, session.flight)
+      caution = showStop
+        ? 'Low fuel · Zero rates to stop'
+        : lowFuelCue(display, session?.flight, autoMenu, short?.matches)
+    }
+    // The mission below the gauges can be unrelated to the landing.
+    // Rate holds altitude. Keep the next step visible over falling terrain
+    // and warn in time to stop a sideways move into rising ground.
+    let landingStep = ''
+    if (
+      !paused &&
+      flying &&
+      !autoMenu &&
+      inFinalApproach &&
+      phase === 'free' &&
+      !notice &&
+      hasFuel &&
+      descent !== fuelAdvice &&
+      !display.message.startsWith('Low fuel')
+    ) {
+      const rough = roughApproach && caution === hazard
+      const translating = mode === 'rate' && (demand.east || demand.north)
+      const lowRate = lowRateCue(display)
+      if (lowRate) caution = lowRate
+      else if (
+        mode === 'rate' &&
+        ground.gap <= 5 &&
+        !hoverUnavailable &&
+        ((rough && (demand.vertical < 0.8 || translating)) || (!caution && translating))
+      ) {
+        caution = translating ? 'Low gap · Zero rates, then climb' : climbAdvice
+      } else if (mode === 'approach' && display.message.startsWith('Hover ·')) {
+        if (rough) caution += ' · Rate to move'
+        else landingStep = 'To land · Rate → Settle −0.5'
+      } else if (hovering) {
+        if (rough) caution += ' · Adjust East or North'
+        else landingStep = 'To land · choose Settle −0.5 below'
+      } else if (translating && !demand.vertical) {
+        // The drift caution replaces the pilot line as the site clears.
+        // Keep the command visible without displacing a landing hazard.
+        const stop = 'Zero rates to stop drift'
+        if (rough) caution += ' · Zero rates to stop'
+        else if (caution === driftAdvice && power > 0 && !hoverUnavailable) caution = stop
+        else landingStep = stop
+        showStop = !hazard && ((!caution && !holdHint) || caution === stop)
+      }
+    }
+    stopPending = showStop
+    // Short phones have space for one line above the thrust readout.
+    const heavy =
+      caution === thrustAdvice && display.refused && display.message === 'Too heavy to hover'
+    writeReading(warning, heavy ? 'Impact risk · ' + display.message : caution)
     // The normal objective strip is hidden while the landing panel owns the HUD.
     // Keep mission instructions separate from terrain and gear warnings.
-    writeReading(mission, instruction)
-    writeReading(note, display.message === warning.textContent ? '' : display.message)
+    const modesMenu = autoMenu && short?.matches
+    const backToRate = 'Modes → Rate → Zero rates'
+    if (instruction === bearingSteps.zero && modesMenu) instruction = backToRate
+    if (
+      instruction === bearingSteps.slowing &&
+      !paused &&
+      !tools.hidden &&
+      !pace.hidden &&
+      !pace.disabled &&
+      mode === 'rate' &&
+      ticks === 1
+    )
+      instruction += ' · Pace 4×'
+    writeReading(missionText, instruction)
+    if (mission.hidden === !!instruction) mission.hidden = !instruction
+    // A short portrait screen may fit only one row. Reveal the next
+    // command once at each handover. Leave later scrolling and edits alone.
+    if (
+      (showRates || showAuto) &&
+      short?.matches &&
+      mode === 'rate' &&
+      !paused &&
+      !tools.hidden &&
+      !zero.hidden &&
+      !display.vertical &&
+      !display.east &&
+      !display.north
+    ) {
+      if (showRates) revealChoice(zero)
+      else if (zero.getBoundingClientRect().bottom > tools.getBoundingClientRect().top)
+        revealChoice(auto)
+    }
+    // On short phones the Auto buttons can scroll the note out of view.
+    // Show the result once beside the instruments, behind safety warnings.
+    const showNotice = !critical && !caution && notice
+    const feedback =
+      modesMenu && display.message === driftRequired
+        ? driftWarning + ' · ' + backToRate
+        : display.message
+    writeReading(
+      note,
+      heavy || showNotice || display.message === warning.textContent ? '' : display.message,
+    )
+    writeReading(
+      pilot,
+      showNotice
+        ? feedback
+        : (!critical && !caution && (holdHint || landingStep)) || (paused ? note.textContent : ''),
+    )
+    // A zero sample can be a deliberate coast. Level leaves thrust to
+    // the pilot, and a scheduled burn need not brake the ship.
+    const autopilot = session?.autopilot
+    const local =
+      flying &&
+      !autopilot?.engaged &&
+      !session?.planner?.guidance &&
+      (mode === 'ascent' || mode === 'approach' || mode === 'rate')
+    const guided =
+      pausedFlight &&
+      (autopilot?.engaged
+        ? autopilot.request?.program === 'descend' ||
+          (autopilot.request?.program === 'ascend' && autopilot.phase === 'steering')
+        : local) &&
+      canBrake(pausedFlight, display, local ? 'local' : 'orbital')
+    // Pausing can retain the last local burn even when it will run dry.
+    const conditional = guided || (!local && power > 0 && !urgent && descent !== fuelAdvice)
+    const prediction =
+      pausedFlight && !settling && phase !== 'supported'
+        ? (flightWarning(pausedFlight, conditional ? 'powered' : 'unpowered') ?? '')
+        : ''
+    const checkThrust = power > 0 && prediction === 'Impact risk · Thrust off'
+    writeReading(forecast, checkThrust ? thrustAdvice : prediction)
+    // Keep independent alerts (e.g. a collision with another body) amber.
+    forecast.classList.toggle(
+      'ldCaution',
+      paused && (!power || checkThrust) && !prediction.endsWith('without thrust'),
+    )
     writeReading(location, 'Here · ' + coordinates(lat, lon))
     if (remove.hidden !== (display.target === null)) remove.hidden = display.target === null
     writeReading(

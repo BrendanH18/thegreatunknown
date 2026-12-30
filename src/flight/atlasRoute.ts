@@ -26,7 +26,7 @@ export function createAtlasRoute(
   journal: Journal,
   random: Random,
   jobs: JobPool,
-  preview: () => Flight,
+  preview: () => Flight & { readonly autopilotCap?: number },
   restriction: (time: number) => string | null,
   prepareJump?: () => void,
 ) {
@@ -46,6 +46,7 @@ export function createAtlasRoute(
   let quote: JumpQuote | null = null
   let revision = 0
   let nextQuery: AtlasQuery = local
+  let position: Parameters<typeof createAtlas>[2]
 
   function isOpen() {
     return !!atlas && !atlas.closed
@@ -74,10 +75,12 @@ export function createAtlasRoute(
     const flight = preview()
     // Model just the clock change for the preview. Confirmation and departure
     // must always pass the strict checks on the actual flight.
+    // A program can be at 1× for a planning or encounter tick and speed up again.
+    const canAccelerate = (flight.autopilotCap ?? 1) > 1
     const prep =
       allowPreparation &&
       prepareJump &&
-      (flight.warp > 1 || flight.paused) &&
+      (flight.warp > 1 || flight.paused || canAccelerate) &&
       warpRates.some((rate) => rate === flight.warp)
     const value = quoteJump(
       star,
@@ -85,17 +88,20 @@ export function createAtlasRoute(
       prep ? { ...flight, paused: false, warp: 1, rails: false } : flight,
     )
     const blocked =
-      flight.time === epoch
+      flight.time === epoch && (!canAccelerate || prep)
         ? (value.blocked ?? restriction(flight.time))
         : 'Flight changed · Reopen the atlas to review'
     return Object.freeze({
       ...value,
       blocked,
+      freeService: journal.mode === 'sandbox',
       ...(prep &&
         !blocked && {
           preparation: flight.paused
             ? 'Review resumes flight at 1×'
-            : 'Review sets time warp to 1×',
+            : canAccelerate
+              ? 'Review limits Autopilot to 1×'
+              : 'Review sets time warp to 1×',
         }),
     })
   }
@@ -277,7 +283,13 @@ export function createAtlasRoute(
 
   return {
     focusSystem(id: string) {
+      position = undefined
       nextQuery = { kind: 'exact', id }
+    },
+    suspend() {
+      if (!atlas) return
+      position = !atlas.closed && !submitted ? atlas.position?.() : undefined
+      close()
     },
     visible(show: boolean) {
       // The browser can dismiss a dialog between two galaxy frames. Never
@@ -287,26 +299,33 @@ export function createAtlasRoute(
       if (!show) return close()
       // Consume before loading. A cancelled opening must not redirect a
       // later visit, and a search never counts as jump confirmation.
-      const initial = nextQuery
+      const restore = position
+      position = undefined
+      const initial = restore?.query ?? nextQuery
       nextQuery = local
       // The quote is for display. Only a confirmation emitted by the
       // current panel can start the independent journey transaction.
-      const panel: Panel = createAtlas(root, (action) => {
-        if (panel !== atlas) return
-        // Release modal focus now so a flight shortcut before the next
-        // frame reaches the canvas, even when native dismissal was prevented.
-        if (action.type === 'panel' && action.panel === 'flight') close()
-        if (action.type !== 'jump') return dispatch(action)
-        if (panel.closed || submitted || action.star.id !== selected || !unchanged(selected)) return
-        inspection?.abort()
-        submitted = selected
-        try {
-          dispatch(action)
-        } catch (error) {
-          submitted = ''
-          throw error
-        }
-      })
+      const panel: Panel = createAtlas(
+        root,
+        (action) => {
+          if (panel !== atlas) return
+          // Release modal focus now so a flight shortcut before the next
+          // frame reaches the canvas, even when native dismissal was prevented.
+          if (action.type === 'panel' && action.panel === 'flight') close()
+          if (action.type !== 'jump') return dispatch(action)
+          if (panel.closed || submitted || action.star.id !== selected || !unchanged(selected))
+            return
+          inspection?.abort()
+          submitted = selected
+          try {
+            dispatch(action)
+          } catch (error) {
+            submitted = ''
+            throw error
+          }
+        },
+        restore,
+      )
       atlas = panel
       epoch = preview().time
       if (snapshot) return open(snapshot, initial)
@@ -328,6 +347,7 @@ export function createAtlasRoute(
       revision,
     }),
     dispose() {
+      position = undefined
       nextQuery = local
       close()
       snapshot?.voyage.dispose()

@@ -421,3 +421,97 @@ Check every first purchase in The Great Unknown, then complete a stock
 Saturn survey above the air. Have Opus 5.6 independently verify the fixes.
 Test checkpoint retention when a possible encounter interrupts the
 forecast. Resume the earlier orbit, change target and verify the new save.
+
+### Pre-promotion polish
+
+Play through the opening briefing as a first-time guest and as a pilot.
+Interrupt the lesson after scanning, while editing, during a countdown
+and after completing the burn. Compare the forecast and measured orbit.
+Return to every occupied start, a shared location and a modified link.
+Cancel, reload and try again. Check the contents and dates of the current
+flight and backup, then recover earned progress after two restarts.
+
+Fly on desktop and narrow touch layouts. Read the instruments during a
+hover, touchdown, pause, guided docking, refit and Earth Return. Look for
+ambiguous targets, unhelpful advice, stale confirmations and changes of
+speed when moving between System, Autopilot, Atlas and the Observatory.
+Review the combined build independently. Keep evidence from simulated
+pilots and software graphics separate from the Dev sign-in check,
+uncoached first flights and native Apple device results.
+
+See the [integrated results](tasks/ops/flight-polish/HANDOFF.md) and
+[first flight playtest](tasks/ops/flight-polish/PLAYTEST.md).
+
+## Basic gameplay recheck · 28 December 2026 UTC
+
+Twenty Claude assignments [reviewed the combined candidate](reviews/LOG.md#basic-gameplay-review--28-december-2026-utc).
+Before another observed first flight, repeat the [failing journeys](tasks/ops/basic-play/HANDOFF.md)
+against the corrected build. Fly from Earth to the Moon and back with
+a stock ship, then continue playing. Check rewards on both sides of
+a reload during a countdown. Complete the first burn after taking
+time to read. Repeat the saved flight choices on a second device.
+Keep the native hardware and real account checks in the playtest plan.
+
+## Gameplay repairs · 28 December 2026 UTC
+
+Follow the [repair assignments](tasks/ops/gameplay-repair.md) and
+[review log](reviews/LOG.md#integrated-gameplay-reviews--opus-56-high).
+Check a complete flight from a blank browser and from a damaged or
+depleted legacy save. Verify both modes and the separate Earth Return
+sequence. Keep physical controller, native Apple, real account and
+observed first-flight evidence separate from simulations.
+
+Before recommending promotion, check all of the following on the combined build.
+
+- Fly the guided and independent opening routes through a useful next
+  destination. Demonstrate a way back to service when the tank is empty.
+- Test default and delayed burns, takeovers, editing and saved-flight
+  recovery. Verify what the log, archive and next launch each report.
+- Compare the offered controls and fuel decisions on a short phone,
+  a laptop and a desktop. Exercise keyboard and simulated pad input.
+- Repeat the project checks, investigate failures and have Claude
+  independently check the repairs and subsequent corrections.
+- Hold a paid arrival before the archive receipt. Test a slow first
+  check, a slow retry, an occupied slot and unavailable storage.
+  Reopen the flight and verify the destination and fuel.
+- Follow the fuel warning through touchdown on a short phone. Check
+  which survey actions the landed ship can actually perform, then read
+  the saved flight and step outside.
+- Move sideways to find a clear site. Follow the next warning at
+  the end of the fuel reserve. Check a low valley, a climb to service
+  in Sandbox and the actual cost of leaving Mars.
+- Finish the first survey on the ground. Check what the pilot can do
+  with the data and resources just earned, including buying a drive
+  before launch and getting back to Earth with both fares paid.
+- Turn a first bearing from a vertical climb into a second reading
+  at least 45° away. Check the actual burn, terrain, recovery and
+  saved report on small moons with and without a drive.
+- Allow the pilot time for each control. Check changes of direction
+  over uneven ground and the transition from a paid climb to Galaxy.
+- Follow the landing cues across steep terrain, through a climb and
+  back to a hover. On a short phone check the next command is within
+  reach over both rough and clear ground.
+- Collect during a long countdown and reload while the archive is
+  busy. Keep the reward, leave the engine off and protect another
+  tab's recovery copy, including older saves.
+
+Record the outcomes in the [repair handoff](tasks/ops/gameplay-repair/HANDOFF.md)
+and [Opus 5.6 High log](reviews/LOG.md#integrated-gameplay-reviews--opus-56-high).
+Keep [observed play and real devices](tasks/ops/flight-polish/PLAYTEST.md)
+as a separate decision before promotion.
+
+### 29 December · Verification
+
+Claude Opus 5.6 High [approved the combined repairs](reviews/LOG.md#final-gameplay-review--29-december-2026-utc)
+at `a6812a95` for observed playtesting.
+The [flight and return evidence](tasks/ops/gameplay-repair/HANDOFF.md)
+covers the stock round trip, interruption during a countdown,
+tutorial timing, flight selection and input recovery. The
+[review record](reviews/LOG.md#integrated-gameplay-reviews--opus-56-high)
+links findings to checks on the combined work.
+
+Before promotion, run the [player sessions](tasks/ops/flight-polish/PLAYTEST.md)
+on a matching preview. Include a first visit over a fast connection
+on real hardware. The [startup results](tasks/ops/gameplay-repair/EVIDENCE.md#from-the-guest-briefing-to-a-responsive-ship)
+include six launches over the time target. Check live Dev account
+transfer and conflicts, Apple devices and a physical controller.

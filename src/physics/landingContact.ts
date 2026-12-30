@@ -137,7 +137,12 @@ export function landingContact(
   try {
     world.numInternalPgsIterations = 10
     const material = (c: Rapier.ColliderDesc) => c.setDensity(0).setFriction(0.65).setRestitution(0)
-    const ground = world.createCollider(material(R.ColliderDesc.trimesh(vertices, indices)))
+    // An internal triangle edge can catch a round foot and hold the ship
+    // on a diagonal. Use adjacent faces for the contact normals so the
+    // gear can roll onto a third foot on the same terrain.
+    const ground = world.createCollider(
+      material(R.ColliderDesc.trimesh(vertices, indices, R.TriMeshFlags.FIX_INTERNAL_EDGES)),
+    )
     ground.setActiveEvents(R.ActiveEvents.CONTACT_FORCE_EVENTS)
     const rigid = world.createRigidBody(
       R.RigidBodyDesc.dynamic()

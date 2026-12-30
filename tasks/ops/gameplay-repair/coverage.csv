@@ -1,0 +1,1915 @@
+Path,Scope,Matching file in focused code or test review builds,Opus 5.6 High assignments by scope
+AGENTS.md,Delivery and documented contracts,,OP27
+DECISIONS.md,Delivery and documented contracts,,OP27
+INTERFACES.md,Delivery and documented contracts,,OP27
+PLAN.md,Delivery and documented contracts,,OP27
+PROGRESS.md,Delivery and documented contracts,,OP27
+README.md,Delivery and documented contracts,,OP27
+public/about.html,Cloud and local flight descriptions at launch,OP133,OP27 OP124 OP133
+public/home-session.js,"Save, entry and refresh",OP124,OP01 OP03 OP18 OP20 OP23 OP35 OP37 OP42 OP124
+reviews/LOG.md,Delivery and documented contracts,,OP27
+reviews/QUEUE.md,Delivery and documented contracts,,OP27
+src/audio/flightSound.css,"Lesson, ignition and cockpit",OP49 OP54 OP57 OP62 OP64 OP65 OP67 OP68,OP04 OP12 OP17 OP24 OP28 OP33 OP34 OP44 OP49 OP54 OP57 OP62 OP64 OP65 OP67 OP68
+src/autopilot/arrival.test.ts,Capture and refuelling,OP21 OP29 OP32 OP39 OP45 OP51 OP53 OP55 OP58 OP59 OP61 OP63 OP66,OP21 OP29 OP32 OP39 OP45 OP51 OP53 OP55 OP58 OP59 OP61 OP63 OP66
+src/autopilot/arrival.ts,Capture and refuelling,OP58 OP59 OP61 OP63 OP66,OP21 OP29 OP32 OP39 OP45 OP51 OP53 OP55 OP58 OP59 OP61 OP63 OP66
+src/autopilot/departure.ts,Autopilot and fuel,OP25 OP26 OP29 OP32 OP39 OP41 OP45 OP51 OP53 OP55 OP58 OP59 OP61,OP08 OP21 OP25 OP26 OP29 OP32 OP39 OP41 OP45 OP51 OP53 OP55 OP58 OP59 OP61
+src/autopilot/orbital.ts,Price of a dust pass and return fare,OP52,OP38 OP43 OP48 OP52
+src/autopilot/orbits.ts,Autopilot and fuel,OP26 OP29 OP32 OP39 OP41 OP45 OP51 OP53 OP55 OP58 OP59 OP61,OP08 OP21 OP25 OP26 OP29 OP32 OP39 OP41 OP45 OP51 OP53 OP55 OP58 OP59 OP61
+src/autopilot/route.ts,Autopilot and fuel,OP25 OP26 OP29 OP32 OP39 OP41 OP45 OP51 OP53 OP55 OP58 OP59 OP61,OP08 OP21 OP25 OP26 OP29 OP32 OP39 OP41 OP45 OP51 OP53 OP55 OP58 OP59 OP61
+src/autopilot/surface.ts,Guided and manual descents,OP76 OP79,OP36 OP41 OP70 OP76 OP79
+src/autopilot/transfer.test.ts,Autopilot and fuel,OP58 OP59 OP61,OP08 OP21 OP25 OP26 OP29 OP32 OP39 OP41 OP45 OP51 OP53 OP55 OP58 OP59 OP61
+src/autopilot/transfer.ts,Autopilot and fuel,OP58 OP59 OP61,OP08 OP21 OP25 OP26 OP29 OP32 OP39 OP41 OP45 OP51 OP53 OP55 OP58 OP59 OP61
+src/cloud/account.ts,Device and account copies,OP02 OP20,OP02 OP20
+src/cloud/briefing.ts,Device and account copies,OP02 OP20,OP02 OP20
+src/cloud/browserFlights.ts,Device and account copies,OP02 OP20,OP02 OP20
+src/cloud/clerk.test.ts,Device and account copies,OP20 OP146,OP02 OP20 OP146
+src/cloud/clerk.ts,Device and account copies,OP20 OP146,OP02 OP20 OP146
+src/cloud/player.test.ts,Device and account copies,OP96,OP02 OP20 OP93 OP96
+src/cloud/player.ts,Device and account copies,OP96,OP02 OP20 OP93 OP96
+src/cloud/transferDialog.css,Device and account copies,OP02 OP20,OP02 OP20
+src/cloud/transferDialog.ts,Device and account copies,OP20 OP146,OP02 OP20 OP146
+src/core/burns.ts,Burn components and course editing,OP110 OP112 OP132,OP107 OP110 OP112 OP132
+src/core/cloudProtocol.ts,Device and account copies,OP20 OP146,OP02 OP20 OP146
+src/core/contracts/autopilot.ts,Autopilot and fuel,OP25 OP26 OP29 OP32 OP39 OP41 OP45 OP51 OP53 OP55 OP58 OP59 OP61,OP08 OP21 OP25 OP26 OP29 OP32 OP39 OP41 OP45 OP51 OP53 OP55 OP58 OP59 OP61
+src/core/contracts/landing.ts,Landing and field operations,OP89,OP07 OP17 OP22 OP24 OP28 OP33 OP36 OP41 OP73 OP75 OP87 OP89
+src/core/contracts/missions.ts,Jump and mission readiness,OP135,OP06 OP09 OP19 OP21 OP25 OP26 OP29 OP32 OP104 OP107 OP110 OP112 OP132 OP135
+src/core/contracts/planning.ts,"Orbit, timing and planner",OP04 OP05 OP17 OP34 OP44,OP04 OP05 OP17 OP34 OP44
+src/core/contracts/ports.ts,Station transfers and service,OP22 OP58,OP09 OP20 OP22 OP58
+src/core/contracts/runtime.ts,Shared controls and instruments,OP119,OP05 OP10 OP12 OP17 OP22 OP24 OP28 OP33 OP34 OP41 OP44 OP104 OP107 OP119
+src/core/contracts/voyage.ts,Jump and mission readiness,OP19 OP21 OP25 OP26 OP29 OP32,OP06 OP09 OP19 OP21 OP25 OP26 OP29 OP32
+src/core/flightStart.ts,"Save, entry and refresh",OP18 OP20 OP23 OP35 OP37 OP42,OP01 OP03 OP18 OP20 OP23 OP35 OP37 OP42
+src/core/input-pads.test.ts,Input and sampling,OP17,OP10 OP11 OP17
+src/core/input-pads.ts,Input and sampling,OP17,OP10 OP11 OP17
+src/core/input.ts,Input and sampling,OP17,OP10 OP11 OP17
+src/core/labels.ts,Fuel and thrust below one unit,OP143,OP143
+src/core/landing.ts,Landing and field operations,OP143,OP07 OP17 OP22 OP24 OP28 OP33 OP36 OP41 OP135 OP143
+src/core/missions.ts,Jump and mission readiness,OP144 OP149 OP151,OP06 OP09 OP19 OP21 OP25 OP26 OP29 OP32 OP104 OP107 OP110 OP112 OP132 OP135 OP138 OP140 OP143 OP144 OP149 OP151
+src/core/ports.ts,Station transfers and service,OP22 OP58,OP09 OP20 OP22 OP58
+src/core/spot.test.ts,"Save, entry and refresh",OP18 OP20 OP23 OP35 OP37 OP42,OP01 OP03 OP18 OP20 OP23 OP35 OP37 OP42
+src/core/spot.ts,"Save, entry and refresh",OP18 OP20 OP23 OP35 OP37 OP42,OP01 OP03 OP18 OP20 OP23 OP35 OP37 OP42
+src/flight/actions.test.ts,Shared controls and instruments,OP135,OP05 OP10 OP12 OP17 OP22 OP24 OP28 OP33 OP34 OP41 OP44 OP114 OP115 OP118 OP121 OP135
+src/flight/actions.ts,Shared controls and instruments,OP152,OP05 OP10 OP12 OP17 OP22 OP24 OP28 OP33 OP34 OP41 OP44 OP73 OP75 OP87 OP104 OP107 OP110 OP112 OP114 OP115 OP118 OP119 OP121 OP148 OP152
+src/flight/atlasRoute.ts,Jump and mission readiness,OP19 OP21 OP25 OP26 OP29 OP32,OP06 OP09 OP19 OP21 OP25 OP26 OP29 OP32
+src/flight/autopilot.test.ts,Autopilot and fuel,OP08 OP21 OP25 OP26 OP29 OP32 OP39 OP41 OP45 OP51 OP53 OP55 OP58 OP59 OP61,OP08 OP21 OP25 OP26 OP29 OP32 OP39 OP41 OP45 OP51 OP53 OP55 OP58 OP59 OP61
+src/flight/autopilot.ts,Autopilot and fuel,OP79 OP84,OP08 OP21 OP25 OP26 OP29 OP32 OP39 OP41 OP45 OP51 OP53 OP55 OP58 OP59 OP61 OP70 OP76 OP79 OP84
+src/flight/continueFlight.ts,"Save, entry and refresh",OP37 OP42,OP01 OP03 OP18 OP20 OP23 OP35 OP37 OP42
+src/flight/expedition.ts,Input and sampling,OP10 OP11 OP17,OP10 OP11 OP17
+src/flight/flightProgress.ts,"Save, entry and refresh",OP136,OP01 OP03 OP18 OP20 OP23 OP35 OP37 OP42 OP96 OP127 OP131 OP134 OP136
+src/flight/journey.ts,"Save, entry and refresh",OP96,OP01 OP03 OP18 OP20 OP23 OP35 OP37 OP42 OP93 OP96
+src/flight/journeyOrbit.test.ts,Jump and mission readiness,OP06 OP09 OP19 OP21 OP25 OP26 OP29 OP32,OP06 OP09 OP19 OP21 OP25 OP26 OP29 OP32
+src/flight/journeyOrbit.ts,Jump and mission readiness,OP06 OP09 OP19 OP21 OP25 OP26 OP29 OP32,OP06 OP09 OP19 OP21 OP25 OP26 OP29 OP32
+src/flight/journeyPanels.ts,Shared controls and instruments,OP05 OP10 OP12 OP17 OP22 OP24 OP28 OP33 OP34 OP41 OP44,OP05 OP10 OP12 OP17 OP22 OP24 OP28 OP33 OP34 OP41 OP44
+src/flight/journeyRecord.ts,Checkpoints and earned progress,OP01 OP05 OP20 OP146,OP01 OP05 OP20 OP146
+src/flight/landing.ts,Landing and field operations,OP143,OP07 OP17 OP22 OP24 OP28 OP33 OP36 OP41 OP70 OP73 OP75 OP76 OP77 OP79 OP84 OP87 OP89 OP98 OP99 OP110 OP112 OP135 OP141 OP143
+src/flight/lesson.ts,"Lesson, ignition and cockpit",OP04 OP12 OP17 OP24 OP28 OP33 OP34 OP44 OP49 OP54 OP57 OP62 OP64 OP65 OP67 OP68,OP04 OP12 OP17 OP24 OP28 OP33 OP34 OP44 OP49 OP54 OP57 OP62 OP64 OP65 OP67 OP68
+src/flight/missionOffice.ts,Jump and mission readiness,OP135,OP06 OP09 OP19 OP21 OP25 OP26 OP29 OP32 OP104 OP107 OP110 OP112 OP132 OP135
+src/flight/pace.ts,"Orbit, timing and planner",OP04 OP05 OP17 OP34 OP44,OP04 OP05 OP17 OP34 OP44
+src/flight/planning.ts,"Orbit, timing and planner",OP110 OP112 OP132,OP04 OP05 OP17 OP34 OP44 OP104 OP107 OP110 OP112 OP132
+src/flight/play.test.ts,Flight input and HUD test double,OP133,OP27 OP122 OP133
+src/flight/play.ts,Shared controls and instruments,OP121 OP148,OP05 OP10 OP12 OP17 OP22 OP24 OP28 OP33 OP34 OP41 OP44 OP119 OP121 OP148
+src/flight/portControl.ts,Station transfers and service,OP88 OP147 OP150,OP09 OP20 OP22 OP58 OP88 OP147 OP150
+src/flight/practiceWorlds.ts,Footprint survey in flight,OP89,OP89
+src/flight/ticks.ts,Shared controls and instruments,OP141,OP05 OP10 OP12 OP17 OP22 OP24 OP28 OP33 OP34 OP41 OP44 OP73 OP75 OP77 OP141
+src/flight/view.ts,Rendering during Earth Return,OP40 OP46,OP40 OP46
+src/game/archive.ts,"Save, entry and refresh",OP01 OP03 OP18 OP20 OP23 OP35 OP37 OP42,OP01 OP03 OP18 OP20 OP23 OP35 OP37 OP42
+src/game/archiveLifecycle.test.ts,"Save, entry and refresh",OP127 OP131,OP01 OP03 OP18 OP20 OP23 OP35 OP37 OP42 OP127 OP131
+src/game/archiveRecovery.ts,"Save, entry and refresh",OP01 OP03 OP18 OP20 OP23 OP35 OP37 OP42,OP01 OP03 OP18 OP20 OP23 OP35 OP37 OP42
+src/game/archiveVerified.ts,"Save, entry and refresh",OP01 OP03 OP18 OP20 OP23 OP35 OP37 OP42,OP01 OP03 OP18 OP20 OP23 OP35 OP37 OP42
+src/game/autosave.ts,"Save, entry and refresh",OP131,OP01 OP03 OP18 OP20 OP23 OP35 OP37 OP42 OP96 OP127 OP131
+src/game/campaignHint.test.ts,Survey and return guidance,OP43 OP48 OP52,OP06 OP19 OP23 OP26 OP29 OP30 OP31 OP32 OP38 OP43 OP48 OP52
+src/game/campaignHint.ts,Survey and return guidance,OP52,OP06 OP19 OP23 OP26 OP29 OP30 OP31 OP32 OP38 OP43 OP48 OP52
+src/game/codex.test.ts,Survey and return guidance,OP06 OP19 OP23 OP26 OP29 OP30 OP31 OP32 OP38 OP43 OP48 OP52,OP06 OP19 OP23 OP26 OP29 OP30 OP31 OP32 OP38 OP43 OP48 OP52
+src/game/dustPass.ts,Price of a dust pass and return fare,OP52,OP38 OP43 OP48 OP52
+src/game/guide.test.ts,Survey and return guidance,OP29 OP30 OP31 OP32 OP38 OP43 OP48 OP52,OP06 OP19 OP23 OP26 OP29 OP30 OP31 OP32 OP38 OP43 OP48 OP52
+src/game/guide.ts,Survey and return guidance,OP48 OP52,OP06 OP19 OP23 OP26 OP29 OP30 OP31 OP32 OP38 OP43 OP48 OP52
+src/game/history.ts,Checkpoints and earned progress,OP01 OP05 OP20 OP146,OP01 OP05 OP20 OP146
+src/game/index.ts,Survey and return guidance,OP101 OP103,OP06 OP19 OP23 OP26 OP29 OP30 OP31 OP32 OP38 OP43 OP48 OP52 OP101 OP103
+src/game/missionBearing.ts,Planning a second reading on small moons,OP140 OP149 OP151,OP104 OP107 OP110 OP112 OP135 OP138 OP140 OP149 OP151
+src/game/missionBrief.test.ts,Jump and mission readiness,OP140 OP149 OP151,OP06 OP09 OP19 OP21 OP25 OP26 OP29 OP32 OP95 OP98 OP101 OP104 OP105 OP108 OP111 OP135 OP138 OP140 OP149 OP151
+src/game/missionBrief.ts,Jump and mission readiness,OP144 OP149 OP151,OP06 OP09 OP19 OP21 OP25 OP26 OP29 OP32 OP95 OP98 OP104 OP105 OP108 OP110 OP111 OP112 OP138 OP143 OP144 OP149 OP151
+src/game/missionLaunch.ts,Surface survey and ascent,OP135,OP98 OP99 OP101 OP104 OP105 OP108 OP111 OP135
+src/game/missionOrbit.ts,Planning a second reading on small moons,OP135,OP104 OP107 OP110 OP112 OP135
+src/game/missionTracker.ts,Survey reading and flight direction,OP104 OP107 OP110 OP112,OP104 OP107 OP110 OP112
+src/game/payload.ts,Jump and mission readiness,OP06 OP09 OP19 OP21 OP25 OP26 OP29 OP32,OP06 OP09 OP19 OP21 OP25 OP26 OP29 OP32
+src/game/tutorial.test.ts,First flight and lesson,OP12 OP17 OP24 OP28 OP33 OP34 OP44,OP04 OP12 OP17 OP24 OP28 OP33 OP34 OP44
+src/game/tutorial.ts,First flight and lesson,OP12 OP17 OP24 OP28 OP33 OP34 OP44,OP04 OP12 OP17 OP24 OP28 OP33 OP34 OP44
+src/game/upgradeCosts.ts,Survey and return guidance,OP101 OP103,OP06 OP19 OP23 OP26 OP29 OP30 OP31 OP32 OP38 OP43 OP48 OP52 OP101 OP103
+src/main.ts,"Save, entry and refresh",OP18 OP20 OP23 OP35 OP37 OP42,OP01 OP03 OP18 OP20 OP23 OP35 OP37 OP42
+src/physics/air.ts,Use the flight model’s drag for a powered descent,OP150,OP150
+src/physics/bearingPlan.test.ts,Planning a second reading on small moons,OP104 OP107,OP104 OP107
+src/physics/bearingPlan.ts,Planning a second reading on small moons,OP104 OP107,OP104 OP107
+src/physics/kepler.ts,Price of a dust pass and return fare,OP52,OP38 OP43 OP48 OP52
+src/physics/landingContact.ts,"Landing on Mars, restoring support and taking off",OP116,OP116
+src/physics/landingGear.test.ts,"Landing on Mars, restoring support and taking off",OP116,OP116
+src/physics/meeting.test.ts,Station transfers and service,OP09 OP20 OP22 OP58,OP09 OP20 OP22 OP58
+src/physics/meeting.ts,Station transfers and service,OP09 OP20 OP22 OP58,OP09 OP20 OP22 OP58
+src/physics/ports.test.ts,Station transfers and service,OP22 OP58,OP09 OP20 OP22 OP58
+src/physics/ports.ts,Station transfers and service,OP22 OP58,OP09 OP20 OP22 OP58
+src/render/cockpit.test.ts,Fuel and thrust below one unit,OP143,OP121 OP143
+src/render/instruments.ts,Fuel and thrust below one unit,OP143,OP119 OP121 OP143
+src/render/pacing.test.ts,Rendering during Earth Return,OP46,OP40 OP46
+src/render/pacing.ts,Rendering during Earth Return,OP46,OP40 OP46
+src/ship/landingAscent.ts,Landed departure estimate,OP95 OP98 OP147 OP150,OP95 OP98 OP147 OP150
+src/ship/landingPilot.test.ts,Landing and field operations,OP135,OP07 OP17 OP22 OP24 OP28 OP33 OP36 OP41 OP135
+src/ship/landingPilot.ts,Landing and field operations,OP135,OP07 OP17 OP22 OP24 OP28 OP33 OP36 OP41 OP87 OP135
+src/ui/atlas.css,Jump and mission readiness,OP19 OP21 OP25 OP26 OP29 OP32,OP06 OP09 OP19 OP21 OP25 OP26 OP29 OP32
+src/ui/atlas.ts,Jump and mission readiness,OP19 OP21 OP25 OP26 OP29 OP32,OP06 OP09 OP19 OP21 OP25 OP26 OP29 OP32
+src/ui/atlas/travel.test.ts,Jump and mission readiness,OP19 OP21 OP25 OP26 OP29 OP32,OP06 OP09 OP19 OP21 OP25 OP26 OP29 OP32
+src/ui/atlas/travel.ts,Jump and mission readiness,OP19 OP21 OP25 OP26 OP29 OP32,OP06 OP09 OP19 OP21 OP25 OP26 OP29 OP32
+src/ui/autopilot.css,Autopilot and fuel,OP59 OP61,OP08 OP21 OP25 OP26 OP29 OP32 OP39 OP41 OP45 OP51 OP53 OP55 OP58 OP59 OP61
+src/ui/autopilot.ts,Autopilot and fuel,OP74 OP80 OP147 OP150,OP08 OP21 OP25 OP26 OP29 OP32 OP39 OP41 OP45 OP51 OP53 OP55 OP58 OP59 OP61 OP74 OP80 OP147 OP150
+src/ui/autopilotPrograms.test.ts,Autopilot and fuel,OP85 OP86,OP08 OP21 OP25 OP26 OP29 OP32 OP39 OP41 OP45 OP51 OP53 OP55 OP58 OP59 OP61 OP74 OP80 OP81 OP85 OP86
+src/ui/autopilotPrograms.ts,Autopilot and fuel,OP86,OP08 OP21 OP25 OP26 OP29 OP32 OP39 OP41 OP45 OP51 OP53 OP55 OP58 OP59 OP61 OP74 OP80 OP81 OP85 OP86
+src/ui/chooseFlight.ts,"Save, entry and refresh",OP20 OP23 OP35 OP37 OP42,OP01 OP03 OP18 OP20 OP23 OP35 OP37 OP42
+src/ui/compact.css,"Lesson, steering and sound with touch controls",OP139,OP05 OP10 OP12 OP17 OP22 OP24 OP28 OP33 OP34 OP41 OP44 OP49 OP54 OP57 OP62 OP64 OP65 OP67 OP68 OP69 OP137 OP139
+src/ui/controls.ts,Input and sampling,OP10 OP11 OP17,OP10 OP11 OP17
+src/ui/entry.css,Controls and Earth Return,OP69,OP11 OP18 OP69
+src/ui/expedition.css,Input and sampling,OP10 OP11 OP17,OP10 OP11 OP17
+src/ui/expedition.ts,Input and sampling,OP10 OP11 OP17,OP10 OP11 OP17
+src/ui/flightCloud.ts,Device and account copies,OP02 OP20,OP02 OP20
+src/ui/flightMenu.ts,"Save, entry and refresh",OP01 OP03 OP18 OP20 OP23 OP35 OP37 OP42,OP01 OP03 OP18 OP20 OP23 OP35 OP37 OP42
+src/ui/flightSpace.css,"Lesson, steering and sound with touch controls",OP73 OP148,OP05 OP10 OP12 OP17 OP22 OP24 OP28 OP33 OP34 OP41 OP44 OP49 OP54 OP57 OP62 OP64 OP65 OP67 OP68 OP69 OP71 OP73 OP148
+src/ui/glass.ts,Shared controls and instruments,OP119,OP05 OP10 OP12 OP17 OP22 OP24 OP28 OP33 OP34 OP41 OP44 OP119
+src/ui/guidance.css,"Lesson, ignition and cockpit",OP67 OP68,OP04 OP12 OP17 OP24 OP28 OP33 OP34 OP44 OP49 OP54 OP57 OP62 OP64 OP65 OP67 OP68
+src/ui/guidance.test.ts,"Lesson, ignition and cockpit",OP04 OP12 OP17 OP24 OP28 OP33 OP34 OP44 OP49 OP54 OP57 OP62 OP64 OP65 OP67 OP68,OP04 OP12 OP17 OP24 OP28 OP33 OP34 OP44 OP49 OP54 OP57 OP62 OP64 OP65 OP67 OP68
+src/ui/guidance.ts,"Lesson, ignition and cockpit",OP04 OP12 OP17 OP24 OP28 OP33 OP34 OP44 OP49 OP54 OP57 OP62 OP64 OP65 OP67 OP68,OP04 OP12 OP17 OP24 OP28 OP33 OP34 OP44 OP49 OP54 OP57 OP62 OP64 OP65 OP67 OP68
+src/ui/hud.css,Flight display and sound controls,OP122 OP148,OP05 OP10 OP12 OP17 OP22 OP24 OP28 OP33 OP34 OP41 OP44 OP65 OP67 OP68 OP73 OP119 OP121 OP122 OP148
+src/ui/index.ts,"HUD, controls, guidance and rotation",OP152,OP05 OP10 OP12 OP17 OP22 OP24 OP28 OP33 OP34 OP41 OP44 OP62 OP104 OP107 OP119 OP121 OP135 OP140 OP142 OP143 OP144 OP145 OP151 OP152
+src/ui/jumpReserve.test.ts,Capture and refuelling,OP66,OP21 OP29 OP32 OP39 OP45 OP51 OP53 OP55 OP58 OP59 OP61 OP63 OP66
+src/ui/jumpReserve.ts,Capture and refuelling,OP66,OP21 OP29 OP32 OP39 OP45 OP51 OP53 OP55 OP58 OP59 OP61 OP63 OP66
+src/ui/landing.css,Landing and field operations,OP130,OP07 OP17 OP22 OP24 OP28 OP33 OP36 OP41 OP69 OP72 OP77 OP82 OP91 OP92 OP94 OP99 OP103 OP129 OP130
+src/ui/landing.ts,Landing and field operations,OP143,OP07 OP17 OP22 OP24 OP28 OP33 OP36 OP41 OP72 OP73 OP75 OP77 OP78 OP82 OP83 OP87 OP88 OP89 OP90 OP91 OP92 OP94 OP97 OP98 OP99 OP103 OP106 OP109 OP110 OP112 OP113 OP117 OP120 OP125 OP126 OP128 OP129 OP130 OP135 OP138 OP143
+src/ui/landingRisk.test.ts,Flight warnings,OP33 OP36 OP41 OP47 OP91 OP100,OP24 OP28 OP33 OP36 OP41 OP47 OP91 OP100
+src/ui/landingRisk.ts,Flight warnings,OP153,OP24 OP28 OP33 OP36 OP41 OP47 OP83 OP88 OP91 OP92 OP94 OP97 OP100 OP102 OP106 OP109 OP113 OP117 OP120 OP123 OP125 OP126 OP128 OP129 OP130 OP135 OP150 OP153
+src/ui/lesson.ts,"Lesson, ignition and cockpit",OP140 OP148,OP04 OP12 OP17 OP24 OP28 OP33 OP34 OP44 OP49 OP54 OP57 OP62 OP64 OP65 OP67 OP68 OP139 OP140 OP148
+src/ui/lunarDraft.ts,Planning a second reading on small moons,OP104 OP107,OP104 OP107
+src/ui/menus.ts,Controls and Earth Return,OP18,OP11 OP18
+src/ui/orbit.css,"Orbit, timing and planner",OP104 OP107,OP04 OP05 OP17 OP34 OP44 OP104 OP107
+src/ui/orbit.ts,"Orbit, timing and planner",OP143,OP04 OP05 OP17 OP34 OP44 OP104 OP107 OP143
+src/ui/orbitAltitude.ts,"Orbit, timing and planner",OP04 OP05 OP17 OP34 OP44,OP04 OP05 OP17 OP34 OP44
+src/ui/orbitPlot.ts,"Orbit, timing and planner",OP04 OP05 OP17 OP34 OP44,OP04 OP05 OP17 OP34 OP44
+src/ui/portPanel.css,Station transfers and service,OP09 OP20 OP22 OP58,OP09 OP20 OP22 OP58
+src/ui/portPanel.ts,Station transfers and service,OP58,OP09 OP20 OP22 OP58
+src/ui/readings.test.ts,Displayed distance and velocity,OP59,OP59
+src/ui/readings.ts,Displayed distance and velocity,OP59,OP59
+src/ui/saveDescription.ts,"Save, entry and refresh",OP20 OP23 OP35 OP37 OP42,OP01 OP03 OP18 OP20 OP23 OP35 OP37 OP42
+src/ui/settings.ts,Input and sampling,OP10 OP11 OP17,OP10 OP11 OP17
+src/ui/surveyReadout.ts,"After Collect, mark Inspect to keep the reward and range clear",OP137 OP139,OP137 OP139
+src/ui/upgrades.ts,Survey and return guidance,OP103,OP06 OP19 OP23 OP26 OP29 OP30 OP31 OP32 OP38 OP43 OP48 OP52 OP103
+tasks/ops/gameplay-repair.md,Delivery and documented contracts,,OP27
+tasks/ops/gameplay-repair/EVIDENCE.md,Delivery and documented contracts,,OP27
+tasks/ops/gameplay-repair/G01/HANDOFF.md,G01 evidence,,OP13
+tasks/ops/gameplay-repair/G01/evidence/clear.png,G01 evidence,,OP13
+tasks/ops/gameplay-repair/G01/evidence/move.png,G01 evidence,,OP13
+tasks/ops/gameplay-repair/G01/evidence/result.png,G01 evidence,,OP13
+tasks/ops/gameplay-repair/G01/evidence/ten.png,G01 evidence,,OP13
+tasks/ops/gameplay-repair/G01/evidence/twenty.png,G01 evidence,,OP13
+tasks/ops/gameplay-repair/G01/evidence/wrong-sign.png,G01 evidence,,OP13
+tasks/ops/gameplay-repair/G02/HANDOFF.md,G02 evidence,,OP13
+tasks/ops/gameplay-repair/G03/HANDOFF.md,G03 evidence,,OP13
+tasks/ops/gameplay-repair/G04/HANDOFF.md,G04 evidence,,OP13
+tasks/ops/gameplay-repair/G04/burn.png,G04 evidence,,OP13
+tasks/ops/gameplay-repair/G04/desktop.png,G04 evidence,,OP13
+tasks/ops/gameplay-repair/G04/holds.png,G04 evidence,,OP13
+tasks/ops/gameplay-repair/G04/touch.png,G04 evidence,,OP13
+tasks/ops/gameplay-repair/G05/HANDOFF.md,G05 evidence,,OP13
+tasks/ops/gameplay-repair/G06/HANDOFF.md,G06 evidence,,OP13
+tasks/ops/gameplay-repair/G06/evidence/align.png,G06 evidence,,OP13
+tasks/ops/gameplay-repair/G06/evidence/coast.png,G06 evidence,,OP13
+tasks/ops/gameplay-repair/G06/evidence/execute.png,G06 evidence,,OP13
+tasks/ops/gameplay-repair/G06/evidence/results.txt,G06 evidence,,OP13
+tasks/ops/gameplay-repair/G06/evidence/slowed.png,G06 evidence,,OP13
+tasks/ops/gameplay-repair/G07/HANDOFF.md,G07 evidence,,OP13
+tasks/ops/gameplay-repair/G07/chromium-expired-390.png,G07 evidence,,OP13
+tasks/ops/gameplay-repair/G07/chromium-expired-device.png,G07 evidence,,OP13
+tasks/ops/gameplay-repair/G07/chromium-slow-conflict.png,G07 evidence,,OP13
+tasks/ops/gameplay-repair/G07/chromium-slow-new.png,G07 evidence,,OP13
+tasks/ops/gameplay-repair/G07/webkit-expired-390.png,G07 evidence,,OP13
+tasks/ops/gameplay-repair/G07/webkit-expired-device.png,G07 evidence,,OP13
+tasks/ops/gameplay-repair/G07/webkit-slow-conflict.png,G07 evidence,,OP13
+tasks/ops/gameplay-repair/G07/webkit-slow-new.png,G07 evidence,,OP13
+tasks/ops/gameplay-repair/G08/HANDOFF.md,G08 evidence,,OP13
+tasks/ops/gameplay-repair/G08/evidence/chromium-keep-current.png,G08 evidence,,OP13
+tasks/ops/gameplay-repair/G08/evidence/webkit-archived-interruption.png,G08 evidence,,OP13
+tasks/ops/gameplay-repair/G08/evidence/webkit-keep-current-phone.png,G08 evidence,,OP13
+tasks/ops/gameplay-repair/G09/HANDOFF.md,G09 evidence,,OP13
+tasks/ops/gameplay-repair/G09/evidence/chrome-ascent.png,G09 evidence,,OP13
+tasks/ops/gameplay-repair/G09/evidence/chrome-climb.png,G09 evidence,,OP13
+tasks/ops/gameplay-repair/G09/evidence/chrome-empty.png,G09 evidence,,OP13
+tasks/ops/gameplay-repair/G09/evidence/chrome-hover.png,G09 evidence,,OP13
+tasks/ops/gameplay-repair/G09/evidence/chrome-in-reach.png,G09 evidence,,OP13
+tasks/ops/gameplay-repair/G09/evidence/chrome-out-of-reach.png,G09 evidence,,OP13
+tasks/ops/gameplay-repair/G09/evidence/chrome-paused-climb.png,G09 evidence,,OP13
+tasks/ops/gameplay-repair/G09/evidence/chrome-phone-climb.png,G09 evidence,,OP13
+tasks/ops/gameplay-repair/G09/evidence/chrome-sample.png,G09 evidence,,OP13
+tasks/ops/gameplay-repair/G09/evidence/webkit-in-reach.png,G09 evidence,,OP13
+tasks/ops/gameplay-repair/G10/HANDOFF.md,G10 evidence,,OP13
+tasks/ops/gameplay-repair/G10/chrome-guest-restored.png,G10 evidence,,OP13
+tasks/ops/gameplay-repair/G10/webkit-pilot-reloaded.png,G10 evidence,,OP13
+tasks/ops/gameplay-repair/G10/webkit-pilot-restored.png,G10 evidence,,OP13
+tasks/ops/gameplay-repair/G100/HANDOFF.md,G100 evidence,,OP41
+tasks/ops/gameplay-repair/G100/titan-1280.png,G100 evidence,,OP41
+tasks/ops/gameplay-repair/G100/titan-320.png,G100 evidence,,OP41
+tasks/ops/gameplay-repair/G100/titan-390.png,G100 evidence,,OP41
+tasks/ops/gameplay-repair/G101/HANDOFF.md,G101 evidence,,OP43
+tasks/ops/gameplay-repair/G102/HANDOFF.md,G102 evidence,,OP45
+tasks/ops/gameplay-repair/G103/HANDOFF.md,G103 evidence,,OP48
+tasks/ops/gameplay-repair/G104/HANDOFF.md,G104 evidence,,OP48 OP52
+tasks/ops/gameplay-repair/G104/flight/apo-desktop-pe.png,G104 evidence,,OP48 OP52
+tasks/ops/gameplay-repair/G104/flight/apo-desktop.png,G104 evidence,,OP48 OP52
+tasks/ops/gameplay-repair/G104/flight/apo-phone-pe.png,G104 evidence,,OP48 OP52
+tasks/ops/gameplay-repair/G104/flight/apo-phone.png,G104 evidence,,OP48 OP52
+tasks/ops/gameplay-repair/G105/HANDOFF.md,G105 evidence,,OP47
+tasks/ops/gameplay-repair/G105/forecast-390.png,G105 evidence,,OP47
+tasks/ops/gameplay-repair/G105/recovered-390.png,G105 evidence,,OP47
+tasks/ops/gameplay-repair/G105/refused-1280.png,G105 evidence,,OP47
+tasks/ops/gameplay-repair/G105/refused-320.png,G105 evidence,,OP47
+tasks/ops/gameplay-repair/G106/HANDOFF.md,G106 evidence,,OP50
+tasks/ops/gameplay-repair/G107/HANDOFF.md,G107 evidence,,OP51
+tasks/ops/gameplay-repair/G108/HANDOFF.md,G108 evidence,,OP51
+tasks/ops/gameplay-repair/G109/HANDOFF.md,G109 evidence,,OP52
+tasks/ops/gameplay-repair/G11/HANDOFF.md,G11 evidence,,OP13
+tasks/ops/gameplay-repair/G11/evidence/tow-earth-quote.png,G11 evidence,,OP13
+tasks/ops/gameplay-repair/G11/evidence/tow-mars-approach.png,G11 evidence,,OP13
+tasks/ops/gameplay-repair/G11/evidence/tow-mars-quote.png,G11 evidence,,OP13
+tasks/ops/gameplay-repair/G11/evidence/tow-mars-ready.png,G11 evidence,,OP13
+tasks/ops/gameplay-repair/G11/evidence/tow-mars-saved.png,G11 evidence,,OP13
+tasks/ops/gameplay-repair/G110/HANDOFF.md,G110 evidence,,OP53
+tasks/ops/gameplay-repair/G111/HANDOFF.md,G111 evidence,,OP54
+tasks/ops/gameplay-repair/G111/after/busy-471x511-mask.png,G111 evidence,,OP54
+tasks/ops/gameplay-repair/G111/after/busy-471x511.png,G111 evidence,,OP54
+tasks/ops/gameplay-repair/G111/after/busy-600x800-mask.png,G111 evidence,,OP54
+tasks/ops/gameplay-repair/G111/after/busy-600x800.png,G111 evidence,,OP54
+tasks/ops/gameplay-repair/G111/after/busy-720x540-mask.png,G111 evidence,,OP54
+tasks/ops/gameplay-repair/G111/after/busy-720x540.png,G111 evidence,,OP54
+tasks/ops/gameplay-repair/G111/after/busy-tapped-mask.png,G111 evidence,,OP54
+tasks/ops/gameplay-repair/G111/after/busy-tapped.png,G111 evidence,,OP54
+tasks/ops/gameplay-repair/G111/after/offer-471x511-mask.png,G111 evidence,,OP54
+tasks/ops/gameplay-repair/G111/after/offer-471x511.png,G111 evidence,,OP54
+tasks/ops/gameplay-repair/G111/after/offer-600x800-mask.png,G111 evidence,,OP54
+tasks/ops/gameplay-repair/G111/after/offer-600x800.png,G111 evidence,,OP54
+tasks/ops/gameplay-repair/G111/after/offer-720x540-mask.png,G111 evidence,,OP54
+tasks/ops/gameplay-repair/G111/after/offer-720x540.png,G111 evidence,,OP54
+tasks/ops/gameplay-repair/G111/after/offer-tapped-mask.png,G111 evidence,,OP54
+tasks/ops/gameplay-repair/G111/after/offer-tapped.png,G111 evidence,,OP54
+tasks/ops/gameplay-repair/G111/before/busy-471x511-mask.png,G111 evidence,,OP54
+tasks/ops/gameplay-repair/G111/before/busy-471x511.png,G111 evidence,,OP54
+tasks/ops/gameplay-repair/G111/before/busy-600x800-mask.png,G111 evidence,,OP54
+tasks/ops/gameplay-repair/G111/before/busy-600x800.png,G111 evidence,,OP54
+tasks/ops/gameplay-repair/G111/before/busy-720x540-mask.png,G111 evidence,,OP54
+tasks/ops/gameplay-repair/G111/before/busy-720x540.png,G111 evidence,,OP54
+tasks/ops/gameplay-repair/G111/before/busy-tapped.png,G111 evidence,,OP54
+tasks/ops/gameplay-repair/G111/before/offer-471x511-mask.png,G111 evidence,,OP54
+tasks/ops/gameplay-repair/G111/before/offer-471x511.png,G111 evidence,,OP54
+tasks/ops/gameplay-repair/G111/before/offer-600x800-mask.png,G111 evidence,,OP54
+tasks/ops/gameplay-repair/G111/before/offer-600x800.png,G111 evidence,,OP54
+tasks/ops/gameplay-repair/G111/before/offer-720x540-mask.png,G111 evidence,,OP54
+tasks/ops/gameplay-repair/G111/before/offer-720x540.png,G111 evidence,,OP54
+tasks/ops/gameplay-repair/G111/before/offer-tapped.png,G111 evidence,,OP54
+tasks/ops/gameplay-repair/G111/frames.csv,G111 evidence,,OP54
+tasks/ops/gameplay-repair/G111/webkit/busy-471x511-mask.png,G111 evidence,,OP54
+tasks/ops/gameplay-repair/G111/webkit/busy-471x511.png,G111 evidence,,OP54
+tasks/ops/gameplay-repair/G111/webkit/offer-471x511-mask.png,G111 evidence,,OP54
+tasks/ops/gameplay-repair/G111/webkit/offer-471x511.png,G111 evidence,,OP54
+tasks/ops/gameplay-repair/G112/HANDOFF.md,G112 evidence,,OP55
+tasks/ops/gameplay-repair/G113/HANDOFF.md,G113 evidence,,OP57
+tasks/ops/gameplay-repair/G113/after/busy-aborted-mask.png,G113 evidence,,OP57
+tasks/ops/gameplay-repair/G113/after/busy-aborted.png,G113 evidence,,OP57
+tasks/ops/gameplay-repair/G113/after/busy-coast-mask.png,G113 evidence,,OP57
+tasks/ops/gameplay-repair/G113/after/busy-coast.png,G113 evidence,,OP57
+tasks/ops/gameplay-repair/G113/after/busy-hidden-mask.png,G113 evidence,,OP57
+tasks/ops/gameplay-repair/G113/after/busy-hidden.png,G113 evidence,,OP57
+tasks/ops/gameplay-repair/G113/after/busy-replayed-mask.png,G113 evidence,,OP57
+tasks/ops/gameplay-repair/G113/after/busy-replayed.png,G113 evidence,,OP57
+tasks/ops/gameplay-repair/G113/after/offer-aborted-mask.png,G113 evidence,,OP57
+tasks/ops/gameplay-repair/G113/after/offer-aborted.png,G113 evidence,,OP57
+tasks/ops/gameplay-repair/G113/after/offer-coast-mask.png,G113 evidence,,OP57
+tasks/ops/gameplay-repair/G113/after/offer-coast.png,G113 evidence,,OP57
+tasks/ops/gameplay-repair/G113/after/offer-hidden-mask.png,G113 evidence,,OP57
+tasks/ops/gameplay-repair/G113/after/offer-hidden.png,G113 evidence,,OP57
+tasks/ops/gameplay-repair/G113/after/offer-replayed-mask.png,G113 evidence,,OP57
+tasks/ops/gameplay-repair/G113/after/offer-replayed.png,G113 evidence,,OP57
+tasks/ops/gameplay-repair/G113/before/busy-aborted-mask.png,G113 evidence,,OP57
+tasks/ops/gameplay-repair/G113/before/busy-aborted.png,G113 evidence,,OP57
+tasks/ops/gameplay-repair/G113/before/busy-coast-mask.png,G113 evidence,,OP57
+tasks/ops/gameplay-repair/G113/before/busy-coast.png,G113 evidence,,OP57
+tasks/ops/gameplay-repair/G113/before/busy-hidden-mask.png,G113 evidence,,OP57
+tasks/ops/gameplay-repair/G113/before/busy-hidden.png,G113 evidence,,OP57
+tasks/ops/gameplay-repair/G113/before/busy-replayed-mask.png,G113 evidence,,OP57
+tasks/ops/gameplay-repair/G113/before/busy-replayed.png,G113 evidence,,OP57
+tasks/ops/gameplay-repair/G113/before/offer-aborted-mask.png,G113 evidence,,OP57
+tasks/ops/gameplay-repair/G113/before/offer-aborted.png,G113 evidence,,OP57
+tasks/ops/gameplay-repair/G113/before/offer-hidden-mask.png,G113 evidence,,OP57
+tasks/ops/gameplay-repair/G113/before/offer-hidden.png,G113 evidence,,OP57
+tasks/ops/gameplay-repair/G113/before/offer-replayed-mask.png,G113 evidence,,OP57
+tasks/ops/gameplay-repair/G113/before/offer-replayed.png,G113 evidence,,OP57
+tasks/ops/gameplay-repair/G113/frames.csv,G113 evidence,,OP57
+tasks/ops/gameplay-repair/G113/webkit/busy-aborted-mask.png,G113 evidence,,OP57
+tasks/ops/gameplay-repair/G113/webkit/busy-aborted.png,G113 evidence,,OP57
+tasks/ops/gameplay-repair/G113/webkit/busy-coast-mask.png,G113 evidence,,OP57
+tasks/ops/gameplay-repair/G113/webkit/busy-coast.png,G113 evidence,,OP57
+tasks/ops/gameplay-repair/G113/webkit/busy-hidden-mask.png,G113 evidence,,OP57
+tasks/ops/gameplay-repair/G113/webkit/busy-hidden.png,G113 evidence,,OP57
+tasks/ops/gameplay-repair/G113/webkit/busy-replayed-mask.png,G113 evidence,,OP57
+tasks/ops/gameplay-repair/G113/webkit/busy-replayed.png,G113 evidence,,OP57
+tasks/ops/gameplay-repair/G113/webkit/offer-aborted-mask.png,G113 evidence,,OP57
+tasks/ops/gameplay-repair/G113/webkit/offer-aborted.png,G113 evidence,,OP57
+tasks/ops/gameplay-repair/G113/webkit/offer-coast-mask.png,G113 evidence,,OP57
+tasks/ops/gameplay-repair/G113/webkit/offer-coast.png,G113 evidence,,OP57
+tasks/ops/gameplay-repair/G113/webkit/offer-hidden-mask.png,G113 evidence,,OP57
+tasks/ops/gameplay-repair/G113/webkit/offer-hidden.png,G113 evidence,,OP57
+tasks/ops/gameplay-repair/G113/webkit/offer-replayed-mask.png,G113 evidence,,OP57
+tasks/ops/gameplay-repair/G113/webkit/offer-replayed.png,G113 evidence,,OP57
+tasks/ops/gameplay-repair/G114/HANDOFF.md,G114 evidence,,OP57
+tasks/ops/gameplay-repair/G114/after/busy-aborted-320x480-sound.png,G114 evidence,,OP57
+tasks/ops/gameplay-repair/G114/after/busy-aborted-390x640-mask.png,G114 evidence,,OP57
+tasks/ops/gameplay-repair/G114/after/busy-aborted-390x640.png,G114 evidence,,OP57
+tasks/ops/gameplay-repair/G114/after/busy-armed-320x480-mask.png,G114 evidence,,OP57
+tasks/ops/gameplay-repair/G114/after/busy-armed-320x480-sound.png,G114 evidence,,OP57
+tasks/ops/gameplay-repair/G114/after/busy-armed-320x480.png,G114 evidence,,OP57
+tasks/ops/gameplay-repair/G114/after/busy-armed-390x844-mask.png,G114 evidence,,OP57
+tasks/ops/gameplay-repair/G114/after/busy-armed-390x844.png,G114 evidence,,OP57
+tasks/ops/gameplay-repair/G114/after/busy-direct-390x844-mask.png,G114 evidence,,OP57
+tasks/ops/gameplay-repair/G114/after/busy-direct-390x844.png,G114 evidence,,OP57
+tasks/ops/gameplay-repair/G114/after/busy-hidden-390x640-mask.png,G114 evidence,,OP57
+tasks/ops/gameplay-repair/G114/after/busy-hidden-390x640.png,G114 evidence,,OP57
+tasks/ops/gameplay-repair/G114/after/offer-armed-320x480-mask.png,G114 evidence,,OP57
+tasks/ops/gameplay-repair/G114/after/offer-armed-320x480.png,G114 evidence,,OP57
+tasks/ops/gameplay-repair/G114/after/webkit/busy-coast-390x640-mask.png,G114 evidence,,OP57
+tasks/ops/gameplay-repair/G114/after/webkit/busy-coast-390x640.png,G114 evidence,,OP57
+tasks/ops/gameplay-repair/G114/after/webkit/offer-armed-390x640-mask.png,G114 evidence,,OP57
+tasks/ops/gameplay-repair/G114/after/webkit/offer-armed-390x640.png,G114 evidence,,OP57
+tasks/ops/gameplay-repair/G114/before/busy-aborted-390x640-mask.png,G114 evidence,,OP57
+tasks/ops/gameplay-repair/G114/before/busy-aborted-390x640.png,G114 evidence,,OP57
+tasks/ops/gameplay-repair/G114/before/busy-armed-320x480-mask.png,G114 evidence,,OP57
+tasks/ops/gameplay-repair/G114/before/busy-armed-320x480.png,G114 evidence,,OP57
+tasks/ops/gameplay-repair/G114/before/busy-armed-390x844-mask.png,G114 evidence,,OP57
+tasks/ops/gameplay-repair/G114/before/busy-armed-390x844.png,G114 evidence,,OP57
+tasks/ops/gameplay-repair/G114/before/busy-direct-390x844-mask.png,G114 evidence,,OP57
+tasks/ops/gameplay-repair/G114/before/busy-direct-390x844.png,G114 evidence,,OP57
+tasks/ops/gameplay-repair/G114/before/busy-hidden-390x640-mask.png,G114 evidence,,OP57
+tasks/ops/gameplay-repair/G114/before/busy-hidden-390x640.png,G114 evidence,,OP57
+tasks/ops/gameplay-repair/G114/before/offer-armed-320x480-mask.png,G114 evidence,,OP57
+tasks/ops/gameplay-repair/G114/before/offer-armed-320x480.png,G114 evidence,,OP57
+tasks/ops/gameplay-repair/G114/before/webkit/busy-coast-390x640-mask.png,G114 evidence,,OP57
+tasks/ops/gameplay-repair/G114/before/webkit/busy-coast-390x640.png,G114 evidence,,OP57
+tasks/ops/gameplay-repair/G114/before/webkit/offer-armed-390x640-mask.png,G114 evidence,,OP57
+tasks/ops/gameplay-repair/G114/before/webkit/offer-armed-390x640.png,G114 evidence,,OP57
+tasks/ops/gameplay-repair/G114/frames.csv,G114 evidence,,OP57
+tasks/ops/gameplay-repair/G115/HANDOFF.md,G115 evidence,,OP58
+tasks/ops/gameplay-repair/G116/Callisto.png,G116 evidence,,OP58 OP59
+tasks/ops/gameplay-repair/G116/Ganymede.png,G116 evidence,,OP58 OP59
+tasks/ops/gameplay-repair/G116/HANDOFF.md,G116 evidence,,OP58 OP59
+tasks/ops/gameplay-repair/G116/Lifted.png,G116 evidence,,OP58 OP59
+tasks/ops/gameplay-repair/G116/Quote.png,G116 evidence,,OP58 OP59
+tasks/ops/gameplay-repair/G117/HANDOFF.md,G117 evidence,,OP60
+tasks/ops/gameplay-repair/G118/HANDOFF.md,G118 evidence,,OP61
+tasks/ops/gameplay-repair/G119/HANDOFF.md,G119 evidence,,OP63 OP66
+tasks/ops/gameplay-repair/G12/HANDOFF.md,G12 evidence,,OP13
+tasks/ops/gameplay-repair/G12/evidence/chrome-lunar-return.png,G12 evidence,,OP13
+tasks/ops/gameplay-repair/G12/evidence/chrome-phone-route.png,G12 evidence,,OP13
+tasks/ops/gameplay-repair/G12/evidence/chrome-short.png,G12 evidence,,OP13
+tasks/ops/gameplay-repair/G12/evidence/webkit-one-jump.png,G12 evidence,,OP13
+tasks/ops/gameplay-repair/G12/evidence/webkit-risk.png,G12 evidence,,OP13
+tasks/ops/gameplay-repair/G120/HANDOFF.md,G120 evidence,,OP65
+tasks/ops/gameplay-repair/G120/after/climb-mask.png,G120 evidence,,OP65
+tasks/ops/gameplay-repair/G120/after/climb.png,G120 evidence,,OP65
+tasks/ops/gameplay-repair/G120/after/moon-mask.png,G120 evidence,,OP65
+tasks/ops/gameplay-repair/G120/after/moon.png,G120 evidence,,OP65
+tasks/ops/gameplay-repair/G120/after/sound.png,G120 evidence,,OP65
+tasks/ops/gameplay-repair/G120/before/climb-mask.png,G120 evidence,,OP65
+tasks/ops/gameplay-repair/G120/before/climb.png,G120 evidence,,OP65
+tasks/ops/gameplay-repair/G120/before/moon-mask.png,G120 evidence,,OP65
+tasks/ops/gameplay-repair/G120/before/moon.png,G120 evidence,,OP65
+tasks/ops/gameplay-repair/G120/before/sound.png,G120 evidence,,OP65
+tasks/ops/gameplay-repair/G121/HANDOFF.md,G121 evidence,,OP65
+tasks/ops/gameplay-repair/G121/alignment.png,G121 evidence,,OP65
+tasks/ops/gameplay-repair/G121/automatic.png,G121 evidence,,OP65
+tasks/ops/gameplay-repair/G121/before.png,G121 evidence,,OP65
+tasks/ops/gameplay-repair/G121/coast.png,G121 evidence,,OP65
+tasks/ops/gameplay-repair/G121/firing.png,G121 evidence,,OP65
+tasks/ops/gameplay-repair/G121/holds.png,G121 evidence,,OP65
+tasks/ops/gameplay-repair/G122/HANDOFF.md,G122 evidence,,OP65
+tasks/ops/gameplay-repair/G122/evidence/before-detail.png,G122 evidence,,OP65
+tasks/ops/gameplay-repair/G122/evidence/before-sound.png,G122 evidence,,OP65
+tasks/ops/gameplay-repair/G122/evidence/closed.png,G122 evidence,,OP65
+tasks/ops/gameplay-repair/G122/evidence/detail.png,G122 evidence,,OP65
+tasks/ops/gameplay-repair/G122/evidence/phone.png,G122 evidence,,OP65
+tasks/ops/gameplay-repair/G122/evidence/sound.png,G122 evidence,,OP65
+tasks/ops/gameplay-repair/G122/evidence/takeover.png,G122 evidence,,OP65
+tasks/ops/gameplay-repair/G122/evidence/webkit-firing.png,G122 evidence,,OP65
+tasks/ops/gameplay-repair/G123/HANDOFF.md,G123 evidence,,OP68 OP69
+tasks/ops/gameplay-repair/G123/after/choices.png,G123 evidence,,OP68 OP69
+tasks/ops/gameplay-repair/G123/after/display-mask.png,G123 evidence,,OP68 OP69
+tasks/ops/gameplay-repair/G123/after/display.png,G123 evidence,,OP68 OP69
+tasks/ops/gameplay-repair/G123/after/pause-mask.png,G123 evidence,,OP68 OP69
+tasks/ops/gameplay-repair/G123/after/pause.png,G123 evidence,,OP68 OP69
+tasks/ops/gameplay-repair/G123/after/sound-mask.png,G123 evidence,,OP68 OP69
+tasks/ops/gameplay-repair/G123/after/sound.png,G123 evidence,,OP68 OP69
+tasks/ops/gameplay-repair/G123/after/warning-mask.png,G123 evidence,,OP68 OP69
+tasks/ops/gameplay-repair/G123/after/warning.png,G123 evidence,,OP68 OP69
+tasks/ops/gameplay-repair/G123/before/display-mask.png,G123 evidence,,OP68 OP69
+tasks/ops/gameplay-repair/G123/before/display.png,G123 evidence,,OP68 OP69
+tasks/ops/gameplay-repair/G123/before/pause-mask.png,G123 evidence,,OP68 OP69
+tasks/ops/gameplay-repair/G123/before/pause.png,G123 evidence,,OP68 OP69
+tasks/ops/gameplay-repair/G123/before/sound.png,G123 evidence,,OP68 OP69
+tasks/ops/gameplay-repair/G124/HANDOFF.md,G124 evidence,,OP70 OP75
+tasks/ops/gameplay-repair/G125/HANDOFF.md,G125 evidence,,OP72 OP77
+tasks/ops/gameplay-repair/G125/chromium-320-before.jpg,G125 evidence,,OP72 OP77
+tasks/ops/gameplay-repair/G125/chromium-320-open.jpg,G125 evidence,,OP72 OP77
+tasks/ops/gameplay-repair/G125/chromium-375-before.jpg,G125 evidence,,OP72 OP77
+tasks/ops/gameplay-repair/G125/chromium-375-open.jpg,G125 evidence,,OP72 OP77
+tasks/ops/gameplay-repair/G125/webkit-moon-refusal.jpg,G125 evidence,,OP72 OP77
+tasks/ops/gameplay-repair/G126/HANDOFF.md,G126 evidence,,OP73 OP75
+tasks/ops/gameplay-repair/G126/climb.png,G126 evidence,,OP73 OP75
+tasks/ops/gameplay-repair/G126/descent.png,G126 evidence,,OP73 OP75
+tasks/ops/gameplay-repair/G127/HANDOFF.md,G127 evidence,,OP74 OP80
+tasks/ops/gameplay-repair/G127/chromium-1366.png,G127 evidence,,OP74 OP80
+tasks/ops/gameplay-repair/G127/chromium-320.png,G127 evidence,,OP74 OP80
+tasks/ops/gameplay-repair/G127/chromium-blocked.png,G127 evidence,,OP74 OP80
+tasks/ops/gameplay-repair/G127/chromium-caution.png,G127 evidence,,OP74 OP80
+tasks/ops/gameplay-repair/G127/chromium-clear.png,G127 evidence,,OP74 OP80
+tasks/ops/gameplay-repair/G127/webkit-blocked.png,G127 evidence,,OP74 OP80
+tasks/ops/gameplay-repair/G128/HANDOFF.md,G128 evidence,,OP76 OP79
+tasks/ops/gameplay-repair/G129/HANDOFF.md,G129 evidence,,OP75 OP78
+tasks/ops/gameplay-repair/G129/before.png,G129 evidence,,OP75 OP78
+tasks/ops/gameplay-repair/G129/cut.png,G129 evidence,,OP75 OP78
+tasks/ops/gameplay-repair/G129/descent.png,G129 evidence,,OP75 OP78
+tasks/ops/gameplay-repair/G129/hover.png,G129 evidence,,OP75 OP78
+tasks/ops/gameplay-repair/G129/resumed.png,G129 evidence,,OP75 OP78
+tasks/ops/gameplay-repair/G13/HANDOFF.md,G13 evidence,,OP13
+tasks/ops/gameplay-repair/G130/HANDOFF.md,G130 evidence,,OP77
+tasks/ops/gameplay-repair/G130/before.png,G130 evidence,,OP77
+tasks/ops/gameplay-repair/G130/panel/chromium-320-ascent.png,G130 evidence,,OP77
+tasks/ops/gameplay-repair/G130/panel/chromium-320-initial.png,G130 evidence,,OP77
+tasks/ops/gameplay-repair/G130/panel/chromium-375-approach.png,G130 evidence,,OP77
+tasks/ops/gameplay-repair/G130/panel/chromium-412-approach.png,G130 evidence,,OP77
+tasks/ops/gameplay-repair/G131/HANDOFF.md,G131 evidence,,OP78
+tasks/ops/gameplay-repair/G131/approach.png,G131 evidence,,OP78
+tasks/ops/gameplay-repair/G131/ascent.png,G131 evidence,,OP78
+tasks/ops/gameplay-repair/G131/before.png,G131 evidence,,OP78
+tasks/ops/gameplay-repair/G131/cut.png,G131 evidence,,OP78
+tasks/ops/gameplay-repair/G131/level.png,G131 evidence,,OP78
+tasks/ops/gameplay-repair/G131/rate.png,G131 evidence,,OP78
+tasks/ops/gameplay-repair/G132/HANDOFF.md,G132 evidence,,OP79
+tasks/ops/gameplay-repair/G133/HANDOFF.md,G133 evidence,,OP80 OP81 OP85 OP86
+tasks/ops/gameplay-repair/G133/chromium-opening.png,G133 evidence,,OP80 OP81 OP85 OP86
+tasks/ops/gameplay-repair/G133/webkit-opening.png,G133 evidence,,OP80 OP81 OP85 OP86
+tasks/ops/gameplay-repair/G134/HANDOFF.md,G134 evidence,,OP83
+tasks/ops/gameplay-repair/G134/mars-after.png,G134 evidence,,OP83
+tasks/ops/gameplay-repair/G134/mars-before.png,G134 evidence,,OP83
+tasks/ops/gameplay-repair/G134/mars-cut.png,G134 evidence,,OP83
+tasks/ops/gameplay-repair/G134/moon-after.png,G134 evidence,,OP83
+tasks/ops/gameplay-repair/G134/moon-before.png,G134 evidence,,OP83
+tasks/ops/gameplay-repair/G134/moon-braking.png,G134 evidence,,OP83
+tasks/ops/gameplay-repair/G134/moon-full.png,G134 evidence,,OP83
+tasks/ops/gameplay-repair/G135/HANDOFF.md,G135 evidence,,OP84
+tasks/ops/gameplay-repair/G136/HANDOFF.md,G136 evidence,,OP87
+tasks/ops/gameplay-repair/G137/HANDOFF.md,G137 evidence,,OP88
+tasks/ops/gameplay-repair/G137/approach.png,G137 evidence,,OP88
+tasks/ops/gameplay-repair/G137/healthy.png,G137 evidence,,OP88
+tasks/ops/gameplay-repair/G137/level.png,G137 evidence,,OP88
+tasks/ops/gameplay-repair/G137/liftoff.png,G137 evidence,,OP88
+tasks/ops/gameplay-repair/G137/paused.png,G137 evidence,,OP88
+tasks/ops/gameplay-repair/G137/rate.png,G137 evidence,,OP88
+tasks/ops/gameplay-repair/G137/touchdown.png,G137 evidence,,OP88
+tasks/ops/gameplay-repair/G138/HANDOFF.md,G138 evidence,,OP89
+tasks/ops/gameplay-repair/G139/HANDOFF.md,G139 evidence,,OP90
+tasks/ops/gameplay-repair/G14/HANDOFF.md,G14 evidence,,OP13
+tasks/ops/gameplay-repair/G14/offer.png,G14 evidence,,OP13
+tasks/ops/gameplay-repair/G14/paused.png,G14 evidence,,OP13
+tasks/ops/gameplay-repair/G14/sandbox.png,G14 evidence,,OP13
+tasks/ops/gameplay-repair/G140/HANDOFF.md,G140 evidence,,OP91
+tasks/ops/gameplay-repair/G141/HANDOFF.md,G141 evidence,,OP91
+tasks/ops/gameplay-repair/G142/HANDOFF.md,G142 evidence,,OP93 OP96
+tasks/ops/gameplay-repair/G143/HANDOFF.md,G143 evidence,,OP93
+tasks/ops/gameplay-repair/G143/chromium-pilot-landing.png,G143 evidence,,OP93
+tasks/ops/gameplay-repair/G143/chromium-pilot-offer.png,G143 evidence,,OP93
+tasks/ops/gameplay-repair/G143/webkit-pilot-landing.png,G143 evidence,,OP93
+tasks/ops/gameplay-repair/G143/webkit-pilot-offer.png,G143 evidence,,OP93
+tasks/ops/gameplay-repair/G144/HANDOFF.md,G144 evidence,,OP92 OP94
+tasks/ops/gameplay-repair/G145/HANDOFF.md,G145 evidence,,OP92 OP94
+tasks/ops/gameplay-repair/G146/HANDOFF.md,G146 evidence,,OP93 OP96
+tasks/ops/gameplay-repair/G146/retry-held.png,G146 evidence,,OP93 OP96
+tasks/ops/gameplay-repair/G147/HANDOFF.md,G147 evidence,,OP95
+tasks/ops/gameplay-repair/G148/HANDOFF.md,G148 evidence,,OP96
+tasks/ops/gameplay-repair/G148/recovery-unavailable.png,G148 evidence,,OP96
+tasks/ops/gameplay-repair/G149/HANDOFF.md,G149 evidence,,OP94 OP97
+tasks/ops/gameplay-repair/G15/HANDOFF.md,G15 evidence,,OP13
+tasks/ops/gameplay-repair/G15/webkit-tagged.png,G15 evidence,,OP13
+tasks/ops/gameplay-repair/G15/webkit-untagged.png,G15 evidence,,OP13
+tasks/ops/gameplay-repair/G150/HANDOFF.md,G150 evidence,,OP97
+tasks/ops/gameplay-repair/G151/HANDOFF.md,G151 evidence,,OP98
+tasks/ops/gameplay-repair/G152/HANDOFF.md,G152 evidence,,OP98
+tasks/ops/gameplay-repair/G153/HANDOFF.md,G153 evidence,,OP100
+tasks/ops/gameplay-repair/G154/HANDOFF.md,G154 evidence,,OP100
+tasks/ops/gameplay-repair/G155/HANDOFF.md,G155 evidence,,OP101
+tasks/ops/gameplay-repair/G156/HANDOFF.md,G156 evidence,,OP101
+tasks/ops/gameplay-repair/G157/HANDOFF.md,G157 evidence,,OP102
+tasks/ops/gameplay-repair/G158/HANDOFF.md,G158 evidence,,OP102
+tasks/ops/gameplay-repair/G159/HANDOFF.md,G159 evidence,,OP104
+tasks/ops/gameplay-repair/G16/HANDOFF.md,G16 evidence,,OP13
+tasks/ops/gameplay-repair/G16/evidence/high-orbit.json,G16 evidence,,OP13
+tasks/ops/gameplay-repair/G16/evidence/jupiter-arrival-390.png,G16 evidence,,OP13
+tasks/ops/gameplay-repair/G16/evidence/jupiter-arrival.json,G16 evidence,,OP13
+tasks/ops/gameplay-repair/G16/evidence/ordinary-release-390.png,G16 evidence,,OP13
+tasks/ops/gameplay-repair/G16/evidence/ordinary-release.json,G16 evidence,,OP13
+tasks/ops/gameplay-repair/G16/evidence/reported.json,G16 evidence,,OP13
+tasks/ops/gameplay-repair/G16/evidence/saturn-arrival.json,G16 evidence,,OP13
+tasks/ops/gameplay-repair/G16/evidence/shepherd.json,G16 evidence,,OP13
+tasks/ops/gameplay-repair/G16/evidence/stormwatch-1280.png,G16 evidence,,OP13
+tasks/ops/gameplay-repair/G16/evidence/stormwatch.json,G16 evidence,,OP13
+tasks/ops/gameplay-repair/G160/HANDOFF.md,G160 evidence,,OP104
+tasks/ops/gameplay-repair/G161/HANDOFF.md,G161 evidence,,OP105 OP108 OP111
+tasks/ops/gameplay-repair/G162/HANDOFF.md,G162 evidence,,OP106
+tasks/ops/gameplay-repair/G163/HANDOFF.md,G163 evidence,,OP104 OP107
+tasks/ops/gameplay-repair/G164/HANDOFF.md,G164 evidence,,OP107
+tasks/ops/gameplay-repair/G164/desktop-review.png,G164 evidence,,OP107
+tasks/ops/gameplay-repair/G164/desktop-survey-burn.png,G164 evidence,,OP107
+tasks/ops/gameplay-repair/G164/phone-filed.png,G164 evidence,,OP107
+tasks/ops/gameplay-repair/G164/phone-first.png,G164 evidence,,OP107
+tasks/ops/gameplay-repair/G164/phone-report.png,G164 evidence,,OP107
+tasks/ops/gameplay-repair/G164/phone-review.png,G164 evidence,,OP107
+tasks/ops/gameplay-repair/G164/phone-second.png,G164 evidence,,OP107
+tasks/ops/gameplay-repair/G164/phone-survey-burn.png,G164 evidence,,OP107
+tasks/ops/gameplay-repair/G164/phone-survey-course.png,G164 evidence,,OP107
+tasks/ops/gameplay-repair/G165/HANDOFF.md,G165 evidence,,OP108 OP111
+tasks/ops/gameplay-repair/G166/HANDOFF.md,G166 evidence,,OP109
+tasks/ops/gameplay-repair/G167/HANDOFF.md,G167 evidence,,OP109
+tasks/ops/gameplay-repair/G168/HANDOFF.md,G168 evidence,,OP113 OP117
+tasks/ops/gameplay-repair/G169/HANDOFF.md,G169 evidence,,OP113 OP117
+tasks/ops/gameplay-repair/G17/HANDOFF.md,G17 evidence,,OP13
+tasks/ops/gameplay-repair/G17/webkit-blocked-import.png,G17 evidence,,OP13
+tasks/ops/gameplay-repair/G170/HANDOFF.md,G170 evidence,,OP117
+tasks/ops/gameplay-repair/G171/HANDOFF.md,G171 evidence,,OP117
+tasks/ops/gameplay-repair/G172/HANDOFF.md,G172 evidence,,OP116
+tasks/ops/gameplay-repair/G173/HANDOFF.md,G173 evidence,,OP116
+tasks/ops/gameplay-repair/G174/HANDOFF.md,G174 evidence,,OP120
+tasks/ops/gameplay-repair/G175/HANDOFF.md,G175 evidence,,OP120
+tasks/ops/gameplay-repair/G176/HANDOFF.md,G176 evidence,,OP120
+tasks/ops/gameplay-repair/G176/after-clear.png,G176 evidence,,OP120
+tasks/ops/gameplay-repair/G176/after-hover.png,G176 evidence,,OP120
+tasks/ops/gameplay-repair/G176/after-moving.png,G176 evidence,,OP120
+tasks/ops/gameplay-repair/G176/after-reserve.png,G176 evidence,,OP120
+tasks/ops/gameplay-repair/G176/after-stop.png,G176 evidence,,OP120
+tasks/ops/gameplay-repair/G176/before-hover.png,G176 evidence,,OP120
+tasks/ops/gameplay-repair/G176/before-moving.png,G176 evidence,,OP120
+tasks/ops/gameplay-repair/G176/before-stop.png,G176 evidence,,OP120
+tasks/ops/gameplay-repair/G177/HANDOFF.md,G177 evidence,,OP123
+tasks/ops/gameplay-repair/G178/HANDOFF.md,G178 evidence,,OP125
+tasks/ops/gameplay-repair/G179/HANDOFF.md,G179 evidence,,OP125
+tasks/ops/gameplay-repair/G179/clear.png,G179 evidence,,OP125
+tasks/ops/gameplay-repair/G179/crossing.png,G179 evidence,,OP125
+tasks/ops/gameplay-repair/G18/HANDOFF.md,G18 evidence,,OP13
+tasks/ops/gameplay-repair/G18/desktop.png,G18 evidence,,OP13
+tasks/ops/gameplay-repair/G18/phone.png,G18 evidence,,OP13
+tasks/ops/gameplay-repair/G180/HANDOFF.md,G180 evidence,,OP125
+tasks/ops/gameplay-repair/G181/HANDOFF.md,G181 evidence,,OP126
+tasks/ops/gameplay-repair/G182/HANDOFF.md,G182 evidence,,OP126 OP129
+tasks/ops/gameplay-repair/G183/HANDOFF.md,G183 evidence,,OP126
+tasks/ops/gameplay-repair/G184/HANDOFF.md,G184 evidence,,OP126 OP129
+tasks/ops/gameplay-repair/G184/dione-after.png,G184 evidence,,OP126 OP129
+tasks/ops/gameplay-repair/G184/dione-before.png,G184 evidence,,OP126 OP129
+tasks/ops/gameplay-repair/G184/io-after.png,G184 evidence,,OP126 OP129
+tasks/ops/gameplay-repair/G184/io-before.png,G184 evidence,,OP126 OP129
+tasks/ops/gameplay-repair/G185/HANDOFF.md,G185 evidence,,OP126 OP129
+tasks/ops/gameplay-repair/G186/HANDOFF.md,G186 evidence,,OP127 OP131
+tasks/ops/gameplay-repair/G187/HANDOFF.md,G187 evidence,,OP127 OP131
+tasks/ops/gameplay-repair/G188/HANDOFF.md,G188 evidence,,OP128 OP129
+tasks/ops/gameplay-repair/G189/HANDOFF.md,G189 evidence,,OP131
+tasks/ops/gameplay-repair/G19/HANDOFF.md,G19 evidence,,OP13
+tasks/ops/gameplay-repair/G19/chromium-clock-choice.png,G19 evidence,,OP13
+tasks/ops/gameplay-repair/G19/webkit-clock-choice-phone.png,G19 evidence,,OP13
+tasks/ops/gameplay-repair/G190/HANDOFF.md,G190 evidence,,OP131 OP134
+tasks/ops/gameplay-repair/G191/HANDOFF.md,G191 evidence,,OP134
+tasks/ops/gameplay-repair/G192/HANDOFF.md,G192 evidence,,OP135
+tasks/ops/gameplay-repair/G192/g192-320-handover.png,G192 evidence,,OP135
+tasks/ops/gameplay-repair/G192/g192-320-rate.png,G192 evidence,,OP135
+tasks/ops/gameplay-repair/G192/g192-320-refusal.png,G192 evidence,,OP135
+tasks/ops/gameplay-repair/G193/HANDOFF.md,G193 evidence,,OP135
+tasks/ops/gameplay-repair/G194/HANDOFF.md,G194 evidence,,OP135
+tasks/ops/gameplay-repair/G194/arrival.png,G194 evidence,,OP135
+tasks/ops/gameplay-repair/G194/before.png,G194 evidence,,OP135
+tasks/ops/gameplay-repair/G194/lower.png,G194 evidence,,OP135
+tasks/ops/gameplay-repair/G194/manual.png,G194 evidence,,OP135
+tasks/ops/gameplay-repair/G194/rate.png,G194 evidence,,OP135
+tasks/ops/gameplay-repair/G194/ready.png,G194 evidence,,OP135
+tasks/ops/gameplay-repair/G194/refused.png,G194 evidence,,OP135
+tasks/ops/gameplay-repair/G194/slow.png,G194 evidence,,OP135
+tasks/ops/gameplay-repair/G194/tall.png,G194 evidence,,OP135
+tasks/ops/gameplay-repair/G195/HANDOFF.md,G195 evidence,,OP150
+tasks/ops/gameplay-repair/G195/io-before.png,G195 evidence,,OP150
+tasks/ops/gameplay-repair/G195/io-landed.png,G195 evidence,,OP150
+tasks/ops/gameplay-repair/G195/io-warning.png,G195 evidence,,OP150
+tasks/ops/gameplay-repair/G195/mars-auto.png,G195 evidence,,OP150
+tasks/ops/gameplay-repair/G195/mars-before.png,G195 evidence,,OP150
+tasks/ops/gameplay-repair/G195/mars-settle.png,G195 evidence,,OP150
+tasks/ops/gameplay-repair/G195/mars-warning.png,G195 evidence,,OP150
+tasks/ops/gameplay-repair/G196/HANDOFF.md,G196 evidence,,OP150
+tasks/ops/gameplay-repair/G197/HANDOFF.md,G197 evidence,,OP151
+tasks/ops/gameplay-repair/G198/HANDOFF.md,G198 evidence,,OP151
+tasks/ops/gameplay-repair/G198/before.png,G198 evidence,,OP151
+tasks/ops/gameplay-repair/G198/receipt.png,G198 evidence,,OP151
+tasks/ops/gameplay-repair/G198/retarget.png,G198 evidence,,OP151
+tasks/ops/gameplay-repair/G198/scan.png,G198 evidence,,OP151
+tasks/ops/gameplay-repair/G198/terrain.png,G198 evidence,,OP151
+tasks/ops/gameplay-repair/G199/HANDOFF.md,G199 evidence,,OP153
+tasks/ops/gameplay-repair/G20/HANDOFF.md,G20 evidence,,OP14
+tasks/ops/gameplay-repair/G20/meridian.png,G20 evidence,,OP14
+tasks/ops/gameplay-repair/G20/moon.png,G20 evidence,,OP14
+tasks/ops/gameplay-repair/G20/return-quote.png,G20 evidence,,OP14
+tasks/ops/gameplay-repair/G20/serviced.png,G20 evidence,,OP14
+tasks/ops/gameplay-repair/G200/HANDOFF.md,G200 evidence,,OP152
+tasks/ops/gameplay-repair/G200/filed.png,G200 evidence,,OP152
+tasks/ops/gameplay-repair/G200/forecast.png,G200 evidence,,OP152
+tasks/ops/gameplay-repair/G200/refused.png,G200 evidence,,OP152
+tasks/ops/gameplay-repair/G200/resumed.png,G200 evidence,,OP152
+tasks/ops/gameplay-repair/G200/slowdown.png,G200 evidence,,OP152
+tasks/ops/gameplay-repair/G200/urgent.png,G200 evidence,,OP152
+tasks/ops/gameplay-repair/G21/HANDOFF.md,G21 evidence,,OP14
+tasks/ops/gameplay-repair/G21/evidence/1280-dry.png,G21 evidence,,OP14
+tasks/ops/gameplay-repair/G21/evidence/390-dry.png,G21 evidence,,OP14
+tasks/ops/gameplay-repair/G21/evidence/390-ready.png,G21 evidence,,OP14
+tasks/ops/gameplay-repair/G21/evidence/390-restored.png,G21 evidence,,OP14
+tasks/ops/gameplay-repair/G21/evidence/390-supplied.png,G21 evidence,,OP14
+tasks/ops/gameplay-repair/G22/HANDOFF.md,G22 evidence,,OP14
+tasks/ops/gameplay-repair/G23/HANDOFF.md,G23 evidence,,OP14
+tasks/ops/gameplay-repair/G24/HANDOFF.md,G24 evidence,,OP14
+tasks/ops/gameplay-repair/G24/evidence/chromium-high-orbit-1280.png,G24 evidence,,OP14
+tasks/ops/gameplay-repair/G24/evidence/chromium-stormwatch-1280.png,G24 evidence,,OP14
+tasks/ops/gameplay-repair/G24/evidence/firefox-high-orbit-568.png,G24 evidence,,OP14
+tasks/ops/gameplay-repair/G24/evidence/webkit-high-orbit-320.png,G24 evidence,,OP14
+tasks/ops/gameplay-repair/G24/evidence/webkit-stormwatch-390.png,G24 evidence,,OP14
+tasks/ops/gameplay-repair/G25/HANDOFF.md,G25 evidence,,OP14
+tasks/ops/gameplay-repair/G25/evidence/chrome-berth-landscape.png,G25 evidence,,OP14
+tasks/ops/gameplay-repair/G25/evidence/chrome-berth.png,G25 evidence,,OP14
+tasks/ops/gameplay-repair/G25/evidence/chrome-legs-568.png,G25 evidence,,OP14
+tasks/ops/gameplay-repair/G25/evidence/chrome-one-jump.png,G25 evidence,,OP14
+tasks/ops/gameplay-repair/G25/evidence/chrome-ready.png,G25 evidence,,OP14
+tasks/ops/gameplay-repair/G25/evidence/chrome-short.png,G25 evidence,,OP14
+tasks/ops/gameplay-repair/G25/evidence/chromium-legs-844.png,G25 evidence,,OP14
+tasks/ops/gameplay-repair/G25/evidence/chromium-phone-route.png,G25 evidence,,OP14
+tasks/ops/gameplay-repair/G25/evidence/chromium-ready.png,G25 evidence,,OP14
+tasks/ops/gameplay-repair/G25/evidence/chromium-small-route.png,G25 evidence,,OP14
+tasks/ops/gameplay-repair/G25/evidence/webkit-decision-568.png,G25 evidence,,OP14
+tasks/ops/gameplay-repair/G25/evidence/webkit-high-orbit-568.png,G25 evidence,,OP14
+tasks/ops/gameplay-repair/G25/evidence/webkit-legs-320.png,G25 evidence,,OP14
+tasks/ops/gameplay-repair/G25/evidence/webkit-legs-390.png,G25 evidence,,OP14
+tasks/ops/gameplay-repair/G25/evidence/webkit-tow-320.png,G25 evidence,,OP14
+tasks/ops/gameplay-repair/G26/HANDOFF.md,G26 evidence,,OP14
+tasks/ops/gameplay-repair/G26/approach.png,G26 evidence,,OP14
+tasks/ops/gameplay-repair/G26/departure.png,G26 evidence,,OP14
+tasks/ops/gameplay-repair/G26/outbound.png,G26 evidence,,OP14
+tasks/ops/gameplay-repair/G26/quote.png,G26 evidence,,OP14
+tasks/ops/gameplay-repair/G26/reported.png,G26 evidence,,OP14
+tasks/ops/gameplay-repair/G26/route.png,G26 evidence,,OP14
+tasks/ops/gameplay-repair/G26/saturn.png,G26 evidence,,OP14
+tasks/ops/gameplay-repair/G26/serviced.png,G26 evidence,,OP14
+tasks/ops/gameplay-repair/G26/tow.png,G26 evidence,,OP14
+tasks/ops/gameplay-repair/G27/HANDOFF.md,G27 evidence,,OP14
+tasks/ops/gameplay-repair/G27/evidence/chromium-shepherd-ready.png,G27 evidence,,OP14
+tasks/ops/gameplay-repair/G27/evidence/chromium-shepherd-reported.png,G27 evidence,,OP14
+tasks/ops/gameplay-repair/G27/evidence/chromium-shepherd-resumed.png,G27 evidence,,OP14
+tasks/ops/gameplay-repair/G27/evidence/firefox-bay-568.png,G27 evidence,,OP14
+tasks/ops/gameplay-repair/G27/evidence/webkit-bay-390.png,G27 evidence,,OP14
+tasks/ops/gameplay-repair/G28/HANDOFF.md,G28 evidence,,OP14
+tasks/ops/gameplay-repair/G28/chromium-distant-conflict.png,G28 evidence,,OP14
+tasks/ops/gameplay-repair/G28/chromium-distant-replace.png,G28 evidence,,OP14
+tasks/ops/gameplay-repair/G28/chromium-slow-conflict.png,G28 evidence,,OP14
+tasks/ops/gameplay-repair/G28/webkit-distant-conflict.png,G28 evidence,,OP14
+tasks/ops/gameplay-repair/G28/webkit-distant-replace.png,G28 evidence,,OP14
+tasks/ops/gameplay-repair/G28/webkit-slow-conflict.png,G28 evidence,,OP14
+tasks/ops/gameplay-repair/G29/HANDOFF.md,G29 evidence,,OP14
+tasks/ops/gameplay-repair/G29/home.png,G29 evidence,,OP14
+tasks/ops/gameplay-repair/G29/lesson.png,G29 evidence,,OP14
+tasks/ops/gameplay-repair/G29/return.png,G29 evidence,,OP14
+tasks/ops/gameplay-repair/G30/HANDOFF.md,G30 evidence,,OP14
+tasks/ops/gameplay-repair/G30/estimate.png,G30 evidence,,OP14
+tasks/ops/gameplay-repair/G30/resumed.png,G30 evidence,,OP14
+tasks/ops/gameplay-repair/G30/tow.png,G30 evidence,,OP14
+tasks/ops/gameplay-repair/G31/HANDOFF.md,G31 evidence,,OP14
+tasks/ops/gameplay-repair/G31/evidence/collectedphone.png,G31 evidence,,OP14
+tasks/ops/gameplay-repair/G31/evidence/desktop.png,G31 evidence,,OP14
+tasks/ops/gameplay-repair/G31/evidence/later.png,G31 evidence,,OP14
+tasks/ops/gameplay-repair/G31/evidence/menu.png,G31 evidence,,OP14
+tasks/ops/gameplay-repair/G31/evidence/restored.png,G31 evidence,,OP14
+tasks/ops/gameplay-repair/G31/evidence/rollback.png,G31 evidence,,OP14
+tasks/ops/gameplay-repair/G31/evidence/saved.png,G31 evidence,,OP14
+tasks/ops/gameplay-repair/G31/evidence/small.png,G31 evidence,,OP14
+tasks/ops/gameplay-repair/G31/evidence/survey.png,G31 evidence,,OP14
+tasks/ops/gameplay-repair/G31/evidence/tray.png,G31 evidence,,OP14
+tasks/ops/gameplay-repair/G32/HANDOFF.md,G32 evidence,,OP14
+tasks/ops/gameplay-repair/G32/gamepad-settings.png,G32 evidence,,OP14
+tasks/ops/gameplay-repair/G32/phone-paused.png,G32 evidence,,OP14
+tasks/ops/gameplay-repair/G32/phone-trim.png,G32 evidence,,OP14
+tasks/ops/gameplay-repair/G32/rate-controls.png,G32 evidence,,OP14
+tasks/ops/gameplay-repair/G33/HANDOFF.md,G33 evidence,,OP14
+tasks/ops/gameplay-repair/G34/HANDOFF.md,G34 evidence,,OP14
+tasks/ops/gameplay-repair/G35/HANDOFF.md,G35 evidence,,OP14
+tasks/ops/gameplay-repair/G36/HANDOFF.md,G36 evidence,,OP14
+tasks/ops/gameplay-repair/G36/chromium-earlier.png,G36 evidence,,OP14
+tasks/ops/gameplay-repair/G36/chromium-signup.png,G36 evidence,,OP14
+tasks/ops/gameplay-repair/G36/webkit-earlier.png,G36 evidence,,OP14
+tasks/ops/gameplay-repair/G36/webkit-signup.png,G36 evidence,,OP14
+tasks/ops/gameplay-repair/G37/HANDOFF.md,G37 evidence,,OP14
+tasks/ops/gameplay-repair/G37/chromium-distant-backup.png,G37 evidence,,OP14
+tasks/ops/gameplay-repair/G37/chromium-distant-history.png,G37 evidence,,OP14
+tasks/ops/gameplay-repair/G37/chromium-distant-next-minute.png,G37 evidence,,OP14
+tasks/ops/gameplay-repair/G37/chromium-landscape-compare-retry.png,G37 evidence,,OP14
+tasks/ops/gameplay-repair/G37/webkit-distant-cloud.png,G37 evidence,,OP14
+tasks/ops/gameplay-repair/G37/webkit-matching-cloud.png,G37 evidence,,OP14
+tasks/ops/gameplay-repair/G38/HANDOFF.md,G38 evidence,,OP14
+tasks/ops/gameplay-repair/G38/before-reload.png,G38 evidence,,OP14
+tasks/ops/gameplay-repair/G38/before-restart.png,G38 evidence,,OP14
+tasks/ops/gameplay-repair/G38/confirmation.png,G38 evidence,,OP14
+tasks/ops/gameplay-repair/G38/earth-choice.png,G38 evidence,,OP14
+tasks/ops/gameplay-repair/G38/restart.png,G38 evidence,,OP14
+tasks/ops/gameplay-repair/G39/HANDOFF.md,G39 evidence,,OP14
+tasks/ops/gameplay-repair/G39/capture-0.png,G39 evidence,,OP14
+tasks/ops/gameplay-repair/G39/capture-1600.png,G39 evidence,,OP14
+tasks/ops/gameplay-repair/G39/capture-7800.png,G39 evidence,,OP14
+tasks/ops/gameplay-repair/G39/legs-0.png,G39 evidence,,OP14
+tasks/ops/gameplay-repair/G40/HANDOFF.md,G40 evidence,,OP15
+tasks/ops/gameplay-repair/G41/HANDOFF.md,G41 evidence,,OP15
+tasks/ops/gameplay-repair/G41/keyboard-trim.png,G41 evidence,,OP15
+tasks/ops/gameplay-repair/G41/phone-level.png,G41 evidence,,OP15
+tasks/ops/gameplay-repair/G41/phone-stick.png,G41 evidence,,OP15
+tasks/ops/gameplay-repair/G41/replay.csv,G41 evidence,,OP15
+tasks/ops/gameplay-repair/G42/HANDOFF.md,G42 evidence,,OP15
+tasks/ops/gameplay-repair/G42/evidence/before.png,G42 evidence,,OP15
+tasks/ops/gameplay-repair/G42/evidence/collected.png,G42 evidence,,OP15
+tasks/ops/gameplay-repair/G42/evidence/deck-tray.png,G42 evidence,,OP15
+tasks/ops/gameplay-repair/G42/evidence/desktop.png,G42 evidence,,OP15
+tasks/ops/gameplay-repair/G42/evidence/menu.png,G42 evidence,,OP15
+tasks/ops/gameplay-repair/G42/evidence/pending.png,G42 evidence,,OP15
+tasks/ops/gameplay-repair/G42/evidence/rollback.png,G42 evidence,,OP15
+tasks/ops/gameplay-repair/G42/evidence/saved.png,G42 evidence,,OP15
+tasks/ops/gameplay-repair/G42/evidence/stale.png,G42 evidence,,OP15
+tasks/ops/gameplay-repair/G42/evidence/storage.png,G42 evidence,,OP15
+tasks/ops/gameplay-repair/G42/evidence/survey.png,G42 evidence,,OP15
+tasks/ops/gameplay-repair/G42/evidence/tray.png,G42 evidence,,OP15
+tasks/ops/gameplay-repair/G43/HANDOFF.md,G43 evidence,,OP15
+tasks/ops/gameplay-repair/G43/after.png,G43 evidence,,OP15
+tasks/ops/gameplay-repair/G43/before.png,G43 evidence,,OP15
+tasks/ops/gameplay-repair/G43/desktop.png,G43 evidence,,OP15
+tasks/ops/gameplay-repair/G43/webkit.png,G43 evidence,,OP15
+tasks/ops/gameplay-repair/G44/HANDOFF.md,G44 evidence,,OP15
+tasks/ops/gameplay-repair/G44/frames/home.png,G44 evidence,,OP15
+tasks/ops/gameplay-repair/G44/frames/resume1152-mask.png,G44 evidence,,OP15
+tasks/ops/gameplay-repair/G44/frames/resume1152.png,G44 evidence,,OP15
+tasks/ops/gameplay-repair/G44/frames/resume320-mask.png,G44 evidence,,OP15
+tasks/ops/gameplay-repair/G44/frames/resume320.png,G44 evidence,,OP15
+tasks/ops/gameplay-repair/G44/frames/resume480-mask.png,G44 evidence,,OP15
+tasks/ops/gameplay-repair/G44/frames/resume480.png,G44 evidence,,OP15
+tasks/ops/gameplay-repair/G45/HANDOFF.md,G45 evidence,,OP15
+tasks/ops/gameplay-repair/G45/arrival.png,G45 evidence,,OP15
+tasks/ops/gameplay-repair/G45/coasting.png,G45 evidence,,OP15
+tasks/ops/gameplay-repair/G45/one-jump.png,G45 evidence,,OP15
+tasks/ops/gameplay-repair/G45/risk.png,G45 evidence,,OP15
+tasks/ops/gameplay-repair/G46/HANDOFF.md,G46 evidence,,OP15
+tasks/ops/gameplay-repair/G47/HANDOFF.md,G47 evidence,,OP15
+tasks/ops/gameplay-repair/G47/approach-stick.png,G47 evidence,,OP15
+tasks/ops/gameplay-repair/G47/browser.txt,G47 evidence,,OP15
+tasks/ops/gameplay-repair/G47/replay.csv,G47 evidence,,OP15
+tasks/ops/gameplay-repair/G47/settle-stick.png,G47 evidence,,OP15
+tasks/ops/gameplay-repair/G48/HANDOFF.md,G48 evidence,,OP15
+tasks/ops/gameplay-repair/G48/keyboard-recovery.png,G48 evidence,,OP15
+tasks/ops/gameplay-repair/G48/phone-level.png,G48 evidence,,OP15
+tasks/ops/gameplay-repair/G48/touch-recovery.png,G48 evidence,,OP15
+tasks/ops/gameplay-repair/G49/HANDOFF.md,G49 evidence,,OP15
+tasks/ops/gameplay-repair/G49/chromium-account-interruption.png,G49 evidence,,OP15
+tasks/ops/gameplay-repair/G49/chromium-different-targets.png,G49 evidence,,OP15
+tasks/ops/gameplay-repair/G49/chromium-guest-account.png,G49 evidence,,OP15
+tasks/ops/gameplay-repair/G49/chromium-guest-in-game.png,G49 evidence,,OP15
+tasks/ops/gameplay-repair/G49/chromium-signup.png,G49 evidence,,OP15
+tasks/ops/gameplay-repair/G49/webkit-guest-choices.png,G49 evidence,,OP15
+tasks/ops/gameplay-repair/G49/webkit-guest-signup.png,G49 evidence,,OP15
+tasks/ops/gameplay-repair/G50/HANDOFF.md,G50 evidence,,OP15
+tasks/ops/gameplay-repair/G50/correction-review.png,G50 evidence,,OP15
+tasks/ops/gameplay-repair/G50/departure-ignition.png,G50 evidence,,OP15
+tasks/ops/gameplay-repair/G50/low.png,G50 evidence,,OP15
+tasks/ops/gameplay-repair/G50/sample.png,G50 evidence,,OP15
+tasks/ops/gameplay-repair/G50/too-high.png,G50 evidence,,OP15
+tasks/ops/gameplay-repair/G51/HANDOFF.md,G51 evidence,,OP15
+tasks/ops/gameplay-repair/G51/correct-normal.png,G51 evidence,,OP15
+tasks/ops/gameplay-repair/G51/corrected-abort.png,G51 evidence,,OP15
+tasks/ops/gameplay-repair/G51/corrected-pause.png,G51 evidence,,OP15
+tasks/ops/gameplay-repair/G52/HANDOFF.md,G52 evidence,,OP15
+tasks/ops/gameplay-repair/G53/HANDOFF.md,G53 evidence,,OP15
+tasks/ops/gameplay-repair/G54/HANDOFF.md,G54 evidence,,OP15
+tasks/ops/gameplay-repair/G55/HANDOFF.md,G55 evidence,,OP15
+tasks/ops/gameplay-repair/G56/HANDOFF.md,G56 evidence,,OP15
+tasks/ops/gameplay-repair/G56/gamepad-settings.png,G56 evidence,,OP15
+tasks/ops/gameplay-repair/G57/HANDOFF.md,G57 evidence,,OP15
+tasks/ops/gameplay-repair/G57/chromium-active-batch.png,G57 evidence,,OP15
+tasks/ops/gameplay-repair/G57/chromium-active-single.png,G57 evidence,,OP15
+tasks/ops/gameplay-repair/G58/HANDOFF.md,G58 evidence,,OP15
+tasks/ops/gameplay-repair/G59/HANDOFF.md,G59 evidence,,OP15
+tasks/ops/gameplay-repair/G59/arrival.png,G59 evidence,,OP15
+tasks/ops/gameplay-repair/G59/coast.png,G59 evidence,,OP15
+tasks/ops/gameplay-repair/G59/risk.png,G59 evidence,,OP15
+tasks/ops/gameplay-repair/G59/tow.png,G59 evidence,,OP15
+tasks/ops/gameplay-repair/G60/HANDOFF.md,G60 evidence,,OP16
+tasks/ops/gameplay-repair/G60/before-added.png,G60 evidence,,OP16
+tasks/ops/gameplay-repair/G60/before-completed.png,G60 evidence,,OP16
+tasks/ops/gameplay-repair/G60/correct-prograde.png,G60 evidence,,OP16
+tasks/ops/gameplay-repair/G60/correct-time.png,G60 evidence,,OP16
+tasks/ops/gameplay-repair/G60/credited-prograde.png,G60 evidence,,OP16
+tasks/ops/gameplay-repair/G60/desktop-preview.png,G60 evidence,,OP16
+tasks/ops/gameplay-repair/G61/HANDOFF.md,G61 evidence,,OP16
+tasks/ops/gameplay-repair/G61/evidence/chromium-choice.png,G61 evidence,,OP16
+tasks/ops/gameplay-repair/G61/evidence/chromium-earth.png,G61 evidence,,OP16
+tasks/ops/gameplay-repair/G61/evidence/chromium-high-quote.png,G61 evidence,,OP16
+tasks/ops/gameplay-repair/G61/evidence/chromium-low-guide.png,G61 evidence,,OP16
+tasks/ops/gameplay-repair/G61/evidence/chromium-low-quote.png,G61 evidence,,OP16
+tasks/ops/gameplay-repair/G61/evidence/chromium-saturn-jupiter.png,G61 evidence,,OP16
+tasks/ops/gameplay-repair/G61/evidence/chromium-saturn-quote.png,G61 evidence,,OP16
+tasks/ops/gameplay-repair/G61/evidence/chromium-sol.png,G61 evidence,,OP16
+tasks/ops/gameplay-repair/G61/evidence/chromium-venus-390.png,G61 evidence,,OP16
+tasks/ops/gameplay-repair/G61/evidence/chromium-venus-568.png,G61 evidence,,OP16
+tasks/ops/gameplay-repair/G61/evidence/webkit-low-objective.png,G61 evidence,,OP16
+tasks/ops/gameplay-repair/G61/evidence/webkit-venus-320.png,G61 evidence,,OP16
+tasks/ops/gameplay-repair/G62/HANDOFF.md,G62 evidence,,OP16
+tasks/ops/gameplay-repair/G62/cooldown.png,G62 evidence,,OP16
+tasks/ops/gameplay-repair/G62/engine-restored.png,G62 evidence,,OP16
+tasks/ops/gameplay-repair/G62/engine-review.png,G62 evidence,,OP16
+tasks/ops/gameplay-repair/G62/hint.png,G62 evidence,,OP16
+tasks/ops/gameplay-repair/G62/refused.png,G62 evidence,,OP16
+tasks/ops/gameplay-repair/G62/serviced.png,G62 evidence,,OP16
+tasks/ops/gameplay-repair/G63/HANDOFF.md,G63 evidence,,OP16
+tasks/ops/gameplay-repair/G63/chromium-before-sol.png,G63 evidence,,OP16
+tasks/ops/gameplay-repair/G63/chromium-displaced-sol.png,G63 evidence,,OP16
+tasks/ops/gameplay-repair/G63/chromium-empty-earth.png,G63 evidence,,OP16
+tasks/ops/gameplay-repair/G63/chromium-end-orbit.png,G63 evidence,,OP16
+tasks/ops/gameplay-repair/G63/chromium-mixed-320.png,G63 evidence,,OP16
+tasks/ops/gameplay-repair/G63/chromium-mixed-844.png,G63 evidence,,OP16
+tasks/ops/gameplay-repair/G63/chromium-open-orbit.png,G63 evidence,,OP16
+tasks/ops/gameplay-repair/G64/HANDOFF.md,G64 evidence,,OP16
+tasks/ops/gameplay-repair/G64/burn-before-mask.png,G64 evidence,,OP16
+tasks/ops/gameplay-repair/G64/burn-before.json,G64 evidence,,OP16
+tasks/ops/gameplay-repair/G64/burn-before.png,G64 evidence,,OP16
+tasks/ops/gameplay-repair/G64/burn-mask.png,G64 evidence,,OP16
+tasks/ops/gameplay-repair/G64/burn.json,G64 evidence,,OP16
+tasks/ops/gameplay-repair/G64/burn.png,G64 evidence,,OP16
+tasks/ops/gameplay-repair/G64/chromium-dry.png,G64 evidence,,OP16
+tasks/ops/gameplay-repair/G64/chromium-impact.png,G64 evidence,,OP16
+tasks/ops/gameplay-repair/G64/empty-before.png,G64 evidence,,OP16
+tasks/ops/gameplay-repair/G64/empty.png,G64 evidence,,OP16
+tasks/ops/gameplay-repair/G64/hazard-before.png,G64 evidence,,OP16
+tasks/ops/gameplay-repair/G64/hazard.png,G64 evidence,,OP16
+tasks/ops/gameplay-repair/G64/own-before-mask.png,G64 evidence,,OP16
+tasks/ops/gameplay-repair/G64/own-before.json,G64 evidence,,OP16
+tasks/ops/gameplay-repair/G64/own-before.png,G64 evidence,,OP16
+tasks/ops/gameplay-repair/G64/own-mask.png,G64 evidence,,OP16
+tasks/ops/gameplay-repair/G64/own.json,G64 evidence,,OP16
+tasks/ops/gameplay-repair/G64/own.png,G64 evidence,,OP16
+tasks/ops/gameplay-repair/G64/rates.png,G64 evidence,,OP16
+tasks/ops/gameplay-repair/G64/tray-320.png,G64 evidence,,OP16
+tasks/ops/gameplay-repair/G64/tray-480.png,G64 evidence,,OP16
+tasks/ops/gameplay-repair/G65/HANDOFF.md,G65 evidence,,OP16
+tasks/ops/gameplay-repair/G65/both-before.png,G65 evidence,,OP16
+tasks/ops/gameplay-repair/G65/both.png,G65 evidence,,OP16
+tasks/ops/gameplay-repair/G65/landing.png,G65 evidence,,OP16
+tasks/ops/gameplay-repair/G65/safe.png,G65 evidence,,OP16
+tasks/ops/gameplay-repair/G65/steering.png,G65 evidence,,OP16
+tasks/ops/gameplay-repair/G66/HANDOFF.md,G66 evidence,,OP16
+tasks/ops/gameplay-repair/G66/evidence/lunar-after.png,G66 evidence,,OP16
+tasks/ops/gameplay-repair/G66/evidence/lunar-before.png,G66 evidence,,OP16
+tasks/ops/gameplay-repair/G66/evidence/tow-after.png,G66 evidence,,OP16
+tasks/ops/gameplay-repair/G66/evidence/tow-before.png,G66 evidence,,OP16
+tasks/ops/gameplay-repair/G66/evidence/webkit-berth-after.png,G66 evidence,,OP16
+tasks/ops/gameplay-repair/G66/evidence/webkit-berth-before.png,G66 evidence,,OP16
+tasks/ops/gameplay-repair/G66/evidence/webkit-repeated-after.png,G66 evidence,,OP16
+tasks/ops/gameplay-repair/G66/evidence/webkit-repeated-before.png,G66 evidence,,OP16
+tasks/ops/gameplay-repair/G67/HANDOFF.md,G67 evidence,,OP16
+tasks/ops/gameplay-repair/G67/before-completed.png,G67 evidence,,OP16
+tasks/ops/gameplay-repair/G67/before-retimed.png,G67 evidence,,OP16
+tasks/ops/gameplay-repair/G67/coast-ready.png,G67 evidence,,OP16
+tasks/ops/gameplay-repair/G67/completed.png,G67 evidence,,OP16
+tasks/ops/gameplay-repair/G67/reopened.png,G67 evidence,,OP16
+tasks/ops/gameplay-repair/G67/retimed.png,G67 evidence,,OP16
+tasks/ops/gameplay-repair/G68/HANDOFF.md,G68 evidence,,OP16
+tasks/ops/gameplay-repair/G68/chromium/aligning-mask.png,G68 evidence,,OP16
+tasks/ops/gameplay-repair/G68/chromium/aligning.json,G68 evidence,,OP16
+tasks/ops/gameplay-repair/G68/chromium/aligning.png,G68 evidence,,OP16
+tasks/ops/gameplay-repair/G68/chromium/burn-mask.png,G68 evidence,,OP16
+tasks/ops/gameplay-repair/G68/chromium/burn.json,G68 evidence,,OP16
+tasks/ops/gameplay-repair/G68/chromium/burn.png,G68 evidence,,OP16
+tasks/ops/gameplay-repair/G68/chromium/coast-mask.png,G68 evidence,,OP16
+tasks/ops/gameplay-repair/G68/chromium/coast.json,G68 evidence,,OP16
+tasks/ops/gameplay-repair/G68/chromium/coast.png,G68 evidence,,OP16
+tasks/ops/gameplay-repair/G68/chromium/cockpit-mask.png,G68 evidence,,OP16
+tasks/ops/gameplay-repair/G68/chromium/cockpit.json,G68 evidence,,OP16
+tasks/ops/gameplay-repair/G68/chromium/cockpit.png,G68 evidence,,OP16
+tasks/ops/gameplay-repair/G68/chromium/controls.png,G68 evidence,,OP16
+tasks/ops/gameplay-repair/G68/chromium/daylight.png,G68 evidence,,OP16
+tasks/ops/gameplay-repair/G68/chromium/disengaged.png,G68 evidence,,OP16
+tasks/ops/gameplay-repair/G68/chromium/firing-mask.png,G68 evidence,,OP16
+tasks/ops/gameplay-repair/G68/chromium/firing.json,G68 evidence,,OP16
+tasks/ops/gameplay-repair/G68/chromium/firing.png,G68 evidence,,OP16
+tasks/ops/gameplay-repair/G68/chromium/layout.json,G68 evidence,,OP16
+tasks/ops/gameplay-repair/G68/chromium/own-mask.png,G68 evidence,,OP16
+tasks/ops/gameplay-repair/G68/chromium/own.json,G68 evidence,,OP16
+tasks/ops/gameplay-repair/G68/chromium/own.png,G68 evidence,,OP16
+tasks/ops/gameplay-repair/G68/chromium/speaker.png,G68 evidence,,OP16
+tasks/ops/gameplay-repair/G68/chromium/tall-mask.png,G68 evidence,,OP16
+tasks/ops/gameplay-repair/G68/chromium/tall.json,G68 evidence,,OP16
+tasks/ops/gameplay-repair/G68/chromium/tall.png,G68 evidence,,OP16
+tasks/ops/gameplay-repair/G68/chromium/tutorial-mask.png,G68 evidence,,OP16
+tasks/ops/gameplay-repair/G68/chromium/tutorial.json,G68 evidence,,OP16
+tasks/ops/gameplay-repair/G68/chromium/tutorial.png,G68 evidence,,OP16
+tasks/ops/gameplay-repair/G68/chromium/wide.png,G68 evidence,,OP16
+tasks/ops/gameplay-repair/G68/invitation/aligning-mask.png,G68 evidence,,OP16
+tasks/ops/gameplay-repair/G68/invitation/aligning.json,G68 evidence,,OP16
+tasks/ops/gameplay-repair/G68/invitation/aligning.png,G68 evidence,,OP16
+tasks/ops/gameplay-repair/G68/invitation/burn-375-mask.png,G68 evidence,,OP16
+tasks/ops/gameplay-repair/G68/invitation/burn-375.json,G68 evidence,,OP16
+tasks/ops/gameplay-repair/G68/invitation/burn-375.png,G68 evidence,,OP16
+tasks/ops/gameplay-repair/G68/invitation/coast-mask.png,G68 evidence,,OP16
+tasks/ops/gameplay-repair/G68/invitation/coast.json,G68 evidence,,OP16
+tasks/ops/gameplay-repair/G68/invitation/coast.png,G68 evidence,,OP16
+tasks/ops/gameplay-repair/G68/invitation/cockpit-mask.png,G68 evidence,,OP16
+tasks/ops/gameplay-repair/G68/invitation/cockpit.json,G68 evidence,,OP16
+tasks/ops/gameplay-repair/G68/invitation/cockpit.png,G68 evidence,,OP16
+tasks/ops/gameplay-repair/G68/invitation/firing-mask.png,G68 evidence,,OP16
+tasks/ops/gameplay-repair/G68/invitation/firing.json,G68 evidence,,OP16
+tasks/ops/gameplay-repair/G68/invitation/firing.png,G68 evidence,,OP16
+tasks/ops/gameplay-repair/G68/invitation/offer-mask.png,G68 evidence,,OP16
+tasks/ops/gameplay-repair/G68/invitation/offer.json,G68 evidence,,OP16
+tasks/ops/gameplay-repair/G68/invitation/offer.png,G68 evidence,,OP16
+tasks/ops/gameplay-repair/G68/invitation/options.png,G68 evidence,,OP16
+tasks/ops/gameplay-repair/G68/webkit/aligning-mask.png,G68 evidence,,OP16
+tasks/ops/gameplay-repair/G68/webkit/aligning.json,G68 evidence,,OP16
+tasks/ops/gameplay-repair/G68/webkit/aligning.png,G68 evidence,,OP16
+tasks/ops/gameplay-repair/G68/webkit/burn-mask.png,G68 evidence,,OP16
+tasks/ops/gameplay-repair/G68/webkit/burn.json,G68 evidence,,OP16
+tasks/ops/gameplay-repair/G68/webkit/burn.png,G68 evidence,,OP16
+tasks/ops/gameplay-repair/G68/webkit/coast-mask.png,G68 evidence,,OP16
+tasks/ops/gameplay-repair/G68/webkit/coast.json,G68 evidence,,OP16
+tasks/ops/gameplay-repair/G68/webkit/coast.png,G68 evidence,,OP16
+tasks/ops/gameplay-repair/G68/webkit/cockpit-mask.png,G68 evidence,,OP16
+tasks/ops/gameplay-repair/G68/webkit/cockpit.json,G68 evidence,,OP16
+tasks/ops/gameplay-repair/G68/webkit/cockpit.png,G68 evidence,,OP16
+tasks/ops/gameplay-repair/G68/webkit/firing-mask.png,G68 evidence,,OP16
+tasks/ops/gameplay-repair/G68/webkit/firing.json,G68 evidence,,OP16
+tasks/ops/gameplay-repair/G68/webkit/firing.png,G68 evidence,,OP16
+tasks/ops/gameplay-repair/G68/webkit/own-mask.png,G68 evidence,,OP16
+tasks/ops/gameplay-repair/G68/webkit/own.json,G68 evidence,,OP16
+tasks/ops/gameplay-repair/G68/webkit/own.png,G68 evidence,,OP16
+tasks/ops/gameplay-repair/G68/webkit/tutorial-mask.png,G68 evidence,,OP16
+tasks/ops/gameplay-repair/G68/webkit/tutorial.json,G68 evidence,,OP16
+tasks/ops/gameplay-repair/G68/webkit/tutorial.png,G68 evidence,,OP16
+tasks/ops/gameplay-repair/G69/HANDOFF.md,G69 evidence,,OP16
+tasks/ops/gameplay-repair/G69/after.png,G69 evidence,,OP16
+tasks/ops/gameplay-repair/G69/before.png,G69 evidence,,OP16
+tasks/ops/gameplay-repair/G69/playwright.txt,G69 evidence,,OP16
+tasks/ops/gameplay-repair/G70/HANDOFF.md,G70 evidence,,OP16
+tasks/ops/gameplay-repair/G70/cooldown-guide.png,G70 evidence,,OP16
+tasks/ops/gameplay-repair/G70/cooldown.png,G70 evidence,,OP16
+tasks/ops/gameplay-repair/G70/last-fare-guide.png,G70 evidence,,OP16
+tasks/ops/gameplay-repair/G70/last-fare.png,G70 evidence,,OP16
+tasks/ops/gameplay-repair/G70/serviced.png,G70 evidence,,OP16
+tasks/ops/gameplay-repair/G70/venus-engine-guide.png,G70 evidence,,OP16
+tasks/ops/gameplay-repair/G70/venus-engine.png,G70 evidence,,OP16
+tasks/ops/gameplay-repair/G70/venus-kept-engine.png,G70 evidence,,OP16
+tasks/ops/gameplay-repair/G71/HANDOFF.md,G71 evidence,,OP16
+tasks/ops/gameplay-repair/G71/chromium-last-fare-landscape.png,G71 evidence,,OP16
+tasks/ops/gameplay-repair/G71/chromium-last-fare-phone-review.png,G71 evidence,,OP16
+tasks/ops/gameplay-repair/G71/chromium-last-fare-phone.png,G71 evidence,,OP16
+tasks/ops/gameplay-repair/G71/chromium-last-fare-review.png,G71 evidence,,OP16
+tasks/ops/gameplay-repair/G71/chromium-last-fare.png,G71 evidence,,OP16
+tasks/ops/gameplay-repair/G71/webkit-last-fare-phone-review.png,G71 evidence,,OP16
+tasks/ops/gameplay-repair/G71/webkit-last-fare-phone.png,G71 evidence,,OP16
+tasks/ops/gameplay-repair/G72/HANDOFF.md,G72 evidence,,OP16
+tasks/ops/gameplay-repair/G73/HANDOFF.md,G73 evidence,,OP16
+tasks/ops/gameplay-repair/G74/HANDOFF.md,G74 evidence,,OP16
+tasks/ops/gameplay-repair/G74/arrival.png,G74 evidence,,OP16
+tasks/ops/gameplay-repair/G74/desktop.png,G74 evidence,,OP16
+tasks/ops/gameplay-repair/G74/phone.png,G74 evidence,,OP16
+tasks/ops/gameplay-repair/G74/reloaded.png,G74 evidence,,OP16
+tasks/ops/gameplay-repair/G75/HANDOFF.md,G75 evidence,,OP16
+tasks/ops/gameplay-repair/G75/aligning-mask.png,G75 evidence,,OP16
+tasks/ops/gameplay-repair/G75/aligning.png,G75 evidence,,OP16
+tasks/ops/gameplay-repair/G75/coast-cockpit-sound.png,G75 evidence,,OP16
+tasks/ops/gameplay-repair/G75/cockpit-mask.png,G75 evidence,,OP16
+tasks/ops/gameplay-repair/G75/cockpit.png,G75 evidence,,OP16
+tasks/ops/gameplay-repair/G75/custom-mask.png,G75 evidence,,OP16
+tasks/ops/gameplay-repair/G75/custom.png,G75 evidence,,OP16
+tasks/ops/gameplay-repair/G75/daylight.png,G75 evidence,,OP16
+tasks/ops/gameplay-repair/G75/offer-mask.png,G75 evidence,,OP16
+tasks/ops/gameplay-repair/G75/offer.png,G75 evidence,,OP16
+tasks/ops/gameplay-repair/G75/results.json,G75 evidence,,OP16
+tasks/ops/gameplay-repair/G75/tutorial-mask.png,G75 evidence,,OP16
+tasks/ops/gameplay-repair/G75/tutorial.png,G75 evidence,,OP16
+tasks/ops/gameplay-repair/G76/HANDOFF.md,G76 evidence,,OP16
+tasks/ops/gameplay-repair/G77/HANDOFF.md,G77 evidence,,OP23
+tasks/ops/gameplay-repair/G78/HANDOFF.md,G78 evidence,,OP23
+tasks/ops/gameplay-repair/G78/chromium-shortfall-guide.png,G78 evidence,,OP23
+tasks/ops/gameplay-repair/G78/chromium-shortfall.png,G78 evidence,,OP23
+tasks/ops/gameplay-repair/G78/discount-return.png,G78 evidence,,OP23
+tasks/ops/gameplay-repair/G78/earn-guide.png,G78 evidence,,OP23
+tasks/ops/gameplay-repair/G78/earn-hud.png,G78 evidence,,OP23
+tasks/ops/gameplay-repair/G78/engine-coast-guide.png,G78 evidence,,OP23
+tasks/ops/gameplay-repair/G78/engine-reload-guide.png,G78 evidence,,OP23
+tasks/ops/gameplay-repair/G78/engine-transfer.png,G78 evidence,,OP23
+tasks/ops/gameplay-repair/G78/home.png,G78 evidence,,OP23
+tasks/ops/gameplay-repair/G78/upgrade-guide.png,G78 evidence,,OP23
+tasks/ops/gameplay-repair/G78/venus-cleared-guide.png,G78 evidence,,OP23
+tasks/ops/gameplay-repair/G78/venus-dust.png,G78 evidence,,OP23
+tasks/ops/gameplay-repair/G78/venus-guide.png,G78 evidence,,OP23
+tasks/ops/gameplay-repair/G78/venus-sampled.png,G78 evidence,,OP23
+tasks/ops/gameplay-repair/G78/venus.png,G78 evidence,,OP23
+tasks/ops/gameplay-repair/G79/HANDOFF.md,G79 evidence,,OP24 OP28
+tasks/ops/gameplay-repair/G79/before/scan-power-320-mask.png,G79 evidence,,OP24 OP28
+tasks/ops/gameplay-repair/G79/before/scan-power-320.json,G79 evidence,,OP24 OP28
+tasks/ops/gameplay-repair/G79/before/scan-power-320.png,G79 evidence,,OP24 OP28
+tasks/ops/gameplay-repair/G79/before/terrain-320-mask.png,G79 evidence,,OP24 OP28
+tasks/ops/gameplay-repair/G79/before/terrain-320.json,G79 evidence,,OP24 OP28
+tasks/ops/gameplay-repair/G79/before/terrain-320.png,G79 evidence,,OP24 OP28
+tasks/ops/gameplay-repair/G79/before/warp-320-mask.png,G79 evidence,,OP24 OP28
+tasks/ops/gameplay-repair/G79/before/warp-320.json,G79 evidence,,OP24 OP28
+tasks/ops/gameplay-repair/G79/before/warp-320.png,G79 evidence,,OP24 OP28
+tasks/ops/gameplay-repair/G79/before/warp-375-mask.png,G79 evidence,,OP24 OP28
+tasks/ops/gameplay-repair/G79/before/warp-375.json,G79 evidence,,OP24 OP28
+tasks/ops/gameplay-repair/G79/before/warp-375.png,G79 evidence,,OP24 OP28
+tasks/ops/gameplay-repair/G79/chromium/coast-cockpit-sound.png,G79 evidence,,OP24 OP28
+tasks/ops/gameplay-repair/G79/chromium/cockpit-dust-320-mask.png,G79 evidence,,OP24 OP28
+tasks/ops/gameplay-repair/G79/chromium/cockpit-dust-320.png,G79 evidence,,OP24 OP28
+tasks/ops/gameplay-repair/G79/chromium/cockpit-dust-375-mask.png,G79 evidence,,OP24 OP28
+tasks/ops/gameplay-repair/G79/chromium/cockpit-dust-375.png,G79 evidence,,OP24 OP28
+tasks/ops/gameplay-repair/G79/chromium/cockpit-dust-sound.png,G79 evidence,,OP24 OP28
+tasks/ops/gameplay-repair/G79/chromium/cockpit-range-mask.png,G79 evidence,,OP24 OP28
+tasks/ops/gameplay-repair/G79/chromium/cockpit-range.png,G79 evidence,,OP24 OP28
+tasks/ops/gameplay-repair/G79/chromium/cockpit-scan-mask.png,G79 evidence,,OP24 OP28
+tasks/ops/gameplay-repair/G79/chromium/cockpit-scan.png,G79 evidence,,OP24 OP28
+tasks/ops/gameplay-repair/G79/chromium/cockpit-sound.png,G79 evidence,,OP24 OP28
+tasks/ops/gameplay-repair/G79/chromium/cockpit-survey-mask.png,G79 evidence,,OP24 OP28
+tasks/ops/gameplay-repair/G79/chromium/cockpit-survey.png,G79 evidence,,OP24 OP28
+tasks/ops/gameplay-repair/G79/chromium/cockpit-terrain-320.png,G79 evidence,,OP24 OP28
+tasks/ops/gameplay-repair/G79/chromium/cockpit-terrain-375.png,G79 evidence,,OP24 OP28
+tasks/ops/gameplay-repair/G79/chromium/daylight.png,G79 evidence,,OP24 OP28
+tasks/ops/gameplay-repair/G79/chromium/warp-320-mask.png,G79 evidence,,OP24 OP28
+tasks/ops/gameplay-repair/G79/chromium/warp-320.png,G79 evidence,,OP24 OP28
+tasks/ops/gameplay-repair/G79/chromium/warp-375-mask.png,G79 evidence,,OP24 OP28
+tasks/ops/gameplay-repair/G79/chromium/warp-375.png,G79 evidence,,OP24 OP28
+tasks/ops/gameplay-repair/G79/results.json,G79 evidence,,OP24 OP28
+tasks/ops/gameplay-repair/G79/webkit/cockpit-dust-320-mask.png,G79 evidence,,OP24 OP28
+tasks/ops/gameplay-repair/G79/webkit/cockpit-dust-320.png,G79 evidence,,OP24 OP28
+tasks/ops/gameplay-repair/G79/webkit/cockpit-range-mask.png,G79 evidence,,OP24 OP28
+tasks/ops/gameplay-repair/G79/webkit/cockpit-range.png,G79 evidence,,OP24 OP28
+tasks/ops/gameplay-repair/G79/webkit/cockpit-terrain-320.png,G79 evidence,,OP24 OP28
+tasks/ops/gameplay-repair/G79/webkit/warp-320-mask.png,G79 evidence,,OP24 OP28
+tasks/ops/gameplay-repair/G79/webkit/warp-320.png,G79 evidence,,OP24 OP28
+tasks/ops/gameplay-repair/G80/HANDOFF.md,G80 evidence,,OP24 OP28
+tasks/ops/gameplay-repair/G80/after/armed-mask.png,G80 evidence,,OP24 OP28
+tasks/ops/gameplay-repair/G80/after/armed.png,G80 evidence,,OP24 OP28
+tasks/ops/gameplay-repair/G80/after/check-mask.png,G80 evidence,,OP24 OP28
+tasks/ops/gameplay-repair/G80/after/check.png,G80 evidence,,OP24 OP28
+tasks/ops/gameplay-repair/G80/after/coast-mask.png,G80 evidence,,OP24 OP28
+tasks/ops/gameplay-repair/G80/after/coast.png,G80 evidence,,OP24 OP28
+tasks/ops/gameplay-repair/G80/after/cockpit-mask.png,G80 evidence,,OP24 OP28
+tasks/ops/gameplay-repair/G80/after/cockpit.png,G80 evidence,,OP24 OP28
+tasks/ops/gameplay-repair/G80/after/done-mask.png,G80 evidence,,OP24 OP28
+tasks/ops/gameplay-repair/G80/after/done.png,G80 evidence,,OP24 OP28
+tasks/ops/gameplay-repair/G80/after/expired-mask.png,G80 evidence,,OP24 OP28
+tasks/ops/gameplay-repair/G80/after/expired.png,G80 evidence,,OP24 OP28
+tasks/ops/gameplay-repair/G80/after/firing-mask.png,G80 evidence,,OP24 OP28
+tasks/ops/gameplay-repair/G80/after/firing.png,G80 evidence,,OP24 OP28
+tasks/ops/gameplay-repair/G80/after/near-mask.png,G80 evidence,,OP24 OP28
+tasks/ops/gameplay-repair/G80/after/near.png,G80 evidence,,OP24 OP28
+tasks/ops/gameplay-repair/G80/after/orbit-mask.png,G80 evidence,,OP24 OP28
+tasks/ops/gameplay-repair/G80/after/orbit.png,G80 evidence,,OP24 OP28
+tasks/ops/gameplay-repair/G80/after/partial-mask.png,G80 evidence,,OP24 OP28
+tasks/ops/gameplay-repair/G80/after/partial.png,G80 evidence,,OP24 OP28
+tasks/ops/gameplay-repair/G80/after/saved-mask.png,G80 evidence,,OP24 OP28
+tasks/ops/gameplay-repair/G80/after/saved.png,G80 evidence,,OP24 OP28
+tasks/ops/gameplay-repair/G80/after/stopped-mask.png,G80 evidence,,OP24 OP28
+tasks/ops/gameplay-repair/G80/after/stopped.png,G80 evidence,,OP24 OP28
+tasks/ops/gameplay-repair/G80/after/tall-check-mask.png,G80 evidence,,OP24 OP28
+tasks/ops/gameplay-repair/G80/after/tall-check.png,G80 evidence,,OP24 OP28
+tasks/ops/gameplay-repair/G80/after/tall-done-mask.png,G80 evidence,,OP24 OP28
+tasks/ops/gameplay-repair/G80/after/tall-done.png,G80 evidence,,OP24 OP28
+tasks/ops/gameplay-repair/G80/after/tall-expired-mask.png,G80 evidence,,OP24 OP28
+tasks/ops/gameplay-repair/G80/after/tall-expired.png,G80 evidence,,OP24 OP28
+tasks/ops/gameplay-repair/G80/after/tall-firing-mask.png,G80 evidence,,OP24 OP28
+tasks/ops/gameplay-repair/G80/after/tall-firing.png,G80 evidence,,OP24 OP28
+tasks/ops/gameplay-repair/G80/after/tall-mask.png,G80 evidence,,OP24 OP28
+tasks/ops/gameplay-repair/G80/after/tall-orbit-mask.png,G80 evidence,,OP24 OP28
+tasks/ops/gameplay-repair/G80/after/tall-orbit.png,G80 evidence,,OP24 OP28
+tasks/ops/gameplay-repair/G80/after/tall-partial-mask.png,G80 evidence,,OP24 OP28
+tasks/ops/gameplay-repair/G80/after/tall-partial.png,G80 evidence,,OP24 OP28
+tasks/ops/gameplay-repair/G80/after/tall-saved-mask.png,G80 evidence,,OP24 OP28
+tasks/ops/gameplay-repair/G80/after/tall-saved.png,G80 evidence,,OP24 OP28
+tasks/ops/gameplay-repair/G80/after/tall-stopped-mask.png,G80 evidence,,OP24 OP28
+tasks/ops/gameplay-repair/G80/after/tall-stopped.png,G80 evidence,,OP24 OP28
+tasks/ops/gameplay-repair/G80/after/tall.png,G80 evidence,,OP24 OP28
+tasks/ops/gameplay-repair/G80/before/armed-mask.png,G80 evidence,,OP24 OP28
+tasks/ops/gameplay-repair/G80/before/armed.png,G80 evidence,,OP24 OP28
+tasks/ops/gameplay-repair/G80/before/firing-mask.png,G80 evidence,,OP24 OP28
+tasks/ops/gameplay-repair/G80/before/firing.png,G80 evidence,,OP24 OP28
+tasks/ops/gameplay-repair/G80/before/orbit-mask.png,G80 evidence,,OP24 OP28
+tasks/ops/gameplay-repair/G80/before/orbit.png,G80 evidence,,OP24 OP28
+tasks/ops/gameplay-repair/G80/before/tall-mask.png,G80 evidence,,OP24 OP28
+tasks/ops/gameplay-repair/G80/before/tall.png,G80 evidence,,OP24 OP28
+tasks/ops/gameplay-repair/G80/cockpit-sound.png,G80 evidence,,OP24 OP28
+tasks/ops/gameplay-repair/G80/correct.png,G80 evidence,,OP24 OP28
+tasks/ops/gameplay-repair/G80/daylight.png,G80 evidence,,OP24 OP28
+tasks/ops/gameplay-repair/G80/measured.png,G80 evidence,,OP24 OP28
+tasks/ops/gameplay-repair/G80/paused.png,G80 evidence,,OP24 OP28
+tasks/ops/gameplay-repair/G80/preview.png,G80 evidence,,OP24 OP28
+tasks/ops/gameplay-repair/G80/results.json,G80 evidence,,OP24 OP28
+tasks/ops/gameplay-repair/G81/Drag-before.png,G81 evidence,,OP24 OP28
+tasks/ops/gameplay-repair/G81/Drag.png,G81 evidence,,OP24 OP28
+tasks/ops/gameplay-repair/G81/HANDOFF.md,G81 evidence,,OP24 OP28
+tasks/ops/gameplay-repair/G81/empty-before.png,G81 evidence,,OP24 OP28
+tasks/ops/gameplay-repair/G81/empty.png,G81 evidence,,OP24 OP28
+tasks/ops/gameplay-repair/G81/level.png,G81 evidence,,OP24 OP28
+tasks/ops/gameplay-repair/G81/moon-before.png,G81 evidence,,OP24 OP28
+tasks/ops/gameplay-repair/G81/moon.png,G81 evidence,,OP24 OP28
+tasks/ops/gameplay-repair/G81/orbit.png,G81 evidence,,OP24 OP28
+tasks/ops/gameplay-repair/G81/settle.png,G81 evidence,,OP24 OP28
+tasks/ops/gameplay-repair/G82/HANDOFF.md,G82 evidence,,OP25 OP29
+tasks/ops/gameplay-repair/G82/jupiter-refused.png,G82 evidence,,OP25 OP29
+tasks/ops/gameplay-repair/G82/mars-refuel.png,G82 evidence,,OP25 OP29
+tasks/ops/gameplay-repair/G82/mars-return.png,G82 evidence,,OP25 OP29
+tasks/ops/gameplay-repair/G83/HANDOFF.md,G83 evidence,,OP29
+tasks/ops/gameplay-repair/G84/HANDOFF.md,G84 evidence,,OP29
+tasks/ops/gameplay-repair/G84/transfer/chromium-jupiter-mars.png,G84 evidence,,OP29
+tasks/ops/gameplay-repair/G84/transfer/chromium-stock-drive.png,G84 evidence,,OP29
+tasks/ops/gameplay-repair/G84/transfer/chromium-stock-dust.png,G84 evidence,,OP29
+tasks/ops/gameplay-repair/G84/transfer/chromium-stock-guide.png,G84 evidence,,OP29
+tasks/ops/gameplay-repair/G84/transfer/chromium-stock-home.png,G84 evidence,,OP29
+tasks/ops/gameplay-repair/G84/transfer/chromium-stock-hud.png,G84 evidence,,OP29
+tasks/ops/gameplay-repair/G84/transfer/chromium-stock-mars.png,G84 evidence,,OP29
+tasks/ops/gameplay-repair/G84/transfer/chromium-stock-quote.png,G84 evidence,,OP29
+tasks/ops/gameplay-repair/G84/transfer/chromium-stock-scan.png,G84 evidence,,OP29
+tasks/ops/gameplay-repair/G84/transfer/chromium-stock-short.png,G84 evidence,,OP29
+tasks/ops/gameplay-repair/G84/transfer/webkit-jupiter-mars.png,G84 evidence,,OP29
+tasks/ops/gameplay-repair/G85/HANDOFF.md,G85 evidence,,OP28 OP33
+tasks/ops/gameplay-repair/G85/after/aligning-inspect-320x480-mask.png,G85 evidence,,OP28 OP33
+tasks/ops/gameplay-repair/G85/after/aligning-inspect-320x480.png,G85 evidence,,OP28 OP33
+tasks/ops/gameplay-repair/G85/after/aligning-warp-320x480-mask.png,G85 evidence,,OP28 OP33
+tasks/ops/gameplay-repair/G85/after/aligning-warp-320x480.png,G85 evidence,,OP28 OP33
+tasks/ops/gameplay-repair/G85/after/burning-inspect-320x480-mask.png,G85 evidence,,OP28 OP33
+tasks/ops/gameplay-repair/G85/after/burning-inspect-320x480.png,G85 evidence,,OP28 OP33
+tasks/ops/gameplay-repair/G85/after/burning-inspect-320x640-mask.png,G85 evidence,,OP28 OP33
+tasks/ops/gameplay-repair/G85/after/burning-inspect-320x640.png,G85 evidence,,OP28 OP33
+tasks/ops/gameplay-repair/G85/after/burning-inspect-390x480-mask.png,G85 evidence,,OP28 OP33
+tasks/ops/gameplay-repair/G85/after/burning-inspect-390x480.png,G85 evidence,,OP28 OP33
+tasks/ops/gameplay-repair/G85/after/burning-inspect-390x844-mask.png,G85 evidence,,OP28 OP33
+tasks/ops/gameplay-repair/G85/after/burning-inspect-390x844.png,G85 evidence,,OP28 OP33
+tasks/ops/gameplay-repair/G85/after/burning-warp-320x480-mask.png,G85 evidence,,OP28 OP33
+tasks/ops/gameplay-repair/G85/after/burning-warp-320x480.png,G85 evidence,,OP28 OP33
+tasks/ops/gameplay-repair/G85/after/waiting-inspect-320x480-mask.png,G85 evidence,,OP28 OP33
+tasks/ops/gameplay-repair/G85/after/waiting-inspect-320x480.png,G85 evidence,,OP28 OP33
+tasks/ops/gameplay-repair/G85/after/waiting-warp-320x480-mask.png,G85 evidence,,OP28 OP33
+tasks/ops/gameplay-repair/G85/after/waiting-warp-320x480.png,G85 evidence,,OP28 OP33
+tasks/ops/gameplay-repair/G85/before/aligning-inspect-320x480-mask.png,G85 evidence,,OP28 OP33
+tasks/ops/gameplay-repair/G85/before/aligning-inspect-320x480.png,G85 evidence,,OP28 OP33
+tasks/ops/gameplay-repair/G85/before/burning-inspect-320x480-mask.png,G85 evidence,,OP28 OP33
+tasks/ops/gameplay-repair/G85/before/burning-inspect-320x480.png,G85 evidence,,OP28 OP33
+tasks/ops/gameplay-repair/G85/before/burning-inspect-390x844-mask.png,G85 evidence,,OP28 OP33
+tasks/ops/gameplay-repair/G85/before/burning-inspect-390x844.png,G85 evidence,,OP28 OP33
+tasks/ops/gameplay-repair/G85/before/waiting-warp-320x480-mask.png,G85 evidence,,OP28 OP33
+tasks/ops/gameplay-repair/G85/before/waiting-warp-320x480.png,G85 evidence,,OP28 OP33
+tasks/ops/gameplay-repair/G85/daylight.png,G85 evidence,,OP28 OP33
+tasks/ops/gameplay-repair/G85/results.json,G85 evidence,,OP28 OP33
+tasks/ops/gameplay-repair/G86/HANDOFF.md,G86 evidence,,OP31
+tasks/ops/gameplay-repair/G87/HANDOFF.md,G87 evidence,,OP32
+tasks/ops/gameplay-repair/G88/Cut-0.png,G88 evidence,,OP33
+tasks/ops/gameplay-repair/G88/Cut-2.png,G88 evidence,,OP33
+tasks/ops/gameplay-repair/G88/HANDOFF.md,G88 evidence,,OP33
+tasks/ops/gameplay-repair/G88/Space-0.png,G88 evidence,,OP33
+tasks/ops/gameplay-repair/G88/Space-2.png,G88 evidence,,OP33
+tasks/ops/gameplay-repair/G88/climb-before.png,G88 evidence,,OP33
+tasks/ops/gameplay-repair/G88/climb.png,G88 evidence,,OP33
+tasks/ops/gameplay-repair/G88/cut-before.png,G88 evidence,,OP33
+tasks/ops/gameplay-repair/G88/space-before.png,G88 evidence,,OP33
+tasks/ops/gameplay-repair/G89/HANDOFF.md,G89 evidence,,OP33
+tasks/ops/gameplay-repair/G89/mars-before.png,G89 evidence,,OP33
+tasks/ops/gameplay-repair/G89/mars.png,G89 evidence,,OP33
+tasks/ops/gameplay-repair/G89/venus-before.png,G89 evidence,,OP33
+tasks/ops/gameplay-repair/G89/venus.png,G89 evidence,,OP33
+tasks/ops/gameplay-repair/G90/HANDOFF.md,G90 evidence,,OP34 OP44
+tasks/ops/gameplay-repair/G90/after/chromium/burning-inspect-320x480-mask.png,G90 evidence,,OP34 OP44
+tasks/ops/gameplay-repair/G90/after/chromium/burning-inspect-320x480.png,G90 evidence,,OP34 OP44
+tasks/ops/gameplay-repair/G90/after/chromium/burning-inspect-360x780-mask.png,G90 evidence,,OP34 OP44
+tasks/ops/gameplay-repair/G90/after/chromium/burning-inspect-360x780.png,G90 evidence,,OP34 OP44
+tasks/ops/gameplay-repair/G90/after/chromium/complete-320x480-mask.png,G90 evidence,,OP34 OP44
+tasks/ops/gameplay-repair/G90/after/chromium/complete-320x480.png,G90 evidence,,OP34 OP44
+tasks/ops/gameplay-repair/G90/after/chromium/complete-320x640-mask.png,G90 evidence,,OP34 OP44
+tasks/ops/gameplay-repair/G90/after/chromium/complete-320x640.png,G90 evidence,,OP34 OP44
+tasks/ops/gameplay-repair/G90/after/chromium/complete-360x780-mask.png,G90 evidence,,OP34 OP44
+tasks/ops/gameplay-repair/G90/after/chromium/complete-360x780.png,G90 evidence,,OP34 OP44
+tasks/ops/gameplay-repair/G90/after/chromium/complete-390x844-mask.png,G90 evidence,,OP34 OP44
+tasks/ops/gameplay-repair/G90/after/chromium/complete-390x844.png,G90 evidence,,OP34 OP44
+tasks/ops/gameplay-repair/G90/after/chromium/complete-daylight-320x480.png,G90 evidence,,OP34 OP44
+tasks/ops/gameplay-repair/G90/after/chromium/complete-daylight-360x780.png,G90 evidence,,OP34 OP44
+tasks/ops/gameplay-repair/G90/after/webkit/burning-warp-360x780-mask.png,G90 evidence,,OP34 OP44
+tasks/ops/gameplay-repair/G90/after/webkit/burning-warp-360x780.png,G90 evidence,,OP34 OP44
+tasks/ops/gameplay-repair/G90/after/webkit/complete-320x480-mask.png,G90 evidence,,OP34 OP44
+tasks/ops/gameplay-repair/G90/after/webkit/complete-320x480.png,G90 evidence,,OP34 OP44
+tasks/ops/gameplay-repair/G90/after/webkit/complete-360x780-mask.png,G90 evidence,,OP34 OP44
+tasks/ops/gameplay-repair/G90/after/webkit/complete-360x780.png,G90 evidence,,OP34 OP44
+tasks/ops/gameplay-repair/G90/before/chromium/complete-320x640-mask.png,G90 evidence,,OP34 OP44
+tasks/ops/gameplay-repair/G90/before/chromium/complete-320x640.png,G90 evidence,,OP34 OP44
+tasks/ops/gameplay-repair/G90/before/chromium/complete-360x780-mask.png,G90 evidence,,OP34 OP44
+tasks/ops/gameplay-repair/G90/before/chromium/complete-360x780.png,G90 evidence,,OP34 OP44
+tasks/ops/gameplay-repair/G90/before/webkit/complete-360x780-mask.png,G90 evidence,,OP34 OP44
+tasks/ops/gameplay-repair/G90/before/webkit/complete-360x780.png,G90 evidence,,OP34 OP44
+tasks/ops/gameplay-repair/G90/results.json,G90 evidence,,OP34 OP44
+tasks/ops/gameplay-repair/G91/HANDOFF.md,G91 evidence,,OP34 OP44
+tasks/ops/gameplay-repair/G91/after/aligning-inspect-480x320-mask.png,G91 evidence,,OP34 OP44
+tasks/ops/gameplay-repair/G91/after/aligning-inspect-480x320.png,G91 evidence,,OP34 OP44
+tasks/ops/gameplay-repair/G91/after/auto-dust-480x320-mask.png,G91 evidence,,OP34 OP44
+tasks/ops/gameplay-repair/G91/after/auto-dust-480x320.png,G91 evidence,,OP34 OP44
+tasks/ops/gameplay-repair/G91/after/auto-warp-480x320-mask.png,G91 evidence,,OP34 OP44
+tasks/ops/gameplay-repair/G91/after/auto-warp-480x320.png,G91 evidence,,OP34 OP44
+tasks/ops/gameplay-repair/G91/after/burning-inspect-480x320-mask.png,G91 evidence,,OP34 OP44
+tasks/ops/gameplay-repair/G91/after/burning-inspect-480x320.png,G91 evidence,,OP34 OP44
+tasks/ops/gameplay-repair/G91/after/burning-inspect-844x390-mask.png,G91 evidence,,OP34 OP44
+tasks/ops/gameplay-repair/G91/after/burning-inspect-844x390.png,G91 evidence,,OP34 OP44
+tasks/ops/gameplay-repair/G91/after/coast-568x320-mask.png,G91 evidence,,OP34 OP44
+tasks/ops/gameplay-repair/G91/after/coast-568x320.png,G91 evidence,,OP34 OP44
+tasks/ops/gameplay-repair/G91/after/complete-480x320-mask.png,G91 evidence,,OP34 OP44
+tasks/ops/gameplay-repair/G91/after/complete-480x320.png,G91 evidence,,OP34 OP44
+tasks/ops/gameplay-repair/G91/after/complete-844x390-mask.png,G91 evidence,,OP34 OP44
+tasks/ops/gameplay-repair/G91/after/complete-844x390.png,G91 evidence,,OP34 OP44
+tasks/ops/gameplay-repair/G91/after/done-480x360-mask.png,G91 evidence,,OP34 OP44
+tasks/ops/gameplay-repair/G91/after/done-480x360.png,G91 evidence,,OP34 OP44
+tasks/ops/gameplay-repair/G91/after/scan-480x320-mask.png,G91 evidence,,OP34 OP44
+tasks/ops/gameplay-repair/G91/after/scan-480x320.png,G91 evidence,,OP34 OP44
+tasks/ops/gameplay-repair/G91/after/waiting-warp-568x320-mask.png,G91 evidence,,OP34 OP44
+tasks/ops/gameplay-repair/G91/after/waiting-warp-568x320.png,G91 evidence,,OP34 OP44
+tasks/ops/gameplay-repair/G91/auto-dust-480x320-sound.png,G91 evidence,,OP34 OP44
+tasks/ops/gameplay-repair/G91/before/aligning-inspect-480x320-mask.png,G91 evidence,,OP34 OP44
+tasks/ops/gameplay-repair/G91/before/aligning-inspect-480x320.png,G91 evidence,,OP34 OP44
+tasks/ops/gameplay-repair/G91/before/burning-inspect-480x320-mask.png,G91 evidence,,OP34 OP44
+tasks/ops/gameplay-repair/G91/before/burning-inspect-480x320.png,G91 evidence,,OP34 OP44
+tasks/ops/gameplay-repair/G91/before/burning-inspect-844x390-mask.png,G91 evidence,,OP34 OP44
+tasks/ops/gameplay-repair/G91/before/burning-inspect-844x390.png,G91 evidence,,OP34 OP44
+tasks/ops/gameplay-repair/G91/before/complete-480x320-mask.png,G91 evidence,,OP34 OP44
+tasks/ops/gameplay-repair/G91/before/complete-480x320.png,G91 evidence,,OP34 OP44
+tasks/ops/gameplay-repair/G91/before/complete-844x390-mask.png,G91 evidence,,OP34 OP44
+tasks/ops/gameplay-repair/G91/before/complete-844x390.png,G91 evidence,,OP34 OP44
+tasks/ops/gameplay-repair/G91/before/waiting-warp-568x320-mask.png,G91 evidence,,OP34 OP44
+tasks/ops/gameplay-repair/G91/before/waiting-warp-568x320.png,G91 evidence,,OP34 OP44
+tasks/ops/gameplay-repair/G91/burning-inspect-480x320-daylight.png,G91 evidence,,OP34 OP44
+tasks/ops/gameplay-repair/G91/burning-inspect-480x320-sound.png,G91 evidence,,OP34 OP44
+tasks/ops/gameplay-repair/G91/critical.png,G91 evidence,,OP34 OP44
+tasks/ops/gameplay-repair/G92/HANDOFF.md,G92 evidence,,OP34 OP44
+tasks/ops/gameplay-repair/G92/after/aligning-inspect-768x1024-mask.png,G92 evidence,,OP34 OP44
+tasks/ops/gameplay-repair/G92/after/aligning-inspect-768x1024.png,G92 evidence,,OP34 OP44
+tasks/ops/gameplay-repair/G92/after/bright.png,G92 evidence,,OP34 OP44
+tasks/ops/gameplay-repair/G92/after/burning-inspect-1024x768-mask.png,G92 evidence,,OP34 OP44
+tasks/ops/gameplay-repair/G92/after/burning-inspect-1024x768.png,G92 evidence,,OP34 OP44
+tasks/ops/gameplay-repair/G92/after/burning-inspect-1280x720-mask.png,G92 evidence,,OP34 OP44
+tasks/ops/gameplay-repair/G92/after/burning-inspect-1280x720.png,G92 evidence,,OP34 OP44
+tasks/ops/gameplay-repair/G92/after/burning-inspect-768x1024-mask.png,G92 evidence,,OP34 OP44
+tasks/ops/gameplay-repair/G92/after/burning-inspect-768x1024.png,G92 evidence,,OP34 OP44
+tasks/ops/gameplay-repair/G92/after/complete-1280x720-mask.png,G92 evidence,,OP34 OP44
+tasks/ops/gameplay-repair/G92/after/complete-1280x720.png,G92 evidence,,OP34 OP44
+tasks/ops/gameplay-repair/G92/after/complete-768x1024-mask.png,G92 evidence,,OP34 OP44
+tasks/ops/gameplay-repair/G92/after/complete-768x1024.png,G92 evidence,,OP34 OP44
+tasks/ops/gameplay-repair/G92/after/waiting-warp-1024x768-mask.png,G92 evidence,,OP34 OP44
+tasks/ops/gameplay-repair/G92/after/waiting-warp-1024x768.png,G92 evidence,,OP34 OP44
+tasks/ops/gameplay-repair/G92/before/burning-inspect-1024x768-mask.png,G92 evidence,,OP34 OP44
+tasks/ops/gameplay-repair/G92/before/burning-inspect-1024x768.png,G92 evidence,,OP34 OP44
+tasks/ops/gameplay-repair/G92/before/burning-inspect-1280x720-mask.png,G92 evidence,,OP34 OP44
+tasks/ops/gameplay-repair/G92/before/burning-inspect-1280x720.png,G92 evidence,,OP34 OP44
+tasks/ops/gameplay-repair/G92/before/burning-inspect-768x1024-mask.png,G92 evidence,,OP34 OP44
+tasks/ops/gameplay-repair/G92/before/burning-inspect-768x1024.png,G92 evidence,,OP34 OP44
+tasks/ops/gameplay-repair/G92/before/complete-1280x720-mask.png,G92 evidence,,OP34 OP44
+tasks/ops/gameplay-repair/G92/before/complete-1280x720.png,G92 evidence,,OP34 OP44
+tasks/ops/gameplay-repair/G92/chase-after/burning-inspect-1280x720-mask.png,G92 evidence,,OP34 OP44
+tasks/ops/gameplay-repair/G92/chase-after/burning-inspect-1280x720.png,G92 evidence,,OP34 OP44
+tasks/ops/gameplay-repair/G92/chase-after/burning-inspect-800x540-mask.png,G92 evidence,,OP34 OP44
+tasks/ops/gameplay-repair/G92/chase-after/burning-inspect-800x540.png,G92 evidence,,OP34 OP44
+tasks/ops/gameplay-repair/G92/chase-after/expanded.png,G92 evidence,,OP34 OP44
+tasks/ops/gameplay-repair/G92/chase-before/burning-inspect-800x540-mask.png,G92 evidence,,OP34 OP44
+tasks/ops/gameplay-repair/G92/chase-before/burning-inspect-800x540.png,G92 evidence,,OP34 OP44
+tasks/ops/gameplay-repair/G92/pointer/bright.png,G92 evidence,,OP34 OP44
+tasks/ops/gameplay-repair/G92/pointer/burning-inspect-1440x900-mask.png,G92 evidence,,OP34 OP44
+tasks/ops/gameplay-repair/G92/pointer/burning-inspect-1440x900.png,G92 evidence,,OP34 OP44
+tasks/ops/gameplay-repair/G92/pointer/burning-inspect-800x540-mask.png,G92 evidence,,OP34 OP44
+tasks/ops/gameplay-repair/G92/pointer/burning-inspect-800x540.png,G92 evidence,,OP34 OP44
+tasks/ops/gameplay-repair/G92/pointer/complete-800x540-mask.png,G92 evidence,,OP34 OP44
+tasks/ops/gameplay-repair/G92/pointer/complete-800x540.png,G92 evidence,,OP34 OP44
+tasks/ops/gameplay-repair/G92/results.json,G92 evidence,,OP34 OP44
+tasks/ops/gameplay-repair/G92/webkit/bright.png,G92 evidence,,OP34 OP44
+tasks/ops/gameplay-repair/G92/webkit/burning-inspect-768x1024-mask.png,G92 evidence,,OP34 OP44
+tasks/ops/gameplay-repair/G92/webkit/burning-inspect-768x1024.png,G92 evidence,,OP34 OP44
+tasks/ops/gameplay-repair/G93/HANDOFF.md,G93 evidence,,OP35 OP37 OP42
+tasks/ops/gameplay-repair/G94/HANDOFF.md,G94 evidence,,OP36 OP41
+tasks/ops/gameplay-repair/G95/HANDOFF.md,G95 evidence,,OP36 OP41
+tasks/ops/gameplay-repair/G95/brake.png,G95 evidence,,OP36 OP41
+tasks/ops/gameplay-repair/G95/coast.png,G95 evidence,,OP36 OP41
+tasks/ops/gameplay-repair/G95/rate.png,G95 evidence,,OP36 OP41
+tasks/ops/gameplay-repair/G95/settling.png,G95 evidence,,OP36 OP41
+tasks/ops/gameplay-repair/G96/HANDOFF.md,G96 evidence,,OP38 OP43
+tasks/ops/gameplay-repair/G97/HANDOFF.md,G97 evidence,,OP39 OP45
+tasks/ops/gameplay-repair/G98/HANDOFF.md,G98 evidence,,OP44 OP49
+tasks/ops/gameplay-repair/G98/after/burning-inspect-600x800-mask.png,G98 evidence,,OP44 OP49
+tasks/ops/gameplay-repair/G98/after/burning-inspect-600x800.png,G98 evidence,,OP44 OP49
+tasks/ops/gameplay-repair/G98/after/collect-471x511-mask.png,G98 evidence,,OP44 OP49
+tasks/ops/gameplay-repair/G98/after/collect-471x511.png,G98 evidence,,OP44 OP49
+tasks/ops/gameplay-repair/G98/after/complete-720x540-mask.png,G98 evidence,,OP44 OP49
+tasks/ops/gameplay-repair/G98/after/complete-720x540.png,G98 evidence,,OP44 OP49
+tasks/ops/gameplay-repair/G98/after/done-720x540-mask.png,G98 evidence,,OP44 OP49
+tasks/ops/gameplay-repair/G98/after/done-720x540.png,G98 evidence,,OP44 OP49
+tasks/ops/gameplay-repair/G98/after/waiting-warp-540x720-mask.png,G98 evidence,,OP44 OP49
+tasks/ops/gameplay-repair/G98/after/waiting-warp-540x720.png,G98 evidence,,OP44 OP49
+tasks/ops/gameplay-repair/G98/before/burning-inspect-600x800-mask.png,G98 evidence,,OP44 OP49
+tasks/ops/gameplay-repair/G98/before/burning-inspect-600x800.png,G98 evidence,,OP44 OP49
+tasks/ops/gameplay-repair/G98/before/collect-471x511-mask.png,G98 evidence,,OP44 OP49
+tasks/ops/gameplay-repair/G98/before/collect-471x511.png,G98 evidence,,OP44 OP49
+tasks/ops/gameplay-repair/G98/before/complete-720x540-mask.png,G98 evidence,,OP44 OP49
+tasks/ops/gameplay-repair/G98/before/complete-720x540.png,G98 evidence,,OP44 OP49
+tasks/ops/gameplay-repair/G98/before/done-720x540-mask.png,G98 evidence,,OP44 OP49
+tasks/ops/gameplay-repair/G98/before/done-720x540.png,G98 evidence,,OP44 OP49
+tasks/ops/gameplay-repair/G98/before/waiting-warp-540x720-mask.png,G98 evidence,,OP44 OP49
+tasks/ops/gameplay-repair/G98/before/waiting-warp-540x720.png,G98 evidence,,OP44 OP49
+tasks/ops/gameplay-repair/G98/chromium-feedback-daylight.png,G98 evidence,,OP44 OP49
+tasks/ops/gameplay-repair/G98/frames.csv,G98 evidence,,OP44 OP49
+tasks/ops/gameplay-repair/G98/hover-after/burning-inspect-471x511-mask.png,G98 evidence,,OP44 OP49
+tasks/ops/gameplay-repair/G98/hover-after/burning-inspect-471x511.png,G98 evidence,,OP44 OP49
+tasks/ops/gameplay-repair/G98/hover-before/burning-inspect-471x511-mask.png,G98 evidence,,OP44 OP49
+tasks/ops/gameplay-repair/G98/hover-before/burning-inspect-471x511.png,G98 evidence,,OP44 OP49
+tasks/ops/gameplay-repair/G98/webkit-expanded-471.png,G98 evidence,,OP44 OP49
+tasks/ops/gameplay-repair/G99/HANDOFF.md,G99 evidence,,OP41
+tasks/ops/gameplay-repair/G99/autopilot.png,G99 evidence,,OP41
+tasks/ops/gameplay-repair/G99/mars-closed.png,G99 evidence,,OP41
+tasks/ops/gameplay-repair/G99/mars-opened.png,G99 evidence,,OP41
+tasks/ops/gameplay-repair/G99/mars-rate.png,G99 evidence,,OP41
+tasks/ops/gameplay-repair/G99/moon-brake.png,G99 evidence,,OP41
+tasks/ops/gameplay-repair/G99/moon-closed.png,G99 evidence,,OP41
+tasks/ops/gameplay-repair/G99/moon-opened.png,G99 evidence,,OP41
+tasks/ops/gameplay-repair/G99/moon-short.png,G99 evidence,,OP41
+tasks/ops/gameplay-repair/G99/moon-stopped.png,G99 evidence,,OP41
+tasks/ops/gameplay-repair/HANDOFF.md,Delivery and documented contracts,,OP27
+tasks/ops/gameplay-repair/coverage.csv,Delivery and documented contracts,,OP27
+tasks/ops/gameplay-repair/evidence/capture-1600.png,Combined flight evidence,,OP14
+tasks/ops/gameplay-repair/evidence/capture-7800.png,Combined flight evidence,,OP14
+tasks/ops/gameplay-repair/evidence/chrome-decision-320.png,Combined flight evidence,,OP14
+tasks/ops/gameplay-repair/evidence/chrome-mars-approach.png,Combined flight evidence,,OP14
+tasks/ops/gameplay-repair/evidence/chrome-mars-return.png,Combined flight evidence,,OP14
+tasks/ops/gameplay-repair/evidence/chromium-in-flight-1366-657.png,Combined flight evidence,,OP14
+tasks/ops/gameplay-repair/evidence/chromium-quote.png,Combined flight evidence,,OP14
+tasks/ops/gameplay-repair/evidence/chromium-tow-320.png,Combined flight evidence,,OP14
+tasks/ops/gameplay-repair/evidence/earth-after-moon.png,Combined flight evidence,,OP14
+tasks/ops/gameplay-repair/evidence/earth-return-complete.png,Combined flight evidence,,OP14
+tasks/ops/gameplay-repair/evidence/earth-return-paused.png,Combined flight evidence,,OP14
+tasks/ops/gameplay-repair/evidence/elapsed-chromium.png,Combined flight evidence,,OP14
+tasks/ops/gameplay-repair/evidence/elapsed-webkit.png,Combined flight evidence,,OP14
+tasks/ops/gameplay-repair/evidence/laptop-before.png,Combined flight evidence,,OP14
+tasks/ops/gameplay-repair/evidence/legs-1600.png,Combined flight evidence,,OP14
+tasks/ops/gameplay-repair/evidence/lift-directions.png,Combined flight evidence,,OP14
+tasks/ops/gameplay-repair/evidence/lift-receipt.png,Combined flight evidence,,OP14
+tasks/ops/gameplay-repair/evidence/paused-update.png,Combined flight evidence,,OP14
+tasks/ops/gameplay-repair/evidence/retime-success.png,Combined flight evidence,,OP14
+tasks/ops/gameplay-repair/evidence/retime.png,Combined flight evidence,,OP14
+tasks/ops/gameplay-repair/evidence/warp-credit.png,Combined flight evidence,,OP14
+tasks/ops/gameplay-repair/evidence/warp-result.png,Combined flight evidence,,OP14
+tasks/ops/gameplay-repair/evidence/webkit-in-flight-1024-641.png,Combined flight evidence,,OP14
+tasks/ops/gameplay-repair/evidence/webkit-slow-unreadable.png,Combined flight evidence,,OP14
+tasks/ops/gameplay-repair/evidence/webkit-tow-568.png,Combined flight evidence,,OP14
+tasks/ops/gameplay-repair/lead/abort/chromium/brake.png,"Rate, coasting and reaching Scan after Cut",,OP138
+tasks/ops/gameplay-repair/lead/abort/chromium/clear-orbit.png,"Rate, coasting and reaching Scan after Cut",,OP138
+tasks/ops/gameplay-repair/lead/abort/chromium/coast.png,"Rate, coasting and reaching Scan after Cut",,OP138
+tasks/ops/gameplay-repair/lead/abort/chromium/high.png,"Rate, coasting and reaching Scan after Cut",,OP138
+tasks/ops/gameplay-repair/lead/abort/chromium/ready.png,"Rate, coasting and reaching Scan after Cut",,OP138
+tasks/ops/gameplay-repair/lead/abort/chromium/refused.png,"Rate, coasting and reaching Scan after Cut",,OP138
+tasks/ops/gameplay-repair/lead/abort/chromium/slowing.png,"Rate, coasting and reaching Scan after Cut",,OP138
+tasks/ops/gameplay-repair/lead/abort/webkit/brake.png,"Rate, coasting and reaching Scan after Cut",,OP138
+tasks/ops/gameplay-repair/lead/abort/webkit/clear-orbit.png,"Rate, coasting and reaching Scan after Cut",,OP138
+tasks/ops/gameplay-repair/lead/abort/webkit/coast.png,"Rate, coasting and reaching Scan after Cut",,OP138
+tasks/ops/gameplay-repair/lead/abort/webkit/high.png,"Rate, coasting and reaching Scan after Cut",,OP138
+tasks/ops/gameplay-repair/lead/abort/webkit/ready.png,"Rate, coasting and reaching Scan after Cut",,OP138
+tasks/ops/gameplay-repair/lead/abort/webkit/refused.png,"Rate, coasting and reaching Scan after Cut",,OP138
+tasks/ops/gameplay-repair/lead/abort/webkit/slowing.png,"Rate, coasting and reaching Scan after Cut",,OP138
+tasks/ops/gameplay-repair/lead/approach-braking.png,Lead flight evidence,,OP16 OP23
+tasks/ops/gameplay-repair/lead/approach-recovered.png,Lead flight evidence,,OP16 OP23
+tasks/ops/gameplay-repair/lead/away/before-autopilot-471x511.png,Coasts and burns in the cockpit,,OP62
+tasks/ops/gameplay-repair/lead/away/before-manual-320x480.png,Coasts and burns in the cockpit,,OP62
+tasks/ops/gameplay-repair/lead/away/before-manual-800x540.png,Coasts and burns in the cockpit,,OP62
+tasks/ops/gameplay-repair/lead/away/distant-autopilot-burn-471x511.png,Coasts and burns in the cockpit,,OP62
+tasks/ops/gameplay-repair/lead/away/distant-autopilot-coast-568x320.png,Coasts and burns in the cockpit,,OP62
+tasks/ops/gameplay-repair/lead/away/distant-manual-burn-320x480.png,Coasts and burns in the cockpit,,OP62
+tasks/ops/gameplay-repair/lead/away/distant-manual-burn-800x540.png,Coasts and burns in the cockpit,,OP62
+tasks/ops/gameplay-repair/lead/away/distant-manual-coast-471x511.png,Coasts and burns in the cockpit,,OP62
+tasks/ops/gameplay-repair/lead/away/during-replay.png,Coasts and burns in the cockpit,,OP62
+tasks/ops/gameplay-repair/lead/away/offer-autopilot-burn-800x540.png,Coasts and burns in the cockpit,,OP62
+tasks/ops/gameplay-repair/lead/away/replay-manual-coast-320x480.png,Coasts and burns in the cockpit,,OP62
+tasks/ops/gameplay-repair/lead/checks.csv,Build and test evidence,,OP27
+tasks/ops/gameplay-repair/lead/choose-hold.png,Lead flight evidence,,OP16 OP22
+tasks/ops/gameplay-repair/lead/chromium-jupiter-survey.png,Jupiter flight evidence,,OP29
+tasks/ops/gameplay-repair/lead/chromium-phone-climb.png,Lead flight evidence,,OP15 OP16
+tasks/ops/gameplay-repair/lead/cockpit/after/coast-warp.png,Flight displays through lesson completion,,OP27 OP34 OP44 OP49 OP54 OP57 OP62 OP64 OP65 OP67 OP68
+tasks/ops/gameplay-repair/lead/cockpit/after/done-390x664.png,Flight displays through lesson completion,,OP27 OP34 OP44 OP49 OP54 OP57 OP62 OP64 OP65 OP67 OP68
+tasks/ops/gameplay-repair/lead/cockpit/after/expired.png,Flight displays through lesson completion,,OP27 OP34 OP44 OP49 OP54 OP57 OP62 OP64 OP65 OP67 OP68
+tasks/ops/gameplay-repair/lead/cockpit/after/finish-320x610.png,Flight displays through lesson completion,,OP27 OP34 OP44 OP49 OP54 OP57 OP62 OP64 OP65 OP67 OP68
+tasks/ops/gameplay-repair/lead/cockpit/after/finish-390x560.png,Flight displays through lesson completion,,OP27 OP34 OP44 OP49 OP54 OP57 OP62 OP64 OP65 OP67 OP68
+tasks/ops/gameplay-repair/lead/cockpit/after/finish-webkit-390x480.png,Flight displays through lesson completion,,OP27 OP34 OP44 OP49 OP54 OP57 OP62 OP64 OP65 OP67 OP68
+tasks/ops/gameplay-repair/lead/cockpit/after/inspect-1280x720.png,Flight displays through lesson completion,,OP27 OP34 OP44 OP49 OP54 OP57 OP62 OP64 OP65 OP67 OP68
+tasks/ops/gameplay-repair/lead/cockpit/after/orbit-360x740.png,Flight displays through lesson completion,,OP27 OP34 OP44 OP49 OP54 OP57 OP62 OP64 OP65 OP67 OP68
+tasks/ops/gameplay-repair/lead/cockpit/after/saved.png,Flight displays through lesson completion,,OP27 OP34 OP44 OP49 OP54 OP57 OP62 OP64 OP65 OP67 OP68
+tasks/ops/gameplay-repair/lead/cockpit/after/stopped-360x740.png,Flight displays through lesson completion,,OP27 OP34 OP44 OP49 OP54 OP57 OP62 OP64 OP65 OP67 OP68
+tasks/ops/gameplay-repair/lead/cockpit/after/webkit-done-320x610.png,Flight displays through lesson completion,,OP27 OP34 OP44 OP49 OP54 OP57 OP62 OP64 OP65 OP67 OP68
+tasks/ops/gameplay-repair/lead/cockpit/before/coast-warp.png,Flight displays through lesson completion,,OP27 OP34 OP44 OP49 OP54 OP57 OP62 OP64 OP65 OP67 OP68
+tasks/ops/gameplay-repair/lead/cockpit/before/done-390x664.png,Flight displays through lesson completion,,OP27 OP34 OP44 OP49 OP54 OP57 OP62 OP64 OP65 OP67 OP68
+tasks/ops/gameplay-repair/lead/cockpit/before/expired.png,Flight displays through lesson completion,,OP27 OP34 OP44 OP49 OP54 OP57 OP62 OP64 OP65 OP67 OP68
+tasks/ops/gameplay-repair/lead/cockpit/before/finish-320x610.png,Flight displays through lesson completion,,OP27 OP34 OP44 OP49 OP54 OP57 OP62 OP64 OP65 OP67 OP68
+tasks/ops/gameplay-repair/lead/cockpit/before/finish-390x560.png,Flight displays through lesson completion,,OP27 OP34 OP44 OP49 OP54 OP57 OP62 OP64 OP65 OP67 OP68
+tasks/ops/gameplay-repair/lead/cockpit/before/inspect-1280x720.png,Flight displays through lesson completion,,OP27 OP34 OP44 OP49 OP54 OP57 OP62 OP64 OP65 OP67 OP68
+tasks/ops/gameplay-repair/lead/cockpit/before/orbit-360x740.png,Flight displays through lesson completion,,OP27 OP34 OP44 OP49 OP54 OP57 OP62 OP64 OP65 OP67 OP68
+tasks/ops/gameplay-repair/lead/cockpit/before/saved.png,Flight displays through lesson completion,,OP27 OP34 OP44 OP49 OP54 OP57 OP62 OP64 OP65 OP67 OP68
+tasks/ops/gameplay-repair/lead/cockpit/before/stopped-360x740.png,Flight displays through lesson completion,,OP27 OP34 OP44 OP49 OP54 OP57 OP62 OP64 OP65 OP67 OP68
+tasks/ops/gameplay-repair/lead/custom/after/busy-armed-1024x768.png,Custom burns and tips,,OP54 OP57
+tasks/ops/gameplay-repair/lead/custom/after/busy-armed-768x1024.png,Custom burns and tips,,OP54 OP57
+tasks/ops/gameplay-repair/lead/custom/after/busy-objective-768x1024.png,Custom burns and tips,,OP54 OP57
+tasks/ops/gameplay-repair/lead/custom/after/normal-1280x720.png,Custom burns and tips,,OP54 OP57
+tasks/ops/gameplay-repair/lead/custom/after/normal-320x480.png,Custom burns and tips,,OP54 OP57
+tasks/ops/gameplay-repair/lead/custom/after/normal-390x844.png,Custom burns and tips,,OP54 OP57
+tasks/ops/gameplay-repair/lead/custom/after/normal-720x540.png,Custom burns and tips,,OP54 OP57
+tasks/ops/gameplay-repair/lead/custom/after/offer-armed-800x540.png,Custom burns and tips,,OP54 OP57
+tasks/ops/gameplay-repair/lead/custom/after/offer-hidden-1280x720.png,Custom burns and tips,,OP54 OP57
+tasks/ops/gameplay-repair/lead/custom/after/offer-tapped-720x540.png,Custom burns and tips,,OP54 OP57
+tasks/ops/gameplay-repair/lead/custom/after/offer-tapped-800x540.png,Custom burns and tips,,OP54 OP57
+tasks/ops/gameplay-repair/lead/custom/before/busy-armed-1024x768.png,Custom burns and tips,,OP54 OP57
+tasks/ops/gameplay-repair/lead/custom/before/busy-armed-768x1024.png,Custom burns and tips,,OP54 OP57
+tasks/ops/gameplay-repair/lead/custom/before/offer-hidden-1280x720.png,Custom burns and tips,,OP54 OP57
+tasks/ops/gameplay-repair/lead/custom/before/offer-tapped-720x540.png,Custom burns and tips,,OP54 OP57
+tasks/ops/gameplay-repair/lead/custom/before/offer-tapped-800x540.png,Custom burns and tips,,OP54 OP57
+tasks/ops/gameplay-repair/lead/custom/custom.csv,Custom burns and tips,,OP54 OP57
+tasks/ops/gameplay-repair/lead/desktop.png,Lead flight evidence,,OP15 OP16
+tasks/ops/gameplay-repair/lead/dry-refusal.png,Active lesson and warnings,,OP24 OP28
+tasks/ops/gameplay-repair/lead/early-level.png,Lead flight evidence,,OP15 OP16
+tasks/ops/gameplay-repair/lead/empty.png,Lead flight evidence,,OP15 OP16
+tasks/ops/gameplay-repair/lead/fast.png,Lead flight evidence,,OP15 OP16
+tasks/ops/gameplay-repair/lead/final-views.csv,Integrated lesson and landing display measurements,,OP27
+tasks/ops/gameplay-repair/lead/first/check.png,"Guest launch, phone rotation and return",,OP27 OP124
+tasks/ops/gameplay-repair/lead/first/chromium-done.png,"Course, disarmed resume and lesson result",,OP27 OP128 OP129
+tasks/ops/gameplay-repair/lead/first/chromium-leave.png,"Course, disarmed resume and lesson result",,OP27 OP128 OP129
+tasks/ops/gameplay-repair/lead/first/chromium-remaining.png,"Course, disarmed resume and lesson result",,OP27 OP128 OP129
+tasks/ops/gameplay-repair/lead/first/chromium-return.png,"Course, disarmed resume and lesson result",,OP27 OP128 OP129
+tasks/ops/gameplay-repair/lead/first/chromium-scroll.png,"Course, disarmed resume and lesson result",,OP27 OP128 OP129
+tasks/ops/gameplay-repair/lead/first/collect-lost.png,WebKit interrupted collection,,OP131
+tasks/ops/gameplay-repair/lead/first/compare.png,"Guest launch, phone rotation and return",,OP27 OP124
+tasks/ops/gameplay-repair/lead/first/countdown-landscape.png,"Guest launch, phone rotation and return",,OP27 OP124
+tasks/ops/gameplay-repair/lead/first/home.png,"Guest launch, phone rotation and return",,OP27 OP124
+tasks/ops/gameplay-repair/lead/first/return-before.png,"Guest launch, phone rotation and return",,OP27 OP124
+tasks/ops/gameplay-repair/lead/first/return-home.png,"Guest launch, phone rotation and return",,OP27 OP124
+tasks/ops/gameplay-repair/lead/first/returned.png,"Guest launch, phone rotation and return",,OP27 OP124
+tasks/ops/gameplay-repair/lead/first/saved.png,"Guest launch, phone rotation and return",,OP27 OP124
+tasks/ops/gameplay-repair/lead/first/scan.png,"Guest launch, phone rotation and return",,OP27 OP124
+tasks/ops/gameplay-repair/lead/first/webkit-guest.png,"Guest launch, phone rotation and return",,OP27 OP124
+tasks/ops/gameplay-repair/lead/first/webkit-return.png,"Guest launch, phone rotation and return",,OP27 OP124
+tasks/ops/gameplay-repair/lead/hazard.png,Lead flight evidence,,OP15 OP16
+tasks/ops/gameplay-repair/lead/high-rate/closed-chromium.png,Heading refusal and a second reading in Rate,,OP143
+tasks/ops/gameplay-repair/lead/high-rate/closed-webkit.png,Heading refusal and a second reading in Rate,,OP143
+tasks/ops/gameplay-repair/lead/high-rate/coast-before.png,Rate coasting during a survey climb,,OP145
+tasks/ops/gameplay-repair/lead/high-rate/coast-chromium.png,Rate coasting during a survey climb,,OP145
+tasks/ops/gameplay-repair/lead/high-rate/coast-webkit.png,Rate coasting during a survey climb,,OP145
+tasks/ops/gameplay-repair/lead/high-rate/drift-chromium.png,Drift following Cut on Enceladus,,OP144
+tasks/ops/gameplay-repair/lead/high-rate/drift-webkit.png,Drift following Cut on Enceladus,,OP144
+tasks/ops/gameplay-repair/lead/high-rate/old-chromium.png,Heading refusal and a second reading in Rate,,OP143
+tasks/ops/gameplay-repair/lead/high-rate/old-webkit.png,Heading refusal and a second reading in Rate,,OP143
+tasks/ops/gameplay-repair/lead/high-rate/power-chromium.png,Heading refusal and a second reading in Rate,,OP143
+tasks/ops/gameplay-repair/lead/high-rate/power-webkit.png,Heading refusal and a second reading in Rate,,OP143
+tasks/ops/gameplay-repair/lead/high-rate/ready-chromium.png,Heading refusal and a second reading in Rate,,OP143
+tasks/ops/gameplay-repair/lead/high-rate/ready-webkit.png,Heading refusal and a second reading in Rate,,OP143
+tasks/ops/gameplay-repair/lead/high-rate/receipt-chromium.png,Heading refusal and a second reading in Rate,,OP143
+tasks/ops/gameplay-repair/lead/high-rate/receipt-webkit.png,Heading refusal and a second reading in Rate,,OP143
+tasks/ops/gameplay-repair/lead/high-rate/refused-chromium.png,Heading refusal and a second reading in Rate,,OP143
+tasks/ops/gameplay-repair/lead/high-rate/refused-webkit.png,Heading refusal and a second reading in Rate,,OP143
+tasks/ops/gameplay-repair/lead/holds-burning.png,Lead flight evidence,,OP16 OP22
+tasks/ops/gameplay-repair/lead/holds-coasting.png,Lead flight evidence,,OP16 OP22
+tasks/ops/gameplay-repair/lead/holds-steering.png,Lead flight evidence,,OP16 OP22
+tasks/ops/gameplay-repair/lead/hyperion-high.png,Guidance after reload and approach,,OP26
+tasks/ops/gameplay-repair/lead/hyperion-resume.png,Guidance after reload and approach,,OP26
+tasks/ops/gameplay-repair/lead/hyperion-review.png,Guidance after reload and approach,,OP26
+tasks/ops/gameplay-repair/lead/landing/after-warp-check.png,"Damp, warp and control after a lunar hover",,OP82
+tasks/ops/gameplay-repair/lead/landing/arrived-104.png,Far Lantern to touchdown and back,,OP74 OP80
+tasks/ops/gameplay-repair/lead/landing/auto-menu.png,Auto choices on portrait phones,,OP72 OP77
+tasks/ops/gameplay-repair/lead/landing/auto-refusal.png,Auto choices on portrait phones,,OP72 OP77
+tasks/ops/gameplay-repair/lead/landing/back-coast.png,Restoring manual control,,OP73 OP75
+tasks/ops/gameplay-repair/lead/landing/back-idle.png,Restoring manual control,,OP73 OP75
+tasks/ops/gameplay-repair/lead/landing/before-warp-check.png,"Damp, warp and control after a lunar hover",,OP82
+tasks/ops/gameplay-repair/lead/landing/before.png,Landing deck during a lesson,,OP69
+tasks/ops/gameplay-repair/lead/landing/blocked-104.png,Far Lantern to touchdown and back,,OP74 OP80
+tasks/ops/gameplay-repair/lead/landing/cancelled.png,Landing deck during a lesson,,OP69
+tasks/ops/gameplay-repair/lead/landing/clear-104.png,Far Lantern to touchdown and back,,OP74 OP80
+tasks/ops/gameplay-repair/lead/landing/contact.png,Landing deck during a lesson,,OP69
+tasks/ops/gameplay-repair/lead/landing/deck-after.png,Landing deck during a lesson,,OP69
+tasks/ops/gameplay-repair/lead/landing/deck-coast.png,Landing deck during a lesson,,OP69
+tasks/ops/gameplay-repair/lead/landing/deck-cockpit-sound.png,Landing deck during a lesson,,OP69
+tasks/ops/gameplay-repair/lead/landing/deck-steering-sound.png,Landing deck during a lesson,,OP69
+tasks/ops/gameplay-repair/lead/landing/descent-104.png,Far Lantern to touchdown and back,,OP74 OP80
+tasks/ops/gameplay-repair/lead/landing/drive-before.png,Onward travel from Mars,,OP101 OP103
+tasks/ops/gameplay-repair/lead/landing/drive-closed.png,Onward travel from Mars,,OP101 OP103
+tasks/ops/gameplay-repair/lead/landing/drive-coast.png,Onward travel from Mars,,OP101 OP103
+tasks/ops/gameplay-repair/lead/landing/drive-cut.png,Onward travel from Mars,,OP101 OP103
+tasks/ops/gameplay-repair/lead/landing/drive-full.png,Onward travel from Mars,,OP101 OP103
+tasks/ops/gameplay-repair/lead/landing/drive-funds.png,Onward travel from Mars,,OP101 OP103
+tasks/ops/gameplay-repair/lead/landing/drive-paid.png,Onward travel from Mars,,OP101 OP103
+tasks/ops/gameplay-repair/lead/landing/drive-ready.png,Onward travel from Mars,,OP101 OP103
+tasks/ops/gameplay-repair/lead/landing/drive-review.png,Onward travel from Mars,,OP101 OP103
+tasks/ops/gameplay-repair/lead/landing/drive-trial.png,Onward travel from Mars,,OP101 OP103
+tasks/ops/gameplay-repair/lead/landing/drive-up.png,Onward travel from Mars,,OP101 OP103
+tasks/ops/gameplay-repair/lead/landing/dry-filed.png,Filing a dry survey,,OP103
+tasks/ops/gameplay-repair/lead/landing/dry-mars.png,Surface survey with limited fuel,,OP99
+tasks/ops/gameplay-repair/lead/landing/dry-report.png,Filing a dry survey,,OP103
+tasks/ops/gameplay-repair/lead/landing/dry-survey.png,Surface survey with limited fuel,,OP99
+tasks/ops/gameplay-repair/lead/landing/fuel-approach.png,Low fuel and Approach recovery,,OP91
+tasks/ops/gameplay-repair/lead/landing/gear-hover.png,Moving and stopping at low hover,,OP94
+tasks/ops/gameplay-repair/lead/landing/guided-burn.png,Invitation and manual takeover,,OP73 OP75
+tasks/ops/gameplay-repair/lead/landing/guided-climb.png,Invitation and manual takeover,,OP73 OP75
+tasks/ops/gameplay-repair/lead/landing/guided-descent.png,Invitation and manual takeover,,OP73 OP75
+tasks/ops/gameplay-repair/lead/landing/handover-104.png,Far Lantern to touchdown and back,,OP74 OP80
+tasks/ops/gameplay-repair/lead/landing/hover-104.png,Far Lantern to touchdown and back,,OP74 OP80
+tasks/ops/gameplay-repair/lead/landing/hover-folded.png,"Damp, warp and control after a lunar hover",,OP82
+tasks/ops/gameplay-repair/lead/landing/landed-104.png,Far Lantern to touchdown and back,,OP74 OP80
+tasks/ops/gameplay-repair/lead/landing/last-traverse.png,Last fuel after a slow crossing,,OP97
+tasks/ops/gameplay-repair/lead/landing/launched-104.png,Far Lantern to touchdown and back,,OP74 OP80
+tasks/ops/gameplay-repair/lead/landing/light-hover.png,Costs before a lunar descent,,OP77 OP79
+tasks/ops/gameplay-repair/lead/landing/low-gap.png,Warning on rough ground,,OP89
+tasks/ops/gameplay-repair/lead/landing/lower.png,Landing deck during a lesson,,OP69
+tasks/ops/gameplay-repair/lead/landing/manual-climb.png,Invitation and manual takeover,,OP73 OP75
+tasks/ops/gameplay-repair/lead/landing/manual-descent.png,Invitation and manual takeover,,OP73 OP75
+tasks/ops/gameplay-repair/lead/landing/moon-burn.png,First lunar approach and reserve,,OP70 OP72 OP75
+tasks/ops/gameplay-repair/lead/landing/moon-menu.png,First lunar approach and reserve,,OP70 OP72 OP75
+tasks/ops/gameplay-repair/lead/landing/moon-refused.png,First lunar approach and reserve,,OP70 OP72 OP75
+tasks/ops/gameplay-repair/lead/landing/moon-stopped.png,First lunar approach and reserve,,OP70 OP72 OP75
+tasks/ops/gameplay-repair/lead/landing/near-104.png,Far Lantern to touchdown and back,,OP74 OP80
+tasks/ops/gameplay-repair/lead/landing/offer-before.png,Invitation and manual takeover,,OP73 OP75
+tasks/ops/gameplay-repair/lead/landing/offer-coast.png,Invitation and manual takeover,,OP73 OP75
+tasks/ops/gameplay-repair/lead/landing/offer-idle.png,Invitation and manual takeover,,OP73 OP75
+tasks/ops/gameplay-repair/lead/landing/orbit-104.png,Far Lantern to touchdown and back,,OP74 OP80
+tasks/ops/gameplay-repair/lead/landing/repeat-after.png,Repeating Approach after a fuel check,,OP90
+tasks/ops/gameplay-repair/lead/landing/repeat-before.png,Repeating Approach after a fuel check,,OP90
+tasks/ops/gameplay-repair/lead/landing/reserve-320.png,Low reserve landing controls,,OP92 OP94
+tasks/ops/gameplay-repair/lead/landing/reserve-taller.png,"Damp, warp and control after a lunar hover",,OP82
+tasks/ops/gameplay-repair/lead/landing/reserve.png,Costs before a lunar descent,,OP77 OP79
+tasks/ops/gameplay-repair/lead/landing/rough-braking.png,Landing across uneven ground,,OP106 OP109 OP113
+tasks/ops/gameplay-repair/lead/landing/rough-hover.png,Moving and stopping at low hover,,OP94
+tasks/ops/gameplay-repair/lead/landing/rough-sidestep.png,Landing across uneven ground,,OP106 OP109 OP113
+tasks/ops/gameplay-repair/lead/landing/row-after.png,Compact landing commands and touch gestures,,OP77
+tasks/ops/gameplay-repair/lead/landing/row-before.png,Compact landing commands and touch gestures,,OP77
+tasks/ops/gameplay-repair/lead/landing/second-before.png,Compact landing commands and touch gestures,,OP77
+tasks/ops/gameplay-repair/lead/landing/second-tap.png,Compact landing commands and touch gestures,,OP77
+tasks/ops/gameplay-repair/lead/landing/settle-320.png,Low reserve landing controls,,OP92 OP94
+tasks/ops/gameplay-repair/lead/landing/settle-375.png,Low reserve landing controls,,OP92 OP94
+tasks/ops/gameplay-repair/lead/landing/short-active.png,Short phone descent and survey from the pads,,OP94 OP95 OP99
+tasks/ops/gameplay-repair/lead/landing/short-before.png,Short phone descent and survey from the pads,,OP94 OP95 OP99
+tasks/ops/gameplay-repair/lead/landing/short-collect.png,Short phone descent and survey from the pads,,OP94 OP95 OP99
+tasks/ops/gameplay-repair/lead/landing/short-landed.png,Short phone descent and survey from the pads,,OP94 OP95 OP99
+tasks/ops/gameplay-repair/lead/landing/short-rate.png,Short phone descent and survey from the pads,,OP94 OP95 OP99
+tasks/ops/gameplay-repair/lead/landing/short-scan.png,Short phone descent and survey from the pads,,OP94 OP95 OP99
+tasks/ops/gameplay-repair/lead/landing/short-survey.png,Short phone descent and survey from the pads,,OP94 OP95 OP99
+tasks/ops/gameplay-repair/lead/landing/short-warning.png,Short phone descent and survey from the pads,,OP94 OP95 OP99
+tasks/ops/gameplay-repair/lead/landing/steering-overlap.png,Landing deck during a lesson,,OP69
+tasks/ops/gameplay-repair/lead/landing/steering.png,Landing deck during a lesson,,OP69
+tasks/ops/gameplay-repair/lead/landing/survey-approach.png,Missed turn and landing guidance,,OP110 OP112
+tasks/ops/gameplay-repair/lead/landing/survey-cut-webkit.png,Closed Rate instructions,,OP142
+tasks/ops/gameplay-repair/lead/landing/survey-cut.png,Closed Rate instructions,,OP142
+tasks/ops/gameplay-repair/lead/landing/survey-hold.png,Closed Rate instructions,,OP142
+tasks/ops/gameplay-repair/lead/landing/survey-recovery.png,Missed turn and landing guidance,,OP110 OP112
+tasks/ops/gameplay-repair/lead/landing/survey-reminder.png,Closed Rate instructions,,OP142
+tasks/ops/gameplay-repair/lead/landing/survey-review.png,Missed turn and landing guidance,,OP110 OP112
+tasks/ops/gameplay-repair/lead/landing/tall-before.png,Sound with a guided burn and the landing deck,,OP71
+tasks/ops/gameplay-repair/lead/landing/tall-burn.png,Sound with a guided burn and the landing deck,,OP71
+tasks/ops/gameplay-repair/lead/landing/tall-climb.png,Sound with a guided burn and the landing deck,,OP71
+tasks/ops/gameplay-repair/lead/landing/tall-descent.png,Sound with a guided burn and the landing deck,,OP71
+tasks/ops/gameplay-repair/lead/landing/uneven-site.png,Warning on rough ground,,OP89
+tasks/ops/gameplay-repair/lead/landing/valley-before.png,Surface survey with limited fuel,,OP99
+tasks/ops/gameplay-repair/lead/landing/valley-hover.png,Surface survey with limited fuel,,OP99
+tasks/ops/gameplay-repair/lead/landing/valley-landed.png,Surface survey with limited fuel,,OP99
+tasks/ops/gameplay-repair/lead/landing/valley-start.png,Surface survey with limited fuel,,OP99
+tasks/ops/gameplay-repair/lead/landing/valley-survey.png,Surface survey with limited fuel,,OP99
+tasks/ops/gameplay-repair/lead/landing/valley-up.png,Surface survey with limited fuel,,OP99
+tasks/ops/gameplay-repair/lead/landing/warp-cut-after.png,Cancellation before descent,,OP87
+tasks/ops/gameplay-repair/lead/landing/warp-cut-before.png,Cancellation before descent,,OP87
+tasks/ops/gameplay-repair/lead/landing/warp-cut-coast.png,Cancellation before descent,,OP87
+tasks/ops/gameplay-repair/lead/landing/warp-cut-pending.png,Cancellation before descent,,OP87
+tasks/ops/gameplay-repair/lead/landing/warp-hover.png,"Damp, warp and control after a lunar hover",,OP82
+tasks/ops/gameplay-repair/lead/landing/warp-landed.png,"Damp, warp and control after a lunar hover",,OP82
+tasks/ops/gameplay-repair/lead/landing/warp-move.png,"Damp, warp and control after a lunar hover",,OP82
+tasks/ops/gameplay-repair/lead/landing/warp-rate.png,"Damp, warp and control after a lunar hover",,OP82
+tasks/ops/gameplay-repair/lead/landing/warp-second-site.png,"Damp, warp and control after a lunar hover",,OP82
+tasks/ops/gameplay-repair/lead/landing/warp-stopped.png,"Damp, warp and control after a lunar hover",,OP82
+tasks/ops/gameplay-repair/lead/landing/warp-uneven.png,"Damp, warp and control after a lunar hover",,OP82
+tasks/ops/gameplay-repair/lead/landing/water-after.png,Compact landing commands and touch gestures,,OP77
+tasks/ops/gameplay-repair/lead/landing/water-before.png,Compact landing commands and touch gestures,,OP77
+tasks/ops/gameplay-repair/lead/lesson.csv,Active lesson and warnings,,OP24 OP28
+tasks/ops/gameplay-repair/lead/level-now.png,Active lesson and warnings,,OP24 OP28
+tasks/ops/gameplay-repair/lead/level-refused.png,Active lesson and warnings,,OP24 OP28
+tasks/ops/gameplay-repair/lead/level/chromium-late-coast.png,Mercury touch flights on rising trim,,OP27 OP154
+tasks/ops/gameplay-repair/lead/level/chromium-late-cut.png,Mercury touch flights on rising trim,,OP27 OP154
+tasks/ops/gameplay-repair/lead/level/chromium-late-hover.png,Mercury touch flights on rising trim,,OP27 OP154
+tasks/ops/gameplay-repair/lead/level/chromium-late-return.png,Mercury touch flights on rising trim,,OP27 OP154
+tasks/ops/gameplay-repair/lead/level/webkit-early-first.png,Mercury touch flights on rising trim,,OP27 OP154
+tasks/ops/gameplay-repair/lead/level/webkit-early-support.png,Mercury touch flights on rising trim,,OP27 OP154
+tasks/ops/gameplay-repair/lead/lift/Callisto.png,High orbit and moon route,,OP58 OP59 OP61
+tasks/ops/gameplay-repair/lead/lift/Europa.png,High orbit and moon route,,OP58 OP59 OP61
+tasks/ops/gameplay-repair/lead/lift/after-Io.png,High orbit and moon route,,OP58 OP59 OP61
+tasks/ops/gameplay-repair/lead/lift/before-Io.png,High orbit and moon route,,OP58 OP59 OP61
+tasks/ops/gameplay-repair/lead/lift/firefox-high-orbit-568.png,High orbit and moon route,,OP58 OP59 OP61
+tasks/ops/gameplay-repair/lead/lift/service-Callisto.png,High orbit and moon route,,OP58 OP59 OP61
+tasks/ops/gameplay-repair/lead/lift/service-Dione.png,High orbit and moon route,,OP58 OP59 OP61
+tasks/ops/gameplay-repair/lead/lift/service-Hyperion.png,High orbit and moon route,,OP58 OP59 OP61
+tasks/ops/gameplay-repair/lead/lift/service-Titan.png,High orbit and moon route,,OP58 OP59 OP61
+tasks/ops/gameplay-repair/lead/lift/shepherd-Iapetus.png,Saturn advice,,OP63 OP66
+tasks/ops/gameplay-repair/lead/lift/shepherd-Phoebe.png,Saturn advice,,OP63 OP66
+tasks/ops/gameplay-repair/lead/lift/shepherd-Titan.png,Saturn advice,,OP63 OP66
+tasks/ops/gameplay-repair/lead/lift/webkit-high-orbit-320.png,High orbit and moon route,,OP58 OP59 OP61
+tasks/ops/gameplay-repair/lead/mars-before.png,Lead flight evidence,,OP15 OP16
+tasks/ops/gameplay-repair/lead/mars-braking.png,Lead flight evidence,,OP15 OP16
+tasks/ops/gameplay-repair/lead/mars-flyby.png,Lead flight evidence,,OP15 OP16
+tasks/ops/gameplay-repair/lead/mars-recovered.png,Lead flight evidence,,OP15 OP16
+tasks/ops/gameplay-repair/lead/more-programs.png,Lead flight evidence,,OP15 OP16
+tasks/ops/gameplay-repair/lead/nearby/clear-Iapetus.png,Rechecking a route close to the berth,,OP66
+tasks/ops/gameplay-repair/lead/nearby/clear-Phoebe.png,Rechecking a route close to the berth,,OP66
+tasks/ops/gameplay-repair/lead/offer.png,Lead flight evidence,,OP15 OP16
+tasks/ops/gameplay-repair/lead/paused-rate/hover.png,Lunar crossing and paused surface controls,,OP27
+tasks/ops/gameplay-repair/lead/paused-rate/leg-0.png,Lunar crossing and paused surface controls,,OP27
+tasks/ops/gameplay-repair/lead/paused-rate/leg-1.png,Lunar crossing and paused surface controls,,OP27
+tasks/ops/gameplay-repair/lead/paused-rate/original.png,Lunar crossing and paused surface controls,,OP27 OP141
+tasks/ops/gameplay-repair/lead/paused-rate/recovered.png,Lunar crossing and paused surface controls,,OP27 OP141
+tasks/ops/gameplay-repair/lead/paused-rate/rough-crossing.png,Lunar crossing and paused surface controls,,OP27 OP141
+tasks/ops/gameplay-repair/lead/paused-rate/scroll.txt,Lunar crossing and paused surface controls,,OP27 OP141
+tasks/ops/gameplay-repair/lead/paused-rate/stop.png,Lunar crossing and paused surface controls,,OP27
+tasks/ops/gameplay-repair/lead/paused-rate/supported.png,Lunar crossing and paused surface controls,,OP27
+tasks/ops/gameplay-repair/lead/paused-rate/warp-rate.png,Lunar crossing and paused surface controls,,OP27
+tasks/ops/gameplay-repair/lead/phoebe-high.png,Guidance after reload and approach,,OP26
+tasks/ops/gameplay-repair/lead/phoebe-resume.png,Guidance after reload and approach,,OP26
+tasks/ops/gameplay-repair/lead/phoebe-review.png,Guidance after reload and approach,,OP26
+tasks/ops/gameplay-repair/lead/preview-hover.png,Guidance after reload and approach,,OP26
+tasks/ops/gameplay-repair/lead/preview-sample.png,Guidance after reload and approach,,OP26
+tasks/ops/gameplay-repair/lead/preview-tray.png,Guidance after reload and approach,,OP26
+tasks/ops/gameplay-repair/lead/rate-no-target.png,Lead flight evidence,,OP15 OP16
+tasks/ops/gameplay-repair/lead/retrograde-refused.png,Active lesson and warnings,,OP24 OP28
+tasks/ops/gameplay-repair/lead/saturn-fare.png,Lead flight evidence,,OP15 OP16
+tasks/ops/gameplay-repair/lead/saturn-flyby.png,Lead flight evidence,,OP15 OP16
+tasks/ops/gameplay-repair/lead/slow-reward/chromium/sample-pending.json,Delayed rewards during the active lesson,,OP137
+tasks/ops/gameplay-repair/lead/slow-reward/chromium/sample-pending.png,Delayed rewards during the active lesson,,OP137
+tasks/ops/gameplay-repair/lead/slow-reward/chromium/sample-verified.json,Delayed rewards during the active lesson,,OP137
+tasks/ops/gameplay-repair/lead/slow-reward/chromium/sample-verified.png,Delayed rewards during the active lesson,,OP137
+tasks/ops/gameplay-repair/lead/slow-reward/chromium/survey-pending.json,Delayed rewards during the active lesson,,OP137
+tasks/ops/gameplay-repair/lead/slow-reward/chromium/survey-pending.png,Delayed rewards during the active lesson,,OP137
+tasks/ops/gameplay-repair/lead/slow-reward/invitation/chromium/coast-pending.json,"Delayed rewards during invitation, coasting and target changes",,OP139
+tasks/ops/gameplay-repair/lead/slow-reward/invitation/chromium/coast-pending.png,"Delayed rewards during invitation, coasting and target changes",,OP139
+tasks/ops/gameplay-repair/lead/slow-reward/invitation/chromium/expired-pending.json,"Delayed rewards during invitation, coasting and target changes",,OP139
+tasks/ops/gameplay-repair/lead/slow-reward/invitation/chromium/expired-pending.png,"Delayed rewards during invitation, coasting and target changes",,OP139
+tasks/ops/gameplay-repair/lead/slow-reward/invitation/chromium/moon-pending.json,"Delayed rewards during invitation, coasting and target changes",,OP139
+tasks/ops/gameplay-repair/lead/slow-reward/invitation/chromium/moon-pending.png,"Delayed rewards during invitation, coasting and target changes",,OP139
+tasks/ops/gameplay-repair/lead/slow-reward/invitation/chromium/returned-pending.json,"Delayed rewards during invitation, coasting and target changes",,OP139
+tasks/ops/gameplay-repair/lead/slow-reward/invitation/chromium/returned-pending.png,"Delayed rewards during invitation, coasting and target changes",,OP139
+tasks/ops/gameplay-repair/lead/slow-reward/invitation/chromium/sample-pending.json,"Delayed rewards during invitation, coasting and target changes",,OP139
+tasks/ops/gameplay-repair/lead/slow-reward/invitation/chromium/sample-pending.png,"Delayed rewards during invitation, coasting and target changes",,OP139
+tasks/ops/gameplay-repair/lead/slow-reward/invitation/chromium/sample-verified.json,"Delayed rewards during invitation, coasting and target changes",,OP139
+tasks/ops/gameplay-repair/lead/slow-reward/invitation/chromium/sample-verified.png,"Delayed rewards during invitation, coasting and target changes",,OP139
+tasks/ops/gameplay-repair/lead/slow-reward/invitation/chromium/survey-pending.json,"Delayed rewards during invitation, coasting and target changes",,OP139
+tasks/ops/gameplay-repair/lead/slow-reward/invitation/chromium/survey-pending.png,"Delayed rewards during invitation, coasting and target changes",,OP139
+tasks/ops/gameplay-repair/lead/slow-reward/invitation/coast/chromium/chase-mask.png,"Delayed rewards during invitation, coasting and target changes",,OP139 OP140
+tasks/ops/gameplay-repair/lead/slow-reward/invitation/coast/chromium/chase-sound.png,"Delayed rewards during invitation, coasting and target changes",,OP139 OP140
+tasks/ops/gameplay-repair/lead/slow-reward/invitation/coast/chromium/chase.json,"Delayed rewards during invitation, coasting and target changes",,OP139 OP140
+tasks/ops/gameplay-repair/lead/slow-reward/invitation/coast/chromium/chase.png,"Delayed rewards during invitation, coasting and target changes",,OP139 OP140
+tasks/ops/gameplay-repair/lead/slow-reward/invitation/coast/chromium/cockpit-sound.png,"Delayed rewards during invitation, coasting and target changes",,OP139 OP140
+tasks/ops/gameplay-repair/lead/slow-reward/invitation/coast/chromium/cockpit.json,"Delayed rewards during invitation, coasting and target changes",,OP139 OP140
+tasks/ops/gameplay-repair/lead/slow-reward/invitation/coast/chromium/cockpit.png,"Delayed rewards during invitation, coasting and target changes",,OP139 OP140
+tasks/ops/gameplay-repair/lead/slow-reward/invitation/coast/chromium/selected.json,"Delayed rewards during invitation, coasting and target changes",,OP139 OP140
+tasks/ops/gameplay-repair/lead/slow-reward/invitation/coast/chromium/selected.png,"Delayed rewards during invitation, coasting and target changes",,OP139 OP140
+tasks/ops/gameplay-repair/lead/slow-reward/invitation/coast/earlier/chromium/chase-mask.png,"Delayed rewards during invitation, coasting and target changes",,OP139 OP140
+tasks/ops/gameplay-repair/lead/slow-reward/invitation/coast/earlier/chromium/chase.json,"Delayed rewards during invitation, coasting and target changes",,OP139 OP140
+tasks/ops/gameplay-repair/lead/slow-reward/invitation/coast/earlier/chromium/chase.png,"Delayed rewards during invitation, coasting and target changes",,OP139 OP140
+tasks/ops/gameplay-repair/lead/slow-reward/invitation/coast/earlier/webkit/chase-mask.png,"Delayed rewards during invitation, coasting and target changes",,OP139 OP140
+tasks/ops/gameplay-repair/lead/slow-reward/invitation/coast/earlier/webkit/chase.json,"Delayed rewards during invitation, coasting and target changes",,OP139 OP140
+tasks/ops/gameplay-repair/lead/slow-reward/invitation/coast/earlier/webkit/chase.png,"Delayed rewards during invitation, coasting and target changes",,OP139 OP140
+tasks/ops/gameplay-repair/lead/slow-reward/invitation/coast/webkit/chase-mask.png,"Delayed rewards during invitation, coasting and target changes",,OP139 OP140
+tasks/ops/gameplay-repair/lead/slow-reward/invitation/coast/webkit/chase-sound.png,"Delayed rewards during invitation, coasting and target changes",,OP139 OP140
+tasks/ops/gameplay-repair/lead/slow-reward/invitation/coast/webkit/chase.json,"Delayed rewards during invitation, coasting and target changes",,OP139 OP140
+tasks/ops/gameplay-repair/lead/slow-reward/invitation/coast/webkit/chase.png,"Delayed rewards during invitation, coasting and target changes",,OP139 OP140
+tasks/ops/gameplay-repair/lead/slow-reward/invitation/coast/webkit/cockpit-sound.png,"Delayed rewards during invitation, coasting and target changes",,OP139 OP140
+tasks/ops/gameplay-repair/lead/slow-reward/invitation/coast/webkit/cockpit.json,"Delayed rewards during invitation, coasting and target changes",,OP139 OP140
+tasks/ops/gameplay-repair/lead/slow-reward/invitation/coast/webkit/cockpit.png,"Delayed rewards during invitation, coasting and target changes",,OP139 OP140
+tasks/ops/gameplay-repair/lead/slow-reward/invitation/coast/webkit/selected.json,"Delayed rewards during invitation, coasting and target changes",,OP139 OP140
+tasks/ops/gameplay-repair/lead/slow-reward/invitation/coast/webkit/selected.png,"Delayed rewards during invitation, coasting and target changes",,OP139 OP140
+tasks/ops/gameplay-repair/lead/slow-reward/invitation/earlier/coast-pending.json,"Delayed rewards during invitation, coasting and target changes",,OP139
+tasks/ops/gameplay-repair/lead/slow-reward/invitation/earlier/coast-pending.png,"Delayed rewards during invitation, coasting and target changes",,OP139
+tasks/ops/gameplay-repair/lead/slow-reward/invitation/earlier/sample-pending.json,"Delayed rewards during invitation, coasting and target changes",,OP139
+tasks/ops/gameplay-repair/lead/slow-reward/invitation/earlier/sample-pending.png,"Delayed rewards during invitation, coasting and target changes",,OP139
+tasks/ops/gameplay-repair/lead/slow-reward/invitation/earlier/sample-verified.json,"Delayed rewards during invitation, coasting and target changes",,OP139
+tasks/ops/gameplay-repair/lead/slow-reward/invitation/earlier/sample-verified.png,"Delayed rewards during invitation, coasting and target changes",,OP139
+tasks/ops/gameplay-repair/lead/slow-reward/invitation/earlier/survey-pending.json,"Delayed rewards during invitation, coasting and target changes",,OP139
+tasks/ops/gameplay-repair/lead/slow-reward/invitation/earlier/survey-pending.png,"Delayed rewards during invitation, coasting and target changes",,OP139
+tasks/ops/gameplay-repair/lead/slow-reward/invitation/webkit/coast-pending.json,"Delayed rewards during invitation, coasting and target changes",,OP139
+tasks/ops/gameplay-repair/lead/slow-reward/invitation/webkit/coast-pending.png,"Delayed rewards during invitation, coasting and target changes",,OP139
+tasks/ops/gameplay-repair/lead/slow-reward/invitation/webkit/expired-pending.json,"Delayed rewards during invitation, coasting and target changes",,OP139
+tasks/ops/gameplay-repair/lead/slow-reward/invitation/webkit/expired-pending.png,"Delayed rewards during invitation, coasting and target changes",,OP139
+tasks/ops/gameplay-repair/lead/slow-reward/invitation/webkit/moon-pending.json,"Delayed rewards during invitation, coasting and target changes",,OP139
+tasks/ops/gameplay-repair/lead/slow-reward/invitation/webkit/moon-pending.png,"Delayed rewards during invitation, coasting and target changes",,OP139
+tasks/ops/gameplay-repair/lead/slow-reward/invitation/webkit/returned-pending.json,"Delayed rewards during invitation, coasting and target changes",,OP139
+tasks/ops/gameplay-repair/lead/slow-reward/invitation/webkit/returned-pending.png,"Delayed rewards during invitation, coasting and target changes",,OP139
+tasks/ops/gameplay-repair/lead/slow-reward/invitation/webkit/sample-pending.json,"Delayed rewards during invitation, coasting and target changes",,OP139
+tasks/ops/gameplay-repair/lead/slow-reward/invitation/webkit/sample-pending.png,"Delayed rewards during invitation, coasting and target changes",,OP139
+tasks/ops/gameplay-repair/lead/slow-reward/invitation/webkit/sample-verified.json,"Delayed rewards during invitation, coasting and target changes",,OP139
+tasks/ops/gameplay-repair/lead/slow-reward/invitation/webkit/sample-verified.png,"Delayed rewards during invitation, coasting and target changes",,OP139
+tasks/ops/gameplay-repair/lead/slow-reward/invitation/webkit/survey-pending.json,"Delayed rewards during invitation, coasting and target changes",,OP139
+tasks/ops/gameplay-repair/lead/slow-reward/invitation/webkit/survey-pending.png,"Delayed rewards during invitation, coasting and target changes",,OP139
+tasks/ops/gameplay-repair/lead/slow-reward/old-sample.json,Delayed rewards during the active lesson,,OP137
+tasks/ops/gameplay-repair/lead/slow-reward/old-sample.png,Delayed rewards during the active lesson,,OP137
+tasks/ops/gameplay-repair/lead/slow-reward/webkit/sample-pending.json,Delayed rewards during the active lesson,,OP137
+tasks/ops/gameplay-repair/lead/slow-reward/webkit/sample-pending.png,Delayed rewards during the active lesson,,OP137
+tasks/ops/gameplay-repair/lead/slow-reward/webkit/sample-verified.json,Delayed rewards during the active lesson,,OP137
+tasks/ops/gameplay-repair/lead/slow-reward/webkit/sample-verified.png,Delayed rewards during the active lesson,,OP137
+tasks/ops/gameplay-repair/lead/slow-reward/webkit/survey-pending.json,Delayed rewards during the active lesson,,OP137
+tasks/ops/gameplay-repair/lead/slow-reward/webkit/survey-pending.png,Delayed rewards during the active lesson,,OP137
+tasks/ops/gameplay-repair/lead/solar-course.png,Lead flight evidence,,OP15 OP16
+tasks/ops/gameplay-repair/lead/sound/after-1024.png,Sound controls with a burn armed,,OP64 OP67 OP68
+tasks/ops/gameplay-repair/lead/sound/after-390.png,Sound controls with a burn armed,,OP64 OP67 OP68
+tasks/ops/gameplay-repair/lead/sound/after-471.png,Sound controls with a burn armed,,OP64 OP67 OP68
+tasks/ops/gameplay-repair/lead/sound/before-1024.png,Sound controls with a burn armed,,OP64 OP67 OP68
+tasks/ops/gameplay-repair/lead/sound/before-390.png,Sound controls with a burn armed,,OP64 OP67 OP68
+tasks/ops/gameplay-repair/lead/sound/before-471.png,Sound controls with a burn armed,,OP64 OP67 OP68
+tasks/ops/gameplay-repair/lead/sound/inset-after.png,Sound controls with a burn armed,,OP64 OP67 OP68
+tasks/ops/gameplay-repair/lead/sound/inset-before.png,Sound controls with a burn armed,,OP64 OP67 OP68
+tasks/ops/gameplay-repair/lead/sound/interrupted.png,Sound controls with a burn armed,,OP64 OP67 OP68
+tasks/ops/gameplay-repair/lead/sound/lesson.png,Sound controls with a burn armed,,OP64 OP67 OP68
+tasks/ops/gameplay-repair/lead/startup-pairs.csv,Cold starts before and after the repairs,,OP27
+tasks/ops/gameplay-repair/lead/startup.csv,First flight startup and transfer budget,,OP27 OP155
+tasks/ops/gameplay-repair/lead/steering/after-471.png,Hand steering and instrument clearance,,OP64 OP65
+tasks/ops/gameplay-repair/lead/steering/after-800.png,Hand steering and instrument clearance,,OP64 OP65
+tasks/ops/gameplay-repair/lead/steering/before-471.png,Hand steering and instrument clearance,,OP64 OP65
+tasks/ops/gameplay-repair/lead/steering/before-800.png,Hand steering and instrument clearance,,OP64 OP65
+tasks/ops/gameplay-repair/lead/steering/chase-manual-after.png,"Default camera, paused steering and countdown",,OP122
+tasks/ops/gameplay-repair/lead/steering/chase-manual-before.png,"Default camera, paused steering and countdown",,OP122
+tasks/ops/gameplay-repair/lead/steering/chase-tpa-after.png,"Default camera, paused steering and countdown",,OP122
+tasks/ops/gameplay-repair/lead/steering/chase-tpa-before.png,"Default camera, paused steering and countdown",,OP122
+tasks/ops/gameplay-repair/lead/steering/chase-webkit.png,"Default camera, paused steering and countdown",,OP122
+tasks/ops/gameplay-repair/lead/steering/closed.png,Hand steering and instrument clearance,,OP64 OP65
+tasks/ops/gameplay-repair/lead/steering/invitation.png,Hand steering and instrument clearance,,OP64 OP65
+tasks/ops/gameplay-repair/lead/steering/keys-after.png,Short phone cockpit with steering open,,OP119
+tasks/ops/gameplay-repair/lead/steering/keys-before.png,Short phone cockpit with steering open,,OP119
+tasks/ops/gameplay-repair/lead/steering/keys-closed.png,Short phone cockpit with steering open,,OP119
+tasks/ops/gameplay-repair/lead/steering/keys-mid-webkit.png,Short phone cockpit with steering open,,OP119
+tasks/ops/gameplay-repair/lead/steering/keys-sound-webkit.png,Short phone cockpit with steering open,,OP119
+tasks/ops/gameplay-repair/lead/steering/pause-after.png,Paused steering and legend restoration,,OP121
+tasks/ops/gameplay-repair/lead/steering/pause-before.png,Paused steering and legend restoration,,OP121
+tasks/ops/gameplay-repair/lead/steering/pause-end.png,Paused steering and legend restoration,,OP121
+tasks/ops/gameplay-repair/lead/steering/pause-large-webkit.png,Paused steering and legend restoration,,OP121
+tasks/ops/gameplay-repair/lead/steering/pause-manual-before.png,Paused steering and legend restoration,,OP121
+tasks/ops/gameplay-repair/lead/steering/pause-manual.png,Paused steering and legend restoration,,OP121
+tasks/ops/gameplay-repair/lead/steering/pause-paused.png,Paused steering and legend restoration,,OP121
+tasks/ops/gameplay-repair/lead/steering/sound.png,Hand steering and instrument clearance,,OP64 OP65
+tasks/ops/gameplay-repair/lead/stop/axes-320.png,Touch controls after stopping,,OP129 OP130
+tasks/ops/gameplay-repair/lead/stop/axes-375.png,Touch controls after stopping,,OP129 OP130
+tasks/ops/gameplay-repair/lead/stop/chase-paused.png,Paused views with steering open,,OP27
+tasks/ops/gameplay-repair/lead/stop/climb.png,"Low hover, braking and stopping",,OP126 OP128 OP129
+tasks/ops/gameplay-repair/lead/stop/cockpit-paused.png,Paused views with steering open,,OP27
+tasks/ops/gameplay-repair/lead/stop/io-moving.png,Io traverse fuel readout,,OP130
+tasks/ops/gameplay-repair/lead/stop/missing-settle.png,"Low hover, braking and stopping",,OP126 OP128 OP129
+tasks/ops/gameplay-repair/lead/stop/pending-stop.png,"Low hover, braking and stopping",,OP126 OP128 OP129
+tasks/ops/gameplay-repair/lead/stop/settle-320.png,"Low hover, braking and stopping",,OP126 OP128 OP129
+tasks/ops/gameplay-repair/lead/stop/settle-375.png,"Low hover, braking and stopping",,OP126 OP128 OP129
+tasks/ops/gameplay-repair/lead/stop/short.png,Rate after clearing uneven ground,,OP125
+tasks/ops/gameplay-repair/lead/stop/tall.png,Rate after clearing uneven ground,,OP125
+tasks/ops/gameplay-repair/lead/stop/warp-hover.png,"Low hover, braking and stopping",,OP126 OP128 OP129
+tasks/ops/gameplay-repair/lead/stop/warp-landed.png,"Low hover, braking and stopping",,OP126 OP128 OP129
+tasks/ops/gameplay-repair/lead/stop/warp-rate.png,"Low hover, braking and stopping",,OP126 OP128 OP129
+tasks/ops/gameplay-repair/lead/survey-before.png,Lead flight evidence,,OP15 OP16
+tasks/ops/gameplay-repair/lead/survey-collected.png,Lead flight evidence,,OP15 OP16
+tasks/ops/gameplay-repair/lead/survey-pending.png,Lead flight evidence,,OP15 OP16
+tasks/ops/gameplay-repair/lead/survey-tray.png,Lead flight evidence,,OP15 OP16
+tasks/ops/gameplay-repair/lead/touch-recovery.png,Lead flight evidence,,OP15 OP16
+tasks/ops/gameplay-repair/lead/tow-before.png,Lead flight evidence,,OP15 OP16
+tasks/ops/gameplay-repair/lead/tow-landscape.png,Lead flight evidence,,OP15 OP16
+tasks/ops/gameplay-repair/lead/tow-portrait.png,Lead flight evidence,,OP15 OP16
+tasks/ops/gameplay-repair/lead/transfer-future.png,Lead flight evidence,,OP15 OP16
+tasks/ops/gameplay-repair/lead/transfer-small.png,Lead flight evidence,,OP15 OP16
+tasks/ops/gameplay-repair/lead/venus-guide.png,Lead flight evidence,,OP15 OP16
+tasks/ops/gameplay-repair/lead/venus-meridian.png,Lead flight evidence,,OP15 OP16
+tasks/ops/gameplay-repair/lead/venus-readings.json,Lead flight evidence,,OP15 OP16
+tasks/ops/gameplay-repair/lead/venus-sol.png,Lead flight evidence,,OP15 OP16
+tasks/ops/gameplay-repair/lead/venus-trade.png,Lead flight evidence,,OP15 OP16
+tasks/ops/gameplay-repair/lead/webkit-jupiter-survey.png,Jupiter flight evidence,,OP29
+tasks/ops/gameplay-repair/lead/webkit-phone-mission.png,Lead flight evidence,,OP15 OP16
+tests/atmosphericDescent.test.ts,Guided and manual descents,OP36 OP41 OP147 OP150,OP36 OP41 OP147 OP150
+tests/autopilot/brakingFuel.test.ts,Capture and refuelling,OP45 OP51 OP53 OP55 OP58 OP59 OP61 OP63 OP66,OP21 OP29 OP32 OP39 OP45 OP51 OP53 OP55 OP58 OP59 OP61 OP63 OP66
+tests/autopilot/jupiterAdvice.test.ts,Survey and drive pricing,OP38 OP43 OP48,OP29 OP32 OP38 OP43 OP48
+tests/autopilot/moonPass.test.ts,Incoming encounter and affordable alternative,OP58,OP53 OP58
+tests/autopilot/solarCapture.test.ts,Resumed interplanetary flight,OP55,OP51 OP55
+tests/autopilot/solarRefill.test.ts,Resumed interplanetary flight,OP51 OP55,OP51 OP55
+tests/autopilot/stormwatch.ts,Long missions and reloads,OP01 OP08 OP17 OP21 OP23 OP26 OP29 OP32,OP01 OP08 OP17 OP21 OP23 OP26 OP29 OP32
+tests/autopilot/transfer.test.ts,Autopilot and fuel,OP29 OP32 OP39 OP41 OP45 OP51 OP53 OP55 OP58 OP59 OP61,OP08 OP21 OP25 OP26 OP29 OP32 OP39 OP41 OP45 OP51 OP53 OP55 OP58 OP59 OP61
+tests/autopilot/transferDialog.ts,Autopilot and fuel,OP25 OP26 OP29 OP32 OP39 OP41 OP45 OP51 OP53 OP55 OP58 OP59 OP61,OP08 OP21 OP25 OP26 OP29 OP32 OP39 OP41 OP45 OP51 OP53 OP55 OP58 OP59 OP61
+tests/bearingRecovery.test.ts,Unbound survey path and recovery,OP115 OP118,OP104 OP110 OP112 OP114 OP115 OP118
+tests/climbRecovery.test.ts,Vertical climb target over rough ground,OP129 OP130,OP126 OP129 OP130
+tests/descentWarnings.test.ts,Guided and manual descents,OP36 OP41 OP147 OP150,OP36 OP41 OP147 OP150
+tests/driftDecision.test.ts,Stop versus Settle after a low fuel warning,OP128,OP128
+tests/driveReserve.test.ts,Manual ascent with fuel for two jumps,OP108 OP111,OP105 OP108 OP111
+tests/e2e/atlas-search.spec.ts,Jump and mission readiness,OP19 OP21 OP25 OP26 OP29 OP32,OP06 OP09 OP19 OP21 OP25 OP26 OP29 OP32
+tests/e2e/autopilot-hud.spec.ts,Autopilot and fuel,OP25 OP26 OP29 OP32 OP39 OP41 OP45 OP51 OP53 OP55 OP58 OP59 OP61,OP08 OP21 OP25 OP26 OP29 OP32 OP39 OP41 OP45 OP51 OP53 OP55 OP58 OP59 OP61
+tests/e2e/autopilot-station.spec.ts,Leaving the station and returning to orbit,OP74 OP80 OP147 OP150,OP74 OP80 OP147 OP150
+tests/e2e/autopilot.spec.ts,Autopilot and fuel,OP59 OP61,OP08 OP21 OP25 OP26 OP29 OP32 OP39 OP41 OP45 OP51 OP53 OP55 OP58 OP59 OP61
+tests/e2e/browser-transfer.spec.ts,Device and account copies,OP20 OP146,OP02 OP20 OP146
+tests/e2e/compact-flight.spec.ts,Instrument visibility on phones,OP65 OP148,OP12 OP17 OP24 OP65 OP148
+tests/e2e/compact-speaker.spec.ts,Silent launch and returning to a flight,OP93,OP93
+tests/e2e/control-tray.spec.ts,Portrait guidance and open Controls,OP134,OP27 OP65 OP119 OP121 OP122 OP133 OP134
+tests/e2e/countdown-save.spec.ts,Checkpoints and earned progress,OP134,OP01 OP05 OP20 OP127 OP131 OP134
+tests/e2e/field-flight.spec.ts,Input and sampling,OP17,OP10 OP11 OP17
+tests/e2e/first-flight.spec.ts,First flight and lesson,OP124,OP04 OP12 OP17 OP24 OP28 OP33 OP34 OP44 OP124
+tests/e2e/flight-cloud.spec.ts,Device and account copies,OP133,OP02 OP20 OP27 OP124 OP133
+tests/e2e/flight-menu-backup.spec.ts,"Save, entry and refresh",OP01 OP03 OP18 OP20 OP23 OP35 OP37 OP42,OP01 OP03 OP18 OP20 OP23 OP35 OP37 OP42
+tests/e2e/flight-recovery.spec.ts,"Save, entry and refresh",OP18 OP20 OP23 OP35 OP37 OP42,OP01 OP03 OP18 OP20 OP23 OP35 OP37 OP42
+tests/e2e/flight-resume.spec.ts,Ordinary and interrupted resume,OP93 OP96,OP03 OP18 OP20 OP35 OP37 OP42 OP50 OP56 OP93 OP96
+tests/e2e/flight-sync.spec.ts,Device and account copies,OP02 OP20,OP02 OP20
+tests/e2e/flight-warnings.spec.ts,Flight warnings,OP33 OP36 OP41 OP47,OP24 OP28 OP33 OP36 OP41 OP47
+tests/e2e/flightStorage.ts,Guest saves and reload tests,OP26,OP23 OP26
+tests/e2e/gamepad.spec.ts,Input and sampling,OP10 OP11 OP17,OP10 OP11 OP17
+tests/e2e/impact-alerts.spec.ts,Flight warnings,OP33 OP36 OP41 OP47,OP24 OP28 OP33 OP36 OP41 OP47
+tests/e2e/journal.spec.ts,Filing a dry survey after a reload,OP103,OP103
+tests/e2e/jump-readiness.spec.ts,Jump and mission readiness,OP96,OP06 OP09 OP19 OP21 OP25 OP26 OP29 OP32 OP93 OP96
+tests/e2e/landing-controls.spec.ts,Landing and field operations,OP17 OP22 OP24 OP28 OP33 OP36 OP41,OP07 OP17 OP22 OP24 OP28 OP33 OP36 OP41
+tests/e2e/landing-flight.spec.ts,Landing and field operations,OP07 OP17 OP22 OP24 OP28 OP33 OP36 OP41,OP07 OP17 OP22 OP24 OP28 OP33 OP36 OP41
+tests/e2e/landing-holds.spec.ts,Landing assist and impact warning,OP47 OP133,OP36 OP41 OP47 OP133
+tests/e2e/last-jump.spec.ts,Jump and mission readiness,OP25 OP26 OP29 OP32,OP06 OP09 OP19 OP21 OP25 OP26 OP29 OP32
+tests/e2e/m4-flight.spec.ts,Controls and Earth Return,OP18,OP11 OP18
+tests/e2e/manual-coast.spec.ts,"Orbit, timing and planner",OP145,OP04 OP05 OP17 OP34 OP44 OP104 OP107 OP110 OP112 OP142 OP143 OP144 OP145
+tests/e2e/menu-refresh.spec.ts,"Save, entry and refresh",OP18 OP20 OP23 OP35 OP37 OP42,OP01 OP03 OP18 OP20 OP23 OP35 OP37 OP42
+tests/e2e/mission-atlas.spec.ts,Jump and mission readiness,OP19 OP21 OP25 OP26 OP29 OP32,OP06 OP09 OP19 OP21 OP25 OP26 OP29 OP32
+tests/e2e/mode-start.spec.ts,"Save, entry and refresh",OP60,OP01 OP03 OP18 OP20 OP23 OP35 OP37 OP42 OP60
+tests/e2e/orbit-lesson.spec.ts,First flight and lesson,OP12 OP17 OP24 OP28 OP33 OP34 OP44,OP04 OP12 OP17 OP24 OP28 OP33 OP34 OP44
+tests/e2e/panel-descent.spec.ts,Guided and manual descents,OP41 OP147 OP150,OP36 OP41 OP147 OP150
+tests/e2e/port-flight.spec.ts,Station transfers and service,OP09 OP20 OP22 OP58,OP09 OP20 OP22 OP58
+tests/e2e/resumeGuest.ts,Long missions and reloads,OP01 OP08 OP17 OP21 OP23 OP26 OP29 OP32,OP01 OP08 OP17 OP21 OP23 OP26 OP29 OP32
+tests/e2e/spot-links.spec.ts,"Save, entry and refresh",OP23 OP35 OP37 OP42,OP01 OP03 OP18 OP20 OP23 OP35 OP37 OP42
+tests/e2e/survey-save.spec.ts,Long missions and reloads,OP26 OP29 OP32,OP01 OP08 OP17 OP21 OP23 OP26 OP29 OP32
+tests/e2e/transfer-identity.spec.ts,Device and account copies,OP02 OP20,OP02 OP20
+tests/e2e/transfer-reserve.spec.ts,Autopilot and fuel,OP29 OP32 OP39 OP41 OP45 OP51 OP53 OP55 OP58 OP59 OP61,OP08 OP21 OP25 OP26 OP29 OP32 OP39 OP41 OP45 OP51 OP53 OP55 OP58 OP59 OP61
+tests/fixtures/archive/dry-mars.txt,Grounded flight archives,OP99 OP147 OP150,OP99 OP147 OP150
+tests/fixtures/archive/enceladus-bearing.txt,Planning a second reading on small moons,OP107 OP149 OP151,OP104 OP107 OP149 OP151
+tests/fixtures/archive/mars-inbound-14400.txt,Long missions and reloads,OP01 OP08 OP17 OP21 OP23 OP26 OP29 OP32,OP01 OP08 OP17 OP21 OP23 OP26 OP29 OP32
+tests/fixtures/archive/mars-inbound-15500.txt,Long missions and reloads,OP01 OP08 OP17 OP21 OP23 OP26 OP29 OP32,OP01 OP08 OP17 OP21 OP23 OP26 OP29 OP32
+tests/fixtures/archive/mars-solar-12900.txt,Long missions and reloads,OP01 OP08 OP17 OP21 OP23 OP26 OP29 OP32,OP01 OP08 OP17 OP21 OP23 OP26 OP29 OP32
+tests/fixtures/archive/moon-valley.txt,Grounded flight archives,OP99 OP147 OP150,OP99 OP147 OP150
+tests/fixtures/rateHover.ts,Stop versus Settle after a low fuel warning,OP128,OP128
+tests/flightCheckpoints.test.ts,Checkpoints and earned progress,OP127 OP131,OP01 OP05 OP20 OP127 OP131
+tests/flightResume.test.ts,"Save, entry and refresh",OP136,OP01 OP03 OP18 OP20 OP23 OP35 OP37 OP42 OP96 OP127 OP131 OP134 OP136
+tests/heavyDescent.test.ts,Landing assist and impact warning,OP133,OP36 OP41 OP47 OP133
+tests/landing-deck/expedition.pw.ts,Landing and field operations,OP103,OP07 OP17 OP22 OP24 OP28 OP33 OP36 OP41 OP103
+tests/landing-deck/panel.pw.ts,Landing assist and impact warning,OP155,OP36 OP41 OP47 OP72 OP73 OP75 OP77 OP78 OP82 OP83 OP88 OP89 OP90 OP91 OP92 OP94 OP97 OP98 OP99 OP102 OP103 OP106 OP109 OP110 OP112 OP113 OP117 OP120 OP125 OP126 OP128 OP129 OP130 OP135 OP138 OP143 OP154 OP155
+tests/landingBraking.test.ts,Braking during slow crossings,OP126 OP128,OP100 OP106 OP109 OP113 OP117 OP120 OP123 OP125 OP126 OP128
+tests/landingJourney.test.ts,Landing and field operations,OP141,OP07 OP17 OP22 OP24 OP28 OP33 OP36 OP41 OP141
+tests/landingRefusal.test.ts,Landing and field operations,OP75 OP76 OP77 OP79,OP07 OP17 OP22 OP24 OP28 OP33 OP36 OP41 OP70 OP73 OP75 OP76 OP77 OP79
+tests/landingReserve.test.ts,Recoverable reserve,OP153,OP91 OP92 OP94 OP97 OP100 OP102 OP106 OP109 OP113 OP147 OP150 OP153
+tests/landingSite.test.ts,Rough terrain and contact,OP89,OP89
+tests/lowGravityTraverse.test.ts,Turning over a rough footprint,OP129 OP130 OP133,OP126 OP129 OP130 OP133
+tests/lunar/approach.manual.ts,Leaving the station and returning to orbit,OP74 OP80 OP147 OP150,OP74 OP80 OP147 OP150
+tests/lunar/flight.config.ts,Leaving the station and returning to orbit,OP74 OP80 OP147 OP150,OP74 OP80 OP147 OP150
+tests/m4-controls/panel.mjs,Controls and Earth Return,OP11 OP18,OP11 OP18
+tests/m4-controls/press.mjs,Controls and Earth Return,OP11 OP18,OP11 OP18
+tests/m4-flight/journey.ts,"Save, entry and refresh",OP01 OP03 OP18 OP20 OP23 OP35 OP37 OP42,OP01 OP03 OP18 OP20 OP23 OP35 OP37 OP42
+tests/m4-return/entry.mjs,Controls and Earth Return,OP11 OP18,OP11 OP18
+tests/m6-codex/field.pw.ts,Prior journey checks,OP30,OP30
+tests/m6-moon/draft.pw.ts,Long missions and reloads,OP01 OP08 OP17 OP21 OP23 OP26 OP29 OP32,OP01 OP08 OP17 OP21 OP23 OP26 OP29 OP32
+tests/m6-moon/flight.pw.ts,Long missions and reloads,OP01 OP08 OP17 OP21 OP23 OP26 OP29 OP32,OP01 OP08 OP17 OP21 OP23 OP26 OP29 OP32
+tests/m6-onboarding/approach.pw.ts,Repeated taps and the reserve before committing,OP141,OP77 OP79 OP82 OP87 OP94 OP95 OP98 OP99 OP101 OP103 OP126 OP128 OP141
+tests/m6-onboarding/burn.pw.ts,Long missions and reloads,OP01 OP08 OP17 OP21 OP23 OP26 OP29 OP32,OP01 OP08 OP17 OP21 OP23 OP26 OP29 OP32
+tests/m6-onboarding/campaign.pw.ts,Long missions and reloads,OP21 OP23 OP26 OP29 OP32,OP01 OP08 OP17 OP21 OP23 OP26 OP29 OP32
+tests/m6-onboarding/capture-estimate.pw.ts,Long missions and reloads,OP08 OP17 OP21 OP23 OP26 OP29 OP32,OP01 OP08 OP17 OP21 OP23 OP26 OP29 OP32
+tests/m6-onboarding/capture-resume.pw.ts,Solar transfer and arrival displays,OP59,OP01 OP08 OP17 OP21 OP23 OP26 OP29 OP32 OP51 OP55 OP59
+tests/m6-onboarding/cockpit.ts,Cockpit measurements,OP34 OP44 OP49 OP64 OP65 OP148,OP34 OP44 OP49 OP64 OP65 OP148
+tests/m6-onboarding/fast-coast.pw.ts,Long missions and reloads,OP01 OP08 OP17 OP21 OP23 OP26 OP29 OP32,OP01 OP08 OP17 OP21 OP23 OP26 OP29 OP32
+tests/m6-onboarding/guided-view.pw.ts,First flight and lesson,OP44 OP148,OP04 OP12 OP17 OP24 OP28 OP33 OP34 OP44 OP148
+tests/m6-onboarding/lesson-active.pw.ts,Lesson underway with Autopilot,OP77,OP68 OP69 OP70 OP71 OP72 OP77
+tests/m6-onboarding/lesson-view.pw.ts,"Lesson, ignition and cockpit",OP140 OP148,OP04 OP12 OP17 OP24 OP28 OP33 OP34 OP44 OP49 OP54 OP57 OP62 OP64 OP65 OP67 OP68 OP137 OP139 OP140 OP148
+tests/m6-onboarding/portrait-guide.pw.ts,Portrait guidance and open Controls,OP73 OP148,OP65 OP69 OP71 OP73 OP148
+tests/m6-onboarding/solar-resume.pw.ts,Solar transfer and arrival displays,OP59,OP01 OP08 OP17 OP21 OP23 OP26 OP29 OP32 OP51 OP55 OP59
+tests/m6-onboarding/stormwatch.pw.ts,Long missions and reloads,OP08 OP17 OP21 OP23 OP26 OP29 OP32,OP01 OP08 OP17 OP21 OP23 OP26 OP29 OP32
+tests/m6-onboarding/survey-save.pw.ts,Long missions and reloads,OP01 OP08 OP17 OP21 OP23 OP26 OP29 OP32,OP01 OP08 OP17 OP21 OP23 OP26 OP29 OP32
+tests/m6-onboarding/venus-return.pw.ts,Survey and return guidance,OP23 OP26 OP29 OP30 OP31 OP32 OP38 OP43 OP48 OP52,OP06 OP19 OP23 OP26 OP29 OP30 OP31 OP32 OP38 OP43 OP48 OP52
+tests/m6-onboarding/view.ts,Cockpit measurements,OP64 OP65 OP148,OP34 OP44 OP49 OP64 OP65 OP148
+tests/m6-progress/affordableDrive.test.ts,Price of a dust pass and return fare,OP52,OP38 OP43 OP48 OP52
+tests/m6-progress/driveTrade.test.ts,Upgrade and survey advice,OP38 OP43 OP48,OP06 OP19 OP30 OP31 OP32 OP38 OP43 OP48
+tests/m6-progress/dustPass.test.ts,Price of a dust pass and return fare,OP48 OP52,OP38 OP43 OP48 OP52
+tests/m6-progress/venusFare.test.ts,Survey and drive pricing,OP48,OP29 OP32 OP38 OP43 OP48
+tests/m8-input/sound.pw.ts,Silent launch and returning to a flight,OP93,OP93
+tests/m8-planner/elapsed.pw.ts,"Orbit, timing and planner",OP04 OP05 OP17 OP34 OP44,OP04 OP05 OP17 OP34 OP44
+tests/m8-sky/skyBatch.test.ts,Sky worker cancellation,OP31 OP149 OP151,OP31 OP149 OP151
+tests/m8-worlds/terminator.ts,Prior journey checks,OP30,OP30
+tests/marsSupport.test.ts,"Landing on Mars, restoring support and taking off",OP116,OP116
+tests/orbitalApproach.test.ts,"Orbital descent, refuel and checking the reserve",OP87,OP75 OP76 OP77 OP79 OP84 OP87
+tests/panelDescent.test.ts,Guided and manual descents,OP91 OP147 OP150,OP36 OP41 OP91 OP147 OP150
+tests/port-deck/panel.pw.ts,Station transfers and service,OP88 OP147 OP150,OP09 OP20 OP22 OP58 OP88 OP147 OP150
+tests/portJourney.test.ts,Station transfers and service,OP88 OP147 OP150,OP09 OP20 OP22 OP58 OP80 OP81 OP85 OP86 OP88 OP147 OP150
+tests/portSafety.test.ts,Station transfers and service,OP09 OP20 OP22 OP58,OP09 OP20 OP22 OP58
+tests/roughRecovery.test.ts,Delayed responses during low hover and braking,OP126 OP128,OP109 OP113 OP117 OP120 OP123 OP125 OP126 OP128
+tests/stationPayload.test.ts,Saving on arriving at a new world,OP96,OP93 OP96
+tests/stormwatch.test.ts,Long missions and reloads,OP01 OP08 OP17 OP21 OP23 OP26 OP29 OP32,OP01 OP08 OP17 OP21 OP23 OP26 OP29 OP32
+tests/stormwatchDeparture.test.ts,Jump and mission readiness,OP29 OP32,OP06 OP09 OP19 OP21 OP25 OP26 OP29 OP32
+tests/surfaceSurvey.test.ts,Surface survey and ascent,OP152,OP98 OP101 OP104 OP105 OP107 OP108 OP110 OP111 OP112 OP135 OP138 OP140 OP142 OP143 OP144 OP145 OP151 OP152
+tools/autopilot-hud/fixture.ts,Autopilot and fuel,OP21 OP25 OP26 OP29 OP32 OP39 OP41 OP45 OP51 OP53 OP55 OP58 OP59 OP61,OP08 OP21 OP25 OP26 OP29 OP32 OP39 OP41 OP45 OP51 OP53 OP55 OP58 OP59 OP61
+tools/compact-flight/layout.ts,"HUD, controls, guidance and rotation",OP62,OP05 OP10 OP12 OP17 OP22 OP24 OP28 OP33 OP34 OP41 OP44 OP62
+tools/flight/earth-display/instruments.mjs,Controls and Earth Return,OP11 OP18,OP11 OP18
+tools/flight/orbit-transfer/index.ts,Rendering during Earth Return,OP40 OP46,OP40 OP46
+tools/flight/orbit-transfer/transfer.css,Rendering during Earth Return,OP40 OP46,OP40 OP46

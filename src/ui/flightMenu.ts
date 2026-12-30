@@ -16,7 +16,12 @@ import styles from './flightMenu.css?inline'
 import { attachSpotCopy } from './copySpot'
 import { attachTransfers, type TransferMenu } from './flightCloud'
 import { write } from './readings'
-import { flightNames as names, saveDescription } from './saveDescription'
+import {
+  choiceDescription,
+  flightNames as names,
+  matchingPreviews,
+  saveDescription,
+} from './saveDescription'
 import { tabCycle } from './tabCycle'
 import { preservedDialog } from './flightMenuPreserved'
 import {
@@ -57,7 +62,7 @@ const services = [
 type Choice = Action | { type: 'service'; command: Service }
 function launchButton(slot: Mode, title: string, description: string) {
   return `<button class="launch" data-mode="${slot}">
-    <span><strong>${title}</strong><span>${description}</span></span>
+    <span><strong>${title}</strong><span>${description}</span><span class="replacing"></span></span>
     <span aria-hidden="true">›</span></button>`
 }
 const seedHelp =
@@ -109,17 +114,24 @@ const template = `
 <section aria-label="On this device">
   ${modes
     .map(
-      (mode) => `<div class="row" data-slot="${mode}">
-    <div><strong>${names[mode]}</strong><div class="record"></div></div>
+      (mode) => `<div class="row" data-slot="${mode}" role="group" aria-label="${names[mode]}">
+    <div class="slotInfo">
+      <div class="slotHeading"><strong>${names[mode]}</strong><span hidden>Active slot</span></div>
+      <div class="record"></div>
+    </div>
     <div class="line"><button aria-label="Load ${names[mode]}">Load</button>
     <button class="prepareRecovery" hidden>Review recovery</button>
     <button class="backup" aria-label="Export ${names[mode]}">Export</button>
-    <button class="listPreserved" aria-label="Preserved copies · ${names[mode]}" hidden>Preserved copies</button></div>
-    <button class="rewind" aria-label="Earlier checkpoint · ${names[mode]}" hidden>Earlier checkpoint</button>
+    <button class="listPreserved" aria-label="Preserved copies · ${names[mode]}" aria-description="Export older flights kept separately from your backup." hidden>Preserved copies</button></div>
+    <div class="restoreOptions">
+      <button class="restorePrevious" aria-haspopup="dialog" hidden></button>
+      <button class="restoreRetry" aria-label="Restore saved retry · ${names[mode]}" aria-haspopup="dialog" hidden>Restore saved retry</button>
+      <button class="rewind" aria-label="Earlier checkpoint · ${names[mode]}" hidden>Earlier checkpoint</button>
+    </div>
   </div>`,
     )
     .join('')}
-  <p>Each Exploration start has its own autosave. Sandbox has a separate save.</p>
+  <p>Each Exploration start has its own autosave. Sandbox saves separately.</p>
 </section>
 <div class="startOptions" hidden>
   <fieldset class="flightModes" aria-label="Flight mode">
@@ -141,7 +153,7 @@ const template = `
     ${orbitChoices}
     ${launchButton('sandbox', 'Sandbox', 'All upgrades and free service. Flying still uses fuel.')}
   </div>
-  <p>Starting over replaces the selected autosave once you fly. This device keeps one previous flight per slot.</p>
+  <p>Each slot keeps one previous local save. Review it in Saved flights before starting over.</p>
 </section>
 <section class="practice" aria-label="Landing practice" hidden>
   <strong>New Sandbox flight</strong>
@@ -165,7 +177,7 @@ const template = `
   <button class="primary practiceStart">Practice landing</button>
 </section>
 <dialog class="review" role="alertdialog">
-  <h3></h3><p></p>
+  <h3></h3><p></p><p class="risk" hidden></p>
   <div class="line"><button autofocus>Cancel</button><button class="primary accept"></button></div>
 </dialog>`
 
@@ -175,6 +187,10 @@ function degrees(input: HTMLInputElement, limit: number) {
   const valid = Math.abs(value) <= limit
   input.ariaInvalid = String(!valid)
   return valid ? value : undefined
+}
+
+function checkpointWarning(mode: Mode) {
+  return `Flying from here replaces your ${names[mode]} save. You’ll lose progress made since the checkpoint.`
 }
 
 /** The journey checks the selected revision or checkpoint ID again before load. */
@@ -203,7 +219,7 @@ export function createFlightEnd(
   <div role="status" class="notice"></div>
   <div class="choices">
     <button class="rewind" hidden aria-describedby="rewind-note">Load earlier checkpoint</button>
-    <p id="rewind-note" hidden>Flying from here replaces the current flight. You’ll lose progress made since the checkpoint.</p>
+    <p id="rewind-note" hidden></p>
     <button class="recover" aria-label="Recover" hidden>Recover<span></span></button>
     <div class="loadSlot" hidden>
       <select aria-label="Saved flight"></select>
@@ -246,6 +262,7 @@ export function createFlightEnd(
     choice.ariaDescription = load.ariaDescription = text
     rewind.hidden = !slot || !hasCheckpoint?.(slot)
     rewindNote.hidden = rewind.hidden
+    rewindNote.textContent = slot && !rewind.hidden ? checkpointWarning(slot.mode) : ''
     load.textContent = rewind.hidden
       ? 'Load save'
       : saved?.unchecked
@@ -387,17 +404,25 @@ export function createFlightMenu(
   }
   const rows = modes.map((mode) => ({
     mode,
+    row: find(`[data-slot="${mode}"]`),
+    active: find(`[data-slot="${mode}"] .slotHeading span`),
     record: find(`[data-slot="${mode}"] .record`),
     load: button(`[data-slot="${mode}"] button`),
     prepare: button(`[data-slot="${mode}"] .prepareRecovery`),
     backup: button(`[data-slot="${mode}"] .backup`),
     rewind: button(`[data-slot="${mode}"] .rewind`),
     list: button(`[data-slot="${mode}"] .listPreserved`),
+    restore: button(`[data-slot="${mode}"] .restorePrevious`),
+    retry: button(`[data-slot="${mode}"] .restoreRetry`),
+    hasBackup: undefined as boolean | undefined,
+    retryDigest: undefined as string | undefined,
     launch: button(`[data-mode="${mode}"]`),
+    replacing: find(`[data-mode="${mode}"] .replacing`),
   }))
   const lifetime = new AbortController()
   const { signal } = lifetime
   let sample: MenuSample
+  const guard = transfers?.guard
   const entry = transfers && attachTransfers(root, find('section'), transfers, signal)
   if (entry) click(entry.button, () => entry.open(sample.mode))
   let updates = 0
@@ -408,6 +433,63 @@ export function createFlightMenu(
   let returnFocus: Mode | undefined
   let collection: ReturnType<typeof preservedDialog> | undefined
   let listSource: HTMLButtonElement | undefined
+  let inspected: MenuSample['slots'] | undefined
+  let restoredCopy: { header: SlotHeader; separate: boolean } | undefined
+
+  function restored(header: SlotHeader, separate: boolean) {
+    restoredCopy = { header, separate }
+  }
+
+  function verifiedRestore() {
+    const saved = guard?.replacement
+    return saved &&
+      saved !== 'check' &&
+      saved.mode === sample.mode &&
+      !sample.canRecover &&
+      transfers?.player.current() &&
+      !detailsChanged(saved, slotFor(sample, saved.mode))
+      ? saved
+      : undefined
+  }
+
+  // A backup or saved retry can outlive the current slot. Ask the archive
+  // about each one independently, without decoding any flight files here.
+  async function inspectCopies(player: TransferMenu['player'], slots: MenuSample['slots']) {
+    inspected = slots
+    for (const row of rows) {
+      row.hasBackup = row.retryDigest = undefined
+      row.restore.hidden = row.retry.hidden = true
+    }
+    // A hidden menu has no current slots. The visible menu will request
+    // fresh metadata after reading the device saves again.
+    if (document.hidden) return
+    for (const row of rows) {
+      const { mode, restore, retry } = row
+      const [backup, attempt] = await Promise.all([
+        player.hasBackup(mode, signal).catch(() => undefined),
+        player.savedRetry(mode, signal).catch(() => null),
+      ])
+      if (signal.aborted || inspected !== slots) return
+      row.hasBackup = backup
+      restore.hidden = backup === false
+      restore.textContent = backup ? 'Restore previous local save' : 'Check for a previous save'
+      restore.ariaLabel = restore.textContent + ' · ' + names[mode]
+      row.retryDigest = attempt?.digest
+      retry.hidden = !attempt
+      retry.ariaDescription = null
+      if (attempt) {
+        const slot = slotFor({ slots }, mode)
+        const device = slot?.revision ? { ...player.details(slot), seed: slot.seed } : undefined
+        const now = new Date()
+        const saved = choiceDescription(mode, attempt, device ? [device] : [], now)
+        const current = device && choiceDescription(mode, device, [attempt], now)
+        retry.ariaDescription =
+          saved +
+          (current ? '. Current save · ' + current : '') +
+          (saved === current ? '. ' + matchingPreviews : '')
+      }
+    }
+  }
 
   function landingSite() {
     find('.coordinates').hidden = !custom.checked
@@ -477,11 +559,16 @@ export function createFlightMenu(
     heading: string,
     message: string,
     label: string,
+    risk = '',
   ) {
     if (!menu.open || pending || source.disabled || sample.busy) return
     pending = { action, source }
     review.ariaLabel = find('h3').textContent = heading
-    review.ariaDescription = review.querySelector('p')!.textContent = message
+    review.querySelector('p')!.textContent = message
+    const warning = find('.review .risk')
+    warning.hidden = !risk
+    warning.textContent = risk
+    review.ariaDescription = [message, risk].filter(Boolean).join('\n')
     accept.textContent = label
     review.showModal()
     cancel.focus()
@@ -508,15 +595,45 @@ export function createFlightMenu(
   function active() {
     return `${names[sample.mode]} · Seed ${sample.seed}`
   }
-  function details(slot: SlotHeader) {
-    return saveDescription(transfers?.player.details(slot) ?? {})
+  function details(slot: SlotHeader, seed = sample.seed) {
+    const saved = saveDescription(transfers?.player.details(slot) ?? {})
+    return slot.seed !== null && slot.seed !== seed ? saved + ' · Seed ' + slot.seed : saved
   }
-  const leaveWarning = ended ? '' : '\n\nThis ends your current flight.'
-  function launchWarning(mode: Mode) {
+  function leaveWarning(destination: Mode) {
+    if (ended) return ''
+    return destination === sample.mode
+      ? '\n\nThis ends your current flight.'
+      : `\n\nYou’ll leave ${names[sample.mode]}. These flights save separately.`
+  }
+  function reviewStart(
+    source: HTMLButtonElement,
+    action: Extract<Action, { type: 'new' }>,
+    title: string,
+    destination: string,
+  ) {
+    const { mode } = action
     const slot = slotFor(sample, mode)
-    const where = entry ? 'in ' + entry.button.textContent : 'on this device'
-    const backup = slot?.revision ? `\n${details(slot)}\nYou can restore this flight ${where}.` : ''
-    return `This may replace the autosave for ${names[mode]}.${backup}${leaveWarning}`
+    const backup = rows.find((row) => row.mode === mode)!.hasBackup
+    const message =
+      !slot || (sample.canRecover && sample.mode === mode)
+        ? `Could not verify the ${names[mode]} save. Try Export in Saved flights first.`
+        : slot.revision
+          ? `Replacing · ${names[mode]}\n${details(slot, action.seed)}\n\nThe first autosave moves this flight to backup. Restore it from Saved flights.`
+          : `This starts a new ${names[mode]} save.`
+    const risk =
+      slot?.revision === 0 || backup === false
+        ? ''
+        : backup
+          ? 'The new backup replaces your previous local save.'
+          : 'Any previous local save could be lost.'
+    ask(
+      source,
+      action,
+      title,
+      destination + '\n\n' + message + leaveWarning(mode),
+      'Start flight',
+      risk,
+    )
   }
   click(cancel, dismiss)
   click(accept, () => {
@@ -525,8 +642,22 @@ export function createFlightMenu(
     dismiss()
     send(action)
   })
-  const close = () => send({ type: 'panel', panel: 'flight' })
-  click(back, close)
+  const close = () => {
+    if (guard?.writing) return
+    if (guard?.replacement) back.focus()
+    else send({ type: 'panel', panel: 'flight' })
+  }
+  click(back, () => {
+    if (!guard?.replacement) return close()
+    const saved = verifiedRestore()
+    if (saved) send({ type: 'resumeVoyage', mode: saved.mode })
+    else {
+      const load = rows.find((row) => row.mode === sample.mode)!.load
+      selectTab(0)
+      if (load.disabled || load.hidden) transfers?.refresh()
+      else load.click()
+    }
+  })
   const cancelService = () => {
     if (servicing && sample.busy) send({ type: 'panel', panel: 'menu' })
   }
@@ -586,7 +717,13 @@ export function createFlightMenu(
     },
     { signal },
   )
-  for (const { mode, launch, load, backup, prepare, list, rewind } of rows) {
+  for (const row of rows) {
+    const { mode, launch, load, backup, prepare, list, rewind, restore, retry } = row
+    click(restore, () => entry?.open(mode, restore, { type: 'backup', restored }))
+    click(retry, () => {
+      if (row.retryDigest)
+        entry?.open(mode, retry, { type: 'retry', digest: row.retryDigest, restored })
+    })
     click(list, () => {
       if (!sample.canListPreserved || sample.recovery || document.hidden) return
       listSource = list
@@ -606,8 +743,7 @@ export function createFlightMenu(
         rewind,
         { type: 'resumeVoyage', mode, checkpoint: true },
         `Load earlier ${names[mode]} checkpoint?`,
-        'Flying from this point replaces the current flight. Progress since the checkpoint will be lost.' +
-          leaveWarning,
+        checkpointWarning(mode) + leaveWarning(mode),
         'Load checkpoint',
       )
     })
@@ -618,7 +754,7 @@ export function createFlightMenu(
         load,
         { type: 'resumeVoyage', mode },
         `Load ${names[mode]}?`,
-        details(slot) + leaveWarning,
+        details(slot) + leaveWarning(mode),
         'Load flight',
       )
     })
@@ -626,12 +762,11 @@ export function createFlightMenu(
       if (!validate().valid) return
       const orbit = mode === 'sandbox' ? selection() : 'earth'
       const title = mode === 'sandbox' ? 'Sandbox · ' + orbits[orbit] : names[mode]
-      ask(
+      reviewStart(
         launch,
         { type: 'new', mode, seed: Number(seed.value), ...(orbit !== 'earth' && { orbit }) },
         `Start ${title}?`,
-        `Seed ${Number(seed.value)}\n\n${launchWarning(mode)}`,
-        'Start flight',
+        `Seed ${Number(seed.value)}`,
       )
     })
   }
@@ -639,7 +774,7 @@ export function createFlightMenu(
     const { valid, site } = validate()
     if (!valid || site === undefined) return
     const where = site ? `Latitude ${site.latitude}° · Longitude ${site.longitude}°` : 'Sunlit site'
-    ask(
+    reviewStart(
       practiceStart,
       {
         type: 'new',
@@ -648,8 +783,7 @@ export function createFlightMenu(
         approach: { bodyId: world.value, site },
       },
       `Practice landing on ${world.selectedOptions[0]!.text}?`,
-      `Sandbox · Seed ${Number(seed.value)}\n${where}\n\n${launchWarning('sandbox')}`,
-      'Start flight',
+      `Sandbox · Seed ${Number(seed.value)}\n${where}`,
     )
   })
   practice.addEventListener(
@@ -692,7 +826,6 @@ export function createFlightMenu(
   if (ended) {
     find('header small').textContent = 'Flight ended'
     back.textContent = 'Back'
-    find('header .line:last-of-type').hidden = true
     selectTab(1)
   }
   tabs.forEach((tab, index) =>
@@ -783,9 +916,11 @@ export function createFlightMenu(
       if (stale && pending) dismiss()
       sample = value
       if (!value.busy || changed) servicing = false
+      const replaced = guard?.replacement
+      const restoredSlot = verifiedRestore()
       if (service) {
-        tab.hidden = value.mode !== 'sandbox'
-        if (changed && !bay.hidden) {
+        tab.hidden = value.mode !== 'sandbox' || !!replaced
+        if ((changed || replaced) && !bay.hidden) {
           bay.hidden = true
           tab.ariaPressed = 'false'
           button('nav button').ariaPressed = 'true'
@@ -804,9 +939,17 @@ export function createFlightMenu(
         labelOrbit()
       }
       find('h2').textContent = names[value.mode]
-      find('.current').textContent =
-        (ended ? 'Last flight' : 'Active flight') + ' · Seed ' + value.seed
-      write(autosave, value.autosave ?? '')
+      find('.current').textContent = restoredSlot
+        ? 'Restored flight · Seed ' + restoredSlot.seed
+        : (ended || replaced ? 'Last flight' : 'Active flight') + ' · Seed ' + value.seed
+      write(
+        autosave,
+        restoredSlot
+          ? names[value.mode] + ' restored. Load it or choose another flight.'
+          : replaced
+            ? 'Your open flight can no longer save. Check Saved flights or start a new flight.'
+            : (value.autosave ?? ''),
+      )
       const busy = value.busy
       seed.disabled = busy
       modePicker.disabled = busy
@@ -815,32 +958,68 @@ export function createFlightMenu(
       for (const control of menu.querySelectorAll('button')) {
         if (!collection?.dialog.contains(control)) control.disabled = busy
       }
-      if (service) {
-        back.textContent = servicing ? 'Cancel service' : 'Return to flight'
-        if (servicing) back.disabled = false
-      }
+      if (servicing) back.disabled = false
+      // Both the atlas and Copy link describe the outgoing ship.
+      find('header .line:last-of-type').hidden = ended || !!replaced
       atlas.disabled = busy || !value.canTravel
-      for (const { mode, record, load, backup, prepare, list, rewind } of rows) {
+      if (transfers && !busy && inspected !== value.slots)
+        void inspectCopies(transfers.player, value.slots)
+      for (const {
+        mode,
+        row,
+        active,
+        record,
+        load,
+        backup,
+        prepare,
+        list,
+        rewind,
+        restore,
+        retry,
+        replacing,
+      } of rows) {
         list.hidden = !value.canListPreserved
-        list.disabled = busy || !!value.recovery
+        list.disabled = restore.disabled = retry.disabled = busy || !!value.recovery
         const slot = slotFor(value, mode)
         const damaged = mode === value.mode && !!value.canRecover
-        prepare.hidden = !damaged || !recoveryTarget(value)
+        const empty = slot?.revision === 0
+        active.hidden = ended || mode !== value.mode
+        row.ariaCurrent = active.hidden ? null : 'true'
+        row.classList.toggle('empty', empty)
+        prepare.hidden = !!replaced || !damaged || !recoveryTarget(value)
         prepare.disabled = busy || prepare.hidden || !!value.recovery
         prepare.ariaDescription = names[mode] + ' · Unreadable save'
-        load.hidden = !prepare.hidden
+        load.hidden = empty || !prepare.hidden
+        backup.hidden = empty
         record.textContent = !prepare.hidden
           ? 'Unreadable save · Export available'
           : !slot
-            ? 'Unavailable · Try export'
+            ? busy
+              ? 'Checking save…'
+              : 'Unavailable · Try Export'
             : slot.revision
               ? details(slot)
-              : 'Empty'
+              : 'No local save'
+        replacing.textContent = empty
+          ? ''
+          : (slot?.revision ? 'Start over · ' : '') + record.textContent
         load.disabled = busy || damaged || !slot?.revision
         rewind.hidden = !slot?.revision || !transfers?.player.hasCheckpoint(slot)
         rewind.disabled = busy || damaged
-        backup.disabled = busy || slot?.revision === 0
+        backup.disabled = busy || empty
         load.ariaDescription = backup.ariaDescription = record.textContent
+      }
+      if (replaced) {
+        const load = rows.find((row) => row.mode === value.mode)!.load
+        back.textContent = restoredSlot
+          ? 'Load restored flight'
+          : load.disabled || load.hidden
+            ? 'Check saves again'
+            : 'Review current save'
+        back.classList.add('primary')
+      } else if (!ended) {
+        back.classList.remove('primary')
+        back.textContent = servicing ? 'Cancel service' : 'Return to flight'
       }
       validate()
       notice.textContent = [
@@ -852,6 +1031,26 @@ export function createFlightMenu(
         .join(' ')
       if (!menu.open) menu.showModal()
       if (collection) return
+      // The restored file is not the running flight. Reinspect it before
+      // offering Load, just as for an import through the account panel.
+      if (restoredCopy && !busy) {
+        const { header, separate } = restoredCopy
+        restoredCopy = undefined
+        const source = rows.find((item) => item.mode === header.mode)!.load
+        if (!source.disabled && !detailsChanged(header, slotFor(value, header.mode))) {
+          const message = `${names[header.mode]} restored. Choose Load to play it.`
+          notice.textContent = [
+            header !== restoredSlot && message,
+            separate && 'Your backup is unchanged. Your previous flight is in Preserved copies.',
+            value.notice,
+          ]
+            .filter(Boolean)
+            .join(' ')
+          if (header === restoredSlot) back.focus()
+          else source.focus()
+          return
+        }
+      }
       if (listSource && !busy) {
         const source = listSource
         listSource = undefined

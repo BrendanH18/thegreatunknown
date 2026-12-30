@@ -6,6 +6,7 @@ import type {
   Dispatch,
   Session,
 } from '../core/contracts'
+import { portNames } from '../core/ports'
 import {
   altitudeRange,
   apsisIssue,
@@ -25,12 +26,13 @@ import {
   searching,
   span,
   speed,
+  stationDeparture,
   titleOf,
   type Choice,
   type Local,
 } from './autopilotPrograms'
 import { horizon } from './glass'
-import { jumpReserve, reserveWarning } from './jumpReserve'
+import { jumpReserve, reserveWarning, transferAlternative, transferReserve } from './jumpReserve'
 import { measure, write } from './readings'
 import './system.css'
 import './autopilot.css'
@@ -53,7 +55,11 @@ function field(name: string, label: string, unit: string) {
 }
 
 const markup = `
-<header><h2>${horizon}Autopilot</h2><button>Return to flight</button></header>
+<header>
+  <h2>${horizon}Autopilot</h2>
+  <span class="programHint" aria-hidden="true" hidden>More ↓</span>
+  <button>Return to flight</button>
+</header>
 <section aria-label="Programs">
   <p class="orbitNow"></p>
   <div role="group" aria-label="Program">
@@ -73,9 +79,17 @@ const markup = `
     faster. Slower flight feels every body. The computer plans again after every leg and corrects
     on the way. Close to the moons of a giant planet, slower warp can change the time and Δv of a
     flight.</p>
-    <p>Burns and the hover run at 1×, burns after about a minute to align. Coasts use time warp:
-    the warp keys set the fastest rate. On a narrow portrait screen the status box takes the warp
-    row, so the computer picks the rate until you take over.</p>
+    <p>Transfer estimates set aside fuel for corrections and steering. You may arrive with
+    more fuel if the ship needs fewer corrections. Course changes can take the final orbit
+    outside the estimated range. Reaching a station depends on your orbit.
+    To jump, you also need a drive
+    from Flights → Upgrades.</p>
+    <p>Burns and the hover run at 1×, burns after about a minute to align. Use the warp arrows
+    or keys to limit the speed of a coast. Reviewing a jump sets this limit to 1× even if you
+    cancel. Raise it to speed up again.</p>
+    <p>On long transfers, look for Fast → at 100,000×. Increase warp once more to
+    fast-forward the quiet stretches. The ship still slows for encounters and burns.
+    Decrease warp to cancel. The setting lasts for this transfer only.</p>
     <p>The hover never touches down. Left alone it lasts until only the fuel for the climb back is
     left, and then returns to orbit. The Δv in its plan covers one minute.
     Taking over cuts the engine, so the ship falls until you throttle up.
@@ -83,6 +97,7 @@ const markup = `
     Watch the pad gap, sideways drift and tilt.</p>
     <p>Autopilot is off when you load a flight. Engage it again to continue.</p>
   </details>
+  <span class="programEnd" aria-hidden="true"></span>
 </section>
 <aside aria-label="Flight plan">
   <div class="running" hidden>
@@ -90,21 +105,29 @@ const markup = `
     <button class="disengage">Disengage</button>
   </div>
   <div class="quote">
-    <h3></h3>
+    <div class="routeHeading"><h3></h3><span class="scrollHint" aria-hidden="true">More ↓</span></div>
+    <button class="legs" aria-expanded="false" aria-controls="route-legs">Flight legs</button>
     <p class="verdict" role="status"></p>
-    <table hidden>
+    <table id="route-legs" hidden>
       <thead><tr><th scope="col">Leg</th><th scope="col">Δv</th><th scope="col">From now</th></tr></thead>
       <tbody></tbody>
     </table>
   </div>
   <div class="foot">
     <div class="sums">
-      <div class="totals"><span>Δv with margins</span><span class="needed"></span></div>
-      <div class="bar" aria-hidden="true"><i></i></div>
-      <div class="totals"><span>Arrival</span><span class="arrival"></span></div>
+      <div class="totals"><span class="budgetLabel"></span><span class="needed"></span></div>
+      <div class="estimate" hidden>
+        <div class="bar" aria-hidden="true"><i></i></div>
+        <div class="totals"><span>Est. arrival</span><span class="arrival"></span></div>
+      </div>
+      <div class="totals" id="route-fuel" hidden><span></span><b></b></div>
     </div>
     <div class="jumpReserve" id="route-reserve" role="status"></div>
-    <button class="engage" aria-describedby="route-reserve" disabled>Engage</button>
+    <label class="risk" hidden>
+      <input type="checkbox" aria-describedby="route-fuel route-reserve" autocomplete="off">
+      <span></span>
+    </label>
+    <button class="engage" aria-describedby="route-fuel route-reserve" disabled>Engage</button>
     <p class="hint">Steer at any time to take over</p>
     <p class="message" role="status"></p>
   </div>
@@ -134,6 +157,7 @@ function chip(group: string, value: string, name: string, color?: number) {
 
 const typing = 350
 const absent = { request: null, prompt: 'No flight computer here' }
+const kilograms = new Intl.NumberFormat('en-CA', { maximumFractionDigits: 2 }).format
 
 export function createAutopilot(
   dialog: HTMLDialogElement,
@@ -146,16 +170,28 @@ export function createAutopilot(
   dialog.innerHTML = markup
   const find = <T extends HTMLElement = HTMLElement>(s: string) => dialog.querySelector<T>(s)!
   const quote = find('.quote')
+  const programList = find('section')
+  const plan = find('aside')
+  const toggleLegs = find<HTMLButtonElement>('.legs')
   const title = find('h3')
   const verdict = find('.verdict')
   const table = find<HTMLTableElement>('table')
   const rows = table.tBodies[0]!
   const sums = find('.sums')
+  const budgetLabel = find('.budgetLabel')
   const needed = find('.needed')
+  const estimate = find('.estimate')
   const bar = find('.bar i')
   const arrival = find('.arrival')
+  const fuel = find('#route-fuel')
+  const fuelLabel = find('#route-fuel span')
+  const remaining = find('#route-fuel b')
   const warning = find('.jumpReserve')
+  const risk = find('.risk')
+  const accept = find<HTMLInputElement>('.risk input')
+  const acceptance = find('.risk span')
   const engage = find<HTMLButtonElement>('.engage')
+  const hint = find('.hint')
   const running = find('.running')
   const places = find('.places')
   const planeChips = find('.planes')
@@ -177,11 +213,39 @@ export function createAutopilot(
   let basis = ''
   let sent: AutopilotRequest | null = null
   let armed: AutopilotRequest | null = null
+  let transfer = ''
   let askAt = 0
   let askedAt = -Infinity
   let next = 0
   let shownState: AutopilotDraft['state'] | undefined
   let reveal = false
+
+  toggleLegs.onclick = () => {
+    toggleLegs.ariaExpanded = String(toggleLegs.ariaExpanded !== 'true')
+    toggleLegs.scrollIntoView({ block: 'nearest' })
+  }
+
+  // A finished quote or rotation can shorten the list below the chosen chip.
+  const resize = new ResizeObserver(() => {
+    const target = programList.querySelector(':focus-visible') ?? places.querySelector(':checked')
+    target?.scrollIntoView({ block: 'nearest' })
+  })
+  resize.observe(programList)
+
+  // Like the station panel, signal more below even with hidden scrollbars.
+  const overflow = new IntersectionObserver(
+    (entries) => plan.classList.toggle('moreBelow', entries.at(-1)!.intersectionRatio < 0.99),
+    { root: plan, threshold: 0.99 },
+  )
+  overflow.observe(engage)
+  // The program list scrolls independently. Its last item can expand
+  // to several screens of help, so observe the end rather than that item.
+  const programHint = find('.programHint')
+  const programsBelow = new IntersectionObserver(
+    (entries) => hide(programHint, entries.at(-1)!.isIntersecting),
+    { root: programList },
+  )
+  programsBelow.observe(find('.programEnd'))
 
   for (const name of ['circularize', 'coast'] as const)
     for (const at of ['periapsis', 'apoapsis'] as const)
@@ -191,7 +255,11 @@ export function createAutopilot(
 
   /** Invalidate the old choice before displaying or requesting the next one. */
   function changed(wait = 0) {
+    toggleLegs.ariaExpanded = 'false'
+    plan.scrollTop = 0
     armed = null
+    transfer = ''
+    accept.checked = false
     engage.disabled = true
     askAt = wait && performance.now() + wait
     next = 0
@@ -235,6 +303,10 @@ export function createAutopilot(
     }
   }
   find('header button').onclick = close
+  accept.onchange = () => {
+    next = 0
+    refresh?.()
+  }
   find('.disengage').onclick = () => {
     dispatch({ type: 'disengage' })
     next = 0
@@ -244,6 +316,15 @@ export function createAutopilot(
     if (!request) {
       askAt = 0
       return
+    }
+    // Re-read the paused computer even between HUD samples. A replacement
+    // estimate must be seen and accepted on its own terms.
+    if (request.program === 'transfer' && refresh) {
+      const reviewed = transfer
+      armed = null
+      next = 0
+      refresh()
+      if (!armed || reviewed !== transfer) return
     }
     changed()
     // Target the destination once engaged, but keep a farther target while
@@ -258,6 +339,8 @@ export function createAutopilot(
     // Buttons and the disclosure keep their own Enter.
     if (event.repeat || event.isComposing || !(event.target instanceof HTMLInputElement)) return
     event.preventDefault()
+    // Only activating the button itself commits a risky flight.
+    if (!risk.hidden || event.target === accept) return
     start()
   })
 
@@ -310,7 +393,7 @@ export function createAutopilot(
         if (input.name === held[0] && input.value === held[1]) input.focus({ preventScroll: true })
   }
 
-  function showHop(flight: Local) {
+  function showHop(flight: Local, preview: string | null) {
     const { target } = flight
     const first = firstHop(flight)
     hopId = first?.body.id
@@ -320,6 +403,8 @@ export function createAutopilot(
     else if (target?.body.kind === 'star') text = target.body.name + ' · stars are no destination'
     else if (first && !places.querySelector(`[value="${CSS.escape(first.body.id)}"]`))
       text = first.body.name + ' · no stable orbit there'
+    // The flight target still owns its first hop if the pilot switches back.
+    if (preview && preview !== hopId) text = ''
     write(hop, text)
     hide(hop, !text)
   }
@@ -383,7 +468,11 @@ export function createAutopilot(
         : ready
           ? ready.summary
           : state === 'refused'
-            ? 'Unavailable · ' + (current!.reason || 'No plan found')
+            ? 'Unavailable · ' +
+              (current!.reason || 'No plan found') +
+              (request.program === 'transfer'
+                ? transferAlternative(session, request.targetId, current!)
+                : '')
             : searching[request.program],
     )
     hide(table, !ready?.legs.length)
@@ -404,14 +493,67 @@ export function createAutopilot(
     })
     hide(sums, !request)
     const { deltaV } = flight.ship
-    write(needed, `${ready ? count(ready.deltaV) : '—'} of ${speed(deltaV)}`)
+    // Refusals may state the usable budget after steering margins.
+    // The ship reading here always includes that reserve.
+    write(budgetLabel, ready ? 'Δv with margins' : 'Ship Δv before margins')
+    write(needed, ready ? `${count(ready.deltaV)} of ${speed(deltaV)}` : speed(deltaV))
+    hide(estimate, !ready)
     const share = ready && deltaV > 0 ? Math.min(1, ready.deltaV / deltaV) : 0
     const scale = `scaleX(${Math.round(share * 1000) / 1000})`
     if (bar.style.transform !== scale) bar.style.transform = scale
     write(arrival, ready ? 'T+ ' + duration(ready.arrival - flight.time) : '—')
-    write(warning, ready ? reserveWarning(jumpReserve(session), ready.deltaV) : '')
-    armed = ready && request
-    if (engage.disabled !== !ready) engage.disabled = !ready
+    const trip = request?.program === 'transfer' ? ready : null
+    const kg = trip?.fuelAfter
+    const known = kg !== undefined && Number.isFinite(kg) && kg >= 0
+    hide(fuel, !known)
+    write(fuelLabel, known ? 'Est. fuel after margins' : '')
+    write(remaining, known ? kilograms(kg) + ' kg' : '')
+    const destination = request?.program === 'transfer' ? request.targetId : undefined
+    const advice =
+      known && destination
+        ? transferReserve(session, kg, {
+            destination,
+            underway: !!trip?.underway,
+            captureRisk: !!trip?.captureRisk,
+          })
+        : null
+    const note = trip
+      ? (advice?.warning ?? 'Fuel estimate unavailable. Choose another route.')
+      : ready
+        ? reserveWarning(jumpReserve(session), ready.deltaV)
+        : ''
+    const departure =
+      ready && request
+        ? stationDeparture(flight, request, legs[0], session.journal.upgrades.engine)
+        : null
+    let caution = ''
+    if (departure) {
+      const path = departure.blocked ? 'is in' : 'may be in'
+      const stop = session.autopilot?.engaged ? 'Disengage first. ' : ''
+      const clear = ownBurns(flight.nodes, session.autopilot).length
+        ? 'Orbit → Clear all burns. '
+        : ''
+      caution = `${portNames[departure.id]} ${path} the burn path. ${stop}${clear}Flights → Space stations → Move clear. Wait for “Clear of arrays”, then close the station and try again.`
+    }
+    write(warning, caution && note ? caution + ' ' + note : caution || note)
+    hide(hint, !!departure?.blocked)
+    // Drafts are borrowed. Keep only a value snapshot, including the
+    // destination and the unrounded estimate behind the displayed kg.
+    const key = trip ? JSON.stringify([basis, request, trip, note]) : ''
+    if (transfer !== key) accept.checked = false
+    transfer = key
+    write(
+      acceptance,
+      trip?.captureRisk
+        ? 'I accept that I may fly past and be stranded'
+        : 'I accept the risk of being stranded',
+    )
+    hide(risk, !advice?.confirm)
+    armed =
+      ready && !departure?.blocked && (!trip || known) && (!advice?.confirm || accept.checked)
+        ? request
+        : null
+    if (engage.disabled !== !armed) engage.disabled = !armed
   }
 
   return {
@@ -433,15 +575,17 @@ export function createAutopilot(
       offer(flight)
       const { request, prompt } = autopilot ? compose(choice, flight) : absent
       const { primary, orbit, ship, nodes } = flight
-      const height = (radius: number) => measure(radius - primary.body.radius)
+      // A wrapped orbit summary must keep each unit with its reading.
+      const height = (radius: number) =>
+        measure(radius - primary.body.radius).replace(' ', '\u00a0')
       const { x, y, z } = ship.position
       write(
         find('.orbitNow'),
         orbit.periapsis < primary.body.radius
           ? `Suborbital over ${primary.body.name} · ${height(Math.hypot(x, y, z))} up`
           : orbit.apoapsis === null
-            ? `Passing ${primary.body.name} · Pe ${height(orbit.periapsis)}`
-            : `${primary.body.name} orbit · Pe ${height(orbit.periapsis)} · Ap ${height(orbit.apoapsis)}`,
+            ? `Passing ${primary.body.name} · Pe\u00a0${height(orbit.periapsis)}`
+            : `${primary.body.name} orbit · Pe\u00a0${height(orbit.periapsis)} · Ap\u00a0${height(orbit.apoapsis)}`,
       )
       for (const { id, card, radio, note, options } of cards) {
         const reason = autopilot ? blocked(id, flight) : absent.prompt
@@ -456,14 +600,17 @@ export function createAutopilot(
       pick('plane', choice.plane ?? '')
       pick('circularize', choice.circularize)
       pick('coast', choice.coast)
-      showHop(flight)
+      showHop(flight, choice.destination)
       showApses(flight)
       showAmounts(choice, flight)
 
       // A change on board makes an older estimate worthless.
       const state = [
         primary.body.id,
+        flight.time,
+        ship.fuel,
         ship.deltaV,
+        session.journal.upgrades.engine,
         autopilot?.engaged,
         nodes.map((n) => n.time),
       ].join()
@@ -494,10 +641,7 @@ export function createAutopilot(
       }
       write(engage, engaged ? 'Engage instead' : 'Engage')
       const clears = nodes.length && request && request.program !== 'plan'
-      write(
-        find('.hint'),
-        (clears ? 'Clears the burn plan · s' : 'S') + 'teer at any time to take over',
-      )
+      write(hint, (clears ? 'Clears the burn plan · s' : 'S') + 'teer at any time to take over')
       write(find('.message'), session.message)
       if (first) enter()
       if (reveal) find('.selected').scrollIntoView({ block: 'nearest' })
@@ -505,8 +649,11 @@ export function createAutopilot(
       next = stamp + 100
       this.samples++
     },
-    /** Listeners and nodes leave with the dialog. Drop only the armed request. */
+    /** Listeners and nodes leave with the dialog. Stop observing its layout. */
     dispose() {
+      resize.disconnect()
+      overflow.disconnect()
+      programsBelow.disconnect()
       armed = null
     },
   }

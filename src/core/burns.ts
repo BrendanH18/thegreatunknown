@@ -1,6 +1,7 @@
 import type { Burn } from './contracts'
 
 export const burnKeys = ['time', 'prograde', 'normal', 'radial'] as const
+export const missedBurn = 'Burn time passed · replan'
 
 /** The pilot's plan after an edit of the burns on the chart. While the flight
  * computer flies a burn of its own, that one stands in for the pilot's next

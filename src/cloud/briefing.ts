@@ -1,5 +1,5 @@
 import type { Mode } from '../core/contracts'
-import { readSeed, rerollSeed } from '../core/flightStart'
+import { type FlightStart, readSeed, rerollSeed } from '../core/flightStart'
 import type { GuestChoice } from './account'
 import styles from './briefing.css?inline'
 
@@ -14,7 +14,9 @@ export function showBriefing(
     | Mode
     | {
         pilot: string
+        start: FlightStart
         transfer: (ready: () => void) => Promise<void>
+        resume: () => Promise<void>
         guest: () => void
         leave: () => Promise<void>
       },
@@ -52,14 +54,16 @@ export function showBriefing(
   </select>`
   const mode = step.querySelector('select')!
   const start = step.querySelector<HTMLSelectElement>('select:last-child')!
-  mode.value = entry === 'sandbox' ? 'sandbox' : 'exploration'
-  start.value = entry === 'unknown' ? 'unknown' : 'sol'
+  const initial = typeof entry === 'string' ? entry : entry.start.mode
+  mode.value = initial === 'sandbox' ? 'sandbox' : 'exploration'
+  start.value = initial === 'unknown' ? 'unknown' : 'sol'
   const instructions = document.createElement('div')
   const galaxy = document.createElement('div')
   galaxy.className = 'galaxy'
-  galaxy.innerHTML = `<label>Seed <input value="1" inputmode="numeric" autocomplete="off" spellcheck="false"></label>
+  galaxy.innerHTML = `<label>Seed <input inputmode="numeric" autocomplete="off" spellcheck="false"></label>
     <button type="button" aria-label="Reroll seed">Reroll</button>`
   const seed = galaxy.querySelector('input')!
+  seed.value = String(account?.start.seed ?? 1)
   galaxy.querySelector('button')!.onclick = () => {
     seed.value = rerollSeed()
     validate()
@@ -74,7 +78,9 @@ export function showBriefing(
   }
 
   const guided = button('Start tutorial', () => fly('tutorial'))
+  let transferred = false
   const solo = button('Fly on my own', () => {
+    if (transferred && account) return account.resume()
     const selected = selection()
     const value = selected === 'unknown' ? readSeed(seed.value) : 1
     if (value !== undefined) return fly({ mode: selected, seed: value })
@@ -145,6 +151,7 @@ export function showBriefing(
     const transfer = button('Transfer browser flights', () =>
       account.transfer(() => {
         // Only ordinary entry may choose the latest transferred flight.
+        transferred = true
         mode.value = 'exploration'
         start.value = 'sol'
         describe()

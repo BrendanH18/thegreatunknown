@@ -1,6 +1,8 @@
 import { relativeState } from '../core/frames'
-import type { Body, Ephemeris, GravitySource, Situation, State } from '../core/contracts'
+import type { Body, Ephemeris, GravitySource, Orbit, Situation, State } from '../core/contracts'
 import { empty } from '../physics/integration'
+import { conic, nextApoapsis } from '../physics/kepler'
+import { inner } from '../physics/vectors'
 
 // One place for the orbits the autopilot is willing to fly. Departure, arrival
 // and the local programs must agree on them.
@@ -91,4 +93,36 @@ export function parkingRadius(source: GravitySource, terrain: Situation['terrain
   )
   const r = radius + clear
   return r <= ceilingRadius(source) ? r : null
+}
+
+/** A transfer down from a moon can already be bound before it brakes.
+ * No program survives a reload. Look for the inbound leg from a moon's
+ * orbital range to the usual parking pass, allowing for the moon's pull.
+ * Near the top of the return arc keep the destination in the picker,
+ * but never price braking before the ship turns. A small fraction of
+ * an outer moon's orbit can take hours. Only rehearsal can say how
+ * much is affordable. */
+export function moonReturn(
+  sources: readonly GravitySource[],
+  primary: GravitySource,
+  ship: State,
+  { periapsis, apoapsis }: Pick<Orbit, 'periapsis' | 'apoapsis'>,
+  terrain: Situation['terrain'],
+): 'approach' | { coastSeconds: number } | null {
+  if (apoapsis === null) return null
+  const parking = parkingRadius(primary, terrain)
+  if (parking === null || Math.abs(periapsis - parking) > 0.04 * parking) return null
+  if (periapsis < floorRadius(primary.body, terrain)) return null
+  const fromMoon = sources.some(({ body, soi }) => {
+    if (body.parentId !== primary.body.id || !body.orbit) return false
+    const { periapsis: near, eccentricity: e } = body.orbit
+    const far = (near * (1 + e)) / (1 - e)
+    return apoapsis >= near - soi && apoapsis <= far + soi
+  })
+  if (!fromMoon) return null
+  if (inner(ship.position, ship.velocity) < 0) return 'approach'
+  const path = conic(ship, primary.body.mu)
+  const untilHigh = nextApoapsis(path)
+  const window = Math.max(30 * 60, 0.01 * (path.period ?? 0))
+  return untilHigh !== null && untilHigh <= window ? { coastSeconds: untilHigh } : null
 }

@@ -7,16 +7,37 @@ import type {
   PlanMeeting,
   Port,
   PortPose,
+  Ship,
   State,
   Vec3,
 } from '../core/contracts'
-import { pilotRange, portIds, portPose, stagingRange, stationRange } from '../core/ports'
+import {
+  collarOffset,
+  dockReading,
+  dockingFuel,
+  highOrbitAltitude,
+  highOrbitFeeKg,
+  pilotRange,
+  portIds,
+  portPose,
+  stagingRange,
+  stationRange,
+} from '../core/ports'
 import { engineExhaust } from '../ship/burn'
 import { propagate } from './conics'
 import { createEphemeris } from './ephemeris'
-import { conic, kepler, nextApoapsis, nextPeriapsis, radial, type Conic } from './kepler'
+import {
+  apsisSpeed,
+  conic,
+  kepler,
+  nextApoapsis,
+  nextPeriapsis,
+  radial,
+  type Conic,
+} from './kepler'
 import { lambert, type Transfer } from './lambert'
-import { add, cross, inner, norm, sub, unit } from './vectors'
+import { readDock } from './ports'
+import { add, cross, inner, norm, sub, times, unit } from './vectors'
 
 const turn = Math.PI * 2
 // Enclose the station's 55 m radius, 42 m deep hull and the approaching ship.
@@ -139,6 +160,90 @@ function clearance(
     if (!clearPass(start, epoch, seconds, low, port, moon)) return 0
   }
   return clearPass(start, epoch, seconds, low, port) ? low : 0
+}
+
+function highOrbit(
+  ship: Borrowed<Ship>,
+  time: number,
+  port: Port,
+  now: PortPose,
+  primary: GravitySource,
+  moons: readonly GravitySource[],
+): ReturnType<PlanMeeting> {
+  // Flight verifies the berth log. Only accept the constrained seat here,
+  // never a free ship merely close enough for capture.
+  const reading = dockReading()
+  readDock(ship, now, reading)
+  const a = ship.attitude
+  const b = now.attitude
+  const sign = a.x * b.x + a.y * b.y + a.z * b.z + a.w * b.w < 0 ? -1 : 1
+  if (!(
+    port.bodyId === 'jupiter' &&
+    ship.hold === 'damp' &&
+    reading.ready &&
+    Math.hypot(reading.gap, reading.offset) < 1e-4 &&
+    Math.hypot(reading.closing, reading.drift) < 1e-7 &&
+    Math.hypot(a.x - sign * b.x, a.y - sign * b.y, a.z - sign * b.z, a.w - sign * b.w) < 1e-8 &&
+    reading.spin < 1e-8
+  ))
+    return refuse('Dock at Stormwatch first')
+  if (ship.fuel !== 18_000) return refuse('Service ship for a full tank first')
+
+  const { mu, radius, period } = port
+  const high = primary.body.radius + highOrbitAltitude
+  // The station carries the tug straight out along the rotating +Z axis
+  // to staging. The gap only grows. The entire corridor, including any
+  // wait at the berth, must stay below the innermost moon's swept band.
+  const pullSpeed = 1 // m/s relative to the collar
+  const pull = (stagingRange - collarOffset) / pullSpeed
+  const low = Math.hypot(radius, stagingRange)
+  if (
+    !(low < high && high < primary.soi) ||
+    moons.some((moon) => moon.body.orbit!.periapsis - moonGuard(moon) <= low)
+  )
+    return refuse('No clear corridor to high orbit')
+
+  const half = Math.PI * Math.sqrt(((low + high) / 2) ** 3 / mu)
+  const pose = portPose()
+  // A moon crossing can block the first ascent. Try successive departure
+  // directions over one station orbit, staying attached until the pull.
+  for (let i = 0; i < 24; i++) {
+    const ignition = time + (period * i) / 24 + pull
+    const arrival = ignition + half
+    if (!validEpoch(arrival)) break
+    port.sample(ignition, pose)
+    if (!circular(port, pose)) break
+    const from = staging(pose)
+    const tangent = unit(from.velocity)
+    const coast = { position: from.position, velocity: times(tangent, apsisSpeed(mu, low, high)) }
+    const seconds = arrival - ignition
+    const end = kepler(coast, mu, seconds)
+    // Check both antipodal position and pre-circularisation speed against
+    // the analytic half ellipse before accepting the swept coast.
+    if (!(
+      norm(add(end.position, from.position, high / low)) < 0.05 &&
+      norm(add(end.velocity, tangent, apsisSpeed(mu, high, low))) < 1e-4
+    ))
+      continue
+    const periapsis = clearance(coast, end, ignition, seconds, port, primary, moons)
+    if (!periapsis) continue
+    const velocity = times(tangent, -Math.sqrt(mu / high))
+    const deltaV = norm(sub(coast.velocity, from.velocity)) + norm(sub(velocity, end.velocity))
+    return {
+      ok: true,
+      trip: {
+        highOrbit: true,
+        position: end.position,
+        velocity,
+        departure: time,
+        arrival,
+        fuel: highOrbitFeeKg,
+        deltaV,
+        periapsis,
+      },
+    }
+  }
+  return refuse('No clear ascent to high orbit · wait and try again')
 }
 
 interface Arc {
@@ -264,7 +369,7 @@ function routes(
 /** On demand only. The caller freezes flight while quoting and recomputes
  * before commit. All coasts, including a wait for a launch window, use the
  * same two-body approximation and are part of the quoted elapsed time. */
-export const planMeeting: PlanMeeting = (system, port, ship, time, level) => {
+export const planMeeting: PlanMeeting = (system, port, ship, time, level, departure) => {
   if (system.star.id !== 'sun' || ship.frameId !== port.bodyId || !portIds.includes(port.bodyId))
     return refuse('Enter orbit around the station’s world first')
   if (ship.landed || ship.hold === 'pilot') return refuse('Return to free flight first')
@@ -288,7 +393,6 @@ export const planMeeting: PlanMeeting = (system, port, ship, time, level) => {
     Number.isFinite(norm(ship.position) + norm(ship.velocity))
   ))
     return refuse('Invalid flight state')
-  if (ship.fuel === 0) return refuse('No fuel for transfer')
   if (!validEpoch(time)) return refuse('Invalid flight time')
 
   try {
@@ -309,6 +413,7 @@ export const planMeeting: PlanMeeting = (system, port, ship, time, level) => {
       circular(port, now)
     ))
       return refuse('Station orbit unavailable')
+    if (departure === 'highOrbit') return highOrbit(ship, time, port, now, primary, moons)
     const range = norm(sub(ship.position, now.position))
     if (range <= pilotRange) return refuse('Within 1 km · use approach controls')
     if (radial(ship)) return refuse('Establish an orbit before transfer')
@@ -358,11 +463,14 @@ export const planMeeting: PlanMeeting = (system, port, ship, time, level) => {
       // Consecutive rocket-equation mass ratios multiply. The approach
       // reserve must remain aboard and is never part of the debit.
       const fuel = (ship.dryMass + ship.fuel) * -Math.expm1(-deltaV / exhaust)
-      if (!(deltaV + reserve <= available && fuel > 0 && fuel < ship.fuel))
-        return refuse(
-          `Low fuel · need ${Math.ceil(deltaV + reserve)} m/s including approach · ${Math.floor(available)} left`,
-        )
       const trip: Meeting = { ...target, departure: time, arrival, fuel, deltaV, periapsis }
+      const required = deltaV + reserve
+      if (required > available) {
+        // Affordable local options sort first, then the cheapest safe arc.
+        // Keep that entire trajectory and change only who powers the burns.
+        trip.fuel = 0
+        trip.tow = { required, available, supply: Math.max(0, dockingFuel - ship.fuel) }
+      }
       return { ok: true, trip }
     }
     return refuse('No clear transfer found · coast and try again')

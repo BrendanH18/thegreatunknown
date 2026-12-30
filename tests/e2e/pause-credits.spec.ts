@@ -2,6 +2,7 @@ import { test, expect, type Page } from '@playwright/test'
 import { writeFile } from 'node:fs/promises'
 import { measure } from '../../tools/flight-access/pause-credits/measure'
 import { touchTarget } from '../m6-sound/listen'
+import { readableAction } from '../m6-onboarding/view'
 import { lowDetail } from './lowDetail'
 const paths = [
   '/licenses/three.txt',
@@ -38,6 +39,7 @@ async function roundTrip(page: Page, key: string) {
     page.touchscreen.tap(original.x + original.width / 2, original.y + original.height / 2)
   await tap()
   await expect(pause).toHaveAccessibleName('Resume')
+  await readableAction(pause)
   expect(await pause.boundingBox(), key).toEqual(original)
   if (key === 'landscape') {
     // Leave the clear sky available for dragging the camera while paused.
@@ -121,6 +123,31 @@ test('the same tap pauses and resumes after silencing the phone and desktop spea
   await controls.tap()
   await page.setViewportSize({ width: 1280, height: 800 })
   await roundTrip(page, 'quiet-desktop')
+})
+
+test('on the shortest phone the paused objective and Resume stay readable after skipping', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await open(page)
+  await page.getByRole('button', { name: 'Fly silent' }).tap()
+  await page.getByRole('button', { name: 'Skip lesson' }).tap()
+  await page.setViewportSize({ width: 320, height: 480 })
+  await page.getByRole('button', { name: 'Pause', exact: true }).tap()
+  const resume = page.getByRole('button', { name: 'Resume', exact: true })
+  await expect(resume).toBeVisible()
+  await readableAction(resume)
+  await resume.focus()
+  await readableAction(resume)
+  const mission = page.locator('.mission .objective')
+  await expect(mission).toBeVisible()
+  const rect = (selector: string) => page.locator(selector).boundingBox()
+  const [label, thermal] = await Promise.all([mission.boundingBox(), rect('.entry')])
+  expect(label!.y + label!.height).toBeLessThanOrEqual(thermal!.y)
+  if (capture)
+    await page.screenshot({ path: capture + '/' + test.info().project.name + '-paused-replay.png' })
+  await resume.tap()
+  await expect(page.locator('.factor')).toHaveText('1×')
 })
 
 test('paused cockpit keeps the lesson clear of the canopy display and flight controls', async ({

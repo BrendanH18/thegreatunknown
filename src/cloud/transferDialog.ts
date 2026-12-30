@@ -1,7 +1,7 @@
 import type { Mode } from '../core/contracts'
-import { flightNames, saveDescription } from '../ui/saveDescription'
+import { choiceDescription, flightNames, matchingPreviews } from '../ui/saveDescription'
 import { tabCycle } from '../ui/tabCycle'
-import type { Replacement, TransferReport } from './browserFlights'
+import type { TransferReport, TransferSlot } from './browserFlights'
 import {
   type AccountConfig,
   type Clerk,
@@ -18,9 +18,10 @@ interface Pilot {
   session: NonNullable<Clerk['session']>
   owner: string
   previous: string | undefined
+  activeMode?: Mode | undefined
 }
 
-function summary(report: TransferReport, problem: string) {
+function summary(report: TransferReport, problem: string, guestAction: string) {
   const { uploaded, existing, unverified, blocked, failed } = report
   const lines: string[] = []
   if (uploaded) lines.push(uploaded === 1 ? '1 flight uploaded.' : uploaded + ' flights uploaded.')
@@ -37,17 +38,45 @@ function summary(report: TransferReport, problem: string) {
         : 'Could not verify ' + unverified + ' browser flights.',
     )
   const modes = (list: Mode[]) => list.map((mode) => flightNames[mode]).join(', ')
+  if (report.skipped.length)
+    lines.push('Skipped ' + modes(report.skipped) + '. Transfer again to include skipped slots.')
   if (report.preserved.length)
     lines.push(
       'Backups kept for ' +
         modes(report.preserved) +
         '. Find previous device flights under Saved flights → Preserved copies.',
     )
-  if (blocked.length)
+  if (blocked.guestRecovery.length)
     lines.push(
       'Check ' +
-        modes(blocked) +
-        '. Reopen the game to resume interrupted flights. Check Account & saves for pending uploads or conflicts before retrying.',
+        modes(blocked.guestRecovery) +
+        '. Choose ' +
+        guestAction +
+        ' to review the interrupted guest flight. Then return to your account to retry the transfer.',
+    )
+  if (blocked.guestChanged.length)
+    lines.push(
+      'Check ' +
+        modes(blocked.guestChanged) +
+        '. The guest save changed. Retry to review it again.',
+    )
+  if (blocked.accountRecovery.length)
+    lines.push(
+      'Check ' +
+        modes(blocked.accountRecovery) +
+        '. Reopen the game as this pilot on this device to resume the interrupted account flight before retrying.',
+    )
+  if (blocked.device.length)
+    lines.push(
+      'Check ' +
+        modes(blocked.device) +
+        ' in Flights → New & saved flights as this pilot on this device.',
+    )
+  if (blocked.account.length)
+    lines.push(
+      'Check ' +
+        modes(blocked.account) +
+        ' in Account & saves for pending uploads or conflicts before retrying.',
     )
   if (failed.length)
     lines.push(
@@ -64,10 +93,80 @@ function summary(report: TransferReport, problem: string) {
   return lines.join(' ')
 }
 
+function checkbox(parent: HTMLElement, name: string) {
+  const label = document.createElement('label')
+  const input = document.createElement('input')
+  input.type = 'checkbox'
+  label.append(input, name)
+  parent.append(label)
+  return input
+}
+
+function replacesSave(item: TransferSlot) {
+  return !!(item.device || item.cloud)
+}
+
+function describeSlot(details: HTMLElement, item: TransferSlot, choose: boolean) {
+  const name = flightNames[item.mode]
+  const heading = document.createElement('strong')
+  details.append(heading)
+  const input = choose ? checkbox(heading, name) : undefined
+  const description = document.createElement('div')
+  description.id = 'transfer-' + item.mode
+  details.append(description)
+  if (input) input.setAttribute('aria-describedby', description.id)
+  else heading.textContent = name
+
+  const action = document.createElement('span')
+  if (replacesSave(item)) action.className = 'replacement'
+  action.textContent = !item.adopt
+    ? 'Adds to earlier versions only'
+    : item.earlierOnly
+      ? 'Restores the current cloud flight on this device'
+      : replacesSave(item)
+        ? 'Replaces your account flight'
+        : 'Copies the guest flight to your account'
+  description.append(action)
+  if (item.cloud && (item.uploads.length === 3 || item.earlierOnly)) {
+    const warning = document.createElement('p')
+    warning.textContent = item.earlierOnly
+      ? 'Adding earlier flights will remove the oldest cloud version for this slot.'
+      : 'Three incoming flights will replace the entire cloud history for this slot.'
+    description.append(warning)
+  }
+  const copies = [
+    ['Incoming', item.adopt ? item.incoming : item.uploads[0]?.flight],
+    ['Device', item.device],
+    ['Cloud', item.cloud],
+  ] as const
+  const flights = copies.flatMap(([, flight]) => (flight ? [flight] : []))
+  const now = new Date()
+  const previews = new Map<string, string>()
+  let matching = false
+  for (const [label, flight] of copies) {
+    if (!flight) continue
+    const others = flights.filter((other) => other !== flight)
+    const preview = choiceDescription(item.mode, flight, others, now)
+    const previous = previews.get(preview)
+    if (previous && !(item.syncedPair && previous === 'Device' && label === 'Cloud'))
+      matching = true
+    previews.set(preview, label)
+    const line = document.createElement('p')
+    line.textContent = label + ' · ' + preview
+    description.append(line)
+  }
+  if (matching) {
+    const note = document.createElement('p')
+    note.textContent = matchingPreviews
+    description.append(note)
+  }
+  return input
+}
+
 // Use the displayed Clerk session, even when a different pilot last flew
 // here. Transferring never selects an archive, launches a flight or signs out.
 export async function showTransfer(
-  { config, clerk, session, owner, previous }: Pilot,
+  { config, clerk, session, owner, previous, activeMode }: Pilot,
   until?: AbortSignal,
   changed = () => {},
 ) {
@@ -97,25 +196,34 @@ export async function showTransfer(
   })
 
   const dialog = document.createElement('dialog')
+  const guestAction = document.querySelector('main.boarding') ? 'Play as guest' : 'Switch to guest'
   dialog.className = 'browser-transfer'
   dialog.ariaLabel = 'Transfer browser flights'
   dialog.innerHTML = `<style>${styles}</style>
-    <h2>Transfer browser flights</h2>
-    <p role="status">Checking guest flights in this browser…</p>
-    <div></div>
-    <p class="originals">The original guest flights stay in this browser.</p>
-    <footer><button>Cancel</button><button hidden>Replace account flights</button></footer>`
+    <section tabindex="0">
+      <h2>Transfer browser flights</h2>
+      <p role="status">Checking guest flights in this browser…</p>
+      <div></div>
+      <p class="originals">Originals stay in this browser. Guest files in Preserved copies don’t transfer.
+        To export one as a guest, open Flights → New & saved flights → Preserved copies.</p>
+    </section>
+    <footer>
+      <span id="transfer-impact" class="replacement" aria-live="polite"></span>
+      <button autofocus>Cancel</button><button hidden></button>
+    </footer>`
+  const impact = dialog.querySelector('#transfer-impact')!
   const title = dialog.querySelector('h2')!
   const status = dialog.querySelector('p')!
   const details = dialog.querySelector('div')!
   const cancel = dialog.querySelector('button')!
-  const replace = dialog.querySelector<HTMLButtonElement>('button[hidden]')!
+  const confirm = dialog.querySelector<HTMLButtonElement>('button[hidden]')!
   const report: TransferReport = {
     uploaded: 0,
     existing: 0,
     unverified: 0,
     outsideHistory: 0,
-    blocked: [],
+    skipped: [],
+    blocked: { guestRecovery: [], guestChanged: [], accountRecovery: [], device: [], account: [] },
     failed: [],
     preserved: [],
     history: false,
@@ -138,51 +246,82 @@ export async function showTransfer(
   }
   dialog.onkeydown = (event) => {
     event.stopPropagation()
-    if (event.key === 'Tab') tabCycle(event, dialog, 'button')
+    if (event.key === 'Tab') tabCycle(event, dialog, 'section, input, button:enabled')
   }
-  function review(items: Replacement[]) {
+  async function review(items: TransferSlot[]) {
     checkSession()
-    title.textContent = 'Replace account flights?'
-    status.textContent = 'The cloud keeps three versions per slot. Older versions may be lost.'
-    for (const item of items) {
-      const heading = document.createElement('strong')
-      heading.textContent =
-        flightNames[item.mode] +
-        (item.earlierOnly
-          ? item.device
-            ? ' · Restore the current cloud flight on this device'
-            : ' · Add to earlier versions only'
-          : ' · Make guest flight current')
-      details.append(heading)
-      if (item.cloud && item.uploads.length === 3) {
-        const warning = document.createElement('p')
-        warning.textContent =
-          'Three incoming flights will replace the entire cloud history for this slot.'
-        details.append(warning)
-      }
-      for (const [label, flight] of [
-        ['Incoming', item.earlierOnly && !item.device ? item.uploads[0]?.flight : item.incoming],
-        ['Device', item.device],
-        ['Cloud', item.cloud],
-      ] as const) {
-        if (!flight) continue
-        const line = document.createElement('p')
-        line.textContent = label + ' · ' + saveDescription(flight)
-        details.append(line)
-      }
+    const active = items.find((item) => item.adopt && item.mode === activeMode)
+    const replacing = items.some(replacesSave)
+    if (!active && !replacing) return new Set(items.map((item) => item.mode))
+
+    const choose = items.length > 1
+    const instructions: string[] = []
+    if (choose) {
+      title.textContent = 'Choose slots to transfer'
+      instructions.push('Only checked slots transfer.')
+      if (active) instructions.push('Skip ' + flightNames[active.mode] + ' to keep flying.')
+    } else if (!replacing) {
+      title.textContent = 'Transfer this browser flight?'
+    } else if (items[0]!.adopt) {
+      title.textContent = 'Replace account flights?'
+      confirm.textContent = 'Replace account flights'
+    } else {
+      title.textContent = 'Replace earlier cloud saves?'
+      confirm.textContent = 'Replace earlier versions'
     }
-    replace.hidden = false
+    if (replacing)
+      instructions.push('The cloud keeps three versions per slot. Older versions may be lost.')
+    status.textContent = instructions.join(' ')
+    const all = choose ? checkbox(details, 'Select all slots') : undefined
+    const inputs = items.map((item) => {
+      const input = describeSlot(details, item, choose)
+      if (input) input.checked = item !== active && !replacesSave(item)
+      return input
+    })
+    const selected = () => items.filter((_, index) => !choose || inputs[index]?.checked)
+    function update() {
+      const slots = selected()
+      const ending = active && slots.includes(active)
+      impact.textContent = ending
+        ? 'Transferring ' +
+          flightNames[active.mode] +
+          ' ends your active flight. You’ll lose unsaved progress. Load a save to continue.'
+        : ''
+      if (ending) confirm.setAttribute('aria-describedby', impact.id)
+      else confirm.removeAttribute('aria-describedby')
+      if (all) {
+        all.checked = slots.length === items.length
+        all.indeterminate = !all.checked && slots.length > 0
+        confirm.disabled = !slots.length
+      }
+      if (choose || !replacing)
+        confirm.textContent = slots.some(replacesSave)
+          ? 'Transfer and replace'
+          : ending
+            ? 'Transfer and end flight'
+            : 'Transfer selected'
+    }
+    if (all) {
+      all.onchange = () => {
+        for (const input of inputs) if (input) input.checked = all.checked
+      }
+      details.onchange = update
+    }
+    update()
+    confirm.hidden = false
     cancel.focus({ preventScroll: true })
-    dialog.scrollTop = 0
-    return new Promise<void>((resolve, reject) => {
+    dialog.querySelector('section')!.scrollTop = 0
+    return new Promise<Set<Mode>>((resolve, reject) => {
       const stop = () => reject(signal.reason)
       signal.addEventListener('abort', stop, { once: true })
-      replace.onclick = () => {
+      confirm.onclick = () => {
+        const modes = new Set(selected().map((item) => item.mode))
         signal.removeEventListener('abort', stop)
-        replace.hidden = true
+        confirm.hidden = true
+        impact.textContent = ''
         details.replaceChildren()
         cancel.focus()
-        resolve()
+        resolve(modes)
       }
     })
   }
@@ -230,9 +369,10 @@ export async function showTransfer(
     if (lifetime.signal.aborted) return
     finished = true
     title.textContent = 'Browser flights'
-    status.textContent = summary(report, problem)
+    status.textContent = summary(report, problem, guestAction)
+    impact.textContent = ''
     details.replaceChildren()
-    replace.hidden = true
+    confirm.hidden = true
     cancel.textContent = 'Done'
     cancel.focus()
     await closed

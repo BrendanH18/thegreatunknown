@@ -27,6 +27,7 @@ export function properties(star: Star) {
 }
 
 function kg(n: number) {
+  if (n > 0 && n < 0.01) return 'under 0.01 kg'
   const rounded = +n.toFixed(2)
   return (rounded === n ? '' : '≈') + rounded + ' kg'
 }
@@ -58,5 +59,10 @@ export function preview(sample: AtlasSample, id: string) {
     block && !q.fuelKg
       ? ''
       : `Cost ${kg(q.fuelKg)} · Aboard ${kg(q.availableKg)}\nCooldown ${Math.ceil(q.cooldownSeconds)} s now · ${q.afterJumpSeconds} s after jump`
-  return { message, fuel, quote: q }
+  const left = q.availableKg - q.fuelKg
+  const warning =
+    !message && !q.freeService && id !== 'sun' && left < q.fuelKg
+      ? `You could be stranded\n${kg(left)} left · ${kg(q.fuelKg - left)} short of another jump at this price. No station there.`
+      : ''
+  return { message, fuel, warning, quote: q }
 }

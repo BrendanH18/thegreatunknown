@@ -1,0 +1,26 @@
+Browser,Version,Renderer,First flight ready (ms),Initial wire bytes,Requests by ready,Later requests,Transfer budget,Software graphics time,Native graphics,Revision,Sample,Boat
+chromium,160.0.8195.19,webgpu,4279.85,3993515,29,4,pass,within target,unknown,c2f0ad663dc7,1,bx_zht45rnz
+chrome,151.0.7922.108,webgl2,2448.41,3993515,29,4,pass,within target,unknown,c2f0ad663dc7,1,bx_zht45rnz
+webkit,27.2,webgl2,9129.94,2251233,29,5,pass,fail,unknown,c2f0ad663dc7,1,bx_zht45rnz
+firefox,162.0,webgl2,8273.92,3999808,30,4,pass,fail,unknown,c2f0ad663dc7,1,bx_zht45rnz
+edge,159.0.4402.55,webgl2,3294.02,3993515,29,4,pass,within target,unknown,c2f0ad663dc7,1,bx_zht45rnz
+chromium,160.0.8195.19,webgpu,3162.67,3993515,29,4,pass,within target,unknown,c2f0ad663dc7,2,bx_tbn63sn8
+chrome,151.0.7922.108,webgl2,1782.51,3993515,29,4,pass,within target,unknown,c2f0ad663dc7,2,bx_tbn63sn8
+webkit,27.2,webgl2,7043.64,2251233,29,5,pass,fail,unknown,c2f0ad663dc7,2,bx_tbn63sn8
+firefox,162.0,webgl2,6011.72,3999808,30,4,pass,fail,unknown,c2f0ad663dc7,2,bx_tbn63sn8
+edge,159.0.4402.55,webgl2,1439.82,3993515,29,4,pass,within target,unknown,c2f0ad663dc7,2,bx_tbn63sn8
+chromium,160.0.8195.19,webgpu,1531.78,3993515,29,4,pass,within target,unknown,c2f0ad663dc7,3,bx_tbn63sn8
+chrome,151.0.7922.108,webgl2,1443.32,3993515,29,4,pass,within target,unknown,c2f0ad663dc7,3,bx_tbn63sn8
+webkit,27.2,webgl2,2073.08,2251233,29,5,pass,within target,unknown,c2f0ad663dc7,3,bx_tbn63sn8
+firefox,162.0,webgl2,2065.32,3999808,30,4,pass,within target,unknown,c2f0ad663dc7,3,bx_tbn63sn8
+edge,159.0.4402.55,webgl2,1330.98,3993515,29,4,pass,within target,unknown,c2f0ad663dc7,3,bx_tbn63sn8
+chromium,160.0.8195.19,webgpu,4325.52,3993515,29,4,pass,within target,unknown,c2f0ad663dc7,4,bx_yh7czrnk
+chrome,151.0.7922.108,webgl2,4757.44,3993515,29,4,pass,within target,unknown,c2f0ad663dc7,4,bx_yh7czrnk
+webkit,27.2,webgl2,8682.08,2251233,29,5,pass,fail,unknown,c2f0ad663dc7,4,bx_yh7czrnk
+firefox,162.0,webgl2,6569.04,3999808,30,4,pass,fail,unknown,c2f0ad663dc7,4,bx_yh7czrnk
+edge,159.0.4402.55,webgl2,2441.4,3993515,29,4,pass,within target,unknown,c2f0ad663dc7,4,bx_yh7czrnk
+chromium,160.0.8195.19,webgpu,3661.51,3993515,29,4,pass,within target,unknown,c2f0ad663dc7,5,bx_yh7czrnk
+chrome,151.0.7922.108,webgl2,3304.3,3993515,29,4,pass,within target,unknown,c2f0ad663dc7,5,bx_yh7czrnk
+webkit,27.2,webgl2,3191.06,2251233,29,5,pass,within target,unknown,c2f0ad663dc7,5,bx_yh7czrnk
+firefox,162.0,webgl2,2544.72,3999808,30,4,pass,within target,unknown,c2f0ad663dc7,5,bx_yh7czrnk
+edge,159.0.4402.55,webgl2,1787.59,3993515,29,4,pass,within target,unknown,c2f0ad663dc7,5,bx_yh7czrnk

@@ -11,9 +11,11 @@ test('walk to an outcrop, restore the autosaved excursion on another device and 
   page,
   browser,
 }, info) => {
-  test.setTimeout(360000)
+  // Leave time for the powered climb, hover and ascent after boarding.
+  test.setTimeout(480_000)
   const errors: string[] = []
   const pilot = info.project.name === 'chromium' ? await testPilot() : undefined
+  const collect = info.project.name === 'webkit' ? 'J' : 'C'
   const capture = async (p: Page, view: string) => {
     if (process.env.FIELD_CAPTURE)
       await p.screenshot({
@@ -22,16 +24,16 @@ test('walk to an outcrop, restore the autosaved excursion on another device and 
   }
   async function open(p: Page) {
     p.on('pageerror', (error) => errors.push(error.message))
-    await p.addInitScript(() => {
+    await p.addInitScript((collect) => {
       localStorage.setItem(
         'thegreatunknown.settings.v1',
         JSON.stringify({
           preset: 'low',
           scale: 0.5,
-          bindings: { pitchUp: 'KeyI', rollLeft: 'KeyU' },
+          bindings: { pitchUp: 'KeyI', rollLeft: 'KeyU', collect: 'Key' + collect },
         }),
       )
-    })
+    }, collect)
     await enter(p, p !== page, pilot)
   }
   try {
@@ -65,6 +67,43 @@ test('walk to an outcrop, restore the autosaved excursion on another device and 
     await expect(button(page, 'Launch')).toBeHidden()
     const sample = button(page, 'Collect sample')
     await expect(sample).toBeDisabled()
+    await expect(sample).toHaveAttribute('aria-keyshortcuts', collect)
+    await expect(sample.locator('kbd')).toHaveText(collect)
+    // Pressing a stick or the left trigger while walking must not leave a
+    // flight warning behind the deck. Brisk pace confirms a real pad poll.
+    const pad = await page.evaluateHandle(() => {
+      const buttons = Array.from({ length: 17 }, () => ({ value: 0, pressed: false }))
+      const pad = {
+        index: 0,
+        id: 'test',
+        connected: true,
+        mapping: 'standard',
+        axes: [0, 0, 0, 0],
+        buttons,
+      }
+      Object.defineProperty(navigator, 'getGamepads', { value: () => [pad] })
+      return (pressed: number[]) => {
+        buttons.forEach((button, index) => {
+          button.pressed = pressed.includes(index)
+          button.value = Number(button.pressed)
+        })
+      }
+    })
+    const brisk = button(page, 'Brisk pace')
+    await page.keyboard.press('Backquote')
+    await expect(page.locator('.telemetry')).toContainText('padStatus ready', ready)
+    await pad.evaluate((set) => set([6, 8, 10, 11]))
+    await expect(page.locator('.telemetry')).toContainText('padIndex 0')
+    await pad.evaluate((set) => set([6, 7, 8, 10, 11]))
+    await expect(brisk).toHaveAttribute('aria-pressed', 'true')
+    expect(await page.locator('.objectiveText').textContent()).not.toContain('Board the ship')
+    await expect(walking(page).locator('.ldHint')).toContainText('Walk within 2.5 m')
+    await pad.evaluate((set) => set([]))
+    await expect(brisk).toHaveAttribute('aria-pressed', 'false')
+    await page.keyboard.press('Backquote')
+    await page.keyboard.press(collect.toLowerCase())
+    await expect(walking(page).locator('.ldHint')).toContainText('Move within 2.5 m')
+    await capture(page, 'out-of-reach')
     await click('Face target')
     await capture(page, 'egress')
     await expect(button(page, 'Walk forward').locator('kbd')).toHaveText('I')
@@ -83,8 +122,37 @@ test('walk to an outcrop, restore the autosaved excursion on another device and 
     }
     await expect(button(page, 'Board')).toBeDisabled()
     await expect(walking(page).locator('.ldHint')).toHaveText('Collect sample', ready)
-    await sample.click()
+    await capture(page, 'in-reach')
+    if (pilot) await sample.click()
+    else {
+      await pad.evaluate((set) => set([9]))
+      await expect(walking(page)).toBeHidden()
+      await pad.evaluate((set) => set([]))
+      await page.keyboard.press(collect.toLowerCase())
+      await page.keyboard.press('Shift+' + collect.toLowerCase())
+      await page.keyboard.press('Escape')
+      await expect(sample).toBeEnabled()
+      if (collect !== 'C') await page.keyboard.press('c')
+      await expect(button(page, 'Field log')).toContainText('0/4 sites')
+      await page.keyboard.down('Shift')
+      await expect(brisk).toHaveAttribute('aria-pressed', 'true')
+      await page.keyboard.press('Escape')
+      await expect(walking(page)).toBeHidden()
+      await page.keyboard.press(collect.toLowerCase())
+      await page.keyboard.press('Escape')
+      await page.keyboard.up('Shift')
+      await expect(sample).toBeEnabled()
+      await expect(brisk).toHaveAttribute('aria-pressed', 'false')
+      await page.keyboard.down('Shift')
+      await expect(brisk).toHaveAttribute('aria-pressed', 'true')
+      await page.keyboard.down(collect.toLowerCase())
+      await page.keyboard.down(collect.toLowerCase())
+      await page.keyboard.up(collect.toLowerCase())
+      await page.keyboard.up('Shift')
+    }
     await expect(sample).toBeDisabled()
+    await expect(button(page, 'Field log')).toContainText('1/4 sites')
+    await expect(walking(page).locator('.ldHint')).toContainText('orange glass beads')
     await capture(page, 'sample')
     await click('Field log')
     await expect(button(page, 'Close field log')).toBeVisible()
@@ -159,16 +227,45 @@ test('walk to an outcrop, restore the autosaved excursion on another device and 
       await expect(walking(p)).toBeHidden()
       await expect(button(p, 'Field log')).toContainText('1 sample')
       const instruction = p.locator('.landingDeck:visible .ldMission')
-      await expect(instruction).toContainText('Step outside', ready)
+      await expect(instruction).toContainText('Mission · Step outside', ready)
       await expect(instruction).toBeInViewport()
       await capture(p, 'phone-mission')
       await tap('Field log')
       await expect(restored).toHaveText(description, { useInnerText: true })
       await tap('Close field log')
       await expect(p.locator('.landingDeck:visible .ldFuel')).toHaveText(fuel)
+      const panel = p.locator('.landingDeck:visible')
+      const help = panel.locator('.ldHelp')
+      await expect(help).toContainText('Launch sets a 3 m/s climb')
       await tap('Launch')
-      await expect(p.locator('.landingDeck:visible .ldMotion')).toContainText('Up', ready)
-      await expect(p.locator('.landingDeck:visible .ldFuel')).not.toHaveText(fuel, ready)
+      await expect(panel.locator('.ldMotion')).toContainText('Up', ready)
+      await expect(panel.locator('.ldFuel')).not.toHaveText(fuel, ready)
+      await expect(help).toContainText('Auto → To orbit')
+      await expect(help).not.toContainText('0.5 m/s down')
+      await expect(instruction).toContainText('Mission · Land on clear ground to collect a sample')
+      await help.scrollIntoViewIfNeeded()
+      await capture(p, 'phone-climb')
+      await p.setViewportSize({ width: 1170, height: 832 })
+      await expect(panel.locator('.ldMotion b').nth(1)).toHaveText('3.00', ready)
+      await capture(p, 'climb')
+      await tap('Pause')
+      await expect(panel.locator('.ldForecast')).toHaveText('Impact risk without thrust')
+      await capture(p, 'paused-climb')
+      await tap('Resume')
+      await tap('Zero rates')
+      await expect(help).toContainText('Hover uses fuel')
+      await expect(panel.locator('.ldMotion b').nth(1)).toHaveText('0.00', ready)
+      await capture(p, 'hover')
+      await tap('Auto ▾')
+      await tap('To orbit')
+      await expect(panel.locator('.ldStatus')).toHaveText('To orbit', ready)
+      await expect(help).toContainText('final burn')
+      await expect(panel.locator('.ldPower')).toHaveText('100.0%', ready)
+      await capture(p, 'ascent')
+      await tap('Cut thrust')
+      await expect(panel.locator('.ldStatus')).toHaveText('Manual')
+      await expect(panel.locator('.ldPower')).toHaveText('0.0%')
+      await expect(panel.getByRole('slider')).toHaveValue('0')
       expect(errors).toEqual([])
     } finally {
       await mobile.close()

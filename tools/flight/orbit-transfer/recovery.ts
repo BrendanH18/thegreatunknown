@@ -8,7 +8,9 @@ export function flightPath(win: Window = window) {
 export function restart(fragment = '', win: Window = window) {
   // This is still the pilot's flight entry. Dropping flightStarted would
   // send a guest without saves back to the first-flight briefing.
-  win.history.replaceState(win.history.state, '', flightPath(win) + fragment)
+  const state =
+    fragment === '#fresh-orbit' ? { ...win.history.state, earthRestart: true } : win.history.state
+  win.history.replaceState(state, '', flightPath(win) + fragment)
   win.location.reload()
 }
 

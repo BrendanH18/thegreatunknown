@@ -1772,3 +1772,324 @@ the previous checkpoint for paths that could encounter a moon.
 Two simulated Phobos collisions showed why the physical surface also
 matters. Opus 5.6 High approved the correction on `8d07361a`. All 2,632
 tests passed, along with the Saturn and Earth replays in three browsers.
+
+## 2026-12-27 · First flight and return visits
+
+Compared the public release `5066be86` with a local candidate built from
+`7e390bbd`. The [flight polish pass](tasks/ops/flight-polish/HANDOFF.md)
+protects guest progress across restarts and preserves earned backups.
+The tutorial can pick up a survey, a sample or a saved burn. The planner
+shows the predicted altitude change alongside the true-scale orbit and
+compares it with the result. Closing a successful command gives keyboard
+control back immediately. The ship, steering, sound, docking and landing
+readouts were checked in play at desktop and touch sizes.
+
+Thirty implementation and playthrough assignments and fifteen
+[independent reviews](reviews/LOG.md#flight-polish--27-december-2026)
+covered the changes. The combined game passed 2,691 simulation and
+integration checks, 50 checks with PostgreSQL and 1,016 browser cases
+across Chromium, Chrome and Linux WebKit. Both full Earth Return
+journeys passed. All 58 measured flight frames left at least 85% of the
+view clear. The shortest powered cockpit was close to that limit.
+
+The public game is unchanged. The next step is an
+[observed playtest](tasks/ops/flight-polish/PLAYTEST.md) on a matching
+build. Dev registration stopped at the verification screen. Real Clerk
+transfer and reconnect, native Apple hardware, sound and first flights
+without coaching are still open.
+
+## Basic gameplay review · 28 December 2026 UTC
+
+**Hold promotion.** [Twenty further Claude reviews](reviews/LOG.md#basic-gameplay-review--28-december-2026-utc)
+covered the [190 changed paths](tasks/ops/basic-play/coverage.csv) at
+`af13e740` and traced player journeys through unchanged systems.
+The earlier Earth Return runs covered the re-entry experience. In
+ordinary Exploration, a direct Moon round trip left 32 kg of fuel and
+a saved ship unable to reach Meridian or pay for a jump. Visiting Far
+Lantern first let the pilot get home, jump and resume at another star.
+
+The lead [reproduced failures](tasks/ops/basic-play/HANDOFF.md) in
+lesson credit, progress during a countdown, flight selection, restore
+and control focus. Resolve the opening route, save and lesson issues
+before the next observed playtest. No build or public service changed.
+
+## Gameplay repairs · 28 December 2026 UTC
+
+The working branch now carries fixes for the [basic gameplay review](tasks/ops/basic-play/HANDOFF.md).
+In the [stock guest run](tasks/ops/gameplay-repair/G20/HANDOFF.md) the
+pilot surveyed Earth and the Moon, returned directly, bought the drive,
+made two paid jumps and docked at Meridian for service. The lead repeated
+the trip with 1,138.16 kg after returning to Earth. The [touch lesson](tasks/ops/gameplay-repair/G29/HANDOFF.md)
+led to a paid jump too. [Dry ships](tasks/ops/gameplay-repair/G11/HANDOFF.md)
+can request assistance. The [Stormwatch journey](tasks/ops/gameplay-repair/G26/HANDOFF.md)
+reached Shepherd from a saved berth and filed the report.
+
+Claude's [independent reviews](reviews/LOG.md#gameplay-repairs--28-december-2026-utc)
+caught mistakes in the repairs, including transfer order after a clock
+correction, a hidden route table on laptops, a hover losing throttle
+and lesson credit lost after an edit. The lead reproduced the lesson
+problem and verified a 35.4 km gain after correcting it.
+
+Opus 5.6 High also identified an instruction to return to a station
+that the pilot had just left, conflicting controls on an armed
+flight and a second collision after enabling sound. The lead reproduced
+those cases. The [departure checks](tasks/ops/gameplay-repair/EVIDENCE.md#just-clear-of-shepherd)
+and [sound and steering captures](tasks/ops/gameplay-repair/EVIDENCE.md#sound-while-steering)
+show the corrections. The [repair handoff](tasks/ops/gameplay-repair/HANDOFF.md)
+tracks what is verified, the remaining limits and the checks before
+promotion. No public release yet.
+
+The [short phone flight](tasks/ops/gameplay-repair/EVIDENCE.md#a-low-fuel-moon-landing-at-320--480)
+showed 12 kg on the pads. The pilot closed the deck, scanned, collected dust
+and stepped outside in Chromium and Linux WebKit. Both saved proofs
+survived without a launch. The [slow arrival checks](tasks/ops/gameplay-repair/G148/HANDOFF.md)
+recovered a paid jump at 17,500 kg even when the first two archive
+opens each took 3.5 seconds. An unavailable recovery slot now triggers
+a warning if the verified save is still outstanding.
+
+On a [dry Mars flight](tasks/ops/gameplay-repair/EVIDENCE.md#a-dry-survey-and-a-valley-climb)
+the pilot could scan and collect with Launch disabled, then reload with
+both proofs. In a Moon valley the survey needed a climb. The 320 × 480
+panel now keeps the selected speed, Pad gap and next step visible
+together. The pilot returned to the ground with 765 kg on the gauge.
+[Gear deployment](tasks/ops/gameplay-repair/G153/HANDOFF.md) also
+preserves a low fuel warning in a slow Rate hover on Mars and Io.
+
+On [Mars after First light](tasks/ops/gameplay-repair/EVIDENCE.md#leaving-mars-after-the-first-survey),
+an empty ship can file after reload. A pilot with 5,000 kg aboard can
+buy a drive from the open landing deck and climb to jump altitude.
+Chromium and Linux WebKit verified the directions through the purchase,
+burn and coast. In the controller run the pilot paid both fares,
+reloaded at Earth with 1,308 kg and scanned again. The separate task
+to dock at Mars was still active. The [controller checks](tasks/ops/gameplay-repair/G157/HANDOFF.md)
+also covered regaining a clear site on Mars with just 11.7 kg left
+after landing.
+
+[Two bearings](tasks/ops/gameplay-repair/EVIDENCE.md#a-second-reading-on-enceladus)
+now has a route past the first scan on Enceladus, Miranda, Mimas and
+Deimos. The four controller flights filed and restored with both
+reports. On Enceladus the 320 × 480 flight reached 45.7° separation.
+The fresh browser checks included reuse of the chart and the Moon
+draft across Chrome, Chromium and Linux WebKit. The survey turn remains
+a suggestion that the pilot can edit before executing.
+
+The [missed turn](tasks/ops/gameplay-repair/EVIDENCE.md#missing-the-survey-turn)
+also has a way home. The 320 × 480 flight returned to 1× during the
+final descent and the pilot selected Approach after six seconds.
+The controller continued through touchdown with a full hull and the
+first bearing intact. The first fix also slowed deliberate departures.
+The repeat left Enceladus at 100× and recovered a vertical flight
+on Deimos after acknowledging the escape warning.
+
+The [drift tests](tasks/ops/gameplay-repair/G169/HANDOFF.md) now follow
+seven flights with a delay at each tap. A separate replay of 534
+marginal starts recovered 18 of the 22 ships that had received
+contradictory instructions. Four other pilots had to reverse their
+next sidestep to land. On [Triton](tasks/ops/gameplay-repair/G165/HANDOFF.md)
+a pilot who cut 3.2 seconds after the cue still had enough fuel for
+two jumps. An assisted climb on Titania, Pluto or Triton keeps its
+own cue until it finishes or the pilot takes control.
+
+The last low-fuel cases were distinct. On Io the pilot selected Zero
+rates on time, crossed 3.5 m during braking and was then told to climb.
+[Allowing time to react](tasks/ops/gameplay-repair/G170/HANDOFF.md)
+and guiding the remaining hover let that flight land with 1.10 kg
+left. On Mars the feet could catch a shared triangle edge. Using the
+adjoining faces for contact let the [same ship](tasks/ops/gameplay-repair/G173/HANDOFF.md)
+settle on three pads, save, reload and launch at full integrity.
+
+On a survey climb, trying to speed up with Rate flying, steering held
+or the flight paused now explains the refusal. An accepted retry drops
+that message immediately. The [Deimos flight](tests/bearingRecovery.test.ts)
+also checks a fresh warning on a second departure.
+
+Opus checked 598 parked ships on twelve worlds against the new contact
+normals. Each restored and launched. All 1,363 paired hard arrivals and
+obstructions kept the same outcome. Rare diagonal poses can take a
+minute on Mars or longer on Deimos. The pilot can increase Pace while
+the feet settle. On Io, repeating the flight with 57 seconds of fuel
+revealed another instruction to climb. [The revised cue](tasks/ops/gameplay-repair/EVIDENCE.md#when-adding-fuel-changed-the-instruction)
+helped the northbound pilot land with 8.98 kg. Opus repeated the
+approach with 3.4 seconds to react. All four directions worked.
+
+On a short phone, Controls carries Pe, heat and remaining Δv between
+the hand controls. The horizon and sight remain clear. The lead checked
+the actual ignition countdown, sound choices, takeover and view change
+in Chromium and Linux WebKit. The ten control tests passed.
+
+[Pausing during alignment](tasks/ops/gameplay-repair/EVIDENCE.md#pausing-with-the-steering-keys-open)
+used to put those keys back over the readings and sometimes the timer.
+They now leave the timer and manual takeover notice clear. All 14
+steering and pause checks passed in each browser. Swiping on the
+paused keys still scrolls back to Resume from the sound row.
+
+Opus found that the paused chase summary could still obscure the
+ignition time and the reason guidance stopped. The lead reproduced
+[both cases](tasks/ops/gameplay-repair/EVIDENCE.md#the-default-camera-during-pause)
+and moved the summary and keys down, leaving the landing panel alone.
+The [Io comparison](tasks/ops/gameplay-repair/G177/HANDOFF.md) found
+a four-second response could work on all 12 selected routes by
+warning half a metre earlier during slow descent. The change leaves
+the hover, fuel, gear and contact rules alone.
+
+The lead completed a [fresh guest flight](tasks/ops/gameplay-repair/EVIDENCE.md#a-fresh-guest-on-a-phone)
+on default graphics in Chromium and Linux WebKit. The first burn
+counted after a pause to read the forecast and two turns of the
+phone during countdown. On returning to the homepage a guest used
+to see the cloud message for pilots. Continue playing now identifies
+the local save. The lead also ran 15 steering and pause tests in
+each engine and the separate Chromium swipe test. They passed.
+
+The lead [checked both paused views](tasks/ops/gameplay-repair/EVIDENCE.md#pause-on-a-taller-phone)
+at 375 × 667 and updated the flight HUD stub after OP122. G178–180
+and the lead fixed [when the deck tells a pilot to stop](tasks/ops/gameplay-repair/EVIDENCE.md#when-to-stop-moving-sideways).
+The cue now distinguishes an uneven site from a clear one at a slow
+hover and names Zero rates as drift crosses 0.5 m/s. Both short and
+tall phone checks passed in three engines. A heading that crosses a
+narrow patch still requires a quick response.
+
+G181–G185, G188 and the lead followed the [landing instructions](tasks/ops/gameplay-repair/EVIDENCE.md#where-to-stop-on-a-slope)
+over steep ground. Opus repeated the failing Io and Mimas crossings
+and landed both. The pilot can now follow a named climb speed back to
+hover. The panel puts [the next command](tasks/ops/gameplay-repair/EVIDENCE.md#stopping-over-rough-or-clear-ground)
+on screen after a stop. All 24 phone checks for that handover, clear
+ground and the late Io sidestep passed across three engines on
+`200bcda6`. A narrow clear patch can still pass before the ship brakes.
+
+The lead [left Earth during a countdown](tasks/ops/gameplay-repair/EVIDENCE.md#closing-the-tab-during-the-first-countdown),
+resumed from the homepage and completed the lesson with the sample.
+G186 and G187 then reproduced and fixed a separate lost sample on
+Linux WebKit when Collect and reload happened together. The busy
+reader lost the reward three times before the fix. The final
+ownership check passed six immediate reloads and 18 recovery tests
+in Chromium, Chrome and Linux WebKit. Opus confirmed that a second
+tab cannot replace a newer interruption when the original has no
+pending commit ID.
+
+G189 and G190 followed up the [storage and notification races](tasks/ops/gameplay-repair/EVIDENCE.md#reloading-on-the-survey-notification).
+A retry now checks the last copy that reached disk. Chromium lost
+the sample on three consecutive reloads at the earlier survey save
+notification. With the warning held until cleanup finished, nine
+immediate reloads preserved the sample in Chromium, Chrome and Linux
+WebKit. The lead also kept [the climb target](tasks/ops/gameplay-repair/EVIDENCE.md#where-to-stop-on-a-slope)
+visible between taps. All 27 related phone checks passed.
+
+G191 tightened the [survey notification test](tasks/ops/gameplay-repair/G191/HANDOFF.md).
+OP136 verified cleanup after loading an interruption and after a failed
+refresh. A newer interruption still takes precedence. The lead reproduced
+and fixed [crowded rewards](tasks/ops/gameplay-repair/EVIDENCE.md#collecting-before-accepting-the-lesson)
+in the short phone lesson, invitation and coast. Six delayed-write
+checks passed, including expiry and target changes.
+
+G192–G194 [recovered interrupted survey turns](tasks/ops/gameplay-repair/EVIDENCE.md#braking-after-an-interrupted-survey-turn)
+on Enceladus and Mimas. OP135 exposed two more outcomes. After an
+early stop, release Rate and coast down. After a turn that leaves
+a clear orbit, release Rate and take the reading in flight. Both
+paths passed on the integrated controllers. At 320 × 480 and
+390 × 844, six checks kept the next control in reach.
+
+OP140 found that the closed Rate panel still hid the way back to
+Cut. [The replay](tasks/ops/gameplay-repair/EVIDENCE.md#finding-cut-after-closing-the-landing-panel)
+now checks the displayed warning and activates Cut on a small
+phone. All five interrupted turns retained the route for 40 seconds.
+The [landing controls](tasks/ops/gameplay-repair/EVIDENCE.md#keeping-the-same-controls-after-pause)
+also keep their scroll position across the first frame after Resume.
+
+OP142 approved the Cut cue. A [second touch replay](tasks/ops/gameplay-repair/EVIDENCE.md#waiting-for-the-second-bearing-in-rate)
+confirmed the two remaining gaps. Both engines now show the heading
+refusal, the return of the Cut instruction and the change to Scan at
+45°. A pilot can take the second reading and file the report. The
+throttle gauge distinguishes a powered hold below 1% from Cut.
+On the Moon a [two-leg crossing](tasks/ops/gameplay-repair/EVIDENCE.md#a-longer-lunar-crossing)
+reached clear ground in 62.6 seconds and ended in stable support.
+
+Opus approved the refusal and power readings. Seven more interrupted
+turns exposed the same reminder over drift and a clear orbit. It also
+hid the prompt to retarget for the second reading.
+On `0f345d0e` the [survey step](tasks/ops/gameplay-repair/EVIDENCE.md#drift-and-a-clear-orbit)
+remains visible after closing the controls. Brief feedback and urgent
+warnings keep their place.
+
+OP144 found an ambiguous warning when Rate let gravity slow a climb.
+[The same climb](tasks/ops/gameplay-repair/EVIDENCE.md#coasting-under-rate-control)
+now shows 0% throttle and the next action. The Chromium and Linux
+WebKit replays kept the drift goal visible with Landing closed.
+OP145 reproduced the old message and approved the fix after replaying
+the climb on Enceladus and Mimas. All 787 selected tests passed.
+
+## 2026-12-29 · Late landing and survey warnings
+
+The [fuel checks](tasks/ops/gameplay-repair/EVIDENCE.md#choosing-approach-before-the-ship-climbs-out-of-range)
+now account for slow descents in air and the rise on fixed trim.
+Opus landed 135 Rate flights but found a different failure on Level.
+In two examples the pilot was already too late at the first prompt.
+Six rising flights now leave five seconds to choose Approach. Three
+more land after a missed prompt. The nine checks fail on the old
+code. Both focused suites passed all 88 tests on the revision.
+
+The [second bearing](tasks/ops/gameplay-repair/EVIDENCE.md#taking-the-second-reading-with-the-engine-off)
+is visible during a coasting forecast. Filing now preserves the
+guard against warping through the surface on the same pass.
+Eight small-phone replays slowed to 1×, including four reloads.
+Three controller replays continued to full support with five merit
+and an intact hull.
+
+Opus 5.6 High approved both rechecks. In OP152 the old warp code
+reproduced three crashes. Keeping the report on file, accepting
+Ground truth and running out of fuel all preserved the new slowdown.
+OP153 independently reproduced all nine Level failures. On the
+revision, 131 simulated pilots followed the first available action
+and landed. Another 23 flights had no action to follow, and 35
+deliberately ignored the early prompts. A long climb can still
+exhaust the tank beyond the local guidance limits. See the
+[review notes](reviews/LOG.md#integrated-gameplay-reviews--opus-56-high)
+and [remaining limits](tasks/ops/gameplay-repair/HANDOFF.md#limits-before-promotion).
+
+## 2026-12-29 · Integrated gameplay repairs
+
+The [repair handoff](tasks/ops/gameplay-repair/HANDOFF.md) connects
+the five [earlier problems](tasks/ops/basic-play/HANDOFF.md) to
+flight evidence and tests. A pilot flying the stock ship can return from the Moon,
+buy a drive, pay for two jumps and reach service. Reloading an
+interrupted countdown kept the survey and required a fresh command to
+ignite. A slower tutorial run earned credit for the burn the pilot
+actually flew. The phone checks include steering, input recovery,
+fuel warnings, takeoff and a second survey reading.
+
+The combined [test runs](tasks/ops/gameplay-repair/lead/checks.csv)
+used the same 109 production files from `c2f0ad66`. The subsequent
+test edits supply the orbit missing in a takeover fixture and check
+the actual Cut cue on a fuel-limited climb. The [screen measurements](tasks/ops/gameplay-repair/lead/final-views.csv)
+separate the steering tray from the normal flight view.
+
+The [paired launches](tasks/ops/gameplay-repair/lead/startup-pairs.csv)
+showed that the previous build could also miss the six-second
+target. All launches met the transfer budget. Two fresh bundles
+matched all 109 files from the combined checks.
+
+[Opus 5.6 High approved the combined repairs](reviews/LOG.md#final-gameplay-review--29-december-2026-utc)
+at `a6812a95`. The independent reviewer brought eight stock ships
+home from the Moon and took 20 dry ships through tow, docking and
+service. The [file index](tasks/ops/gameplay-repair/coverage.csv)
+identifies matching builds from the 154 focused reviews and rechecks.
+The combined review brings the total to 155. Live account checks in
+Dev and [observed play on real hardware](tasks/ops/flight-polish/PLAYTEST.md)
+remain open. The hosted game is unchanged.
+
+### Registration follow-up
+
+Account creation now keeps the requested flight and public galaxy seed
+in the [first briefing](tasks/ops/gameplay-repair/HANDOFF.md#registration-follow-up).
+Choosing **Continue playing** after a transfer still resumes the latest save.
+
+The [checkpoint test](tasks/ops/gameplay-repair/HANDOFF.md#browser-checks-after-registration)
+now compares against the last Sandbox autosave before recovery. All ten
+focused browser runs passed on Boat. CI splits each browser across five
+jobs to give landing and mission tests separate time budgets.
+
+The [two-device check](tasks/ops/gameplay-repair/HANDOFF.md#shared-flights-on-two-devices)
+now leaves Earth on the phone before the desktop saves Sandbox. A
+35-second replay reproduced the unwanted Earth upload and verified
+the new sequence through conflict recovery. The shared approach test
+has time for all seven rejected links. Eleven tests moved out of the
+last group, with all 484 cases still listed once per browser.

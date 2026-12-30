@@ -119,3 +119,50 @@ it('reports each rebound so the panel can let go of its jets', () => {
   t.tick(dt, 0)
   expect(ports.display.rebounds).toBe(1)
 })
+
+it('rechecks local supply against the current ship and rejects stale requests', () => {
+  const { t, ports, ship, close } = flight()
+  ship.fuel = 0
+  const supply = () => t.portCommand({ type: 'supply' }, 0)
+  supply()
+  expect(ship.fuel).toBe(0)
+  expect(t.openPort(tools)).toBe('')
+  expect(ports.display.canSupply).toBe(true)
+  t.pause(true)
+  supply()
+  t.pause(false)
+  t.portCommand({ type: 'supply' }, 4)
+  expect(ship.fuel).toBe(0)
+  const valid = structuredClone(ship)
+  for (const change of [
+    { fuel: 0.001 },
+    { fuel: -1 },
+    { fuel: NaN },
+    { landed: true },
+    { integrity: 0 },
+    { integrity: 2 },
+    { frameId: 'venus' },
+    { hold: 'pilot' },
+    { heat: NaN },
+    { dryMass: 0 },
+    { velocity: { ...ship.velocity, z: Infinity } },
+    { attitude: { ...ship.attitude, x: NaN } },
+  ]) {
+    Object.assign(ship, valid, change)
+    supply()
+    expect(ports.display.canSupply).toBe(false)
+    expect(ship.fuel).toBe(change.fuel ?? 0)
+  }
+  Object.assign(ship, valid)
+  // The ship's centre is 8.4 m behind the mating plane.
+  close(992, 0)
+  supply()
+  expect(ports.display.canTransfer).toBe(true)
+  expect(ship.fuel).toBe(0)
+  close(991, 0)
+  t.portCommand({ type: 'move', forward: 1, right: 0, up: 0 }, 0)
+  supply()
+  expect(ship.fuel).toBe(40)
+  t.tick(dt, 0)
+  expect(t.nav.controls).toMatchObject({ surge: 0, lift: 0, strafe: 0 })
+})

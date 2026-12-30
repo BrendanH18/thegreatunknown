@@ -3,6 +3,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { createHost } from '../../tools/host.ts'
 import { issuer, listen } from '../cloudFixture.ts'
 import { flightStorage } from './flightStorage'
+import { lowDetail } from './lowDetail'
 import { pilotHost } from './testPilot.ts'
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
@@ -13,7 +14,16 @@ async function homeLinks(page: Page, selected: boolean, guestSave = false) {
   await expect(header).toHaveText(selected ? 'Account' : 'Sign in')
   await expect(header).toHaveAttribute('href', selected ? '/account?manage' : '/account')
   await expect(page.locator('.intro [data-cloud]')).toBeVisible()
-  await expect(page.locator('#launch [data-cloud]')).toContainText('Pick up where you left off')
+  await expect(page.locator('.intro [data-cloud]')).toHaveText(
+    selected
+      ? 'Cloud saves sync while signed in.'
+      : guestSave
+        ? 'Guest saves stay in this browser.'
+        : 'Cloud saves for signed-in pilots.',
+  )
+  await expect(page.locator('#launch [data-cloud]')).toContainText(
+    'Sign in on another device to pick up where you left off',
+  )
   await expect(page.locator('.launch-note')).toContainText(
     selected
       ? 'Flights autosave'
@@ -90,7 +100,7 @@ async function evidence(page: Page, name: string) {
 test('a guest brings a flight to two devices, handles a conflict and restores an older save', async ({
   browser,
 }) => {
-  test.setTimeout(240000)
+  test.setTimeout(320_000)
   const { origin, hosts, storage, bucket, user, token: sign, close } = await pilotHost()
   const history = () => storage.history(issuer + '/' + user)
   const record = async (id: string) => {
@@ -106,9 +116,7 @@ test('a guest brings a flight to two devices, handles a conflict and restores an
     page.on('response', (response) => {
       if (response.url().startsWith(origin + '/api/')) requests.push(response.status())
     })
-    await page.addInitScript(() => {
-      localStorage.setItem('thegreatunknown.settings.v1', JSON.stringify({ scale: 0.5 }))
-    })
+    await lowDetail(page)
     await page.context().route(issuer + '/**', async (route) => {
       scriptRequests++
       const token = await sign()
@@ -408,8 +416,9 @@ test('a guest brings a flight to two devices, handles a conflict and restores an
     await openFlights(a)
     await expect(entry(a)).toHaveText('Playing as a guest')
     await expect(a.locator('[data-slot=sol] .record')).toContainText(orbit)
-    const guest = (await flightStorage(a, 'sol'))?.slot
-    expect(guest).toEqual(imported)
+    const guest = (await flightStorage(a, 'sol'))!
+    expect(guest.slot).toEqual(imported)
+    expect(guest.backup).toBeTruthy()
     await button(a, 'Account & saves').click()
     const file = panel(a).locator('input[type=file]')
     await file.setInputFiles({
@@ -428,17 +437,18 @@ test('a guest brings a flight to two devices, handles a conflict and restores an
     await button(a, 'Replace local save').click()
     await expect(panel(a)).toContainText('Could not verify')
     await expect(panel(a)).toContainText(orbit)
-    expect((await flightStorage(a, 'sol'))?.slot).toEqual(guest)
+    expect(await flightStorage(a, 'sol')).toEqual(guest)
     await file.setInputFiles({
       name: 'flight.json',
       mimeType: 'application/json',
       buffer: original,
     })
     await button(a, 'Replace local save').click()
-    await expect(panel(a)).toContainText('Go back to Saved flights', { timeout: 20000 })
+    await expect(panel(a)).toContainText('already saved on this device', { timeout: 20000 })
+    await evidence(a, 'duplicate-import')
     await a.keyboard.press('Escape')
     await expect(a.locator('[data-slot=sol] .record')).toContainText(orbit)
-    expect((await flightStorage(a, 'sol'))?.slot.revision).toBe(imported.revision! + 1)
+    expect(await flightStorage(a, 'sol')).toEqual(guest)
     await a.goto(oldOrigin + '/play')
     await openFlights(a)
     expect((await flightStorage(a, 'sol'))?.slot).toEqual(legacySlot)

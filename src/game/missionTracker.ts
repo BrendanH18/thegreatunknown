@@ -26,6 +26,7 @@ import {
   surveyWorld,
   transectDegrees,
 } from '../core/missions'
+import { canCoastForReading, clearOfSurface, inOrbit } from './missionOrbit'
 
 function detach<T extends Mission>(row: T): T {
   const proofs = row.proofs.map((proof) => Object.freeze({ ...proof }))
@@ -34,47 +35,6 @@ function detach<T extends Mission>(row: T): T {
 
 function nextStep(mission: Mission) {
   return missionPlans[mission.kind].steps[mission.proofs.length]
-}
-
-function clearOfSurface(f: Flight) {
-  const { ship, altitude, density } = f
-  const clearance = f.clearance ?? altitude
-  return (
-    !ship.landed &&
-    !f.excursion &&
-    !f.station?.docked &&
-    ship.integrity > 0 &&
-    ship.integrity <= 1 &&
-    ship.heat >= 0 &&
-    ship.heat < 1 &&
-    density === 0 &&
-    Number.isFinite(altitude) &&
-    altitude > (f.primary.body.atmosphere?.top ?? 0) &&
-    Number.isFinite(clearance) &&
-    clearance > 0
-  )
-}
-
-function inOrbit(f: Flight) {
-  const { body, soi } = f.primary
-  const { energy, periapsis, apoapsis, period } = f.orbit
-  const floor = Math.max(f.reliefBound ?? 0, body.atmosphere?.top ?? 0)
-  const radius = body.radius + f.altitude
-  // A hover can have negative energy too. Both apsides must enclose the
-  // ship (allow the same millimetre of roundoff as the campaign guide).
-  return (
-    clearOfSurface(f) &&
-    Number.isFinite(energy) &&
-    energy < 0 &&
-    period !== null &&
-    Number.isFinite(period) &&
-    period > 0 &&
-    periapsis > body.radius + floor &&
-    periapsis <= radius + 0.001 &&
-    apoapsis !== null &&
-    apoapsis >= radius - 0.001 &&
-    apoapsis < soi
-  )
 }
 
 function distinct(a: FieldSample, b: FieldSample) {
@@ -267,7 +227,9 @@ export function createMissionTracker(saved: MissionLedger = emptyMissions()): Mi
       last?.type === 'reading' &&
       (f.time === last.time || readingAngle(last, reading) < baselineDegrees)
     )
-      return `Coast at least ${baselineDegrees}° from the first bearing, then scan at 1×`
+      return canCoastForReading(f)
+        ? `Coast at least ${baselineDegrees}° from the first bearing, then scan at 1×`
+        : `Need ${baselineDegrees}° separation · Check your path in Orbit`
     reading.bodyId = active.bodyId
     reading.time = f.time
     reading.height = f.altitude
@@ -382,7 +344,9 @@ export function createMissionTracker(saved: MissionLedger = emptyMissions()): Mi
       record(active, { ...reading })
       return missionDone(ledger.active!)
         ? 'Reading recorded · File report in Missions'
-        : `First bearing recorded · Coast ${baselineDegrees}° and scan again at 1×`
+        : canCoastForReading(f)
+          ? `First bearing recorded · Coast ${baselineDegrees}° and scan again at 1×`
+          : 'First bearing recorded · Check your path in Orbit'
     },
     stats: () => ({
       active: ledger.active?.kind ?? '',

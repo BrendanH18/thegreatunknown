@@ -1,6 +1,12 @@
-import type { AutopilotLeg, GravitySource, Situation, Vec3 } from '../core/contracts'
+import type {
+  AutopilotLeg,
+  GravitySource,
+  Situation,
+  TransferShortfall,
+  Vec3,
+} from '../core/contracts'
 import { apsisSpeed, conic, kepler, nextApoapsis, nextPeriapsis } from '../physics/kepler'
-import { add, cross, inner, norm, times, unit } from '../physics/vectors'
+import { add, cross, inner, norm, times, unit, vec } from '../physics/vectors'
 import { aim, lowest, passage, surplus } from './arrivalPath'
 import { flyBurn } from './finiteBurn'
 import { approach, engineOf, ignitionOf, lead, towards } from './legs'
@@ -13,7 +19,14 @@ export const reserve = 25
 const round = 0.01
 
 const whole = new Intl.NumberFormat('en', { maximumFractionDigits: 0 })
-const stop = (reason: string): AutopilotLeg => ({ kind: 'stop', reason })
+/** Keep the cause of a stop through the transfer quote's rehearsal. */
+export type ArrivalStop = Extract<AutopilotLeg, { kind: 'stop' }> &
+  TransferShortfall & {
+    /** Cost over budget, or null if an attempted capture had no usable price.
+     * The quote still has to check the heavier ship on this pass. */
+    readonly brakingShortfall?: number | null
+  }
+export const stop = (reason: string): ArrivalStop => ({ kind: 'stop', reason })
 
 /** Delta-v left in the tank. */
 export function available(situation: Situation) {
@@ -22,12 +35,16 @@ export function available(situation: Situation) {
 }
 
 /** Both numbers of a refusal, e.g. "needs 812 m/s · 540 m/s left". */
-export function shortfall(situation: Situation, deltaV: number) {
+export function fuelStop(situation: Situation, action: string, deltaV: number): ArrivalStop {
   const have = available(situation)
   const left = whole.format(Math.floor(have)) + ' m/s left'
+  const shortfallDeltaV = deltaV + reserve - have
   // A lower bound under what the tank holds would contradict the refusal.
-  if (deltaV + reserve <= have) return 'needs more than the ' + left
-  return `needs ${whole.format(Math.ceil(deltaV + reserve))} m/s · ${left}`
+  const reason =
+    shortfallDeltaV > 0
+      ? `${action} needs ${whole.format(Math.ceil(deltaV + reserve))} m/s · ${left}`
+      : action + ' needs more than the ' + left
+  return { kind: 'stop', reason, needsFuel: true, ...(shortfallDeltaV > 0 && { shortfallDeltaV }) }
 }
 
 /** Altitudes in km, as in "104 km" or "104 × 33,012 km". With a nearest far
@@ -124,11 +141,11 @@ function* pushNow(situation: Situation, target: Place, until: number) {
 export function* findCorrection(
   situation: Situation,
   plan: RoutePlan,
-): Generator<void, Correction | string | null, void> {
+): Generator<void, Correction | ArrivalStop | null, void> {
   const { ship, tree, time } = situation
   const target = place(situation, plan.targetId)
   yield
-  if (!target) return 'No stable orbit at ' + sourceOf(tree, plan.targetId).body.name
+  if (!target) return stop('No stable orbit at ' + sourceOf(tree, plan.targetId).body.name)
   if (ship.frameId === plan.targetId) return yield* adjust(situation, target, plan)
   const { source, mu, parking, floor } = target
   // Leaving another body. A push there is better made once clear of it.
@@ -164,10 +181,10 @@ export function* findCorrection(
   }
   const least = Math.min(...choices.map(({ cost }) => cost))
   const best = choices.find(({ cost }) => cost <= 1.2 * least + 1)
-  if (!best) return safe ? null : 'No way back to ' + target.name + ' from here'
+  if (!best) return safe ? null : stop('No way back to ' + target.name + ' from here')
   if (safe && best.cost < 0.3) return null
   if (best.cost <= available(situation) - reserve) return best
-  return safe ? null : `Reaching ${target.name} ${shortfall(situation, best.cost)}`
+  return safe ? null : fuelStop(situation, 'Correcting course to ' + target.name, best.cost)
 }
 
 /** Correct the path towards periapsis at the target's parking radius. Null when
@@ -179,7 +196,7 @@ export function* correction(
 ): Generator<void, AutopilotLeg | null, void> {
   const found = yield* findCorrection(situation, plan)
   if (found === null) return null
-  if (typeof found === 'string') return stop(found)
+  if ('kind' in found) return found
   const { ship, tree } = situation
   const inside = ship.frameId === plan.targetId
   const label = inside ? 'Set the approach to ' : 'Correct course to '
@@ -192,7 +209,7 @@ function* adjust(
   situation: Situation,
   target: Place,
   plan: RoutePlan | null = null,
-): Generator<void, Correction | string | null, void> {
+): Generator<void, Correction | ArrivalStop | null, void> {
   const { ship, time } = situation
   const { name, mu, parking, floor, ceiling } = target
   const low = lowest(ship, mu)
@@ -208,7 +225,7 @@ function* adjust(
   if (safe && (closed || Math.abs(low - parking) <= 0.004 * parking)) return null
   const found = yield* pushNow(situation, target, time)
   if (!found || (!rising && found.time - time >= fallTime(ship, mu, floor)))
-    return safe ? null : 'Too late to climb clear of ' + name
+    return safe ? null : stop('Too late to climb clear of ' + name)
   const budget = available(situation) - reserve
   // Passing above every orbit that holds is no better than passing too low.
   if (safe && low <= ceiling) {
@@ -224,7 +241,7 @@ function* adjust(
     if (found.cost < 0.1 || found.cost > most) return null
   }
   if (found.cost <= budget) return found
-  return safe ? null : `Clearing ${name} ${shortfall(situation, found.cost)}`
+  return safe ? null : fuelStop(situation, 'Clearing ' + name, found.cost)
 }
 
 /** Seconds until an inbound path drops through a radius, or reaches periapsis. */
@@ -296,11 +313,44 @@ export function captureFloor(situation: Situation, targetId: string, excess: num
   return least * (1 + turnLoss(situation, least, arrival / parking))
 }
 
+/** A long braking burn can cost more than turnLoss predicts. Return the
+ * first onward reserve (m/s) the nominal capture can keep, or null if
+ * even spending it all fails. */
+export function* canBrake(
+  situation: Situation,
+  { body, soi }: GravitySource,
+  periapsis: number,
+  excess: number,
+  corrections: number,
+  reserves: readonly number[],
+) {
+  // At sphere entry, energy fixes the speed and angular momentum fixes
+  // its transverse component. The plane is immaterial to a two-body burn.
+  const across = (periapsis * speedAt(body.mu, periapsis, excess)) / soi
+  const inward = Math.sqrt(speedAt(body.mu, soi, excess) ** 2 - across ** 2)
+  const { mass, exhaust } = engineOf(situation)
+  const ship = {
+    ...situation.ship,
+    frameId: body.id,
+    position: vec(soi),
+    velocity: vec(-inward, across),
+    fuel: mass * Math.exp(-corrections / exhaust) - situation.ship.dryMass,
+  }
+  // Keep the reserve aboard. With no spending limit the solver can use
+  // it to lower the far side even when a wider orbit would save a fare.
+  const entry = { ...situation, ship }
+  for (const leave of reserves) {
+    const leg = yield* capture(entry, body.id, leave)
+    if (leg.kind !== 'stop') return leave
+  }
+  return null
+}
+
 /** Climb clear of the target before braking there. */
 function* swerve(situation: Situation, target: Place) {
   const found = yield* adjust(situation, target)
-  if (typeof found === 'string') return stop(found)
-  return found && towards(situation, 'Climb clear of ' + target.name, found.time, found.deltaV)
+  if (!found || 'kind' in found) return found
+  return towards(situation, 'Climb clear of ' + target.name, found.time, found.deltaV)
 }
 
 type Pair = readonly [number, number]
@@ -333,6 +383,9 @@ function* solve(guess: Pair, error: (x: number, y: number) => Pair) {
 export function* capture(
   situation: Situation,
   targetId: string,
+  // A transfer can settle for a wider orbit to keep propellant for the
+  // next leg. This is additional to the steering allowance, in m/s.
+  leave = 0,
 ): Generator<void, AutopilotLeg, void> {
   const { ship, tree, time } = situation
   const target = place(situation, targetId)
@@ -349,7 +402,8 @@ export function* capture(
   const bound = apoapsis !== null && apoapsis <= 1.02 * ceiling
   const toLow = nextPeriapsis(orbit)
   const toHigh = nextApoapsis(orbit)
-  const budget = available(situation) - reserve
+  const afterReserves = available(situation) - reserve - leave
+  const budget = Math.max(0, afterReserves)
   const engine = engineOf(situation)
   const done = (): AutopilotLeg => ({
     kind: 'done',
@@ -395,7 +449,7 @@ export function* capture(
       if (norm(deltaV) <= budget)
         return towards(situation, 'Raise the orbit at ' + name, time + wait, deltaV)
       if (periapsis >= floor) return done()
-      return stop(`A safe orbit ${shortfall(situation, norm(deltaV))}`)
+      return fuelStop(situation, 'A safe orbit', norm(deltaV))
     }
   }
   if (periapsis < floor && toLow !== null && inner(ship.position, ship.velocity) < 0) {
@@ -408,6 +462,13 @@ export function* capture(
   const closed = apoapsis !== null && apoapsis < source.soi
   // A long ellipse leaves the sphere of influence before it comes back around.
   const comes = closed || inner(ship.position, ship.velocity) < 0
+  let rejectedCost = Infinity
+  // On approach, check turn time at each candidate's own burn centre.
+  // On the way out, the late search can move the centre to allow time
+  // to turn, but only after the first estimate fits the fuel budget.
+  function recordRejection(at: number, burn: number, required = burn) {
+    if (required < rejectedCost && (!comes || inTime(situation, at, burn))) rejectedCost = required
+  }
   if (toLow !== null && comes && periapsis >= 0.99 * floor) {
     for (let turn = 0; turn < (closed ? 2 : 1); turn++) {
       const at = time + toLow + turn * (orbit.period ?? 0)
@@ -422,22 +483,25 @@ export function* capture(
         if (high && bound && periapsis >= floor && high > 0.9 * apoapsis) return done()
         const deltaV = yield* shape(at, (r) => [0, apsisSpeed(mu, r, high ?? r)])
         if (!deltaV) return stop('No capture found at ' + name)
-        if (norm(deltaV) > budget) {
-          if (high || nearly === 1) allowance = choice.deltaV - 1.1 * (norm(deltaV) - budget) - 0.01
+        const cost = norm(deltaV)
+        if (cost > budget) {
+          if (turn === 0) recordRejection(at, cost)
+          if (high || nearly === 1) allowance = choice.deltaV - 1.1 * (cost - budget) - 0.01
           nearly = 1
           continue
         }
         const label = !bound ? 'Capture at ' : high ? 'Lower the orbit at ' : 'Circularize at '
-        if (inTime(situation, at, norm(deltaV))) return towards(situation, label + name, at, deltaV)
+        if (inTime(situation, at, cost)) return towards(situation, label + name, at, deltaV)
         break
       }
     }
     const least = arrival - apsisSpeed(mu, periapsis, Math.max(ceiling, periapsis))
     if (bound && periapsis >= floor) return done()
-    if (least > budget) return stop(`Staying at ${name} ${shortfall(situation, least)}`)
+    if (least > budget) return fuelStop(situation, 'Staying at ' + name, least)
   }
 
   // Too late for periapsis. Brake on the way up, into whatever still holds.
+  let triedLate = false
   for (let at = time + approach + 30, i = 0; i < 4; i++) {
     const before = kepler(ship, mu, at - time)
     const r = norm(before.position)
@@ -448,29 +512,51 @@ export function* capture(
       const total = 2 * mu * (1 / radius - 1 / (low + high))
       return [sign * Math.sqrt(Math.max(0, total - level * level)), level] as const
     }
-    const cost = (high: number) => {
+    const immediate = (high: number) => {
       const [radial, level] = goal(high)(r)
       const up = unit(before.position)
       const wanted = add(times(up, radial), cross(orbit.normal, up), level)
-      const later = apsisSpeed(mu, low, high) - apsisSpeed(mu, low, Math.min(high, ceiling))
-      return norm(add(wanted, before.velocity, -1)) + later
+      return norm(add(wanted, before.velocity, -1))
     }
+    const later = (high: number) =>
+      apsisSpeed(mu, low, high) - apsisSpeed(mu, low, Math.min(high, ceiling))
     yield
     // Lowest affordable far side. Cost falls steadily with its height. A ship
     // that is already high comes back around and brakes at the next periapsis.
     let high = Math.max(0.98 * ceiling, Math.min(1.2 * r, 0.9 * source.soi))
     if (1.05 * r > high) break
-    if (cost(high) > 0.98 * budget) break
+    triedLate = true
+    // The search leaves 2% for the finite burn. Include that margin in
+    // the required budget, but not in the ignition time.
+    const fraction = 0.98
+    const first = immediate(high)
+    const least = first + later(high)
+    if (least > fraction * budget) {
+      recordRejection(at, first, least / fraction)
+      break
+    }
     for (let j = 0, below = 1.05 * r; j < 30; j++) {
       const middle = (below + high) / 2
-      if (cost(middle) > 0.98 * budget) below = middle
+      if (immediate(middle) + later(middle) > fraction * budget) below = middle
       else high = middle
     }
     const deltaV = yield* shape(at, goal(high))
-    if (!deltaV || norm(deltaV) > budget) break
-    if (inTime(situation, at, norm(deltaV)))
+    if (!deltaV) break
+    const burn = norm(deltaV)
+    if (burn > budget) {
+      recordRejection(at, burn)
+      break
+    }
+    if (inTime(situation, at, burn))
       return towards(situation, 'Late capture at ' + name, at, deltaV)
-    at += approach - (ignitionOf(situation, at, norm(deltaV)).ignition - time)
+    at += approach - (ignitionOf(situation, at, burn).ignition - time)
   }
-  return stop('Flying past ' + name + ' too fast to stop')
+  // The quote keeps the missed pass unless a full-tank rehearsal succeeds.
+  const missed = stop('Flying past ' + name + ' too fast to stop')
+  if (rejectedCost === Infinity && !triedLate) return missed
+  // Even inbound, a different budget can move the late burn centre and
+  // leave time to turn. Use the new quote for the price in that case.
+  const brakingShortfall = rejectedCost === Infinity ? null : rejectedCost - afterReserves
+  const failure: ArrivalStop = { ...missed, brakingShortfall }
+  return failure
 }

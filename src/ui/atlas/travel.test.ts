@@ -18,7 +18,7 @@ const ready = Object.freeze({
   afterJumpSeconds: 20,
   blocked: null,
 })
-function offer(changes: Partial<JumpQuote> = {}) {
+function offer(changes: Partial<JumpQuote> = {}, destination = 'hyg/2') {
   const quote = Object.freeze({ ...ready, ...changes })
   const sample: AtlasSample = {
     current,
@@ -26,9 +26,9 @@ function offer(changes: Partial<JumpQuote> = {}) {
     description: '',
     revision: 1,
     visited: new Set(),
-    quote: (id) => (id === 'hyg/2' ? quote : null),
+    quote: (id) => (id === destination ? quote : null),
   }
-  return preview(sample, 'hyg/2')
+  return preview(sample, destination)
 }
 
 it('keeps exact affordability even when displayed costs and balances round together', () => {
@@ -50,6 +50,27 @@ it('omits a placeholder price and cooldown for observation and locked drives', (
     expect(result.message).toBe(blocked)
     expect(result.fuel).toBe('')
   }
+})
+
+it('compares unrounded fuel against two fitted fares and explains even a tiny shortage', () => {
+  const fuelKg = 320 / 3
+  expect(offer({ fuelKg, availableKg: 2 * fuelKg }).warning).toBe('')
+  const marginal = offer({ fuelKg, availableKg: 2 * fuelKg - 0.001 })
+  expect(marginal.warning).toContain('≈106.67 kg left · under 0.01 kg short')
+  expect(offer({ fuelKg: 160, availableKg: 230 }).warning).toContain('70 kg left · 90 kg short')
+  expect(offer().warning).toContain('0 kg left · ≈166.67 kg short')
+})
+
+it('omits stranding warnings for Sol, free service and unavailable jumps', () => {
+  expect(offer({}, 'sun').warning).toBe('')
+  for (const changes of [
+    { freeService: true },
+    { fuelKg: 0, availableKg: 0 },
+    { blocked: 'Cut thrust before jumping' },
+    { cooldownSeconds: 0.01 },
+    { availableKg: 166.666 },
+  ])
+    expect(offer(changes).warning).toBe('')
 })
 
 it('fails closed on malformed prices, durations and empty blocking reasons', () => {

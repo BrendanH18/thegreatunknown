@@ -1,11 +1,21 @@
 .tgu.with-entry.landingOpen {
+  /* Level and Rate belong to the landing deck. An orbital heading
+     command would disengage that assist and release its throttle. */
+  & .axes button:is([value='holdDamp'], [value='holds']) {
+    display: none;
+  }
   /* The landing deck takes over the real-time flight instruments.
      Leave the entry warning, flight controls, header and burn abort available. */
   & > .mission,
-  & > .lesson,
   &:not(.cockpit) > .bore,
   & > footer :is(.target, .flight) {
     display: none;
+  }
+  /* Keep the lesson mounted for the pilot's return. Its invitation has
+     its own grid and flex layouts that would otherwise show it again
+     over the landing instruments at some phone sizes. */
+  & > .lesson {
+    display: none !important;
   }
   & > footer {
     display: flex;
@@ -282,8 +292,24 @@
   &.paused .pause svg:first-child {
     display: none;
   }
-  &.paused .pause {
-    color: var(--gold);
+  &.paused header .pause:enabled {
+    color: #061c29;
+    flex-direction: column;
+    width: 44px;
+    gap: 0;
+    border-radius: 5px;
+    background: var(--signal);
+    text-shadow: none;
+    & svg {
+      filter: none;
+    }
+    /* Keep the same tap target and use the current accessible name. */
+    &::after {
+      content: attr(aria-label);
+      font-size: 11px;
+      font-weight: 650;
+      line-height: 1.1;
+    }
   }
   & .mission {
     display: flex;
@@ -303,6 +329,24 @@
     }
     & small {
       margin-bottom: 5px;
+    }
+    &.warning {
+      --signal: #ffca83;
+    }
+    /* Keep the edge and weight even where compact flight omits the
+       heading and icon. The backing stays opaque over a sunlit limb. */
+    &.critical {
+      --signal: #ff8787;
+      --outline: none;
+      color: #ffb3b3;
+      background: #300e15;
+      border-left: 3px solid #ff5151;
+      border-radius: 2px;
+      padding: 3px 8px;
+      font-weight: 700;
+      & svg {
+        display: none;
+      }
     }
   }
   & .bore {
@@ -441,8 +485,7 @@
     font-weight: 650;
   }
   & .scan:enabled:active,
-  & .frameTarget:enabled:active,
-  & .axes button.held {
+  & .frameTarget:enabled:active {
     background: var(--gold);
     color: #121b26;
   }
@@ -469,69 +512,242 @@
     color: var(--ice);
     margin-bottom: 8px;
   }
+  & .axisLabels {
+    display: none;
+  }
   & .axes {
     display: grid;
-    grid-template-columns: repeat(7, 98px);
     gap: 4px;
     & button {
-      font-size: 12px;
-      gap: 4px;
-      background: #152637f7;
+      font-size: 13px;
+      font-weight: 600;
+      line-height: 1.2;
+      gap: 2px 6px;
+      align-content: center;
+      flex-wrap: wrap;
+      background: #0a1b2df2;
+      border-radius: 5px;
+      box-shadow: inset 0 0 0 1px #9ec6e555;
       touch-action: none;
-      overflow: hidden;
+      /* The pressed state below follows the control. A native tap
+         highlight can linger over the dialog that replaces it. */
+      -webkit-tap-highlight-color: transparent;
+      & b {
+        font-weight: inherit;
+      }
+      @media (width < 600px), (height <= 510px) and (width < 720px) {
+        font-size: 12px;
+        & b {
+          display: block;
+          font-size: 17px;
+          line-height: 1.1;
+        }
+      }
+    }
+    & button:is([value='thrust'], [value='cut']) {
+      color: var(--signal);
+      background: #0c2c3bf5;
+      box-shadow: inset 0 0 0 1px #8ddfe3aa;
+    }
+    & button:is([value='holdDamp'], [value='holds']) {
+      color: var(--signal);
+      text-wrap: balance;
+      line-height: 1.1;
+      gap: 2px;
+      @media (width <= 760px), (height <= 510px) {
+        letter-spacing: -0.025em;
+      }
+      @media (width > 760px) and (height > 510px) {
+        flex-flow: column nowrap;
+        padding-block: 3px;
+      }
+      &[aria-pressed='true'] {
+        box-shadow: inset 0 0 0 2px currentColor;
+      }
+    }
+    & button[value='holds']::after {
+      content: '▾';
+    }
+    & button:enabled:is(.held, :active) {
+      background: var(--signal);
+      color: #061424;
+      box-shadow: inset 0 0 0 2px white;
+    }
+    & button:focus-visible {
+      outline-offset: -3px;
     }
     & kbd {
-      max-width: 32px;
-      overflow: hidden;
-      text-overflow: ellipsis;
+      flex: none;
+      padding: 1px 4px;
+      background: #061424;
+      color: var(--ice);
+      border-color: #a1bed3aa;
+    }
+  }
+}
+
+/* The chase camera frames the ship below the sight. Keep the entire
+   space between both banks transparent to the scene and camera drags. */
+@media (min-width: 471px) {
+  .tgu:not(.landingOpen) > section {
+    left: var(--edge);
+    right: var(--edge);
+    transform: none;
+    padding: 0;
+    border: none;
+    background: none;
+    pointer-events: none;
+    & .detail {
+      display: none;
+    }
+  }
+}
+@media (width > 760px), (min-width: 471px) and (max-height: 680px) {
+  .tgu:not(.landingOpen) > section {
+    /* The fourth rotation column pairs Stop rotation and Holds. */
+    --key-width: clamp(44px, 8.5%, 64px);
+    --key-gap: 4px;
+    & :is(.axes, .axisLabels) {
+      gap: var(--key-gap);
+      grid-template-columns: repeat(4, var(--key-width)) 1fr repeat(4, var(--key-width));
+    }
+    & .axes::before {
+      content: '';
+      grid-area: 1/5/3/6;
+    }
+    & .axes button[value='holdDamp'] {
+      grid-area: 1/4;
+    }
+    & .axes button[value='holds'] {
+      grid-area: 2/4;
+    }
+  }
+}
+@media (width > 760px) and (height > 510px) {
+  .tgu:not(.landingOpen) > section {
+    --key-width: min(7.8%, 108px);
+    --key-gap: 6px;
+    & .axisLabels {
+      @media (height > 680px) {
+        display: grid;
+      }
+      margin-bottom: 7px;
+      & small {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        color: var(--signal);
+        text-shadow: var(--outline);
+        &::after {
+          content: '';
+          height: 1px;
+          background: var(--rule);
+          flex: 1;
+        }
+      }
+      & small:first-child {
+        grid-column: 1 / 5;
+      }
+      & small:nth-child(2) {
+        grid-column: 6 / 9;
+      }
+    }
+    & .axes button {
+      min-height: 48px;
+      font-size: 14px;
+    }
+    @media (max-width: 1250px) {
+      & .axes button {
+        flex-direction: column;
+        font-size: 13px;
+      }
+      & .axes kbd {
+        padding-inline: 3px;
+      }
+    }
+    @media (max-width: 960px) {
+      --key-gap: 4px;
+      --key-width: max(52px, 7.2%);
+      & .axes kbd {
+        padding-inline: 2px;
+      }
+    }
+    @media (max-height: 680px) {
+      & .axes button {
+        min-height: 44px;
+      }
     }
   }
 }
 
 .tgu .picker {
+  /* Reserve the toolbar even when a long target list grows upwards. */
   --gap: 14px;
+  --top: calc(min(3vh, 34px) + 52px);
+  --gold: var(--signal);
   position: fixed;
-  inset: calc(env(safe-area-inset-top) + var(--gap)) calc(env(safe-area-inset-right) + var(--edge))
+  inset: calc(env(safe-area-inset-top) + var(--top)) calc(env(safe-area-inset-right) + var(--edge))
     calc(env(safe-area-inset-bottom) + var(--gap)) auto;
   margin: auto 0 0;
   padding: 0;
-  width: min(270px, 100vw - 2 * var(--edge));
+  width: 280px;
+  max-width: calc(100vw - 2 * var(--edge) - env(safe-area-inset-left) - env(safe-area-inset-right));
   box-sizing: border-box;
   max-height: min(
     540px,
-    100dvh - 2 * var(--gap) - env(safe-area-inset-top) - env(safe-area-inset-bottom)
+    100dvh - var(--top) - var(--gap) - env(safe-area-inset-top) - env(safe-area-inset-bottom)
   );
   border: 1px solid var(--rule);
-  border-radius: 6px;
+  border-radius: 10px;
   box-shadow: 0 10px 36px #0008;
-  background: #061120f7;
+  background: #061120;
   color: inherit;
   font-size: 16px;
   pointer-events: auto;
   &:has(.guidance) {
-    width: min(420px, 100vw - 2 * var(--edge));
+    width: 420px;
   }
   & .guidance {
     position: static;
     width: 100%;
+    flex: none;
   }
   &[open] {
     display: flex;
     flex-direction: column;
   }
-  &.charts {
+  &:not([data-kind='targets']) {
     margin: 0;
   }
+  @media (max-width: 760px), (max-height: 510px) {
+    --top: 60px;
+    --gap: 8px;
+    /* Keep all five heading choices visible on a short landscape phone. */
+    &[data-kind='holds'] {
+      --top: var(--gap);
+      margin-block: auto;
+    }
+  }
+  @media (max-width: 470px) {
+    width: 100vw;
+  }
   &::backdrop {
-    background: #01071252;
+    background: #01071280;
     pointer-events: auto;
   }
   & .heading {
     display: flex;
+    flex: none;
     align-items: center;
     justify-content: space-between;
     padding-left: 16px;
     border-bottom: 1px solid var(--rule);
+    background: linear-gradient(115deg, #152e46, #0b1c2e);
+    & h2 {
+      margin: 0;
+      font-size: 18px;
+      letter-spacing: -0.02em;
+    }
     & button {
       color: var(--ice);
       font-size: 14px;
@@ -539,11 +755,21 @@
   }
   & .scrollHint {
     font-size: 13px;
-    color: var(--ice);
+    color: var(--signal);
+    white-space: nowrap;
+  }
+  & .takeover {
+    margin: 0;
+    padding: 8px 16px;
+    color: var(--signal);
+    font-size: 14px;
+    border-bottom: 1px solid var(--rule);
   }
   & .choices {
     overflow: auto;
     overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: var(--rule) transparent;
   }
   & button {
     padding: 6px 16px;
@@ -554,7 +780,12 @@
     justify-content: space-between;
     text-align: left;
     overflow-wrap: anywhere;
+    &:active {
+      background: #193449;
+    }
     &:focus-visible {
+      border-radius: 7px;
+      outline-offset: -4px;
       outline-color: var(--ice);
       background: #233445;
     }
@@ -563,16 +794,88 @@
     }
   }
   & [aria-current] {
-    color: var(--gold);
-    background: #ffc47714;
+    color: var(--signal);
+    background: #a6e8ed14;
     &::after {
       content: '';
+      flex: none;
       width: 10px;
       height: 5px;
       border: solid currentColor;
       border-width: 0 0 2px 2px;
       transform: rotate(-45deg);
     }
+  }
+  &[data-kind='flights'] {
+    & .choices > div {
+      padding-bottom: 6px;
+    }
+    & h3 {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin: 0;
+      padding: 14px 16px 3px;
+      color: var(--signal);
+      font-size: 12px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      &::after {
+        content: '';
+        flex: 1;
+        height: 1px;
+        background: var(--rule);
+      }
+    }
+    & .choices > div:first-child button:first-of-type {
+      font-weight: 700;
+    }
+    /* The groups read down each column. A short landscape phone keeps a
+       narrow scrollable list so the pilot can still see the ship. */
+    @media (height > 510px) {
+      &:has(.choices > :nth-child(4)) {
+        width: 440px;
+        & .choices {
+          display: grid;
+          grid-template: auto auto / repeat(2, minmax(0, 1fr));
+          grid-auto-flow: column;
+        }
+        & .choices > div:nth-child(n + 3) {
+          border-left: 1px solid #c5e0ff2b;
+        }
+        @media (max-width: 450px) {
+          & .choices :is(button, h3) {
+            padding-inline: 12px;
+          }
+        }
+        @media (max-width: 375px) {
+          & .choices :is(button, h3) {
+            padding-inline: 9px;
+          }
+          & .choices button {
+            font-size: 15px;
+            line-height: 1.25;
+            padding-block: 2px;
+            text-wrap: balance;
+          }
+        }
+      }
+    }
+    @media (max-height: 510px) {
+      & h3 {
+        padding-block: 8px 2px;
+      }
+      & .choices > div {
+        padding-bottom: 1px;
+      }
+    }
+  }
+}
+/* In portrait the normal toolbar starts at 4px, with Time warp just below.
+   Cover that second row cleanly without clipping the launcher above it. */
+@media (max-width: 470px) {
+  .tgu:has(> .guidance[hidden]) > .picker {
+    --top: 52px;
   }
 }
 /* Keep time warp centred when there is room. Let the two tool groups
@@ -688,9 +991,6 @@
       bottom: calc(4vh + 169px);
       padding: 6px;
     }
-    & .axes {
-      grid-template-columns: repeat(7, 56px);
-    }
   }
 }
 @media (max-height: 510px) {
@@ -702,7 +1002,7 @@
     }
   }
 }
-@media (min-width: 510px) and (max-height: 680px) {
+@media (min-width: 471px) and (max-height: 680px) {
   .tgu {
     & section {
       inset: auto var(--edge) calc(4vh + 150px);
@@ -713,18 +1013,8 @@
       background: none;
     }
     & .detail,
-    & .axes kbd {
+    &.landingOpen .axes kbd {
       display: none;
-    }
-    & .axes {
-      grid-template-columns: repeat(3, clamp(44px, 8.5vw, 64px)) 1fr repeat(
-          4,
-          clamp(44px, 8.5vw, 64px)
-        );
-      &::before {
-        content: '';
-        grid-area: 1/4/3/5;
-      }
     }
   }
 }
@@ -745,8 +1035,10 @@
       transform: translateX(-50%);
       top: 68px;
     }
-    /* The guidance box takes that row. Warp keys still cap the autopilot. */
-    & .guidance:not([hidden]) ~ header .warp {
+    /* Guidance takes the warp row. A picker borrows the live readings,
+       so keep the inactive header controls out of the feedback row. */
+    & .guidance:not([hidden]) ~ header .warp,
+    &:has(> .picker > .guidance:not([hidden])) > header .warp {
       display: none;
     }
     & .mission {
@@ -789,9 +1081,6 @@
 }
 
 /* Keep the Flights label even when the other tools collapse to icons. */
-.tgu:has(.flights) .picker {
-  background: #061120;
-}
 @media (max-width: 1080px) {
   .tgu:has(.flights) {
     & nav {
@@ -963,6 +1252,42 @@
       grid-area: 2/1/3/-1;
       line-height: 1;
     }
+    /* In the dialog there are no navigation tools alongside Abort.
+       Keep the phase and its action together above the readings. */
+    & .picker .guidance {
+      padding: 5px 6px 7px;
+      /* Coast, steering and burns use two, three and four readings. */
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+      & .phase {
+        grid-area: 1/1/2/9;
+        line-height: 1.25;
+      }
+      &[data-auto] .phase {
+        flex-direction: column;
+        & .dot {
+          display: none;
+        }
+        & .step {
+          max-width: none;
+        }
+      }
+      & .abort {
+        grid-area: 1/9/2/-1;
+        width: auto;
+        padding-inline: 6px;
+        justify-self: end;
+      }
+      & div {
+        grid-row: 2;
+        grid-column: span 3;
+      }
+      &[data-auto='steering'] div {
+        grid-column: span 4;
+      }
+      &:is([data-auto='coasting'], [data-auto='planning']) div {
+        grid-column: span 6;
+      }
+    }
   }
 }
 @media (min-width: 510px) and (max-height: 510px) {
@@ -1002,7 +1327,7 @@
       & .guidance[hidden] ~ .mission {
         position: absolute;
         top: 4px;
-        max-width: calc(100% - 288px);
+        max-width: calc(100% - 2 * var(--edge) - 288px);
       }
     }
   }
@@ -1100,7 +1425,6 @@
 .tgu:has(> .lesson[data-stage='pause']) .pause,
 .tgu-orbit input[data-lesson-field],
 .tgu-orbit:has(.lesson[data-stage='add']) .apply:enabled,
-.tgu-orbit:has(.lesson[data-stage='review']) .clearPlan,
 .tgu-orbit:has(.lesson[data-stage='reset']) .pick button,
 .tgu-orbit:has(.lesson[data-stage='consent']) .execute:enabled {
   box-shadow:
@@ -1219,6 +1543,67 @@
   }
 }
 
+/* Abort occupies the speaker's usual header slot. Keep the disclosure
+   beside its choices on the tray's sound row, including on the second tap. */
+@media (width < 388px) and (480px <= height <= 600px) {
+  #hud:has(
+      .tgu.cockpit:not(.paused, .landingOpen, [hidden])
+        > .guidance:not([hidden])
+        ~ section:not([hidden])
+    )
+    > .flight-sound:not([hidden])
+    .soundOptions {
+    position: static;
+  }
+}
+
+/* A strip above the keys crosses the cockpit horizon on mid-height phones.
+   Use the gap below the sight, leaving two keys and their gaps on each side. */
+@media (width <= 470px) and (568px <= height <= 830px) {
+  .tgu.cockpit:not(.paused, .landingOpen) > section:not([hidden]) .detail {
+    position: absolute;
+    inset: auto max(96px, 25%) 0;
+    margin: 0;
+    line-height: 1.15;
+    text-wrap: balance;
+  }
+}
+
+.tgu .detail dl {
+  display: none;
+}
+.tgu.cockpit:not(.landingOpen) > section:not([hidden]) .detail.insetReadings {
+  display: block;
+  position: absolute;
+  inset: auto max(96px, 25%) 0;
+  border-radius: 4px;
+  margin: 0;
+  padding: 3px 5px;
+  font-size: 12px;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  & .traySummary {
+    display: none;
+  }
+  & dl {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    column-gap: 3px;
+    text-align: left;
+    margin: 0;
+    color: var(--signal);
+  }
+  & dd {
+    margin: 0;
+    text-align: right;
+    color: var(--ice);
+  }
+  & abbr {
+    text-decoration: none;
+  }
+}
+
 /* The pause strip owns its own row. On short displays the controls and
    readings can require more height than remains under enlarged text. */
 #hud:has(> #credits):not(:has(dialog[open])) > div:not([hidden]) > .tgu.paused:not([hidden]) {
@@ -1256,8 +1641,19 @@
       & footer {
         bottom: 8px;
       }
-      &:not(:has(> .lesson)) > .guidance[hidden] ~ .mission {
+      &:not(:has(> .lesson)):has(> section[hidden]) > .guidance[hidden] ~ .mission {
         margin-top: 74px;
+      }
+      /* The credits lift the instruments. Keep the objective directly
+         below Replay instead of anchoring it to the centre of the view. */
+      &:has(> section[hidden]) > .guidance[hidden] ~ .lesson[data-stage='replay'] ~ .mission {
+        position: static;
+        margin-top: 4px;
+        font-size: 13px;
+        max-width: none;
+        & small {
+          display: none;
+        }
       }
       &:has(> section[hidden]) > .lesson[data-stage='offer'] {
         display: flex;
@@ -1276,10 +1672,25 @@
       &:has(> .guidance:not([hidden])) {
         min-height: 480px;
       }
+      /* Leave room above the disabled keys for the timer or the last
+         flight message. Chase also needs a row for the tray summary. */
+      &:not(.landingOpen):has(> section:not([hidden])) {
+        min-height: clamp(480px, 100dvh, 528px);
+        & > section {
+          bottom: 176px;
+          padding: 0;
+          border: 0;
+        }
+      }
     }
   }
 }
 
+/* Leave two short lines for the saved burn action on narrow phones. */
+.tgu .lesson[data-resumable] button.lessonStart {
+  min-width: 82px;
+  text-wrap: balance;
+}
 .tgu.stationOpen {
   & > :is(footer, section, .guidance, .bore, .lesson, .mission),
   & > header :is(.warp, .cycleView, .recenter, .openAutopilot, .maps) {
@@ -1305,13 +1716,13 @@
   &:not(:has(dialog[open])) > .flight-sound:not([hidden]) {
     @media (orientation: portrait), (height <= 715px) {
       top: calc(56px + env(safe-area-inset-top)) !important;
-      left: max(8px, env(safe-area-inset-left));
-      right: auto !important;
+      /* Portrait phones can keep sound at the right end of the warp row. */
+      @media (width > 470px), (height < 480px) {
+        left: max(8px, env(safe-area-inset-left));
+        right: auto !important;
+      }
       width: max-content;
       max-width: calc(56vw - env(safe-area-inset-left));
-      padding: 0 3px;
-      background: #07131dcc;
-      border-radius: 6px;
       @media (orientation: portrait) {
         max-width: calc(100vw - 20px - env(safe-area-inset-left) - env(safe-area-inset-right));
       }

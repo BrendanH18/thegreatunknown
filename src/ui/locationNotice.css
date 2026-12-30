@@ -1,0 +1,154 @@
+.tgu .locationNotice {
+  display: flex;
+  align-items: center;
+  gap: 4px 10px;
+  flex-wrap: wrap;
+  padding: 10px 12px;
+  margin-top: clamp(14px, 4vh, 42px);
+  max-width: 396px;
+  border-left: 3px solid var(--gold);
+  border-radius: 5px;
+  background: #081929f5;
+  color: var(--ice);
+  font-size: 14px;
+  & div {
+    flex: 1 1 100%;
+  }
+  & strong {
+    display: block;
+    font-weight: 650;
+    text-transform: none;
+    letter-spacing: normal;
+    font-size: 16px;
+    color: #fff;
+  }
+  & a {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: auto;
+    min-height: 44px;
+    padding: 0 12px;
+    background: #8ae1dc;
+    border-radius: 5px;
+    font-weight: 650;
+    color: #061120;
+    text-shadow: none;
+    text-decoration: none;
+  }
+  & button {
+    padding: 0 12px;
+    color: var(--ice);
+    min-height: 44px;
+  }
+  & a:hover,
+  & a:focus-visible {
+    outline: 2px solid white;
+    outline-offset: 2px;
+  }
+  & ~ .mission:not(.feedback) {
+    display: none;
+  }
+}
+
+/* The link and the optional sound choice share a narrow strip of sky.
+   Restore sound as soon as the pilot leaves the link explanation. */
+#hud:has(.tgu:not([hidden]) > .locationNotice) > .flight-sound:not([hidden]) {
+  visibility: hidden;
+}
+
+.sharedPreview {
+  width: min(25rem, calc(100% - 5rem));
+  max-height: calc(100dvh - 5rem);
+  overflow: auto;
+  pointer-events: auto;
+  margin: auto;
+  padding: 1.25rem;
+  border: 1px solid #365169;
+  border-radius: 14px;
+  background: #081523fa;
+  color: #f2f7fe;
+  font:
+    0.95rem/1.45 system-ui,
+    sans-serif;
+  &::backdrop {
+    background: #010a1659;
+  }
+  & h2 {
+    margin: 0;
+    font-size: 1.35rem;
+    font-weight: 600;
+  }
+  & p {
+    margin: 0.8rem 0;
+  }
+  & #shared-save {
+    padding: 0.7rem 0.9rem;
+    border-left: 3px solid #8ce3df;
+    border-radius: 5px;
+    color: #c4daed;
+    background: #12263b;
+    overflow-wrap: anywhere;
+    font-size: 0.875rem;
+  }
+  & strong {
+    display: block;
+    margin-bottom: 0.2rem;
+    color: #f2f7fe;
+  }
+  & a,
+  & button {
+    display: inline-flex;
+    box-sizing: border-box;
+    justify-content: center;
+    align-items: center;
+    width: 100%;
+    min-height: 44px;
+    margin-top: 0.45rem;
+    padding: 0.6rem;
+    border-radius: 7px;
+    font: inherit;
+    font-weight: 600;
+    text-decoration: none;
+    cursor: pointer;
+    background: #8ce3df;
+    color: #061120;
+  }
+  & button,
+  & a + a {
+    background: #142639;
+    border: 1px solid #405872;
+    color: #f2f7fe;
+  }
+  & :is(button, a):focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: 2px;
+  }
+  @media (max-height: 510px) {
+    padding: 0.75rem 1rem;
+    max-height: calc(100dvh - 3rem);
+    & p {
+      margin: 0.35rem 0;
+    }
+    & a:only-of-type,
+    & a + a,
+    & button {
+      width: calc(50% - 0.25rem);
+    }
+    & button {
+      margin-left: 0.5rem;
+    }
+  }
+}
+@media (max-width: 470px) {
+  .tgu .locationNotice {
+    margin-top: 74px;
+  }
+}
+@media (max-height: 510px) {
+  .tgu .locationNotice {
+    font-size: 13px;
+    margin-top: 6px;
+    padding: 6px 10px;
+  }
+}

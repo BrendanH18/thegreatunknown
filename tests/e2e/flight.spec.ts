@@ -85,8 +85,36 @@ test('missing map leaves a readable retry and no live flight', async ({ page }) 
   await page.route('**/worlds/earth/**', (route) => route.abort())
   await page.goto('/play?mode=sol')
   await expect(page.locator('#retry')).toBeVisible({ timeout: 25000 })
+  await expect(page.getByRole('button', { name: 'Restart flight' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Retry loading' })).toBeHidden()
   await expect(page.locator('#space')).toBeHidden()
   await expect(page.locator('.tgu')).toHaveCount(0)
+})
+
+test('waiting for slow Earth imagery is distinct from a failed launch', async ({ page }) => {
+  test.setTimeout(60000)
+  let release!: () => void
+  const gate = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  await page.route('**/worlds/earth/cloud.webp', async (route) => {
+    await gate
+    await route.continue()
+  })
+  const retry = page.getByRole('button', { name: 'Retry loading' })
+  try {
+    await page.goto('/play?mode=sol', { waitUntil: 'domcontentloaded' })
+    await expect(retry).toBeInViewport({ ratio: 1, timeout: 15000 })
+    // The release collector uses this control as the terminal failure signal.
+    await expect(page.locator('#retry')).toBeHidden()
+    await expect(page.locator('body')).not.toHaveAttribute('data-flight', 'active')
+  } finally {
+    release()
+  }
+  await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', { timeout: 30000 })
+  await expect(retry).toBeHidden()
+  await expect(page.locator('#retry')).toBeHidden()
+  await expect(page.locator('#space')).toBeFocused()
 })
 
 // Leave while the opening is still waiting for its cloud layer.

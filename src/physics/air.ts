@@ -4,6 +4,11 @@ import type { AirReading, Body, State } from '../core/contracts'
 const areaM2 = 8
 const cd = 1.5
 
+/** Drag force per metre per second of airspeed, in kg/s. */
+export function dragFactor(density: number, speed: number) {
+  return 0.5 * density * cd * areaM2 * speed
+}
+
 export function airSample() {
   return {
     acceleration: { x: 0, y: 0, z: 0 },
@@ -64,7 +69,7 @@ export function evaluateAir(
   const y = v.y - spinRate * (pole.z * p.x - pole.x * p.z)
   const z = v.z - spinRate * (pole.x * p.y - pole.y * p.x)
   const speed = Math.sqrt(x * x + y * y + z * z)
-  const factor = 0.5 * density * cd * areaM2 * speed
+  const factor = dragFactor(density, speed)
   const rate = factor / massKg
   const dissipation = factor * speed * speed
   const inertial = -factor * (x * v.x + y * v.y + z * v.z)

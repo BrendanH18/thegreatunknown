@@ -1,8 +1,9 @@
 import type { Burn, Dispatch, PlanningDisplay, Session } from '../core/contracts'
 import { burnKeys as fields, pilotPlan } from '../core/burns'
+import { wholeReading } from '../core/labels'
 import { horizon } from './glass'
 import { jumpReserve, reserveWarning } from './jumpReserve'
-import { lunarDraft } from './lunarDraft'
+import { courseDraft } from './lunarDraft'
 import { assess, burnName, cost, delay, edit, problem } from './orbitPlan'
 import { orbitPlot, timeAt, type Track } from './orbitPlot'
 import { disable, measure, write } from './readings'
@@ -10,17 +11,46 @@ import type { LessonEditor } from './lesson'
 import './system.css'
 import './orbit.css'
 
+// The chart is recreated when reopened. Remember which delays have actually
+// elapsed in this flight. A restored plan with no history gets full precision.
+const originalDelay = new WeakMap<Burn, number>()
+
+function preciseDelay(time: number, reference: number) {
+  const offset = time - reference
+  const rounded = Number(offset.toFixed(6))
+  return rounded + reference === time ? rounded : offset
+}
+
+// Never present a future burn as zero seconds away.
+function shortDelay(seconds: number) {
+  return Number(seconds.toFixed(3)) || seconds
+}
+
+const teachingSteps = new Set([
+  'edit',
+  'correct',
+  'add',
+  'revise',
+  'late',
+  'replan',
+  'update',
+  'compare',
+  'consent',
+  'done',
+])
+
 const markup = `
 <header><h2>${horizon}Orbit planner</h2><button>Return to flight</button></header>
 <section>
   <div class="legs">
+    <div class="mapStatus"></div>
     <select aria-label="Forecast leg"></select>
     <button aria-pressed="false">Close-up</button>
   </div>
   <canvas role="img" aria-label="Projected patched conics"></canvas>
   <div class="empty" hidden>Prediction unavailable</div>
   <div class="orbitNotes">
-    <div class="legend">Planes unfolded · True radii <span>■ Drag burn</span></div>
+    <div class="legend">Planes unfolded · True radii <span></span></div>
     <div class="geometry"></div>
     <div class="route"></div>
     <div class="approach"></div>
@@ -29,6 +59,7 @@ const markup = `
 <aside>
   <div class="forecast" role="status"></div>
   <div class="editor">
+  <div class="altitudeDetail" aria-hidden="true"></div>
   <div class="live"></div>
   <div class="apsides"></div>
   <details class="manualMoon">
@@ -36,11 +67,12 @@ const markup = `
     <p>Start a fresh Sol flight with the stock engine and a full tank. This device keeps your previous Sol flight. Select Moon, then Orbit → Moon course.</p>
   </details>
   <div class="lunar" hidden></div>
+  <div id="burnFields">
   <div class="pick"><select aria-label="Planned burn"></select><button>+ New</button></div>
   <div class="clock"></div>
   ${fields
     .map((key, i) => {
-      const label = ['T+ (s)', 'Prograde', 'Normal', 'Radial'][i]
+      const label = ['<span class="timeLabel">T+ (s)</span>', 'Prograde', 'Normal', 'Radial'][i]
       const slider = `<input aria-label="Adjust ${key}" type="range" step="1">`
       return `<div class="component"><label>${label}
         <input type="number" name="${key}" step="any" aria-label="${key} ${i ? 'in metres per second' : 'in seconds from reference'}"></label>
@@ -48,14 +80,22 @@ const markup = `
     })
     .join('')}
   <div class="budget"></div>
+  </div>
   <div class="jumpReserve" id="burn-reserve" role="status"></div>
   <div class="validation" role="status"></div>
-  <div class="actions"><button class="remove">Delete</button><button class="apply" aria-describedby="burn-reserve"></button>
-  <div class="model">Plan assumes instant burns. Execute uses fuel at 1×.</div>
-  <button class="execute" aria-describedby="burn-reserve">Execute next burn</button></div>
+  <div class="actions"><button class="remove">Delete</button><button class="apply" aria-describedby="burn-reserve"></button></div>
+  <div class="approval">
+    <div class="burnSummary"></div>
+    <div class="model" id="burn-model"><span>Preview assumes instant thrust. </span>Execute uses fuel at 1×.</div>
+    <button class="execute" aria-describedby="burn-model burn-reserve">Execute next burn</button>
+  </div>
+  <button class="editPlan" aria-expanded="false" aria-controls="burnFields">Edit plan</button>
   <button class="clearPlan" hidden>Clear all burns</button>
   <div class="message" role="status"></div>
-  <details><summary>Flight model and units</summary><p><span class="epochNote"></span> T+ is measured from the paused flight time. Velocity components in m/s. Forecast uses instantaneous burns, without drag or manual thrust. Pe and Ap mark sampled periapsis and apoapsis. All radii from centre. Each patched conic is shown face-on in the direction of travel. The chart preserves sample radii and swept angles, omitting tilt between planes. Drag a square along the existing forecast or use the time field or slider. Ticks mark planned burns. The ring shows the draft until you apply it. ≈ marks interpolation between samples.</p></details>
+  <details class="flightModel"><summary>Flight model and units</summary>
+    <p class="chartData"></p>
+    <p><span class="epochNote"></span> T+ is measured from the paused flight time. Velocity components in m/s. Forecast uses instantaneous burns, without atmospheric drag or manual thrust. Pe and Ap mark sampled periapsis and apoapsis. All radii from centre. Each patched conic is shown face-on in the direction of travel. The chart preserves sample radii and swept angles, omitting tilt between planes. Drag a square along the existing forecast or use the time field or slider. Ticks mark planned burns. The ring shows the draft until you apply it. ≈ marks a rounded delay or interpolation between samples.</p>
+  </details>
   </div>
 </aside>`
 
@@ -89,18 +129,36 @@ export function createOrbit(
   const remove = find('.remove')
   const clear = find('.clearPlan')
   const execute = find('.execute')
+  const editPlan = find('.editPlan')
   const canvas = find<HTMLCanvasElement>('canvas')
   const chart = orbitPlot(canvas)
   const status = find('.validation')
   const warning = find('.jumpReserve')
   let reserve: ReturnType<typeof jumpReserve> = null
   const editor = find<HTMLElement>('.editor')
+  const tips = dialog.getElementsByClassName('lesson')
+  const chartData = find<HTMLElement>('.chartData')
+  const readings = dialog.querySelectorAll(
+    '.forecast, .live, .apsides, .geometry, .route, .approach',
+  )
   const geometry = find<HTMLElement>('.geometry')
   const dragHint = find<HTMLElement>('.legend span')
   const ticks = find<HTMLElement>('.ticks')
+  const timeLabel = find<HTMLElement>('.timeLabel')
   let track: Track = []
-  let drag: { id: number; x: number; y: number; original: string; dirty: boolean } | undefined
+  let drag:
+    | {
+        id: number
+        x: number
+        y: number
+        original: string
+        epoch: number | undefined
+        dirty: boolean
+      }
+    | undefined
   let plan: Burn[] = []
+  let offsets = new Map<number, number>()
+  let epoch: number | undefined
   let selected = -1
   let reference = NaN
   let now = 0,
@@ -115,14 +173,15 @@ export function createOrbit(
   let impulses: number | undefined
   let frame = ''
   let guiding = false
+  let lesson = false
   /** The pilot's plan behind a burn of the autopilot's, else null. */
   let own: readonly Burn[] | null = null
   /** What comes back when the computer stops. Not a burn that it has started. */
   let behind: readonly Burn[] | null = null
   let follow = false
-  let requested: number | undefined
+  let requested: { time: number; offset: number } | undefined
   let snapshot: LessonEditor | undefined
-  const moon = lunarDraft(find('.lunar'), () => {
+  const course = courseDraft(find('.lunar'), () => {
     next = 0
   })
 
@@ -132,6 +191,7 @@ export function createOrbit(
     const change = () => {
       dirty = true
       if (key === 'time') {
+        epoch = undefined
         follow = true
         next = Math.min(next, performance.now() + 40)
       }
@@ -151,20 +211,25 @@ export function createOrbit(
   function draft(): Burn {
     const burn = { time: 0, prograde: 0, normal: 0, radial: 0 }
     for (const c of controls) burn[c.key] = c.number.valueAsNumber
-    burn.time += reference
+    // Only an actual T+ edit can move a scheduled burn.
+    burn.time = epoch ?? burn.time + reference
     return burn
   }
   function populate(node?: Burn) {
     const absolute = node?.time ?? (plan.at(-1)?.time ?? now) + 60
     const offset = absolute - reference
-    // Keep decimal T+ concise only when the precise scheduled epoch survives.
-    const rounded = Number(offset.toFixed(6))
-    const kept = rounded + reference === absolute ? rounded : offset
+    epoch = absolute
+    // Preserve the pilot's decimals at the original pause, including after
+    // Reset. Only shorten a computed delay, never a Moon course suggestion.
+    const original = offsets.get(absolute)
     const computed = !node || (own !== null && node === plan[0])
+    const elapsed = original !== undefined && original + reference !== absolute
+    const shown =
+      computed || elapsed ? shortDelay(offset) : (original ?? preciseDelay(absolute, reference))
     for (const { key, number, slider } of controls) {
-      const value = key === 'time' ? kept : (node?.[key] ?? 0)
+      const value = node?.[key] ?? 0
       // Nobody typed the decimals of a fresh burn or of the autopilot's.
-      number.value = String(computed ? Number(value.toFixed(1)) : value)
+      number.value = String(key === 'time' ? shown : computed ? Number(value.toFixed(1)) : value)
       slider.value = number.value
     }
   }
@@ -182,7 +247,7 @@ export function createOrbit(
   }
   function validate() {
     snapshot = undefined
-    moon.lock(dirty)
+    course.lock(dirty)
     const node = draft()
     const edited = edit(plan, selected, node)
     // What applying it would leave. The autopilot's burn is not the pilot's to pay.
@@ -202,7 +267,13 @@ export function createOrbit(
       `Δv  ${Number.isFinite(sum) ? sum.toFixed(1) : '—'} / ${budget.toFixed(1)} m/s`,
     )
     write(find('.clock'), `From now ${delay(node.time - now)} · Δv in m/s`)
-    write(find('.epochNote'), `T₀ ${reference} s from J2000 TDB.`)
+    const time = controls[0]!.number
+    const approximate = epoch !== undefined && time.valueAsNumber + reference !== epoch
+    write(timeLabel, approximate ? 'T+ (s) ≈' : 'T+ (s)')
+    const exact = approximate ? ` Exact T+ ${node.time - reference} s.` : ''
+    const description = approximate ? 'Rounded.' + exact : null
+    if (time.ariaDescription !== description) time.ariaDescription = description
+    write(find('.epochNote'), `T₀ ${reference} s from J2000 TDB.${exact}`)
     const timeline = controls[0]!.slider
     const reading = timeline.value + ' seconds from now'
     if (timeline.ariaValueText !== reading) timeline.ariaValueText = reading
@@ -233,6 +304,18 @@ export function createOrbit(
     showSelection()
     edited?.()
   }
+  function expandEditor(expand: boolean) {
+    editPlan.ariaExpanded = String(expand)
+    write(editPlan, expand ? 'Hide editor' : 'Edit plan')
+  }
+  editPlan.onclick = () => {
+    const expand = editPlan.ariaExpanded !== 'true'
+    expandEditor(expand)
+    if (expand) {
+      pick.focus({ preventScroll: true })
+      showSelection()
+    } else editor.scrollTop = 0
+  }
   function showSelection() {
     editor.scrollTop = 0
     const bottom = controls[0]!.number.getBoundingClientRect().bottom
@@ -257,10 +340,19 @@ export function createOrbit(
   // Keep the selected burn and T+ in view when that or a new hint shrinks
   // the editor, without resetting the user's scroll on ordinary HUD updates.
   const resize = new ResizeObserver(() => {
+    // On accepting a lesson burn the picker folds away. Keep the next Tab
+    // on Review, without leaving Enter on a button that can arm thrust.
+    if (
+      tips[0]?.getAttribute('data-stage') === 'compare' &&
+      editPlan.ariaExpanded !== 'true' &&
+      (document.activeElement === pick || document.activeElement === document.body)
+    )
+      find<HTMLElement>('.brief').focus({ preventScroll: true })
     if (document.activeElement === pick) showSelection()
     else if (document.activeElement === controls[0]!.number) revealTime()
   })
   resize.observe(editor)
+  resize.observe(find('.altitudeDetail'))
   // The Moon course can return after a draft becomes a planned burn.
   // Its row moves the time field without resizing the editor itself.
   resize.observe(find('.lunar'))
@@ -289,6 +381,7 @@ export function createOrbit(
       x: e.clientX,
       y: e.clientY,
       original: controls[0]!.number.value,
+      epoch,
       dirty,
     }
     revealTime()
@@ -306,7 +399,8 @@ export function createOrbit(
   }
   canvas.onpointercancel = canvas.onlostpointercapture = (e) => {
     if (e.pointerId !== drag?.id) return
-    controls[0]!.number.value = drag.original
+    controls[0]!.number.value = controls[0]!.slider.value = drag.original
+    epoch = drag.epoch
     dirty = drag.dirty
     drag = undefined
     next = 0
@@ -315,11 +409,15 @@ export function createOrbit(
   }
   function submit(nodes: Burn[], focusTime?: number) {
     // Invalidate synchronously, including the gap before the next HUD sample.
-    moon.invalidate()
+    course.invalidate()
     ready = false
     execute.disabled = true
     snapshot = undefined
-    requested = focusTime
+    requested =
+      focusTime === undefined
+        ? undefined
+        : { time: focusTime, offset: controls[0]!.number.valueAsNumber }
+    if (editPlan.ariaExpanded === 'true') expandEditor(false)
     // Apply may become disabled on the very next sample. Keep keyboard
     // focus in the editor without implicitly arming the execution button.
     pick.focus({ preventScroll: true })
@@ -357,6 +455,7 @@ export function createOrbit(
     lessonEditor(): LessonEditor {
       return (snapshot ??= Object.freeze({
         draft: dirty ? Object.freeze(draft()) : null,
+        newBurn: selected === plan.length,
         canExecute: !execute.disabled && Number.isFinite(reference),
       }))
     },
@@ -365,9 +464,11 @@ export function createOrbit(
       const { flight, settings, message, planner } = session
       const { ship, trajectory, nodes, primary, orbit, controls: axes } = flight
       const changed = !samePlan(nodes, plan) || !own !== !planner?.own
+      const teaching = teachingSteps.has(tips[0]?.getAttribute('data-stage') ?? '')
       if (
         stamp < next &&
         !changed &&
+        teaching === lesson &&
         state === planner?.state &&
         impulses === planner?.impulses &&
         guiding === !!planner?.guidance &&
@@ -379,8 +480,9 @@ export function createOrbit(
       )
         return
       if (changed || now !== flight.time || frame !== primary.body.id || budget !== ship.deltaV)
-        moon.invalidate()
+        course.invalidate()
       state = planner?.state
+      lesson = teaching
       impulses = planner?.impulses
       guiding = !!planner?.guidance
       own = planner?.own ?? null
@@ -392,6 +494,8 @@ export function createOrbit(
       reserve = jumpReserve(session)
       const points = trajectory?.points ?? []
       const result = assess(planner, points, nodes, now, frame)
+      const coast = planner?.coastRate ?? 1
+      write(execute, coast > 1 ? `Coast at ${coast}× and execute next burn` : 'Execute next burn')
       forecast = result.forecast
       write(find('.forecast'), result.summary)
       write(find('.empty'), state === 'computing' ? 'Computing path…' : 'Prediction unavailable')
@@ -400,12 +504,22 @@ export function createOrbit(
         !!forecast &&
         editable &&
         forecast.legs.every((l) => flight.sources.some((s) => s.body.id === l.id))
+      dialog.classList.toggle('teaching', lesson && ready)
+      if (lesson) {
+        write(
+          find('.mapStatus'),
+          `${primary.body.name} · ${flight.paused ? 'Paused' : flight.warp + '×'}`,
+        )
+      }
       const safe = settings.palette === 'colorblind'
       dialog.classList.toggle('safe', safe)
-      const thrust = Math.round(100 * axes.throttle)
+      const thrust =
+        ship.fuel > 0
+          ? 'Manual thrust ' + wholeReading(100 * axes.throttle) + '%'
+          : 'No fuel · No thrust'
       write(
         find('.live'),
-        `${primary.body.name} · ${flight.paused ? 'Paused' : flight.warp + '×'} · Manual thrust ${thrust}%`,
+        `${primary.body.name} · ${flight.paused ? 'Paused' : flight.warp + '×'} · ${thrust}`,
       )
       write(
         find('.apsides'),
@@ -422,6 +536,20 @@ export function createOrbit(
 
       if (changed || !Number.isFinite(reference)) {
         drag = undefined
+        // Applying a velocity edit replaces all node objects. Match those
+        // copies by epoch and drop any offsets no longer in the plan.
+        offsets = new Map(
+          nodes.map((node) => {
+            const initial =
+              requested?.time === node.time
+                ? requested.offset
+                : (offsets.get(node.time) ??
+                  originalDelay.get(node) ??
+                  preciseDelay(node.time, now))
+            originalDelay.set(node, initial)
+            return [node.time, initial]
+          }),
+        )
         plan = nodes.map((n) => ({ ...n }))
         pick.length = 0
         plan.forEach((n, i) => option(pick, i, `${burnName(i, !!own)} · ${delay(n.time - now)}`))
@@ -429,12 +557,27 @@ export function createOrbit(
         select(
           Math.max(
             0,
-            plan.findIndex((n) => n.time === requested),
+            plan.findIndex((n) => n.time === requested?.time),
           ),
         )
         requested = undefined
+        const burn = plan[0]
+        const seconds = burn ? shortDelay(burn.time - now) : 0
+        const rounded = burn && seconds + now !== burn.time
+        const summary = find('.burnSummary')
+        const components = burn
+          ? [
+              burn.prograde && `Prograde ${burn.prograde} m/s`,
+              burn.normal && `Normal ${burn.normal} m/s`,
+              burn.radial && `Radial ${burn.radial} m/s`,
+            ]
+              .filter(Boolean)
+              .join(' · ')
+          : ''
+        summary.classList.toggle('surveyTurn', !!(session.firstBearing && burn?.normal))
+        write(summary, burn ? `${components} · T+${rounded ? '≈' : ''}${seconds} s` : '')
       }
-      const suggestion = moon.update(session, ready)
+      const suggestion = course.update(session, ready)
       if (suggestion && !dirty && !plan.length && reference === now) {
         populate(suggestion)
         dirty = follow = true
@@ -499,12 +642,14 @@ export function createOrbit(
             .join(' · '),
         )
         const view = chart.draw(
-          { flight, body, leg, detail, cursor: time, safe, automatic: !!own },
+          { flight, body, leg, detail, cursor: time, safe, automatic: !!own, lesson },
           changed,
         )
         track = view?.track ?? []
         write(geometry, view?.readout ?? '')
-        write(dragHint, track.some((v) => v.burn >= 0) ? '■ Drag burn' : 'Patched conics')
+        const draggable = editable && track.some((v) => v.burn >= 0)
+        dragHint.classList.toggle('draggable', draggable)
+        write(dragHint, draggable ? '■ Drag to adjust burn time' : 'Patched conics')
         disable(zoom, !view?.canZoom)
         if (zoom.disabled) {
           detail = false
@@ -521,6 +666,13 @@ export function createOrbit(
         write(route, primary.body.name + ' radius ' + measure(primary.body.radius))
       }
       if (leg) follow = false
+      if (lesson)
+        write(
+          chartData,
+          Array.from(readings, (el) => el.textContent)
+            .filter(Boolean)
+            .join('\n'),
+        )
       next = stamp + 200
       this.samples++
     },

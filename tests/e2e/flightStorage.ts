@@ -41,6 +41,7 @@ export function flightStorage(page: Page, mode: Mode, signedIn = false) {
             system: snapshot.system.id,
             mode: snapshot.journal.mode,
             surveys: snapshot.journal.discoveries.length,
+            samples: snapshot.journal.sampled.length,
             frame: snapshot.ship.frameId,
             landed: snapshot.ship.landed,
             berth: 'shipLog' in record && record.shipLog.berth?.bodyId,

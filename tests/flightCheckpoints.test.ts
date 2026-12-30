@@ -1,6 +1,8 @@
 import { readFileSync } from 'node:fs'
 import { afterEach, expect, test, vi } from 'vitest'
+import type { FlightPlayer } from '../src/cloud/player'
 import { arrivalTime, arrive, circularStart } from '../src/flight/arrival'
+import { flightProgress } from '../src/flight/flightProgress'
 import { restoredShip } from '../src/flight/journeyOrbit'
 import { overBudget } from '../src/flight/planning'
 import { verifyFlight } from '../src/game/flightRecord'
@@ -16,16 +18,22 @@ const earth = sol.bodies.find((body) => body.id === 'earth')!
 const moon = sol.bodies.find((body) => body.id === 'moon')!
 afterEach(() => vi.unstubAllGlobals())
 
-test('the flight status explains why a ship below the terrain envelope must wait', () => {
-  const ship = circularStart(moon, arrivalTime, 13_000, 0, 0, 90)
-  const run = openJourney(sol, 1, 'sol', { ship, time: arrivalTime })
-  try {
-    expect(run.log.saveProblem()).toMatch(/terrain/)
-    expect(() => run.log.checkpoint()).toThrow(/terrain/)
-  } finally {
-    run.close()
-  }
-})
+test.each([
+  [moon, 13_000, /terrain/],
+  [earth, 75_000, /atmosphere/],
+] as const)(
+  'the flight status and checkpoint agree at low altitude above %s',
+  (body, altitude, reason) => {
+    const ship = circularStart(body, arrivalTime, altitude, 0, 0, 90)
+    const run = openJourney(sol, 1, 'sol', { ship, time: arrivalTime })
+    try {
+      expect(run.log.saveProblem()).toMatch(reason)
+      expect(() => run.log.checkpoint()).toThrow(reason)
+    } finally {
+      run.close()
+    }
+  },
+)
 
 test.each([15_000, 17_000])(
   'a circular Moon orbit at %i m can advance the recovery point',
@@ -94,6 +102,139 @@ test('an outbound return through the Moon’s orbital band cannot advance the cl
     expect(run.log.checkpoint().approach).toBe('unchecked')
   } finally {
     run.close()
+  }
+})
+
+test('a manual countdown saves the actual approach and unarmed plan until ignition', async () => {
+  vi.stubGlobal('fetch', async () => new Response(readFileSync('public/catalogue/hyg-4.4.bin')))
+  const signal = new AbortController().signal
+  const voyage = await openVoyage('sol', 1, signal)
+  // The burn would raise periapsis out of the atmosphere. A reload must
+  // still retain the earlier checkpoint because the burn may never happen.
+  const ship = createShip(earth.id, {
+    position: { x: earth.radius + 400_000, y: 0, z: 0 },
+    velocity: { x: 0, y: 7300, z: 0 },
+  })
+  const { t, play, log, close } = openJourney(sol, 1, 'sol', { ship, time: arrivalTime })
+  try {
+    const nodes = [
+      { time: arrivalTime + 60, prograde: 400, normal: 0, radial: 0 },
+      { time: arrivalTime + 120, prograde: 0, normal: 1, radial: 0 },
+    ]
+    // A burn aim is valid without a selected body. A saved target hold is not.
+    t.select(null)
+    play.dispatch({ type: 'panel', panel: 'orbit' })
+    play.dispatch({ type: 'burn', nodes })
+    for (let i = 0; i < 1000 && t.planning.display.state === 'computing'; i++) t.planning.slice(0)
+    play.dispatch({ type: 'execute' })
+    const phase = () => t.planning.display.guidance?.phase
+    for (const expected of ['aligning', 'waiting', 'burning']) {
+      play.step(1 / 60)
+      for (let i = 0; i < 3600 && phase() !== expected; i++) play.step(1 / 60)
+      expect(phase()).toBe(expected)
+      expect(log.problem()).toMatch(/abort the burn/)
+      if (expected === 'burning') {
+        expect(log.saveProblem()).toMatch(/abort the burn/)
+        expect(() => log.checkpoint()).toThrow(/abort the burn/)
+        break
+      }
+      expect(log.saveProblem()).toBe('')
+      const live = structuredClone(t.ship)
+      const { record, approach } = log.checkpoint()
+      const verified = await verifyFlight(record, voyage.authority, signal)
+      expect(approach).toBe(true)
+      expect(verified.voyage.snapshot).toMatchObject({
+        time: t.current().time,
+        targetId: null,
+        nodes,
+      })
+      expect(restoredShip(sol, verified)).toEqual({ ...live, hold: 'manual' })
+      expect(t.ship).toEqual(live)
+      expect(phase()).toBe(expected)
+    }
+  } finally {
+    close()
+    voyage.dispose()
+  }
+})
+
+test('Collect queues the countdown checkpoint before verification or a same-task reload', async () => {
+  vi.stubGlobal('fetch', async () => new Response(readFileSync('public/catalogue/hyg-4.4.bin')))
+  const signal = new AbortController().signal
+  const voyage = await openVoyage('sol', 1, signal)
+  const { game, t, play, log, close } = openJourney(sol, 1, 'sol', arrive(earth, false))
+  vi.stubGlobal('window', new EventTarget())
+  vi.stubGlobal('document', Object.assign(new EventTarget(), { hidden: false }))
+  const header = { mode: 'sol' as const, seed: 1, time: arrivalTime, revision: 1 }
+  const write = vi.fn<FlightPlayer['archive']['write']>(async () => ({ ...header, revision: 2 }))
+  const capture = vi.fn<FlightPlayer['autosave']['write']>().mockResolvedValue(true)
+  const player = {
+    current: () => true,
+    keptSeparate: () => false,
+    flushSync: vi.fn(),
+    archive: { write },
+    autosave: { prepare: vi.fn(), write: capture, clear: vi.fn().mockResolvedValue(undefined) },
+  }
+  let progress: ReturnType<typeof flightProgress> | undefined
+  try {
+    const nodes = [{ time: arrivalTime + 2700, prograde: 10, normal: 0, radial: 0 }]
+    t.select('earth')
+    play.dispatch({ type: 'panel', panel: 'orbit' })
+    play.dispatch({ type: 'burn', nodes })
+    for (let i = 0; i < 1000 && t.planning.display.state === 'computing'; i++) t.planning.slice(0)
+    play.dispatch({ type: 'execute' })
+    t.warp(1)
+    play.dispatch({ type: 'scan' })
+    for (let i = 0; i < 300; i++) {
+      play.step(1 / 60)
+      play.present(0, 1 / 60)
+      log.observe()
+    }
+    expect(t.planning.display.guidance?.phase).toMatch(/aligning|waiting/)
+    expect(game.journal.data).toBe(4)
+    // The survey is already in the slot. Navigation can discard any work
+    // queued behind the first archive request, including an exit handler.
+    progress = flightProgress(
+      player as unknown as FlightPlayer,
+      t,
+      game,
+      log,
+      vi.fn(),
+      { voyage, time: t.current().time, verifyPrevious: vi.fn() },
+      { header, revision: 1, replacing: false },
+      false,
+    )
+    play.dispatch({ type: 'collect' })
+    log.observe()
+    progress.observe()
+    expect(write).toHaveBeenCalledOnce()
+    expect(capture).toHaveBeenCalledBefore(write)
+    const [, record, , , options] = write.mock.calls[0]!
+    expect(options?.commitId).toBeTruthy()
+    expect(capture).toHaveBeenCalledExactlyOnceWith(
+      record,
+      1,
+      false,
+      options!.commitId,
+      undefined,
+      {},
+    )
+    progress.preserve()
+    progress.dispose()
+    expect(capture).toHaveBeenCalledOnce()
+    await progress.flush()
+    expect(player.autosave.clear).not.toHaveBeenCalled()
+    const verified = await verifyFlight(capture.mock.calls[0]![0], voyage.authority, signal)
+    expect(verified.voyage.snapshot).toMatchObject({
+      nodes,
+      targetId: 'earth',
+      ship: { hold: 'manual' },
+      journal: { sampled: ['earth'], data: 4, resources: 2 },
+    })
+  } finally {
+    progress?.dispose()
+    close()
+    voyage.dispose()
   }
 })
 

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { autosaved } from './flightAutosave'
+import { autosaved, savedTime } from './flightAutosave'
 import { flightStorage } from './flightStorage'
 import { litArea } from './litArea'
 import { open } from './lowDetail'
@@ -86,7 +86,9 @@ test('a new Saturn Sandbox keeps its orbit and chosen target across a fresh sess
     await tap('Flights')
     await tap('New & saved flights')
     await tap('Load Sandbox')
-    await expect(restored.getByRole('alertdialog')).toContainText(/Saturn orbit .*Saved today/)
+    await expect(restored.getByRole('alertdialog')).toContainText(
+      new RegExp('Saturn orbit .*' + (await savedTime(restored, 'sandbox'))),
+    )
     await tap('Load flight')
     await saturn(restored, 'Titan')
     await restored.keyboard.down('Space')

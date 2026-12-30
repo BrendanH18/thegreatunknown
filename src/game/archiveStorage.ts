@@ -137,6 +137,10 @@ export function counter(mode: Mode) {
 const dateKey = (mode: Mode) => ['saved-at', mode]
 export const checkpointKey = (mode: Mode) => ['before-approach', mode]
 
+export function isSaveDate(value: unknown): value is number {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value > 0 && value < 8.64e15
+}
+
 // This history belongs to this device's exact revision. It stays out of
 // exported flights and never follows an unrelated file into the slot.
 export interface LocalHistory {
@@ -153,7 +157,7 @@ export function stamp(
   commitId?: string,
   history?: LocalHistory,
 ) {
-  if (savedAt || history?.checkpoint)
+  if (savedAt || history?.checkpoint || history?.retry)
     store.put(
       { digest, ...(savedAt && { savedAt }), ...(commitId && { commitId }), ...history },
       dateKey(mode),
@@ -245,6 +249,7 @@ export function transact<T>(
     create?: boolean
     copy?: IDBValidKey
     original?: IDBValidKey
+    backup?: IDBValidKey
     protectRecovery?: Mode
   },
   visit: (
@@ -253,14 +258,16 @@ export function transact<T>(
     revision: number,
     copy: unknown,
     original?: unknown,
+    backup?: unknown,
   ) => T,
 ) {
   return transaction<T>(open, signal, options, (store, done, fail) => {
     const mark = options.track && store.openCursor(counter(options.track))
     const copy = options.copy !== undefined ? store.openCursor(options.copy) : undefined
-    // A cloud restore may need to compare both the remote base and an
-    // existing preserved file before committing either change.
+    // A cloud restore can need three independent comparisons in one
+    // transaction: the remote base, preservation key and damaged backup.
     const original = options.original !== undefined ? store.openCursor(options.original) : undefined
+    const backup = options.backup !== undefined ? store.openCursor(options.backup) : undefined
     const recovery = options.protectRecovery && store.openCursor(recoveryKey)
     const request = store.openCursor(key)
     request.onsuccess = () => {
@@ -282,6 +289,7 @@ export function transact<T>(
             revision,
             copy?.result ? copy.result.value : absent,
             original?.result ? original.result.value : absent,
+            backup?.result ? backup.result.value : absent,
           ),
         )
       } catch (error) {
@@ -349,10 +357,7 @@ export async function observe(
           sha256.test(checkpoint) && { checkpoint, ...(unchecked === true && { unchecked }) }),
         ...(retry === true && { retry }),
         ...(typeof commitId === 'string' && uuid.test(commitId) && { commitId }),
-        ...(savedAt &&
-          Number.isSafeInteger(savedAt) &&
-          savedAt > 0 &&
-          savedAt < 8.64e15 && { savedAt }),
+        ...(isSaveDate(savedAt) && { savedAt }),
       }
     },
   )
@@ -376,12 +381,14 @@ export async function access(
   commit?: {
     key?: IDBValidKey
     original?: IDBValidKey
+    backup?: IDBValidKey
     protectRecovery?: boolean
     apply(
       store: IDBObjectStore,
       previous: Row | typeof absent,
       extra: unknown,
       original?: unknown,
+      backup?: unknown,
     ): void
   },
 ): Promise<unknown> {
@@ -392,6 +399,7 @@ export async function access(
         create: !!compare.next,
         ...(commit?.key !== undefined && { copy: commit.key }),
         ...(commit?.original !== undefined && { original: commit.original }),
+        ...(commit?.backup !== undefined && { backup: commit.backup }),
         ...(commit?.protectRecovery && { protectRecovery: mode }),
       }
     : {}
@@ -400,7 +408,7 @@ export async function access(
     mode,
     signal,
     options,
-    (value, store, mark, extra, original) => {
+    (value, store, mark, extra, original, backup) => {
       if (!compare) return value
       if (mark !== compare.mark) conflict()
       const { previous, next, revision } = compare
@@ -410,7 +418,7 @@ export async function access(
         if (!isRow(value) || !equalRows(value, previous)) conflict()
         release(value)
       }
-      if (next && commit) commit.apply(store, previous, extra, original)
+      if (next && commit) commit.apply(store, previous, extra, original, backup)
       if (previous !== absent) release(previous)
       if (next) {
         if (!revision || revision <= mark) conflict()
@@ -424,4 +432,18 @@ export async function access(
   )
   if (compare && result === absent) conflict()
   return result
+}
+
+// Queue all the small metadata reads for one page in a single readonly
+// transaction. The caller supplies only the exact keys visible on that page.
+export async function readPageMetadata(
+  open: ReturnType<typeof connections>,
+  keys: IDBValidKey[],
+  signal: AbortSignal,
+) {
+  if (!keys.length) return []
+  const reads = await transaction<IDBRequest<unknown>[]>(open, signal, {}, (store, done) => {
+    done(keys.map((key) => store.get(key)))
+  })
+  return reads === absent ? [] : reads.map((read) => read.result)
 }

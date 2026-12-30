@@ -10,28 +10,41 @@ settings or store knowledge in agent memory.
 * Run agents and Claude Code on pi5 only. The Pi is for editing files, Git,
   orchestration and system status. Check memory and load with `free -h` and
   `uptime`. Pause low-priority work for active swapping or sustained load > 4.
-* For the remainder of the game build run that began on 13 December 2026,
-  use Claude Opus 5.5 at high effort for all independent reviews, rechecks
-  and milestone sign-offs. In T3 select `claudeAgent` with model
-  `claude-opus-5-5` and `effort=high`. This overrides earlier Fable
-  assignments for unfinished reviews. The owner allows up to seven reviewers
-  for this run. Give each a separate read-only worktree and a finite Boat
-  lease. Stage launches only while the Pi load and swap checks are clear.
-  Completed verdicts stand. The default
-  for other runs remains Claude Fable 5.2 (`claude-fable-5-2`) at high effort.
+* Never use Fable for reviews. Use Claude Opus 5.6 at high effort for
+  reviews, rechecks and sign-offs across this project. In T3 select
+  `claudeAgent` with model `claude-opus-5-6` and `effort=high`.
+  Give each reviewer a separate read-only worktree and a finite Boat
+  lease. Stage up to seven reviewers while Pi load and swap checks are
+  clear. Earlier review records are historical. Have Opus 5.6 High
+  independently review the combined gameplay repairs and corrections.
 * For the autosave and browser transfer update, split implementation
   across subagents and have Gemini Neon review as the work develops.
 * For the December 19 orbital graphics update, split implementation across
-  subagents. Have Claude Opus 5.5 High and Gemini Neon review the work as
+  subagents. Have Claude Opus 5.6 High and Gemini Neon review the work as
   it develops. The lead may use RunPod for GPU runs within the existing
   budget and operating limits below.
 * For the gameplay expansion, use up to ten Codex GPT-6.3 Astra builders
-  and seven independent Claude Opus 5.5 High reviewers. Stage them as Pi
+  and seven independent Claude Opus 5.6 High reviewers. Stage them as Pi
   load and memory allow. Give each an isolated checkout, an explicit task
   and a short Boat lease. Keep reviews focused on material defects and
   real player journeys, aiming for 5–15 minutes per pass. Agree on shared
   types and versioned local and cloud save migrations before splitting work.
   RunPod remains limited to the approved offline GPU work and budget below.
+* For the December 27 pre-promotion polish pass, the owner asked for at
+  least 20 subagents. Stage focused implementation, playthroughs and
+  independent reviews as Pi capacity permits. Judge the combined game
+  through the eyes of a new pilot and a returning pilot. Give tutorial
+  recovery, automatic saving and the clarity of real controls particular
+  attention. Check designs in play on desktop and touch layouts.
+* For the follow-up to that pass, the owner wants Claude to check the
+  combined work and look for basic gameplay mistakes beyond the changed
+  files. Compare what the player is told with what the ship, controls
+  and saved flight actually do. Record coverage gaps and reproducible
+  findings separately from preferences and unverified suspicions.
+* For the 28 December gameplay repairs, the owner wants the findings
+  fixed across a large group of subagents and Claude to review all
+  changes. Stage the work as for the polish pass. Recheck the combined
+  game, the new tests and every subsequent correction.
 * Except for the GPU work below, every project command runs on Boat, including
   installs, linters, builds, tests, servers, browsers, profiling, data generation
   and CI. Use ops/BOAT.md and ops/SANDBOXES.md. Start each fork with an
@@ -80,7 +93,7 @@ settings or store knowledge in agent memory.
 ## Milestone delivery for the current run
 
 * Prioritise a playable milestone on main. Integrate the existing systems,
-  verify the player journey and PLAN.md criteria, obtain independent Opus 5.5
+  verify the player journey and PLAN.md criteria, obtain independent Opus 5.6
   High approval and publish the reviewed build for the owner. Ship M4 first,
   then M5 through M8 in order, keeping the full feature set.
 * Review the actual integration for crashes, hangs, leaks, gate failures,

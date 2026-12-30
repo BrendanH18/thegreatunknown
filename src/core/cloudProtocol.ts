@@ -51,6 +51,11 @@ export function flightDate({
   return sourceSavedAt === undefined ? savedAt : (sourceSavedAt ?? undefined)
 }
 
+// Allow a minute of clock skew between devices before flagging a save.
+export function isFutureFlight(savedAt: number | undefined, now: number) {
+  return savedAt !== undefined && savedAt > now + 60_000
+}
+
 export type CloudHistory = Record<Mode, CloudSave[]>
 
 // A transfer retains its original wire format, even after a newer client opens it.

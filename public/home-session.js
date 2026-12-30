@@ -5,42 +5,47 @@
   const key = document.currentScript.dataset.selection
   const header = document.querySelector('header [data-account]')
   const groups = document.querySelectorAll('.actions')
+  const hero = document.querySelector('.hero-note')
+  const defaultHero = hero?.textContent
   const note = document.querySelector('.launch-note')
+  const hints = document.querySelectorAll('[data-guest-slot]')
   const database = 'thegreatunknown-archive'
   let generation = 0
 
-  async function guestFlight() {
+  async function guestFlights() {
     try {
       if (
         indexedDB.databases &&
         !(await indexedDB.databases()).some(({ name }) => name === database)
       )
-        return false
+        return []
       return await new Promise((resolve) => {
         const request = indexedDB.open(database, 1)
         request.onupgradeneeded = () => request.transaction.abort()
-        request.onblocked = request.onerror = () => resolve(false)
+        request.onblocked = request.onerror = () => resolve([])
         request.onsuccess = () => {
           const db = request.result
           try {
+            const saved = []
             const tx = db.transaction('slots')
-            tx.oncomplete = tx.onabort = () => resolve(false)
+            tx.oncomplete = () => resolve(saved)
+            tx.onabort = () => resolve([])
             const store = tx.objectStore('slots')
             for (const slot of ['sol', 'unknown', 'sandbox', ['autosave', 1]]) {
               const check = store.getKey(slot)
               check.onsuccess = () => {
-                if (check.result !== undefined) resolve(true)
+                if (check.result !== undefined) saved.push(slot)
               }
             }
           } catch {
-            resolve(false)
+            resolve([])
           } finally {
             db.close()
           }
         }
       })
     } catch {
-      return false
+      return []
     }
   }
 
@@ -52,8 +57,14 @@
     } catch {
       // Storage may be blocked. The guest route remains available.
     }
-    const returning = selected || (await guestFlight())
+    const saved = selected ? [] : await guestFlights()
     if (generation !== current) return
+    // An interruption copy enables Continue playing but its key doesn't identify a start.
+    const returning = selected || saved.length > 0
+    for (const hint of hints)
+      hint.textContent = saved.includes(hint.dataset.guestSlot)
+        ? 'Guest save · Continue or start over'
+        : ''
     if (header && key) {
       header.href = selected ? '/account?manage' : '/account'
       header.textContent = selected ? 'Account' : 'Sign in'
@@ -75,9 +86,16 @@
         else actions.prepend(first)
       }
     }
+    // A remembered account doesn't tell us whether it is still signed in.
+    if (hero && key)
+      hero.textContent = selected
+        ? 'Cloud saves sync while signed in.'
+        : returning
+          ? 'Guest saves stay in this browser.'
+          : defaultHero
     if (note)
       note.textContent = selected
-        ? 'Flights autosave here and sync to your account.'
+        ? 'Flights autosave here. Cloud sync needs an internet connection and an active sign-in.'
         : returning
           ? 'Your guest flight autosaves in this browser.'
           : key

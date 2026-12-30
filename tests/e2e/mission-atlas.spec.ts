@@ -82,6 +82,19 @@ test('opens the exact return system, preserves the quote and waits for an explic
   await expect(page.locator('.identity small')).toHaveText('sun · Here')
 })
 
+test('a Sandbox pilot can refuel after spending the last fare', async ({ page, host }) => {
+  await host.evaluate(({ atlas, target, flight }) => {
+    flight.ship.fuel = 200
+    atlas.focusSystem(target.systemId)
+    atlas.visible(true)
+  })
+  await expect(page.locator('.fuel')).toContainText('Cost ≈166.67 kg · Aboard 200 kg')
+  await expect(page.locator('#jump-warning')).toBeEmpty()
+  await page.getByRole('button', { name: 'Review jump' }).click()
+  await expect(page.locator('#jump-risk')).toBeEmpty()
+  await expect(page.getByRole('button', { name: 'Confirm jump' })).toBeEnabled()
+})
+
 test.describe('touch', () => {
   test.use({ hasTouch: true, viewport: { width: 390, height: 844 } })
   test('consumes cancelled focus and checks restrictions on a warm retry', async ({

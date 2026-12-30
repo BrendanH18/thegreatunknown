@@ -1,5 +1,12 @@
 import type { GuestChoice } from './cloud/account'
-import { launchQuery, readLaunch, type FlightStart } from './core/flightStart'
+import {
+  flightUrlAfterSpot,
+  launchQuery,
+  pendingQuery,
+  readLaunch,
+  readPendingLaunch,
+  type FlightStart,
+} from './core/flightStart'
 import { parseSpot, spotKeys } from './core/spot'
 
 declare const __BUILD_SHA__: string
@@ -20,21 +27,27 @@ let opening: FlightStart | undefined
 let guestChoice: GuestChoice | undefined
 let rejected = false
 let launched = false
-retry.addEventListener('click', () => {
-  // Retry a failed cold boot in the requested mode. Once a flight has
-  // started, a graphics interruption follows the ordinary resume path.
+// A slow start can still finish on its own. Only a terminal failure
+// exposes #retry, which the startup and release probes also rely on.
+retry.addEventListener('click', retryFlight)
+document.querySelector<HTMLButtonElement>('#retry-loading')!.addEventListener('click', retryFlight)
+
+function retryFlight() {
+  // Retry a failed cold boot in the requested mode. A live flight already
+  // has either its launch request or the normal save lookup on refresh.
   if (!launched && (guestChoice || opening)) {
     const url = new URL(location.href)
     const entry = { ...history.state }
     if (guestChoice) entry.guestRetry = guestChoice
-    else if (opening) launchQuery(opening).forEach((value, key) => url.searchParams.set(key, value))
+    else if (opening && !entry.pendingStart)
+      launchQuery(opening).forEach((value, key) => url.searchParams.set(key, value))
     // Launch cleanup removed the invalid location. Keep its preview status
     // for this retry without putting those parameters back into the link.
     if (rejected) entry.rejectedRetry = true
     history.replaceState(entry, '', url)
   }
   location.reload()
-})
+}
 
 function failed(reason: unknown) {
   console.warn('Flight startup failed', reason)
@@ -77,9 +90,12 @@ if (location.pathname === '/account') {
 }
 
 async function launch() {
-  const { guestRetry, rejectedRetry, ...entry } = history.state ?? {}
+  const { guestRetry, rejectedRetry, earthRestart, pendingStart, ...entry } = history.state ?? {}
   // Parse before consuming mode or intro so mixed links never become valid.
-  const freshOrbit = location.hash === '#fresh-orbit'
+  const freshOrbit = earthRestart === true && location.hash === '#fresh-orbit'
+  // A copied fragment is not confirmation to replace this browser's flight.
+  if (!freshOrbit && location.hash === '#fresh-orbit')
+    history.replaceState(history.state, '', location.pathname + location.search)
   let spot = parseSpot(location.pathname, location.search)
   // Remember rejected previews before launch cleanup removes the location
   // keys. Pausing the fallback orbit must leave the last flight untouched.
@@ -88,17 +104,26 @@ async function launch() {
     !freshOrbit &&
     !spot &&
     (rejectedRetry === true || spotKeys.some((key) => query.has(key)))
-  if (freshOrbit && spot) {
-    // Start fresh leaves the shared location. A valid spot owns the whole
-    // query, so unrelated options and root entry points are never removed.
-    history.replaceState(history.state, '', '/play' + location.hash)
-    spot = undefined
-  }
   const resume =
     location.pathname === '/play' &&
     !freshOrbit &&
     !['selftest', 'intro', 'mode', ...spotKeys].some((key) => query.has(key))
-  if (resume && !history.state?.flightStarted) {
+  let cleanUrl: string | undefined
+  if (freshOrbit && location.pathname === '/play') {
+    // A confirmed restart leaves both valid and rejected previews.
+    cleanUrl = flightUrlAfterSpot()
+    spot = undefined
+    // Consume the one-use confirmation below. Until the new orbit saves,
+    // a reload requests Earth again without authorising a replacement.
+    // The old flight can queue an exit write after Restart. Its receipt
+    // belongs to that flight, even when both use the Earth slot.
+    delete entry.startCommit
+    opening = { mode: 'sol', seed: 1 }
+  } else if (resume && typeof pendingStart === 'string' && !rejected && !guestRetry) {
+    // This tab has an unanswered choice or a start with no verified save.
+    // A copied /play link still resumes the recipient's own latest save.
+    opening = readPendingLaunch(new URLSearchParams(pendingStart))
+  } else if (resume && !history.state?.flightStarted) {
     // A bookmark, an installed app and a guest launch deserve the same
     // introduction. Keep ordinary resume (including cloud recovery) intact.
     const { briefGuest } = await import('./cloud/account')
@@ -117,26 +142,31 @@ async function launch() {
     // Removing only the launch keys could turn a rejected mixed URL into
     // a valid location on reload. Keep unrelated options and the fragment.
     for (const key of ['mode', 'intro', ...spotKeys]) query.delete(key)
-    history.replaceState(
-      history.state,
-      '',
-      '/play' + (query.size ? '?' + query : '') + location.hash,
-    )
+    cleanUrl = '/play' + (query.size ? '?' + query : '') + location.hash
   }
-  // Keep a pending choice through a failed briefing import. Once read,
-  // an ordinary refresh must go back to the normal resume path.
-  if (guestRetry !== undefined || rejectedRetry !== undefined) history.replaceState(entry, '')
+  const selected: FlightStart | undefined =
+    guestChoice === 'tutorial' ? { mode: 'sol', seed: 1 } : (guestChoice ?? opening)
+  // The briefing can change the mode and seed supplied by a link. Keep
+  // only the resulting request. An occupied slot must ask again on reload.
+  if (selected && !rejected) entry.pendingStart = pendingQuery(selected).toString()
+  if (
+    cleanUrl ||
+    guestRetry !== undefined ||
+    rejectedRetry !== undefined ||
+    earthRestart !== undefined ||
+    pendingStart !== entry.pendingStart
+  )
+    history.replaceState(entry, '', cleanUrl)
   document.body.classList.add('flying')
   document.documentElement.dataset.build = __BUILD_SHA__
   const { start } = await import('./flight/boot')
-  const selected = guestChoice === 'tutorial' ? undefined : (guestChoice ?? opening)
   await start(
     __BUILD_SHA__,
     query.has('selftest'),
     failed,
     selected ?? { mode: 'sol', seed: 1 },
     rejected ? { rejected: true } : spot,
-    resume && !guestChoice,
+    freshOrbit ? 'confirmed' : resume && !selected ? 'resume' : 'requested',
   )
   launched = document.body.dataset.flight === 'active'
   // Refreshing a live flight keeps the in-flight lesson invitation, even

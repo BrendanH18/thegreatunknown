@@ -1,4 +1,4 @@
-import type { GravitySource, Vec3 } from '../core/contracts'
+import type { GravitySource, TransferShortfall, Vec3 } from '../core/contracts'
 
 /** child: planet to its moon. parent: moon to its planet. sibling: around a shared parent. */
 export type Hop = 'child' | 'parent' | 'sibling'
@@ -45,4 +45,5 @@ export interface RoutePlan {
 }
 
 export type RouteResult =
-  { readonly ok: true; readonly plan: RoutePlan } | { readonly ok: false; readonly reason: string }
+  | { readonly ok: true; readonly plan: RoutePlan }
+  | ({ readonly ok: false; readonly reason: string } & TransferShortfall)

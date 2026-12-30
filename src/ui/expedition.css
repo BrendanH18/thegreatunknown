@@ -149,6 +149,15 @@
   & .ldActions button {
     flex: 1 1 auto;
     color: var(--signal);
+    & kbd {
+      display: inline-block;
+      border: 1px solid currentColor;
+      border-radius: 3px;
+      padding: 1px 3px;
+      font:
+        600 11px/1.1 system-ui,
+        sans-serif;
+    }
     &:enabled:not(:first-child) {
       background: var(--signal);
       color: var(--shade);

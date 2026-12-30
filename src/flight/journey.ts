@@ -1,7 +1,13 @@
-import type { FlightStart } from '../core/flightStart'
+import {
+  clearPendingStart,
+  rememberContinuedStart,
+  type EntryIntent,
+  type FlightStart,
+} from '../core/flightStart'
 import { retired as finishJourney, refuseTransfer } from '../../tools/flight/orbit-transfer/index'
 import { mountFlightSound, type FlightSoundTicket } from '../audio/flightSound'
 import { createJobs, createRandom } from '../core'
+import { untilAborted } from '../core/untilAborted'
 import { starterLayout, type OpeningSpot, type FlightSpot } from '../core/spot'
 import type { Key } from '../observatory/contracts'
 import { currentRecord, verifyFlight } from '../game/flightRecord'
@@ -42,7 +48,7 @@ import {
 import { verifiedService, type ServiceTransfer } from './journeyService'
 import { createSceneBudget, retired, type SceneLease } from './sceneBudget'
 import { flightDisplay, openView, taskWorker } from './view'
-import { continueFlight, type SavedFlight } from './continueFlight'
+import { continueFlight, RecoveryChanged, type SavedFlight } from './continueFlight'
 import { transferWorlds } from './transferWorld'
 
 class SpotUnavailable extends Error {}
@@ -78,7 +84,8 @@ type Transfer =
       spot?: FlightSpot
       orbit?: SandboxOrbit
       approach?: PracticeApproach
-      previous?: SlotHeader
+      /** Null means inspection failed. Do not adopt a later occupant. */
+      previous?: SlotHeader | null
       retry?: boolean
     }
   | SavedFlight
@@ -92,10 +99,11 @@ export interface Departure {
 
 export interface Passage extends Selection {
   readonly initial: boolean
-  readonly recovered?: string
+  readonly recovered?: { id: string; pendingCommit: string | undefined }
   readonly resumed?: boolean
   readonly rewound?: boolean
   readonly shared?: boolean
+  readonly rejectedLocation?: Mode
   readonly preview?: boolean
   readonly generation: number
   readonly framePrimary?: boolean
@@ -108,6 +116,8 @@ export interface Passage extends Selection {
   landing?: Awaited<ReturnType<typeof nearSurfaceStart>>
   serviceNotice?: string
   departure?: Departure
+  /** Installed by the flight controls, called once after a successful reveal. */
+  startAutosave?: () => void
   archive: VerifiedArchive
   player?: FlightPlayer
   openStored: OpenStoredWorld
@@ -121,6 +131,25 @@ export interface Passage extends Selection {
   ): Promise<'separate' | undefined>
 }
 
+function graphicsWait(signal: AbortSignal) {
+  // Startup can outlast verification on a busy graphics device. Retrying
+  // uses the same entry and checks the saves again before adopting a view.
+  const status = document.querySelector<HTMLElement>('#status')!
+  const retry = document.querySelector<HTMLButtonElement>('#retry-loading')!
+  const message = status.textContent
+  const waiting = 'Flight graphics are taking longer than usual. You can wait or retry.'
+  const timer = setTimeout(() => {
+    if (signal.aborted) return
+    status.textContent = waiting
+    retry.hidden = false
+  }, 4000)
+  return () => {
+    clearTimeout(timer)
+    retry.hidden = true
+    if (status.textContent === waiting) status.textContent = message
+  }
+}
+
 // One lifetime for a seed and its worker-backed catalogue. New modes and
 // restores use distinct authorities. System changes retain the same one.
 export async function openGame(
@@ -128,7 +157,7 @@ export async function openGame(
   fail: (reason: unknown) => void,
   opening: FlightStart = { mode: 'sol', seed: 1 },
   spot?: OpeningSpot,
-  resume = false,
+  intent: EntryIntent = 'confirmed',
 ) {
   // The initial canvas has never drawn. A failed first load must leave
   // only the recovery screen. Later transfers keep a real flight visible.
@@ -343,10 +372,14 @@ export async function openGame(
         // A legacy slot can predate the revision counter. Retain the exact
         // observed header, including the archive's digest and revision proof.
         const header =
-          chosen ??
-          (await archive
-            .inspect(voyage.authority.mode, AbortSignal.any([pending, AbortSignal.timeout(5000)]))
-            .catch(() => undefined))
+          chosen === undefined
+            ? await archive
+                .inspect(
+                  voyage.authority.mode,
+                  AbortSignal.any([pending, AbortSignal.timeout(5000)]),
+                )
+                .catch(() => undefined)
+            : (chosen ?? undefined)
         pending.throwIfAborted()
         const revision = header?.revision ?? 0
         opened.progress = {
@@ -376,6 +409,10 @@ export async function openGame(
         ...opened,
         initial: !previous,
         shared: !!location || !!(spot && !previous),
+        ...(!previous &&
+          spot &&
+          !location &&
+          !('observatory' in spot) && { rejectedLocation: voyage.authority.mode }),
         preview:
           next.kind === 'new' &&
           !!(
@@ -384,9 +421,12 @@ export async function openGame(
             opened.progress?.unreadable ||
             location ||
             (!previous && spot) ||
-            (player.signedIn && (player.status() !== 'synced' || (!previous && !resume)))
+            (player.signedIn &&
+              (player.status() !== 'synced' || (!previous && intent !== 'resume')))
           ),
-        ...(next.kind === 'recover' && { recovered: next.autosave.id }),
+        ...(next.kind === 'recover' && {
+          recovered: { id: next.autosave.id, pendingCommit: next.autosave.pendingCommit },
+        }),
         resumed: !previous && next.kind === 'load',
         rewound: next.kind === 'load' && !!next.checkpoint,
         ...(!previous && spot && 'observatory' in spot && { observatory: spot.observatory }),
@@ -417,14 +457,46 @@ export async function openGame(
       lease = budget.reserve(display)
       audioTicket = sound.prepare()
       passage.sound = audioTicket
-      candidate = await openView('game', pending, loss.report, passage, display, lease)
+      const stopWaiting = previous ? undefined : graphicsWait(pending)
+      try {
+        candidate = await openView('game', pending, loss.report, passage, display, lease)
+      } finally {
+        stopWaiting?.()
+      }
+      // A slow launch check need not disable recovery for the entire flight.
+      // Once the device slot is readable, check again before taking over.
+      // A recovery below has its own exact ID check and claim.
+      pending.throwIfAborted()
+      const recheck =
+        next.kind !== 'recover' &&
+        !opened.progress?.unreadable &&
+        player.autosave.reserved === 'unavailable'
+      // Warm the jump or refit writer alongside any retry so the two opens
+      // share one wait. Only a successful check permits an insert at reveal.
+      const warm = !fresh && (recheck || !player.autosave.reserved)
+      if (recheck || warm)
+        await Promise.all([
+          recheck && player.autosave.protectExisting(pending),
+          warm && untilAborted(pending, player.autosave.prepare),
+        ])
       // Adoption claims this copy. Never claim one that another tab has replaced.
-      if (next.kind === 'recover' && (await player.autosave.read(pending))?.id !== next.autosave.id)
-        throw new Error('Autosave changed')
+      if (
+        next.kind === 'recover' &&
+        (await player.autosave.read(AbortSignal.any([pending, AbortSignal.timeout(15000)])))?.id !==
+          next.autosave.id
+      )
+        throw new RecoveryChanged()
       if (previous) conceal()
       pending.throwIfAborted()
       if (id !== serial || disposed || !loss.ready(candidate)) throw new Error('Flight changed')
       if (restoring && !player.current()) throw new Error('Pilot changed')
+      // A failed verification or graphics startup must leave recovery available.
+      if (next.kind === 'load' && next.archiveInterruption) {
+        await next.archiveInterruption(pending)
+        pending.throwIfAborted()
+        if (id !== serial || disposed || !loss.ready(candidate) || !player.current())
+          throw new Error('Flight changed')
+      }
       if (next.kind === 'service' || next.kind === 'jump') {
         if (!previous?.ready() || previous !== view || current !== origin)
           throw Error('Flight changed')
@@ -446,6 +518,29 @@ export async function openGame(
       audioTicket.commit(candidate.canvas)
       current = opened
       view = candidate
+      // Activation can reject the canvas exchange. Once it succeeds, queue
+      // recovery before a visibility observer or another tab can get ahead.
+      passage.startAutosave?.()
+      delete passage.startAutosave
+      // An interruption has no verified replacement yet. Keep the chosen
+      // mode and seed without using the old device write to skip review.
+      const recoveryChoice = next.kind === 'recover' && (!!previous || intent === 'requested')
+      const rewind = next.kind === 'load' && next.checkpoint
+      const menuChoice =
+        previous &&
+        (next.kind === 'load' ||
+          (next.kind === 'new' && !next.retry && !next.approach && !next.spot))
+      // Jump and service keep the same choice until saved(). Another
+      // interruption may already occupy the only recovery slot.
+      if (
+        (menuChoice || recoveryChoice || rewind) &&
+        player.current() &&
+        globalThis.location?.pathname === '/play'
+      ) {
+        // A confirmed switch supersedes the preview even before the first write.
+        const commit = next.kind === 'load' ? player.commitId(next.header) : undefined
+        rememberContinuedStart(voyage.authority, commit, rewind)
+      } else if (restoring || (previous && next.kind === 'new')) clearPendingStart()
       previous?.dispose()
       // The outgoing modal makes the new canvas inert until its owning
       // flight is disposed. Only now can a browser honour the focus call.
@@ -505,8 +600,18 @@ export async function openGame(
         // Start over with the ordinary seed, never the rejected universe.
         await exchange({ kind: 'new', mode: 'sol', seed: 1 }, signal)
       }
-    } else if (!resume || !(await continueFlight(player, signal, exchange))) {
+    } else if (spot || intent === 'confirmed') {
+      // Observatory, rejected locations and the separately confirmed Earth
+      // Return restart have their own entry paths. Never auto-load a save.
       await exchange({ kind: 'new', ...opening }, signal)
+    } else {
+      const fresh = await continueFlight(
+        player,
+        signal,
+        exchange,
+        intent === 'resume' ? undefined : opening,
+      )
+      if (fresh) await exchange(fresh, signal)
     }
     return { dispose, preserve: () => view?.play.preserve() }
   } catch (error) {

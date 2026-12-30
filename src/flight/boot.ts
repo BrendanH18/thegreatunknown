@@ -1,6 +1,6 @@
 import { mount } from '../../tools/flight/orbit-transfer/index'
 import type { DeviceAdapter, DeviceTest } from '../core/contracts'
-import type { FlightStart } from '../core/flightStart'
+import type { EntryIntent, FlightStart } from '../core/flightStart'
 import type { OpeningSpot } from '../core/spot'
 import { createDevice } from './device'
 import { openGame } from './journey'
@@ -11,7 +11,7 @@ export async function start(
   fail: (reason: unknown) => void,
   opening: FlightStart,
   spot?: OpeningSpot,
-  resume = false,
+  intent: EntryIntent = 'requested',
 ) {
   const startup = document.querySelector<HTMLElement>('#startup')!
   const status = document.querySelector<HTMLElement>('#status')!
@@ -58,14 +58,16 @@ export async function start(
   try {
     status.textContent = spot
       ? 'Checking shared location…'
-      : opening.mode === 'unknown'
-        ? 'Preparing a distant orbit…'
-        : 'Preparing Earth orbit…'
+      : intent === 'resume'
+        ? 'Checking saved flights…'
+        : opening.mode === 'unknown'
+          ? 'Preparing a distant orbit…'
+          : 'Preparing Earth orbit…'
     const lab = testing ? (await import('./deviceScene')).deviceScenes(failed) : undefined
     signal.throwIfAborted()
     idle = lab
       ? await lab.prepare('standby', signal)
-      : await openGame(signal, failed, opening, spot, resume)
+      : await openGame(signal, failed, opening, spot, intent)
     signal.throwIfAborted()
     startup.hidden = true
     const mark = performance.mark('flight-ready')

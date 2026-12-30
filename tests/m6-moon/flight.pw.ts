@@ -23,6 +23,9 @@ test('four reviewed finite burns from Sol to a paid Moon sample', async ({ page 
   const fuel = el('.mass')
   const primary = el('.state small').first()
   const execute = button('Execute next burn')
+  const coastAndExecute = panel.getByRole('button', {
+    name: /^Coast at \d+× and execute next burn$/,
+  })
   const title = panel.locator('.course span')
   let kg = 18_000
 
@@ -126,7 +129,7 @@ test('four reviewed finite burns from Sol to a paid Moon sample', async ({ page 
     await expect(panel.locator('.forecast')).toContainText(/Forecast ready.*1 of 1 burns covered/, {
       timeout: 180_000,
     })
-    await expect(execute).toBeEnabled()
+    await expect(coastAndExecute).toBeEnabled()
     await expect(button('Fill draft')).toBeHidden()
     expect(await draft()).toEqual([offset, ...velocity])
     await capture(id + '-plan')
@@ -137,9 +140,20 @@ test('four reviewed finite burns from Sol to a paid Moon sample', async ({ page 
     log(id + '-alert', await read('.objective'))
     await chart()
     await expect(execute).toBeEnabled()
-    const now = Number(/T₀ ([\d.]+) s/.exec(await read('.epochNote'))?.[1])
+    const note = await read('.epochNote')
+    const now = Number(/T₀ ([\d.]+) s/.exec(note)?.[1])
     expect(now).toBeGreaterThan(reference)
-    expect((await draft())[0]! + now).toBe(time)
+    const [shown, ...reviewed] = await draft()
+    expect(reviewed).toEqual(velocity)
+    // An elapsed T+ may be rounded. The planner still publishes the exact delay.
+    const exact = /Exact T\+ ([\d.]+) s/.exec(note)?.[1]
+    if (exact) {
+      expect(shown).toBe(Number(Number(exact).toFixed(3)))
+      await expect(panel.locator('[name=time]')).toHaveAccessibleDescription(
+        `Rounded. Exact T+ ${exact} s.`,
+      )
+    }
+    expect((exact ? Number(exact) : shown!) + now).toBe(time)
     await capture(id + '-review')
     await execute.click()
     await expect(el('.guidance')).toBeVisible()

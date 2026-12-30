@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { advance, installClock } from '../lunar/clock'
-import { reachable, snap } from './view'
+import { reachable, readableAction, snap } from './view'
 
 // The I205 pilot, using the production entry. Only rAF time is scheduled.
 test.use({ viewport: { width: 880, height: 540 } })
@@ -119,6 +119,48 @@ async function arm(page: Page, touch: boolean, review = true) {
   await snap(page, 'armed')
 }
 
+test('a late abort offers the same burn and remembers success before opening the results', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.addInitScript(installClock)
+  await ready(page)
+  await arm(page, false)
+  await advance(page, 1500)
+  await button(page, 'Abort burn').click()
+  await stage(page, 'stopped')
+  const review = button(page, 'Review saved burn')
+  await reachable(review)
+  await snap(page, 'late-stop')
+  // Both the CTA background and its label used to be dark blue here.
+  await readableAction(review)
+  await review.click()
+  await stage(page, 'compare')
+  await button(page, 'Return to flight').click()
+  await advance(page, 120)
+  await stage(page, 'stopped')
+  await reachable(review)
+  if (test.info().project.name === 'webkit') {
+    await page.keyboard.press('m')
+    await stage(page, 'review')
+  } else {
+    await review.click()
+    await stage(page, 'compare')
+  }
+  await expect(orbit(page).locator('.execute')).toBeEnabled()
+  await expect(page.locator('.guidance')).toBeHidden()
+  await snap(page, 'late-compare')
+  await button(page, 'Execute next burn').click()
+  await stage(page, 'countdown')
+  await advance(page, 2330)
+  await stage(page, 'check')
+  await expect(lesson(page)).toContainText('Apoapsis raised by 35.4 km')
+  await snap(page, 'late-result')
+  await page.reload()
+  await stage(page, 'replay')
+  await reachable(button(page, 'Replay lesson'))
+})
+
 test('finite burn compares its committed turning radius to the one-burn forecast', async ({
   page,
 }) => {
@@ -127,7 +169,7 @@ test('finite burn compares its committed turning radius to the one-burn forecast
   await ready(page)
   await arm(page, false)
   await advance(page, 1800)
-  await expect(lesson(page)).toContainText('The burn lifts the far side first')
+  await expect(lesson(page)).toContainText('Watch for a higher apoapsis after the burn')
   await advance(page, 1440)
   await expect(lesson(page)).toContainText('Watch your speed at zero')
   await advance(page, 344)
@@ -135,14 +177,14 @@ test('finite burn compares its committed turning radius to the one-burn forecast
   await snap(page, 'ignition')
   await advance(page, 100)
   await stage(page, 'check')
-  await expect(lesson(page)).toContainText('Far side raised by 35.4 km')
+  await expect(lesson(page)).toContainText('Apoapsis raised by 35.4 km')
   await expect(page.locator('.objective')).toContainText('Burn complete')
   await page.keyboard.press('m')
   await stage(page, 'done')
   const text = await lesson(page).innerText()
   expect(text).toContain('3/3 · Fly')
   expect(text).toContain('Lesson complete')
-  expect(text).toContain('You raised the far side of your orbit by 35.4 km')
+  expect(text).toContain('You raised your apoapsis by 35.4 km')
   expect(text).toContain('preview a Moon trip in Autopilot')
   const manual = orbit(page).locator('.manualMoon')
   const instructions = manual.locator('summary')
@@ -238,7 +280,7 @@ test.describe('compact', () => {
     await page.locator('.tgu .maps').tap()
     await page.locator('dialog[open] .choices button').filter({ hasText: /Orbit/ }).tap()
     await stage(page, 'done')
-    await expect(lesson(page)).toContainText('You raised the far side of your orbit by 35.4 km')
+    await expect(lesson(page)).toContainText('You raised your apoapsis by 35.4 km')
     await expect(orbit(page).locator('.execute')).toBeDisabled()
     await snap(page, 'direct-result')
     await button(page, 'Finish lesson').tap()
@@ -260,7 +302,7 @@ test.describe('compact', () => {
       [390, 844],
     ] as const) {
       await page.setViewportSize({ width, height })
-      for (const name of ['Recenter camera', 'Abort burn', 'Skip lesson'])
+      for (const name of ['Recenter camera', 'Abort burn', 'Hide tips'])
         await reachable(button(page, name))
       const speaker = page.locator('.flight-sound .soundOptions')
       await reachable((await speaker.isVisible()) ? speaker : button(page, 'Fly silent'))
@@ -293,7 +335,8 @@ test.describe('compact', () => {
     await button(page, 'Reset').tap()
     await stage(page, 'review')
     await expect(orbit(page).locator('.forecast')).toContainText('1 of 1 burns covered')
-    await button(page, 'Show control').tap()
+    await reachable(button(page, 'Review saved burn'))
+    await button(page, 'Clear all burns').scrollIntoViewIfNeeded()
     await reachable(button(page, 'Clear all burns'))
     await expect(button(page, 'Clear all burns')).not.toBeFocused()
     await snap(page, 'review')

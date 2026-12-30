@@ -1,5 +1,13 @@
 # Decision record
 
+## 2026-12-28 · Independent reviews
+
+The owner's choice of Claude Opus 5.6 High for this project supersedes
+the reviewer selections below. The [project instructions](AGENTS.md#execution)
+now exclude Fable from every review. The two unfinished reviews were
+cancelled. Opus reassessed the changes from the beginning of the
+[gameplay repair pass](reviews/LOG.md#integrated-gameplay-reviews--opus-56-high).
+
 ## 2026-12-14 · Reviewer for the rest of this run
 
 The owner switched the independent reviewer from Fable 5.2 to Opus 5.5
@@ -389,7 +397,7 @@ including the pull of a moon the ship has just left.
   planet, or to a neighbour around the same parent. A star is never a
   destination. The dialog names the first stop for anything further.
 - Quotes include a 25 m/s reserve, a correction allowance and trims. The
-  allowance is 50 m/s, or 140 m/s between moons of a planet, where
+  original allowance was 50 m/s, or 140 m/s between moons of a planet, where
   measured corrections and capture overrun reached 124 m/s (Io to
   Europa). A capture that cannot afford a low circle ends in the lowest
   affordable ellipse and says so. A climb from a hover keeps the 25 m/s too.
@@ -1026,3 +1034,321 @@ alongside Exploration when loading, transferring or replacing a save.
 - Set the orbital dust limit to the greater of 500 km and 100 km above
   the atmosphere, rounding up to a whole kilometre for the display.
   Check scanner reach separately when offering a mission.
+
+## 2026-12-27 · First flight and returning pilots
+
+- Distinguish a request for a particular start from ordinary Continue.
+  On an occupied slot, put Continue first and explain the first autosave
+  before a restart. Retain the question in this tab across a reload.
+  A copied link never carries consent to overwrite a save. Pin the
+  revision the pilot reviewed, including an empty slot.
+- Preserve an older backup with earned progress when another restart,
+  file import or cloud restore takes its place. Keep these copies local,
+  labelled with their original location, progress and date when known.
+  Keep the active flight, previous save and recovery copy distinct.
+  Never silently delete an earned copy to make room.
+- After a paid jump, queue recovery as soon as the arrival is active.
+  A tab reopening the arrival must still own the copy before adopting
+  it. A slow graphics request can fall back to WebGL2. Retrying startup
+  runs the normal checks again.
+- Let the lesson recognise the current survey, sample and saved plan.
+  A matching unarmed burn is an invitation to review. Reopening the
+  chart checks the time and forecast again. A successful tutorial burn
+  counts even if the pilot leaves before comparing the result.
+- Keep the orbit plot at true scale. Use a separate altitude scale to
+  show the predicted difference and the actual result. Keep the ship
+  visible between the controls. In a paused landing, keep the same pad
+  gap, vertical speed and drift the pilot was using to fly.
+- Remember an explicit choice to fly silently on this browser. Enabling
+  sound still requires a gesture. A flight should remain usable when
+  the preference cannot be read or written.
+- Hand control back during the action that returns the pilot to flight.
+  Waiting for another frame with the modal open can swallow the next
+  command. Keep the panel open when the ship refuses a request.
+
+## Gameplay repairs · 28 December 2026 UTC
+
+- A bound orbit is enough to finish the Earth survey. When the orbit is
+  safe, prefer keeping two basic jumps and some manoeuvring fuel over
+  spending the entire tank to lower the far side. Keep deliberate one-way
+  flights possible with an estimate and consent. Corrections vary. A
+  long interplanetary flight may still miss capture.
+- Offer help to a pilot whose saved ship can no longer reach a station.
+  Recheck the actual transfer and charge time. A station tug can get a
+  stranded ship to staging. The pilot still flies the approach. Launching
+  from Stormwatch to high orbit is a separate paid service.
+- Show the full cost of a transfer in the same scrolling area as the
+  fuel decision. A folded list on a phone must be discoverable. Never
+  hide correction and steering rows in a second scroll area on a laptop.
+- Long transfer coasts may repeat existing physics steps with explicit
+  consent. Slow automatically before a burn or encounter. Preserve the
+  warp limit when cancelling this extra speed.
+- Protect the result of an earned survey or sample while a manual burn
+  counts down. Reopen disarmed. Keep the last usable checkpoint when
+  a new snapshot would represent an unsafe flight. A reward receipt
+  alone cannot establish that the change has been saved.
+- A lesson burn counts once after a verified change of orbit. Recheck
+  the actual node and forecast after a delay, edit or unfired abort.
+  Actual thrust changes the starting orbit for a retry.
+- The latest interrupted edit can have an earlier calendar date than
+  its verified parent after a clock correction. Use the proven lineage
+  and ask about unrelated versions. Show seconds and the distant seed
+  where available. A request for a particular flight survives refresh
+  until saved or superseded. An exit attempt alone cannot prove a write.
+- Budget extra corrections on long interplanetary routes when leaving
+  a deep gravity well. The allowance in [the flight contract](INTERFACES.md)
+  is empirical. Show risk when the higher correction would cost a fare
+  or prevent capture.
+- Distinguish an attitude command, manual steering and cutting thrust.
+  A heading button must not cancel a powered landing. When taking over
+  from Rate or local Approach, use the upright hover throttle at the
+  current mass. Keeping the last braking command could send the ship
+  back up. Carrying a momentary coast into Manual could drop it onto
+  the surface. Level can steady the ship at the pilot's trim. Point
+  the pilot to Rate if a fast descent still needs braking. On a fast
+  local approach the last 40 m can be too late. Warn at the upright
+  stopping distance after allowing ten seconds for the pilot to act.
+  Account for the additional fall under reduced or tilted thrust. Flag
+  an immediate takeover inside that range. Reserve 2.25
+  seconds of travel in the local Approach speed profile itself.
+  Warning alone left too little time to brake after taking control
+  above Mars. Tilt, reaction time and terrain still matter.
+- Reassess the capture reserve with the fuel actually left at the planet.
+  Corrections can be cheaper than the departure estimate. Reopening a
+  flight must not be the way to keep a jump fare. Avoid a high point
+  estimate when different corrections could change the fuel choice.
+- Show that autosave has paused before a survey. Warn of losing earned
+  rewards only when the checkpoint actually lacks them. The flight
+  writer knows that even after the collection message has faded.
+- Extend the first drive exchange to both Exploration starts. A pilot
+  who surveyed Venus first and bought Main engine 1 had no affordable
+  transfer home and no way to earn the missing data in that orbit.
+  Offer full credit toward the drive before a second discovery, only
+  if a direct purchase is unaffordable. Keep both jumps and the local
+  transfer to Meridian at their ordinary prices.
+- Preserve a deliberate choice of an older save across refresh. An
+  interrupted recovery awaiting verification must be offered again.
+  Only a verified write permits the new flight to take its place. Keep
+  an untouched shared location independent of the saved flights.
+- Distinguish the change in range to a distant station from motion
+  along the docking axis. On the other side of a station, moving in
+  the direction of its outward normal brings the ship closer.
+- Rehearse the full arrival with a refilled ship before recommending
+  a refill for a failed capture. A first correction can be affordable
+  while the rest of the approach fails. Restoring fuel changes the mass
+  and the available time to turn. Keep the real request refused until
+  the pilot requests and accepts a new estimate.
+- Check a proposed landing assist before releasing the current one.
+  Refusing To orbit during hover must not turn off the engines. An open
+  landing panel also needs the early impact forecast, including in
+  vacuum when the first useful manoeuvre may be well above 5 km.
+- Base the reduced Earth Return render size on sustained delays. Count
+  actual redraws when a pilot opens Flights right away. Credit prompt
+  overlapping frames so isolated stalls on a smooth display cannot force
+  low resolution for a whole descent. The presentation decision never
+  changes a burn, a simulation tick or the saved quality selection.
+- Apply the full-tank check to a priced capture after resuming a solar
+  coast. A long braking burn at high speed can exceed the simple estimate.
+  If a trial burn cannot capture even with the onward reserve available,
+  flag a possible flyby. Keep the offered flight and the pilot's choice.
+- Compare both ways of reaching a circular orbit before recommending
+  Change altitude for dust. If neither fits the station and jump budget,
+  check a single low pass. The eccentricity alone cannot tell the pilot
+  which manoeuvre is affordable.
+- Reserve space for Abort whenever manual guidance is visible. The pilot
+  can fly a custom plan with the lesson open, unanswered or dismissed.
+  Hide tips keeps guidance armed. Check both actions against the actual
+  instrument face and confirm which control receives a tap.
+- Position guidance against the cockpit instruments even when there
+  is no lesson to display. Move the time controls on rotation without
+  waiting for the next flight reading. A coast still needs a countdown
+  and a way to stop. A burn needs all four live readings.
+- Separate the ship's current Δv from the usable estimate after margins.
+  Docking for fuel changes the departure orbit. Warn when leaving the
+  current orbit for a station may put a moon beyond a full tank. At
+  Jupiter the cost of escape alone cannot decide whether to suggest a
+  lift for Callisto or Ganymede. Check the orbit and nearby moons.
+- A direct Approach from orbit gets the same initial fuel check as
+  Descend and hover, with a best-case climb. Estimate it before taking
+  over the pilot's controls. A later check can still stop the descent.
+  Keep the reason in the landing panel when the flight log is hidden.
+- Check for a station crossing during the departure burn. A pilot can
+  be opening away from the collar and still turn back into it before
+  cutoff. Keep the hard stop for clear conflicts and leave borderline
+  cases as cautions. Offer Move clear before retrying.
+- Slow a pilot's coast to 1× for the orbital Approach estimate. The
+  ship keeps its heading hold, trim and any armed plan until an
+  affordable descent takes over. A slow estimate may need a fresh
+  ignition time. Keep the later braking check for that path.
+- Distinguish a planned coast from a loss of braking while paused.
+  Rate and Approach must still have enough thrust, fuel and upright
+  authority. A hazard at the ship takes priority over a message about
+  an unavailable command. Distant terrain need not hide that message.
+- Put the short phone's Auto menu in the space occupied by the direct
+  controls. Protect the change of target under a repeated tap while
+  keeping Cut, keyboard commands and distinct touches available.
+- At low hover, show how to touch down beside the landing gauges.
+  On rough ground guide the pilot sideways first. Keep the flight's
+  longer objective available below the controls for the current step.
+- A pilot can cancel Approach while it is still checking fuel. Keep X
+  and the steering tray's Cut effective before the computer takes
+  control. Confirm the cancellation beside the gauges and distinguish
+  retained paused trim from an engine cut.
+- Judge landing advice over the space the gear can occupy as the ship
+  tilts onto a slope. A safe reading at the centre can be misleading.
+  Keep control with the pilot and use actual contact for the outcome.
+  Raise a low clearance warning on sideways approaches because climbing
+  away from the centre of a planet cannot guarantee clearing a hillside.
+- Give a fuel warning early enough to change the flight. A perfect
+  last-second stop understates the fuel needed to slow down, hold a
+  hover and settle. Offer Auto → Approach only while a controlled
+  recovery appears affordable. Keep the decision with the pilot.
+- Keep low fuel and the next safe action together above the landing
+  controls. The note below them can be out of view. On short phones
+  leave room for Settle in the same row before and after selecting
+  Rate. A second tap on Rate must not command a descent.
+- A jump can outlast the first attempt to open recovery storage.
+  Prepare it again before showing a paid arrival. A new connection
+  cannot take ownership of a different flight's recovery copy.
+  A cloud retry in progress is also insufficient evidence that a
+  saved flight has synced. Keep the offline notice until the save
+  service responds and the checking notice through any upload.
+- A landing can cost the return trip. Let a pilot without the fuel
+  to leave finish an eligible survey from the ground. Preserve the
+  actual climb requirements and the limits on surface service.
+- On short phones separate the landing instruments from the scrolling
+  controls when there is room for one full row. Show the selected speed
+  and axis beside the slider. A pilot adjusting Vertical must be able
+  to see when to stop climbing.
+- Keep a fuel warning through gear deployment. Distinguish the tilt
+  during a powered turn from unsafe tilt at touchdown. Keep the same
+  contact limits. A last-second command to settle through fast drift
+  can lose the ship even when it has enough fuel left.
+- Preserve the fuel warning over rough ground. Allow time to leave
+  Approach and choose Settle from an 8 m hover. Keep the choice of
+  a safe direction with the pilot.
+- Before suggesting saved flights, check purchases a landed pilot
+  can already afford, including trade-ins and both jump fares. A
+  return to Sol comes out at Earth. Keep any unfinished mission
+  at another world active.
+- Keep a local Two bearings assignment on its moon when the ship has
+  a jump drive. The pilot needs a sideways component for the second
+  reading. Offer an editable turn on a suitable rising coast and check
+  the orbit before suggesting time warp. Keep the first reading through
+  a return to the ground or an interruption.
+- Include 3.25 seconds of thrust for a paid climb to allow for Cut and
+  the display update. Check the cost with the engine left after any
+  proposed equipment trade. A later Cut can still spend the fare.
+- Give an active To orbit climb priority over pre-launch cost estimates.
+  An ascent already under way can have less fuel than a new start needs.
+- Keep the next action in the impact warning after the first survey
+  reading. Give the pilot time to open the landing controls after
+  missing a turn. Do not light the engine on the pilot's behalf.
+- In low Rate flight on rough ground, allow time for a sideways move
+  and a stop. Keep the pilot's choice of direction. Moving downhill or
+  toward rougher ground can still use more fuel than the estimate.
+- Slow a missed survey turn on final descent. A vertical escape gets
+  a warning and a choice to speed up again. Leave a deliberate
+  departure with a clear periapsis under pilot control. Keep scan
+  instructions to climb out of a valley off the deck during recovery.
+- Allow drift to stop before recommending Settle when the pilot has
+  the usual 15 seconds of hover to spare. Keep the low fuel warning
+  through a slow crossing onto rough ground, even after selecting
+  Settle. A late pilot can still brake and descend together.
+- Allow four seconds to stop a slow Settle over known uneven ground.
+  Show the stop instruction half a metre earlier on descent. Keep
+  the original hover and fuel thresholds. Extending them did not
+  improve the matched flights in the independent replay.
+  A pilot who already asked to hover can finish braking below 3.5 m
+  if the estimated stop stays clear of the gear. Keep the warning
+  about fuel active through that change. Use the same decision over
+  uneven ground with a larger fuel reserve. Adding fuel must not turn
+  a safe request to stop into an instruction to climb.
+- Keep a slow powered sidestep going until the footprint clears.
+  Telling a pilot to stop over the same hazard can trap them in a
+  cycle of stops and starts. Name Zero rates even when the drift
+  warning replaces the pilot line. The pilot still chooses a heading
+  and when to stop. A narrow patch can pass before a late tap.
+- Ignore internal triangle seams when computing pad contact normals.
+  Retain the need for three supporting feet and a stable hold. A ship
+  balanced on two pads does not get a landing, a save or a free push.
+- Clear a refusal as soon as the next warp request succeeds. Keep other
+  flight notices and the acknowledgement of a risky departure separate.
+- Keep 44 px steering keys and the artificial horizon stationary on
+  short phones. While those keys cover the side instruments, put
+  periapsis, heat and remaining Δv in the gap below the sight. The
+  ordinary flight strip already gives fuel, throttle and the target.
+  Apply that layout while paused on taller phones too. The sound
+  row and credits move the keys up, into the space the instruments
+  would normally use. Keep the countdown and takeover notice above
+  the disabled keys in both views, including the chase summary row.
+- Tell returning guests that their saves stay in this browser
+  beside Continue playing. A remembered pilot can have an expired
+  session, so describe when cloud sync works without claiming that
+  it has already happened.
+- Keep a slow sideways move going across a slope until the
+  footprint clears. Rate can lean about 26.6° on a small moon even
+  at a 1 m/s target. Use the 5 m climb warning to decide when that
+  turn is safe to suggest. Name the climb speed as well as the
+  height to stop. Keep Launch independent.
+- On a short phone, bring the Rate axes back after stopping on rough
+  ground and Settle after stopping over a clear patch. If a stop was
+  already visible when a fuel warning arrives, preserve it while the
+  footprint stays clear and there is fuel for two taps and descent.
+  Changing the command during a tap cost a landing on Mercury.
+  [The comparison](tasks/ops/gameplay-repair/G188/HANDOFF.md) also
+  records two narrow sites where the extra stop cost a landing.
+- Start protecting a safe reward before the archive checks its first
+  record. WebKit could discard an exit write queued behind that read.
+  Protect older interruptions by the actual copy the pilot claimed.
+  Only the verified archive write certifies the save.
+- Keep the requested climb speed visible through small taps. A pilot
+  who reads the panel after each + tap should not need to memorise the
+  target. Switch to the stop instruction at +0.8 m/s or one metre before
+  the 7 m stop, whichever comes first.
+- An ordinary save can commit before the previous recovery copy is
+  cleared. Finish that cleanup attempt before notifying other tabs or
+  removing the pilot’s reward warning. Collect on the earlier receipt
+  still needed to check the old copy and could lose the new sample on
+  reload. Keep the check for anyone who acts while the warning is up.
+  A failed delete leaves a valid ordinary save. Overlapping refreshes
+  that encounter a full disk must follow the last confirmed identity.
+- If the pilot changes warp while a survey is saving, finish retiring
+  that survey's interruption before announcing success. Leave the
+  warp edit pending. The same rule protects the identity of a
+  newer interruption, including one written from a different tab.
+- After an interrupted survey turn, ask for Zero rates when Drift
+  exceeds 75 m/s. At almost 80 m/s both test flights accepted
+  Approach, coasted, exceeded the controller limit and crashed.
+  [Both landed intact](tasks/ops/gameplay-repair/G193/HANDOFF.md)
+  with 5 m/s in reserve. Leave control with the pilot and keep the
+  existing flight model and cutoff.
+- Give the pilot a drift goal on the way to Approach. Drift can
+  rise during the turn, and late interruptions can take minutes
+  to recover. An early hold above 4.5 km needs a coast down, but
+  a clear orbit can keep its speed for the next reading. Show
+  which applies before asking for Cut.
+- Use compact hints while the pilot is still deciding whether to
+  join the lesson. Both Scan and Collect work at that point.
+  Keep the reward, height, collection range and saving warning
+  readable even if the pilot changes warp before the write finishes.
+- Keep a rejected heading command visible briefly during a stable
+  survey hold. Resume the forecast with the current action, including
+  Scan if the second bearing has opened. Continue to put unsafe
+  descents first. Show zero only when the engine delivers no thrust.
+  [A hold on Enceladus](tasks/ops/gameplay-repair/EVIDENCE.md#waiting-for-the-second-bearing-in-rate)
+  used fuel continuously at about 0.19% throttle.
+- During a [climb under Rate control](tasks/ops/gameplay-repair/EVIDENCE.md#coasting-under-rate-control),
+  gravity can slow the ship while the engine rests. Keep the drift
+  goal or next survey action visible at 0%. Pressing Thrust would
+  take control away from Rate.
+- Show the next [survey action](tasks/ops/gameplay-repair/EVIDENCE.md#taking-the-second-reading-with-the-engine-off)
+  alongside a long forecast. An engine failure still leaves a
+  working scanner. Taking or filing the reading cannot remove the
+  terrain under the orbit. Keep the manual warp check for that
+  pass and derive it from the existing evidence on reload.
+- Allow time to act on a [landing fuel warning](tasks/ops/gameplay-repair/EVIDENCE.md#choosing-approach-before-the-ship-climbs-out-of-range).
+  At a fixed throttle the ship can start climbing as it burns
+  propellant. The coasting rise after cutoff matters even if the
+  pilot reacts immediately. Keep the 5 km Approach limit, the
+  controller and the cost of thrust unchanged.

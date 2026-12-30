@@ -26,9 +26,11 @@ export function layout() {
     plate.scrollWidth > plate.clientWidth + 1
   )
     issues.push('fuel')
+  // When the warp group moves into guidance, compare both of its buttons
+  // and its reading with their neighbours, not with their own container.
   const items = [
     ...document.querySelectorAll(
-      '.tgu button,.bore,.phase,.guidance div,.flight,.objective,.range,.detail,.brief,.warp div',
+      '.tgu button,.flight-sound button,.bore,.phase,.guidance div:not(.warp),.flight,.objective,.range,.detail,.brief,.warp div',
     ),
   ].filter((el) => el.getClientRects().length)
   const label = (el: Element) => el.getAttribute('class') || el.textContent?.trim().slice(0, 12)

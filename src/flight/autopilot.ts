@@ -1,6 +1,7 @@
 import { createProgram } from '../autopilot'
 import { troubleAhead } from '../autopilot/flightPlan'
 import { hazardRadius, sourceOf } from '../autopilot/orbits'
+import { descentProblem } from '../autopilot/surface'
 import type {
   AutopilotDisplay,
   AutopilotDraft,
@@ -25,9 +26,15 @@ import { norm, sub } from '../physics/vectors'
 import type { createPlanning } from './planning'
 import type { Navigation, Terrain } from './telemetry'
 
+export const engagementNotice = 'Autopilot engaged'
+
 /** Search time per tick in flight, and per slice in the paused dialog. */
 const flying = 2 // ms
 const paused = 8
+// A coarse browser clock must still yield during the terrain rehearsal.
+const descentBatches = 64
+/** Maximum departure from the quoted coast velocity in m/s. */
+const descentDrift = 5
 /** Simulated seconds a program may think about one leg at 1×. */
 const patience = 600
 /** Simulated seconds between looks at the low point of a coast off the rails. */
@@ -41,6 +48,9 @@ const restless = 8
 
 type Writable<T> = { -readonly [K in keyof T]: T[K] }
 type Tone = 'select' | 'alert'
+/** Null while checking, a refusal or an empty string on completion. */
+export type DescentCheck = (time: number, level: number, trimmed?: boolean) => string | null
+export const checkingDescent = 'Checking fuel for hover and return'
 
 interface Draft {
   readonly view: Writable<AutopilotDraft>
@@ -147,9 +157,11 @@ export function createAutopilot({ ship, nav, planning, system, terrain, rates, r
     worstMs: 0,
     disengagements: 0,
     reusedTransfers: 0,
+    fastCoastSteps: 0,
   }
   let tree: Ephemeris | null = null
   let program: AutopilotProgram | null = null
+  let checking: DescentCheck | null = null
   let work: Generator<void, AutopilotLeg, void> | null = null
   let draft: Draft | null = null
   // Only completed transfers in this paused dialog. Keep the program
@@ -167,6 +179,7 @@ export function createAutopilot({ ship, nav, planning, system, terrain, rates, r
   let look = 0
   let rate = 1
   let notice = ''
+  let stopAlert = ''
   let tone: Tone = 'alert'
 
   function say(text: string, cue: Tone) {
@@ -193,11 +206,15 @@ export function createAutopilot({ ship, nav, planning, system, terrain, rates, r
   }
 
   /** One bounded slice of a search. At least one step, whatever the clock says. */
-  function slice<T>(job: Generator<void, T, void>, budget: number): IteratorReturnResult<T> | null {
+  function slice<T>(
+    job: Generator<void, T, void>,
+    budget: number,
+    batches = 4096,
+  ): IteratorReturnResult<T> | null {
     const started = performance.now()
     stats.slices++
     try {
-      for (let i = 0; i < 4096; i++) {
+      for (let i = 0; i < batches; i++) {
         const step = job.next()
         if (step.done) return step
         if (performance.now() - started >= budget) break
@@ -221,9 +238,12 @@ export function createAutopilot({ ship, nav, planning, system, terrain, rates, r
 
   function reset() {
     transfers.length = 0
+    checking = null
     program = work = steering = burn = null
+    stopAlert = ''
     rate = 1
     display.engaged = false
+    display.fastCoast = undefined
     display.request = display.until = display.steering = null
     display.title = display.label = ''
     display.phase = 'idle'
@@ -268,6 +288,8 @@ export function createAutopilot({ ship, nav, planning, system, terrain, rates, r
     nav.rails = false
     ship.hold = still() ? 'manual' : 'damp'
     say(text + warning, warning ? 'alert' : cue)
+    // Flight consumes message() this tick. The landing deck sees the stop next tick.
+    if (tone === 'alert') stopAlert = notice
   }
 
   function fault(error: unknown) {
@@ -382,11 +404,23 @@ export function createAutopilot({ ship, nav, planning, system, terrain, rates, r
   }
 
   function compute(time: number, level: number) {
-    // The answer is for one primary. Ask again if we left it meanwhile.
+    // Keep the first leg at the quoted epoch when possible. Re-timing
+    // the burn moves the braking pass over different terrain.
     if (!work || ship.frameId !== frame) {
       frame = ship.frameId
       asked = time
       work = program!.next(situation(time, level))
+    }
+    if (checking) {
+      const issue = checking(time, level)
+      if (issue === null) return
+      checking = null
+      display.label = ''
+      if (issue) disengage('Autopilot off · ' + issue)
+      // A slow rehearsal can spend the margin for turning before the
+      // first burn. Plan from the live ship then, as for deferred handover.
+      else if (time - asked > 5) work = null
+      return
     }
     const result = slice(work, flying)
     if (result) {
@@ -511,8 +545,12 @@ export function createAutopilot({ ship, nav, planning, system, terrain, rates, r
     try {
       const result = slice(draft.work, Math.min(paused, budget))
       if (!result) return
-      if (!result.value.ok) refuse(view, result.value.reason)
-      else {
+      if (!result.value.ok) {
+        if (result.value.needsFuel) view.needsFuel = true
+        if (result.value.shortfallDeltaV !== undefined)
+          view.shortfallDeltaV = result.value.shortfallDeltaV
+        refuse(view, result.value.reason)
+      } else {
         if (!sound(result.value.quote)) throw Error('invalid estimate')
         view.quote = result.value.quote
         view.state = 'ready'
@@ -535,20 +573,128 @@ export function createAutopilot({ ship, nav, planning, system, terrain, rates, r
       draft = display.draft = null
   }
 
-  /** Returns why not, or an empty string and a message. */
-  function engage(request: AutopilotRequest, time: number) {
+  /** The same estimate as the paused dialog, one flight slice at a time.
+   * Existing guidance or trim may move the ship while we are checking. */
+  function checkDescent(chosen: AutopilotProgram, time: number, clearance: number): DescentCheck {
+    const start = structuredClone(ship)
+    const { mu } = sourceOf(tree!, ship.frameId).body
+    let job: Generator<void, QuoteResult, void> | undefined
+    let engine: number | undefined
+    return (now, level, trimmed) => {
+      const changed = trimmed
+        ? 'Flight changed · retry Approach at 0% thrust'
+        : 'Flight changed · try Approach again'
+      try {
+        engine ??= level
+        if (
+          level !== engine ||
+          ship.frameId !== start.frameId ||
+          ship.dryMass !== start.dryMass ||
+          ship.fuel > start.fuel
+        )
+          return changed
+        if (nav.warp > 1) return 'Time warp · retry Approach at 1×'
+        // Stop checking promptly if trim has spent the entire velocity
+        // tolerance. Keep flying the pilot's chosen throttle.
+        if (trimmed && start.deltaV - ship.deltaV > descentDrift) return changed
+        job ??= chosen.quote(situation(time, level, start))
+        const result = slice(job, flying, descentBatches)
+        if (!result) return null
+        // Allow ordinary drift and small steering corrections, never a
+        // different pass or a ship newly on its way into the terrain.
+        const expected = kepler(start, mu, now - time)
+        if (
+          norm(sub(ship.position, expected.position)) > 10 ||
+          norm(sub(ship.velocity, expected.velocity)) > descentDrift
+        )
+          return changed
+        if (!result.value.ok) return result.value.reason
+        if (!sound(result.value.quote)) throw Error('invalid estimate')
+        const entry = descentProblem({ tree: tree!, ship, terrain }, clearance)
+        if (typeof entry === 'string') return entry
+        if (!entry.canWait) return changed
+        return ship.deltaV >= result.value.quote.deltaV ? '' : 'Not enough fuel to hover and return'
+      } catch (error) {
+        return 'Autopilot unavailable · ' + reason(error)
+      }
+    }
+  }
+
+  /** The deck can defer handover while another control is in use. */
+  function engage(request: AutopilotRequest, time: number): string
+  function engage(
+    request: AutopilotRequest,
+    time: number,
+    controlled: boolean,
+  ): string | DescentCheck
+  function engage(request: AutopilotRequest, time: number, controlled?: boolean) {
     const ready = draft && same(draft.view.request, request) ? draft : null
     if (ready?.view.state === 'refused') return ready.view.reason
     const issue = refusal()
     if (issue) return issue
     if (request.program === 'plan' && !planned().length) return 'Add a burn first'
     let chosen: AutopilotProgram
+    let check: DescentCheck | null = null
     try {
       // The same instance still knows what it searched for the estimate.
       chosen = ready?.program ?? createProgram(request, system.bodies)
+      // The deck can ask for a descent without first opening a quote.
+      // Check the orbit and fuel before cancelling the current controls.
+      if (request.program === 'descend') {
+        tree ??= createEphemeris(system)
+        const entry = descentProblem({ tree, ship, terrain }, request.clearance)
+        if (typeof entry === 'string') return entry
+        if (entry.canWait && ready?.view.state !== 'ready')
+          check = checkDescent(chosen, time, request.clearance)
+      }
     } catch (error) {
       return 'Autopilot unavailable · ' + reason(error)
     }
+    if (
+      check &&
+      controlled !== undefined &&
+      (controlled ||
+        program ||
+        nav.nodes.length ||
+        planning.display.guidance ||
+        nav.controls.throttle ||
+        ship.hold !== 'manual' ||
+        !still())
+    ) {
+      // Slow a pilot's coast once without disarming a countdown or
+      // releasing a hold. A running program still owns its warp rate.
+      if (!program) {
+        nav.warp = 1
+        nav.rails = false
+      }
+      const previous = program
+      const { phase } = display
+      const { nodes } = nav
+      const { guidance } = planning.display
+      return (now: number, level: number, trimmed?: boolean) => {
+        if (
+          program !== previous ||
+          display.phase !== phase ||
+          nav.nodes !== nodes ||
+          planning.display.guidance !== guidance
+        )
+          return 'Guidance changed · try Approach again'
+        const issue = check(now, level, trimmed)
+        if (issue !== '') return issue
+        const problem = refusal()
+        if (problem) return problem
+        return start(request, chosen, now, null)
+      }
+    }
+    return start(request, chosen, time, check)
+  }
+
+  function start(
+    request: AutopilotRequest,
+    chosen: AutopilotProgram,
+    time: number,
+    check: DescentCheck | null,
+  ) {
     // Takes over from a burn of the pilot's, or from the previous program.
     planning.cancel()
     planning.message()
@@ -565,21 +711,47 @@ export function createAutopilot({ ship, nav, planning, system, terrain, rates, r
     display.request = { ...request }
     display.title = chosen.title
     ponder()
+    checking = check
+    if (checking) display.label = checkingDescent
     say(
-      'Autopilot engaged' + (cleared ? ' · burn plan cleared' : '') + ' · steer to take over',
+      engagementNotice + (cleared ? ' · burn plan cleared' : '') + ' · steer to take over',
       'select',
     )
     return ''
   }
 
+  // Only batch already accepted, ordinary on-rails flight. Leave at least
+  // two seconds at the normal top speed before the next planned event.
+  // A departure, approach or frame change drops the actual warp to 1×.
+  function pace(time: number) {
+    if (display.request?.program !== 'transfer') return
+    const enabled = display.fastCoast === 'active' || display.fastCoast === 'armed'
+    const clear =
+      display.phase === 'coasting' &&
+      nav.rails &&
+      nav.warp === fastest &&
+      display.cap === fastest &&
+      until - time > fastest * (enabled ? 2 : 10)
+    display.fastCoast = enabled ? (clear ? 'active' : 'armed') : clear ? 'available' : undefined
+  }
+
   /** The pilot's warp keys set a ceiling instead of fighting over the rate. */
   function limit(change: 'slower' | 'faster' | number) {
+    if (change === 'faster' && display.fastCoast) {
+      if (display.fastCoast === 'available') display.fastCoast = 'active'
+      return display.cap
+    }
+    if (change === 'slower' && (display.fastCoast === 'active' || display.fastCoast === 'armed')) {
+      display.fastCoast = undefined
+      return display.cap
+    }
     const from = change === 'slower' && rate > 1 ? rate : display.cap
     const value =
       typeof change === 'number'
         ? change
         : (rates[rates.indexOf(from) + (change === 'faster' ? 1 : -1)] ?? from)
     if (!rates.includes(value)) return null
+    display.fastCoast = undefined
     display.cap = value
     nav.warp = rate = Math.min(rate, value)
     return value
@@ -598,6 +770,9 @@ export function createAutopilot({ ship, nav, planning, system, terrain, rates, r
     get cue() {
       return tone
     },
+    get stopAlert() {
+      return stopAlert
+    },
     quote,
     estimate,
     retarget,
@@ -608,6 +783,7 @@ export function createAutopilot({ ship, nav, planning, system, terrain, rates, r
     update,
     prepare,
     limit,
+    pace,
     /** Never warp past the end of a coast. */
     coastLeft: (time: number) => (display.phase === 'coasting' ? until - time : Infinity),
     message() {

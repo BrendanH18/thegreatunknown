@@ -47,12 +47,15 @@ export interface Port {
 export type MakePort = (system: StarSystem, bodyId: string) => Port | null
 
 /** Positive gap is clear of the lip. Right, up are ship offsets from the
- * centre line. Positive closing speed moves the ship towards the port. */
+ * centre line. */
 export interface DockReading {
   range: number
+  /** Inertial range derivative in m/s, positive when moving apart. */
+  rangeRate: number
   gap: number
   right: number
   up: number
+  /** Rate of decrease of the axial gap in the rotating port frame, m/s. */
   closing: number
   across: number
   vertical: number
@@ -97,7 +100,12 @@ export interface Meeting extends State {
   /** Absolute TDB second of departure and arrival. */
   departure: number
   arrival: number
+  /** Kilograms charged to the ship. A station tug powers both burns on a tow. */
   fuel: number
+  /** Unassisted budget in m/s, including the approach, and kg supplied at staging. */
+  tow?: { required: number; available: number; supply: number }
+  /** Outbound tug from Stormwatch. Fuel is the explicit service charge. */
+  highOrbit?: true
   deltaV: number
   periapsis: number
 }
@@ -107,6 +115,7 @@ export type PlanMeeting = (
   ship: Borrowed<Ship>,
   time: number,
   level: number,
+  departure?: 'highOrbit',
 ) => { ok: true; trip: Meeting } | { ok: false; message: string }
 
 /** Borrowed by the camera and renderer only while this station is in range. */
@@ -124,6 +133,8 @@ export interface PortDisplay {
   readonly mode: DockMode
   readonly align: boolean
   readonly canPilot: boolean
+  /** Local emergency jet fuel is available only with an empty tank. */
+  readonly canSupply: boolean
   readonly canTransfer: boolean
   readonly canService: boolean
   /** A refusal or in-progress transition prevents leaving the collar. */
@@ -139,11 +150,12 @@ export interface PortDisplay {
   readonly message: string
 }
 export type PortCommand =
-  | { type: 'pause' | 'flights' | 'close' | 'align' | 'pace' | 'capture' | 'depart' | 'service' }
-  | { type: 'quote' | 'confirm' | 'cancel' }
+  | { type: 'pause' | 'flights' | 'missions' | 'close' }
+  | { type: 'align' | 'pace' | 'capture' | 'depart' | 'service' }
+  | { type: 'quote' | 'confirm' | 'confirmTow' | 'quoteHigh' | 'confirmHigh' | 'cancel' | 'supply' }
   | { type: 'mode'; mode: DockMode }
   | ({ type: 'move' } & DockInput)
   | { type: 'fit'; outfit: Outfit }
 export interface PortPanel extends Subsystem {
-  update(data: PortDisplay, visible: boolean): void
+  update(data: PortDisplay, visible: boolean, reportReady?: boolean): void
 }

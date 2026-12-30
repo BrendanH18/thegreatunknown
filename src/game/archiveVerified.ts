@@ -71,7 +71,9 @@ export type Proof = {
   details?: SaveDetails
   checkpoint?: string
 }
-type Checked = Exclude<RecoveryRefusal, { kind: 'healthy' }> | { kind: 'verified'; proof: Proof }
+type Checked =
+  | Exclude<RecoveryRefusal, { kind: 'healthy' }>
+  | { kind: 'verified'; proof: Proof; commitId?: string }
 type Verdict = Checked | { kind: 'damaged'; review: Review }
 type Finding = Checked | { kind: 'defect'; revision: number }
 
@@ -245,8 +247,12 @@ export async function assess(
   try {
     const finding = await classify(value, mode, mark, known, open, verifier, signal, source)
     if (finding.kind !== 'defect') {
-      if (finding.kind === 'verified' && savedAt)
-        finding.proof.details = { ...finding.proof.details, savedAt }
+      if (finding.kind === 'verified') {
+        if (savedAt) finding.proof.details = { ...finding.proof.details, savedAt }
+        // Like inspect, bind the observed stamp to this selection alone.
+        // A later assessment cannot inherit it from the cached proof.
+        if (source.commitId) finding.commitId = source.commitId
+      }
       decision = finding
     } else {
       const last = Math.max(finding.revision || 2 ** 52, mark, known?.header.revision ?? 0)

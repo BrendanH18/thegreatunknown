@@ -1,15 +1,10 @@
 import type { Action, Outfit, Upgrade } from '../core/contracts'
 import { fuelLabel } from '../game/jump'
 import { baseScanSeconds, jumpCost, scanRange, scannerScale } from '../game/payload'
+import { upgradeNames } from '../game/upgradeCosts'
 import type { JournalSample } from './codex'
 
 type Records = JournalSample['records']
-const labels = {
-  scanner: 'Scanner',
-  engine: 'Main engine',
-  shield: 'Heat shield',
-  jump: 'Jump drive',
-}
 const balance = (v: { data: number; resources: number }) =>
   `${v.data} data · ${v.resources} resource${v.resources === 1 ? '' : 's'}`
 
@@ -60,7 +55,7 @@ function purchase(records: Records, item: Upgrade, cost: { data: number; resourc
     if (missing.length) {
       lines.push('Short of Jump drive 1 by ' + missing.join(' and ') + '. Each body pays once.')
       if (
-        records.mode === 'unknown' &&
+        records.mode !== 'sandbox' &&
         records.discoveredIds.length === 1 &&
         (item === 'engine' || item === 'shield')
       )
@@ -85,7 +80,7 @@ export function upgrades(
     const card = document.createElement('section')
     card.innerHTML =
       '<div class="line"><h3></h3><strong></strong></div><p></p><p></p><div class="price"></div><button></button>'
-    const name = labels[item]
+    const name = upgradeNames[item]
     card.querySelector('h3')!.textContent = name
     card.querySelector('strong')!.textContent = 'Level ' + level + ' / 3'
     card.querySelector('p')!.textContent = effect(item, level, outfit, merit)
@@ -110,7 +105,7 @@ export function upgrades(
             target + '\n\n' + purchase(records, item, next.cost),
           )
       } else if (trade) {
-        const part = labels[trade.item].toLowerCase()
+        const part = upgradeNames[trade.item].toLowerCase()
         button.className = 'primary'
         button.textContent = 'Review trade-in'
         price.textContent += ` · Trade in your ${part} upgrade`

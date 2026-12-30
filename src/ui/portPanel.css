@@ -104,7 +104,7 @@
         outline-color: var(--night);
       }
     }
-    &.dpCapture:enabled {
+    &.dpCapture.dpPrimary:enabled {
       background: var(--mint);
     }
     @media (hover: hover) {
@@ -151,9 +151,17 @@
         sans-serif;
       letter-spacing: 0.01em;
     }
+    & .dpMode {
+      color: var(--ice);
+      font-weight: 700;
+    }
     & .dpClose {
       border-color: transparent;
       background: transparent;
+      &:not(.dpPrimary) span,
+      &.dpPrimary svg {
+        display: none;
+      }
     }
     & .dpRetreat {
       color: #ffc2ae;
@@ -165,6 +173,9 @@
     content: ' ↓';
     color: var(--ice);
   }
+  & .dpSupply {
+    margin: var(--gap) var(--inset) 0;
+  }
   & .dpBody {
     display: flex;
     flex-direction: column;
@@ -175,11 +186,13 @@
     scrollbar-width: thin;
     scrollbar-color: #729bb8 var(--night);
     & > *,
-    & .dpLocal > * {
+    & .dpLocal > *,
+    & .dpTelemetry > * {
       flex: none;
     }
   }
-  & .dpLocal {
+  & .dpLocal,
+  & .dpTelemetry {
     display: contents;
   }
   & .dpInstruments {
@@ -229,14 +242,31 @@
     overflow-wrap: anywhere;
     color: var(--ice);
   }
+  & .dpGuidance {
+    border-inline-start: 3px solid currentColor;
+    color: var(--ice);
+    background: #8ecbee0c;
+    padding: 6px 8px;
+    &:has(.danger) {
+      color: #ffae9e;
+      background: #d655300e;
+    }
+    &:has(.dpAdvice:empty):has(.dpLimit:empty) {
+      display: none;
+    }
+  }
   & .dpAdvice {
+    text-wrap: pretty;
+    color: inherit;
+  }
+  & .dpHint {
     text-wrap: pretty;
   }
   & .dpMessage {
     color: #ffdb9e;
   }
-  & .dpLocal:not([hidden]) ~ .dpMessage {
-    color: var(--light);
+  & .dpMessage.confirmed {
+    color: var(--mint);
   }
   & .dpAdvice.danger,
   & .dpClearHint.danger {
@@ -250,7 +280,7 @@
       stroke-width: 3;
     }
     & .dpScope,
-    & .dpAdvice {
+    & .dpGuidance:not(:has(.danger)) {
       color: var(--mint);
     }
   }
@@ -281,10 +311,11 @@
     color: var(--ice);
     font-weight: 600;
   }
-  & .dpLocal.leaving ~ .dpTools .dpClear,
-  & .dpLocal:not(.ready, .clearing, .leaving) ~ .dpTools .dpApproach:not([aria-pressed='true']) {
+  & .dpLocal:not(.ready, .leaving) ~ .dpTools .dpRow:first-child [aria-pressed='true'],
+  & .dpLocal.leaving ~ .dpTools .dpClear {
     background: var(--ice);
     color: var(--night);
+    box-shadow: inset 0 -3px #42809a;
     &:focus {
       outline-color: var(--night);
     }
@@ -330,6 +361,7 @@
     }
   }
   & .dpCost {
+    grid-template-columns: 1.2fr 1fr;
     margin-block: 12px;
     padding-block: 10px;
     border-block: 1px solid var(--line);
@@ -339,6 +371,33 @@
   }
   & .dpTransfer {
     grid-auto-flow: column;
+  }
+  /* While flight is held, make room for the quote and both choices on
+     short screens. The current range and closing speed return on cancel. */
+  @media (orientation: portrait) and (height < 800px), (height < 400px) {
+    & .dpRemote:has(.dpCost:not([hidden])) {
+      & .dpOrbit {
+        display: none;
+      }
+      & .dpTransit {
+        padding: 0;
+        font-size: 13px;
+        line-height: 1.2;
+        & > b {
+          font-size: 16px;
+        }
+        & p {
+          margin-block: 2px;
+        }
+      }
+      & .dpCost {
+        margin-block: 2px;
+        padding-block: 2px;
+        & small {
+          letter-spacing: 0.02em;
+        }
+      }
+    }
   }
   & .dpBay > small {
     margin-top: 8px;
@@ -384,8 +443,7 @@
       font-weight: bold;
     }
   }
-  & .dpServiceRow,
-  & .dpLeave {
+  & .dpServiceRow {
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -394,13 +452,46 @@
       min-width: 38%;
     }
   }
+  & .dpBay:has(.dpHighOffer:not([hidden])) .dpServiceRow {
+    display: grid;
+    grid-template-columns: 42% 1fr;
+  }
+  &.highOrbit {
+    & .dpTransit {
+      padding: 0;
+    }
+    & .dpCost {
+      gap: var(--gap);
+      margin-block: var(--gap) 0;
+    }
+    & .dpRemaining b {
+      color: var(--mint);
+    }
+    & .dpTransfer {
+      grid-template-columns: 1fr 2fr;
+    }
+  }
   & .dpLeave {
+    display: grid;
+    grid-template-columns: 1.2fr 1fr 1fr;
+    gap: 4px;
     flex: none;
     background: #071625;
     padding: var(--gap) var(--inset);
     border-top: 1px solid var(--line);
     & button {
-      flex: 1;
+      flex-direction: column;
+      padding-inline: 2px;
+      gap: 2px;
+      & span {
+        font-size: 12px;
+        font-weight: 500;
+        color: var(--air);
+        &.ready {
+          color: var(--mint);
+          font-weight: bold;
+        }
+      }
     }
   }
   @media (height < 640px), (orientation: portrait) {
@@ -428,11 +519,14 @@
       font-size: 13px;
       line-height: 1.22;
     }
+    & .dpGuidance {
+      padding: 3px 6px;
+    }
     & .dpLimit {
-      order: 1;
+      line-height: 1.2;
     }
     & .dpHint {
-      padding-top: 5px;
+      line-height: 1.2;
     }
     & .dpBay > small {
       margin-top: 3px;
@@ -446,7 +540,60 @@
     & .dpLeave {
       padding-block: 1px;
     }
+    @container (width >= 324px) {
+      /* Keep all seven readings on the sight line, including when the
+         keyboard or a thumb brings the lowest row of jets into view. */
+      & .dpTelemetry {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 30%;
+        column-gap: 6px;
+      }
+      & .dpInstruments {
+        grid-template-columns: min(17cqi, 64px) repeat(2, minmax(0, 1fr));
+        column-gap: 5px;
+        & small {
+          font-family: inherit;
+          letter-spacing: 0.035em;
+        }
+      }
+      & .dpAttitude {
+        flex-flow: column nowrap;
+        padding: 2px 0 2px 6px;
+        font-size: 12px;
+        border-bottom: none;
+        border-left: 1px solid var(--line);
+        & span {
+          display: flex;
+          justify-content: space-between;
+          gap: 2px;
+        }
+      }
+    }
     @container (width >= 305px) {
+      /* Keep manual jets in place even as opening speed changes. When Move
+         clear is engaged its status stays beside the button. */
+      & .dpLocal:not(.clearing) ~ .dpTools {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        & .dpRow:first-child,
+        & .dpClearHint,
+        & .dpJets,
+        & .dpHint {
+          grid-column: 1 / -1;
+        }
+        & .dpRow:not(:first-child) {
+          display: contents;
+        }
+        & button {
+          padding-inline: 2px;
+        }
+        & .dpClearHint {
+          order: 1;
+          padding: 0;
+          &::before {
+            content: 'Move clear · ';
+          }
+        }
+      }
       & .dpPayload {
         grid-template-columns: repeat(3, minmax(0, 1fr));
         & button {
@@ -485,6 +632,7 @@
         scroll-padding-top: 116px;
       }
       & .dpInstruments,
+      & .dpTelemetry,
       & .dpLocal.clearing ~ .dpTools .dpClearRow {
         position: sticky;
         top: 0;
@@ -549,6 +697,7 @@
       gap: 1px;
     }
     & .dpRow button,
+    & .dpLeave button,
     & .dpServiceRow button {
       font-size: 13px;
       padding-inline: 2px;
@@ -601,6 +750,32 @@
     }
     & .dpPayload button {
       padding-inline: 3px;
+    }
+  }
+  /* Keep the held departure and both choices together on short screens. */
+  @media (orientation: portrait) and (height < 800px), (height < 400px) {
+    & .dpCost {
+      gap: 2px;
+      & b {
+        white-space: nowrap;
+      }
+    }
+    & .dpTransfer button {
+      padding-inline: 2px;
+      font-size: 13px;
+    }
+  }
+  @media (orientation: portrait) and (height < 640px) {
+    &:has(.dpCost:not([hidden])) .dpHeader {
+      padding-block: 1px;
+      & svg {
+        display: none;
+      }
+      & > div {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+      }
     }
   }
 }

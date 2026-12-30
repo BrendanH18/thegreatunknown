@@ -1,7 +1,11 @@
 import { afterEach, expect, test, vi } from 'vitest'
 import type { FlightPlayer } from '../src/cloud/player'
 import type { FlightRecord, Mode, Progression, SlotHeader } from '../src/core/contracts'
+import type { FlightStart } from '../src/core/flightStart'
 import { ArchiveConflict } from '../src/game/archiveStorage'
+import * as storage from '../src/game/archiveStorage'
+import { recoverySlot, type Autosave } from '../src/game/autosave'
+import { BackupPreservationError } from '../src/game/archiveRecovery'
 import { isPreview } from '../src/core/cloudProtocol'
 import { continueFlight, recentFlights, type OpeningChoice } from '../src/flight/continueFlight'
 import { flightProgress } from '../src/flight/flightProgress'
@@ -12,7 +16,7 @@ import type { Ticks } from '../src/flight/ticks'
 import type { trackFlight } from '../src/flight/journeyRecord'
 import { createFlightEnd } from '../src/ui'
 import { chooseFlight } from '../src/ui/chooseFlight'
-import { saveDescription } from '../src/ui/saveDescription'
+import { choiceDescription, saveDescription } from '../src/ui/saveDescription'
 
 vi.mock('../src/ui', () => ({ createFlightEnd: vi.fn() }))
 vi.mock('../src/ui/chooseFlight', () => ({ chooseFlight: vi.fn() }))
@@ -43,6 +47,49 @@ test('save descriptions use the local calendar and omit invalid or unavailable d
     expect(isPreview(bad)).toBe(false)
 })
 
+test('only competing copies in the same minute show seconds, using the original save date', () => {
+  const now = new Date(2026, 11, 21, 14, 20)
+  const device = { savedAt: now.getTime() + 7000, seed: 0 }
+  const cloud = {
+    savedAt: now.getTime() + 120000,
+    sourceSavedAt: now.getTime() + 42000,
+    seed: 4294967295,
+  }
+  expect(choiceDescription('unknown', device, [cloud], now)).toBe(
+    'Saved today at 14:20:07 · Seed 0',
+  )
+  expect(choiceDescription('unknown', cloud, [device], now)).toBe(
+    'Saved today at 14:20:42 · Seed 4294967295',
+  )
+  expect(choiceDescription('sol', device, [cloud], now)).toBe('Saved today at 14:20:07')
+  expect(choiceDescription('sandbox', cloud, [], now)).toBe('Saved today at 14:20')
+  const undated = { ...cloud, sourceSavedAt: null }
+  expect(choiceDescription('unknown', undated, [device], now)).toBe(
+    'Save date unavailable · Seed 4294967295',
+  )
+  const later = { savedAt: cloud.savedAt }
+  expect(choiceDescription('unknown', device, [later, undated], now)).toBe(
+    'Saved today at 14:20 · Seed 0',
+  )
+  for (const seed of [null, -1, 1.5, 0x100000000, NaN])
+    expect(choiceDescription('unknown', { ...device, seed }, [], now)).toBe('Saved today at 14:20')
+})
+
+test('transfer and history flag clock skew only for a known original save date', () => {
+  const now = new Date(2026, 11, 21, 14, 20)
+  const close = now.getTime() + 60_000
+  const cloud = { savedAt: close + 60_000, sourceSavedAt: close }
+  expect(choiceDescription('sol', cloud, [], now)).toBe('Saved today at 14:21')
+  expect(choiceDescription('sol', { ...cloud, sourceSavedAt: close + 1 }, [], now)).toBe(
+    'Saved today at 14:21 · Future date',
+  )
+  expect(choiceDescription('sol', { ...cloud, sourceSavedAt: null }, [], now)).toBe(
+    'Save date unavailable',
+  )
+  expect(saveDescription({ savedAt: 8.64e15 }, now)).toBe('Save date unavailable')
+  expect(saveDescription({ savedAt: close + 1 }, now)).toBe('Saved today at 14:21 · Future date')
+})
+
 test('resume the latest clean device, cloud or interruption copy and stop on ambiguous dates or conflicts', () => {
   const device: OpeningChoice = { mode: 'sol', source: 'device', load: vi.fn() }
   const later: OpeningChoice = { ...device, mode: 'unknown', savedAt: 200 }
@@ -61,9 +108,27 @@ test('resume the latest clean device, cloud or interruption copy and stop on amb
   expect(recentFlights([later, { ...older, source: 'autosave', review: true }])).toBeUndefined()
 })
 
+test('a minute of skew is tolerated but future saves cannot decide between flights', () => {
+  const now = Date.UTC(2026, 11, 28)
+  vi.useFakeTimers({ now })
+  const current: OpeningChoice = { mode: 'sol', source: 'device', savedAt: now, load: vi.fn() }
+  const close: OpeningChoice = { ...current, mode: 'unknown', savedAt: now + 60_000 }
+  const future: OpeningChoice = { ...current, mode: 'sandbox', savedAt: now + 60_001 }
+  expect(recentFlights([current, close])).toBe(close)
+  expect(recentFlights([future])).toBe(future)
+  expect(recentFlights([{ ...future, review: true }])).toBeUndefined()
+  expect(recentFlights([future, { ...close, savedAt: now + 86_400_000 }])).toBeUndefined()
+  const choices = [future, current, close]
+  expect(recentFlights(choices)).toBeUndefined()
+  expect(choices).toEqual([close, current, future])
+  expect(future.savedAt).toBe(now + 60_001)
+  vi.setSystemTime(now + 60_001)
+  expect(recentFlights(choices)).toBe(future)
+})
+
 // Open the resume screen over a fake pilot. Each answer picks from what is on offer.
 function resume(
-  overrides: object,
+  { requested, ...overrides }: Record<string, unknown> & { requested?: FlightStart },
   ...answers: ((choices: OpeningChoice[]) => OpeningChoice | undefined)[]
 ) {
   vi.stubGlobal('document', { querySelector: () => ({}) })
@@ -81,6 +146,7 @@ function resume(
     attention: () => undefined,
     refresh: async () => {},
     initialSync: () => undefined,
+    hasBackup: async () => false,
     details: ({ savedAt }: { savedAt?: number }) => ({ savedAt }),
     archive: { inspect: async (mode: Mode) => ({ mode, revision: 0, seed: null, time: 0 }) },
     autosave: { read: async () => undefined },
@@ -91,15 +157,229 @@ function resume(
     player as unknown as FlightPlayer,
     new AbortController().signal,
     exchange,
-  )
+    requested,
+  ).then((fresh) => !fresh)
   return { flown, offers, exchange }
 }
 const flightCopy = (id: string, savedAt: number) => ({
   id,
   savedAt,
   record: {
-    voyage: { snapshot: { journal: { mode: 'sol', discoveries: [] } } },
+    voyage: { snapshot: { journal: { mode: 'sol', seed: 1, discoveries: [] } } },
   } as unknown as FlightRecord,
+})
+
+test('a continued device slot still requires review if its identity, clock or sync changes', async () => {
+  const requested = { mode: 'sol', seed: 1 } as const
+  const id = crypto.randomUUID()
+  const saved = { ...requested, revision: 2, savedAt: Date.now() }
+  const device = {
+    requested,
+    archive: { inspect: async () => saved },
+    commitId: () => id,
+  }
+  const history = {
+    state: { pendingStart: 'mode=sol' },
+    replaceState(state: { pendingStart: string }) {
+      this.state = state
+    },
+  }
+  vi.stubGlobal('window', globalThis)
+  vi.stubGlobal('history', history)
+  const chosen = resume(device, ([flight]) => flight)
+  expect(await chosen.flown).toBe(true)
+  const entry = history.state
+  expect(entry).toEqual({ pendingStart: 'mode=sol', startCommit: { continued: id } })
+  const unchanged = resume(device)
+  expect(await unchanged.flown).toBe(true)
+  expect(unchanged.offers).toHaveLength(0)
+
+  for (const changed of [
+    { commitId: () => crypto.randomUUID() },
+    { commitId: () => undefined },
+    { archive: { inspect: async () => ({ ...saved, seed: 2 }) } },
+    { archive: { inspect: async () => ({ ...saved, savedAt: Date.now() + 90_000 }) } },
+    { signedIn: true, status: () => 'signIn' },
+    { signedIn: true, status: () => 'offline' },
+    {
+      signedIn: true,
+      attention: () => 'conflict',
+      history: () => [{ id: 'cloud', savedAt: Date.now() }],
+      state: async () => ({ revision: 2, pending: {}, base: null }),
+    },
+    {
+      autosave: {
+        read: async () => ({ ...flightCopy('unresolved', 123), baseRevision: 1 }),
+      },
+    },
+    {
+      // A linked interruption can share the device commit ID. Continue
+      // selected the device copy, so this is a new recovery decision.
+      autosave: {
+        read: async () => ({ ...flightCopy('linked', 123), baseRevision: 1, pendingCommit: id }),
+      },
+    },
+  ]) {
+    history.state = entry
+    const check = resume({ ...device, ...changed })
+    expect(await check.flown).toBe(false)
+    expect(check.offers).toHaveLength(1)
+    expect(check.exchange).not.toHaveBeenCalled()
+    expect(history.state).toEqual({ pendingStart: 'mode=sol' })
+  }
+})
+
+test('an earlier checkpoint needs the original device write and its distinct fallback on reload', async () => {
+  const requested = { mode: 'sol', seed: 1 } as const
+  const header = { ...requested, revision: 2, savedAt: Date.now() }
+  const id = crypto.randomUUID()
+  const entry = { pendingStart: 'mode=sol', startCommit: { continued: id, checkpoint: true } }
+  const history = {
+    state: entry,
+    replaceState(state: typeof entry) {
+      this.state = state
+    },
+  }
+  vi.stubGlobal('window', globalThis)
+  vi.stubGlobal('history', history)
+  const device = {
+    requested,
+    archive: { inspect: async () => header },
+    commitId: () => id,
+    hasCheckpoint: () => true,
+  }
+  const same = resume(device)
+  expect(await same.flown).toBe(true)
+  expect(same.exchange.mock.calls[0]![0]).toEqual({ kind: 'load', header, checkpoint: true })
+  expect(history.state).toEqual(entry)
+  for (const changed of [{ commitId: () => crypto.randomUUID() }, { hasCheckpoint: () => false }]) {
+    history.state = entry
+    const other = resume({ ...device, ...changed }, ([flight]) => flight)
+    expect(await other.flown).toBe(true)
+    expect(other.offers).toHaveLength(1)
+    expect(other.exchange.mock.calls[0]![0]).toEqual({ kind: 'load', header })
+    expect(history.state.startCommit).not.toHaveProperty('checkpoint')
+  }
+})
+
+test('a network outage can resume one verified device flight without bypassing a sign-in or conflict decision', async () => {
+  const device = {
+    signedIn: true,
+    status: () => 'offline',
+    archive: {
+      inspect: async (mode: Mode) => ({ mode, revision: mode === 'sol' ? 1 : 0, savedAt: 1000 }),
+    },
+  }
+  const local = resume(device)
+  expect(await local.flown).toBe(true)
+  expect(local.offers).toHaveLength(0)
+  expect(local.exchange.mock.calls[0]![0]).toMatchObject({ kind: 'load', header: { mode: 'sol' } })
+  for (const change of [
+    { status: () => 'signIn', openAccount: vi.fn() },
+    { attention: () => 'conflict' },
+    { autosave: { read: async () => ({ ...flightCopy('stale', 2000), baseRevision: 2 }) } },
+  ]) {
+    const review = resume({ ...device, ...change }, ([first]) => first)
+    await review.flown
+    expect(review.offers).toHaveLength(1)
+    expect(vi.mocked(chooseFlight).mock.lastCall?.[1]).toContain('older progress')
+  }
+})
+
+test('offline reload follows only the interruption matching this exit and its committed slot', async () => {
+  const requested = { mode: 'sol', seed: 1 } as const
+  const id = crypto.randomUUID()
+  const header = { ...requested, revision: 2, savedAt: 2000 }
+  const copy = { ...flightCopy('closing', 1000), baseRevision: 1, pendingCommit: id }
+  const pilot = {
+    requested,
+    signedIn: true,
+    status: () => 'offline',
+    archive: { inspect: async () => header },
+    autosave: { read: async () => copy },
+    commitId: () => id,
+  }
+  const entry: { pendingStart: string; startCommit?: unknown } = {
+    pendingStart: 'mode=sol',
+    startCommit: id,
+  }
+  const history = {
+    state: entry,
+    replaceState(state: typeof entry) {
+      this.state = state
+    },
+  }
+  vi.stubGlobal('window', globalThis)
+  vi.stubGlobal('history', history)
+  const recovery = resume(pilot)
+  expect(await recovery.flown).toBe(true)
+  expect(recovery.offers).toHaveLength(0)
+  expect(recovery.exchange.mock.calls[0]![0]).toEqual({
+    kind: 'recover',
+    autosave: copy,
+    previous: header,
+  })
+  expect(history.state).toEqual({ pendingStart: 'mode=sol' })
+
+  for (const { startCommit, ...changes } of [
+    { startCommit: undefined },
+    { startCommit: crypto.randomUUID() },
+    { startCommit: { continued: id } },
+    { startCommit: id, commitId: () => undefined },
+    { startCommit: id, commitId: () => crypto.randomUUID() },
+    { startCommit: id, requested: { ...requested, seed: 2 } },
+    { startCommit: id, archive: { inspect: async () => ({ ...header, revision: 1 }) } },
+    { startCommit: id, autosave: { read: async () => undefined } },
+    { startCommit: id, attention: () => 'conflict' },
+    { startCommit: id, status: () => 'signIn' },
+  ]) {
+    history.state = { pendingStart: 'mode=sol', startCommit }
+    const review = resume({ ...pilot, ...changes })
+    expect(await review.flown).toBe(false)
+    expect(review.offers).toHaveLength(1)
+    expect(vi.mocked(chooseFlight).mock.lastCall?.[1]).toContain('older progress')
+  }
+})
+
+test('a future cloud or interruption date waits for a choice without applying either copy', async () => {
+  const now = Date.now()
+  const ahead = now + 86_400_000
+  const fromCloud = vi.fn()
+  const read = vi.fn().mockResolvedValue(flightCopy('closing', ahead))
+  const { flown, offers, exchange } = resume(
+    {
+      signedIn: true,
+      autosave: { read },
+      archive: {
+        inspect: async (mode: Mode) => ({
+          mode,
+          revision: mode === 'sandbox' ? 1 : 0,
+          savedAt: now,
+        }),
+      },
+      history: (mode: Mode) =>
+        mode === 'unknown'
+          ? [{ id: 'cloud', seed: 0, savedAt: ahead + 100, sourceSavedAt: ahead + 1 }]
+          : [],
+      attention: () => 'available',
+      state: async () => ({ revision: 0, base: null, pending: null }),
+      fromCloud,
+    },
+    ([first]) => first,
+  )
+  expect(await flown).toBe(true)
+  expect(offers[0]?.map((item) => item.source)).toEqual(['device', 'autosave', 'cloud'])
+  expect(offers[0]?.[2]).toMatchObject({ mode: 'unknown', seed: 0 })
+  expect(vi.mocked(chooseFlight).mock.lastCall?.[4].future.map((item) => item.savedAt)).toEqual([
+    ahead,
+    ahead + 1,
+  ])
+  expect(exchange).toHaveBeenCalledWith(
+    { kind: 'load', header: expect.objectContaining({ mode: 'sandbox' }) },
+    expect.any(AbortSignal),
+  )
+  expect(fromCloud).not.toHaveBeenCalled()
+  expect(read).toHaveBeenCalledOnce()
 })
 
 test('later receipts cannot break a tie or supply a missing flight date on a clean device', async () => {
@@ -135,6 +415,7 @@ test('a recovery choice left open never adopts a copy that another tab replaced 
     expect(await flown).toBe(false)
     expect(exchange).not.toHaveBeenCalled()
     expect(offers.map((o) => o.map((c) => c.savedAt))).toEqual([[1], next ? [2] : []])
+    expect(vi.mocked(chooseFlight).mock.lastCall?.[1]).toMatch(/autosave changed in another tab/)
   }
   const copy = flightCopy('first', 1)
   const same = resume({ autosave: { read: async () => copy } })
@@ -144,6 +425,30 @@ test('a recovery choice left open never adopts a copy that another tab replaced 
     { kind: 'recover', autosave: copy, previous: expect.objectContaining({ revision: 0 }) },
     expect.any(AbortSignal),
   )
+})
+
+test('when another tab retires the displayed copy, recheck its reservation before continuing', async () => {
+  const protectExisting = vi.fn()
+  const read = vi.fn().mockResolvedValueOnce(flightCopy('first', 2)).mockResolvedValue(undefined)
+  const { flown, exchange } = resume(
+    {
+      autosave: { read, reserved: 'existing', protectExisting },
+      archive: {
+        inspect: async (mode: Mode) => ({
+          mode,
+          revision: mode === 'sol' ? 1 : 0,
+          seed: 1,
+          time: 0,
+          savedAt: 1,
+        }),
+      },
+    },
+    (choices) => choices.find((choice) => choice.source === 'autosave'),
+    (choices) => choices.find((choice) => choice.source === 'device'),
+  )
+  expect(await flown).toBe(true)
+  expect(protectExisting).toHaveBeenCalledOnce()
+  expect(protectExisting).toHaveBeenCalledBefore(exchange)
 })
 
 test('an interrupted edit takes precedence over its own parent even when the clock moves backwards', async () => {
@@ -397,23 +702,41 @@ test('a changed recovery copy requires a fresh choice and a removed one disappea
   expect(card.update.mock.lastCall?.[2]).toMatch(/Autosave changed/)
 })
 
-function setup({ hovering = false, preview = false, recovered = '' } = {}) {
+function setup({
+  hovering = false,
+  preview = false,
+  recovered = '',
+  checkpoint = false,
+  reserved = undefined as FlightPlayer['autosave']['reserved'],
+  writeDelay = 0,
+} = {}) {
   vi.useFakeTimers()
   const doc = Object.assign(new EventTarget(), { hidden: false })
   vi.stubGlobal('document', doc)
-  vi.stubGlobal('window', new EventTarget())
+  const announce = vi.fn()
+  class Channel {
+    postMessage = announce
+    close() {}
+  }
+  vi.stubGlobal('window', Object.assign(new EventTarget(), { BroadcastChannel: Channel }))
   const ticks = {
     ship: { landed: false, frameId: 'earth', fuel: 100, hold: 'damp' },
     nav: { target: 'earth', warp: 1, nodes: [], paused: false },
     ports: { log: {} },
     missions: { revision: 0 },
-    landing: { hovering, field: { samples: [] } },
+    landing: { hovering, assisted: hovering, field: { samples: [] } },
     current: () => ({ time: 12 }),
   }
-  const journal = { discoveries: [], sampled: [], visited: [], upgrades: [] }
+  const journal = {
+    discoveries: [] as string[],
+    sampled: [] as string[],
+    visited: [],
+    upgrades: [],
+  }
+  const saveProblem = vi.fn(() => '')
   const snapshot = vi.fn(() => ({ target: ticks.nav.target }) as unknown as FlightRecord)
   const autosave = {
-    reserved: false,
+    reserved,
     prepare: vi.fn(),
     claim: vi.fn(),
     write: vi.fn().mockResolvedValue(true),
@@ -421,14 +744,14 @@ function setup({ hovering = false, preview = false, recovered = '' } = {}) {
   }
   const header: SlotHeader = { mode: 'sol', seed: 1, time: 10, revision: 1 }
   const slot = { header, revision: 1, replacing: false }
-  const write = vi.fn<FlightPlayer['archive']['write']>().mockImplementation(async (prior) => ({
-    ...header,
-    time: 12,
-    revision: prior.revision + 1,
-  }))
+  const write = vi.fn<FlightPlayer['archive']['write']>().mockImplementation(async (prior) => {
+    if (writeDelay) await new Promise((resolve) => setTimeout(resolve, writeDelay))
+    return { ...header, time: 12, revision: prior.revision + 1 }
+  })
   const player = {
     autosave,
     archive: { write },
+    state: vi.fn(async () => ({ revision: slot.revision })),
     current: vi.fn(() => true),
     flushSync: vi.fn(),
     hasBackup: vi.fn().mockResolvedValue(false),
@@ -441,26 +764,493 @@ function setup({ hovering = false, preview = false, recovered = '' } = {}) {
     { journal } as unknown as Progression,
     {
       checkpoint: () => ({ record: snapshot(), approach: false }),
-      saveProblem: () => '',
+      saveProblem,
     } as unknown as ReturnType<typeof trackFlight>,
     failed,
     {
       voyage: { authority: { mode: 'sol', seed: 1 } } as Passage['voyage'],
       time: 10,
       preview,
-      ...(recovered && { recovered }),
+      ...(recovered && { recovered: { id: recovered, pendingCommit: 'source' } }),
       verifyPrevious: vi.fn(),
     },
     slot,
-    false,
+    checkpoint,
   )
   disposeCard = progress.dispose
   const hide = () => {
     doc.hidden = true
     doc.dispatchEvent(new Event('visibilitychange'))
   }
-  return { progress, ticks, journal, autosave, write, slot, snapshot, player, failed, hide }
+  return {
+    progress,
+    announce,
+    ticks,
+    journal,
+    autosave,
+    write,
+    slot,
+    snapshot,
+    player,
+    failed,
+    hide,
+    saveProblem,
+  }
 }
+
+test('an adopted checkpoint leaves a preview before its first write completes', async () => {
+  const state = { flightStarted: true }
+  const replaceState = vi.fn()
+  vi.stubGlobal('history', { state, replaceState })
+  vi.stubGlobal('location', new URL('https://example.org/play?seed=42&body=moon&tag=1#pilot'))
+  const { progress, autosave } = setup({ checkpoint: true })
+  expect(replaceState).toHaveBeenCalledExactlyOnceWith(state, '', '/play?tag=1#pilot')
+  expect(autosave.write).toHaveBeenCalledOnce()
+  await progress.flush()
+})
+
+test.each(['stale', 'pilot', 'root'])('leave the location alone on a %s edit', (reason) => {
+  const replaceState = vi.fn()
+  vi.stubGlobal('history', { state: {}, replaceState })
+  const path = reason === 'root' ? '/' : '/play'
+  vi.stubGlobal('location', new URL('https://example.org' + path + '?observatory=sun'))
+  const { progress, player, ticks } = setup()
+  if (reason === 'stale') progress.inspected({ mode: 'sol', seed: 1, revision: 2, time: 10 })
+  if (reason === 'pilot') player.current.mockReturnValue(false)
+  ticks.nav.target = 'mars'
+  progress.observe()
+  expect(replaceState).not.toHaveBeenCalled()
+})
+
+test('an old flight finishing a write leaves the new flight’s refresh choice alone', async () => {
+  const { progress, ticks, write, slot } = setup()
+  let finish!: (header: SlotHeader) => void
+  write.mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        finish = resolve
+      }),
+  )
+  ticks.nav.target = 'moon'
+  progress.observe()
+  const saving = progress.flush()
+  expect(write).toHaveBeenCalledOnce()
+  progress.dispose()
+
+  const choice = { pendingStart: 'mode=unknown&galaxy=42', startCommit: { continued: 'new' } }
+  const history = { state: choice, replaceState: vi.fn() }
+  vi.stubGlobal('history', history)
+  Object.assign(window, { history })
+  finish({ ...slot.header, revision: 2 })
+  await saving
+  expect(history.replaceState).not.toHaveBeenCalled()
+})
+
+test('survey warnings follow the last earned change through delayed commits, even under thrust', async () => {
+  const { progress, ticks, journal, write, slot, snapshot, saveProblem } = setup()
+  saveProblem.mockReturnValue('In the atmosphere')
+  expect(progress.surveySave()).toBe('blocked')
+  expect(snapshot).not.toHaveBeenCalled()
+  saveProblem.mockReturnValue('')
+  const pending: ((header: SlotHeader) => void)[] = []
+  write.mockImplementation(() => new Promise((resolve) => pending.push(resolve)))
+  journal.discoveries = ['earth']
+  progress.observe()
+  expect(progress.surveySave()).toBe('pending')
+  saveProblem.mockReturnValue('In the atmosphere')
+  expect(progress.surveySave()).toBe('blockedWithRewards')
+  saveProblem.mockReturnValue('')
+  journal.sampled = ['earth']
+  progress.observe()
+  pending[0]!({ ...slot.header, revision: 2 })
+  await vi.advanceTimersByTimeAsync(0)
+  expect(write).toHaveBeenCalledTimes(2)
+  expect(progress.surveySave()).toBe('pending')
+  ticks.ship.fuel--
+  progress.observe()
+  pending[1]!({ ...slot.header, revision: 3 })
+  await vi.advanceTimersByTimeAsync(0)
+  expect(progress.stats()).toEqual({ unsaved: true, checkpoints: 2 })
+  expect(progress.surveySave()).toBe('ready')
+  saveProblem.mockReturnValue('In the atmosphere')
+  expect(progress.surveySave()).toBe('blocked')
+})
+
+test('successive rewards follow a slow replacement without rotating the backup twice', async () => {
+  const { progress, journal, snapshot, slot, write, autosave } = setup({ writeDelay: 2000 })
+  snapshot.mockImplementation(() => ({ samples: journal.sampled }) as unknown as FlightRecord)
+  slot.replacing = true
+  journal.discoveries = ['earth']
+  progress.observe()
+  expect(autosave.write).toHaveBeenCalledOnce()
+  const survey = autosave.write.mock.calls[0]![3]
+  expect(survey).toBeTruthy()
+  await vi.advanceTimersByTimeAsync(100)
+  expect(autosave.write).toHaveBeenCalledBefore(write)
+  expect(write.mock.calls[0]![4]).toMatchObject({ commitId: survey, preservePrevious: true })
+  for (const body of ['earth', 'moon']) {
+    journal.sampled = [...journal.sampled, body]
+    progress.observe()
+    expect(autosave.write).toHaveBeenLastCalledWith(
+      { samples: journal.sampled },
+      1,
+      true,
+      survey,
+      survey,
+      {},
+    )
+  }
+  progress.preserve()
+  expect(autosave.write).toHaveBeenCalledTimes(3)
+  expect(write).toHaveBeenCalledOnce()
+  await vi.advanceTimersByTimeAsync(2000)
+  expect(autosave.clear).not.toHaveBeenCalled()
+  expect(progress.surveySave()).toBe('pending')
+  const collection = write.mock.calls[1]![4]!
+  expect(collection.commitId).not.toBe(survey)
+  expect(collection.preservePrevious).toBe(false)
+  expect(autosave.write).toHaveBeenLastCalledWith(
+    { samples: ['earth', 'moon'] },
+    2,
+    false,
+    collection.commitId,
+    survey,
+    {},
+  )
+  await vi.advanceTimersByTimeAsync(2000)
+  expect(slot.revision).toBe(3)
+  expect(progress.surveySave()).toBe('ready')
+  expect(autosave.clear).toHaveBeenCalledExactlyOnceWith('sol')
+})
+
+test.each(['unchanged', 'newer flight edit'])(
+  'the survey receipt waits for an empty recovery slot with %s',
+  async (scenario) => {
+    const { progress, journal, autosave, announce, slot, ticks } = setup()
+    let retire!: () => void
+    autosave.clear.mockImplementationOnce(() => new Promise<void>((resolve) => (retire = resolve)))
+    journal.discoveries = ['earth']
+    progress.observe()
+    if (scenario === 'newer flight edit') {
+      ticks.nav.warp = 2
+      progress.observe()
+      ticks.nav.warp = 1
+      progress.observe()
+    }
+    await vi.advanceTimersByTimeAsync(0)
+    expect(slot.revision).toBe(2)
+    expect(progress.stats().unsaved).toBe(scenario === 'newer flight edit')
+    expect(autosave.clear).toHaveBeenCalledOnce()
+    expect(progress.surveySave()).toBe('pending')
+    expect(announce).not.toHaveBeenCalled()
+    retire()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(announce).toHaveBeenCalledExactlyOnceWith(null)
+    expect(progress.surveySave()).toBe('ready')
+    expect(progress.stats().unsaved).toBe(scenario === 'newer flight edit')
+    journal.sampled = ['earth']
+    progress.observe()
+    expect(autosave.write.mock.calls[1]![4]).toBeUndefined()
+    expect(progress.surveySave()).toBe('pending')
+    await progress.flush()
+    expect(announce).toHaveBeenCalledTimes(2)
+  },
+)
+
+test.each(['resumed interruption', 'failed recovery refresh'])(
+  'a warp edit still lets the verified save retire an older copy after a %s',
+  async (scenario) => {
+    const resumed = scenario === 'resumed interruption'
+    const { progress, journal, ticks, autosave, announce, write, slot } = setup({
+      recovered: resumed ? 'claimed' : '',
+      writeDelay: 25,
+    })
+    if (resumed) {
+      expect(autosave.claim).toHaveBeenCalledWith('claimed', 'sol')
+      expect(autosave.write).not.toHaveBeenCalled()
+    } else {
+      // Retain the older copy, then fail to refresh it with the survey.
+      ticks.nav.target = 'moon'
+      progress.preserve()
+      await vi.advanceTimersByTimeAsync(0)
+      const older = autosave.write.mock.calls[0]![3]
+      expect(older).toBeTruthy()
+      autosave.write.mockRejectedValueOnce(new DOMException('Disk full', 'QuotaExceededError'))
+      journal.discoveries = ['earth']
+      progress.observe()
+      expect(autosave.write.mock.calls[1]![4]).toBe(older)
+    }
+    expect(write).toHaveBeenCalledOnce()
+    ticks.nav.warp = 2
+    progress.observe()
+    ticks.nav.warp = 1
+    progress.observe()
+    await vi.advanceTimersByTimeAsync(24)
+    expect(autosave.clear).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(1)
+    expect(slot.revision).toBe(2)
+    expect(progress.stats().unsaved).toBe(true)
+    expect(autosave.clear).toHaveBeenCalledExactlyOnceWith('sol')
+    expect(autosave.clear).toHaveBeenCalledBefore(announce)
+    expect(announce).toHaveBeenCalledExactlyOnceWith(null)
+
+    // Collect on the receipt can insert immediately, without a guarded read.
+    journal.sampled = ['earth']
+    progress.observe()
+    expect(autosave.write.mock.calls.at(-1)!).toEqual([
+      { target: ticks.nav.target },
+      2,
+      false,
+      expect.any(String),
+      undefined,
+      {},
+    ])
+    await vi.advanceTimersByTimeAsync(25)
+    expect(progress.surveySave()).toBe('ready')
+  },
+)
+
+test('Collect during retirement compares the old ID and keeps its own new reservation', async () => {
+  const { progress, journal, write, autosave } = setup()
+  let retire!: () => void
+  autosave.clear.mockImplementationOnce(() => new Promise<void>((resolve) => (retire = resolve)))
+  journal.discoveries = ['earth']
+  progress.observe()
+  await vi.advanceTimersByTimeAsync(0)
+  expect(autosave.clear).toHaveBeenCalledOnce()
+  const survey = write.mock.calls[0]![4]!.commitId
+  expect(progress.surveySave()).toBe('pending')
+  journal.sampled = ['earth']
+  progress.observe()
+  const collection = autosave.write.mock.calls[1]![3]
+  expect(collection).toBeTruthy()
+  expect(collection).not.toBe(survey)
+  expect(autosave.write).toHaveBeenLastCalledWith(
+    { target: 'earth' },
+    2,
+    false,
+    collection,
+    survey,
+    {},
+  )
+  retire()
+  await progress.flush()
+  expect(write.mock.calls[1]![4]!.commitId).toBe(collection)
+  expect(autosave.write).toHaveBeenCalledTimes(2)
+  expect(autosave.clear).toHaveBeenCalledTimes(2)
+  expect(progress.surveySave()).toBe('ready')
+})
+
+test('a timed-out deletion and failed refresh still require the survey ID on retry', async () => {
+  const { progress, journal, autosave, write, announce } = setup()
+  const timeout = new DOMException('Timed out', 'TimeoutError')
+  autosave.clear.mockRejectedValueOnce(timeout)
+  journal.discoveries = ['earth']
+  progress.observe()
+  await progress.flush()
+  const survey = write.mock.calls[0]![4]!.commitId
+  expect(survey).toBeTruthy()
+  expect(progress.surveySave()).toBe('ready')
+  expect(announce).toHaveBeenCalledExactlyOnceWith(null)
+
+  autosave.write.mockRejectedValueOnce(timeout)
+  write.mockRejectedValueOnce(timeout)
+  journal.sampled = ['earth']
+  progress.observe()
+  await progress.flush()
+  expect(autosave.write.mock.calls[1]![4]).toBe(survey)
+  expect(progress.surveySave()).toBe('storage')
+  await vi.advanceTimersByTimeAsync(10000)
+  expect(autosave.write.mock.calls[2]![4]).toBe(survey)
+  expect(autosave.clear).toHaveBeenCalledTimes(2)
+  expect(progress.surveySave()).toBe('ready')
+})
+
+test.each([
+  { scenario: 'quota failure', aborts: 1 },
+  { scenario: 'retry', aborts: 2 },
+  { scenario: 'other tab', aborts: 1 },
+  { scenario: 'pending insert', aborts: 0 },
+  { scenario: 'successful refresh', aborts: 0 },
+])(
+  'overlapping recovery writes respect the last stored copy ($scenario)',
+  async ({ scenario, aborts }) => {
+    const { progress, ticks, snapshot, player, write } = setup()
+    snapshot.mockImplementation(() => ({
+      ...flightCopy('', 1).record,
+      target: ticks.nav.target,
+    }))
+    // Run the real recovery writer and progress handlers. IndexedDB processes
+    // the requests in order, rolling back a failed put before the next read.
+    let stored: Autosave | undefined
+    let failures = 0
+    const other = { ...flightCopy(crypto.randomUUID(), 1), pendingCommit: crypto.randomUUID() }
+    const transaction = vi.fn(() => {
+      let pending: Autosave | undefined
+      const put = (copy: Autosave) => (pending = copy)
+      const request = {
+        get result() {
+          return stored
+        },
+        onsuccess: undefined as (() => void) | undefined,
+      }
+      const tx = {
+        objectStore: () => ({ get: () => request, add: put, put }),
+        commit() {},
+        error: new DOMException('Full', 'QuotaExceededError'),
+        onabort: undefined as (() => void) | undefined,
+        oncomplete: undefined as (() => void) | undefined,
+      }
+      queueMicrotask(() => {
+        request.onsuccess?.()
+        if (pending && failures > 0) {
+          failures--
+          tx.onabort?.()
+          if (scenario === 'other tab') stored = other
+          return
+        }
+        if (pending) stored = pending
+        tx.oncomplete?.()
+      })
+      return tx
+    })
+    const db = { transaction, close() {} } as unknown as IDBDatabase
+    vi.spyOn(storage, 'connections').mockReturnValue(async () => db)
+    vi.spyOn(storage, 'hasKey').mockResolvedValue(false)
+    vi.spyOn(storage, 'transact').mockImplementation(async (_, key, _signal, options, visit) => {
+      expect(key).toEqual(storage.recoveryKey)
+      expect(options.write).toBe(true)
+      const store = {
+        delete() {
+          stored = undefined
+        },
+      } as unknown as IDBObjectStore
+      return visit(stored, store, 0, storage.absent)
+    })
+    const recovery = recoverySlot()
+    try {
+      await recovery.protectExisting(new AbortController().signal)
+      await recovery.prepare()
+      Object.assign(player, { autosave: recovery })
+      ticks.nav.target = 'moon'
+      progress.preserve()
+      expect(transaction).toHaveBeenCalledOnce()
+      if (scenario !== 'pending insert') await vi.advanceTimersByTimeAsync(0)
+      const original = stored
+      if (scenario !== 'pending insert') expect(original?.record).toMatchObject({ target: 'moon' })
+
+      failures = aborts
+      ticks.nav.target = 'mars'
+      progress.preserve()
+      if (scenario !== 'pending insert') expect(transaction).toHaveBeenCalledTimes(2)
+      ticks.nav.target = 'venus'
+      progress.preserve()
+      await vi.advanceTimersByTimeAsync(0)
+      if (scenario === 'retry') {
+        expect(stored).toBe(original)
+        progress.preserve()
+        await vi.advanceTimersByTimeAsync(0)
+      }
+      expect(failures).toBe(0)
+      const latest = stored
+      await progress.flush()
+      expect(write).toHaveBeenCalledOnce()
+      expect(progress.stats()).toEqual({ unsaved: false, checkpoints: 1 })
+      if (scenario === 'other tab') {
+        expect(recovery.reserved).toBe('existing')
+        expect(stored).toBe(other)
+      } else {
+        expect(latest?.record).toMatchObject({ target: 'venus' })
+        expect(latest?.pendingCommit).toBe(write.mock.calls[0]![4]!.commitId)
+        expect(recovery.reserved).toBeUndefined()
+        expect(stored).toBeUndefined()
+      }
+    } finally {
+      recovery.dispose()
+      vi.restoreAllMocks()
+    }
+  },
+)
+
+test.each(['existing', 'unavailable'] as const)(
+  'a new sample leaves a recovery slot marked %s alone',
+  async (reserved) => {
+    const { progress, journal, autosave, write } = setup({ reserved })
+    journal.sampled = ['earth']
+    progress.observe()
+    progress.preserve()
+    await progress.flush()
+    expect(write).toHaveBeenCalledOnce()
+    expect(autosave.write).not.toHaveBeenCalled()
+    expect(autosave.clear).not.toHaveBeenCalled()
+  },
+)
+
+test.each(['unsafe', 'stale', 'changed pilot', 'disposed'])(
+  'a reward during a slow save cannot bypass a guard (%s)',
+  async (reason) => {
+    const { progress, ticks, journal, slot, snapshot, player, autosave, write } = setup()
+    // A competing revision also makes the outstanding compare-and-swap fail.
+    if (reason === 'stale') write.mockRejectedValueOnce(new ArchiveConflict())
+    ticks.nav.target = 'moon'
+    progress.observe()
+    const saving = progress.flush()
+    if (reason === 'unsafe')
+      snapshot.mockImplementation(() => {
+        throw Error('Burning')
+      })
+    if (reason === 'stale') progress.inspected({ ...slot.header, revision: 2 })
+    if (reason === 'changed pilot') player.current.mockReturnValue(false)
+    if (reason === 'disposed') progress.dispose()
+    journal.sampled = ['moon']
+    progress.observe()
+    progress.preserve()
+    expect(autosave.write).not.toHaveBeenCalled()
+    await saving
+    expect(write).toHaveBeenCalledOnce()
+    expect(autosave.write).not.toHaveBeenCalled()
+  },
+)
+
+test('a revision marker cannot turn an unreadable flight into a loadable update on focus', async () => {
+  const { progress, slot, player, ticks, write, autosave, hide, failed } = setup()
+  Object.assign(slot, { unreadable: true, header: undefined, revision: 0 })
+  player.state.mockResolvedValue({ revision: 2 })
+  window.dispatchEvent(new Event('focus'))
+  await vi.advanceTimersByTimeAsync(0)
+  expect(progress.surveySave()).toBe('storage')
+  expect(progress.status()).toContain('Autosave unavailable')
+  expect(failed).toHaveBeenCalledWith(progress.status())
+  ticks.nav.target = 'mars'
+  progress.observe()
+  hide()
+  await vi.advanceTimersByTimeAsync(11000)
+  expect(slot.revision).toBe(0)
+  expect(write).not.toHaveBeenCalled()
+  expect(autosave.write).not.toHaveBeenCalled()
+})
+
+test('focus checks the local revision without advancing the selection or trusting another tab', async () => {
+  const { progress, player, slot, write, ticks, hide, autosave } = setup()
+  const focus = async () => {
+    window.dispatchEvent(new Event('focus'))
+    await vi.advanceTimersByTimeAsync(0)
+  }
+  player.state.mockResolvedValueOnce({ revision: 0 })
+  await focus()
+  expect(progress.surveySave()).toBe('ready')
+  player.state.mockResolvedValue({ revision: 2 })
+  await focus()
+  expect(progress.surveySave()).toBe('stale')
+  ticks.nav.target = 'mars'
+  progress.observe()
+  hide()
+  expect(progress.surveySave()).toBe('stale')
+  expect(slot.revision).toBe(1)
+  expect(write).not.toHaveBeenCalled()
+  expect(autosave.write).not.toHaveBeenCalled()
+  expect(player.state).toHaveBeenCalledTimes(2)
+})
 
 test('target edits coalesce without a menu, and pausing flushes the next edit immediately', async () => {
   const { progress, ticks, autosave, write, slot } = setup()
@@ -504,7 +1294,8 @@ test('a coasting pilot sees that loading the save leaves the autopilot off', asy
 })
 
 test.each([true, false])('automatic hover stays untouched with preview=%s', async (preview) => {
-  const { ticks, progress, write, hide, autosave } = setup({ hovering: true, preview })
+  const { ticks, progress, write, hide, autosave, saveProblem } = setup({ hovering: true, preview })
+  saveProblem.mockReturnValue('Wait for touchdown or reach open space')
   ticks.ship.hold = 'target'
   ticks.ship.fuel--
   progress.observe()
@@ -512,10 +1303,36 @@ test.each([true, false])('automatic hover stays untouched with preview=%s', asyn
   hide()
   expect(write).not.toHaveBeenCalled()
   expect(autosave.write).not.toHaveBeenCalled()
+  expect(progress.surveySave()).toBe('approach')
+  expect(progress.status()).toBe('Land or reach open space to autosave')
   ticks.landing.hovering = false
   progress.observe()
+  expect(progress.surveySave()).toBe('blocked')
+  expect(progress.status()).toBe('Autosave waiting for safe flight')
+  saveProblem.mockReturnValue('')
   await progress.flush()
   expect(write).toHaveBeenCalledOnce()
+})
+
+test('a survey during a hover needs a landing, then a verified write', async () => {
+  const { progress, ticks, journal, saveProblem, snapshot, write } = setup({ hovering: true })
+  saveProblem.mockReturnValue('Wait for touchdown or climb above high terrain')
+  snapshot.mockImplementationOnce(() => {
+    throw new Error(saveProblem())
+  })
+  journal.discoveries = ['earth']
+  progress.observe()
+  await vi.advanceTimersByTimeAsync(0)
+  expect(write).not.toHaveBeenCalled()
+  expect(progress.surveySave()).toBe('landingWithRewards')
+  expect(progress.status()).toContain('Land or reach open space')
+  ticks.ship.landed = true
+  saveProblem.mockReturnValue('Wait for stable ground support')
+  expect(progress.surveySave()).toBe('blockedWithRewards')
+  saveProblem.mockReturnValue('')
+  expect(progress.surveySave()).toBe('pending')
+  await progress.flush()
+  expect(progress.surveySave()).toBe('ready')
 })
 
 test('a walk, turn and boarding all reach the same per-mode archive', async () => {
@@ -566,14 +1383,140 @@ test('a stable landing, survey, docking or mission writes immediately and retrie
 test('a recovery is verified automatically and an unrelated reserved copy is never cleared', async () => {
   const { progress, autosave, write, ticks } = setup({ recovered: 'claimed' })
   expect(autosave.claim).toHaveBeenCalledWith('claimed', 'sol')
+  expect(autosave.write).not.toHaveBeenCalled()
   await progress.flush()
   expect(write).toHaveBeenCalledOnce()
   expect(autosave.clear).toHaveBeenCalledWith('sol')
-  autosave.reserved = true
+  autosave.reserved = 'existing'
   ticks.ship.landed = true
   progress.observe()
   await progress.flush()
   expect(write).toHaveBeenCalledTimes(2)
+  expect(autosave.clear).toHaveBeenCalledOnce()
+})
+
+test('two tabs recovering one arrival can refresh only the copy they claimed', async () => {
+  const { progress, autosave, write, ticks, hide } = setup({ recovered: 'claimed' })
+  hide()
+  expect(autosave.write).not.toHaveBeenCalled()
+  ticks.nav.target = 'mars'
+  hide()
+  const commit = write.mock.calls[0]![4]!.commitId
+  expect(commit).not.toBe('source')
+  expect(autosave.write).toHaveBeenCalledWith({ target: 'mars' }, 1, false, commit, 'source', {})
+  await progress.flush()
+  expect(autosave.clear).toHaveBeenCalledOnce()
+})
+
+test('a newly adopted scene protects its first save before verification or page exit', async () => {
+  const { progress, autosave, snapshot, write, hide } = setup({ checkpoint: true })
+  const [parent, record, , , options] = write.mock.calls[0]!
+  expect(options?.commitId).toBeTruthy()
+  expect(autosave.write).toHaveBeenCalledBefore(write)
+  expect(autosave.write).toHaveBeenCalledWith(
+    record,
+    parent.revision,
+    false,
+    options!.commitId,
+    undefined,
+    {},
+  )
+  expect(autosave.clear).not.toHaveBeenCalled()
+  hide()
+  expect(snapshot).toHaveBeenCalledOnce()
+  expect(autosave.write).toHaveBeenCalledOnce()
+  await progress.flush()
+  expect(write).toHaveBeenCalledOnce()
+  expect(autosave.clear).toHaveBeenCalledWith('sol')
+})
+
+test('a new scene leaves a reserved interruption with its original flight', async () => {
+  const { progress, autosave, write, hide, failed } = setup({
+    checkpoint: true,
+    reserved: 'existing',
+    writeDelay: 2000,
+  })
+  hide()
+  await vi.advanceTimersByTimeAsync(2000)
+  await progress.flush()
+  expect(failed).not.toHaveBeenCalled()
+  expect(write).toHaveBeenCalledOnce()
+  expect(autosave.write).not.toHaveBeenCalled()
+  expect(autosave.clear).not.toHaveBeenCalled()
+})
+
+test('an unavailable recovery check warns only while the adoption save is pending', async () => {
+  const { progress, autosave, failed } = setup({
+    checkpoint: true,
+    reserved: 'unavailable',
+    writeDelay: 2000,
+  })
+  await vi.advanceTimersByTimeAsync(1000)
+  expect(failed).toHaveBeenCalledExactlyOnceWith('Recovery unavailable · check browser storage')
+  expect(progress.status()).toBe('Recovery unavailable · check browser storage')
+  expect(autosave.write).not.toHaveBeenCalled()
+  await vi.advanceTimersByTimeAsync(1000)
+  expect(progress.status()).toBe('Autosaved on this device')
+  expect(autosave.clear).not.toHaveBeenCalled()
+})
+
+test('a prompt verified adoption needs no delayed recovery warning', async () => {
+  const { progress, failed } = setup({ checkpoint: true, reserved: 'unavailable' })
+  await progress.flush()
+  await vi.advanceTimersByTimeAsync(5000)
+  expect(progress.status()).toBe('Autosaved on this device')
+  expect(failed).not.toHaveBeenCalled()
+})
+
+test.each(['pagehide', 'beforeunload', 'edit', 'continue', 'no write'])(
+  'a recovery key reserved at launch leaves the right receipt on %s',
+  async (event) => {
+    const { progress, autosave, write, ticks } = setup({ reserved: 'existing' })
+    const state = {
+      pendingStart: 'mode=sol',
+      ...(event === 'continue' && { startCommit: { continued: 'selected' } }),
+    }
+    const history = { state, replaceState: vi.fn() }
+    vi.stubGlobal('history', history)
+    Object.assign(window, { history })
+    ticks.nav.target = 'mars'
+    progress.observe()
+    const saving = event === 'no write' ? undefined : progress.flush()
+    if (event === 'edit') ticks.nav.target = 'moon'
+    if (event === 'beforeunload') window.dispatchEvent(new Event('beforeunload'))
+    else progress.preserve()
+    progress.dispose()
+    await saving
+    expect(autosave.write).not.toHaveBeenCalled()
+    expect(autosave.clear).not.toHaveBeenCalled()
+    if (event === 'pagehide' || event === 'beforeunload') {
+      const commitId = write.mock.calls[0]![4]!.commitId
+      expect(commitId).toBeTruthy()
+      expect(history.replaceState).toHaveBeenCalledExactlyOnceWith(
+        { ...state, startCommit: commitId },
+        '',
+      )
+    } else expect(history.replaceState).not.toHaveBeenCalled()
+  },
+)
+
+test('an edit during the first save can refresh only the arrival it follows', async () => {
+  const { progress, autosave, write, ticks, hide } = setup({ checkpoint: true })
+  const arrival = write.mock.calls[0]![4]!.commitId
+  ticks.nav.target = 'mars'
+  hide()
+  expect(autosave.write).toHaveBeenLastCalledWith(
+    { target: 'mars' },
+    1,
+    false,
+    arrival,
+    arrival,
+    {},
+  )
+  await progress.flush()
+  const next = write.mock.calls[1]![4]!.commitId
+  expect(next).not.toBe(arrival)
+  expect(autosave.write).toHaveBeenLastCalledWith({ target: 'mars' }, 2, false, next, arrival, {})
   expect(autosave.clear).toHaveBeenCalledOnce()
 })
 
@@ -615,6 +1558,81 @@ test('a hidden tab captures a synchronous fallback and a newer edit wins over an
   expect(slot.revision).toBe(3)
 })
 
+test.each(['during commit', 'after hiding'])(
+  'pagehide without beforeunload remembers the active replacement %s',
+  async (timing) => {
+    const { ticks, progress, autosave, write, hide, slot } = setup()
+    const state = { pendingStart: 'mode=sol', flightStarted: true }
+    const history = { state, replaceState: vi.fn() }
+    vi.stubGlobal('history', history)
+    Object.assign(window, { history })
+    slot.replacing = true
+    write.mockImplementationOnce(async (parent) => {
+      progress.preserve()
+      progress.dispose()
+      return { ...parent, revision: parent.revision + 1 }
+    })
+    ticks.nav.target = 'mars'
+    progress.observe()
+    if (timing === 'after hiding') hide()
+    expect(history.replaceState).not.toHaveBeenCalled()
+    await progress.flush()
+    const commitId = write.mock.calls[0]![4]!.commitId
+    expect(commitId).toBeTruthy()
+    expect(autosave.write).toHaveBeenCalledExactlyOnceWith(
+      { target: 'mars' },
+      1,
+      true,
+      commitId,
+      undefined,
+      {},
+    )
+    expect(history.replaceState).toHaveBeenCalledExactlyOnceWith(
+      { ...state, startCommit: commitId },
+      '',
+    )
+  },
+)
+
+test.each(['beforeunload', 'pagehide', 'stale', 'disposed', 'changed pilot', 'later edit'])(
+  'losing the recovery insert during a hidden save handles %s without replacing the winner',
+  async (event) => {
+    const { ticks, progress, autosave, write, hide, player } = setup()
+    const state = { pendingStart: 'mode=sol' }
+    const history = { state, replaceState: vi.fn() }
+    vi.stubGlobal('history', history)
+    Object.assign(window, { history })
+    // The hidden edit can still commit to its own slot while another
+    // tab wins the first insert into the shared recovery key.
+    autosave.write.mockResolvedValueOnce(false)
+    let finish!: (header: SlotHeader) => void
+    write.mockImplementationOnce(() => new Promise((resolve) => (finish = resolve)))
+    ticks.nav.target = 'mars'
+    hide()
+    const saving = progress.flush()
+    const [parent, , , , options] = write.mock.calls[0]!
+    autosave.reserved = 'existing'
+    if (event === 'stale') progress.inspected({ ...parent, revision: parent.revision + 1 })
+    if (event === 'disposed') progress.dispose()
+    if (event === 'changed pilot') player.current.mockReturnValue(false)
+    if (event === 'later edit') ticks.nav.target = 'moon'
+    if (event === 'beforeunload') window.dispatchEvent(new Event('beforeunload'))
+    else progress.preserve()
+    progress.dispose()
+    finish({ ...parent, revision: parent.revision + 1 })
+    await saving
+    expect(autosave.write).toHaveBeenCalledOnce()
+    expect(autosave.clear).not.toHaveBeenCalled()
+    if (event === 'beforeunload' || event === 'pagehide') {
+      expect(options?.commitId).toBeTruthy()
+      expect(history.replaceState).toHaveBeenCalledExactlyOnceWith(
+        { ...state, startCommit: options!.commitId },
+        '',
+      )
+    } else expect(history.replaceState).not.toHaveBeenCalled()
+  },
+)
+
 test('a hidden tab reserves the commit before starting the write', async () => {
   const { ticks, progress, autosave, write, hide } = setup()
   ticks.nav.target = 'moon'
@@ -638,8 +1656,23 @@ test('a failed write stays dirty and warns once, then succeeds after storage ret
   await progress.flush()
   expect(failed).toHaveBeenCalledOnce()
   expect(progress.stats()).toMatchObject({ unsaved: true, checkpoints: 0 })
+  expect(progress.surveySave()).toBe('storage')
   await vi.advanceTimersByTimeAsync(10000)
   expect(progress.stats()).toMatchObject({ unsaved: false, checkpoints: 1 })
+  expect(progress.surveySave()).toBe('ready')
+})
+
+test('a blocked backup warns that Export cannot include new progress', async () => {
+  const { progress, ticks, slot, write, autosave } = setup()
+  slot.replacing = true
+  write.mockRejectedValueOnce(new BackupPreservationError())
+  ticks.nav.target = 'mars'
+  progress.observe()
+  await progress.flush()
+  expect(progress.status()).toMatch(/previous local save.*Export.*last saved flight.*unsaved/)
+  expect(progress.stats()).toMatchObject({ unsaved: true, checkpoints: 0 })
+  expect(slot).toMatchObject({ revision: 1, replacing: true })
+  expect(autosave.clear).not.toHaveBeenCalled()
 })
 
 test('an intervening import or a newer tab stops further autosaves from the stale flight', async () => {
@@ -657,6 +1690,7 @@ test('an intervening import or a newer tab stops further autosaves from the stal
   expect(slot.revision).toBe(1)
   expect(failed).toHaveBeenCalledOnce()
   expect(progress.status()).toMatch(/Another flight changed/)
+  expect(progress.surveySave()).toBe('stale')
 })
 
 test('time passing at high warp reaches both a pause and an immediate exit', async () => {

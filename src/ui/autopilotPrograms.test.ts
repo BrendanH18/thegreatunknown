@@ -7,8 +7,13 @@ import type {
   State,
 } from '../core/contracts'
 import { createProgram } from '../autopilot'
+import { finish } from '../autopilot/arrival.fixture'
+import { portPose, stagingRange, stationFenderRadius } from '../core/ports'
 import { arrive } from '../flight/arrival'
+import { sandboxStart } from '../flight/journeyOrbit'
 import { createEphemeris, describe as elements } from '../physics'
+import { makePort } from '../physics/ports'
+import { add, norm, sub } from '../physics/vectors'
 import { createShip } from '../ship'
 import { flightReliefBound } from '../planet/flightGround'
 import { solarSystem } from '../universe'
@@ -27,6 +32,7 @@ import {
   progress,
   sameRequest,
   speed,
+  stationDeparture,
   suggestAltitude,
   titleOf,
   type Local,
@@ -63,6 +69,91 @@ function orbiting(id: string, height: number, factor = 1, target: string | null 
 
 const names = (flight: Local) =>
   Object.fromEntries(destinations(flight).map((g) => [g.title, g.bodies.map((b) => b.name)]))
+
+describe('station clearance on an altitude quote', () => {
+  const system = solarSystem()
+  const { ship, time } = sandboxStart(system, 'sandbox', 'moon')
+  const pose = portPose()
+  makePort(system, 'moon')!.sample(time, pose)
+  const request = { program: 'altitude', altitude: 104_000 } as const
+  const level = 3
+  const result = finish(
+    createProgram(request, system.bodies).quote({
+      time,
+      ship,
+      level,
+      nodes: [],
+      tree,
+      terrain: null,
+    }),
+  )
+  if (!result.ok) throw new Error(result.reason)
+  const leg = result.quote.legs[0]!
+
+  function near(offset = 0, ahead = stagingRange, drift = 0, opening = 0) {
+    const position = add(add(ship.position, pose.right, offset), pose.out, ahead - stagingRange)
+    const velocity = add(add(ship.velocity, pose.right, drift), pose.out, opening)
+    const range = norm(sub(position, pose.position))
+    const station = {
+      id: 'moon',
+      pose,
+      range,
+      selected: false,
+      docked: false,
+      ready: false,
+    } as const
+    return { ...local('moon', { position, velocity }), station, time }
+  }
+
+  it('stops the opening 104 km departure but leaves later burns and climbs available', () => {
+    const flight = near()
+    expect(stationDeparture(flight, request, leg, level)).toEqual({ id: 'moon', blocked: true })
+    expect(stationDeparture(flight, request, { ...leg, time: time + 900 }, level)).toBeNull()
+    expect(stationDeparture(flight, { ...request, altitude: 5e6 }, leg, level)).toBeNull()
+    expect(stationDeparture(flight, { program: 'plan' }, leg, level)).toBeNull()
+  })
+
+  it('leaves a marginal pass or small burn to the pilot', () => {
+    expect(stationDeparture(near(stationFenderRadius - 5), request, leg, level)?.blocked).toBe(
+      false,
+    )
+    expect(stationDeparture(near(), request, { ...leg, deltaV: 2 }, level)?.blocked).toBe(false)
+  })
+
+  it('checks transverse motion at the collar crossing, after ignition and before cutoff', () => {
+    // From the centre, 1 m/s clears the fender by cutoff, 1.1 m/s just
+    // before the crossing. A ship drifting back across the axis can hit it too.
+    for (const flight of [near(0, stagingRange, 1), near(20, stagingRange, -1.2)])
+      expect(stationDeparture(flight, request, leg, level)?.blocked).toBe(false)
+    expect(stationDeparture(near(0, stagingRange, 1.1), request, leg, level)).toBeNull()
+  })
+
+  it('only cautions on a faster opening if the burn can catch the station', () => {
+    const flight = near(0, stagingRange, 0, 2.5)
+    expect(stationDeparture(flight, request, leg, level)?.blocked).toBe(false)
+    expect(stationDeparture(flight, request, { ...leg, deltaV: 2 }, level)).toBeNull()
+  })
+
+  it('checks for a return to the lane or a crossing before ignition', () => {
+    for (const flight of [near(0, 110, 0, -2.5), near(117, stagingRange, -1)])
+      expect(stationDeparture(flight, request, leg, level)?.blocked).toBe(false)
+    expect(stationDeparture(near(117, stagingRange, 1), request, leg, level)).toBeNull()
+    expect(stationDeparture(near(0, 110, 2, -2.5), request, leg, level)).toBeNull()
+  })
+
+  it('accounts for the side of the station while aligning, only up to the rear face', () => {
+    // Cross the front at 20 s and the rear at about 45 s. The ship
+    // clears the collar in both cases but drifts into the side in one.
+    expect(stationDeparture(near(112, 50, -1.25, -2.5), request, leg, level)?.blocked).toBe(false)
+    expect(stationDeparture(near(112, 50, -1, -2.5), request, leg, level)).toBeNull()
+  })
+
+  it('stays quiet after Move clear, behind the station, passing across it or far away', () => {
+    for (const flight of [near(125), near(0, -160), near(0, stagingRange, 3), near(0, 20_000)])
+      expect(stationDeparture(flight, request, leg, level)).toBeNull()
+    expect(stationDeparture({ ...near(), station: null }, request, leg, level)).toBeNull()
+  })
+})
 
 describe('destinations one hop away', () => {
   it('previews the lesson transfer without changing the flight target or future choices', () => {

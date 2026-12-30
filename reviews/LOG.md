@@ -2198,3 +2198,422 @@ orbit. Both forecasts retained checkpoint protection before surface
 impact. The Earth return through the Moon's orbit remained uncertain.
 All 83 focused tests passed. A planned burn near Phobos can now trigger
 the existing encounter caution about 3.9 km earlier.
+
+## Flight polish · 27 December 2026
+
+Claude Fable 5.2 High reviewed individual parts of the integrated game.
+The base was `5066be86`. Each verdict applies to the code and scope
+listed below. The [flight checks](../tasks/ops/flight-polish/HANDOFF.md)
+cover the later combined build.
+
+| Pass | Reviewed | Verdict | Findings and follow-up |
+| --- | --- | --- | --- |
+| R1 | `3282ea52` | Changes requested | Stale tabs could fail to load. Importing a save could displace an earned backup. Several tests expected older controls and preserved files lacked useful names. See R8. |
+| R2 | `3282ea52` | Changes requested | Late abort could leave the lesson stuck. A desktop action was invisible. Review could wrap and completion could be missed on reload. See R7. |
+| R3 | `65b2299b` | Pass | Shared previews and occupied starts protected the original. Later changes name the fallback, distinguish recovery from cloud access and preserve a pending choice in the same tab. |
+| R4 | `3cf4fb7e` | Changes requested | A paused hover check expected sound controls to be expanded. The ship and speaker needed more space at narrow widths. See R9. |
+| R5 | `e5d85cdc` | Approved | Atlas, names, framing and Autopilot. Follow-ups aligned alias wording and partial ID lookup and kept Disengage on one line. |
+| R6 | `e5d85cdc` | Approved | Earth Return, instruments and Observatory. Repeated Escape could cancel a prepared return. Fixed in `b278771a`. |
+| R7 | `4dfe7152` | Approved | Both R2 blockers resolved. Backing out of a retry before executing could still lose credit. Fixed in `f27a7f72` and replayed via the button and shortcut. |
+| R8a | `dc7f5bd2` | Approved | Paid jumps and multi-tab recovery. Recommended bounding a long startup. The third-tab trace located the delay after verification, during graphics startup. See R10. |
+| R8 | `9d1052f2` | Approved | Backup retention, imports, cloud restores, stale tabs and copy identification. Guest copy export after signup is explained in `43760fba`. Local preserved copies can accumulate. |
+| R9 | `aa85b48e` | Approved | Compact cockpit, sound controls, paused landing and hover. The signed-in test now reaches the account from Flights at 320 × 480. |
+| R10 | `e76fb79a` | Approved | Graphics fallback, recovery and account copy. Separated the loading action from the terminal failure signal in `d2bebd31` and verified a real reload and slow Earth imagery. |
+| R11 | `8d60924a` | Approved | Return to flight gives focus back on the closing event. The reviewer flagged other exits. The lead reproduced the gap after Execute and Engage in Chromium, Chrome and WebKit, and after Done in Settings in Chromium and WebKit. See R12. |
+| R12 | `835d708a` | Approved | Accepted actions dispose of the panel before focusing the canvas. Rejected requests stay open. Reviewed held keys, gamepad, lesson, modal cleanup and the test deadline for two guest launches. Type checks, scoped lint and 389 flight and UI tests passed. |
+| R13 | `3bdb4a49` | Approved | Reviewed original game frames, occupancy counts and the two test changes after R12. All five original findings were resolved in the supplied evidence. The reviewer flagged how a pilot might interpret switching slots, the timing of the cancellation check and the small amount of space left in the shortest cockpit. |
+| R14 | `7e390bbd` | Approved | Checked the messages against active and destination revisions, checkpoint selection, invalidation and the supplied desktop and phone captures. The switch prompt makes no claim that a failed save succeeded. A flight that could not save resumes at its last good save. |
+
+The lead repeated six control and recovery paths in each of Chromium,
+Chrome and WebKit. All 18 passed. Keyboard control returns on the
+activating event. The touch deck is drawn with the next frame. The
+separate two-launch guest recovery test passed nine times with the
+same per-save deadlines and a longer total test budget.
+
+The eight onboarding cases also passed independently in fresh WebKit
+processes. In `7e390bbd` the switch prompt names the active flight and
+explains that the two save slots are separate. A checkpoint warning
+names the affected slot. The cancellation test now compares the slots
+again after returning to flight and reloading.
+
+The lead checked both dialogs on a short screen. The additional
+[crash card test](../tests/e2e/save-safety.spec.ts) in `4563c026` selects
+Sandbox, switches to a slot without a checkpoint and then selects
+Sandbox again. The note follows the choice and only the final selection
+gets a rewind request. Chromium, Chrome and WebKit passed all 12 checks
+in that file. This test was added after R14.
+
+The lead also repeated the revised cancellation check in three layouts,
+including [landscape in Linux WebKit](../tasks/ops/flight-polish/evidence/switch-wide.png).
+The full three-browser run passed the recovery and practice landing
+cases. After that run, a midnight rollover exposed a date assumption in
+the test. A [next-day flight](../tasks/ops/flight-polish/evidence/next-day.png)
+checked the stored date, a second launch and the original survey. After a
+separate timeout on a busy Chrome worker, all six focused repeats of the
+three-layout hover passed with the additional Manual check. These later
+changes affect the tests alone.
+
+## Basic gameplay review · 28 December 2026 UTC
+
+**Changes requested before promotion.** Twenty Claude Fable 5.2 High
+assignments compared `af13e740` with `5066be86`. The [task cards](../tasks/ops/basic-play.md)
+identify the scopes and Boat leases. Codex GPT-6.3 Astra drove the game.
+Claude reviewed code, ran selected simulations and inspected supplied
+frames. BA20 also reviewed fresh evidence from these flights.
+
+The earlier R1–R14 verdicts applied to individual scopes and revisions.
+The runtime did not change after R14 at `7e390bbd`. BA10 examined the
+nine later test changes. The two earlier Earth Return journeys exercised
+the separate re-entry experience. They did not establish that the ordinary
+Moon round trip left a usable ship.
+
+The [file index](../tasks/ops/basic-play/coverage.csv) maps each of the 190
+changed paths to a reviewer who reported reading the relevant changes
+or inspecting that evidence. It records the late tests separately.
+Several reviewers omitted parts of their initial brief. Later assignments
+covered gaps in the diff. A row records review coverage only. The reviewers'
+test runs overlap. No individual ran every path or read the whole project.
+
+| Review | Main evidence and disposition |
+| --- | --- |
+| BA1 | Distant armed burns block warp. The lead also confirmed loss of progress earned during the countdown. |
+| BA2 | The flight computer can fly a valid burn after the tutorial stops recognizing it. An attempted backwards burn met a station in the browser. |
+| BA3 | An unclaimed interruption copy can keep the chooser coming back. Reproduced through three new device revisions. |
+| BA4 | A lapsed session silently uses the older device save. Reproduced with a simulated provider and two profiles. |
+| BA5 | Touch and standard pads lack keyboard attitude holds. The desktop tray leaves focus on its toggle. |
+| BA6 | The starter return and some interplanetary trips leave too little fuel for service. The lead reproduced the Moon return, Mars arrival and an unaffordable Meridian transfer after jumping back to Sol. |
+| BA7 | Landing and station probes handled bad approaches and departures. Ascent help still teaches landing. |
+| BA8 | Refresh can change the selected mode. No new blocker identified in camera, sound or rendering lifecycle. |
+| BA9 | HUD and capture review confirmed the three-Escape path. On touch the lead reproduced Frame closing the tray while Recenter keeps it open. Contrast over a lit station hull deserves a device check. |
+| BA10 | All nine late test edits examined. Date comparisons can share assumptions with the implementation. The crash-card test substitutes a slot predicate. |
+| BA11 | Preserved copies and stale-writer checks held in probes. Restoring an active slot can leave the old flight playable without saving. |
+| BA12 | A prompt retry can earn lesson credit. The unexecuted node can expire. A delayed, executed burn exposes the failure. |
+| BA13 | Station and landing panels checked against captures. The foot shortcut and ascent text need corrections. The lead confirmed the Earth Return change of mode in Sandbox and verified that the original Earth flight went to backup. |
+| BA14 | Launch and cloud claims reviewed. On a new device skipping a slow check can create an unrelated flight. |
+| BA15 | Six save and account journey diffs and the archive lifecycle tests examined. The mode test expects the newest saved slot on reload. |
+| BA16 | Twenty-two other browser journey diffs examined. The tray test restores focus itself. Opening flight decks from Pause intentionally resumes play. |
+| BA17 | Remaining menu styles, milestone tests and control evidence reviewed. A tagged location can lose the clean-link option. |
+| BA18 | A second simulation found no workable refuel or jump from the depleted return orbit. The lead flew via Far Lantern, serviced the ship, made the return on the second attempt and completed a jump. |
+| BA19 | Three layout diffs and all 16 changed source test files examined. The 251 tests in those files passed. No material correction to the lesson finding. |
+| BA20 | Reviewed prior claims and new gameplay captures. Recommended holding promotion. The lead verified that 45 minutes was a chosen lead time and repeated the save failure at the default 60 seconds. |
+
+See the [reproductions and proposed checks](../tasks/ops/basic-play/HANDOFF.md).
+
+## Gameplay repairs · 28 December 2026 UTC
+
+The [basic gameplay review](../tasks/ops/basic-play/HANDOFF.md) identified
+the failures. The [assignments](../tasks/ops/gameplay-repair.md) name the
+isolated Boat leases. Each row records a fresh Claude Fable 5.2 High
+review of the integrated tree against `28e6e9c2` within the stated scope.
+A verdict applies to that scope and revision. Subsequent changes and
+tests are called out separately. Live accounts and native Apple hardware
+are outside these results.
+
+| Pass | Revision | Verdict | Finding and follow-up |
+| --- | --- | --- | --- |
+| RA1 | b1c81901 | Approved | Countdown records load disarmed. Protected restore and interruption copies survive. Simplify offline resume when the flight is unambiguous. |
+| RA2 | b1c81901 | Changes requested | A clock correction could put an interrupted guest flight behind its parent on transfer. G34 checks lineage. G35 carries an explicit start through sign-in. |
+| RA3 | b1c81901 | Changes requested | A lesson at warp could report a successful burn as missed. A late attempt needed a direct replacement. Fixed in 42556261. |
+| RA4 | 86bb6225 | Changes requested | A standard pad hold could cut landing power. G32 guards heading changes in the dispatcher. |
+| RA5 | 64dd6712 | Changes requested | The starter return worked. After a reload the Mars approach could demand stranding consent despite retaining a fare. G33 repriced capture and the lead added arrival help. |
+| RA6 | 64dd6712 | Approved | Station service, emergency assistance and jump arrival. Checked 1,392 dry orbital quotes and varied the arrival geometry. |
+| RA7 | 64dd6712 | Approved | Stormwatch lift, report filing and transfer. Checked a saved berth through the trip to Shepherd. |
+| RA8 | afbf9c07 | Approved | Earth Return and the held decision. The explicit Earth request still needed to survive restart and refresh. G38 changed this. |
+| RA9 | afbf9c07 | Approved | Fast repeated the ordinary solver steps and yielded at events. The lead made the cancel command work during a burn too. |
+| RA10 | 6c5877f4 | Approved | Both RA3 cases passed. An unfired abort followed by a replacement still needed work. See 0f857e0d and RA17. |
+| RA11 | a0358438 | Changes requested | Startup distinguished similar saves. Signup still hid which version was incoming. G36 and G37 extended the comparison to transfer, retry and restore. |
+| RA12 | 57a99e25 | Changes requested | The phone decision was usable. Short laptop layouts still clipped the leg table. The lead removed a second scroll area in a50a9f56. |
+| RA13 | 58fd8451 | Approved | Mission guidance, docking estimates and paid high orbit. G39 later checked long-range capture uncertainty. The lead clarified tow pricing in fef0ac83. |
+| RA14 | 563700e0 | Changes requested | A reward could still look saved during 311 seconds of departure guidance or in a stale tab. G42 ties the warning and receipt to the local writer. |
+| RA15 | aaf76405 | Approved | G32 fixed the conflicting pad commands. G41 then took up the manual handoff from hover. |
+| RA16 | ff25ef94 | Approved | Mars reload and capture quotes passed. In 963 checks no quoted reserve exceeded actual fuel. G44 and G45 address the completion message and real reload evidence. |
+| RA17 | 3e6ce2e0 | Changes requested | Review saved burn followed by a time edit still lost lesson credit. The lead fixed the retry in 2c6d3da0. |
+| RA18 | a5e817d4 | Approved | Clock correction and competing saves through signup and account transfer passed. G49 addresses misleading recovery advice for a blocked guest flight. |
+| RA19 | fef0ac83 | Changes requested | A tow assertion was stale. The Earth restart contract needed an update. G46 addresses an immediate second refresh after Continue. |
+| RA20 | 4ec20fc0 | Changes requested | Same tow assertion, corrected in 6103ac54. Of 63 long routes checked, four warned of capture risk. Two of those missed Mars. The model gives estimates. |
+| RA21 | eca26a69 | Approved | Rechecked the four short laptop cases, phone layouts, visible legs and consent. |
+| RA22 | eca26a69 | Approved | Verified the retimed burn earns credit once and Fast cancels during a burn. The lead followed up on Reset, custom thrust and editing an armed countdown in 86ae3e28 and 97ddae1c. |
+| RA23 | bc1abb77 | Changes requested | The competing-writer race was fixed. An old exit receipt could survive a confirmed Earth restart and silently restore the old flight. The lead reproduced this and a stale offline test, then fixed both in 84aa231b. |
+| RA24 | b1e72ae2 | Changes requested | Hover worked. A stick nudge in Settle, climb or terminal Approach still cut power. G47 and G48 address steering and damping with trim. |
+| RA25 | 61aa2b8c | Approved | Confirmed the verified reward receipt, full departure and stale writer handling. The unrelated tow failure is covered by 6103ac54. |
+| RA26 | 65680e16 | Changes requested | Steering after a paid lift could immediately bring back a fuel stop suggestion. The lead reproduced that in simulation and WebKit. 9f57f1be used the existing approach allowance. RA32 rechecked it. |
+| RA27 | 7543bebc | Changes requested | A stale test offered a time-only repair after adding a Normal burn. d63c6434 checked both reset and correct timing. G51 followed up on custom edits in an unfired lesson. |
+| RA28 | db2892ad | Approved | Continue revalidates the chosen slot through repeated reloads. A confirmed Earth restart retires the old receipt. |
+| RA29 | a52ce870 | Changes requested | Level, Manual or a small stick input could still drop the ship while Approach settled or Rate coasted after Launch. 02b95962 covered both intervals on the Moon and Mars. |
+| RA30 | a52ce870 | Changes requested | The survey result and fuel hint coexist. G45 expected superseded messages. a921c714 updated them. The review also reproduced a 503 kg change after reloading an arrival. G52 reconsidered the capture budget in both flights. 9d04003c checked the revised warnings. |
+| RA31 | f3a57b04 | Approved | G49 points to the correct archive when a guest interruption blocks transfer. Both signup and account previews were inspected. |
+| RA32 | 01646a80 | Approved | After service, Depart and Move clear spent about 47 kg across all five stations. A lifted ship spending normal steering fuel no longer suggests the stop it just made. |
+| RA33 | 6b4bb12d | Changes requested | Reopening Orbit with M could miss a correctly revised burn after its delay shortened. G53 now checks the unfired node and its forecast again. RA41 has the combined lesson. |
+| RA34 | 2c946afa | Changes requested | The 1 m/s boundary still cut thrust in a braking Approach. 0b97f9ff maintains hover trim while upright through both coasting and braking. Rate can arrest a continuing descent. |
+| RA35 | 6b4bb12d | Approved | Manual Moon course through an orbital sample and guest export. The lead repeated the four burns on 9d04003c in Linux WebKit. A surface landing is a separate check. |
+| RA36 | 2c946afa | Changes requested | The G52 capture budgets held across 235 comparisons. Reloading a depleted ship during the earlier solar coast could refuse a viable route. G54 tested Mars and Venus in both directions of the comparison. |
+| RA37 | 9d04003c | Approved | Archive, interruption, repeated refresh and pending rewards. Probed the real storage code over an IndexedDB substitute, plus 93 focused unit cases. Native exit timing is unverified. |
+| RA38 | 9d04003c | Approved | Accounts, guest recovery, clock corrections and launch choices. No live Clerk session. Follow-ups include Flights menu refresh, common link tags and an explicit transfer consequence. |
+| RA39 | 9d04003c | Approved | Earth Return, mode boundaries and controls. The reviewer read the integrated tests and captures and ran 132 unit cases. G56 follows up on gamepad and brisk-walk collection. |
+| RA40 | 40653c43 | Changes requested | On phones a second tap on Quote could accept a tow or spend fuel. The lead reproduced the defect and guarded Confirm in 95548871. RA47 approved. |
+| RA41 | 40653c43 | Changes requested | G53 worked. Correcting an incorrect first Add such as 20 m/s or T+65 could still leave a successfully executed burn without credit. G60 restored the link to the lesson draft. |
+| RA42 | 42d9bb2b | Approved | Verified the warning states and timing of earned rewards, stale writers, Fast and the narrow instrument captures. The lead checked both Moon reload paths and the Mars arrivals independently. |
+| RA43 | 42d9bb2b | Changes requested | Hover trim was correct. At Mars a cue below 40 m could come after the last braking opportunity. The lead reproduced this, advanced the warning and allowed time to take over in d81ae2ce. |
+| RA44 | 42d9bb2b | Approved | All 36 marginal Mars and Venus journeys captured when flown through or reopened on either solar coast. Further fuel reductions caused real misses on trips marked at risk. G59 flew the saved Mars case through service. |
+| RA45 | cc6c6f88 | Changes requested | Unfinished survey advice pointed straight to Earth even when a full tank could not cover the trip. G61 and G62 check routes away from the Moon. |
+| RA46 | 7f6728eb | Approved | Browser transfer ownership, replacement selection and shared locations. A transfer into an empty account slot could skip the active-flight warning. G63 checks this case. |
+| RA47 | 4dfc9b06 | Approved | Paid and free confirmations, fuel checks, focus, touch and pad paths. The lead tested the double tap and a deliberate confirmation on two phone layouts. |
+| RA48 | 4dfc9b06 | Approved | Loaded flights, refresh and protection of occupied slots. A simulated write from a disposed scene could clear another scene’s choice. The normal switch drains outstanding writes. The lead is guarding both cases. |
+| RA49 | 9c108d45 | Approved | Walking, brisk movement and controller collection. Input probes included standard pad mappings and changed keyboard bindings. Physical hardware still needs a pilot. |
+| RA50 | afeb16f6 | Approved | Replayed simulated solar and inbound Mars departures and reviewed the campaign, Stormwatch, manual lunar flights and reload tests. The stored 14,400 kg run has a small timing difference from a fresh one. Repeat all browser journeys together after integration. |
+| RA51 | daa816c8 | Approved | Inspected G01–19, including the seven Stormwatch records. Some captures show older language and the field mission pointed to a panel already open. |
+| RA52 | daa816c8 | Approved | G20–39 and the shared flight captures. Noted old Earth Return and capture evidence, the need for a program list cue, and a possible second tap on high orbit. G66 reproduced the tap. |
+| RA53 | daa816c8 | Changes requested | G40–59 and the lead captures. Identify old states and distinguish stranding from missing orbit. Also check critical warnings, compact environment text and the phone sound prompt. |
+| RA54 | 0820f335 | Changes requested | The revised takeover allowed time to brake, but the site warning could suppress the cue. The lead reproduced this in three engines, fixed it in 97dad7a6 and reran all 39 landing panel cases. |
+| RA55 | 0820f335 | Approved | The first Add corrections, coasting into the window, comparison, manual changes, abort, custom plans, skip and retry. |
+| RA57 | 8dde8e00 | Cancelled | Transfer decisions and the G63 regression move to OP02. |
+| RA58 | c3849368 | Historical | Reviewed manual course timing and instruments before the reviewer change. Superseded by the Opus pass. |
+| RA59 | 5dae4374 | Cancelled | The late writer guard and entry checks move to OP01 and OP03. |
+
+## Integrated gameplay reviews · Opus 5.6 High
+
+The owner specified Opus 5.6 High for all reviews. The earlier RA notes
+are investigation history. Two running assignments were stopped and
+their Boat leases deleted. RA56 was never assigned. Independent Opus
+reviews start with the full changes since `28e6e9c2`, including the
+behaviour covered by earlier passes. The [assignments](../tasks/ops/gameplay-repair.md)
+include test and evidence review. Codex GPT-6.3 Astra runs the browsers
+and provides captures. Some earlier reviewers ran headless browser tests
+on isolated Boat sandboxes despite the Astra computer-use rule. The
+integrated browser checks are repeated by Astra.
+
+| Pass | Candidate | Decision | Scope and follow-up |
+| --- | --- | --- | --- |
+| OP01 | `812d1d82` | Changes | Earned rewards, checkpoints, interruption and late writes passed. Four station tests expected the old objective. `3e5e2024` checks the new text and all other journal fields. |
+| OP02 | `812d1d82` | Approved in scope | Transfer selection, pilot ownership, preservation of the active flight and G63. `2c678cfb` later retained the slot for sign-in from custom seeds. Simulated accounts only. |
+| OP03 | `812d1d82` | Changes | A refreshed shared or rejected link could hide the flight chosen in Flights. `63071ba9` covers both valid and rejected previews. Also flagged the four station assertions. |
+| OP04 | `812d1d82` | Changes | An armed wrong plan cancelled before ignition could prevent credit even after correction. `6c8d1c4d` tracks the unfired attempt. |
+| OP05 | `812d1d82` | Changes | Burn timing, cancellation and warp passed. The heading menu marked Face target while guidance steered. `4e0d959f` explains takeover. Four station assertions also failed. |
+| OP06 | `31e0c340` | Changes | Completed surveys suppressed fare advice, and an onward jump could leave no way home without warning. `80202758` and `aa2f4d75` address the guide and confirmation. Also flagged the four station assertions. |
+| OP07 | `31e0c340` | Changes | Landing, takeover and braking passed. The same four station assertions blocked approval. Additional observations concerned transient manual thrust and the free-fall warning time. |
+| OP08 | `77602ff7` | Approved in scope | Transfer solver, price, revised risk text and solar return. Of 119 simulated journeys 118 reached orbit. The remaining Saturn attempt warned of a possible miss. Follow-ups cover priced refusals and a bound Titan arrival. |
+| OP09 | `ee8859c2` | Gameplay approved, tests pending | Station transfers, service, departure and the tow economics passed. Recheck the four station assertions. Noted negative closing speed on distant approaches. |
+| OP10 | `ee8859c2` | Changes | A closed landing deck still let Face target appear selected during surface assist. `4e0d959f` shows the assist instead. `e44f52ca` also handles brisk-walk Pause and unused pad buttons. |
+| OP11 | `ee8859c2` | Changes | Confirmed Earth Return from a tagged URL reopened the preview. `63071ba9` handles those exits. `71f61d6d` corrects the Railway instructions and conditional messaging. |
+| OP12 | `ab002b92` | Changes | Recounted G64, G68 and G75 masks. The G75 frames passed, but later lesson stages lacked measurements. Flagged a likely collision between cockpit tips and feedback and proved a standing landing reminder could suppress impact warnings. G79–81 follow up. |
+| OP13 | `71f61d6d` | Approved in scope | All G01–19 handoffs and images. Rechecked seven G16 records and recomputed the lift and Saturn prices. 2,904 unit tests passed, three skipped. Followed up on older captions and the heading dialog. |
+| OP14 | `ef9bebf6` | Approved in scope | G20–39 and the shared evidence, including all 56 index entries then present. Rechecked the Saturn and Mars cases. Corrected the earlier tow and Lalande captions. |
+| OP15 | `6fa68725` | Approved in scope | G40–59 and the lead evidence. All three saved Mars flights reached the reported orbits. 2,911 unit tests passed, three skipped. The lead clarified earlier steering labels and the two captions. |
+| OP16 | `3efcaa4b` | Approved in scope | G60–76 and lead additions. Rechecked all 62 indexed stills, 28 retained masks, 36 G75 records, Titan and Jupiter costs and all handoff links. Flagged an old tap highlight, two contract omissions and unclear provenance on the engine trade. |
+| OP17 | `e44f52ca` | Approved in scope | Rechecked OP04, OP05 and OP10. Of 90 lesson sequences the 75 corrected burns earned credit once each. No invalid award. Checked 3,000 two-pad cases and eight regressions against the old code. G75 added a pointer back to Orbit. `3fe54453` clears the heading menu overlap. |
+| OP18 | `76ae598a` | Approved in scope | Rechecked OP03 and OP11, including tagged links, older checkpoints, interrupted recovery, seed handling and Earth Return. A follow-up concerns refreshing during a jump or service before the first write when a different interruption is reserved. |
+| OP19 | `ef9bebf6` | Approved in scope | Rechecked OP06. About 110 combinations of fitted fares, survey state and location. Confirmed the last fare warning, Sol advice and attainable local funding. G78 follows up on advice in transit and after arrival. |
+| OP20 | `ab002b92` | Changes | Rechecked OP01, OP02 and OP09. Autosaves, device and session ownership, loss warnings, date handling, transfer costs and all four station assertions passed. The station range display used the rate of approach to the collar even behind the station. |
+| OP21 | `76ae598a` | Changes | The Titan route, fuel flag and 366 simulated resumed transfers passed. Refuelling advice could suggest a station for a journey beyond a full tank, or omit Refuel at 11,000 kg in Sandbox. G82 addresses the advice. |
+| OP22 | `3efcaa4b` | Approved in scope | Checked range against 20,000 simulated states across five stations. Collar motion and capture remain separate. Replayed control transitions, compared braking cues against simulated descents, checked four corrected station assertions and inspected the four heading views. Spin can still reduce recovery time. The lead removed a native tap highlight from the heading popup. |
+| OP23 | `9b3b5335` | Approved in scope | Verified flight adoption, interrupted service and paid jumps, survey and fare guidance, including 12,600 combinations with journal validation stubbed. A reserved recovery can keep the last verified flight and lose only the unsaved change. The lead followed up on coasting advice and the lunar receipt. |
+| OP24 | `01ba0ac8` | Changes | Recounted G79 and G80 masks. Level preserved the warning, but repeated refused heading holds could still hide it until a hard landing. The lead added input tests, a limit on far-future hover alerts and the combined lesson counts. Additional cockpit feedback is under test. |
+| OP25 | `9b3b5335` | Changes | Confirmed the G82 departure and refuelling corrections. Reproduced 46 lost Saturn choices in 137 Phoebe departures. The lead corrected the climb window in `8177aaba`. G83 and G84 cover a missed pass, fuel on a finite braking burn and travel beyond Jupiter. |
+| OP26 | `8177aaba` | Approved in scope | Verified the Phoebe correction and 150 flights from 181 moon departures. All eight interrupted climbs were recognised. Confirmed survey and sample recovery at touchdown and checked 240 cases of trading during flight. A high manual lunar flyby still suggested a trade. The lead reproduced it and added a passing regression in `289d5cf4`. |
+| OP28 | `da04634a` | Changes | Verified G85 and the refused-hold correction. Simulation exposed two warning gaps after releasing assist and during atmospheric descent. G88 reproduced the lunar failures. G89 showed six atmospheric impacts with only drag text in Chromium and WebKit. All six now warn. G90 checks the missing cockpit result. A script installed Pillow against the review brief on the disposable Boat. The reviewer removed it, repeated the mask count with the standard library and deleted that sandbox. |
+| OP29 | `62b951a4` | Approved in scope | Verified G83 and G84, including 20 arrivals with both fares, the updated guide and the older journey tests. A spent target could still hide the better survey. A useful refuel hint was missing late in a 953 kg Jupiter approach. `4ad5dde4` and G87 address these cases. The two guide captures are indexed in `da04634a`. |
+| OP30 | `583a53b4` | Approved in scope | Confirmed the lunar fix, alias test and opening Observatory check. On distant seeds 1, 7 and 42 the guide still suggested a trade during transfer. Also flagged weak capture and a missing sky worker test. `e2e8fc8f` checks both starts against the flight computer limit. G86 added retarget and disposal tests. |
+| OP31 | `f5a1067b` | Changes | Confirmed G86, high passes and interrupted journeys. The course check hid a useful scan during a low flyby. At a settled high point of a returning orbit the journal could still suggest selling the engine. `d635ef7c` checks current range on a flyby and keeps a reachable survey on a settled orbit. |
+| OP32 | `1a61323d` | Approved in scope | Checked OP29 and OP31 against the ship. Compared 1,728 passes with actual full-tank alternatives. Flew interrupted Mars and Venus arrivals and 12 distant passes. G96 follows up on a deliberately reselected spent Moon and a distant shield trade. After a missed pass a refill is deliberately withheld by `24ca2ef3`. |
+| OP33 | `9688e054` | Changes | All OP28 cases and 100 varied descents confirmed real danger remains visible near the ground. A fall from 60 km over Mars crashed at 239 m/s despite braking on first alert. A healthy lunar Approach displayed over three minutes of red guidance. G94 and G95 address these distinct failures. |
+| OP34 | `982dc2b7` | Changes | Recounted 60 masks. The burn, its result and the Moon coast now clear the physical cockpit display. Predicted the panel could still cover the readings on collection, abort and Finish. The lead reproduced all three in Chromium and added a flight through these stages. G98 covers the intermediate sizes. |
+| OP35 | `47db2704` | Changes | Verified a page exit during replacement. A competing tab could win the recovery key and leave this tab asking for a choice after the device save had succeeded. An offline pilot could get a repeat choice too. No overwrite found. G93 addressed both. |
+| OP36 | `336c2d11` | Changes | Verified eight closed-panel Mars recoveries and eleven lunar approaches. Opening the landing panel could hide the braking cue until 5 km. A refused Approach or To orbit also cut thrust. G99 and G100 take those cases. |
+| OP37 | `336c2d11` and `6d53c325` | Approved in scope | Verified G93, including a competing insert, offline reload, stale and changed pilots, missing IDs and a failed recovery. A key reserved before launch could still cause an extra choice while saving. Browser and live account timing were outside the review. |
+| OP38 | `982dc2b7` | Changes | Verified Jupiter advice, trade eligibility and 48 descents to dust range. At about 475 kg the next scan could close the trade that funds a 250 kg jump. G101 checks drive level before the scan. |
+| OP39 | `b568a403` | Approved in scope | Confirmed the late Mars capture and the later miss in G97. Compared 23,999 local quotes and flew 85 changed cases after refuelling. All reached orbit. The quote explains an immediate option, which can expire during a delay. |
+| OP40 | `dbb91aee` | Changes | The initial fix helped an immediate Earth Return on slow graphics. Six separate stalls could force a lower resolution even on a 59 or 118 fps display. Added a regression and let overlapping prompt frames repay the count in `da4ad8fb`. |
+| OP41 | `c2b646b7` | Changes | All 44 Mars falls recovered. The panel retained lunar and Mercury forecasts. Refusing Approach or To orbit preserved position, throttle and fuel. On three generated worlds too heavy for hover the open panel still hid the forecast. On a fourth, Rate could cut thrust. G105 covers both. |
+| OP42 | `6944b2d8` | Approved in scope | Replayed 192 exit and relaunch combinations with simulated storage. Confirmed the exact edit requirement in `515d3608`, preservation of an existing Continue choice, the offline warning and refusal to touch another flight's interruption. A newer unsaved edit can still need a choice or be lost if recovery is already occupied. Requested a browser check as the write lands. |
+| OP43 | `737e9286` | Changes | Confirmed the two original Unknown seeds and 1,224 additional states. On four later Venus departures the first recommended scan still closed the only trade that funded both jumps. A separate elongated orbit needed only a change to the low point. Assigned G103 and G104. |
+| OP44 | `737e9286` | Changes | Verified zero covered instrument pixels in all 36 supplied follow-up frames for OP34. Identified untested changes of layout on warp or a missed burn, plus a potential collision with Inspect at Finish. The lead reproduced both, and a second collision between the completion buttons and the physical console at 390 × 560. |
+| OP45 | `e37d1cb4` | Approved | The complete arrival rehearsal removed all 583 false refill offers in two independent samples. All 35,749 accepted low-tank quotes stayed identical. Some viable offers still had no hint. A separate solar route could bypass the check, and two extreme estimates missed in flight. One probe had a suspect epoch. G107 and G108 check these separately. |
+| OP46 | `9234e672` | Approved | On the same renderer at `5167c0f1`, all 19 pacing tests passed. Across WebGL and WebGPU simulations, brief stalls caused 169 unnecessary resolution reductions before the correction and none afterwards. Persistently slow frames still triggered the fallback. |
+| OP47 | `48b8890e` and `b2b1cc04` | Approved | Both open and closed controls warned on the same tick on 12 deorbits. Refusing Rate retained all braking and the reason cleared when hover became feasible. No previous warning disappeared across 21,991 lighter ship checks. Verified the held input test still detects sustained power. The lead integrated the required companion as `720599d6`. |
+| OP48 | `b302bd85` | Approved | All four OP43 Venus departures made both paid jumps and reached Meridian service. All 103 recommended low passes in six synthetic seeds reached a viable Sol quote. A smaller eccentricity of 0.09 still got a cautious Change altitude estimate beyond its fuel budget. The adviser explicitly says to decline that estimate. |
+| OP49 | `188d7c91` | Changes | Confirmed the OP44 fixes in the captures. At 471 × 511 the CSS assigned the same row to the lesson and active guidance for a pilot's own burn. The overlap could block Abort, even though the guided burn was clear. Assigned G111. Also reported the same formatting failure as OP50. |
+| OP50 | `188d7c91` | Format correction | Approved the behaviour after OP42. The new browser tests intercept the real IndexedDB completion before the game callback. The signed-in test now verifies the exact saved edit before checking ordinary reload. The reviewer reproduced the interruption window with simulated storage. Required only Prettier wrapping in the test, applied in `cde595e8`. |
+| OP51 | `a2c7b77e` | Approved | No failed refuel offers remained among 1,500 refusals. None of 3,769 accepted simulated flights missed orbit without a warning. A few extreme arrivals could still spend a quoted fare to achieve capture. Assigned G112 to check the remaining fuel and consent. |
+| OP52 | `aaae236b` | Approved | Confirmed the seed 47 brake, the Venus routes and long ellipses. All 13 recommended burns on constructed starts reached Sol. Three continued to Meridian and refuelled. The guide still declines to recommend some manually possible passes in circular or short-period orbits. Nine ordinary completed transfers arrived on long ellipses. |
+| OP53 | `3a70c852` | Approved | Across 7,632 interrupted and synthetic moon approaches, 3,367 accepted quotes stayed unchanged. All 83 new refill offers reached orbit after refuelling. G115 checks four ambiguous early correction costs. G116 checks the directions out of low Jupiter orbit. |
+| OP54 | `6375c1ab` | Changes | Confirmed the split-screen Abort tap and original OP44 repairs. Deliberately hiding tips could put the log across the target. The lead also reproduced the suspected overlap on phones, tablets and laptops. Assigned G113, G114 and `942ee209`. |
+| OP55 | `bccf2eca` | Approved | Five additional synthetic Jupiter arrivals had promised at least one fare but left only 30–33 kg. G112 added consent on all five. No successful capture in 230 simulated approaches fell below the new quote. One miss had a warning. The estimate can ask for consent even when a flight will keep a fare. |
+| OP56 | `bccf2eca` | Approved | OP50 formatting fixed. Confirmed interruption before the game callback and the ordinary and replacement backups. Of 3,155 simulated reloads without pausing, 342 needed recovery. All retained Mars. All 605 paused reloads resumed normally. The reviewer used Playwright test discovery once despite the narrower brief. It launched no browser. |
+| OP57 | `9360c979` | Changes | Verified OP54 near Earth and flagged the missing lesson outside Earth orbit. The lead reproduced guidance covering the instruments on the distant start with both a custom burn and Autopilot. |
+| OP58 | `0a721f16` | Approved | Matched the correction, approach and capture charges. All 160 synthetic orbits allowed a tow, lift and two outer moon quotes. All 40 lifted Europa checks failed. The higher orbit refill exception prompted `e07fc99b` and the estimate display check in `1c87b138`. |
+| OP59 | `6a85853e` | Approved with follow-up | Ran 318 checks and 240 Jupiter starts. All 33 inner moon refusals solvable by an in-place refill warned about the berth. Both outer moons were ready on all 24 lifted quotes. Flagged older Hyperion advice and a missing lift option near Io, addressed by G118. |
+| OP60 | `528def5b` | Approved | Verified G117. The coast callback reversed the intended save order in 33 of 358 visible simulations. All 358 paused cases preserved the slot. A later Earth save preserved the Sandbox interruption in all 716 trials. |
+| OP61 | `8fc2cabb` | Approved with follow-up | Confirmed the G118 correction and four captures. In 450 Jupiter starts all 309 suggested lifts led to a ready estimate after simulated service. All 76 Saturn warnings and 50 refill suggestions were justified. Found 16 other viable departures via Shepherd and some missing hints in Io's band. G119 addresses the first group. |
+| OP62 | `69b0a047` | Approved with follow-up | Rechecked OP54 and OP57 on the closed cockpit. Compared 108 warp states and all supplied captures. Calculated a potential obstruction with Controls open and two short portrait exceptions. The lead reproduced the open tray obstruction and assigned the phone checks to G120–122. |
+| OP63 | `7b64fc0b` | Approved with follow-up | Verified 142 checks, four station visits and 65 Shepherd hints. In 18 of 160 priced Jupiter refusals with no lift suggestion the ship was approaching a moon. Confirmed the conservative guard. At Saturn, 16 of 25 refusals in a wider sample could send a pilot straight back to the station. |
+| OP64 | `897ba271` | Changes requested | Approved the steering fixes in the supplied frames and checked 195 UI and audio tests. Predicted collisions between the enabled sound strip and Abort at 471 × 511 or the log at 1280 × 720. The lead reproduced both and found a related portrait obstruction. |
+| OP65 | `897ba271` | Changes requested | Rechecked G120–122 and the touch hover correction with 263 tests and 17 captures. Flagged periapsis behind the open tray and predicted Disengage covering Pause during an unfinished tutorial on short phones. G123 covers that state. |
+| OP66 | `1955e5af` | Approved with follow-up | Both near-Shepherd regressions failed with the old code. 144 checks passed on the fix. The reviewer coasted both departures at rest relative to the station. Quotes were ready at the 1-day and 2½-day checks. Skipping Move clear can carry a ship beyond the 30 km station reading and bring the detour advice back. |
+| OP67 | `37a87d8d` | Approved | Rechecked OP64, the phone fixes, all sound phases and the actual Mute test. Passed 644 UI, audio, game and onboarding tests plus the production build and static checks. Recommended checking an active guided lesson on a wide display and the edge of the physical display with safe insets. |
+| OP68 | `5bc1f5f4` | Changes requested | Rechecked G123 and the home indicator adjustment. Verified six masks, 644 tests, typechecks, lint, formatting and the bundle. Predicted a remaining hit conflict when the landing deck hides the lesson. The lead reproduced it on the Moon transfer. |
+| OP69 | `4d748557` | Approved | Rechecked OP68 at 24 sizes from 320 × 480 to 470 × 900 against the code and eight captures. Verified 644 UI, audio and game tests, all three typechecks, ESLint, Prettier and a fresh bundle. Suggested checking powered guidance with both panels open on a tall phone. The lead ran the browser checks. |
+| OP70 | `7ffe0b14` | Approved with follow-up | G124. At 14 starts no flight tested just below the new fuel threshold could hover. All three eccentric flights just over the full quote succeeded. 739 checks in the wider run. Requested a longer-lived late refusal and noted that marginal trips, especially a ship already falling, can spend fuel getting back to orbit. |
+| OP71 | `2ad6582e` | Approved with follow-up | Verified the powered panel and sound change against 56 projected instrument faces, 662 tests, three typechecks, lint, formatting and a fresh bundle. Predicted a remaining obstruction with an unanswered invitation and both panels open. The lead reproduced it on a 390 × 844 cockpit and added Pause to the tall burn test. |
+| OP72 | `ce1a0891` | Changes requested | The 537 tests, project checks, touch menu and first lunar replay held up. Over water at 400 km a site warning can push the actual reason for a refusal below the keys. The reviewer sampled the opening Earth orbit and found the competing warning at 295 of 370 points. G130 covers this conflict. |
+| OP73 | `669ebb25` | Changes requested | The invitation and Manual takeover held up. Across 1,031 tests plus six probes the reviewer found that the deck could say thrust was off during powered flight after reaching orbit or when paused during a guided descent. Also flagged stale engagement and awkward cancellation messages. See `1db11345` and [G129](../tasks/ops/gameplay-repair/G129/HANDOFF.md). |
+| OP74 | `020735ab` | Changes requested | Independently flew from Far Lantern to a supported landing and back to orbit. All 35 hard blocks intercepted burns that would hit and 1,232 tests passed. At 2.5–3.75 m/s opening speed or 0.8–1.0 m/s sideways the burn still reached the station with no caution. G133 checks the time of crossing. |
+| OP75 | `13867033` | Changes requested | Verified OP70 and OP73. Found a refusal that still quoted the old fuel after full service. The lead added the station trip to the regression tests. A paused local assist could still show an amber impact warning during an intentional coast. G131 checks the braking margin. |
+| OP76 | `adcfdf75` | Changes requested | G128 preserved the reserve at 7,900 kg, and 514 tests passed. With Damp and 10× warp the same good orbit failed on every request. A second Approach could report failure over a good first order. G132 covers those cases. |
+| OP77 | `5de67386` | Approved with follow-ups | Verified the delayed refusal clears after a transfer, survives cancelled quotes and stays readable over water. 1,009 tests passed. The lead reproduced three further issues with a rapid third tap, the left edge of Modes and a two-line refusal at 390 × 700. |
+| OP78 | `d800ac55` | Changes requested | G131 covered the healthy Moon and Mercury coasts, but could suppress the paused warning when a small amount of fuel was left. It also flagged a powered Mars ascent above the atmosphere. Assigned G134. |
+| OP79 | `fb2c6787` | Approved with follow-ups | Verified G128 and G132 at both planning speeds. All 14 accepted approaches in the sweep hovered, all four refusals preserved the tank, and 494 repeated requests flew a single burn. Night or a mark could halt a pending check. A request just after the dialog's 250 m descent could report a false change of control. Assigned G135. |
+| OP80 | `92316c26` | Changes requested | All OP74 reproductions passed. Two further departures met the station during alignment or after drifting back from outside the lane. The lead reproduced both and required a real fender contact when proceeding through the caution. |
+| OP81 | `74e2de62` | Approved with follow-up | The revised crossing check fixed both OP80 misses. Of 115 departures, four with two manual moves back towards the station still grazed the side before ignition. The lead reproduced these. In `ab6c36d1` the estimate matched fender contact or clearance in 24 diagonal approaches. |
+| OP82 | `e00264b6` | Changes requested | Verified the 390 × 700 refusal and the supplied landing views. Repetition after a slow fuel check could take control back by accident. An apparently clear slope could destroy a settling ship. The reviewer also lost the step above 10 m and encountered rising ground. Assigned G138, G139 and the lead. |
+| OP83 | `a046054b` | Changes requested | G134 warned on low fuel with Approach and cleared the healthy Mars ascent. Rate at 3,500 m with 100 kg still lacked a warning while paused, and Settle showed one on a safe touchdown. Assigned G137. |
+| OP84 | `461042e0` | Changes requested | Verified G135 but found X losing its effect during the fuel check and the wrong prompt while already descending. A selected pace could disagree with the actual pace. The lead reproduced both missed stops on a 375 × 553 layout. G136 and the lead fixed all three issues. |
+| OP85 | `a046054b` | Changes requested | Verified the OP81 fixes. The warning could disappear as the pilot passed the front face and could miss a graze after ignition. Three new journey checks failed before the integrated fix. |
+| OP86 | `35123162` | Approved | Verified all OP85 reproductions. In 649 further flights, all 139 contacts had a warning or block. The old close-in check gave 56 extra cautions, all optional. The 25 trips following Move clear made a safe departure. Flagged the wording if the fender interrupted that manoeuvre. |
+| OP87 | `44354bb5` | Approved | Verified the OP84 cases including an abort on each side of handover, trim while paused, the 250 m descent and pace. All 437 related tests passed. Reviewed the short phone captures. The lead added an explicit final fuel assertion for both inputs. |
+| OP88 | `54f1e965` | Changes requested | Verified Settle, powered liftoff and the OP86 recovery prompt. A trimmed hover drifted up enough to erase a low fuel warning. Pilots following the first warning could already be too late to land. G140 handles the warning and G141 tests actual recovery. |
+| OP89 | `1d994bc8` | Approved | The OP82 hover, falling and rising terrain cases passed, including an uphill collision outside gear control. A pilot following the deck controls on a simulated display landed in 463 of 470 flights. Seven were still searching at the time limit. No crashes. All 60 powered launches reached free flight. Changing direction still matters. |
+| OP90 | `a7176788` | Approved | All 24 sequences of repeated taps after normal or delayed handover failed with the old deck and passed with G139. Other taps, Enter, Cut, X and deliberate overrides still worked. Inspected the paired captures. All 239 related tests passed. |
+| OP91 | `30931e98` | Changes requested | Verified 466 recoveries after an early Approach. At 40 m six descents lost their fuel warning, slowing to the suggested speed exhausted the tank, and trim or a pause at low hover could hide the risk. G144 and G145 price and fly the slow finish. The lead keeps the warning and controls visible on short phones. |
+| OP92 | `6453f03b` | Changes requested | Verified all OP91 cases. The low fuel line could still hide the stop instruction during a sideways move or replace the next step over rough ground. A hover at 3 m could lack the landing step with gear down, and Settle could show a false impact warning. G149 flew the cases. The lead changed the panel and tested the controls. |
+| OP93 | `de2d02a3` | Approved | Reproduced the lost paid jump and refit on the old build and verified the recovery copy at reveal, ownership, cancellation, offline retry and sound checks. Flagged a second slow storage open without a warning and a stale offline notice during upload. G148 takes the former. The lead now ends the offline notice when the save service responds. |
+| OP94 | `6aab1e80` | Changes requested | The original OP92 cases passed. Stopping a slow traverse instead of settling when the fuel margin ran out still cost the ship. Some safe corrections also triggered a false impact alert. The lead and G150 repeated the late moves on the controller and gear. |
+| OP95 | `12829456` | Changes requested | Confirmed the 13 kg Moon survey. A stock Mars pilot was still advised to climb without fuel for orbit. A low lunar valley or a Sandbox refuel could also allow a pilot to finish after the strip suggested a saved flight. G151 and G152 check the available actions and fuel. |
+| OP96 | `8f7cd2a5` | Approved | Both OP93 cases fixed. A 3.5 s archive open queued the paid arrival copy at reveal. A hung open ended the wait and allowed a retry. Conflicts, cancellations and account checks held. The cloud notice stayed pending through an eight second upload and showed success only with a receipt. Checked the code, simulated stores and clocks, full unit suite and G148 still. |
+| OP97 | `3cafb311` | Approved with follow-ups | Fixed the three OP94 cases. All 384 clear Moon and Mercury approaches with prompt reactions landed. No comparison lost a previously successful landing. The delayed trial covered 188 of 288 planned starts. On Io a 3 m hover could hide a needed warning. Braking also caused some false alarms on low gravity worlds. G153 and G154 address these cases. |
+| OP98 | `f1fb6edd` | Changes requested | All OP95 reproductions passed. A pilot with the resources to buy a jump drive on the ground could still see Check saved flights. Small moons with no room for orbit also lost the next step. Closing the panel during a coast could suggest To orbit. G155 covers the advice. G156 tests the real route. |
+| OP99 | `11f16748` | Changes requested | Verified the dry scan and sample after reload, flight advice, paired controls and eight new stills. The dry landing deck could still hide File report or the next step on foot. In the valley four starts from 280 to 500 kg landed intact even with a delay to file while hovering. |
+| OP100 | `92612bcc` | Changes requested | Verified the four G153 Io recoveries and the G154 braking and turning corrections. On rough ground a Mars pilot could still lose the fuel warning. In an 8 m hover in air the warning could leave less time than needed for Settle. G157 covers both. Retain Zero rates at high drift after a late response. |
+| OP101 | `5c8d9234` | Changes requested | Confirmed upgrade costs, fares, the trade and service. After a first reading the instructions still sent four small moons’ pilots into the ground. An installed drive could divert a pilot before the first scan. At the minimum fuel for a drive offer, three seconds to Cut could cost the return fare. |
+| OP102 | `63fd5721` | Changes requested | Both original hover cases passed. Near 4–5 m on rough ground the climb tip still used the fuel needed to land. A slow sidestep worked in 18 of 18 static trials on Mars and the Moon. The blank-page control also supports treating the WebKit process failure separately. |
+| OP103 | `b4ba3fce` | Approved | Checked 14,784 dry landed states, controls on foot, warning priority and File report after reload. The receipt amounts, trade, steps and 13 stills agreed. No browser or device run by this reviewer. |
+| OP105 | `cd3daf8d` | Changes requested | G161 covered the delayed Cut on Mars, the Moon and Io, including the trade. On Triton, a drive 1 pilot could lose the Galaxy instruction as the ship coasted clear, despite having fuel for both jumps. G165 follows that climb. |
+| OP106 | `54b94b77` | Changes requested | G162 kept the wins on the original two sites. With three seconds per control and a blind choice of direction at 4.5 m, only 67 of 160 rough-ground trials landed. The warning left little time for the crossing and braking. G166 and G167 check earlier cues and several directions. |
+| OP104 | `db3af988` | Approved with follow-ups | All four second readings filed after a restore and the ships survived another revolution. On the lightest Mimas and Miranda launches a three-second delay could leave the ship escaping while the brief assumed a descent. The landing panel could also suggest Approach again after reaching hover. |
+| OP107 | `c0a839b8` | Changes requested | The planned course worked in 16 altered or late flights. With the planner closed, a generic impact warning hid both the advice to review the burn and the recovery step after missing it. |
+| OP108 | `49b2ec73` | Changes requested | The Triton coast now leads to Galaxy at all three sites. During a separate automatic climb with a drive fitted, the strip could tell the pilot to interrupt To orbit or check saved flights. Without intervention the same ships reached orbit. |
+| OP109 | `84d5abb0` | Changes requested | Earlier warnings improved stationary landings. On 22 of 399 moving starts the deck offered Settle while braking and then suggested a climb over uneven ground. Three of the 22 landed. Keep the fuel allowance while braking and descending. |
+| OP110 | `6e333fce` | Changes requested | Confirmed the missed-turn warning, first reading, 1× final approach and four recoveries after a late Cut. A deliberate departure with one reading could hold a pilot at 1× for 24 minutes and an accidental escape for 26. The mission also suggested landing on a clear outbound burn and climbing during gear contact. |
+| OP111 | `5ae5ea13` | Approved | Six assisted ascents kept the correct cue. Nine takeovers and three Triton departures worked. A restored manual flight can still have a valid Scan objective alongside an impact warning. The checks ended at Galaxy. |
+| OP112 | `c79ed165` | Approved | All nine planned departures on Enceladus, Mimas and Miranda accepted 100× immediately and left in 5–15 seconds. The 22 late Cut checks needed at most two presses. All three missed burns slowed for Approach and landed intact, and two below-mean sites kept the landing cues. Flagged a possible missing warning on a second takeoff for recheck. |
+| OP113 | `db3dd124` | Changes requested | The drift case landed, but a late switch to Zero rates put the ship just below the 3.5 m threshold. It lost the fuel warning and got a climb instruction in 27 of 481 difficult approaches. Separately, a Mars landing stalled on two pads for more than two minutes. |
+| OP114 | `7c205b06` | Changes requested | Confirmed that the prompt clears on confirmation and a fresh launch gets its own warning. With Rate or Level active behind a closed panel, pressing warp could sound an alert without leaving a readable explanation. Holding a steering input also swallowed the instruction. |
+| OP115 | `ee5c177b` | Approved | Opus replayed the Deimos climb, Rate, Level, throttle, six held axes, pause and fast coasts. The earlier objections cleared. 1,141 tests passed. A successful retry could still leave a refusal visible for four seconds. The lead addressed this in `3de44878` for OP118. |
+| OP116 | `662751eb` | Approved | Opus restored and launched all 598 old-mesh landings. None of 1,363 paired hazard cases changed result. Rare diagonal poses can take longer to settle. The original Mars site now parks, saves and launches. |
+| OP117 | `c085d560` | Changes requested | The original Io case now lands. Three seconds of extra hover fuel could switch the stop to a fatal climb. Tapping late could also withdraw a usable sidestep at a powered hover below 3.2 m. G174–176 cover the two cases. |
+| OP118 | `5f8fa6fc` | Approved | The pause, atmospheric and landing assist refusals cleared on acceptance. Hull damage, burn completion and hold-release notices survived. The Deimos escape still took a second press. 596 tests passed. The reviewer examined relevant excerpts of the project notes and omitted the plan. |
+| OP119 | `1cebd6e5` | Approved with follow-ups | The steering keys kept their size and the horizon stayed lit. Opus verified the five stills, state transitions, readings, typechecks and a 1,175-test run. The reviewer flagged the missing pause view and automated check for restoring the panel. The lead reproduced the covered readings on Pause. |
+| OP120 | `615e60dd` | Approved with follow-ups | Both Io regressions cleared in simulation. All 103 tests in seven suites passed. A 3.4 s late stop went from no successful heading to all four. Tapping after 3.7 s could still leave the ship too low for a sidestep. The pilot still chooses a direction. The reviewer used four G176 stills, read excerpts of the project notes and omitted PLAN. |
+| OP121 | `cb14f8c2` | Changes requested | The cockpit timer and takeover message were clear. The default chase summary and disabled keys could still cover them. The reviewer checked the stills and CSS, ran 51 tests and read selected sections of the project notes. The lead reproduced both overlaps at 320 × 568 and 375 × 553. See [the chase comparison](../tasks/ops/gameplay-repair/EVIDENCE.md#the-default-camera-during-pause). |
+| OP122 | `3214c49c` | Changes requested | Verified the chase and cockpit repairs from OP121. The full suite exposed two failures in the flight test double after the HUD method changed. A scratch repair passed all six tests in that file. The reviewer requested a passing full suite and suggested checking the log at 375 × 667. The lead [checked the log](../tasks/ops/gameplay-repair/EVIDENCE.md#pause-on-a-taller-phone) and typed the test double against the HUD. |
+| OP123 | `12f61cc5` | Approved with follow-up | Across 276 matched flights the earlier stop cue retained every previous success for a pilot waiting until clear. Five failed on both builds. A pilot following the text literally could stop too soon and lose the ship. Both the prompt Settle and −0.2 m/s cases fell from 24 to 17 successes in 24. Seven suites passed 104 tests. The reviewer used simulations and read selected project notes. G178–180 and the lead [checked the crossing](../tasks/ops/gameplay-repair/EVIDENCE.md#when-to-stop-moving-sideways). |
+| OP124 | `290e5227` | Approved with notes | The guest and account launch prompts matched selection, expiry and changes between tabs. Opus used a small model of the page and storage, inspected eight stills and passed 41 tests, lint, formatting and three type checks. The lead added the [Linux WebKit return](../tasks/ops/gameplay-repair/EVIDENCE.md#a-fresh-guest-on-a-phone) and verified the deployment smoke check tests visibility. The reviewer read excerpts of the docs and suggested naming the other device first in the lower cloud note. No live account test. |
+| OP125 | `c0a65fdf` | Changes requested | The 1 m/s cue and phone layout were readable. On steep ground, a low fuel warning told pilots to stop before the footprint cleared. 31 of 373 matched steep flights lost a landing. The 10° cut-off also interrupted an ordinary Rate turn on Mimas. A test had asserted the wrong advice. Opus ran 107 tests, types, scoped lint and formatting, reviewed four stills and modelled the panel text with the flight controller. No browser, device or distant-start run. G181–G185 rechecked the failures, including the real panel and the return to hover. |
+| OP126 | `1df9da9f` | Approved with follow-ups | Both OP125 reproductions landed. Opus followed the deck with the real simulation and supplied DOM, recovering Io with 103.17 kg and Mimas with 13.10 kg. On additional steep 8 m starts 72 of 144 landed, up from 18 of 144 on `c0a65fdf`. Long slopes and patches too brief to stop on can still cost a landing. Passed 125 tests, three type checks and scoped lint. The reviewer read excerpts of the docs, viewed three G184 stills and ran no browser. Follow-ups covered formatting, the explicit climb speed, the row after Zero rates, the rules in the docs and a late tap on the Moon. |
+| OP127 | `d907d751` | Approved with follow-ups | Confirmed reward capture precedes the archive read and that the legacy ownership guard prevented competing tabs from overwriting a copy in 150 of 150 simulated attempts. Ran 131 targeted tests twice, 519 wider tests, three type checks, lint and formatting. In the storage model some immediate exits during a prior save missed the sample and injected quota failures sometimes left a stale interruption. G189 and G190 investigate both. Selected docs only, no browser or live account. |
+| OP129 | `bba6f9e2` | Approved with follow-up | Replayed 64 approaches with sliders and repeated taps. Confirmed +1, Zero rates at 7 m and the next controls. Inspected the axes and ten guest frames. Found that the target could disappear at +0.1 m/s, costing 3 of 64 landings. Confirmed the narrow Moon patch can still pass while braking. Passed lint, format, three type checks and 3,387 unit tests with three skips. Selected documents, stubbed elements, no browser or live account. |
+| OP128 | `198e7375` | Approved | Replayed 624 matched approaches. Holding an existing stop keeps the control stable as fuel falls. It does not raise the general landing rate. Reproduced two narrow-patch losses. At Io k1001 a low reserve could leave only a hazard, with no affordable manoeuvre shown. Checked Settle, the new guest journey and landing stills. Passed 3,387 unit tests with three skips, three type checks and scoped lint and formatting. No live browser, save code or full project documents in this pass. |
+| OP130 | `676a324f` | Approved | The +1 m/s cue stayed through partial taps. In 256 selected pairs on Io, the Moon, Mercury and Mars, eleven gained a landing and none lost one. At one low-fuel Io site, a three-second response still ran out of fuel. The check found no consistently safe move to recommend once the reserve ran low. Checked the 320 × 480 still, 130 unit tests, types, lint and formatting. No browser or live service. |
+| OP131 | `0e7baf96` | Approved with follow-ups | The ordered store model kept 300/300 samples at the current receipt. Recovery after failed and overlapping writes used the right owner. A newer edit during verification, a failed delete or an earlier message still leaves a brief interval before a new capture commits. A slow delete can delay a notification. A later Chromium run lost the sample. G191 reproduced two possible orderings. The original failure did not identify which occurred. See `0ede9a43` and `df9bfe0a`. |
+| OP132 | `5128b3ff` | Changes requested | Checked cancellation, loading unarmed, warp, the second reading and recovery across three moons. Confirmed that an interrupted turn can leave 80–131 m/s of drift. On Enceladus and Mimas, the named Approach refused, then Descend also refused. Rate and Zero rates restored eligibility. The probe ended 60 seconds after acceptance. See G193 for the later touchdown check. Passed 856 scoped tests, main and worker types and scoped lint. No browser. |
+| OP133 | `bcbbaf12` | Approved with follow-up | Checked landing, input and homepage changes plus the related tests. Confirmed the expected choices and both cloud messages using a stand-in page. Checked the two phone captures, simulated held thrust and verified that restoring old behaviour failed the tests. Passed 272 focused checks, type checks, scoped lint and formatting. The takeover test checked the text without proving it was visible. The lead added the assertion in `314243cd`. Partial full suite, no browser or live account. |
+| OP134 | `41d0ef0a` | Approved with follow-ups | Verified control edits, save ownership, visibility assertion and 3,394 unit passes with three skips. In 1,500 mixed orderings the model no longer lost samples at the receipt with no competing copy. Another tab can still own the interruption. A targeted probe also found two variants after resuming or a failed refresh. The lead reproduced both and changed the comparison in `b4eb3044`. No browser or live accounts. |
+| OP135 | `2f026ad0` | Approved with follow-ups | Replayed ten aborts on Enceladus, Mimas and Miranda. Seven reached hover, three were intact at the time limit. No refusal loop or crash. Three completed turns stayed free of braking advice. Checked G194 stills, 375 focused tests, all three type checks, lint and formatting. Recommended fixing early Rate advice above 4.5 km, the inaccurate promise of slowing near orbital speed and the unexpectedly long wait. The lead addressed these in `bd80b36d` and the panel-to-scan transition in `bcf27882`. No browser. |
+| OP136 | `a17d5b9e` | Approved | Verified that an earlier or resumed interruption can retire at the receipt, leaving newer progress dirty. Passed 140 targeted and 1,070 broader checks, three type checks, lint and formatting. Five negative controls each failed tests. Across 3,000 artificial orderings per build, no stale guarded read remained for a claimed copy, a legacy claim or a failed refresh without a newer copy. Failed cleanup, competing progress or a fresh quota failure during cleanup can still need a read. No browser or live accounts. The reviewer reported one `npx --no-install` command and an npm update notice. No package installation was observed. |
+| OP137 | `9129dfa4` | Approved with follow-ups | Reviewed the two engine captures, pending and verified HUD counts, accessibility, collection range and the restoration of secondary readings. No material issue in the active lesson. Requested evidence for the earlier failure and suggested measuring invitations, Height, target changes and receipt expiry. The lead reproduced excess coverage in the invitation and on changing warp, then retested both. No browser or device run by the reviewer. |
+| OP138 | `a9da6aea` | Approved with follow-ups | Replayed 15 interrupted survey turns on three moons, checked seven deck views and passed 243 tests. Approach accepted all four handovers. Flagged a high Rate hold with the panel closed and a Mimas reading that opened before a long stop. The lead reproduced both. See [the recovery flights](../tasks/ops/gameplay-repair/EVIDENCE.md#the-landing-panel-and-the-second-reading). |
+| OP139 | `c86a9d29` | Approved with follow-ups | Confirmed the invitation and survey fixes against both engines, 11 stills and 284 tests. Asked for an earlier target change, sound controls during the Moon coast and the longer return-to-Earth prompt. The lead found the latter above budget in chase view and [replayed the change](../tasks/ops/gameplay-repair/EVIDENCE.md#moon-coast-after-collecting-dust). |
+| OP140 | `cd32343e` | Changes requested | The new Cut warning lost to the routine landing reminder in five early holds. All 86 focused and 237 adjacent tests passed but the Enceladus assertion inspected only the warning. Verified both Mimas paces through Scan, Approach and full-integrity touchdown, the Moon invitation counts, retargeting and supplied sound stills. Requested a check of the displayed text, corrected evidence and a phone replay. |
+| OP141 | `97768532` | Approved | Compared 612 paused flights to uninterrupted twins on the Moon, Mars and Enceladus. No incorrect power, advice or warnings and no control bleed. Reproduced a false Thrust off warning on the old build. All 517 selected tests passed, plus five lunar crossings including two longer than 45 seconds. Lead supplied phone stills. A newly chosen Rate speed can show zero until its first tick, including without Pause. |
+| OP142 | `758b3592` | Approved | Rechecked OP140. Across five holds the Cut cue was visible every tick for 40 seconds. Found no changes to warning text, urgency or thrust across 294,912 synthetic states. All 316 focused and adjacent tests passed. Reviewed both phone captures. Flagged the heading hold refusal and the later Scan cue as nonblocking follow-ups. |
+| OP143 | `680f01fb` | Approved with follow-ups | Replayed five holds against the previous alerts. Stop rotation displayed the refusal for four seconds and Cut returned. A 75% stop showed Scan at 45°. Checked all 12 stills, 558 tests, dry fuel, cockpit glyphs and 614,400 priority comparisons. The panel reminder still covered keep-orbit and drift advice in two other holds. Cooling and gear messages could cover Cut in synthetic cases. No browser run. The reviewer reported one `npx --no-install true` invocation outside the brief. |
+| OP144 | `0f345d0e` | Changes requested | Verified the clear orbit, drift, retarget and landing paths. Both Approach runs landed intact, 783 tests passed. On a climb Rate can coast at 0%. The closed view then read “Thrust off” for a full minute instead of showing Approach. With no matching step a bare forecast displaced the reminder. Checked 14 stills and real controllers. Mars, Io and the Moon valley were outside this replay. |
+| OP145 | `60e8143f` | Approved | Replayed OP144 on Enceladus and Mimas. The 0% coast kept the applicable Approach or drift instruction and the no-step case retained the controls reminder. Checked three phone stills, 787 tests and 2,027,520 synthetic warning states. No urgency, throttle, refusal or receipt regression. The Moon run was equatorial. Low flights at Io and Mars did not enter a held survey. |
+| OP148 | `ae791aba` | Approved | Rechecked OP44, OP65, OP73, OP121, OP122 and OP140. Compared 25 supplied stills and the projected instrument face. All seven deliberately broken behaviours failed tests. Four temporary input checks passed, including mixed keys and touch. Confirmed the landing journey test is needed for a quick thrust tap. Passed 3,409 tests with three skipped on the ordinary run. No browsers or physical devices. |
+| OP146 | `ae791aba` | Approved | Rechecked OP20 and OP35, transfer guards, sign-in, history and the saved countdown. All four device flights survived transfer, retries, simulated faults and competing saves. Ordinary run after restoring source passed 3,409 tests with three skipped. No real IndexedDB or Clerk. The lead confirmed that archiveLifecycle.test.ts also checks protectRecovery on the account write. The reviewer briefly placed temporary probe files on the Pi outside the assigned location, removed them and ran the checks on Boat. |
+| OP147 | `ae791aba` | Changes requested | All ten allowed ascents and 207 station departure probes supported the corrections. Six constructed slow flights on Mars and Io ran dry before a pilot could land on the first warning. The atmospheric check began only at 40 m. Simply turning it on at low speeds saved all six on the reviewer’s trial. Asked for manual, level and fast flight checks too. The original run passed 202 targeted tests. |
+| OP149 | `ae791aba` | Changes requested | OP31, OP107, OP140 and OP144 held. Mimas lost the next scan cue in a terrain forecast after 2.8 real seconds at 100×. Three later interrupted turns on Enceladus and Mimas accepted Scan at 1× while the strip showed only an impact forecast. Asked to keep the warning prefix and show Scan or the retarget step when it is available, with checks on the actual strip. |
+| OP151 | `5bf911f4` | Approved | Reverted the coasting fix on Boat and reproduced all four failures. 249 survey and UI tests and 658 related tests passed with the fix. Nine Enceladus and Mimas turns kept the next step, with braking ahead of scanning. Checked G198 stills. Flagged a separate loss of automatic slowdown after the second reading. At 100× two filed flights hit the ground. Dry tanks, pending burns and a closed Level hold can take priority over Scan. No live browser or atmospheric survey. |
+| OP150 | `ffc6c864` | Approved with follow-up | Opus 5.6 High landed all 135 Rate flights on five worlds in air, including 104 on the Approach cue. No flicker in 184 descents. Five focused files passed 145 tests and a broader run passed 822. The station and ascent probes from OP147 still apply. Level can climb through the 5 km limit while the player reacts. Recheck rising trim and advice there. The reviewer read the relevant handoffs, logs and progress, skipped three project references and used tests and supplied stills only. |
+| OP152 | `9b334d62` | Approved with follow-ups | Reproduced three crashes after the second Scan by reverting the warp change, and the missing dry Scan cue by reverting the HUD. All 30 survey and 273 related checks passed on the correction. Filing, accepting Ground truth and an empty tank kept the slowdown. A clear Mimas orbit and an escape both allowed 1,000×. Confirmed Abandon still removes the mission guard. Zero rates can take minutes. Read two G200 phone captures. No browser run or full landing. Boat deleted. |
+| OP153 | `c2f0ad66` | Approved with follow-ups | Reproduced the nine failed recoveries with the old warnings. All 83 landing reserve and 346 related tests, type checking, lint and formatting passed. In 189 simulated climbs, all 131 that followed the first action landed, including 35 beginning with Cut. The other 58 either received no action or deliberately ignored prompts. Drift above 0.5 m/s, heavy climbs beyond 10 km and late returns can lose guidance. Requested updated interface notes. Read G195, G196 and G199. No screen or touch test. Boat deleted. |
+| OP154 | `8975de62` | Approved with follow-ups | Confirmed the missing orbit was test-only. All four guidance owners worked with the supplied orbit. On the Moon with 300 kg, three seconds at full power took the ship to a 5,828 m peak and a crash, while 13% led to a 1,677 m peak and a landing. A 900 kg control landed. Manual Cut after 1.5 s worked, after two seconds failed. The independent Mercury replay matched the 4,955 m Cut and return, and the six supplied captures fit. It also identified the wait at hover missing from the written recipe. The lead recorded that wait, the results for the three browsers and the distinction between trim and full thrust, and added a check for the actual instruction. Opus ran 83 reserve and 161 related tests, main types, lint and format. Only the separate reruns count after an interrupted check. Manual only in the Moon replay, no browser use. |
+| OP155 | `3884dec5` | Approved with evidence corrections | Replayed the Moon Cut instruction in Level and Manual, checked the quiet climbs, three Mercury stills and the intentional hover wait. Passed 83 reserve tests, five risk tests and 190 related tests. Found no material launch regression in source. All six slow launches were the first pass on a sandbox, a distinction hidden in pooled medians. Asked to separate them, include prior timings and alternate build order. No browser run or native performance claim. |
+| OP27 | `a6812a95` | Approved the integrated repairs | No material regression or unresolved serious finding from the original five. Verified the 109-file build, the 269 matching files in focused review builds and the lead's reported results. See the [flight checks and limits](#final-gameplay-review--29-december-2026-utc). |
+
+### Final gameplay review · 29 December 2026 UTC
+
+Claude Opus 5.6 High approved the repairs from `28e6e9c2` through
+`a6812a95` for observed playtesting. The reviewer confirmed the
+[build and test records](../tasks/ops/gameplay-repair/HANDOFF.md#what-was-checked-on-the-combined-build).
+The production files came from `c2f0ad66`. Only documentation and a
+landing panel test had changed since that build.
+
+- All eight simulated stock Earth–Moon–Earth trips returned with
+  about 1,138 kg despite different departure waits. All eight could
+  reach Meridian by tow. All 300 sampled low or empty orbits around
+  the five station worlds offered a tow. In 20 complete trials a dry
+  ship took a tow, docked and filled the tank.
+- A saved countdown retained the sample, four data, two resources
+  and a 10 m/s plan. The engine stayed disarmed for the next 90
+  seconds after reload. The ship used no fuel.
+- Across nine reading delays, including attempts that began with the
+  wrong burn direction, each qualifying burn that fired earned credit
+  once. Reverting the countdown, tow, reserve and lesson timing fixes
+  separately made the corresponding tests fail.
+- The reviewer inspected the save, start, tutorial, guide, transfer and
+  station paths. Controls and landing assessment also drew on the
+  focused reviews, tests and five supplied stills. The reviewer sampled
+  the project documents and code. There was no independent browser,
+  live service or device run in this pass.
+
+Three type checks and lint passed. The reviewer discarded a timed-out
+unit run. The repeat reported 3,442 passes and three skips. A temporary
+diagnostic in the Boat copy of `journeyRecord.ts` overlapped the run.
+After restoring the file, all 574 dependent tests passed again. The
+separate optional sweeps passed 20 of 20. These numbers overlap the
+lead's results. Only the reviewer's scratch files drew formatting
+warnings.
+
+**Hold public promotion.** Check Dev sign-in, expiry and two-device
+sync, native Apple startup, touch and sound, a physical controller,
+and new and returning pilots without coaching. See the
+[remaining limits](../tasks/ops/gameplay-repair/HANDOFF.md#limits-before-promotion).
+
+## Registration follow-up · 29 December 2026 UTC
+
+Claude Opus 5.6 High approved the change from `96140d68` to `0839df1d`
+subject to the [browser checks](../tasks/ops/gameplay-repair/HANDOFF.md#registration-follow-up).
+The reviewer traced all three Clerk redirect settings, public seed
+validation, the Earth tutorial and resume after a transfer. Eight unit
+tests, TypeScript and lint passed on `bx_ckr8gk8e`. This separate review
+covered the correction only. Live identity providers remain untested.
+
+## Browser checks · 29 December 2026 UTC
+
+Claude Opus 5.6 High approved `8ca7aaf0` to `1877755c` subject to the
+[browser reruns](../tasks/ops/gameplay-repair/HANDOFF.md#browser-checks-after-registration)
+and CI. The reviewer confirmed that opening Saved flights waits for
+the last write and pauses the coast before the test reads Sandbox.
+On `bx_975bndsm` the reviewer reproduced the five group lists and
+passed all 13 workflow tests. The first and last groups still have
+the same workload. Slow runners could still hit a time limit.
+
+## Shared flight checks · 29 December 2026 UTC
+
+Claude Opus 5.6 High approved `6945caac` subject to the
+[Chromium replays](../tasks/ops/gameplay-repair/HANDOFF.md#shared-flights-on-two-devices)
+and static checks. The reviewer traced the cloud status across all
+three modes and confirmed that the homepage does not open the flight
+archive. A write already in progress could still finish late. The
+test continues to check the specific Sandbox conflict and the full
+cloud record after recovery.
+
+A second Opus 5.6 High review approved `3726750b` to `901cb776`.
+On `bx_dwm8e9gy` the reviewer matched both sets of group weights
+to the full list of 484 cases per browser. The reviewer confirmed
+that the link and save assertions were intact and flagged the short
+time left to upload traces and the old four-group contributor command.
+
+An independent Opus 5.6 High source review approved the correction
+in `d5135ef7`. Only the end-to-end jobs gained time. A cancelled or
+timed-out job still fails verification and could still lose its trace.

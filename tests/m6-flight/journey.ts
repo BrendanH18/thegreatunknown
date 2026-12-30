@@ -1,7 +1,7 @@
 import { readFile, writeFile } from 'node:fs/promises'
 import { expect, test, type Locator } from '@playwright/test'
 import type { FlightRecord, SlotHeader } from '../../src/core/contracts'
-import { autosaved } from '../e2e/flightAutosave'
+import { autosaved, savedTime } from '../e2e/flightAutosave'
 import { flightStorage } from '../e2e/flightStorage'
 import { away, earth, home, journalChecks, ocean, rock } from './journal'
 
@@ -112,7 +112,7 @@ test('survey Sol, earn an Unknown expedition and refuel in Sandbox', async ({ pa
     await expect(menu.getByRole('heading', { level: 2 })).toHaveText(modes[mode])
     const { version, revision } = await autosaved(page, mode)
     await expect(button('Load ' + modes[mode])).toHaveAccessibleDescription(
-      /worlds? surveyed · Saved today/,
+      new RegExp('worlds? surveyed · ' + (await savedTime(page, mode))),
     )
     // The ordinary Export button gives the pilot exact, unrounded evidence.
     const [file] = await Promise.all([
@@ -141,7 +141,12 @@ test('survey Sol, earn an Unknown expedition and refuel in Sandbox', async ({ pa
   async function load(mode: Mode) {
     await flights()
     await choose('Load ' + modes[mode])
-    await expect(alert).toContainText(/worlds? surveyed · Saved today/)
+    const when = await savedTime(page, mode)
+    await expect(alert).toContainText(new RegExp('worlds? surveyed · ' + when))
+    if (touch && mode === 'sol') {
+      expect(when).not.toContain('today')
+      await capture('next-day', await alert.innerText())
+    }
     await choose('Cancel')
     await expect(button('Load ' + modes[mode])).toBeFocused()
     await choose('Load ' + modes[mode])
@@ -257,7 +262,7 @@ test('survey Sol, earn an Unknown expedition and refuel in Sandbox', async ({ pa
     await survey(rock)
     await journal.balance('6 data · 3 resources')
     await journal.select(rock, 2)
-    await journal.read(rock, 'World 2')
+    await journal.read(rock, 'Survey 2')
     await journal.rename('Basalt Reach', 'world 1')
     const destination = await journal.read(rock, 'Basalt Reach')
     await capture('named-arrival', destination)
@@ -357,6 +362,21 @@ test('survey Sol, earn an Unknown expedition and refuel in Sandbox', async ({ pa
       .poll(async () => (await flightStorage(page, 'sandbox'))?.slot, ready)
       .toMatchObject({ version: 7, system: sandboxStar, fuel: 18000 })
 
+    // Advance only the next visit's calendar. Playwright's full clock
+    // replaces animation timing and hides the renderer's performance marks.
+    if (touch) {
+      await page.addInitScript(() => {
+        const native = Date
+        const tomorrow = () => native.now() + 86_400_000
+        window.Date = new Proxy(native, {
+          construct: (date, args) => Reflect.construct(date, args.length ? args : [tomorrow()]),
+          apply: () => new native(tomorrow()).toString(),
+          get: (date, key) => (key === 'now' ? tomorrow : Reflect.get(date, key)),
+        })
+      })
+      await page.reload()
+      await flight('next-day-sandbox', sandboxStar, 18000)
+    }
     await load('sol')
     await flight('restored-sol', 'sun', 18000, 'Blue Harbour')
     await flights('Flight journal')

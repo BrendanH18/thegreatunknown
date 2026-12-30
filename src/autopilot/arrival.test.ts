@@ -441,6 +441,18 @@ describe('capture', () => {
         velocity: vec(-Math.sqrt((2 * mu * low) / (high * (low + high)))),
       }
       const start = situationAt('moon', kepler(top, mu, -3000), 3e7, 9000)
+      const dry = { ...start, ship: { ...start.ship, fuel: 0 } }
+      const limited = finish(capture(dry, 'moon'))
+      if (low < radius + 2e4) {
+        expect(limited).toMatchObject({
+          kind: 'stop',
+          reason: expect.stringMatching(/^A safe orbit needs .* · 0 m\/s left$/),
+          needsFuel: true,
+        })
+      } else {
+        // Already safe. An optional trim doesn't call for refuelling.
+        expect(limited.kind).toBe('done')
+      }
       const { end, burns, situation, lowest: least } = fly(stay('moon'), start)
       expect(end.kind).toBe('done')
       expect(burns[0]!.label).toBe(

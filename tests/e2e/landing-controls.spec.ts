@@ -8,7 +8,7 @@ async function openControls(page: Page, landing: boolean) {
   await open(page, landing ? '/play?seed=42&body=moon&lat=0&lon=0' : undefined)
   if (landing) await expect(page.locator('.landingDeck:visible .ldBody')).toHaveText('Moon')
   await page.getByRole('button', { name: 'Controls', exact: true }).tap()
-  await expect(page.locator('.axes:visible button')).toHaveCount(14)
+  await expect(page.locator('.axes button:visible')).toHaveCount(landing ? 14 : 16)
 }
 
 async function checkControls(page: Page, name: string) {
@@ -24,6 +24,11 @@ async function checkControls(page: Page, name: string) {
     if (tray.scrollWidth > tray.clientWidth || tray.scrollHeight > tray.clientHeight)
       blocked.push('tray overflow')
     for (const button of hud.querySelectorAll('.axes button, .controls, .entry')) {
+      if (
+        hud.classList.contains('landingOpen') &&
+        button.matches('[value="holds"], [value="holdDamp"]')
+      )
+        continue
       const { x, y, width, height, right, bottom } = button.getBoundingClientRect()
       const clear = (u: number, v: number) =>
         button.contains(document.elementFromPoint(x + u, y + v))
@@ -75,6 +80,59 @@ async function checkSound(page: Page) {
   await expect(sound).toHaveAttribute('data-phase', 'enabled')
   await expect(page.locator('body')).not.toHaveAttribute('data-steered', /.*/)
 }
+
+test('the sound choice clears the lunar lander with Landing or Controls open', async ({
+  page,
+}, info) => {
+  test.setTimeout(90_000)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await open(page, '/play?seed=1&body=moon&lat=15&lon=112')
+  const sound = page.getByRole('group', { name: 'Flight sound' })
+  const enable = sound.getByRole('button', { name: 'Enable sound' })
+  const silent = sound.getByRole('button', { name: 'Fly silent' })
+  async function checkView(name: string) {
+    await reachable(enable)
+    await reachable(silent)
+    const warp = (await page.locator('.warp:visible').boundingBox())!
+    const bar = (await sound.boundingBox())!
+    await page.screenshot({ path: info.outputPath(name + '.png') })
+    // On final approach the nose reaches the top quarter of this view.
+    expect(bar.y).toBeGreaterThanOrEqual(warp.y + warp.height)
+    expect(bar.y + bar.height).toBeLessThan(page.viewportSize()!.height / 4)
+    return bar.y + bar.height
+  }
+  await expect(page.locator('.ldPower')).toHaveText(/1[56]\.\d%/, { timeout: 60_000 })
+  await checkView('landing')
+  await page.locator('.controls').tap()
+  await checkControls(page, 'landing and steering')
+  await checkView('both')
+  // Keep the middle of the view open between the two banks of jets.
+  const keys = page.locator('.axes button:visible')
+  await expect(keys).toHaveCount(14)
+  expect(
+    await keys.evaluateAll((buttons) =>
+      buttons.every((button) => {
+        const { left, right } = button.getBoundingClientRect()
+        return right <= innerWidth * 0.3 || left >= innerWidth * 0.7
+      }),
+    ),
+  ).toBe(true)
+  await page.getByRole('button', { name: 'Close surface flight' }).tap()
+  await checkControls(page, 'steering')
+  const log = page.locator('.mission')
+  await expect(log).toContainText('Surface assist on')
+  const bottom = await checkView('steering')
+  expect((await log.boundingBox())!.y).toBeGreaterThanOrEqual(bottom)
+  await expect(sound).toHaveAttribute('data-phase', 'fresh')
+  await silent.tap()
+  await expect(page.locator('#space')).toBeFocused()
+  await sound.getByRole('button', { name: /Sound options/ }).press('Enter')
+  await expect(enable).toBeFocused()
+  await reachable(enable)
+  await page.keyboard.press('Escape')
+  await expect(page.locator('#space')).toBeFocused()
+  await expect(sound).toHaveAttribute('data-phase', 'silent')
+})
 
 for (const [width, height] of [
   [320, 568],

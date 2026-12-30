@@ -4,24 +4,38 @@ import type {
   AutopilotProgramId,
   AutopilotRequest,
   BurnStatus,
+  DockReading,
   Flight,
   GravitySource,
+  QuoteLeg,
 } from '../core/contracts'
+import { brisk } from '../autopilot/legs'
 import {
   ceilingRadius,
   descentRadius,
   escaping,
   floorRadius,
   hazardRadius,
+  moonReturn,
   parkingRadius,
   strays,
 } from '../autopilot/orbits'
 import { hopBetween, type Hop } from '../autopilot/route'
+import {
+  collarOffset,
+  dockReading,
+  pilotRange,
+  stagingRange,
+  stationFenderBack,
+  stationFenderRadius,
+} from '../core/ports'
+import { readDock } from '../physics/ports'
 import { inner, norm } from '../physics/vectors'
+import { engineExhaust, scheduleBurn } from '../ship/burn'
 import { cost } from './orbitPlan'
 
 // What the dialog can tell from one paused flight sample. These are hints to
-// steer the choice. Only the program's own quote decides.
+// steer the choice and check the quoted departure.
 
 export type Local = Pick<
   Flight,
@@ -36,6 +50,79 @@ export interface Range {
 /** Metres above the ground. Lower leaves no room to brake, higher is an orbit. */
 export const clearances: Range = { min: 20, max: 5000 }
 const round = 1e-4
+
+/** Estimate contact with the same cylindrical fender as portGuard. Drift
+ * is linear in the port frame. First find the time inside the radius,
+ * then see whether the ship passes between the faces during that time. */
+function meetsFender(dock: DockReading, wait: number, duration: number, travel: number) {
+  let start = 0
+  let end = wait + duration
+  const { right, up, across, vertical, drift, closing } = dock
+  if (drift > 0) {
+    const miss = Math.abs(right * vertical - up * across) / drift
+    if (miss >= stationFenderRadius) return false
+    const nearest = -(right * across + up * vertical) / drift ** 2
+    const half = Math.sqrt(stationFenderRadius ** 2 - miss ** 2) / drift
+    start = Math.max(start, nearest - half)
+    end = Math.min(end, nearest + half)
+    if (start >= end) return false
+  } else if (dock.offset >= stationFenderRadius) return false
+
+  // Approximate the burn with constant acceleration chosen to match
+  // the quoted distance at cutoff. The gap is linear then concave.
+  const acceleration = (2 * travel) / duration ** 2
+  const gap = (t: number) =>
+    dock.gap - closing * t - 0.5 * acceleration * Math.max(0, t - wait) ** 2
+  if (Math.min(gap(start), gap(end)) > 0) return false
+  // A ship opening away from the collar can turn back during the burn.
+  const peak = closing < 0 ? Math.max(start, Math.min(end, wait - closing / acceleration)) : start
+  return gap(peak) >= stationFenderBack - collarOffset
+}
+
+/** The port faces prograde. A burn to lower the far side below the current
+ * periapsis takes a co-moving ship back towards the collar. Check only the
+ * immediate departure, before any coast that could change the geometry. */
+export function stationDeparture(
+  flight: Pick<Flight, 'station' | 'ship' | 'time' | 'primary' | 'orbit'>,
+  request: AutopilotRequest,
+  first: QuoteLeg | undefined,
+  level: number,
+) {
+  if (request.program !== 'altitude' || !first || first.time === null || first.deltaV <= 0)
+    return null
+  const { station, ship, time, primary, orbit } = flight
+  if (!station || station.docked || station.selected || station.range > pilotRange) return null
+  if (primary.body.radius + request.altitude >= orbit.periapsis) return null
+
+  const dock = dockReading()
+  readDock(ship, station.pose, dock)
+  const burn = { ignition: 0, duration: 0, mainKg: 0 }
+  scheduleBurn(ship, first.time, first.deltaV, engineExhaust(level), 1, burn)
+  const wait = burn.ignition - time
+  if (wait < 0 || wait > 2 * brisk.approach) return null
+  const seconds = wait + burn.duration
+  const drift = dock.drift * seconds
+  const axial = Math.abs(dock.closing) * seconds
+  // The quoted time is the thrust centroid. This is travel due to thrust by cutoff.
+  const travel = first.deltaV * (burn.ignition + burn.duration - first.time)
+  if (
+    dock.gap < 0 ||
+    dock.offset >= stationFenderRadius ||
+    drift > stationFenderRadius ||
+    axial > stagingRange
+  ) {
+    return meetsFender(dock, wait, burn.duration, travel)
+      ? { id: station.id, blocked: false }
+      : null
+  }
+
+  // Only stop a nearly co-moving ship well inside the lane at staging or closer.
+  const blocked =
+    dock.gap <= stagingRange &&
+    dock.offset + drift < stationFenderRadius / 2 &&
+    travel > dock.gap + axial
+  return { id: station.id, blocked }
+}
 
 export interface DestinationGroup {
   readonly title: string
@@ -57,7 +144,7 @@ function passing(flight: Pick<Local, 'primary' | 'sources' | 'orbit'>) {
 }
 
 /** Every body one hop away, nearest family first. */
-export function destinations(flight: Pick<Local, 'primary' | 'sources' | 'orbit'>) {
+export function destinations(flight: Local) {
   const { primary, sources } = flight
   const { body } = primary
   const host = sources.find((source) => source.body.id === body.parentId)
@@ -69,6 +156,13 @@ export function destinations(flight: Pick<Local, 'primary' | 'sources' | 'orbit'
   const groups: DestinationGroup[] = []
   if (passing(flight) && parkingRadius(primary, null) !== null)
     groups.push({ title: 'Here · enter orbit', bodies: [body], tooSmall: [] })
+  else {
+    const leg = moonReturn(sources, primary, flight.ship, flight.orbit, terrainOf(flight))
+    if (leg) {
+      const title = leg === 'approach' ? 'Here · review approach' : 'Here · after apoapsis'
+      groups.push({ title, bodies: [body], tooSmall: [] })
+    }
+  }
   for (const hop of ['child', 'parent', 'sibling'] as const) {
     const near = sources.filter((s) => s.body.id !== body.id && hopBetween(primary, s) === hop)
     if (!near.length) continue

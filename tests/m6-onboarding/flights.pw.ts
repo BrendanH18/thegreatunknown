@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { autosaved } from '../e2e/flightAutosave'
+import { autosaved, savedTime } from '../e2e/flightAutosave'
 import { flightStorage } from '../e2e/flightStorage'
 import { advance, installClock } from '../lunar/clock'
 import { opening, reachable, snap } from './view'
@@ -160,16 +160,20 @@ for (const [profile, width, height, touch] of [
       await seed.fill('42')
       await snap(page, 'modes')
       const other = menu(page).locator('[data-mode=unknown]')
+      const unused = await flightStorage(page, 'unknown')
+      expect(unused?.slot.digest).toBeUndefined()
       await press(other)
       await expect(page.getByRole('alertdialog')).toHaveAccessibleName(
         'Start Exploration · The Great Unknown?',
       )
       await expect(page.getByRole('alertdialog')).toContainText(
-        /Seed 42.*may replace the autosave for Exploration · The Great Unknown.*ends your current flight/s,
+        /Seed 42.*starts a new Exploration · The Great Unknown save.*You’ll leave Exploration · Earth\. These flights save separately\./s,
       )
       await expect(button(page, 'Cancel')).toBeFocused()
+      await snap(page, 'separate-saves')
       await page.keyboard.press('Escape')
       await expect(other).toBeFocused()
+      expect(await flightStorage(page, 'unknown')).toEqual(unused)
       await expect(menu(page).locator('h2')).toHaveText('Exploration · Earth')
       await choose('Saved flights')
       await press(dismiss)
@@ -182,11 +186,17 @@ for (const [profile, width, height, touch] of [
       await choose('Cancel')
       await expect(load).toBeFocused()
       expect((await flightStorage(page, 'sol'))?.slot).toEqual(slot)
-      await expect(menu(page).locator('[data-slot=sol]')).toContainText('Saved today')
+      await expect(menu(page).locator('[data-slot=sol]')).toContainText(
+        await savedTime(page, 'sol'),
+      )
       await press(back)
       await expect(page.locator('#space')).toBeFocused()
       await expect(page.locator('.mass')).toHaveText('18000 kg')
       await expect(lesson).toHaveAttribute('data-stage', 'replay')
+      await page.reload()
+      await expect(page.locator('#space')).toBeFocused({ timeout: 60_000 })
+      expect((await flightStorage(page, 'unknown'))?.slot).toEqual(unused?.slot)
+      expect((await flightStorage(page, 'sol'))?.slot).toEqual(slot)
     })
   })
 }

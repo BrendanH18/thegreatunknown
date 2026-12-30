@@ -37,13 +37,64 @@
       text-shadow: inherit;
     }
     /* On a coast T− and × name their own figures. Keep the captions for speech. */
-    &:is([data-auto='coasting'], [data-auto='planning']) small {
+    &:is([data-auto='coasting'], [data-auto='planning']) > div > small {
       position: absolute;
       width: 1px;
       height: 1px;
       overflow: hidden;
       clip-path: inset(50%);
       white-space: nowrap;
+    }
+  }
+}
+
+/* Fit the current rate and its two 44 px controls between the event and
+   Disengage. Keep the cap visible even when the program is flying slower. */
+@media (max-width: 470px) {
+  .tgu:not(.paused):has(> section[hidden]) > .guidance[data-auto]:has(> .warp) {
+    left: 8px;
+    width: calc(100% - 16px);
+    padding-inline: 0;
+    grid-template-columns: 1fr auto auto;
+    gap: 2px;
+    & .phase {
+      grid-area: 1/1/2/-1;
+    }
+    & > div:has(.duration) {
+      display: none;
+    }
+    & > .warp {
+      position: static;
+      transform: none;
+      grid-area: 2/2;
+      border: none;
+      & div {
+        min-width: 60px;
+      }
+      & small {
+        letter-spacing: normal;
+      }
+      & b {
+        font-size: 14px;
+      }
+    }
+    & .abort {
+      grid-area: 2/3;
+    }
+    /* Leave the complete touch row above the first-flight invitation. */
+    &:not([hidden]) ~ .lesson:is([data-stage='offer'], [data-stage='replay']) {
+      margin-top: 70px;
+    }
+    @media (width < 370px) {
+      font-size: 12px;
+      & .ignition {
+        text-wrap: balance;
+      }
+      & .abort {
+        width: max-content;
+        padding: 0 4px;
+        white-space: nowrap;
+      }
     }
   }
 }
@@ -97,6 +148,370 @@
       top: 50%;
       transform: translateY(-50%);
       max-width: calc(100vw - 384px - env(safe-area-inset-left) - env(safe-area-inset-right));
+    }
+  }
+}
+
+/* On tall phones the lesson can fit in chase view but occupies the
+   cockpit's instrument face. Bring it back when the steering tray closes. */
+@media (width <= 470px) and (height > 740px) {
+  #hud
+    .tgu.cockpit:not(.paused, .landingOpen, .stationOpen):has(> section:not([hidden]))
+    > .guidance:not([hidden]) {
+    & .abort {
+      width: max-content;
+      padding-inline: 4px;
+      white-space: nowrap;
+    }
+    & ~ .lesson[data-stage] {
+      display: none;
+    }
+    & ~ .mission {
+      position: absolute;
+      top: 180px;
+      margin: 0;
+      max-width: calc(100% - 2 * var(--edge));
+      font-size: 14px;
+      line-height: 1.2;
+      & small {
+        display: none;
+      }
+    }
+  }
+}
+
+/* When the steering keys are open, keep the burn on a single row above
+   the cockpit display. The feedback sits next to the burn on a short
+   tablet and below it if the lesson still needs the right column. */
+@media (width >= 471px) and (height > 510px) {
+  #hud
+    .tgu:not(.paused, .landingOpen, .stationOpen):has(> section:not([hidden]))
+    > .guidance:not([hidden]) {
+    top: calc(min(3vh, 34px) + 54px);
+    width: min(420px, 50% - var(--edge) - 4px);
+    padding: 5px 8px;
+    gap: 2px 6px;
+    font-size: 14px;
+    line-height: 1.2;
+    grid-template-columns: repeat(4, auto) max-content;
+    & .phase {
+      grid-column: 1 / 5;
+    }
+    & small {
+      letter-spacing: normal;
+    }
+    & .abort {
+      grid-area: 1/5/3;
+      padding: 0 4px;
+    }
+    @media (max-width: 840px) {
+      padding: 2px 4px;
+      gap: 1px 3px;
+      font-size: 13px;
+    }
+    & ~ .mission {
+      position: absolute;
+      top: calc(min(3vh, 34px) + 54px);
+      right: var(--edge);
+      margin: 0;
+      max-width: min(390px, 50% - var(--edge) - 8px);
+      box-sizing: border-box;
+    }
+    @media (width > 760px) and (height > 610px) {
+      & ~ .lesson {
+        position: absolute;
+        top: calc(min(3vh, 34px) + 54px);
+        margin: 0;
+        right: var(--edge);
+        max-width: min(420px, 50% - var(--edge) - 4px);
+        padding: 4px;
+        font-size: 14px;
+        line-height: 1.2;
+      }
+      & ~ .lesson ~ .mission {
+        top: calc(min(3vh, 34px) + 132px);
+        left: var(--edge);
+        right: auto;
+        font-size: 14px;
+        & small {
+          display: none;
+        }
+        @media (width >= 1100px) {
+          max-width: min(390px, 50% - var(--edge) - 30vh);
+        }
+      }
+    }
+    @media (max-width: 760px) {
+      top: 56px;
+      width: min(420px, 100% - 2 * var(--edge) - 46px);
+      & ~ .lesson {
+        position: absolute;
+        top: 156px;
+        margin: 0;
+        max-width: calc(100% - 2 * var(--edge));
+      }
+      & ~ .mission {
+        top: 111px;
+        left: var(--edge);
+        right: auto;
+        max-width: calc(100% - 2 * var(--edge) - 46px);
+        font-size: 13px;
+        line-height: 1.2;
+        & :is(small, svg) {
+          display: none;
+        }
+      }
+    }
+  }
+}
+
+/* Keep all four burn readings above the instruments. Away from Earth
+   the lesson panel can be absent for the whole flight. */
+@media (min-width: 761px) and (height > 510px) {
+  .tgu:not(.paused):has(> section[hidden]):is(
+      :has(> .guidance:not([hidden], [data-auto])),
+      .cockpit:has(> .guidance:not([hidden])),
+      :has(> .guidance[hidden] ~ .lesson[data-stage='check']),
+      .cockpit:has(> .guidance[hidden] ~ .lesson:not([hidden], [data-stage='replay']))
+    ) {
+    --burn-width: clamp(350px, 50% - var(--edge) - 30vh - 8px, 420px);
+    & > .guidance,
+    & > .lesson {
+      position: absolute;
+      top: calc(min(3vh, 34px) + 54px);
+      width: var(--burn-width);
+      margin: 0;
+      font-size: 14px;
+      line-height: 1.2;
+      padding: 5px 8px;
+      gap: 2px 6px;
+    }
+    & > .guidance {
+      grid-template-columns: repeat(4, auto) 54px;
+      &[data-auto] {
+        width: min(420px, 50% - var(--edge) - 4px);
+        grid-template-columns: repeat(4, auto) max-content;
+      }
+      & .phase {
+        grid-column: 1 / 5;
+      }
+      & small {
+        letter-spacing: normal;
+      }
+      & .abort {
+        grid-area: 1/5/3;
+        padding: 0 4px;
+      }
+    }
+    & > .lesson {
+      right: var(--edge);
+      & .brief {
+        border: none;
+        padding: 0;
+        & small {
+          display: inline;
+        }
+      }
+      & b {
+        font-size: 14px;
+      }
+      & button {
+        padding-inline: 6px;
+      }
+    }
+    & > .guidance[hidden] ~ .lesson {
+      left: var(--edge);
+      right: auto;
+    }
+    & > .mission {
+      position: absolute;
+      top: calc(min(3vh, 34px) + 148px);
+      margin: 0;
+      max-width: min(43%, var(--burn-width));
+      box-sizing: border-box;
+    }
+    /* Finish has a second row for the preview and dismissal actions. */
+    @media (width >= 1200px) and (aspect-ratio >= 5/3) {
+      &.cockpit > .lesson[data-stage='done'] ~ .mission.feedback {
+        top: calc(min(3vh, 34px) + 178px);
+      }
+    }
+    /* Below the display and beside the sight when there's no side lane. */
+    @media (width < 1200px), (aspect-ratio < 5/3) {
+      &.cockpit > .mission {
+        top: 46%;
+      }
+    }
+    /* On shorter displays, use the flight instruments' dark keyline
+       around the type in place of two full-width panels. */
+    @media (height < 720px), (width < 960px) and (height < 840px) {
+      & > :is(.guidance, .lesson) {
+        background: none;
+        text-shadow: var(--outline);
+        & .abort {
+          text-shadow: inherit;
+        }
+      }
+      & > .guidance:not([hidden]) ~ .lesson[data-stage='offer'] .brief {
+        background: none;
+        box-shadow: none;
+      }
+    }
+  }
+  /* Match the wider toolbar's reservation below Hide tips when the pilot
+     expands the speaker in chase view on a tablet. */
+  @media (max-width: 960px) {
+    #hud:has(
+        .tgu:not(.paused, .cockpit)
+          > .guidance:not([hidden], [data-auto])
+          ~ .lesson
+          ~ section[hidden]
+      )
+      > .flight-sound:has([aria-expanded='true']) {
+      top: calc(env(safe-area-inset-top) + min(3vh, 34px) + 144px);
+    }
+  }
+}
+
+/* On a short tablet both sound choices return beside the flight plan
+   after Abort. Use the same outlined labels as on smaller split screens. */
+@media (720px <= width <= 960px) and (510px < height < 640px) {
+  #hud:has(
+      .tgu.cockpit:not(.paused) > .guidance[hidden] ~ .lesson[data-stage='offer'] ~ section[hidden]
+    )
+    > .flight-sound:has([aria-expanded='false']) {
+    --sound-glass: none;
+    --sound-shadow: var(--sound-outline);
+    --sound-link: underline;
+  }
+}
+
+/* On split screens the overhead display stays centred. Keep the burn
+   readings above it and the log and sound either side of the sight,
+   even when Hide tips replaces the lesson with Replay. */
+@media (471px <= width <= 760px) and (height > 510px) {
+  #hud:not(:has(dialog[open])):has(
+      > div:not([hidden])
+        > .tgu.cockpit.with-entry:not(.paused, .landingOpen, .stationOpen, [hidden])
+        > :is(.guidance:not([hidden]), .lesson:not([hidden]))
+        ~ section[hidden]
+    ) {
+    & .tgu {
+      & > .guidance,
+      & > .lesson {
+        position: absolute;
+        top: 58px;
+        margin: 0;
+        background: none;
+        text-shadow: var(--outline);
+        line-height: 1.2;
+        padding: 4px 8px;
+      }
+      & > .guidance {
+        width: min(420px, 100% - 2 * var(--edge));
+        grid-template-columns: repeat(4, auto) max-content;
+        & .phase {
+          grid-column: 1 / 5;
+        }
+        & .abort {
+          grid-area: 1/5/3;
+          text-shadow: inherit;
+        }
+      }
+      & > .lesson {
+        inset-inline: var(--edge);
+        max-width: 520px;
+        display: flex;
+        & .brief {
+          padding: 0;
+          border: 0;
+          background: none;
+          box-shadow: none;
+          & small {
+            display: inline;
+            letter-spacing: normal;
+          }
+        }
+        & button:not(:active, :hover, :focus-visible) {
+          color: var(--signal);
+          background: none;
+          box-shadow: none;
+          text-shadow: inherit;
+          text-decoration: underline;
+          text-underline-offset: 3px;
+        }
+        & .lessonMoon:is(:active, :hover, :focus-visible) {
+          background: #0a2135;
+        }
+      }
+      /* Fit the lesson between the sight and the ship state during
+         guidance, even when the taller coast readout is showing. */
+      & > .guidance:not([hidden]) ~ .lesson {
+        top: calc(50% + 38px);
+        margin-top: 0;
+      }
+      /* After the log clears, Replay leaves the objective visible here. */
+      & > .mission {
+        position: absolute;
+        top: 45%;
+        margin: 0;
+        max-width: calc(50% - var(--edge) - 32px);
+        line-height: 1.25;
+      }
+    }
+    & > .flight-sound:not([hidden]) {
+      /* Replace the sound strip's separate guidance and result offsets. */
+      top: 45% !important;
+      &:has([aria-expanded='true']) {
+        width: 190px;
+        padding: 0;
+      }
+    }
+    /* On small windows use the same outlined labels as compact flight.
+       Keep the fuel and save backings and all 44 px hit areas. */
+    @media (width < 720px) and (height < 640px) {
+      & .tgu {
+        & > .mission {
+          font-size: 12px;
+          & :is(svg, small) {
+            display: none;
+          }
+        }
+        & .guidance {
+          font-size: 13px;
+        }
+        & .flight .fuel {
+          box-shadow: none;
+        }
+        & :is(.scan, .frameTarget) svg {
+          display: none;
+        }
+        & :is(.flights, .frameTarget, .scan, .controls):not(:active, :hover, :focus-visible) {
+          background: none;
+          box-shadow: none;
+          border-color: transparent;
+        }
+        & :is(.flights, .frameTarget, .scan:enabled .surveyAction span) {
+          text-decoration: underline;
+          text-underline-offset: 3px;
+        }
+        /* Hover outlines Inspect without filling its entire hit area. */
+        & .scan:enabled:not(:active, :focus-visible) {
+          background: none;
+          & :is(.surveyAction, .surveyLimit) {
+            background: none;
+          }
+        }
+      }
+      & > .flight-sound:has([aria-expanded='false']) {
+        --sound-glass: none;
+        --sound-shadow: var(--sound-outline);
+        --sound-link: underline;
+      }
+    }
+    & .tgu:has(> .lesson:is([data-stage='scan'], [data-stage='collect'])) .scan:enabled,
+    & .tgu:has(> .lesson:is([data-stage='orbit'], [data-stage='check'])) .maps {
+      box-shadow: 0 0 0 2px #ffc477;
     }
   }
 }

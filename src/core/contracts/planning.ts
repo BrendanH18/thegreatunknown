@@ -91,6 +91,10 @@ export interface PlanningDisplay {
   readonly reason: string
   readonly impulses: number
   readonly guidance: BurnStatus | null
+  /** Initial warp offered by Execute. The pilot can change it in flight. */
+  readonly coastRate?: number
+  /** Armed, with steering deferred until the real-time alignment window. */
+  readonly coasting?: boolean
   /** The pilot's own plan while the autopilot flies a burn in front of it. */
   readonly own?: readonly Burn[] | null
 }

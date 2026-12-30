@@ -27,7 +27,11 @@ vi.mock('../src/cloud/player', () => ({
   createPlayer: () => ({
     archive: { inspect: async () => ({ revision: 0 }) },
     current: () => true,
-    autosave: { protectExisting: vi.fn(), read: async () => device.autosave },
+    autosave: {
+      protectExisting: vi.fn(),
+      prepare: async () => null,
+      read: async () => device.autosave,
+    },
     dispose() {},
   }),
 }))
@@ -186,6 +190,41 @@ it('restarts a chosen orbit at launch conditions after a saved flight or recover
       expect(current.ticks.ship).toEqual(ship)
       expect(current.passage.time).toBe(passage.time)
     }
+  } finally {
+    app.dispose()
+  }
+})
+
+it('cancels a jump while the recovery check and writer open are both pending', async () => {
+  const { app, signal } = await startGame()
+  try {
+    await current.passage.exchange({ kind: 'new', mode: 'sandbox', seed: 1 }, signal)
+    const { passage, log, play } = current
+    const record = log.snapshot()
+    const caller = new AbortController()
+    const check = vi.fn(
+      (pending: AbortSignal) =>
+        new Promise<void>((_, reject) => {
+          pending.addEventListener('abort', () => reject(pending.reason), { once: true })
+        }),
+    )
+    const prepare = vi.fn(() => new Promise<null>(() => {}))
+    Object.assign(passage.player!.autosave, {
+      reserved: 'unavailable',
+      protectExisting: check,
+      prepare,
+    })
+    const jumping = passage.exchange(
+      { kind: 'jump', id: 'hyg/16496', record, departure: play.preview },
+      caller.signal,
+    )
+    await vi.waitFor(() => expect(prepare).toHaveBeenCalledOnce())
+    expect(check).toHaveBeenCalledOnce()
+    caller.abort()
+    await expect(jumping).rejects.toBe(caller.signal.reason)
+    expect(check.mock.calls[0]![0].aborted).toBe(true)
+    expect(current.passage).toBe(passage)
+    expect(log.snapshot()).toEqual(record)
   } finally {
     app.dispose()
   }

@@ -1,0 +1,93 @@
+suite,engine,scene,moment,camera,ticks,width,height,occupied,limit,margin
+guided-view,chromium,departure,aligning,chase,1176,320,480,22810,23040,230
+guided-view,chromium,departure,burn,chase,6576,320,480,22827,23040,213
+guided-view,chromium,departure,coast,chase,328,320,480,20983,23040,2057
+guided-view,chromium,departure,cockpit,cockpit,6584,320,480,22790,23040,250
+guided-view,chromium,departure,firing,chase,6560,320,480,22823,23040,217
+guided-view,chromium,departure,own,chase,8,320,480,22243,23040,797
+guided-view,webkit,departure,aligning,chase,1168,320,480,22844,23040,196
+guided-view,webkit,departure,burn,chase,6576,320,480,22825,23040,215
+guided-view,webkit,departure,coast,chase,328,320,480,20984,23040,2056
+guided-view,webkit,departure,cockpit,cockpit,6584,320,480,22797,23040,243
+guided-view,webkit,departure,firing,chase,6560,320,480,22831,23040,209
+guided-view,webkit,departure,own,chase,8,320,480,21989,23040,1051
+guided-view,chromium,lesson offer,aligning,chase,1184,320,480,22953,23040,87
+guided-view,chromium,lesson offer,burn,chase,6584,320,480,22951,23040,89
+guided-view,chromium,lesson offer,coast-cockpit,cockpit,336,320,480,20685,23040,2355
+guided-view,chromium,lesson offer,coast,chase,328,320,480,22150,23040,890
+guided-view,chromium,lesson offer,cockpit-dust-320,cockpit,6904,320,480,22869,23040,171
+guided-view,chromium,lesson offer,cockpit-dust-375,cockpit,6904,375,600,27639,33750,6111
+guided-view,chromium,lesson offer,cockpit-range,cockpit,6600,320,480,21697,23040,1343
+guided-view,chromium,lesson offer,cockpit-scan,cockpit,6616,320,480,22206,23040,834
+guided-view,chromium,lesson offer,cockpit-survey,cockpit,6896,320,480,20954,23040,2086
+guided-view,chromium,lesson offer,cockpit,cockpit,6592,320,480,20346,23040,2694
+guided-view,chromium,lesson offer,firing,chase,6568,320,480,22961,23040,79
+guided-view,chromium,lesson offer,offer,chase,8,320,480,19034,23040,4006
+guided-view,chromium,lesson offer,warp-320,cockpit,344,320,480,21939,23040,1101
+guided-view,chromium,lesson offer,warp-375,cockpit,344,375,600,24322,33750,9428
+guided-view,webkit,lesson offer,aligning,chase,1176,320,480,22976,23040,64
+guided-view,webkit,lesson offer,burn,chase,6584,320,480,22955,23040,85
+guided-view,webkit,lesson offer,coast-cockpit,cockpit,336,320,480,20669,23040,2371
+guided-view,webkit,lesson offer,coast,chase,328,320,480,22141,23040,899
+guided-view,webkit,lesson offer,cockpit-dust-320,cockpit,6904,320,480,22797,23040,243
+guided-view,webkit,lesson offer,cockpit-dust-375,cockpit,6904,375,600,27639,33750,6111
+guided-view,webkit,lesson offer,cockpit-range,cockpit,6600,320,480,21626,23040,1414
+guided-view,webkit,lesson offer,cockpit-scan,cockpit,6616,320,480,22147,23040,893
+guided-view,webkit,lesson offer,cockpit-survey,cockpit,6896,320,480,20885,23040,2155
+guided-view,webkit,lesson offer,cockpit,cockpit,6592,320,480,20266,23040,2774
+guided-view,webkit,lesson offer,firing,chase,6568,320,480,22971,23040,69
+guided-view,webkit,lesson offer,offer,chase,8,320,480,19037,23040,4003
+guided-view,webkit,lesson offer,warp-320,cockpit,344,320,480,21914,23040,1126
+guided-view,webkit,lesson offer,warp-375,cockpit,344,375,600,24276,33750,9474
+guided-view,chromium,abort,custom,chase,388,320,480,21625,23040,1415
+guided-view,webkit,abort,custom,chase,388,320,480,21572,23040,1468
+guided-view,chromium,first survey,collect,cockpit,760,320,480,21842,23040,1198
+guided-view,chromium,first survey,scanning,chase,216,320,480,22627,23040,413
+guided-view,chromium,first survey,survey-cockpit,cockpit,500,320,480,19144,23040,3896
+guided-view,chromium,first survey,tutorial,chase,8,320,480,19147,23040,3893
+guided-view,webkit,first survey,collect,cockpit,760,320,480,21796,23040,1244
+guided-view,webkit,first survey,scanning,chase,216,320,480,22573,23040,467
+guided-view,webkit,first survey,survey-cockpit,cockpit,500,320,480,19125,23040,3915
+guided-view,webkit,first survey,tutorial,chase,8,320,480,19126,23040,3914
+lesson-view,chromium,guided burn,armed,chase,292,320,480,21894,23040,1146
+lesson-view,chromium,guided burn,check,chase,4144,320,480,22185,23040,855
+lesson-view,chromium,guided burn,coast,chase,1936,320,480,21823,23040,1217
+lesson-view,chromium,guided burn,cockpit,cockpit,4016,320,480,22803,23040,237
+lesson-view,chromium,guided burn,done,chase,4168,320,480,22517,23040,523
+lesson-view,chromium,guided burn,firing,chase,4008,320,480,22813,23040,227
+lesson-view,chromium,guided burn,near,chase,3544,320,480,21566,23040,1474
+lesson-view,chromium,guided burn,orbit,chase,268,320,480,22864,23040,176
+lesson-view,chromium,guided burn,stopped,chase,420,320,480,21788,23040,1252
+lesson-view,chromium,guided burn,tall-check,chase,4152,390,844,40329,49374,9045
+lesson-view,chromium,guided burn,tall-done,chase,4176,390,844,38215,49374,11159
+lesson-view,chromium,guided burn,tall-firing,chase,4024,390,844,34457,49374,14917
+lesson-view,chromium,guided burn,tall-orbit,chase,276,390,844,40366,49374,9008
+lesson-view,chromium,guided burn,tall-stopped,chase,428,390,844,38779,49374,10595
+lesson-view,chromium,guided burn,tall,chase,1944,390,844,32818,49374,16556
+lesson-view,webkit,guided burn,armed,chase,292,320,480,21925,23040,1115
+lesson-view,webkit,guided burn,check,chase,4144,320,480,22121,23040,919
+lesson-view,webkit,guided burn,coast,chase,1936,320,480,21856,23040,1184
+lesson-view,webkit,guided burn,cockpit,cockpit,4016,320,480,22811,23040,229
+lesson-view,webkit,guided burn,done,chase,4168,320,480,22509,23040,531
+lesson-view,webkit,guided burn,firing,chase,4008,320,480,22825,23040,215
+lesson-view,webkit,guided burn,near,chase,3544,320,480,21607,23040,1433
+lesson-view,webkit,guided burn,orbit,chase,268,320,480,22821,23040,219
+lesson-view,webkit,guided burn,stopped,chase,420,320,480,21729,23040,1311
+lesson-view,webkit,guided burn,tall-check,chase,4152,390,844,39932,49374,9442
+lesson-view,webkit,guided burn,tall-done,chase,4176,390,844,37920,49374,11454
+lesson-view,webkit,guided burn,tall-firing,chase,4024,390,844,34191,49374,15183
+lesson-view,webkit,guided burn,tall-orbit,chase,276,390,844,39942,49374,9432
+lesson-view,webkit,guided burn,tall-stopped,chase,428,390,844,38363,49374,11011
+lesson-view,webkit,guided burn,tall,chase,1944,390,844,32551,49374,16823
+lesson-view,chromium,new plan,expired,chase,492,320,480,20070,23040,2970
+lesson-view,chromium,new plan,partial,chase,4092,320,480,21721,23040,1319
+lesson-view,chromium,new plan,saved,chase,276,320,480,20084,23040,2956
+lesson-view,chromium,new plan,tall-expired,chase,500,390,844,36172,49374,13202
+lesson-view,chromium,new plan,tall-partial,chase,4100,390,844,39687,49374,9687
+lesson-view,chromium,new plan,tall-saved,chase,284,390,844,34128,49374,15246
+lesson-view,webkit,new plan,expired,chase,492,320,480,20053,23040,2987
+lesson-view,webkit,new plan,partial,chase,4092,320,480,21677,23040,1363
+lesson-view,webkit,new plan,saved,chase,276,320,480,20071,23040,2969
+lesson-view,webkit,new plan,tall-expired,chase,500,390,844,35867,49374,13507
+lesson-view,webkit,new plan,tall-partial,chase,4100,390,844,39271,49374,10103
+lesson-view,webkit,new plan,tall-saved,chase,284,390,844,33817,49374,15557

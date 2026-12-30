@@ -77,7 +77,9 @@ function inspect(canvas: HTMLCanvasElement, owner: Source, frame: Session) {
     canvas.hidden ||
     canvas.style.visibility !== 'visible' ||
     document.hidden ||
-    document.querySelector('dialog[open]') ||
+    // The transfer dialog owns this paused publication. Any other modal
+    // still invalidates it, including a flight picker opened over the HUD.
+    document.querySelector('dialog[open]:not(#return-transfer)') ||
     session.flight !== seen ||
     frame.panel !== 'flight' ||
     session.panel !== 'flight' ||

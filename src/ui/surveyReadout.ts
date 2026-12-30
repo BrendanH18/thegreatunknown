@@ -22,6 +22,7 @@ export function surveyReadout(
       bar.style.transform = 'scaleX(' + Math.max(0, progress) / 100 + ')'
     }
     scan.classList.toggle('still', settings.reducedMotion)
+    scan.classList.toggle('sampled', label === 'Inspect')
     write('.scan span', progress < 0 ? label : 'Cancel · ' + progress + '%')
     write('.centreLabel', target ? 'To centre' : 'No target')
     write('.heightLabel', target ? 'Height' : '')

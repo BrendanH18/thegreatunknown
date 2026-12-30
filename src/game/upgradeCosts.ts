@@ -1,15 +1,22 @@
 import type { Journal, Upgrade } from '../core/contracts'
 
+export const upgradeNames = {
+  scanner: 'Scanner',
+  engine: 'Main engine',
+  shield: 'Heat shield',
+  jump: 'Jump drive',
+} satisfies Record<Upgrade, string>
+
 export function price(item: Upgrade, level: number) {
   const materials = item === 'scanner' ? 0 : item === 'shield' ? 2 : 1
   const science = item === 'engine' ? 3 : item === 'shield' ? 1 : 2
   return { resources: materials * level, data: science * level }
 }
 
-// Before a second survey, a distant start may have no affordable transfer.
+// Either Exploration start can reach a first survey without a way home.
 // Derive the exchange from the ledger so a saved first purchase qualifies too.
 export function driveTrade(j: Journal) {
-  if (j.mode !== 'unknown' || j.upgrades.jump || j.discoveries.length !== 1 || !j.sampled.length)
+  if (j.mode === 'sandbox' || j.upgrades.jump || j.discoveries.length !== 1 || !j.sampled.length)
     return null
   const item = j.upgrades.engine === 1 ? 'engine' : j.upgrades.shield === 1 ? 'shield' : null
   if (!item) return null

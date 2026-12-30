@@ -1,8 +1,91 @@
 import { describe, expect, it } from 'vitest'
 import { targets } from '../observatory/contracts'
-import { parseSpot, spotLink } from './spot'
+import { parseSpot, spotLink, untaggedSpot } from './spot'
 
 describe('shared location links', () => {
+  it.each([
+    'msclkid',
+    'igshid',
+    'twclid',
+    'gbraid',
+    'wbraid',
+    '_gl',
+    'mc_cid',
+    'mc_eid',
+    'mibextid',
+  ])('offers a clean orbit only for a unique, exact %s tag', (tag) => {
+    const orbit = '?seed=42&body=saturn'
+    const tagged = orbit + '&' + tag + '=private%26mode%3Dsol'
+    expect(parseSpot('/play', tagged)).toBeUndefined()
+    expect(untaggedSpot('/play', tagged)).toBe('/play' + orbit)
+    expect(untaggedSpot('/play', tagged + '&' + tag + '=again')).toBeUndefined()
+    expect(untaggedSpot('/play', tagged + '&' + tag + '_extra=x')).toBeUndefined()
+  })
+
+  it.each([
+    ['?seed=42&body=saturn&gclid=example', '?seed=42&body=saturn'],
+    ['?seed=1&body=moon&lat=15&lon=112&fbclid=example', '?seed=1&body=moon&lat=15&lon=112'],
+    ['?fbclid=a&observatory=sun&utm_source=chat&gclid=b%26c', '?observatory=sun'],
+  ])('offers only the clean destination for %s', (tagged, clean) => {
+    expect(parseSpot('/play', tagged)).toBeUndefined()
+    expect(untaggedSpot('/play', tagged)).toBe('/play' + clean)
+  })
+
+  it('never uses click IDs to recover an ambiguous or unrelated link', () => {
+    for (const search of [
+      '?fbclid=x',
+      '?observatory=sun&_gl=a&%5Fgl=b',
+      '?seed=1&body=moon&mc_cid=a&mode=unknown',
+      '?seed=1&body=moon&igshid=a&mode=galaxy',
+      '?seed=1&body=moon&fbclid=x&%66bclid=y',
+      '?observatory=sun&gclid=x&gclid=y',
+      '?seed=1&body=moon&gclid=x&token=private',
+      '?observatory=sun&fbclid=x&ref=friend',
+      '?seed=1&body=moon&gclid_extra=x',
+      '?seed=1&body=moon&fbclid=x&observatory=sun',
+      '?seed=1&body=moon&lat=0&gclid=x',
+    ])
+      expect(untaggedSpot('/play', search), search).toBeUndefined()
+  })
+
+  it('keeps long campaign identifiers out of a clean landing approach', () => {
+    const clean =
+      '?seed=4294967295&body=giant-planet-moon-0123456789&lat=-89.123456789012&lon=-179.123456789012'
+    const tagged = clean + '&mc_cid=campaign&mc_eid=mail&fbclid=' + 'a'.repeat(160)
+    expect(tagged.length).toBeGreaterThan(256)
+    expect(parseSpot('/play', tagged)).toBeUndefined()
+    expect(untaggedSpot('/play', tagged)).toBe('/play' + clean)
+    expect(untaggedSpot('/play', tagged + '&ref=other')).toBeUndefined()
+    expect(untaggedSpot('/play', tagged + '&mc_eid=extra')).toBeUndefined()
+    expect(untaggedSpot('/play', tagged + 'b'.repeat(100))).toBeUndefined()
+  })
+
+  it('only offers an explicit retry for a complete location with unique campaign tags', () => {
+    const clean = '?seed=1&body=moon&lat=15&lon=112'
+    const tagged = clean + '&utm_source=launch&utm_medium=social'
+    expect(parseSpot('/play', tagged)).toBeUndefined()
+    expect(untaggedSpot('/play', tagged)).toBe('/play' + clean)
+    expect(untaggedSpot('/play', '?utm_campaign=test&observatory=sun')).toBe(
+      '/play?observatory=sun',
+    )
+    expect(untaggedSpot('/', tagged)).toBeUndefined()
+    for (const extra of [
+      '&utm_source=other',
+      '&seed=1',
+      '&body=venus',
+      '&intro=1',
+      '&mode=sol',
+      '&selftest',
+      '&sound=choice',
+      '&pilot=guest',
+      '&&',
+      'a'.repeat(256),
+    ])
+      expect(untaggedSpot('/play', tagged + extra)).toBeUndefined()
+    for (const link of [clean, '?seed=1&utm_source=x', '?seed=1&body=moon&lat=1&utm_source=x'])
+      expect(untaggedSpot('/play', link)).toBeUndefined()
+  })
+
   it('builds a clean link from the origin and location alone', () => {
     const location = {
       seed: 4294967295,

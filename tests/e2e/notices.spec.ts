@@ -1,7 +1,9 @@
 import { expect, test } from '@playwright/test'
+import { playerSelection } from '../../src/core/cloudProtocol.ts'
 import { installFiles } from '../../tools/host-build.ts'
 import { createHost } from '../../tools/host.ts'
-import { listen } from '../cloudFixture.ts'
+import { issuer, listen } from '../cloudFixture.ts'
+import { pilotHost } from './testPilot.ts'
 
 test('return visits fetch current HTML and reuse homepage images and flight assets', async ({
   playwright,
@@ -62,6 +64,9 @@ test('the homepage offers a guest launch without loading flight or account code'
   await expect(page.locator('header').getByRole('link', { name: 'TGU' })).toBeVisible()
   await expect(page.locator('header').getByRole('link', { name: 'Sign in' })).toHaveCount(0)
   await expect(page.locator('main .actions a:visible')).toHaveText(['Play now', 'Play now'])
+  await expect(page.locator('.launch-note')).toHaveText('Flights autosave in this browser.')
+  await expect(page.locator('#modes')).not.toContainText('Guest save')
+  expect(await page.evaluate(() => indexedDB.databases())).toEqual([])
   await expect(page.locator('.actions a[href="/play?intro=1"]:visible')).toHaveCount(2)
   await expect(page.locator('#game .feature')).toHaveCount(6)
   await expect(page.locator('#game img[loading=lazy], #observatory img[loading=lazy]')).toHaveCount(
@@ -108,6 +113,100 @@ test('the homepage offers a guest launch without loading flight or account code'
   await expect(page.locator('#space')).toBeVisible({ timeout: 45000 })
 })
 
+test('only occupied guest starts describe the choice to continue or start over', async ({
+  page,
+}) => {
+  const { origin, close } = await pilotHost()
+  const other = await page.context().newPage()
+  const requests: string[] = []
+  page.on('request', (request) => {
+    const url = new URL(request.url())
+    if (url.origin !== origin || url.pathname.startsWith('/api/')) requests.push(url.pathname)
+  })
+  const replaceKeys = (...keys: (string | [string, string | number])[]) =>
+    other.evaluate(
+      (keys) =>
+        new Promise<void>((resolve, reject) => {
+          const open = indexedDB.open('thegreatunknown-archive', 1)
+          open.onupgradeneeded = () => open.result.createObjectStore('slots')
+          open.onerror = () => reject(open.error)
+          open.onsuccess = () => {
+            const db = open.result
+            const tx = db.transaction('slots', 'readwrite')
+            const store = tx.objectStore('slots')
+            store.clear()
+            // A value read cannot distinguish these entries from missing keys.
+            for (const key of keys) store.put(undefined, key)
+            tx.oncomplete = () => resolve()
+            tx.onabort = () => reject(tx.error)
+            db.close()
+          }
+        }),
+      keys,
+    )
+  try {
+    await other.goto(origin + '/about.html')
+    await replaceKeys('sol', 'sandbox', ['before-transfer', 'unknown'])
+    await page.goto(origin + '/#modes')
+    const cards = page.locator('#modes')
+    const link = (name: string) => cards.getByRole('link', { name, exact: true })
+    const saved = /Guest save · Continue or start over/
+    await expect(link('Earth').getByText(saved)).toBeVisible()
+    await expect(link('Earth')).toHaveAccessibleDescription(saved)
+    await expect(link('The Great Unknown')).not.toHaveAccessibleDescription(saved)
+    await expect(link('Launch Sandbox')).toHaveAccessibleDescription(saved)
+    await expect(page.locator('.actions a:first-child')).toHaveText([
+      'Continue playing',
+      'Continue playing',
+    ])
+    await link('Earth').focus()
+    await page.keyboard.press('Tab')
+    await expect(link('The Great Unknown')).toBeFocused()
+    await page.keyboard.press('Tab')
+    await expect(link('Launch Sandbox')).toBeFocused()
+
+    // A selected pilot can share this browser without inheriting any guest hints.
+    const selection = playerSelection(issuer)
+    await other.evaluate((key) => localStorage.setItem(key, 'user_Selected'), selection)
+    await expect(page.locator('header [data-account]')).toHaveText('Account')
+    await expect(cards).not.toContainText(saved)
+    await replaceKeys('unknown')
+    await other.evaluate((key) => localStorage.removeItem(key), selection)
+    await expect(link('The Great Unknown')).toHaveAccessibleDescription(saved)
+    await expect(link('Earth')).not.toHaveAccessibleDescription(saved)
+    await expect(link('Launch Sandbox')).not.toHaveAccessibleDescription(saved)
+
+    // An interruption key alone has no mode. Keep ordinary resume available.
+    await replaceKeys(['autosave', 1])
+    await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+    await expect(cards).not.toContainText(saved)
+    await expect(page.getByRole('link', { name: 'Continue playing' })).toHaveCount(2)
+    expect(requests).toEqual([])
+  } finally {
+    await other.close()
+    await close()
+  }
+})
+
+test('blocked storage leaves the homepage launch links usable', async ({ page }) => {
+  const errors: string[] = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  await page.addInitScript(() => {
+    for (const key of ['localStorage', 'indexedDB'])
+      Object.defineProperty(window, key, {
+        get() {
+          throw new DOMException('Storage blocked', 'SecurityError')
+        },
+      })
+  })
+  await page.goto('/#modes')
+  await expect(page.locator('#modes')).not.toContainText('Guest save')
+  await expect(page.locator('.actions [data-play]')).toHaveText(['Play now', 'Play now'])
+  await page.locator('#modes').getByRole('link', { name: 'Earth', exact: true }).press('Enter')
+  await expect(page.getByRole('heading', { name: 'Your first orbit' })).toBeFocused()
+  expect(errors).toEqual([])
+})
+
 test('game information and privacy are public without scripts or an account', async ({
   browser,
 }) => {
@@ -151,6 +250,7 @@ test('game information and privacy are public without scripts or an account', as
         await expect(page.locator('[data-account]:visible')).toHaveCount(0)
         await expect(page.locator('[data-play][href="/play?intro=1"]:visible')).toHaveCount(2)
         const modes = page.locator('#modes')
+        await expect(modes).not.toContainText('Guest save')
         await expect(modes.getByRole('heading', { level: 3 })).toHaveText([
           'Exploration',
           'Sandbox',

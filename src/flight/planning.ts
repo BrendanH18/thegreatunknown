@@ -11,11 +11,20 @@ import type {
   Ship,
   State,
 } from '../core/contracts'
-import { pilotPlan } from '../core/burns'
+import { missedBurn, pilotPlan } from '../core/burns'
 import { createBurnGuidance } from '../ship'
 import type { Navigation } from './telemetry'
 
 export const overBudget = 'Plan exceeds remaining Δv'
+const alignment = 40
+
+// Keep short countdowns (including the first lesson) in real time. Give
+// the pilot at least two seconds at the offered rate to slow or abort.
+function coastRate(untilIgnition: number, rates: readonly number[]) {
+  if (untilIgnition <= 90) return 1
+  const left = untilIgnition - alignment
+  return rates.findLast((rate) => left >= 2 * rate) ?? 1
+}
 
 export function planProblem(input: readonly Burn[], now: number, budget: number) {
   if (!Array.isArray(input) || input.length > 1024) return 'Maximum 1,024 burns'
@@ -41,6 +50,8 @@ export function createPlanning(
   ship: Ship,
   nav: Navigation,
   source: OrbitStepper,
+  rates: readonly number[],
+  canCoast: () => boolean,
   begin?: Forecast['beginPrediction'],
 ) {
   const display = {
@@ -48,6 +59,8 @@ export function createPlanning(
     reason: '',
     impulses: 0,
     guidance: null as BurnStatus | null,
+    coastRate: 1,
+    coasting: false,
     own: null as readonly Burn[] | null,
   }
   const stats = { projections: 0, slices: 0, lastMs: 0, worstMs: 0, cancellations: 0 }
@@ -72,6 +85,7 @@ export function createPlanning(
     }
     nav.trajectory = null
     display.state = 'idle'
+    display.coastRate = 1
     display.impulses = 0
     display.reason = ''
   }
@@ -135,9 +149,11 @@ export function createPlanning(
           display.state = reached ? 'ready' : 'truncated'
           if (reached) display.reason += ' · ballistic, no drag'
           const initial = before()
-          if (initial && planned[0]) {
+          if (!active && initial && planned[0]) {
             const probe = createBurnGuidance(ship, planned[0], initial, level)
-            brakeAt = probe.stats().ignition - 40
+            const ignition = probe.stats().ignition
+            brakeAt = ignition - alignment
+            if (reached && canCoast()) display.coastRate = coastRate(ignition - epoch, rates)
             probe.cancel()
           }
           break
@@ -175,6 +191,11 @@ export function createPlanning(
         'Burn ' + (reason || result.phase) + ' · ' + result.error.toFixed(3) + ' m/s remaining'
     }
     ship.hold = 'manual'
+    if (display.coasting) {
+      display.coasting = false
+      nav.warp = 1
+      nav.rails = false
+    }
     active = null
     display.guidance = null
     spent = false
@@ -195,7 +216,12 @@ export function createPlanning(
     // Without it the editor changed that burn, which still holds the original
     // impulse. Discard it before allowing the pilot to enter a replacement.
     const stale = delivered && nodes.length > 0 && nodes.length === list.length
+    const countdown = !!active && !delivered && !display.own
     cancel('aborted by edit')
+    if (countdown)
+      notice = nodes.length
+        ? 'Countdown cancelled · review the new plan'
+        : 'Countdown cancelled · plan cleared'
     if (!stale)
       remaining(
         nodes.map(({ time, prograde, normal, radial }) => ({ time, prograde, normal, radial })),
@@ -229,9 +255,10 @@ export function createPlanning(
         return 'Ignition time passed · move the node later'
       }
       active = next
-      display.guidance = active.stats()
+      display.coasting = display.coastRate > 1
+      display.guidance = display.coasting ? { ...next.stats(), phase: 'waiting' } : next.stats()
       spent = false
-      ship.hold = 'target'
+      ship.hold = display.coasting ? 'manual' : 'target'
       nav.warp = 1
       nav.rails = false
       close()
@@ -276,14 +303,14 @@ export function createPlanning(
   }
 
   function prepare(time: number, seconds: number, level: number) {
-    if (!active) return null
+    if (!active || display.coasting) return null
     const trial = active.plan(time, seconds, level)
     if (!trial) finish()
     return trial
   }
 
   function accept(profile: Propulsion, seconds: number) {
-    if (!active) return
+    if (!active || display.coasting) return
     if (active.stats().phase === 'burning' && seconds > 0) spent = true
     active.accept(profile, seconds)
     const phase = active.stats().phase
@@ -292,12 +319,21 @@ export function createPlanning(
 
   function advance(time: number, changed: boolean, contact: boolean) {
     if (changed || contact) cancel(contact ? 'stopped on contact' : 'stopped at frame change')
+    // Start the guidance clock only once. Its first trial and every later
+    // trial, including the ignition split, must be consecutive 1× ticks.
+    if (active && display.coasting && time >= brakeAt) {
+      nav.warp = 1
+      nav.rails = false
+      ship.hold = 'target'
+      display.coasting = false
+      display.guidance = active.stats()
+    }
     if (active) return
     let expired = 0
     while (nav.nodes[expired] && nav.nodes[expired]!.time <= time) expired++
     if (expired) {
       remaining(nav.nodes.slice(expired))
-      if (!notice) notice = 'Burn time passed · replan'
+      if (!notice) notice = missedBurn
     }
   }
 

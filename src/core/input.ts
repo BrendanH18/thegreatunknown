@@ -31,7 +31,13 @@ const padCommands: [number, Binding][] = [
   [1, 'cut'],
   [3, 'orbit'],
   [0, 'scan'],
+  [8, 'collect'],
   [2, 'view'],
+  [6, 'holdDamp'],
+  [10, 'holdManual'],
+  [11, 'holdTarget'],
+  [14, 'holdRetrograde'],
+  [15, 'holdPrograde'],
 ]
 
 function button(pad: Gamepad, index: number) {
@@ -46,6 +52,7 @@ export function createInput(
   canvas: HTMLCanvasElement,
   dispatch: Dispatch,
   settings: Settings,
+  onFoot?: () => boolean,
 ): Input {
   let keys = keyMap(resolveBindings(settings.bindings))
   const held = new Set<Binding>()
@@ -54,7 +61,7 @@ export function createInput(
   const listeners = new AbortController()
   const options = { signal: listeners.signal }
   const capture = { ...options, capture: true }
-  const pads = createPads()
+  const pads = createPads(padCommands.reduce((mask, [index]) => mask | (1 << index), 0))
   const stats = Object.assign(pads.stats, { keys: 0, dragging: false })
   let cut = false
   let pointer = -1
@@ -172,7 +179,7 @@ export function createInput(
       event.metaKey ||
       event.ctrlKey ||
       event.altKey ||
-      event.shiftKey ||
+      (event.shiftKey && !((binding === 'collect' || binding === 'pause') && onFoot?.())) ||
       (event.target !== window && event.target !== document && !owns(event.target)) ||
       !active(event)
     )
@@ -275,8 +282,12 @@ export function createInput(
     const strafe = axis(pad.axes[2])
     const lift = -axis(pad.axes[3])
     if (pressed) {
+      // The expedition polls its own walking, sample and board controls.
+      // Keep reading the pad for Pause and the chart, even during a walk.
+      const walking = onFoot?.()
       for (const [index, binding] of padCommands) {
         if (!(pressed & (1 << index))) continue
+        if (walking && binding !== 'pause' && binding !== 'orbit') continue
         command(binding)
         keyboard(out)
         if (pads.state.index < 0) return

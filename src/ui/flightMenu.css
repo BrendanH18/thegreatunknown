@@ -115,7 +115,6 @@
     mask-image: linear-gradient(to left, black 35%, transparent 90%);
   }
   & .line,
-  & .row,
   & nav,
   & .launch {
     display: flex;
@@ -128,7 +127,6 @@
   & header .line:last-of-type {
     flex-wrap: wrap;
   }
-  & .row,
   & .launch,
   & header .line:first-of-type {
     justify-content: space-between;
@@ -230,17 +228,69 @@
     padding: 0 var(--pad) 16px;
   }
   & .row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px 14px;
+    align-items: center;
     border-bottom: 1px solid #283e55;
-    padding: 16px 0;
-  }
-  & .row .line {
-    flex: none;
-  }
-  & .row:has(.rewind:not([hidden])) {
-    flex-wrap: wrap;
-    & .rewind {
-      flex-basis: 100%;
-      margin-top: 8px;
+    padding: 14px 0;
+    & .slotHeading {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 3px 10px;
+    }
+    & .slotHeading span {
+      font-size: 13px;
+      font-weight: 650;
+      color: #a6e8ed;
+    }
+    & .record {
+      text-wrap: pretty;
+    }
+    &[aria-current] {
+      background: linear-gradient(100deg, #102b3b, #102b3b00);
+      box-shadow: inset 3px 0 #a6e8ed;
+      margin-left: -12px;
+      padding-left: 12px;
+    }
+    &.empty {
+      padding-block: 9px;
+      & strong {
+        font-size: 15px;
+      }
+    }
+    & button {
+      padding-inline: 10px;
+    }
+    & .line {
+      gap: 6px;
+      align-items: stretch;
+    }
+    & .line button:first-child:enabled {
+      border-color: #7295b4;
+      background: #24435f;
+    }
+    & .listPreserved {
+      background: transparent;
+      border-color: transparent;
+      color: var(--ice);
+      font-size: 14px;
+      text-decoration: underline;
+      text-underline-offset: 0.22em;
+      text-decoration-color: #7295b4;
+    }
+    & .restoreOptions {
+      display: none;
+      grid-column: 1 / -1;
+      flex-wrap: wrap;
+      gap: 6px;
+      &:has(button:not([hidden])) {
+        display: flex;
+      }
+      & button {
+        flex: auto;
+      }
     }
   }
   & strong {
@@ -443,6 +493,23 @@
     color: var(--gold);
     font-size: 26px;
   }
+  & .launch .replacing:not(:empty) {
+    display: block;
+    margin-top: 6px;
+    color: var(--gold);
+  }
+  & dialog.review {
+    width: 490px;
+    & p {
+      text-wrap: pretty;
+    }
+    & .risk {
+      border-left: 3px solid;
+      padding-left: 10px;
+      color: var(--gold);
+      font-weight: 600;
+    }
+  }
   & dialog {
     width: 410px;
     padding: var(--pad);
@@ -496,15 +563,34 @@
       margin-top: 14px;
     }
   }
-  @media (max-width: 480px) {
-    & .row {
+  @media (max-width: 560px) {
+    & .row:not(.empty) {
       display: block;
+      & .line,
+      & .restoreOptions {
+        margin-top: 8px;
+      }
+      & .line button {
+        flex: 1 1 auto;
+        padding-inline: 6px;
+        overflow-wrap: normal;
+      }
     }
-    & .row .line {
-      margin-top: 8px;
-    }
-    & .row button {
-      flex: 1;
+    & .row.empty {
+      row-gap: 0;
+      padding-block: 10px 4px;
+      & .slotInfo {
+        display: contents;
+      }
+      & .slotHeading {
+        grid-column: 1 / -1;
+      }
+      & .record {
+        margin-block: 6px;
+      }
+      & .listPreserved {
+        padding-inline: 6px;
+      }
     }
   }
   @media (max-height: 450px) {
@@ -650,32 +736,6 @@
 }
 
 .flight-menu {
-  & .row:has(.listPreserved:not([hidden])) {
-    & .line {
-      gap: 6px;
-    }
-    & button {
-      padding-inline: 9px;
-    }
-    & .listPreserved {
-      color: var(--ice);
-    }
-    @media (max-width: 560px) {
-      display: block;
-      & .line {
-        margin-top: 8px;
-        align-items: stretch;
-      }
-      & .backup {
-        flex-shrink: 0;
-      }
-      & button {
-        padding-inline: 6px;
-        flex: 1 1 auto;
-        overflow-wrap: normal;
-      }
-    }
-  }
   & dialog.preserved[open] {
     display: grid;
     grid-template-rows: auto minmax(0, 1fr) auto;
@@ -711,6 +771,11 @@
       padding: 0 var(--pad);
       scroll-padding: 10px;
     }
+    & p {
+      margin: 12px 0;
+      font-size: 15px;
+      text-wrap: pretty;
+    }
     & [role='status'] {
       margin-block: 14px;
       white-space: pre-line;
@@ -724,11 +789,24 @@
       border-top: 1px solid #283e55;
       padding-block: 12px;
     }
+    & li strong {
+      display: block;
+      text-wrap: balance;
+    }
+    & .fingerprint {
+      display: flex;
+      align-items: baseline;
+      flex-wrap: wrap;
+      gap: 2px 8px;
+      margin-top: 5px;
+      font-size: 12px;
+      color: var(--ice);
+    }
     & code {
       display: block;
-      max-width: 32.5ch;
-      font: 14px/1.45 monospace;
-      color: #f4f9ff;
+      width: 32.5ch;
+      max-width: 100%;
+      font: 13px/1.45 monospace;
       overflow-wrap: anywhere;
       user-select: all;
     }
@@ -755,7 +833,7 @@
         gap: 8px;
       }
       & .exportPreserved {
-        scroll-margin-block-start: 54px;
+        scroll-margin-block-start: 128px;
       }
       & code {
         font-size: clamp(12px, 3.8vw, 14px);

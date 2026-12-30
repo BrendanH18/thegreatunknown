@@ -22,6 +22,34 @@ function setup() {
 
 afterEach(() => vi.unstubAllGlobals())
 
+it('ignores unused buttons on a ready pad but still requires full release after reset', () => {
+  const { a, b, pads } = setup()
+  pads.poll()
+  a.buttons[6]!.pressed = true
+  expect(pads.poll()).toBeUndefined()
+  expect(pads.stats.padBlocked).toBe('none')
+  b.axes[0] = 1
+  expect(pads.poll()).toBe(b)
+  b.axes[0] = 0
+  pads.poll()
+  a.axes[1] = -1
+  expect(pads.poll()).toBe(a)
+  expect(pads.state.pressed).toBe(1 << 18)
+
+  pads.reset()
+  a.axes[1] = 0
+  pads.poll()
+  expect(pads.stats.padBlocked).toContain('0 release/centre button 6')
+  a.axes[1] = -1
+  expect(pads.poll()).toBeUndefined()
+  a.buttons[6]!.pressed = false
+  expect(pads.poll()).toBeUndefined()
+  a.axes[1] = 0
+  pads.poll()
+  a.axes[1] = -1
+  expect(pads.poll()).toBe(a)
+})
+
 it('keeps the moving owner and requires release on both sides of a handover', () => {
   const { a, b, pads } = setup()
   a.connected = false

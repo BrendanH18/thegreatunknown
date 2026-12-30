@@ -1,0 +1,60 @@
+{
+  "width": 320,
+  "height": 480,
+  "bounds": {
+    "x": 0,
+    "y": 0,
+    "width": 320,
+    "height": 480,
+    "top": 0,
+    "right": 320,
+    "bottom": 480,
+    "left": 0
+  },
+  "contrast": 10.594250370563737,
+  "minTouch": 44,
+  "mode": "target",
+  "reticle": {
+    "x": 134,
+    "y": 228.1875,
+    "width": 52,
+    "height": 23.625,
+    "top": 228.1875,
+    "right": 186,
+    "bottom": 251.8125,
+    "left": 134
+  },
+  "entry": {
+    "x": 8,
+    "y": 313.40625,
+    "width": 176,
+    "height": 44,
+    "top": 313.40625,
+    "right": 184,
+    "bottom": 357.40625,
+    "left": 8
+  },
+  "abort": {
+    "x": 241.78125,
+    "y": 54.078125,
+    "width": 70.21875,
+    "height": 44,
+    "top": 54.078125,
+    "right": 312,
+    "bottom": 98.078125,
+    "left": 241.78125
+  },
+  "size": 16,
+  "mass": {
+    "x": 94.703125,
+    "y": 458.8125,
+    "width": 67.296875,
+    "height": 16.796875,
+    "top": 458.8125,
+    "right": 162,
+    "bottom": 475.609375,
+    "left": 94.703125
+  },
+  "fuel": "Fuel  17996 kg",
+  "issues": []
+}

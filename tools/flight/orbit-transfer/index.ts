@@ -5,12 +5,14 @@ import { evaluate, type Program } from '../return-forecast/check'
 import './transfer.css'
 import '../orbit-notice/notice.css'
 import type { Session } from '../../../src/core/contracts'
+import { leaveSpot } from '../../../src/core/flightStart'
 import type { Width } from '../../../src/render/uploads/earthLoansBudget'
 import { read } from '../orbit-hold'
 import { same } from '../earth-support/rig'
 import * as receiver from '../flying-return'
 import type { Live, Publication } from '../flying-return'
 import { installReturn } from '../../../src/ui/menuReturn'
+import { flightNames } from '../../../src/ui/saveDescription'
 import { flightPath, recovery, restart } from './recovery'
 
 declare const __FORECAST__: Program
@@ -94,6 +96,7 @@ export function submitted(
   current: () => boolean,
   seconds: number,
   mapWidth: Width | undefined,
+  slowDisplay: boolean,
 ) {
   if (!controller || canvas.id !== 'space') return
   const source = sources.get(canvas)
@@ -103,7 +106,7 @@ export function submitted(
     source.slow = Math.max(0, Math.min(6, source.slow + (seconds > 0.1 ? 1 : -1)))
   }
   const stamp = frame.flight.paused ? read(canvas, frame, current) : undefined
-  controller.update(stamp, source, frame, mapWidth)
+  controller.update(stamp, source, frame, mapWidth, slowDisplay)
 }
 
 export function mount(stop: () => void, signal: AbortSignal) {
@@ -133,13 +136,14 @@ async function bounded(stream: ReadableStream<Uint8Array>, size: number) {
   }
 }
 function install(stop: (() => void) | undefined, signal: AbortSignal) {
-  const panel = document.createElement('section')
+  const panel = document.createElement('dialog')
   panel.id = 'return-transfer'
   panel.setAttribute('aria-label', 'Earth Return')
-  panel.hidden = true
   const title = document.createElement('strong')
   title.textContent = 'Earth Return'
   const info = document.createElement('p')
+  info.id = 'return-status'
+  panel.setAttribute('aria-describedby', info.id)
   info.setAttribute('role', 'status')
   info.tabIndex = -1
   let command = document.createElement('button')
@@ -158,17 +162,20 @@ function install(stop: (() => void) | undefined, signal: AbortSignal) {
   let session: Transferred | undefined
   let stage = 'off',
     dirty = false
-  let explicit = false
+  let explicit: false | 'menu' | 'fresh' = false
+  let origin: Session['journal']['mode'] = 'sol'
   let paused = false
   let freshOrbit = location.hash === '#fresh-orbit'
   const flights = location.hash === '#flights'
-  if (freshOrbit || flights) history.replaceState(null, '', flightPath())
+  // Boot consumed the restart confirmation. Keep any pending flight choice
+  // while removing the one-use planner or menu fragment.
+  if (freshOrbit || flights) history.replaceState(history.state, '', flightPath())
   installReturn((dispatch) => {
     if (closed || transferring || document.hidden) return
     const canvas = document.querySelector<HTMLCanvasElement>('#space')
     if (!canvas) return
     clear()
-    explicit = true
+    explicit = 'menu'
     dirty = true
     if (!(sources.get(canvas)?.live.t.nav.paused ?? paused)) dispatch({ type: 'pause' })
   }, events.signal)
@@ -181,13 +188,12 @@ function install(stop: (() => void) | undefined, signal: AbortSignal) {
     return dirty
   }
 
-  function show(key: string, description: string, text: string) {
+  function show(key: string, description: string, text: string, dismiss = 'Back') {
     if (stage === key) return
-    const focus = panel.contains(document.activeElement) || explicit
     explicit = false
     stage = key
     panel.dataset.phase = key
-    panel.hidden = key === 'off'
+    if (key === 'off') panel.close()
     info.textContent = description
     // Withdraw the old element. A delayed activation must not become the
     // next command, even when the panel is in the same place.
@@ -198,8 +204,12 @@ function install(stop: (() => void) | undefined, signal: AbortSignal) {
     command.textContent = text
     command.hidden = !text
     cancel.hidden = key === 'off'
-    cancel.textContent = key === 'preparing' || key === 'prepared' ? 'Cancel' : 'Back'
-    if (focus && key !== 'off') (text ? command : cancel).focus({ preventScroll: true })
+    cancel.textContent = key === 'preparing' || key === 'prepared' ? 'Cancel' : dismiss
+    if (key !== 'off') {
+      if (!panel.open) panel.showModal()
+      const action = text && key !== 'restart' ? command : cancel
+      action.focus({ preventScroll: true })
+    }
   }
   function revoke(owner: Source) {
     if (!transferring && bound === owner) clear()
@@ -246,25 +256,44 @@ function install(stop: (() => void) | undefined, signal: AbortSignal) {
   )
   document.addEventListener('visibilitychange', lost, options)
   window.addEventListener('pagehide', lost, options)
+  panel.addEventListener(
+    'cancel',
+    (event) => {
+      event.preventDefault()
+      // Escape must not silently discard a checked approach. Let the pilot
+      // confirm Cancel or move back to Transfer without preparing again.
+      if (stage === 'prepared') cancel.focus()
+      else back()
+    },
+    options,
+  )
+  panel.addEventListener(
+    'keydown',
+    (event) => {
+      // Some browsers stop honouring cancel.preventDefault() after several
+      // Escapes. Handle the key here while the return is ready for review.
+      if (event.key === 'Escape' && stage === 'prepared') {
+        event.preventDefault()
+        cancel.focus()
+        return
+      }
+      if (event.repeat && (event.key === 'Enter' || event.key === ' ' || event.key === 'Escape'))
+        event.preventDefault()
+    },
+    options,
+  )
+  panel.addEventListener(
+    'close',
+    () => {
+      // A platform dismiss gesture can force a native dialog closed.
+      if (!panel.open && stage !== 'off') back()
+    },
+    options,
+  )
   function other(event: Event) {
-    if (
-      event instanceof KeyboardEvent &&
-      event.repeat &&
-      (event.key === 'Enter' || event.key === ' ') &&
-      panel.contains(event.target as Node)
-    ) {
-      event.preventDefault()
-      return
-    }
-    if (
-      event instanceof KeyboardEvent &&
-      event.key === 'Escape' &&
-      panel.contains(event.target as Node)
-    ) {
-      event.preventDefault()
-      return back()
-    }
-    if (closed || transferring || session || panel.contains(event.target as Node)) return
+    // A different action can supersede the menu request before the paused
+    // frame arrives. Once visible, the dialog owns the decision.
+    if (!explicit || panel.open || closed || transferring || session) return
     if (event instanceof KeyboardEvent && event.key === 'Tab') return
     clear()
   }
@@ -358,7 +387,7 @@ function install(stop: (() => void) | undefined, signal: AbortSignal) {
         failed(error)
     }
   }
-  function cross(offer: Offer, settings: Session['settings']) {
+  function cross(offer: Offer, settings: Session['settings'], slowDisplay: boolean) {
     if (!offer.ticket || offer.controller.signal.aborted || offer.owner.signal.aborted)
       return clear()
     const root = offer.root
@@ -386,10 +415,13 @@ function install(stop: (() => void) | undefined, signal: AbortSignal) {
         !(['webgl2', 'webgpu'] as readonly (typeof view)[]).includes(view)
       )
         throw Error('Retired source')
-      const quality = offer.owner.slow >= 3 ? 'slow' : settings.preset
+      const quality = slowDisplay || offer.owner.slow >= 3 ? 'slow' : settings.preset
       const { scale, reducedMotion } = settings
       stop()
       stop = undefined
+      // Transfer can end a preview without a flight edit. Restart and
+      // Return to menu must check saves instead of reopening that link.
+      leaveSpot()
       if (
         closed ||
         !release.withdrawn ||
@@ -455,10 +487,17 @@ function install(stop: (() => void) | undefined, signal: AbortSignal) {
       )
         return
       if (stage === 'unavailable') {
+        const leave =
+          origin === 'sol'
+            ? 'This ends your current flight. '
+            : `You’ll leave ${flightNames[origin]}. Your ${flightNames[origin]} save stays unchanged. `
         show(
           'restart',
-          'Start a new Earth orbit? This may replace your Exploration autosave for the Earth start.',
-          'Start fresh',
+          leave +
+            'For guests with no Earth save, the new orbit can autosave when it pauses automatically. ' +
+            `Your first change, even selecting a target, moves any existing ${flightNames.sol} save to local backup. ` +
+            'This may replace an older backup. Restore the previous flight from Saved flights.',
+          'Start Earth Exploration',
         )
         return
       }
@@ -476,6 +515,7 @@ function install(stop: (() => void) | undefined, signal: AbortSignal) {
     owner: Source | undefined,
     frame: Session,
     mapWidth: Width | undefined,
+    slowDisplay: boolean,
   ) {
     if (closed || transferring || session) return
     dirty = false
@@ -484,7 +524,8 @@ function install(stop: (() => void) | undefined, signal: AbortSignal) {
       freshOrbit = false
       if (!paused && frame.panel === 'flight') {
         document.querySelector<HTMLButtonElement>('#hud .pause')?.click()
-        dirty = explicit = true
+        explicit = 'fresh'
+        dirty = true
         return
       }
     }
@@ -493,12 +534,13 @@ function install(stop: (() => void) | undefined, signal: AbortSignal) {
     // insertion should open a descent offer over the ordinary controls.
     if (!explicit && stage === 'off') return
     if (stage === 'restart' || stage === 'unavailable') return
+    if (explicit) origin = frame.journal.mode
     if (!stamp || !owner || owner.signal.aborted || owner.loaded) {
       if (explicit)
         return unavailable(
           owner?.loaded
             ? 'Loaded flights have no launch history. Start a fresh orbit to land on Earth.'
-            : 'Start in Sol, seed 1. Pause within the first minute of manual flight at 1×, with Earth targeted and no burn plan.',
+            : 'Start Earth Exploration with seed 1. Pause within the first minute of manual flight at 1×, with Earth targeted and no burn plan.',
         )
       return clear()
     }
@@ -522,8 +564,10 @@ function install(stop: (() => void) | undefined, signal: AbortSignal) {
     if (stage === 'off')
       show(
         'offer',
-        'Plan a guided descent to the landing pad. You choose when to brake and land.',
+        (explicit === 'fresh' ? 'Earth Exploration is now active. ' : '') +
+          'Plan a guided descent to the landing pad. You choose when to brake and land.',
         'Prepare return',
+        explicit === 'fresh' ? 'Stay in orbit' : 'Back',
       )
     const action = requested
     requested = undefined
@@ -535,11 +579,11 @@ function install(stop: (() => void) | undefined, signal: AbortSignal) {
     )
       return clear()
     if (!offer?.ticket) return
-    if (action === 'claim' && stage === 'prepared') cross(offer, frame.settings)
+    if (action === 'claim' && stage === 'prepared') cross(offer, frame.settings, slowDisplay)
     else
       show(
         'prepared',
-        'Transfer ends this orbit and starts guided descent. Cancel to check your autosave in Flights.',
+        'Transfer ends this orbit and starts guided descent. Cancel keeps the orbit paused so you can check your autosave in Flights.',
         'Transfer',
       )
   }

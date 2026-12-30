@@ -109,6 +109,95 @@
   & .scan {
     border-radius: 5px;
   }
+  /* Keep the save warning beside the action even while Collect replaces
+     Scan. Share its touch area without intercepting a press or dimming the
+     warning when paused. The bottom edge belongs to the progress bar. */
+  & .saveWait:empty {
+    display: none;
+  }
+  & .saveWait {
+    grid-area: 3/1/4/-1;
+    place-self: end center;
+    z-index: 1;
+    margin-bottom: 4px;
+    font-size: 13px;
+    font-weight: 700;
+    line-height: 1.05;
+    white-space: pre-line;
+    text-align: center;
+    color: #ffca83;
+    background: #2a2118;
+    padding-inline: 2px;
+    border-radius: 3px;
+    pointer-events: none;
+  }
+  /* Share the entry instrument's touch area on the surface deck. Its
+     controls and the warning stay together when the pilot opens the tray. */
+  &.with-entry.landingOpen footer .entryBlock:has(> .saveWait:not(:empty)) {
+    & .entry {
+      grid-area: 1/1;
+      padding-block: 0 14px;
+      line-height: 14px;
+      gap: 0;
+    }
+    & .saveWait {
+      grid-area: 1/1;
+      place-self: end;
+      margin: 0 3px 1px;
+      font-size: 12px;
+      @media (orientation: portrait) and (max-width: 760px) {
+        justify-self: start;
+      }
+    }
+    & .controls {
+      grid-row: auto;
+    }
+  }
+  /* A normal pause or write must leave Scan, its range and Controls in
+     place. Fit the action, range limit and status within the 44px button. */
+  & .target .scan:has(+ .saveWait:not(:empty, .extended)) {
+    grid-row: 3;
+    font-size: 14px;
+    line-height: 1;
+    padding-block: 0 16px;
+    & kbd {
+      line-height: 1;
+      padding-block: 0;
+    }
+    & svg {
+      height: 14px;
+    }
+    & em,
+    & + .saveWait {
+      font-size: 12px;
+    }
+  }
+  & .target .scan:has(+ .saveWait.extended) {
+    grid-row: 3;
+    padding-bottom: 33px;
+    @media (max-width: 760px), (max-height: 510px) {
+      line-height: 1;
+      padding-bottom: 30px;
+      & svg {
+        height: 14px;
+      }
+      & + .saveWait {
+        font-size: 12px;
+      }
+    }
+  }
+  /* The open tray fixes the room above the footer. Keep the actionable
+     height and range visible, with centre distance still in the description. */
+  @media (max-width: 760px), (max-height: 510px) {
+    &:has(> section:not([hidden])) .target:has(.saveWait.extended) .range {
+      margin: 0;
+      min-height: 1.15em;
+      & :is(.centreLabel, .centre) {
+        position: absolute;
+        clip-path: inset(50%);
+      }
+    }
+  }
   &.with-entry footer .entry:has(strong:not(:empty)) {
     --gold: #ffca83;
     background: #2a2118;
@@ -295,6 +384,20 @@
         display: none;
       }
     }
+    /* The usual position below the sight would put survey and abort
+       feedback over the thermal readout. Use the gap below the lesson,
+       leaving the sight and the expanded sound choices clear. */
+    @media (max-width: 387px) and (480px <= height <= 600px) {
+      & > .lesson:not([data-stage='offer'], [data-stage='replay']) {
+        margin-top: 48px;
+        line-height: 1.2;
+        & ~ .mission.feedback {
+          position: static;
+          margin-top: 4px;
+          max-width: none;
+        }
+      }
+    }
     /* Back only the text, leaving the gap to the buttons clear. */
     @media (min-width: 388px) and (min-height: 820px) {
       &.cockpit .lesson[data-stage='offer'] .brief {
@@ -358,8 +461,9 @@
   }
 }
 @media (max-width: 387px) and (max-height: 580px) {
-  /* In a narrow cockpit the usable gap is below the sight. */
-  .tgu.cockpit:not(.paused):has(> section[hidden]):has(> .guidance[hidden]) {
+  /* The landing deck uses the area below the sight for entry data.
+     With the lesson out of view, warp can stay above the display. */
+  .tgu.cockpit:not(.paused, .landingOpen):has(> section[hidden]):has(> .guidance[hidden]) {
     & .warp {
       top: calc(50% + 15px);
     }
@@ -372,6 +476,21 @@
     }
     & .lesson:is([data-stage='offer'], [data-stage='replay']) {
       margin-top: 4px;
+    }
+  }
+}
+
+/* On the shortest portrait phones keep both the survey result and
+   the refuelling directions, leaving the decorative diamond out. */
+@media (max-width: 350px) and (max-height: 535px) {
+  .tgu .mission.homecoming {
+    font-size: 12px;
+    & svg {
+      display: none;
+    }
+    & small {
+      letter-spacing: normal;
+      text-transform: none;
     }
   }
 }
@@ -396,6 +515,13 @@
     & :is(.flights, .controls, .entry:has(strong:empty)):not(:active, :hover, :focus-visible) {
       background: none;
       box-shadow: none;
+    }
+    /* Touch WebKit may keep Controls hovered after the tray closes. */
+    @media (hover: none) {
+      & .controls:not(:active, :focus-visible) {
+        background: none;
+        box-shadow: none;
+      }
     }
   }
 }
@@ -634,9 +760,12 @@
       padding-left: 10px;
       border-left: 2px solid var(--signal);
     }
-    & .lesson .lessonStart,
+    & .lesson:is([data-stage='offer'], [data-stage='replay']) .lessonStart,
     .scan:enabled {
       background: #071928cc;
+    }
+    & .lesson .brief :is(b, em) {
+      display: inline-block;
     }
     & .entry:has(strong:empty),
     .frameTarget:enabled,
@@ -820,12 +949,12 @@
         & span {
           width: auto;
           max-width: 82px;
+          @media (width <= 470px) and (height >= 480px) {
+            max-width: none;
+          }
           @media (max-width: 529px) and (max-height: 350px) {
             max-width: 58px;
           }
-        }
-        & .soundOptions {
-          position: static;
         }
       }
       & .tgu > .guidance {
@@ -836,29 +965,30 @@
         }
       }
       @media (388px <= width <= 470px) and (height < 480px) {
+        /* Four keys now fill each bank. Keep the burn figures together
+           beside sound so the final one never sits under Stop rotation. */
         & > .flight-sound:not([hidden]) {
           right: calc(4px + env(safe-area-inset-right));
-          max-width: calc(100% - 160px - env(safe-area-inset-left) - env(safe-area-inset-right));
+          padding-inline: 2px;
+          gap: 0;
+          font-size: 13px;
+          & span {
+            max-width: 40px;
+            padding: 0;
+            border: 0;
+          }
+          & button {
+            padding-inline: 2px;
+          }
         }
-        /* Put the last figure just above the sight when all four
-           readings cannot fit alongside the disclosure. */
         & .tgu > .guidance {
-          width: min(100% - 240px, 168px);
-          grid-template-columns: auto auto 1fr;
-          &:not([data-auto='steering']) div:has(.remaining),
-          &[data-auto='steering'] div:has(.pointing) {
-            position: absolute;
-            grid-area: auto;
-            top: 91px;
-            left: 142px;
-
-            width: min(
-              70px,
-              100vw - 340px - env(safe-area-inset-left) - env(safe-area-inset-right)
-            );
-            & small {
-              white-space: nowrap;
-            }
+          width: calc(100% - 200px);
+          & small {
+            font-size: 10px;
+            line-height: 1.1;
+          }
+          & div:has(.remaining) small {
+            white-space: nowrap;
           }
         }
       }
@@ -876,12 +1006,29 @@
         bottom: calc(4vh + 110px);
       }
     }
+    /* The compact cockpit projects the horizon above Lift. Stagger the
+       pair together, independent of whether the pilot has armed a burn. */
+    & .tgu.cockpit:not(.landingOpen) > section:not([hidden]) button[value^='lift'] {
+      translate: 0 clamp(0px, 218px - 60vh, 26px);
+    }
     & .tgu:has(> section:not([hidden])) > .guidance .phase {
       position: absolute;
       left: 92px;
       top: 50%;
       transform: translateY(-50%);
       grid-area: 1/1/2/-1;
+      /* Leave the six navigation keys clear even when the program
+         stretches to fill the row. Flights loses its chevron on phones. */
+      --tools: 316px;
+      @media (max-width: 600px) {
+        --tools: 284px;
+      }
+      max-width: calc(
+        100vw - 2 * var(--edge) - 92px - var(--tools) - env(safe-area-inset-left) -
+          env(safe-area-inset-right)
+      );
+      text-shadow: var(--outline);
+      line-height: 1.2;
     }
     & .tgu:has(> section:not([hidden])) > .guidance div {
       line-height: 1.12;
@@ -904,6 +1051,7 @@
           top: calc(var(--tray-padding) + 44px);
         }
         & > .guidance {
+          top: var(--tray-padding);
           width: auto;
           row-gap: 0;
         }
@@ -924,8 +1072,8 @@
     }
   }
   @media (min-width: 471px) and (max-width: 760px) and (min-height: 511px) {
-    & .tgu:has(> section:not([hidden])) > .guidance:not([hidden]),
-    & .tgu:has(> .lesson[data-guidance]) > .guidance:not([hidden]) {
+    & .tgu:is(.stationOpen, .landingOpen):has(> section:not([hidden])) > .guidance:not([hidden]),
+    & .tgu:has(> section[hidden]):has(> .lesson[data-guidance]) > .guidance:not([hidden]) {
       width: min(420px, 100% - 220px);
       & ~ .mission {
         margin-top: 122px;
@@ -954,7 +1102,49 @@
       top: calc(160px + env(safe-area-inset-top));
     }
   }
+  /* The strip stays visible while sound is playing or needs attention,
+     even when the speaker menu itself is closed. */
+  &:has(
+      > .flight-sound [aria-expanded='true'],
+      > .flight-sound:not(
+          [hidden],
+          [data-phase='fresh'],
+          [data-phase='silent'],
+          [data-phase='muted']
+        )
+    ):has(.tgu:not(.landingOpen, .stationOpen) > .guidance:not([hidden]) ~ section:not([hidden])) {
+    @media (width > 960px) and (height > 510px) {
+      & > .flight-sound {
+        top: calc(160px + env(safe-area-inset-top));
+      }
+    }
+    @media (471px <= width <= 760px) and (height > 510px) {
+      /* One row below guidance, shared with the flight log. */
+      & > .flight-sound {
+        top: calc(108px + env(safe-area-inset-top));
+        padding: 0 4px;
+        width: max-content;
+        flex-wrap: nowrap;
+        & span {
+          width: auto;
+          font-size: 12px;
+        }
+      }
+      & .tgu > .guidance:not([hidden]) ~ .mission {
+        max-width: calc(100% - 254px);
+      }
+    }
+  }
   @media (min-width: 471px) and (max-height: 510px) {
+    /* A three-line lesson extends below the default speaker position. */
+    @media (max-width: 599px) and (max-height: 350px) {
+      &:has(.tgu:not(.cockpit, .landingOpen, .stationOpen) > section[hidden]):has(
+          .guidance[hidden] ~ .lesson:not([data-stage='offer'], [data-stage='replay'])
+        )
+        > .flight-sound:not([hidden]) {
+        top: calc(128px + env(safe-area-inset-top));
+      }
+    }
     & .tgu > .guidance:not([hidden]) ~ .lesson[data-guidance] {
       margin-top: 4px;
       min-height: 0;
@@ -977,43 +1167,65 @@
     }
   }
   @media (max-width: 470px) and (min-height: 480px) {
-    /* Reserve one row under the toolbar. The instruction and the flight
-       log can now wrap together without moving under the sound buttons. */
-    @media (min-height: 601px) {
-      &:has(.tgu > section[hidden]):has(
-          .guidance[hidden] ~ .lesson:not([data-stage='offer'], [data-stage='replay'])
-        ) {
+    /* Keep the same sound row through the lesson and surface flight.
+       On wider phones time warp already fits beside the flight tools. */
+    @media (min-height: 601px), (min-width: 436px) {
+      &:has(.tgu:not(.stationOpen) > section[hidden]):has(.guidance[hidden] ~ .lesson),
+      &:has(.tgu.landingOpen:not(.walking) > .guidance[hidden] ~ section[hidden]) {
+        --sound-row: 98px;
+        @media (min-width: 436px) {
+          --sound-row: 54px;
+        }
         & > .flight-sound:not([hidden]) {
-          top: calc(env(safe-area-inset-top) + 98px);
-          width: max-content;
-          flex-wrap: nowrap;
-          & span {
-            width: auto;
-          }
+          top: calc(env(safe-area-inset-top) + var(--sound-row));
+          right: calc(env(safe-area-inset-right) + 8px);
         }
         & .tgu > .lesson {
-          margin-top: 100px;
+          margin-top: calc(var(--sound-row) + 2px);
           & ~ .mission {
             margin-top: 8px;
           }
         }
       }
     }
+    /* There is room above the instruments once the landing deck has
+       replaced the lesson. Keep both choices above the entry row. */
+    @media (388px <= width < 436px) and (height <= 600px) {
+      &:has(.tgu.cockpit.landingOpen:not(.walking) > .guidance[hidden] ~ section[hidden])
+        > .flight-sound:not([hidden]) {
+        top: calc(env(safe-area-inset-top) + 98px);
+      }
+    }
     &:has(.tgu > section[hidden]):has(.guidance:not([hidden]) ~ .lesson[data-guidance]) {
       & > .flight-sound:not([hidden]) {
         top: calc(180px + env(safe-area-inset-top));
-        @media (width < 388px) and (height <= 560px) {
-          top: calc(210px + env(safe-area-inset-top));
-        }
         left: auto;
-        width: max-content;
-        flex-wrap: nowrap;
         padding-block: 0;
-        & span {
-          width: auto;
+        @media (width < 388px) and (height <= 560px) {
+          /* Abort occupies the header here. Fit one row below the lesson
+             and above the sight even at the minimum portrait height. */
+          &:has([aria-expanded='true']) {
+            width: max-content;
+            flex-wrap: nowrap;
+            & span {
+              width: auto;
+            }
+          }
+          & .soundOptions {
+            position: static;
+          }
         }
-        & .soundOptions {
-          position: static;
+        @media (width < 388px) and (561px <= height <= 600px) {
+          /* Leave the speaker in the header and stack the choices to
+             the right of the sight on the shortest portrait phones. */
+          & .soundOptions {
+            position: fixed;
+            left: calc(env(safe-area-inset-left) + 8px);
+            top: calc(env(safe-area-inset-top) + 4px);
+          }
+          &:has([aria-expanded='true']) {
+            width: calc(50% - 44px);
+          }
         }
       }
       @media (min-height: 561px) and (max-height: 680px) {
@@ -1021,13 +1233,100 @@
           margin-top: 126px;
         }
         & > .flight-sound:not([hidden]) {
-          top: calc(50% + 40px + env(safe-area-inset-top));
+          /* The spacecraft sits just below the sight. Use the gap below
+             the lesson instead of covering the ship when sound opens. */
+          top: calc(env(safe-area-inset-top) + 240px);
         }
       }
       @media (min-height: 681px) {
         & .tgu > .guidance:not([hidden]) ~ .lesson {
           margin-top: 178px;
         }
+      }
+    }
+    /* Keep sound below the physical display through Hide tips. An active
+       lesson also needs the full width above the sight in chase view. */
+    &:has(
+        .tgu:not(.landingOpen)
+          > .guidance[data-auto]:not([hidden])
+          ~ .lesson:not([data-stage='offer'], [data-stage='replay'])
+          ~ section[hidden],
+        .tgu.cockpit
+          > .guidance:not([hidden], [data-auto])
+          ~ .lesson:not([hidden])
+          ~ section[hidden],
+        .tgu.cockpit
+          > .guidance:not([hidden])
+          ~ .lesson:not([hidden], [data-tip])
+          ~ section[hidden],
+        .tgu.cockpit.landingOpen:not(.walking) > .guidance:not([hidden]) ~ section[hidden]
+      )
+      > .flight-sound:not([hidden]) {
+      top: calc(45% - 22px);
+      left: auto;
+      right: calc(8px + env(safe-area-inset-right));
+      /* On short screens the sight cuts through a full sound row.
+           Split the choices around it, keeping the speaker on the right. */
+      @media (height <= 680px) {
+        top: min(50% - 28px, var(--sound-limit, 100%));
+        & .soundOptions {
+          position: static;
+        }
+        &:has([aria-expanded='true']),
+        &:not([data-phase='fresh'], [data-phase='silent'], [data-phase='muted']) {
+          --sound-glass: none;
+          --sound-shadow: var(--sound-outline);
+          --sound-link: underline;
+          left: calc(8px + env(safe-area-inset-left));
+          width: auto;
+          padding: 0;
+          flex-wrap: nowrap;
+          & span {
+            width: auto;
+            max-width: calc(50% - 100px);
+          }
+          & button {
+            padding-inline: 2px;
+          }
+          & button:first-of-type,
+          & span:has(+ [hidden]) {
+            margin-right: auto;
+          }
+        }
+      }
+    }
+    /* The entry row starts 54px above the landing deck. Allow another
+       44px for sound and keep the choices on either side of the sight. */
+    &:has(.tgu.landingOpen) {
+      --sound-limit: calc(63dvh - 99px);
+    }
+    @media (width < 388px) and (height <= 600px) {
+      &:has(.tgu.cockpit.landingOpen:not(.walking) > .guidance[hidden] ~ section[hidden])
+        > .flight-sound:not([hidden]) {
+        top: min(50% - 28px, var(--sound-limit));
+        padding: 0;
+        flex-wrap: nowrap;
+        width: auto;
+        left: 8px;
+        right: 8px;
+        & .soundOptions {
+          position: fixed;
+          inset: calc(env(safe-area-inset-top) + 4px) auto auto 8px;
+        }
+        & span {
+          width: auto;
+        }
+        & button:first-of-type,
+        & span:has(+ [hidden]) {
+          margin-right: auto;
+        }
+      }
+      /* Disengage takes the left end of the header when steering.
+         Keep the speaker beside the choices even while expanded. */
+      &:has(.tgu.landingOpen > .guidance:not([hidden]) ~ section:not([hidden]))
+        > .flight-sound:not([hidden])
+        .soundOptions {
+        position: static;
       }
     }
   }
@@ -1060,10 +1359,49 @@
         white-space: nowrap;
       }
     }
-    /* The landing deck lifts the tray further. The lesson is off here,
-       so the row immediately below time warp is free for sound. */
+    /* Keep the choice below warp, above the ship's nose. Leave one
+       row for sound before the lesson or, when hidden, the flight log. */
+    @media (min-height: 741px) {
+      /* Leave room for the bottom safe inset. When the summary moves
+         below the keys, put the speaker one more line above them. */
+      &:has(
+          .tgu.cockpit:not(.paused, .landingOpen, .stationOpen)
+            > .guidance:not([hidden])
+            ~ section:not([hidden])
+        )
+        > .flight-sound {
+        top: min(50% - 68px, 96dvh - 408px - env(safe-area-inset-bottom));
+        @media (height > 830px) {
+          top: min(50% - 68px, 96dvh - 436px - env(safe-area-inset-bottom));
+        }
+      }
+      &:has(.tgu > .guidance[hidden] ~ section:not([hidden])) {
+        & > .flight-sound {
+          --sound-top: 118px;
+        }
+        & .tgu > header {
+          margin-bottom: 116px;
+        }
+      }
+    }
+    /* The landing deck takes the lesson's place. Keep sound above
+       the instruments when the steering keys are up. */
     &:has(.tgu.landingOpen > section:not([hidden])) > .flight-sound:not([hidden]) {
       top: calc(env(safe-area-inset-top) + 118px);
+    }
+    @media (height > 740px) {
+      /* Steering and burns can fill two rows of readings. Keep the whole
+         panel between the header and the sound choices, including its plate. */
+      & .tgu.landingOpen:has(> section:not([hidden])) > .guidance:not([hidden]) {
+        top: 54px;
+        padding-block: 3px;
+        row-gap: 2px;
+        line-height: 1.15;
+      }
+      &:has(.tgu.landingOpen > .guidance:not([hidden]) ~ section:not([hidden]))
+        > .flight-sound:not([hidden]) {
+        top: calc(env(safe-area-inset-top) + 154px);
+      }
     }
   }
   @media (min-width: 388px) and (max-width: 470px) and (max-height: 535px) and (min-height: 480px) {
@@ -1076,21 +1414,23 @@
       margin-left: 52px;
     }
   }
-  @media (max-width: 387px) and (min-height: 480px) {
-    &:has(.tgu > section[hidden]):has(.guidance[hidden] ~ .lesson ~ .mission.feedback)
+  @media (max-width: 387px) and (480px <= height <= 600px) {
+    /* There is no spare row between warp and the short phone's lesson.
+       Keep the disclosure in the header and the choices beside the sight,
+       even while Scan and Collect feedback is on screen. */
+    &:has(.tgu:not(.cockpit, .landingOpen, .stationOpen) > section[hidden]):has(
+        .guidance[hidden] ~ .lesson
+      )
       > .flight-sound:has([aria-expanded='true']) {
-      top: calc(172px + env(safe-area-inset-top));
-      flex-wrap: nowrap;
-      width: max-content;
-      padding-block: 0;
-      & span {
-        width: auto;
+      top: calc(222px + env(safe-area-inset-top));
+      @media (max-height: 535px) {
+        top: calc(208px + env(safe-area-inset-top));
       }
-    }
-    @media (min-height: 601px) {
-      &:has(.tgu > section[hidden]):has(.guidance[hidden] ~ .lesson ~ .mission.feedback)
-        > .flight-sound {
-        top: calc(180px + env(safe-area-inset-top));
+      width: calc(50% - 44px);
+      & .soundOptions {
+        position: fixed;
+        top: calc(4px + env(safe-area-inset-top));
+        left: calc(8px + env(safe-area-inset-left));
       }
     }
   }
@@ -1124,6 +1464,42 @@
   @media (min-width: 471px) and (max-width: 509px) and (min-height: 511px) and (max-height: 760px) {
     & .tgu footer .flight {
       left: -4px;
+    }
+  }
+}
+
+/* With both decks open, tall phones can keep the same left and right
+   controls as ordinary flight. Leave the hull and camera drag area clear.
+   Shorter views need the two-row tray to clear the sound choice. */
+@media (375px <= width <= 470px) and (min-height: 812px) {
+  .tgu.with-entry.landingOpen:not(.paused, .walking, .cockpit, :has(> .lesson))
+    > .guidance[hidden]
+    ~ section:not([hidden]) {
+    --tray-edge: 4px;
+    bottom: calc(var(--deck-height) + 64px);
+    pointer-events: none;
+    & .axes {
+      grid-template-columns: 44px 44px 1fr 44px 44px;
+      grid-auto-flow: row dense;
+      column-gap: 2px;
+      & button:is([value='pitchUp'], [value='yawLeft'], [value='rollLeft']) {
+        grid-column: 1;
+      }
+      & button:is([value='pitchDown'], [value='yawRight'], [value='rollRight']) {
+        grid-column: 2;
+      }
+      & button:is([value='liftUp'], [value='strafeLeft'], [value='forward']) {
+        grid-column: 4;
+      }
+      & button:is([value='liftDown'], [value='strafeRight'], [value='backward']) {
+        grid-column: 5;
+      }
+      & button[value='cut'] {
+        grid-area: 4/1;
+      }
+      & button[value='thrust'] {
+        grid-area: 4/5;
+      }
     }
   }
 }
@@ -1229,9 +1605,6 @@
         margin-right: auto;
         max-width: calc(50% - 28px);
         width: auto;
-      }
-      & :is(span, button:not(.soundOptions)) {
-        background: #09192a;
       }
     }
     &:has(.tgu > section:not([hidden]))

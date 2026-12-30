@@ -1,6 +1,12 @@
 import type { FlightPlayer } from '../cloud/player'
-import type { Progression, SlotHeader } from '../core/contracts'
-import { spotKeys } from '../core/spot'
+import type { Progression, SlotHeader, SurveySave } from '../core/contracts'
+import {
+  clearPendingStart,
+  leaveSpot,
+  readStartCommit,
+  rememberStartCommit,
+} from '../core/flightStart'
+import { BackupPreservationError } from '../game/archiveRecovery'
 import { ArchiveConflict } from '../game/archiveStorage'
 import type { FlightSlot, Passage } from './journey'
 import type { trackFlight } from './journeyRecord'
@@ -11,6 +17,7 @@ import type { Ticks } from './ticks'
 const editDelay = 900
 const continuousDelay = 4000
 const coastInterval = 30000
+const recoveryUnavailable = 'Recovery unavailable · check browser storage'
 type Capture = ReturnType<ReturnType<typeof trackFlight>['checkpoint']>
 
 // A candidate scene must not own storage until it has actually been adopted.
@@ -22,7 +29,7 @@ export function flightProgress(
   failed: (message: string) => void,
   passage: Pick<Passage, 'voyage' | 'verifyPrevious' | 'shared' | 'preview' | 'recovered' | 'time'>,
   slot: FlightSlot,
-  checkpoint: boolean,
+  saveOnAdoption: boolean,
 ) {
   const { authority } = passage.voyage
   const { mode } = authority
@@ -30,6 +37,9 @@ export function flightProgress(
   const { signal } = lifetime
   let dirty = false
   let generation = 0
+  // A verified snapshot can contain the latest reward even if the ship
+  // has already spent more fuel. A later collection needs its own write.
+  let rewardGeneration = 0
   let active: Promise<void> | undefined
   let writing = -1
   let pendingCommit: string | undefined
@@ -37,9 +47,13 @@ export function flightProgress(
   let again = false
   let urgent = false
   let preserved: { generation: number; revision: number; commitId: string } | undefined
+  let confirmed: typeof preserved
+  let claimed: { generation: number; commitId: string | undefined } | undefined
   let timer: ReturnType<typeof setTimeout> | undefined
+  let recoveryWarning: ReturnType<typeof setTimeout> | undefined
   let error = ''
   let conflict = false
+  let changedPilot = !player.current()
   let checkpoints = 0
   let lastWrite = -Infinity
   let savedTime = passage.time
@@ -66,24 +80,22 @@ export function flightProgress(
   let samples = journal.sampled
   let upgrades = journal.upgrades
 
+  // A hover may remain above the contact solver indefinitely. Waiting
+  // alone will not create a safe checkpoint for its survey or sample.
+  function landingInProgress() {
+    return !t.ship.landed && (t.landing?.assisted || t.landing?.local)
+  }
+
   function edited() {
     generation++
     if (dirty) return
     // Some engines finish navigation before a write started by pagehide
-    // can land. This listener only queues IDB work and never cancels exit.
-    window.addEventListener('beforeunload', preserve, { signal })
+    // can land. Queue the checkpoint without cancelling exit.
+    window.addEventListener('beforeunload', leaving, { signal })
     dirty = true
     preview = false
     initialHover = false
-    if (passage.shared && location.search) {
-      const query = new URLSearchParams(location.search)
-      for (const key of spotKeys) query.delete(key)
-      history.replaceState(
-        history.state,
-        '',
-        '/play' + (query.size ? '?' + query : '') + location.hash,
-      )
-    }
+    if (generation === 1 && !signal.aborted && !conflict && player.current()) leaveSpot()
   }
 
   function report(message: string) {
@@ -95,8 +107,51 @@ export function flightProgress(
   function stopStaleFlight() {
     conflict = true
     clearTimeout(timer)
-    report('Another flight changed on this device. Reopen it from Saved flights to continue.')
+    // A marker alone doesn't tell us that an unreadable slot has a
+    // usable update. Protect the slot without promising a flight to load.
+    report(
+      slot.unreadable
+        ? 'Autosave unavailable · Check this device’s save in Flights.'
+        : 'Another flight changed on this device. This tab cannot save. Load the updated flight via Flights.',
+    )
   }
+
+  // A ping is only a hint. Read this pilot's small local revision marker,
+  // without acquiring the archive's selection lock or decoding a flight.
+  // Legacy slots can have a marker *below* their real revision. Full byte
+  // and ownership checks still belong to the archive on every write.
+  async function recheck() {
+    changedPilot = !player.current()
+    if (signal.aborted || conflict || changedPilot) return
+    if (active) await active
+    if (signal.aborted || conflict) return
+    try {
+      const { revision } = await player.state(
+        mode,
+        AbortSignal.any([signal, AbortSignal.timeout(5000)]),
+      )
+      if (active) await active
+      if (!signal.aborted && revision > slot.revision) stopStaleFlight()
+    } catch {
+      // An unavailable marker cannot establish a conflict. The writer
+      // reports storage problems and retries through the normal path.
+    }
+  }
+  let channel: BroadcastChannel | undefined
+  try {
+    channel = new window.BroadcastChannel('thegreatunknown.flight.' + mode)
+    channel.onmessage = recheck
+  } catch {
+    // Storage-restricted contexts can still check on focus and on write.
+  }
+  window.addEventListener('focus', recheck, { signal })
+  window.addEventListener(
+    'storage',
+    () => {
+      changedPilot = !player.current()
+    },
+    { signal },
+  )
 
   function schedule(delay: number) {
     if (timer !== undefined || signal.aborted || conflict) return
@@ -109,6 +164,10 @@ export function flightProgress(
   // Advance the cursor only after the row, stamp and (for a pilot) pending
   // cloud request have all committed. Never adopt an intervening writer.
   async function saved(header: SlotHeader, version = generation) {
+    clearTimeout(recoveryWarning)
+    // An older scene can finish committing after the pilot has switched
+    // flights. Only the active scene owns the current history entry.
+    if (!signal.aborted) clearPendingStart()
     slot.header = header
     slot.revision = header.revision
     slot.replacing = false
@@ -121,11 +180,41 @@ export function flightProgress(
     checkpoints++
     error = ''
     conflict = false
-    if (version !== generation || signal.aborted) return
-    dirty = false
-    preserved = undefined
-    if (t.nav.warp <= 1) window.removeEventListener('beforeunload', preserve)
-    if (!player.autosave.reserved) await player.autosave.clear(mode).catch(() => {})
+    if (!signal.aborted) {
+      const current = version === generation
+      if (current) {
+        dirty = false
+        if (t.nav.warp <= 1) window.removeEventListener('beforeunload', leaving)
+      }
+      // A warp edit can leave the flight dirty after this write. The
+      // snapshot still covers a copy we resumed or failed to refresh.
+      // Leave a newer interruption in place for its own verified save.
+      const copy = preserved ?? claimed
+      if (current || (copy && copy.generation <= version)) await retireCopy()
+    }
+    // Until the old recovery copy retires, Collect needs a guarded
+    // read before it can write. Reloading on the receipt can discard
+    // that read. Keep the pilot's warning and the notification in sync.
+    if (version >= rewardGeneration) rewardGeneration = 0
+    try {
+      channel?.postMessage(null)
+    } catch {
+      // Optional cross-tab notification must not fail a completed save.
+    }
+  }
+
+  async function retireCopy() {
+    // A collection during retirement must still compare against our copy.
+    // A failed delete leaves that same ownership check for the next edit.
+    const retiring = preserved
+    try {
+      if (!player.autosave.reserved) await player.autosave.clear(mode)
+    } catch {
+      return
+    }
+    if (preserved === retiring) preserved = undefined
+    if (confirmed === retiring) confirmed = undefined
+    claimed = undefined
   }
 
   async function commit() {
@@ -149,13 +238,16 @@ export function flightProgress(
         preserved?.generation === version && preserved.revision === slot.revision
           ? preserved.commitId
           : crypto.randomUUID()
-      if (preserved && preserved.commitId !== pendingCommit)
-        capture(state, pendingCommit, preserved.commitId)
+      // WebKit can discard an exit transaction queued behind even the
+      // archive's first read. Protect earned rewards and paid arrivals
+      // before verification, using the same safe snapshot and write ID.
+      const firstSave = saveOnAdoption && checkpoints === 0
+      if (preserved ? preserved.commitId !== pendingCommit : firstSave || rewardGeneration > 0)
+        capture(state, pendingCommit)
       const expected = slot.header ?? (await player.archive.inspect(mode, write))
       // A blocked launch starts with revision zero and can acquire
       // only an empty slot without selecting a flight again.
       if (expected.revision !== slot.revision) throw new ArchiveConflict()
-      delete slot.unreadable
       const checkBackup = slot.replacing && (await player.hasBackup(mode, write))
       const previous =
         expected.seed !== null && (expected.seed !== authority.seed || checkBackup)
@@ -181,9 +273,11 @@ export function flightProgress(
         stopStaleFlight()
       } else {
         report(
-          reason instanceof DOMException && reason.name === 'QuotaExceededError'
-            ? 'Autosave paused · free up space on this device'
-            : 'Autosave unavailable · check browser storage and your saved flights',
+          reason instanceof BackupPreservationError
+            ? 'Autosave paused · cannot preserve the previous local save. Export in Saved flights copies only the last saved flight. New progress is unsaved.'
+            : reason instanceof DOMException && reason.name === 'QuotaExceededError'
+              ? 'Autosave paused · free up space on this device'
+              : 'Autosave unavailable · check browser storage and your saved flights',
         )
         if (!t.nav.paused) schedule(10000)
       }
@@ -238,16 +332,26 @@ export function flightProgress(
     }
   }
 
-  function capture(state: Capture, commitId: string, refreshOf?: string) {
+  function capture(state: Capture, commitId: string) {
+    if (player.autosave.reserved) return
+    // Reserve the ID immediately for exit. If several refreshes fail in
+    // succession, only the last confirmed copy is a valid retry target.
+    const refreshOf = preserved?.commitId ?? claimed?.commitId
     const copy = { generation, revision: slot.revision, commitId }
     preserved = copy
     void player.autosave
       .write(state.record, slot.revision, slot.replacing, commitId, refreshOf, context(state))
-      .catch(() => {
-        if (preserved !== copy) return
-        preserved = undefined
-        if (dirty) report('Recovery unavailable · check browser storage')
-      })
+      .then(
+        (written) => {
+          if (written) confirmed = copy
+        },
+        () => {
+          if (preserved !== copy) return
+          preserved = confirmed
+          if (dirty) report(recoveryUnavailable)
+        },
+      )
+    return commitId
   }
 
   // Decoding, validation and hashing may outlive the closing page. Queue
@@ -257,13 +361,37 @@ export function flightProgress(
     if (signal.aborted || conflict || !player.current()) return
     observe()
     coastProgress()
-    if (!dirty || player.autosave.reserved) return
-    if (preserved?.generation === generation && preserved.revision === slot.revision) return
+    return preserveEdit()
+  }
+
+  function preserveEdit() {
+    if (!dirty) return
+    // Two tabs can recover the same copy. Hiding an untouched recovery
+    // must not displace a newer edit in the other tab.
+    if (claimed?.generation === generation) return
+    // Losing the recovery insert does not cancel the same edit's archive
+    // write. Keep its ID for reload without touching the other tab's copy.
+    if (preserved?.generation === generation && preserved.revision === slot.revision)
+      return preserved.commitId
+    if (player.autosave.reserved) {
+      // With recovery occupied at launch, the archive can still finish
+      // this exact edit. Do not displace a previously verified Continue
+      // choice with an unconfirmed jump or service write.
+      if (writing === generation && !readStartCommit()?.continued) return pendingCommit
+      return
+    }
     try {
-      capture(log.checkpoint(), pendingCommit ?? crypto.randomUUID())
+      return capture(log.checkpoint(), pendingCommit ?? crypto.randomUUID())
     } catch {
       // No restorable state right now. Leave the last good copy intact.
     }
+  }
+
+  function leaving() {
+    const commitId = preserve()
+    // The callback can arrive after navigation, even when another tab
+    // already owns the recovery key. A queued write is not a receipt.
+    if (commitId) rememberStartCommit(commitId)
   }
 
   function visibility() {
@@ -288,6 +416,8 @@ export function flightProgress(
     if (paused && !t.nav.paused && dirty && !active) schedule(editDelay)
     if (stopping) coastProgress()
     paused = t.nav.paused
+    const rewarded =
+      discoveries.length < journal.discoveries.length || samples.length < journal.sampled.length
     const milestone =
       landed !== t.ship.landed ||
       primary !== t.ship.frameId ||
@@ -328,6 +458,12 @@ export function flightProgress(
       samples = journal.sampled
       upgrades = journal.upgrades
       edited()
+      if (rewarded) {
+        rewardGeneration = generation
+        // A slow earlier save delays the next commit. Capture this reward
+        // now against that write, then rebase only after it succeeds.
+        if (active && !signal.aborted && !conflict && player.current()) preserveEdit()
+      }
       if (!milestone && !stopping && timer === undefined)
         schedule(Math.max(editDelay, lastWrite + continuousDelay - performance.now()))
     }
@@ -353,21 +489,41 @@ export function flightProgress(
       void flush(false)
     }
   }, coastInterval)
-  if (passage.recovered) player.autosave.claim(passage.recovered, mode)
+  if (passage.recovered) player.autosave.claim(passage.recovered.id, mode)
   // Warm before input is enabled. A first edit and a reload can happen
   // in the same task, leaving no time to open IndexedDB in pagehide.
   if (!player.autosave.reserved) void player.autosave.prepare()
-  if (passage.recovered || checkpoint) {
+  if (passage.recovered || saveOnAdoption) {
     edited()
+    if (passage.recovered) claimed = { generation, commitId: passage.recovered.pendingCommit }
     void flush()
+    // An unavailable check skips capture entirely. Give a quick verified
+    // save time to finish before warning about the missing interruption copy.
+    if (saveOnAdoption && player.autosave.reserved === 'unavailable')
+      recoveryWarning = setTimeout(() => {
+        if (active && !error && player.current()) report(recoveryUnavailable)
+      }, editDelay)
   }
 
   return {
     observe,
-    preserve,
+    // pagehide can be the only exit event before the scene is disposed.
+    // Hand off the same write ID as beforeunload, even after a hidden flush.
+    preserve: leaving,
     flush,
     wait,
     saved,
+    surveySave(): SurveySave {
+      if (conflict) return slot.unreadable ? 'storage' : 'stale'
+      if (changedPilot) return 'pilot'
+      if (error || slot.unreadable) return 'storage'
+      if (log.saveProblem()) {
+        if (rewardGeneration)
+          return landingInProgress() ? 'landingWithRewards' : 'blockedWithRewards'
+        return initialHover && t.landing?.hovering ? 'approach' : 'blocked'
+      }
+      return rewardGeneration ? 'pending' : 'ready'
+    },
     inspected(header: SlotHeader) {
       if (header.revision !== slot.revision) stopStaleFlight()
     },
@@ -375,8 +531,14 @@ export function flightProgress(
       if (!player.current()) return 'Pilot changed · reopen the game to continue'
       if (error) return error
       if (active) return 'Autosaving…'
+      if (rewardGeneration)
+        return landingInProgress() && log.saveProblem()
+          ? 'Rewards unsaved · Land or reach open space to save'
+          : 'Rewards unsaved · Wait for autosave before reloading'
       if (dirty) return log.saveProblem() ? 'Autosave waiting for safe flight' : 'Autosave pending'
       if (slot.unreadable) return 'Autosave unavailable · check browser storage'
+      if (initialHover && t.landing?.hovering && log.saveProblem())
+        return 'Land or reach open space to autosave'
       if (preview) return 'Autosave starts when you fly'
       if (!slot.header) return 'Autosave on'
       let status = 'Autosaved on this device'
@@ -387,7 +549,10 @@ export function flightProgress(
     stats: () => ({ unsaved: dirty, checkpoints }),
     dispose() {
       lifetime.abort()
+      channel?.close()
+      channel = undefined
       clearTimeout(timer)
+      clearTimeout(recoveryWarning)
       clearInterval(coast)
     },
   }

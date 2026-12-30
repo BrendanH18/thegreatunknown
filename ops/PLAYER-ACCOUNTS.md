@@ -167,8 +167,12 @@ HTTP 200 and 304, the healthcheck and access to the private API.
   launch groups on the way back in.
 - In a fresh browser choose **Play as guest**. Check that **Your first
   orbit** offers **Start tutorial** and **Fly on my own** without
-  loading Clerk or requesting saves. Start the lesson and reload before
-  finishing it. Check that **Start lesson** is still available in flight.
+  loading Clerk or requesting saves. Reload at several points in the
+  lesson. Before a survey, check that **Start lesson** is available.
+  After a survey, **Resume lesson** should lead to collection. Once the
+  sample is aboard, **Open Orbit** should lead to planning. Try **Review
+  saved burn** for a matching unarmed manoeuvre with time to spare.
+  Verify that reloading never arms the engine.
   After skipping, completing or choosing **Fly on my own**, return through
   the homepage and verify that the briefing no longer blocks flight.
 - Fly in each guest mode, change targets and export a JSON backup.
@@ -235,6 +239,9 @@ HTTP 200 and 304, the healthcheck and access to the private API.
   and ordered history. An older server can accept the current flight but
   cannot store these backups. Retry the transfer once both are updated.
   A backup older than all three retained versions stays in the browser.
+  **Preserved copies** are local export files. The transfer result
+  explains how to find them. Sign out on the original browser to export
+  a guest copy. The signed-in pilot has a separate list.
 - The first database operation creates `tgu_save_slots`, `tgu_save_garbage`
   and `tgu_retired_accounts`. A minute timer removes up to 32 expired
   objects. Unpublished uploads and displaced versions get one hour of

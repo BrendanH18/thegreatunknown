@@ -1,10 +1,13 @@
+import { parkingRadius } from '../autopilot/orbits'
 import { accelerationOf, budget, createThruster } from '../autopilot/surfaceThrust'
 import type { GravitySource, LandingPilot } from '../core/contracts'
+import { approachDriftLimit, driftRequired } from '../core/landing'
 import { airSample, evaluateAir } from '../physics/air'
 import { inner, norm } from '../physics/vectors'
 import { rotate } from './attitude'
 import { createLandingAscent } from './landingAscent'
 
+export const descentRequired = 'Use Descend and hover first'
 const hoverGap = 8
 const nose = { x: 0, y: 0, z: -1 }
 
@@ -12,14 +15,15 @@ function clamp(value: number, limit: number) {
   return Math.max(-limit, Math.min(limit, value))
 }
 
-/** The slope of the speed profile gives the feed-forward acceleration
- * needed to stay on it. Round off the braking curve into a slow flare. */
+/** Budget both stopping distance and time to take over before the hover.
+ * Solve distance = speed² / (2 * brake) + reaction * speed. The slope
+ * of this profile gives the acceleration needed to follow it. */
 function approach(error: number, vertical: number, brake: number) {
-  const slope = 0.45
-  const knee = brake / (slope * slope)
+  const reaction = 2.25
   const distance = Math.abs(error)
-  const speed = distance < knee ? slope * distance : Math.sqrt(brake * (2 * distance - knee))
-  const gain = distance < knee ? slope : brake / speed
+  const duration = Math.sqrt(reaction * reaction + (2 * distance) / brake)
+  const speed = (2 * distance) / (duration + reaction)
+  const gain = 1 / duration
   return 1.5 * (Math.sign(error) * speed - vertical) - gain * vertical
 }
 
@@ -33,6 +37,7 @@ export function createLandingPilot(sources?: readonly GravitySource[]): LandingP
     aim: null,
     message: '',
     outcome: 'flying',
+    canTrim: false,
   }
   const ascent = createLandingAscent(sources, thruster, result)
   const axis = { ...nose }
@@ -45,6 +50,7 @@ export function createLandingPilot(sources?: readonly GravitySource[]): LandingP
     result.controls = controls
     result.aim = null
     result.outcome = 'flying'
+    result.canTrim = false
     result.message = ''
     stats.mode = 'manual'
     stats.throttle = stats.up = stats.drift = 0
@@ -64,6 +70,7 @@ export function createLandingPilot(sources?: readonly GravitySource[]): LandingP
     if (mode !== 'ascent') ascent.reset()
     stats.mode = mode
     result.outcome = 'flying'
+    result.canTrim = false
     if (mode === 'manual') {
       stats.up = stats.drift = 0
       result.controls = raw
@@ -97,8 +104,21 @@ export function createLandingPilot(sources?: readonly GravitySource[]): LandingP
       return result
     }
     if (mode !== 'level' && full <= load) return abort('Too heavy to hover')
-    if (mode === 'approach' && (stats.drift > 80 || gap > 5_000))
-      return abort(body.atmosphere ? 'Slow down and descend first' : 'Use Descend and hover first')
+    if (mode === 'approach' && (stats.drift > approachDriftLimit || gap > 5_000)) {
+      if (!body.atmosphere) {
+        // Descend refuses moons without a parking orbit. Within local
+        // range the pilot can still brake with Rate on those moons.
+        const source = sources?.find((s) => s.body.id === body.id)
+        if (gap <= 5_000 && source && parkingRadius(source, null) === null)
+          return abort(driftRequired)
+        return abort(descentRequired)
+      }
+      return abort(
+        gap > 5_000
+          ? 'Approach needs a pad gap of 5 km or less'
+          : `Approach needs drift of ${approachDriftLimit} m/s or less`,
+      )
+    }
 
     let lift = full * throttle
     let eastRate = 0
@@ -161,6 +181,9 @@ export function createLandingPilot(sources?: readonly GravitySource[]): LandingP
       else {
         const available = full * stats.up
         controls.throttle = Math.max(0, Math.min(1, lift / available))
+        // Rate and local Approach both own vertical thrust. Coasting and
+        // braking are transient commands, never a pilot's throttle setting.
+        result.canTrim = true
         if (vertical < -1 && vertical * vertical > 2 * gap * (available - load))
           result.message = 'Impact risk · little room to brake'
         else if (budget(ship, level) < 15 * load) result.message = 'Low fuel · under 15 s of hover'

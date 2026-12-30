@@ -1,6 +1,6 @@
 import { writeFile } from 'node:fs/promises'
 import { expect, test, type Locator } from '@playwright/test'
-import { autosaved } from '../e2e/flightAutosave'
+import { autosaved, savedTime } from '../e2e/flightAutosave'
 
 test('Flights offers advice for this pilot, target and saved voyage only', async ({
   page,
@@ -73,7 +73,7 @@ test('Flights offers advice for this pilot, target and saved voyage only', async
   async function revisit() {
     const atlas = page.getByRole('dialog', { name: 'Galaxy atlas' })
     const quote = atlas.locator('article .fuel')
-    const lesson = button('Start lesson')
+    const lesson = page.getByRole('group', { name: 'First flight lesson' })
     const fuel = page.locator('.mass')
     const ran = 'hyg/16496'
     async function jump(id: string, kg: number) {
@@ -124,6 +124,8 @@ test('Flights offers advice for this pilot, target and saved voyage only', async
     await open('Select World 1')
     await jump('sun', 17500)
     await expect(lesson).toBeVisible()
+    await expect(lesson).toContainText('Dust collected')
+    await expect(lesson).not.toContainText('Scan Earth')
     await open('Review the journal')
     expect((await capture('08-revisit')).system).toBe('sun')
     await choose('Return to flight')
@@ -194,7 +196,9 @@ test('Flights offers advice for this pilot, target and saved voyage only', async
     await flying('Moon')
     await expect(button('Start lesson')).toBeVisible()
     await open('Select Earth')
-    await expect(menu.locator('[data-slot=sol] .record')).toContainText('Saved today')
+    await expect(menu.locator('[data-slot=sol] .record')).toContainText(
+      await savedTime(page, 'sol'),
+    )
     await capture('04-restored')
     await choose('Return to flight')
     await flying('Moon')

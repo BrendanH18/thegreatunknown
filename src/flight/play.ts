@@ -2,6 +2,7 @@ import { supply } from '../../tools/flight/orbit-transfer/index'
 import { bind as bindOrbit } from '../../tools/flight/orbit-hold/index'
 import { createAudio } from '../audio'
 import { createInput, writeSettings } from '../core'
+import { missionDone } from '../core/missions'
 import { surfaceModule } from '../core/surfaceModule'
 import type {
   Dispatch,
@@ -23,12 +24,15 @@ import { createOrbitStepper, createForecast } from '../physics'
 import { flightSurface } from './journeyOrbit'
 import { createPilot } from '../ship'
 import { createHud, type LessonAdapter } from '../ui'
+import { reviewSharedFlight } from '../ui/locationNotice'
 import type { createLandingPanel } from '../ui/landing'
 import { createActions } from './actions'
 import { arrive, createCamera } from './arrival'
 import { createAtlasRoute } from './atlasRoute'
 import { createLanding } from './landing'
 import { flightObservatory } from './observatory'
+import { orbitFraming } from './orbitFraming'
+import { pacedSteps } from './pace'
 import { flightPhotos, type PhotoView } from './photos'
 import { createTicks } from './ticks'
 import { createWalkCamera } from './walkCamera'
@@ -211,7 +215,13 @@ export function createPlay({
     ...(campaign && { campaign }),
     isolated,
     store: writeSettings,
-    focus,
+    focus() {
+      // The modal makes the canvas inert. Dismiss it on an accepted return
+      // (including Execute and Engage) before the next key can arrive.
+      // A rejected command keeps its panel open to explain the problem.
+      hud.dismissPanel()
+      focus()
+    },
     diagnostics: () => ({
       ...diagnostics(),
       hud: hud.stats(),
@@ -243,8 +253,15 @@ export function createPlay({
   const observatory: ReturnType<typeof flightObservatory> | undefined = photos
     ? flightObservatory(canvas, root, t, actions, jobs, restoreFlight, resetClock)
     : undefined
+  // An Observatory link opens directly on its subject. On return, the
+  // underlying fresh orbit needs the same consent as a shared landing.
+  const occupied =
+    passage?.initial && passage.shared && passage.progress?.replacing
+      ? passage.progress.header
+      : undefined
+  let reviewing = !!occupied
   function covered() {
-    return photos?.visible() || observatory?.visible()
+    return reviewing || photos?.visible() || observatory?.visible()
   }
   // The observer still records the real session. Hide its invitation and
   // planner instructions while entry or the terminal message needs the room.
@@ -259,20 +276,26 @@ export function createPlay({
           t.entry.sample().bodyId !== null ||
           t.entry.read().heat > 0.01
         const display = lesson(editor, urgent ? undefined : edge)
-        return urgent || (display === 'offer' && t.missions?.ledger.active) ? null : display
+        const invitation = typeof display === 'string' && display !== 'replay'
+        return urgent || (invitation && t.missions?.ledger.active) ? null : display
       }
     : undefined
   function portInput(c: PortCommand) {
     if (!campaign?.live || !t.ports?.active || events.signal.aborted) return
     if (t.nav.paused || covered() || actions.read().panel !== 'flight' || document.hidden) return
     if (c.type === 'pause') return human({ type: 'pause' })
-    if (c.type === 'flights') {
-      if (t.ports.attached) human({ type: 'panel', panel: 'menu' })
+    if (c.type === 'flights' || c.type === 'missions') {
+      if (t.ports.attached)
+        human({ type: 'panel', panel: c.type === 'flights' ? 'menu' : 'missions' })
       return
     }
     // The drive cooldown and scans count real seconds, not the transfer coast.
-    if (t.portCommand(c, game.journal.upgrades.engine, game.journal.upgrades.shield))
+    const elapsed = t.portCommand(c, game.journal.upgrades.engine, game.journal.upgrades.shield)
+    if (elapsed) {
       game.advance(t.current(), 0)
+      if (c.type === 'confirmHigh')
+        actions.note(`Jupiter high orbit · ${(elapsed / 86400).toFixed(1)} days elapsed`)
+    }
     if (c.type !== 'move') journey?.observe()
     if (!t.ports.active) {
       actions.release()
@@ -290,7 +313,8 @@ export function createPlay({
       portVisible = visible
       if (!visible) t.ports.release()
     }
-    portPanel.update(t.ports.display, visible)
+    const active = t.missions?.ledger.active
+    portPanel.update(t.ports.display, visible, t.ports.attached && !!active && missionDone(active))
   }
   function installPort(tools: PortTools) {
     portPanel ??= tools.createPortPanel(root, portInput, focus, settings)
@@ -338,7 +362,7 @@ export function createPlay({
     if (t.ports?.active) return landingInput({ type: 'toggle' })
     if (t.nav.paused) {
       actions.pause(false)
-      // On pause the deck is hidden but its trim and selection are retained.
+      // Resume the same trim and selection from the read-only deck.
       if (t.landing.active) return showLanding()
     }
     if (t.landing.field.display) return actions.note('Board the ship first', 'alert')
@@ -364,6 +388,7 @@ export function createPlay({
     if (command.type === 'disembark' && surfaceReady && !surfaceReady())
       return actions.note('Waiting for the surface view · try again in a moment', 'alert')
     if (command.type === 'toggle') retryDeck = false
+    if (command.type === 'cut') actions.release()
     t.landing.command(command)
     if (command.type === 'sample') journey?.observe()
     if (outside !== !!t.landing.field.display) {
@@ -379,10 +404,14 @@ export function createPlay({
   function showLanding() {
     const landing = t.landing
     if (!landing || !campaign?.live) return
-    // Pause and impact messages belong to the normal HUD. Keep the
-    // landing selection so Resume restores the same panel and trim.
+    // Preserve the camera's deck clearance through pause. A walk must
+    // still release its movement controls and an ended flight owns the HUD.
     const visible =
-      landing.active && !t.nav.paused && !covered() && actions.read().panel === 'flight'
+      landing.active &&
+      !t.endCause &&
+      !(t.nav.paused && landing.field.display) &&
+      !covered() &&
+      actions.read().panel === 'flight'
     if (visible && !deck && !mounting && !retryDeck) {
       mounting = true
       void loadDeck()
@@ -405,7 +434,16 @@ export function createPlay({
       onDeck = visible
     }
     const display = landing.view()
-    if (display) deck.update(display, visible, actions.read().assignment)
+    const session = actions.read()
+    if (display)
+      deck.update(
+        display,
+        visible,
+        session.assignment,
+        t.nav.paused,
+        actions.landingHint(),
+        session,
+      )
   }
   const hud: ReturnType<typeof createHud> = createHud(
     root,
@@ -420,7 +458,10 @@ export function createPlay({
     t.landing ? toggleLanding : undefined,
     t.ports ? openPort : undefined,
     passage?.sound?.controls,
+    t.landing?.instruments,
+    occupied ? undefined : passage?.rejectedLocation,
   )
+  const framing = isolated ? undefined : orbitFraming(root, canvas, events.signal)
   const atlas: ReturnType<typeof createAtlasRoute> | null = isolated
     ? null
     : createAtlasRoute(
@@ -450,7 +491,7 @@ export function createPlay({
   let displayed: ReturnType<typeof diagnostics> | null = null
   function activate() {
     if (automated) return
-    physical = createInput(canvas, human, settings)
+    physical = createInput(canvas, human, settings, () => !!t.landing?.field.display)
     journey?.adopt()
     if (campaign) {
       campaign.live = true
@@ -463,13 +504,28 @@ export function createPlay({
     canvas.addEventListener('pointerdown', focus, options)
     canvas.addEventListener('dblclick', () => human({ type: 'recenter' }), options)
     const target = passage?.observatory
-    if (target && observatory) {
+    if (occupied || (target && observatory)) {
       // Reveal the new root before focusing a modal. A link opened in a
       // background tab gets the same target on its first visible frame.
       const show = () => {
         if (events.signal.aborted || document.hidden) return
         document.removeEventListener('visibilitychange', show)
-        observatory.open(target)
+        if (occupied) {
+          reviewSharedFlight(
+            root,
+            occupied,
+            passage?.player?.details(occupied) ?? {},
+            !!passage?.rejectedLocation,
+            events.signal,
+            () => {
+              actions.release()
+              resetClock?.()
+              reviewing = false
+              focus()
+            },
+          )
+        }
+        if (target && observatory) observatory.open(target)
       }
       document.addEventListener('visibilitychange', show, options)
       queueMicrotask(show)
@@ -479,13 +535,13 @@ export function createPlay({
     document.addEventListener(
       'visibilitychange',
       () => {
-        if (document.hidden) atlas?.visible(false)
+        if (document.hidden && actions.read().panel === 'galaxy') atlas?.suspend()
       },
       options,
     )
   }
   function update(alpha: number, seconds: number) {
-    const session = actions.present(alpha, seconds)
+    const session = actions.present(alpha, seconds, hud.trayInstruments(t.nav.paused))
     if (campaign?.live) journey?.update(session.panel, seconds)
     // Hidden preparation draws must not prime the HUD sample interval.
     if (!campaign || campaign.live) hud.update(session)
@@ -539,19 +595,7 @@ export function createPlay({
     photos,
     step(dt: number) {
       if (covered()) return
-      // Pacing repeats real short steps. Contacts, operator takeover and
-      // the visit log can all change the permitted rate during this batch.
-      const count = t.ports?.active ? t.ports.pace : (t.landing?.pace ?? 1)
-      for (let i = 0; i < count; i++) {
-        actions.step(dt)
-        if (campaign?.live) journey?.switched()
-        if (
-          t.nav.paused ||
-          (t.ports?.active ? t.ports.pace : (t.landing?.pace ?? 1)) < count ||
-          t.stats().accepted === 0
-        )
-          break
-      }
+      pacedSteps(t, actions.step, campaign?.live ? journey?.switched : undefined, dt)
     },
     read: actions.read,
     look: actions.look,
@@ -572,6 +616,9 @@ export function createPlay({
         actions.framing,
         onDeck,
         s.flight,
+        !s.flight.excursion && !covered() && s.panel === 'flight'
+          ? framing?.(s.settings.reducedMotion)
+          : undefined,
       )
       if (!s.flight.excursion) return pose
       walkingCamera ??= createWalkCamera(surface)

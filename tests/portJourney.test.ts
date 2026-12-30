@@ -6,7 +6,9 @@ import { restoredShip, sandboxStart } from '../src/flight/journeyOrbit'
 import { currentRecord } from '../src/game/flightRecord'
 import { planMeeting } from '../src/physics/meeting'
 import { makePort, readDock, seatShip, verifyBerth } from '../src/physics/ports'
+import { createShip } from '../src/ship'
 import { createDockPilot } from '../src/ship/dockPilot'
+import { stationDeparture } from '../src/ui/autopilotPrograms'
 import { solarSystem } from '../src/universe'
 import { openJourney } from './fixtures/journey'
 
@@ -36,7 +38,14 @@ function flight(id: PortId = 'earth', record?: FlightRecord, visitOmitted = fals
     play: actions,
     log,
     close,
-  } = openJourney(system, seed, 'sandbox', initial, record, visitOmitted)
+  } = openJourney(
+    system,
+    seed,
+    record?.voyage.snapshot.journal.mode ?? 'sandbox',
+    initial,
+    record,
+    visitOmitted,
+  )
   cleanup.push(close)
   const ports = t.ports!
   function open() {
@@ -234,6 +243,119 @@ it('stops a retrograde burn into Far Lantern on first contact and returns contro
   expect(a.ports.stats().fenderContacts).toBe(1)
 }, 15000)
 
+it.each([
+  ['moon', 104, 'back', 10, 'block'],
+  ['moon', 104, 'back', 20, 'caution'],
+  ['moon', 104, 'back', 30, 'caution'],
+  ['moon', 104, 'back', 40, 'caution'],
+  ['moon', 104, 'back', 60, 'caution'],
+  ['moon', 104, 'right', 13, 'caution'],
+  ['moon', 104, 'right', 16, 'clear'],
+  ['moon', 104, 'in', 40, 'caution'],
+  ['mars', 250, 'back', 32, 'caution'],
+  ['saturn', 100_000, 'back', 24, 'caution'],
+] as const)(
+  'checks the %s departure to %i km after holding %s for %i s (%s)',
+  (id, km, direction, seconds, verdict) => {
+    const a = flight(id)
+    a.open()
+    a.command({ type: 'mode', mode: 'manual' })
+    const forward = direction === 'in' ? 1 : direction === 'back' ? -1 : 0
+    const right = direction === 'right' ? 1 : 0
+    a.command({ type: 'move', forward, right, up: 0 })
+    a.step(seconds * 60)
+    a.command({ type: 'close' })
+    checkDeparture(a, id, km, verdict)
+  },
+  15000,
+)
+
+it.each([
+  // Seconds of In, Out, Left, then free coast before requesting the quote.
+  [0, 0, 12, 0, 'clear'],
+  [0, 0, 16, 0, 'caution'],
+  [20, 0, 14, 0, 'caution'],
+  [40, 0, 16, 0, 'clear'],
+  [40, 0, 20, 0, 'caution'],
+  [40, 0, 20, 22, 'caution'],
+  [50, 50, 16, 0, 'caution'],
+] as const)(
+  'checks Far Lantern after Move clear, In %i, Out %i, Left %i and coast %i (%s)',
+  (inward, outward, left, coast, verdict) => {
+    checkDeparture(alongsideLantern(inward, outward, left, coast), 'moon', 104, verdict)
+  },
+  15000,
+)
+
+function alongsideLantern(inward: number, outward: number, left: number, coast: number) {
+  const a = flight('moon')
+  a.open()
+  a.command({ type: 'mode', mode: 'clear' })
+  a.step(150 * 60)
+  expect(a.ports.display.message).toBe('Clear of arrays · speed matched')
+  a.command({ type: 'mode', mode: 'manual' })
+  for (const [forward, seconds] of [
+    [1, inward],
+    [-1, outward],
+  ] as const) {
+    if (!seconds) continue
+    a.command({ type: 'move', forward, right: 0, up: 0 })
+    a.step(seconds * 60)
+  }
+  a.command({ type: 'move', forward: 0, right: -1, up: 0 })
+  a.step(left * 60)
+  a.command({ type: 'close' })
+  if (coast) a.step(coast * 60)
+  return a
+}
+
+it('offers Move clear again when the fender interrupts a departure beside the arrays', () => {
+  const a = alongsideLantern(40, 0, 20, 22)
+  a.open()
+  const { display } = a.ports
+  expect(display.reading!.gap).toBeLessThan(0)
+  a.command({ type: 'mode', mode: 'clear' })
+  for (let i = 0; i < 60 * 60 && !a.ports.stats().fenderContacts; i++) a.step()
+  expect(a.ports.stats().fenderContacts).toBe(1)
+  expect(display.mode).toBe('manual')
+  a.step(60)
+  expect(display.message).toBe('Safety fender · choose Move clear again')
+  a.command({ type: 'mode', mode: 'clear' })
+  a.step(150 * 60)
+  expect(display.message).toBe('Clear of arrays · speed matched')
+  expect(a.ports.stats().fenderContacts).toBe(1)
+})
+
+function checkDeparture(
+  a: ReturnType<typeof flight>,
+  id: PortId,
+  km: number,
+  verdict: 'clear' | 'block' | 'caution',
+) {
+  const { actions, t, ports } = a
+  expect(ports.stats().fenderContacts).toBe(0)
+  const request = { program: 'altitude', altitude: km * 1000 } as const
+  actions.dispatch({ type: 'panel', panel: 'autopilot' })
+  actions.dispatch({ type: 'quote', request })
+  const draft = t.autopilot!.display.draft!
+  for (let i = 0; i < 1000 && draft.state === 'computing'; i++) actions.present(1, dt)
+  expect(draft.state, draft.reason).toBe('ready')
+  const warning = stationDeparture(
+    t.current(),
+    request,
+    draft.quote!.legs[0],
+    a.game.journal.upgrades.engine,
+  )
+  expect(warning).toEqual(verdict === 'clear' ? null : { id, blocked: verdict === 'block' })
+
+  // Bypass the dialog's guard to compare its prediction with the real fender.
+  actions.dispatch({ type: 'engage', request })
+  expect(t.autopilot!.engaged).toBe(true)
+  for (let i = 0; i < 90 * 60 && t.autopilot!.engaged; i++) a.step()
+  expect(ports.stats().fenderContacts).toBe(verdict === 'clear' ? 0 : 1)
+  expect(t.autopilot!.engaged).toBe(verdict === 'clear')
+}
+
 it.each(['earth', 'moon', 'mars', 'jupiter', 'saturn'] as const)(
   'clears the %s lane under jet power before a retrograde burn',
   (id) => {
@@ -288,6 +410,20 @@ it('sweeps a full hull crossing between two ticks without capturing', () => {
   expect(a.ports.attached).toBe(false)
 })
 
+it('allows dry capture and reserves full service for the actual berth', () => {
+  const a = flight()
+  intercept(a.ship, a.time, 0, 0.4, 0)
+  a.ship.fuel = 0
+  a.open()
+  a.command({ type: 'capture' })
+  expect(a.ports.attached).toBe(true)
+  expect(a.ports.display.canSupply).toBe(false)
+  a.command({ type: 'supply' })
+  expect(a.ship.fuel).toBe(0)
+  a.command({ type: 'service' })
+  expect(a.ship.fuel).toBe(18000)
+})
+
 it('does not allow a new call without the corresponding primary visit', () => {
   const a = flight('earth', undefined, true)
   intercept(a.ship, a.time, 0, 0.4, 0)
@@ -329,15 +465,121 @@ it('holds motion and the fuel debit at a quote, including cancel and stale confi
   expect(a.ship).toEqual({ ...saved, fuel: 0 })
   expect(a.ports.display.message).toContain('changed')
   a.command({ type: 'quote' })
+  expect(a.ports.frozen).toBe(true)
+  const tow = a.ports.display.quote?.tow
+  expect(tow).toMatchObject({ available: 0, supply: 40 })
+  expect(a.ports.display.message).toBe(
+    `Flight held · Ship has 0 of ${Math.ceil(tow!.required)} m/s`,
+  )
+  a.command({ type: 'confirm' })
+  expect(a.ports.frozen).toBe(true)
+  expect(a.ship).toEqual({ ...saved, fuel: 0 })
+  a.ship.fuel = 1
+  a.command({ type: 'confirmTow' })
   expect(a.ports.frozen).toBe(false)
-  expect(a.ports.display.message).toContain('fuel')
+  expect(a.ports.display.message).toContain('changed')
+  expect(a.t.current().time).toBe(a.time)
+  expect(a.ship).toEqual({ ...saved, fuel: 1 })
 })
+
+// Stock Exploration arrivals from the Moon round trip and direct Mars flight
+// at 8491d021. Keep testing these saves even as new arrivals change.
+const stranded = [
+  {
+    id: 'earth',
+    time: 24392819.565594643,
+    position: { x: 3147.503618, y: 6748461.805317, z: -301094.327769 },
+    velocity: { x: -9186.604662, y: 89.346613, z: 1905.248665 },
+    attitude: { x: -0.540565857, y: 0.329525262, z: 0.697448312, w: -0.335808736 },
+  },
+  {
+    id: 'mars',
+    time: 57598051.021308735,
+    position: { x: -901123.607098, y: -1368207.903, z: 3204648.95497 },
+    velocity: { x: -836.978107, y: -3277.272557, z: -1634.55394 },
+    attitude: { x: 0.315587556, y: -0.773203674, z: 0.439619832, w: 0.330597907 },
+  },
+] as const
+
+it.each(stranded.flatMap((state) => [32, 0].map((fuel) => ({ ...state, fuel }))))(
+  'tows a restored $id ship with $fuel kg, then requires approach, capture and service',
+  (state) => {
+    const { id, time, fuel, attitude } = state
+    const ship = { ...createShip(id, state), attitude: { ...attitude }, fuel }
+    const start = openJourney(system, seed, 'sol', { ship, time })
+    cleanup.push(start.close)
+    start.t.nav.target = id
+    expect(start.game.act({ type: 'scan' }, start.t.current()).accepted).toBe(true)
+    start.game.advance(start.t.current(), 4)
+    start.log.observe()
+    expect(start.game.act({ type: 'collect' }, start.t.current()).accepted).toBe(true)
+    ship.integrity = 0.8
+    const saved = currentRecord(start.log.snapshot())
+    const a = flight(id, saved)
+    a.open()
+    const before = structuredClone(a.ship)
+    a.command({ type: 'quote' })
+    expect(a.ports.display.quote?.tow, a.ports.display.message).toMatchObject({ supply: 40 - fuel })
+    expect(a.ports.display.message).toMatch(/^Flight held · Ship has \d+ of \d{1,3},\d{3} m\/s$/)
+    a.step(60)
+    a.command({ type: 'cancel' })
+    expect(a.ports.frozen).toBe(false)
+    expect(a.ship).toEqual(before)
+    expect(a.t.current().time).toBe(time)
+    a.command({ type: 'quote' })
+    const trip = a.ports.display.quote!
+    expect(trip.fuel).toBe(0)
+    expect(trip.deltaV).toBeGreaterThan(2000)
+    expect(a.command({ type: 'confirmTow' })).toBe(trip.arrival - time)
+    a.command({ type: 'confirmTow' })
+    a.command({ type: 'capture' })
+    a.command({ type: 'service' })
+    expect(a.ports.display.reading!.range).toBeCloseTo(160, 3)
+    expect(a.ports.log.calls).toHaveLength(0)
+    expect(a.ship).toMatchObject({
+      position: trip.position,
+      velocity: trip.velocity,
+      fuel: 40,
+      integrity: 0.8,
+    })
+    expect(a.t.current().time).toBe(trip.arrival)
+    a.command({ type: 'close' })
+    // Refresh the objective on leaving the station screen without spending
+    // any of the fuel just supplied by the tug.
+    a.game.advance(a.t.current(), 0)
+    const staged = currentRecord(a.log.snapshot())
+    expect(staged.shipLog).toEqual(saved.shipLog)
+    expect(staged.voyage.snapshot.journal).toEqual(saved.voyage.snapshot.journal)
+    const b = flight(id, staged)
+    b.open()
+    expect(b.ports.display.canTransfer).toBe(false)
+    b.dock()
+    expect(b.ship.fuel).toBeGreaterThan(0)
+    expect(b.ship.fuel).toBeLessThan(40)
+    b.game.advance(b.t.current(), 0)
+    const berthed = currentRecord(b.log.snapshot())
+    expect(berthed.shipLog.calls).toMatchObject([{ bodyId: id, count: 1 }])
+    expect(berthed.voyage.snapshot.journal).toEqual({
+      ...saved.voyage.snapshot.journal,
+      ...(id === 'mars' && { objective: 'Service ship → Depart → Move clear' }),
+    })
+    const c = flight(id, berthed)
+    c.open()
+    expect(c.ports.attached).toBe(true)
+    c.command({ type: 'service' })
+    expect(c.ship).toMatchObject({ fuel: 18000, integrity: 1 })
+  },
+  20000,
+)
 
 it('charges exactly one transfer and then flies the last 160 m on the standard pilot', () => {
   const a = missed()
   const tank = a.ship.fuel
   a.command({ type: 'quote' })
   const trip = structuredClone(a.ports.display.quote!)
+  a.command({ type: 'confirmTow' })
+  expect(a.ports.frozen).toBe(true)
+  expect(a.ship.fuel).toBe(tank)
   a.command({ type: 'confirm' })
   a.command({ type: 'confirm' })
   expect(a.t.current().time).toBe(trip.arrival)
@@ -364,3 +606,71 @@ it('rejects a misplaced ship before carrying it to a stored berth', () => {
   expect(() => verifyBerth(system, a.ship, a.time, shipLog)).toThrow(/moving berth/)
   expect(a.t.current().station!.range).toBeCloseTo(160, 1)
 })
+
+it('recovers a dry approach after abort and reload without granting a berth or service', () => {
+  const state = stranded[0]
+  const ship = { ...createShip(state.id, state), attitude: { ...state.attitude }, fuel: 0 }
+  const start = openJourney(system, seed, 'sol', { ship, time: state.time })
+  cleanup.push(start.close)
+  ship.integrity = 0.8
+  const a = flight('earth', currentRecord(start.log.snapshot()))
+  a.open()
+  a.command({ type: 'supply' })
+  expect(a.ship.fuel).toBe(0)
+  a.command({ type: 'quote' })
+  a.command({ type: 'supply' })
+  expect(a.ports.frozen).toBe(true)
+  expect(a.ship.fuel).toBe(0)
+  a.command({ type: 'confirmTow' })
+  expect(a.ship.fuel).toBe(40)
+  for (const mode of ['approach', 'retreat', 'approach'] as const) {
+    a.command({ type: 'mode', mode })
+    a.step(60 * 30)
+  }
+  expect(a.ports.display).toMatchObject({
+    fuel: 0,
+    canPilot: true,
+    canSupply: true,
+    canTransfer: false,
+    canService: false,
+    message: 'Out of propellant',
+  })
+  expect(a.ports.display.reading!.range).toBeLessThan(100)
+  a.command({ type: 'close' })
+  const dry = currentRecord(a.log.snapshot())
+  const b = flight('earth', dry)
+  b.open()
+  b.command({ type: 'quote' })
+  b.command({ type: 'capture' })
+  b.command({ type: 'service' })
+  b.command({ type: 'mode', mode: 'approach' })
+  b.step(60)
+  expect(b.ports.display).toMatchObject({ fuel: 0, quote: null, berth: false, canSupply: true })
+  const before = structuredClone(b.ship)
+  const time = b.t.current().time
+  expect(b.command({ type: 'supply' })).toBe(0)
+  expect(b.t.current().time).toBe(time)
+  expect(b.ship).toEqual({ ...before, fuel: 40, deltaV: expect.any(Number) })
+  expect(b.ship.deltaV).toBeGreaterThan(0)
+  expect(b.ports.display).toMatchObject({
+    canSupply: false,
+    canService: false,
+    mode: 'approach',
+    message: expect.stringContaining('40 kg'),
+  })
+  expect(b.ports.log).toEqual(dry.shipLog)
+  b.step(60)
+  const remaining = b.ship.fuel
+  expect(remaining).toBeLessThan(40)
+  b.command({ type: 'supply' })
+  b.command({ type: 'service' })
+  expect(b.ship.fuel).toBe(remaining)
+  expect(b.ship.integrity).toBe(0.8)
+  b.dock()
+  expect(b.ship.fuel).toBeGreaterThan(0)
+  const berthed = currentRecord(b.log.snapshot())
+  expect(berthed.shipLog.calls).toMatchObject([{ bodyId: 'earth', count: 1 }])
+  expect(berthed.voyage.snapshot.journal).toEqual(dry.voyage.snapshot.journal)
+  b.command({ type: 'service' })
+  expect(b.ship).toMatchObject({ fuel: 18000, integrity: 1 })
+}, 20000)

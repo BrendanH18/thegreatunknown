@@ -3,8 +3,11 @@ import { playerSelection } from '../../src/core/cloudProtocol.ts'
 import { accountHeaders } from '../../tools/cloud/server.ts'
 import { createHost, type Deployment } from '../../tools/host.ts'
 import { issuer, key, listen, testStorage } from '../cloudFixture.ts'
+import { advance, installClock } from '../lunar/clock'
+import { reachable } from '../m6-onboarding/view'
 import { saveApi } from '../../tools/cloud/api.ts'
 import { flightStorage } from './flightStorage'
+import { returnToControls } from './flightFocus'
 
 test.use({ hasTouch: async ({ browserName }, use) => use(browserName === 'webkit') })
 
@@ -168,6 +171,7 @@ test('a remembered pilot with an expired session can sign in from Continue playi
     await page.goto(origin)
     await page.evaluate((key) => localStorage.setItem(key, 'user_Pilot'), playerSelection(issuer))
     await page.reload()
+    await expect(page.locator('.hero-note')).toHaveText('Cloud saves sync while signed in.')
     await page.getByRole('link', { name: 'Continue playing' }).first().click()
     await expect(button('Sign in')).toBeVisible({ timeout: 15000 })
     await expect(button('Check saves again')).toHaveCount(0)
@@ -208,6 +212,9 @@ test('an offline pilot can start a flight and resume a device save without signi
     await expect(button('Load Exploration · Earth')).toBeEnabled()
     await page.reload()
     await active()
+    await expect(page.locator('.mission')).toContainText('Offline · Resumed this device’s save')
+    await expect(button('Check saves again')).toHaveCount(0)
+    await expect(button('Sign in')).toHaveCount(0)
     await expect(button('Select target')).toHaveAccessibleDescription('Moon')
     // Leave the offline flight before reconnecting. Its live Clerk session
     // can still retry a sync until the flight document is gone.
@@ -215,6 +222,9 @@ test('an offline pilot can start a flight and resume a device save without signi
     await page.evaluate(() => sessionStorage.removeItem('fixture'))
     await page.unroute(origin + '/api/saves**')
     await page.getByRole('link', { name: 'Continue playing' }).first().click()
+    await expect(button('Sign in')).toBeFocused({ timeout: 15000 })
+    await expect(page.locator('#status')).toContainText('play offline')
+    await button('Continue Exploration · Earth').click()
     await active()
     await expect(button('Select target')).toHaveAccessibleDescription('Moon')
     await button('Account').click()
@@ -324,20 +334,31 @@ test('Switch to guest keeps the first briefing for absent and empty archives', a
   }
 })
 
-test('a new pilot can start Exploration in a seeded system without an Earth flight', async ({
+test('signing up preserves the requested distant start through briefing and first save', async ({
   page,
 }) => {
   test.setTimeout(120000)
   const { origin, button, requests, close } = await setup(page)
   try {
-    await page.goto(origin + '/account?signup')
+    const request = 'mode=unknown&galaxy=42'
+    const welcome = '/account?welcome=1&' + request
+    await page.goto(origin + '/account?' + request)
+    await expect(page.locator('.identity > div')).toHaveAttribute('data-signup', welcome)
+    expect(await page.evaluate(() => sessionStorage.getItem('registration'))).toBe(welcome)
+    await page.getByRole('link', { name: 'Sign up' }).click()
+    await expect(page).toHaveURL(origin + '/account?signup&' + request)
     await button('Create test pilot').click()
-    await page.getByLabel('Starting point').selectOption('unknown')
-    await page.getByLabel('Seed', { exact: true }).fill('42')
+    await expect(page).toHaveURL(origin + welcome)
+    await expect(page.getByLabel('Starting point')).toHaveValue('unknown')
+    await expect(page.getByLabel('Seed', { exact: true })).toHaveValue('42')
     await expect(button('Launch The Great Unknown')).toHaveAccessibleDescription(/automatic/)
     await button('Launch The Great Unknown').click()
     await expect(page).toHaveURL(origin + '/play')
     await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', { timeout: 60000 })
+    await page.reload()
+    await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', { timeout: 60000 })
+    await expect(button('Select target')).toHaveAccessibleDescription('World 1')
+    expect(requests.some((request) => request.startsWith('PUT'))).toBe(false)
     // An explicit launch remains a preview until the pilot acts.
     await page.getByRole('button', { name: /^Scan/ }).click()
     await expect(page.getByRole('button', { name: /^Collect/ })).toBeEnabled({ timeout: 30000 })
@@ -384,11 +405,48 @@ test('Flights shows all ten choices on desktop and keeps Earth Return in Sol', a
     await page.goto(origin + '/play')
     await button('Flights').click()
     await expect(choices.getByRole('button')).toHaveCount(10)
+    for (const [name, labels] of [
+      ['Pilot', ['New & saved flights', 'Account & saves']],
+      ['Progress', ['Missions', 'Flight journal', 'Upgrades']],
+      ['Flight deck', ['Landing controls', 'Space stations']],
+      ['Explore', ['Photograph', 'Observatory', 'Earth Return']],
+    ] as const) {
+      const group = choices.getByRole('group', { name, exact: true })
+      await expect(group.getByRole('button')).toHaveText([...labels])
+    }
+    await expect(button('New & saved flights')).toBeFocused()
     await expect(button('Earth Return')).toBeInViewport({ ratio: 1 })
     await expect(more).toBeHidden()
     expect(await choices.evaluate((el) => el.scrollHeight <= el.clientHeight)).toBe(true)
     await capture('flights-desktop')
+    await page.keyboard.press('ArrowRight')
+    await expect(button('Landing controls')).toBeFocused()
+    await page.keyboard.press('ArrowDown')
+    await expect(button('Space stations')).toBeFocused()
+    await page.keyboard.press('ArrowLeft')
+    await expect(button('Account & saves')).toBeFocused()
+    await page.keyboard.press('m')
+    await expect(button('Missions')).toBeFocused()
+    await page.keyboard.press('Escape')
+    await expect(page.locator('#space')).toBeFocused()
+
+    await page.setViewportSize({ width: 390, height: 844 })
+    await button('Flights').click()
+    const trigger = (await page.locator('.tgu .flights').boundingBox())!
+    expect((await picker.boundingBox())!.y).toBeGreaterThan(trigger.y + trigger.height)
+    await expect(more).toBeHidden()
+    for (const choice of await picker.getByRole('button').all()) {
+      await expect(choice).toBeInViewport({ ratio: 1 })
+      const box = (await choice.boundingBox())!
+      expect(Math.min(box.height, box.width)).toBeGreaterThanOrEqual(44)
+    }
+    await capture('flights-phone')
+    await page.keyboard.press('End')
+    await expect(button('Earth Return')).toBeFocused()
     await page.setViewportSize({ width: 844, height: 390 })
+    await expect(button('Earth Return')).toBeFocused()
+    await expect(button('Earth Return')).toBeInViewport({ ratio: 1 })
+    await page.keyboard.press('Home')
     await expect(more).toBeVisible()
     expect(await choices.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true)
     await capture('flights-landscape')
@@ -396,6 +454,12 @@ test('Flights shows all ten choices on desktop and keeps Earth Return in Sol', a
     await expect(button('Earth Return')).toBeFocused()
     await expect(button('Earth Return')).toBeInViewport({ ratio: 1 })
     await expect(more).toBeHidden()
+    await expect(picker.getByText('More ↑')).toBeVisible()
+    await capture('flights-end')
+    await page.keyboard.press('Home')
+    await expect(button('New & saved flights')).toBeFocused()
+    await expect(choices.getByRole('heading', { name: 'Pilot' })).toBeInViewport({ ratio: 1 })
+    await expect(more).toBeVisible()
     await page.goto(origin + '/play?mode=unknown')
     await button('Flights').click()
     await expect(button('Observatory')).toBeVisible()
@@ -538,6 +602,208 @@ test('guests can restart an interrupted lesson and replay after skipping without
   }
 })
 
+test('the lesson yields the scanner for both mission readings and resumes at Collect', async ({
+  page,
+  browserName,
+}) => {
+  test.setTimeout(150_000)
+  const { origin, button, errors, capture, close } = await setup(page, 'guest')
+  await page.setViewportSize({ width: 375, height: 667 })
+  await page.addInitScript(installClock)
+  const action = browserName === 'webkit' ? 'tap' : 'click'
+  const lesson = page.locator('.lesson')
+  const scan = page.locator('.scan')
+  const objective = page.locator('.tgu:visible .objectiveText')
+  try {
+    await page.goto(origin + '/play')
+    await button('Start tutorial')[action]()
+    await expect(lesson).toHaveAttribute('data-stage', 'scan', { timeout: 60_000 })
+    await scan[action]()
+    await advance(page, 260)
+    await expect(lesson).toHaveAttribute('data-stage', 'collect')
+    for (const name of ['Flights', 'Missions', 'Two bearings', 'Accept mission', 'Back to flight'])
+      await button(name)[action]()
+    await expect(scan).toHaveAccessibleName(/^Scan/)
+    await expect(lesson).toBeHidden()
+    await advance(page, 260)
+    await expect(objective).toContainText('Scan at 1×')
+    await capture('reading')
+    await scan[action]()
+    await advance(page, 260)
+    await expect(objective).toContainText('First bearing recorded')
+    await expect(lesson).toBeHidden()
+    for (let i = 0; i < 4; i++) await button('Increase time warp')[action]()
+    await advance(page, 480)
+    await expect(objective).toContainText('Return to 1×')
+    await expect(lesson).toBeHidden()
+    for (let i = 0; i < 4; i++) await button('Decrease time warp')[action]()
+    await expect(scan).toHaveAccessibleName(/^Scan/)
+    await scan[action]()
+    await advance(page, 260)
+    await expect(scan).toHaveAccessibleName(/^Collect/)
+    await expect(lesson).toHaveAttribute('data-stage', 'collect')
+    await scan[action]()
+    await expect(lesson).toHaveAttribute('data-stage', 'orbit')
+    expect(errors).toEqual([])
+  } finally {
+    await close()
+  }
+})
+
+test('a guest can review the original burn after collection, planning and an interrupted countdown', async ({
+  page,
+  browserName,
+}) => {
+  test.setTimeout(240_000)
+  const { origin, button, requests, errors, capture, close } = await setup(page, 'guest')
+  const phone = browserName === 'webkit'
+  await page.setViewportSize(phone ? { width: 390, height: 844 } : { width: 1440, height: 900 })
+  // Keep the actual flight, editor and autosaves. Advance the countdown by
+  // a known amount so a silently rescheduled T+60 cannot pass this check.
+  await page.addInitScript(installClock)
+  const press = (name: string) => (phone ? button(name).tap() : button(name).press('Enter'))
+  const lesson = page.locator('.lesson')
+  const stage = (step: string) =>
+    expect(lesson).toHaveAttribute('data-stage', step, { timeout: 60_000 })
+  const chart = page.getByRole('dialog', { name: 'Orbit planner' })
+  const revision = async () => (await flightStorage(page, 'sol'))?.slot.revision ?? 0
+  const reload = async (previous: number) => {
+    await expect.poll(revision, { timeout: 20_000 }).toBeGreaterThan(previous)
+    await page.reload()
+    await stage('offer')
+    await expect(lesson).not.toContainText('Scan Earth')
+    await expect(button('Abort burn')).toBeHidden()
+    return revision()
+  }
+  try {
+    await page.goto(origin + '/play')
+    await press('Start tutorial')
+    await stage('scan')
+    if (phone) await page.locator('.scan').tap()
+    else await page.keyboard.press('f')
+    await stage('scanning')
+    await advance(page, 260)
+    await stage('collect')
+    const surveyed = await reload(0)
+    await expect(lesson).toContainText('Earth surveyed')
+    await press('Resume lesson')
+    await stage('collect')
+    if (phone) await page.locator('.scan').tap()
+    else await page.keyboard.press('c')
+    await stage('orbit')
+    const sampled = await reload(surveyed)
+    await expect(lesson).toContainText('Dust collected')
+    await reachable(button('Open Orbit'))
+    await capture('sampled')
+    await press('Open Orbit')
+    await stage('edit')
+    await press('Use 10 m/s')
+    await press('Add burn')
+    await stage('compare')
+    const planned = await reload(sampled)
+    await reachable(button('Review saved burn'))
+    await press('Review saved burn')
+    await stage('compare')
+    await expect(chart.locator('[name=time]')).toHaveValue('60')
+    await expect(button('Execute next burn')).not.toBeFocused()
+    await press('Review burn')
+    await stage('consent')
+    await returnToControls(button('Execute next burn'), phone ? 'tap' : 'Enter')
+    await stage('countdown')
+    await advance(page, 180)
+    await press('Pause')
+    await stage('frozen')
+    await expect(button('Hide tips')).toBeVisible()
+    await press('Resume')
+    await stage('countdown')
+    await press('Abort burn')
+    await stage('stopped')
+    await reachable(button('Review saved burn'))
+    await capture('stopped')
+    await press('Review saved burn')
+    await stage('compare')
+    await press('Return to flight')
+    await reload(planned)
+    await reachable(button('Review saved burn'))
+    await capture('saved-burn')
+    await press('Review saved burn')
+    await stage('compare')
+    await expect(chart.locator('[name=time]')).toHaveValue('57')
+    await expect(chart.locator('[name=prograde]')).toHaveValue('10')
+    await expect(button('Execute next burn')).not.toBeFocused()
+    await capture('review')
+    await press('Execute next burn')
+    await stage('countdown')
+    if (phone) await page.setViewportSize({ width: 844, height: 390 })
+    await reachable(button('Abort burn'))
+    await reachable(button('Hide tips'))
+    await expect(button('Hide tips')).toHaveAccessibleDescription(/Guidance continues/)
+    await expect(button('Skip lesson')).toBeHidden()
+    await capture('countdown')
+    await press('Hide tips')
+    await stage('replay')
+    await reachable(button('Abort burn'))
+    await press('Abort burn')
+    await expect(button('Abort burn')).toBeHidden()
+    await expect(button('Replay lesson')).toBeVisible()
+    expect(requests).toEqual([])
+    expect(errors).toEqual([])
+  } finally {
+    await close()
+  }
+})
+
+test('inspecting a custom plan on reload and skipping the lesson keep the pilot’s burn', async ({
+  page,
+  browserName,
+}) => {
+  test.setTimeout(150_000)
+  const { origin, button, errors, capture, close } = await setup(page, 'guest')
+  const phone = browserName === 'webkit'
+  await page.setViewportSize(phone ? { width: 390, height: 844 } : { width: 1240, height: 800 })
+  await page.addInitScript(installClock)
+  const press = (name: string) => (phone ? button(name).tap() : button(name).press('Enter'))
+  const chart = page.getByRole('dialog', { name: 'Orbit planner' })
+  const verify = async () => {
+    await expect(chart.locator('[name=prograde]')).toHaveValue('17')
+    await expect(chart.locator('[name=normal]')).toHaveValue('3')
+    await expect(chart.locator('[name=time]')).toHaveValue('90')
+    await expect(button('Review saved burn')).toBeHidden()
+    await expect(button('Review burn')).toBeHidden()
+    await expect(button('Execute next burn')).not.toBeFocused()
+  }
+  try {
+    await page.goto(origin + '/play?mode=sol')
+    await expect(button('Start lesson')).toBeVisible({ timeout: 60_000 })
+    await page.keyboard.press('m')
+    await chart.locator('[name=prograde]').fill('17')
+    await chart.locator('[name=normal]').fill('3')
+    await chart.locator('[name=time]').fill('90')
+    await press('Add burn')
+    await expect(button('Execute next burn')).toBeEnabled()
+    await expect
+      .poll(async () => (await flightStorage(page, 'sol'))?.slot.revision)
+      .toBeGreaterThan(0)
+    await page.reload()
+    await expect(button('Inspect plan')).toBeVisible({ timeout: 60_000 })
+    await reachable(button('Inspect plan'))
+    await capture('custom')
+    await press('Inspect plan')
+    await verify()
+    await press('Skip lesson')
+    await press('Return to flight')
+    await expect(button('Abort burn')).toBeHidden()
+    await page.reload()
+    await expect(button('Replay lesson')).toBeVisible({ timeout: 60_000 })
+    await press('Replay lesson')
+    await press('Inspect plan')
+    await verify()
+    expect(errors).toEqual([])
+  } finally {
+    await close()
+  }
+})
+
 test('a direct guest gets the same briefing once, without contacting Clerk or creating saves', async ({
   page,
 }) => {
@@ -618,10 +884,12 @@ test('a pilot selected in another tab cannot inherit the guest’s launch', asyn
     ).toBeNull()
     const header = page.locator('header [data-account]')
     await expect(header).toHaveAttribute('href', '/account?manage')
+    await expect(page.locator('.hero-note')).toHaveText('Cloud saves sync while signed in.')
     await other.evaluate((key) => localStorage.removeItem(key), playerSelection(issuer))
     await expect(header).toHaveText('Sign in')
     await expect(header).toHaveAttribute('href', '/account')
     await expect(page.locator('.actions a:first-child')).toHaveText(['Get started', 'Get started'])
+    await expect(page.locator('.hero-note')).toHaveText('Cloud saves for signed-in pilots.')
     expect(requests).toEqual([])
     expect(errors).toEqual([])
   } finally {
@@ -679,7 +947,7 @@ test('a new pilot launches the real tutorial, surveys Earth and can replay the l
     await page.route('**/home-session.js', (route) => route.abort())
     await page.goto(origin)
     const note = page.locator('.intro .actions + [data-cloud]')
-    await expect(note).toContainText('Cloud saves')
+    await expect(note).toHaveText('Cloud saves for signed-in pilots.')
     await expect(note).toBeInViewport({ ratio: 1 })
     expect(
       await note.evaluate((element) => {
@@ -747,13 +1015,12 @@ test('a new pilot launches the real tutorial, surveys Earth and can replay the l
     else await page.keyboard.press('c')
     await stage('orbit')
     await expect(page.locator('.lesson')).toContainText('2/3')
-    await expect(page.locator('.lesson em')).toHaveText(
-      phone ? 'Tap Maps → Orbit' : 'Maps → Orbit · M',
-    )
-    if (phone) {
-      await page.locator('.tgu .maps').tap()
-      await page.locator('dialog[open] .choices button').filter({ hasText: /Orbit/ }).tap()
-    } else await page.keyboard.press('m')
+    await expect(button('Open Orbit')).toBeInViewport({ ratio: 1 })
+    if (phone) await button('Open Orbit').tap()
+    else {
+      await expect(page.locator('.lesson em')).toHaveText('Maps → Orbit · M')
+      await page.keyboard.press('m')
+    }
     await stage('edit')
     const chart = page.getByRole('dialog', { name: 'Orbit planner' })
     const speed = chart.locator('[name=prograde]')
@@ -806,7 +1073,7 @@ test('skip starts free flight, a different selection blocks launch, and sign-in 
     await expect(button('Replay lesson')).toBeVisible()
     await button('Replay lesson').click()
     await expect(page.locator('.lesson')).toHaveAttribute('data-stage', 'scan')
-    await page.goto(origin + '/account')
+    await page.goto(origin + '/account?mode=sandbox')
     await expect(page.getByRole('heading', { name: 'Pilot account' })).toBeVisible()
     await expect(page.getByRole('link', { name: 'First flight tutorial' })).toHaveAttribute(
       'href',

@@ -29,6 +29,7 @@ export function presentationQueue(renderer: Renderer) {
   let previousStall = false
   let lastSubmission = -Infinity
   let completed = false
+  let lateFrames = 0
   let limit = depth
   let enabled = true
 
@@ -71,7 +72,15 @@ export function presentationQueue(renderer: Renderer) {
         // Only a real, prompt completion proves that overlap is safe again.
         // Otherwise returning to flight can enqueue three stale views just
         // ahead of the pilot's first input.
-        if (!slow && completed && performance.now() - lastSubmission <= stalledMs) limit = depth
+        if (completed) {
+          const late = performance.now() - lastSubmission > stalledMs
+          if (!slow && !late) limit = depth
+          // A pilot can open Flights before we have three moving frames.
+          // Count a late batch only once it drains, including menu draws.
+          // Smooth flight often keeps a frame in the queue, so give prompt
+          // completions credit even when another draw is already in flight.
+          if (!late || !pending) lateFrames = Math.max(0, Math.min(6, lateFrames + (late ? 1 : -1)))
+        }
         completed = false
         previousStall = slow
         consecutive = 0
@@ -109,6 +118,7 @@ export function presentationQueue(renderer: Renderer) {
         limit = 1
       }
     },
+    slow: () => enabled && lateFrames >= 3,
     stats: () => ({ enabled, pending, deferred, limit }),
     dispose,
   }

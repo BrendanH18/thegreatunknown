@@ -83,12 +83,17 @@ export function trackFlight(
     delete passage.record
     delete passage.departure
   }
-  function problem() {
+  function check(saving: boolean) {
     if (broken) return 'Visit log unavailable'
     if (t.ports?.active && !t.ports.attached)
       return 'Close station controls or dock to resume autosaving'
     if (t.autopilot?.busy) return 'Disengage the autopilot first'
-    if (t.planning.display.guidance || t.ship.hold === 'pilot')
+    const { guidance, own } = t.planning.display
+    const countdown =
+      !own &&
+      (t.ship.hold === 'target' || t.ship.hold === 'manual') &&
+      (guidance?.phase === 'aligning' || guidance?.phase === 'waiting')
+    if (t.ship.hold === 'pilot' || (guidance && (!saving || !countdown)))
       return 'Finish or abort the burn first'
     if (t.contact || t.destroyed) return 'Flight has ended'
     if (t.ship.landed)
@@ -106,16 +111,19 @@ export function trackFlight(
   let warned = false
   function checkpoint(): { record: FlightRecord; approach: SaveTrajectory } {
     observe()
-    const message = problem()
+    const message = check(true)
     const omitPlan = message === overBudget
     if (message && !omitPlan) throw new Error(message)
     const time = t.current().time
     const surface = t.landing?.site() ?? null
+    // Guidance aims at the burn vector, not the selected body. Release its
+    // temporary hold only in the copy, keeping the actual spin and fuel.
+    const ship = t.planning.display.guidance ? { ...t.ship, hold: 'manual' as const } : t.ship
     // A deliberate descent is resumable in open space, but coasting to
     // impact must never advance the recovery point. Check the actual
     // unpowered path, independent of the journal and any unarmed burns.
     const approach =
-      !surface && approaching(system, t.ship, time, voyage.authority.seed, !!t.ports?.attached)
+      !surface && approaching(system, ship, time, voyage.authority.seed, !!t.ports?.attached)
     if (omitPlan && !warned)
       actions.note('Over-budget burns excluded from autosave · Edit in Orbit', 'alert')
     warned = omitPlan
@@ -133,7 +141,7 @@ export function trackFlight(
         generatorVersion: voyage.authority.generatorVersion,
         time,
         system: system.star,
-        ship: t.ship,
+        ship,
         journal: game.journal,
         targetId: t.nav.target,
         nodes: omitPlan ? [] : t.nav.nodes,
@@ -147,10 +155,18 @@ export function trackFlight(
     switched,
     snapshot: () => checkpoint().record,
     checkpoint,
-    problem,
+    problem: () => check(false),
     saveProblem() {
-      const reason = problem()
+      const reason = check(true)
       return reason === overBudget ? '' : reason
+    },
+    saveNotice() {
+      if (t.autopilot?.busy)
+        return 'Return to flight and wait for Autopilot to finish this manoeuvre'
+      const reason = check(true)
+      if (reason === overBudget) return reason + ' · Autosave excludes these burns'
+      if (reason) return reason
+      return t.planning.display.guidance ? 'Burn plan loads disarmed · Review in Orbit' : ''
     },
     stats: () => ({
       ...log.stats(),

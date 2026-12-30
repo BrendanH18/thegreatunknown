@@ -2,7 +2,9 @@ import { readFileSync } from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
 import type { FlightRecord } from '../../src/core/contracts'
 import { flightStorage } from './flightStorage'
+import { returnToControls } from './flightFocus'
 import { lowDetail } from './lowDetail'
+import { resume } from './resumeGuest'
 
 const ready = { timeout: 60_000 }
 const button = (page: Page, name: string | RegExp) =>
@@ -16,37 +18,6 @@ test.beforeEach(async ({ page }) => {
   await page.setViewportSize({ width: 1220, height: 790 })
   await lowDetail(page)
 })
-
-async function resume(page: Page, record: FlightRecord) {
-  await page.goto('/about.html')
-  const { mode } = record.voyage.snapshot.journal
-  const baseRevision = (await flightStorage(page, mode))?.slot.revision ?? 0
-  await page.evaluate(
-    ({ record, baseRevision }) =>
-      new Promise<void>((resolve, reject) => {
-        const open = indexedDB.open('thegreatunknown-archive', 1)
-        open.onupgradeneeded = () => open.result.createObjectStore('slots')
-        open.onerror = () => reject(open.error)
-        open.onsuccess = () => {
-          const tx = open.result.transaction('slots', 'readwrite')
-          tx.objectStore('slots').put(
-            { id: crypto.randomUUID(), savedAt: Date.now(), record, baseRevision },
-            ['autosave', 1],
-          )
-          tx.onabort = () => reject(tx.error)
-          tx.oncomplete = () => resolve()
-          open.result.close()
-        }
-      }),
-    { record, baseRevision },
-  )
-  await page.goto('/play')
-  await active(page)
-  await expect
-    .poll(async () => (await flightStorage(page, mode))?.slot.revision, ready)
-    .toBeGreaterThan(baseRevision)
-  await expect.poll(async () => (await flightStorage(page, mode))?.auto, ready).toBeNull()
-}
 
 // A verified First light mission 190 km above the Moon, with a completed
 // Earth survey. Only the velocity changes between orbit and descent.
@@ -86,7 +57,9 @@ test('First light keeps the warning, the latest approach and a way back after tw
   await expect(ended).toBeVisible(ready)
   const rewind = button(page, 'Load earlier checkpoint')
   await expect(rewind).toBeEnabled(ready)
-  await expect(rewind).toHaveAccessibleDescription(/lose progress made since the checkpoint/)
+  await expect(rewind).toHaveAccessibleDescription(
+    /replaces your Exploration · Earth save.*lose progress made since the checkpoint/,
+  )
   await expect(button(page, 'Resume approach')).toHaveAccessibleDescription(/Moon approach/)
   if (process.env.RESUME_CAPTURE)
     await page.screenshot({ path: process.env.RESUME_CAPTURE + '/checkpoint.png' })
@@ -110,6 +83,29 @@ test('First light keeps the warning, the latest approach and a way back after tw
   await expect(button(page, /^Earlier checkpoint/)).toHaveCount(0)
 })
 
+test('a dry ship in a safe orbit reports zero thrust even with Space held', async ({ page }) => {
+  const { record } = JSON.parse(readFileSync('tests/fixtures/archive/flight-v3.txt', 'utf8')) as {
+    record: FlightRecord
+  }
+  record.voyage.snapshot.ship.fuel = 0
+  await resume(page, record)
+  await expect(page.locator('#space')).toBeFocused(ready)
+  await expect(page.locator('.lesson')).toHaveCount(0)
+  await page.keyboard.down('Space')
+  await expect(page.locator('.mission .objectiveText')).toHaveText('Fuel empty · No thrust', ready)
+  await expect(page.locator('.dial small')).toHaveText('No fuel')
+  await expect(page.locator('.thrust')).toHaveText('0%')
+  if (process.env.RESUME_CAPTURE)
+    await page.screenshot({ path: process.env.RESUME_CAPTURE + '/empty.png' })
+  await page.keyboard.up('Space')
+  await expect(page.locator('.mission .objectiveText')).toContainText(
+    'Flights → Space stations',
+    ready,
+  )
+  await page.keyboard.press('m')
+  await expect(page.locator('.live')).toContainText('No fuel · No thrust')
+})
+
 test('an unchecked outbound coast keeps the earlier Earth orbit through reload', async ({
   page,
 }) => {
@@ -130,22 +126,58 @@ test('an unchecked outbound coast keeps the earlier Earth orbit through reload',
   await page.reload()
   await active(page)
   expect((await flightStorage(page, 'sol'))!.slot.fuel).toBe(0)
+  await expect(page.locator('.dial small')).toHaveText('No fuel')
+  await expect(page.locator('#space')).toBeFocused(ready)
+  await page.keyboard.down('Space')
+  await expect(page.locator('.thrust')).toHaveText('0%')
+  await expect(page.locator('.dial .power')).toHaveAttribute('stroke-dasharray', '0 100')
+  // A hazard takes precedence over the empty-tank reminder.
+  await expect(page.locator('.mission .objectiveText')).toContainText('Impact risk', ready)
+  if (process.env.RESUME_CAPTURE)
+    await page.screenshot({ path: process.env.RESUME_CAPTURE + '/hazard.png' })
+  await page.keyboard.up('Space')
+  const latest = await flightStorage(page, 'sol')
+  await page.goto('/play?mode=sandbox')
+  await active(page)
+  await button(page, 'Select target').click()
+  await button(page, 'Mars').click()
+  await expect
+    .poll(async () => (await flightStorage(page, 'sandbox'))?.slot.target, ready)
+    .toBe('mars')
   await button(page, 'Flights').click()
   await button(page, 'New & saved flights').click()
   const earlier = button(page, /^Earlier checkpoint/)
   await expect(earlier).toBeVisible()
   await expect(page.locator('[data-slot="sol"] .record')).toContainText('In flight near Earth')
+  // Sandbox can autosave another coast before Flights pauses it. The menu
+  // waits for the last write before offering the Earth checkpoint.
+  const sandbox = await flightStorage(page, 'sandbox')
+  expect(sandbox!.slot.target).toBe('mars')
+  expect(sandbox!.slot.stamp!.savedAt).toBeGreaterThan(latest!.slot.stamp!.savedAt)
   await earlier.click()
   await button(page, 'Load checkpoint').click()
   // Loading alone leaves the latest flight intact. Fly from the earlier
   // orbit before expecting it to become the current save.
   await expect(earlier).toHaveCount(0, ready)
   await expect(page.locator('.mass')).toHaveText(original.fuel + ' kg', ready)
+  await expect(page.locator('.dial small')).toHaveText('Throttle')
+  await expect(button(page, 'Select target')).toHaveAccessibleDescription('First Light')
+  // Reload the chosen orbit, not the newer Sandbox or the dry Earth coast.
+  for (let i = 0; i < 2; i++) {
+    await page.reload()
+    await active(page)
+    await expect(page.locator('.mass')).toHaveText(original.fuel + ' kg')
+    await expect(button(page, 'Select target')).toHaveAccessibleDescription('First Light')
+    expect(await flightStorage(page, 'sol')).toEqual(latest)
+    expect(await flightStorage(page, 'sandbox')).toEqual(sandbox)
+  }
   await button(page, 'Select target').click()
   await button(page, 'Moon').click()
   await expect
     .poll(async () => (await flightStorage(page, 'sol'))?.slot, ready)
     .toMatchObject({ fuel: original.fuel, target: 'moon' })
+  expect(await page.evaluate(() => history.state?.pendingStart)).toBeUndefined()
+  expect(await flightStorage(page, 'sandbox')).toEqual(sandbox)
 })
 
 test('an over-budget draft cannot block a survey save or a same-task target change on reload', async ({
@@ -160,7 +192,7 @@ test('an over-budget draft cannot block a survey save or a same-task target chan
   await chart.locator('input[name=time]').fill('86400')
   await button(page, 'Add burn').click()
   await expect(button(page, 'Clear all burns')).toBeVisible()
-  await button(page, 'Return to flight').click()
+  await returnToControls(button(page, 'Return to flight'))
   const storage = () => flightStorage(page, 'sol')
   await expect.poll(async () => (await storage())?.slot.revision, ready).toBeGreaterThan(0)
   await page.keyboard.down('Space')

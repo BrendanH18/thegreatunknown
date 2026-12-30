@@ -27,6 +27,7 @@ vi.mock('three/webgpu', async (load) => {
 })
 
 afterEach(() => {
+  vi.useRealTimers()
   vi.unstubAllGlobals()
   vi.clearAllMocks()
 })
@@ -91,6 +92,48 @@ test('a request rejected by the adapter falls back without retry', async () => {
   owner.release()
   expect(f.requestDevice).toHaveBeenCalledOnce()
   expect(f.context.unconfigure).not.toHaveBeenCalled()
+})
+
+function deferredRequest<T>() {
+  let resolve!: (value: T) => void
+  const promise = new Promise<T>((complete) => {
+    resolve = complete
+  })
+  return { promise, resolve }
+}
+
+test('a stalled adapter cannot block WebGL or acquire a late device', async () => {
+  vi.useFakeTimers()
+  const f = fixture()
+  const deferred = deferredRequest<typeof f.adapter>()
+  f.requestAdapter.mockReturnValueOnce(deferred.promise)
+  const owner = new TerminalRelease(f.canvas)
+  const pending = owner.request(f.gpu)
+  await vi.advanceTimersByTimeAsync(8000)
+  expect(await Promise.race([pending, Promise.resolve('still waiting')])).toBeUndefined()
+  owner.release()
+  deferred.resolve(f.adapter)
+  await vi.advanceTimersByTimeAsync(0)
+  expect(f.requestDevice).not.toHaveBeenCalled()
+  expect(f.context.unconfigure).not.toHaveBeenCalled()
+})
+
+test('a late device is destroyed once without touching the fallback canvas', async () => {
+  vi.useFakeTimers()
+  const f = fixture()
+  const deferred = deferredRequest<typeof f.device>()
+  f.requestDevice.mockReturnValueOnce(deferred.promise)
+  const owner = new TerminalRelease(f.canvas)
+  const pending = owner.request(f.gpu)
+  await vi.advanceTimersByTimeAsync(8000)
+  expect(f.requestDevice).toHaveBeenCalledOnce()
+  expect(await Promise.race([pending, Promise.resolve('still waiting')])).toBeUndefined()
+  owner.release()
+  deferred.resolve(f.device)
+  await vi.advanceTimersByTimeAsync(0)
+  expect(f.context.unconfigure).not.toHaveBeenCalled()
+  expect(f.device.destroy).toHaveBeenCalledOnce()
+  expect(f.canvas.width).toBe(40)
 })
 
 test('departure during init destroys once and still unwinds through Three', async () => {

@@ -231,8 +231,17 @@ async function roundTrip(mode: 'sol' | 'unknown') {
     expect(act({ type: 'rename', id: initial, name: 'First Light' }).accepted).toBe(true)
     expect(snapshot().snapshot.journal).toMatchObject({ data: 4, resources: 2 })
     check('Review Jump drive 1')
+    if (mode === 'unknown')
+      expect(snapshot().snapshot.journal.objective).toBe(
+        'Flights → Upgrades → Jump drive · 2 data + 1 resource',
+      )
     buy('jump')
-    expect(check('Review Scanner 1').reason).toContain('2 data')
+    if (mode === 'unknown') {
+      expect(check('Browse stars').reason).toContain('Galaxy atlas → Browse stars → Survey targets')
+      expect(snapshot().snapshot.journal.objective).toBe(
+        'Maps → Galaxy → Browse stars → Survey targets',
+      )
+    } else expect(check('Review Scanner 1').reason).toContain('2 data')
     buy('scanner')
     expect(check('Browse stars').targetId).toBeUndefined()
     // Only this test pilot chooses an address. The helper never sees a catalogue.
@@ -246,9 +255,17 @@ async function roundTrip(mode: 'sol' | 'unknown') {
     expect(id).toBe(snapshot().snapshot.ship.frameId)
     expect(snapshot().snapshot).toMatchObject({
       targetId: null,
-      journal: { objective: 'Select a survey target' },
+      journal: {
+        objective: mode === 'unknown' ? 'Target → World 1 → Scan' : 'Select a survey target',
+      },
     })
     expect(act({ type: 'scan' }).accepted).toBe(false)
+    if (mode === 'unknown') {
+      act({ type: 'target', id: ran.star.id })
+      expect(act({ type: 'scan' })).toEqual({ accepted: false, message: 'Target → World 1 → Scan' })
+      expect(snapshot().snapshot.targetId).toBe(ran.star.id)
+      expect(snapshot().snapshot.journal.objective).toBe('Target → World 1 → Scan')
+    }
     act({ type: 'target', id })
     expect(snapshot().snapshot.journal.objective).toBe('Scan the selected target')
     survey('World 1', 120)
@@ -302,6 +319,48 @@ it.each(['sol', 'unknown'] as const)(
   roundTrip,
   30000,
 )
+
+it('keeps the second survey distinct from a neighbouring World 2 through reload and rename', async () => {
+  const run = await launch('unknown')
+  try {
+    const { act, advance, snapshot, voyage, travel, reload } = run
+    const survey = () => {
+      expect(act({ type: 'scan' }).accepted).toBe(true)
+      advance(240)
+      expect(act({ type: 'collect' }).accepted).toBe(true)
+    }
+    survey()
+    expect(act({ type: 'upgrade', item: 'jump' }).accepted).toBe(true)
+    const away = (await voyage.resolve('gen/1/0,10,0/0'))!
+    travel(away, 500)
+    const id = snapshot().snapshot.ship.frameId
+    const neighbour = voyage.system(away.star).bodies.find((body) => body.name === 'World 2')!
+    expect(neighbour.id).not.toBe(id)
+    act({ type: 'target', id })
+    survey()
+    const paid = snapshot()
+    expect(paid.snapshot.journal).toMatchObject({
+      discoveries: [{ name: 'World 1' }, { bodyId: id, name: 'Survey 2' }],
+      data: 6,
+      resources: 3,
+      upgrades: { jump: 1 },
+    })
+    await reload()
+    expect(snapshot()).toEqual(paid)
+    // Earlier flights can already have this alias. It remains valid for a player too.
+    expect(act({ type: 'rename', id, name: 'World 2' }).accepted).toBe(true)
+    await reload()
+    expect(snapshot().snapshot.journal.discoveries[1]?.name).toBe('World 2')
+    expect(act({ type: 'scan' }).message).toContain('World 1 (alias World 2)')
+    act({ type: 'target', id: neighbour.id })
+    await reload()
+    expect(snapshot().snapshot.targetId).toBe(neighbour.id)
+    expect(act({ type: 'scan' }).message).toBe('Approach within 1000 km of World 2')
+    expect(snapshot().events).toEqual(paid.events)
+  } finally {
+    run.dispose()
+  }
+}, 30000)
 
 const exportsDir = process.env.C2407_EXPORTS
 if (exportsDir)

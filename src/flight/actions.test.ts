@@ -2,30 +2,44 @@ import { it, expect, vi } from 'vitest'
 import { defaultSettings } from '../core'
 import type { Controls } from '../core/contracts'
 import { createProgression } from '../game'
+import { flightWarning } from '../game/guide'
 import { createForecast, createOrbitStepper } from '../physics'
 import { createPilot } from '../ship'
 import { solarSystem } from '../universe'
 import { createActions } from './actions'
 import { arrive } from './arrival'
+import { flightSurface } from './journeyOrbit'
+import { createLanding } from './landing'
+import { nearSurfaceStart } from './landingStart'
 import { zeroControls } from './telemetry'
 import { createTicks } from './ticks'
 const system = solarSystem()
 const earth = system.bodies.find((b) => b.id === 'earth')!
 const dt = 1 / 60
-function rig(isolated = false, measured = true, entryInstrument = false) {
-  const build = () => createOrbitStepper(system, { height: () => 0 })
-  const { dynamics: sim, beginPrediction } = createForecast(system, { height: () => 0 })
+function rig(
+  isolated = false,
+  measured = true,
+  entryInstrument = false,
+  start?: Awaited<ReturnType<typeof nearSurfaceStart>>,
+) {
+  const surface = start && flightSurface(1)
+  const ground = surface ?? { height: () => 0 }
+  const { dynamics: sim, beginPrediction } = createForecast(system, ground)
   const pilot = createPilot()
-  const { ship, time } = arrive(earth, measured)
+  const { ship, time } = start ?? arrive(earth, measured)
   const game = createProgression(isolated ? 'sandbox' : 'sol', 1)
   const t = createTicks(
     ship,
     time,
     sim,
-    build(),
+    createOrbitStepper(system, ground),
     pilot,
     game.journal.upgrades.engine,
     beginPrediction,
+    undefined,
+    surface,
+    undefined,
+    start && { createLanding, ...start },
   )
   const keys = zeroControls()
   const input = {
@@ -72,6 +86,338 @@ function rig(isolated = false, measured = true, entryInstrument = false) {
     focus,
   }
 }
+
+async function lunarHover() {
+  const start = await nearSurfaceStart(
+    system,
+    1,
+    { bodyId: 'moon', site: { latitude: 15, longitude: 112 } },
+    undefined,
+    new AbortController().signal,
+  )
+  return rig(false, false, false, start)
+}
+
+it('reports zero Rate targets separately from Approach, manual control and movement', async () => {
+  const { t, play, run } = await lunarHover()
+  const deck = t.landing!
+  run()
+  deck.command({ type: 'mode', mode: 'rate' })
+  expect(deck.hovering).toBe(true)
+  for (const axis of ['east', 'north', 'vertical']) {
+    deck.command({ type: 'rate', east: 0, north: 0, vertical: 0, [axis]: 1 })
+    expect(deck.hovering).toBe(false)
+  }
+  deck.command({ type: 'rate', east: 0, north: 0, vertical: 0 })
+  expect(deck.hovering).toBe(true)
+  deck.command({ type: 'mode', mode: 'approach' })
+  deck.command({ type: 'close' })
+  expect(deck.hovering).toBe(false)
+  expect(deck.approaching).toBe(true)
+  deck.command({ type: 'cut' })
+  expect(deck.hovering).toBe(false)
+  expect(deck.approaching).toBe(false)
+  play.dispose()
+})
+
+it('keeps a critical warning eligible through closed-deck trim, burnout and Cut', async () => {
+  const { t, ship, play, run } = await lunarHover()
+  const deck = t.landing!
+  run()
+  expect(deck.view()!.reading.gap).toBeCloseTo(25)
+  deck.command({ type: 'throttle', value: 0.03 })
+  deck.command({ type: 'close' })
+  ship.fuel = 2
+  t.refresh(0)
+  const low = run(48)
+  expect(low.messageIsStatus).toBe(true)
+  expect(deck.instruments()).toMatchObject({ throttle: 0.03, throttleDemand: 0.03 })
+  expect(flightWarning(low.flight, 'powered')).toBe('Impact risk without thrust')
+  play.dispatch({ type: 'hold', hold: 'retrograde' })
+  expect(run()).toMatchObject({
+    message: expect.stringContaining('Heading holds off'),
+    messageIsStatus: true,
+  })
+  const dry = run(48)
+  expect(dry.messageIsStatus).toBe(true)
+  expect(deck.instruments()).toMatchObject({ fuel: 0, throttle: 0, throttleDemand: 0.03 })
+  expect(flightWarning(dry.flight, 'unpowered')).toBe('Impact risk · Thrust off')
+  play.dispatch({ type: 'hold', hold: 'damp' })
+  expect(run()).toMatchObject({
+    message: expect.stringContaining('Heading holds off'),
+    messageIsStatus: true,
+  })
+  play.dispatch({ type: 'abortBurn' })
+  expect(run()).toMatchObject({
+    message: 'Landing controls released · engines off',
+    messageIsStatus: true,
+  })
+  expect(deck.instruments()).toBeNull()
+  play.dispose()
+})
+
+it('hands a steady Rate hover to the pilot at hover trim, with real drift and fuel use', async () => {
+  const { dispatch, play, run, ship, t, keys } = await lunarHover()
+  const deck = t.landing!
+  const { time } = run(120).flight
+  const { fuel } = ship
+  const throttle = deck.view()!.hover
+  expect(throttle).toBeCloseTo(0.162, 3)
+  deck.command({ type: 'pace' })
+  // Left stick 0.20 with the standard 0.15 dead zone, held for 250 ms.
+  keys.pitch = (0.2 - 0.15) / 0.85
+  expect(run().flight.controls).toMatchObject({ pitch: keys.pitch, throttle })
+  expect(ship.hold).toBe('manual')
+  expect(deck.view()?.mode).toBe('manual')
+  expect(deck.pace).toBe(1)
+  expect(t.warp(2)).toBe(false)
+  expect(play.landingHint()).toContain('Cut')
+  run(14)
+  keys.pitch = 0
+  const spin = ship.angularVelocity.x
+  expect(spin).toBeGreaterThan(0.003)
+  run(345)
+  expect(t.current().time - time).toBeCloseTo(6, 6)
+  expect(t.endCause).toBe('')
+  expect(t.nav.controls.throttle).toBe(throttle)
+  expect(fuel - ship.fuel).toBeGreaterThan(40)
+  expect(ship.angularVelocity.x).toBeCloseTo(spin, 6)
+  const { gap, vertical, tilt, east, north } = deck.view()!.reading
+  expect(gap).toBeCloseTo(25, 1)
+  expect(Math.abs(vertical)).toBeLessThan(0.02)
+  expect(tilt).toBeGreaterThan(1)
+  expect(Math.hypot(east, north)).toBeGreaterThan(0.09)
+
+  dispatch({ type: 'hold', hold: 'damp' })
+  expect(deck.view()?.mode).toBe('level')
+  expect(play.landingHint()).toContain('Throttle unchanged')
+  // Level first turns back towards the vertical and brakes the drift.
+  run(600)
+  expect(Math.abs(ship.angularVelocity.x)).toBeLessThan(0.001)
+  expect(deck.view()!.reading.tilt).toBeLessThan(0.2)
+  expect(t.nav.controls.throttle).toBe(throttle)
+  expect(play.landingHint()).toBe('')
+  play.dispose()
+})
+
+it('stops a half-second pitch input with the deck closed and yields to fresh steering', async () => {
+  const { dispatch, play, run, ship, t, keys } = await lunarHover()
+  const deck = t.landing!
+  run(120)
+  deck.command({ type: 'close' })
+  keys.pitch = 1
+  run(30)
+  keys.pitch = 0
+  run(15)
+  const { throttle } = t.nav.controls
+  expect(throttle).toBeGreaterThan(0.16)
+  expect(deck.trimmed).toBe(true)
+  expect(ship.angularVelocity.x).toBeCloseTo(0.125, 3)
+  dispatch({ type: 'hold', hold: 'damp' })
+  expect(run().message).toMatch(/Level.*Throttle unchanged/)
+  expect(deck.active).toBe(false)
+  expect(t.nav.controls.throttle).toBe(throttle)
+  expect(run(599).message).toContain('Level on')
+  const { x, y, z } = ship.angularVelocity
+  const { gap, tilt, east, north } = deck.view()!.reading
+  expect(Math.hypot(x, y, z)).toBeLessThan(0.002)
+  expect(tilt).toBeLessThan(0.2)
+  expect(Math.hypot(east, north)).toBeLessThan(0.01)
+  expect(gap).toBeCloseTo(25, 0)
+  expect(t.nav.controls.throttle).toBe(throttle)
+  keys.yaw = 0.5
+  expect(run().flight.controls).toMatchObject({ yaw: 0.5, throttle })
+  expect(deck.trimmed).toBe(true)
+  expect(play.landingHint()).toContain('Manual')
+  // A trigger press with the stick still deflected cannot take the stick away.
+  dispatch({ type: 'hold', hold: 'damp' })
+  expect(run().flight.controls).toMatchObject({ yaw: 0.5, throttle })
+  expect(deck.trimmed).toBe(true)
+  play.dispose()
+})
+
+it('preserves manual trim while the contact solver is preparing', async () => {
+  const { dispatch, play, run, t } = await lunarHover()
+  const deck = t.landing!
+  deck.command({ type: 'rate', vertical: -0.5, east: 0, north: 0 })
+  for (let i = 0; i < 60 && deck.view()!.reading.gap > 4; i++) run(60)
+  deck.command({ type: 'throttle', value: deck.view()!.hover })
+  // Stay in this task so the asynchronous gear setup cannot finish yet.
+  run(3 * 60)
+  expect(deck.view()?.phase).toBe('preparing')
+  dispatch({ type: 'hold', hold: 'damp' })
+  expect(play.landingHint()).toContain('Heading holds off')
+  expect(deck.trimmed).toBe(true)
+  play.dispose()
+})
+
+it('ignores paused Damp but keeps the selected trim on a fresh press before the next tick', async () => {
+  const { dispatch, play, run, t } = await lunarHover()
+  const deck = t.landing!
+  run()
+  const throttle = 0.181
+  deck.command({ type: 'throttle', value: throttle })
+  play.pause(true)
+  dispatch({ type: 'hold', hold: 'damp' })
+  expect(run().message).toContain('while paused')
+  play.pause(false)
+  expect(run().flight.controls.throttle).toBe(throttle)
+  expect(deck.trimmed).toBe(true)
+  play.pause(true)
+  play.pause(false)
+  dispatch({ type: 'hold', hold: 'damp' })
+  expect(run().flight.controls.throttle).toBe(throttle)
+  expect(deck.view()?.mode).toBe('level')
+  dispatch({ type: 'abortBurn' })
+  dispatch({ type: 'hold', hold: 'damp' })
+  expect(run().flight.controls.throttle).toBe(0)
+  expect(deck.assisted).toBe(false)
+  expect(t.ship.hold).toBe('damp')
+  play.dispose()
+})
+
+it.each(['rate', 'level'] as const)(
+  'keeps %s trim on steering but yields to thrust or Cut',
+  async (mode) => {
+    const { dispatch, play, run, t, keys } = await lunarHover()
+    const deck = t.landing!
+    run(30)
+    if (mode === 'level') {
+      deck.command({ type: 'mode', mode })
+      deck.command({ type: 'throttle', value: 0.187 })
+      run()
+    }
+    const throttle = mode === 'rate' ? deck.view()!.hover : t.nav.controls.throttle
+    deck.command({ type: 'close' })
+    play.pause(true)
+    run()
+    play.pause(false)
+    keys.yaw = 1
+    expect(run().flight.controls).toMatchObject({ yaw: 1, throttle })
+    expect(deck.view()?.mode).toBe('manual')
+    expect(play.read().message).toMatch(/Manual.*Throttle.*Cut/)
+    keys.throttle = 0.42
+    expect(run().flight.controls.throttle).toBe(0.42)
+    keys.throttle = keys.yaw = 0
+    expect(run().flight.controls.throttle).toBe(0)
+    expect(play.landingHint()).toBe('')
+
+    deck.command({ type: 'mode', mode })
+    if (mode === 'level') deck.command({ type: 'throttle', value: throttle })
+    expect(run().flight.controls.throttle).toBeGreaterThan(0)
+    keys.roll = 1
+    dispatch({ type: 'abortBurn' })
+    expect(run().flight.controls).toMatchObject({ roll: 1, throttle: 0 })
+    expect(deck.assisted).toBe(false)
+    play.dispose()
+  },
+)
+
+it('treats simultaneous steering and direct thrust as a momentary burn', async () => {
+  const { keys, play, run, t } = await lunarHover()
+  run(30)
+  keys.pitch = 0.15
+  keys.throttle = 0.31
+  expect(run().flight.controls).toMatchObject({ pitch: 0.15, throttle: 0.31 })
+  keys.throttle = 0
+  expect(run().flight.controls).toMatchObject({ pitch: 0.15, throttle: 0 })
+  expect(t.landing?.assisted).toBe(false)
+  play.dispose()
+})
+
+it.each(['level', 'approach', 'ascent'] as const)(
+  'leaves %s under landing guidance for every heading command',
+  async (mode) => {
+    const { dispatch, play, run, t } = await lunarHover()
+    const deck = t.landing!
+    run()
+    deck.command({ type: 'mode', mode })
+    deck.command({ type: 'close' })
+    for (const hold of ['damp', 'manual', 'target', 'prograde', 'retrograde'] as const) {
+      dispatch({ type: 'hold', hold })
+      expect(run()).toMatchObject({
+        message: expect.stringContaining('Heading holds off'),
+        messageIsStatus: true,
+      })
+      expect(deck.view()?.mode).toBe(mode)
+    }
+    play.dispose()
+  },
+)
+
+it('protects Rate and manual trim from orbital heading changes even after closing the deck', async () => {
+  const { dispatch, play, run, ship, t, keys } = await lunarHover()
+  const deck = t.landing!
+  run()
+  for (const mode of ['rate', 'manual'] as const) {
+    if (mode === 'manual') {
+      deck.command({ type: 'mode', mode })
+      deck.command({ type: 'throttle', value: deck.view()!.hover })
+      deck.command({ type: 'close' })
+    }
+    const { fuel, hold } = ship
+    for (const command of ['damp', 'manual', 'target', 'prograde', 'retrograde'] as const) {
+      if (mode === 'manual' && command === 'damp') continue
+      dispatch({ type: 'hold', hold: command })
+      expect(run(30).message).toContain('Heading holds off')
+      expect(ship.hold).toBe(hold)
+      expect(deck.view()!.mode).toBe(mode)
+      expect(t.nav.controls.throttle).toBeCloseTo(0.162, 2)
+    }
+    expect(ship.fuel).toBeLessThan(fuel)
+    expect(deck.view()!.reading.gap).toBeCloseTo(25, 1)
+  }
+  keys.pitch = 0.25
+  expect(run().flight.controls).toMatchObject({ pitch: 0.25, throttle: expect.closeTo(0.162, 2) })
+  keys.throttle = 1
+  expect(run().flight.controls.throttle).toBe(1)
+  expect(deck.assisted).toBe(false)
+  expect(play.landingHint()).toBe('')
+  keys.pitch = keys.throttle = 0
+  deck.command({ type: 'toggle' })
+  expect(deck.active).toBe(true)
+  dispatch({ type: 'hold', hold: 'damp' })
+  expect(run().flight.ship.hold).toBe('damp')
+  expect(t.nav.controls.throttle).toBe(0)
+  play.dispose()
+})
+
+it('does not cancel a paused burn or queue a hold for resume', () => {
+  const r = rig()
+  arm(r)
+  const { dispatch, play, t, ship, run } = r
+  dispatch({ type: 'pause' })
+  dispatch({ type: 'hold', hold: 'retrograde' })
+  expect(run().message).toContain('while paused')
+  expect(t.planning.display.guidance?.phase).toBe('aligning')
+  dispatch({ type: 'pause' })
+  expect(run().message).not.toContain('while paused')
+  expect(ship.hold).toBe('target')
+  expect(t.planning.display.guidance).not.toBeNull()
+  dispatch({ type: 'hold', hold: 'retrograde' })
+  expect(t.planning.display.guidance).toBeNull()
+  expect(ship.hold).toBe('retrograde')
+  play.dispose()
+})
+
+it('clears a warp refusal on a successful retry without silencing other messages', () => {
+  const { dispatch, play, run, t } = rig()
+  dispatch({ type: 'pause' })
+  dispatch({ type: 'faster' })
+  expect(run().message).toBe('Warp unavailable')
+  dispatch({ type: 'pause' })
+  dispatch({ type: 'faster' })
+  expect(t.nav.warp).toBe(2)
+  expect(play.read().message).not.toBe('Warp unavailable')
+  expect(run().message).not.toBe('Warp unavailable')
+  dispatch({ type: 'warp', factor: 27 })
+  expect(play.read().message).toBe('Warp unavailable')
+  dispatch({ type: 'target', id: 'missing' })
+  expect(play.read().message).toBe('No such target')
+  dispatch({ type: 'warp', factor: 100 })
+  expect(t.nav.warp).toBe(100)
+  expect(play.read().message).toBe('No such target')
+})
 
 it.each(['prograde', 'retrograde', 'target'] as const)(
   'releases %s only when the pilot actually enters time warp',
@@ -152,11 +498,84 @@ it('keeps catalogue navigation out of isolated device measurements', () => {
   play.dispose()
 })
 
+it('explains a hidden Moon on the opening orbit and clears only the framing feedback', () => {
+  const { play, dispatch, t, ship, run } = rig(false, false)
+  dispatch({ type: 'pause' })
+  dispatch({ type: 'target', id: 'moon' })
+  const before = structuredClone(ship)
+  const time = t.current().time
+  dispatch({ type: 'frameTarget' })
+  expect(run()).toMatchObject({
+    view: 'chase',
+    message: 'Moon is behind Earth',
+    flight: { paused: true, time, ship: before, target: { body: { id: 'moon' } } },
+  })
+  expect(play.framing.id).toBe('moon')
+  dispatch({ type: 'recenter' })
+  expect(play.framing.id).toBeNull()
+  expect(run().message).toBe('')
+  expect(t.nav.target).toBe('moon')
+  dispatch({ type: 'frameTarget' })
+  dispatch({ type: 'cycleView' })
+  expect(run().message).toBe('')
+  dispatch({ type: 'frameTarget' })
+  play.note('Hull damage', 'alert')
+  dispatch({ type: 'recenter' })
+  expect(run().message).toBe('Hull damage')
+  dispatch({ type: 'target', id: 'sun' })
+  dispatch({ type: 'frameTarget' })
+  expect(run().message).toBe('Camera facing Sun')
+  expect(ship).toEqual(before)
+
+  // Half an orbit later the same target has a clear line of sight.
+  dispatch({ type: 'pause' })
+  dispatch({ type: 'warp', factor: 1000 })
+  run(168)
+  dispatch({ type: 'pause' })
+  dispatch({ type: 'target', id: 'moon' })
+  dispatch({ type: 'frameTarget' })
+  expect(run().message).toBe('Camera facing Moon')
+  play.dispose()
+})
+
+it('names the framed body and its occluder from the current journal without changing targets', () => {
+  const { play, dispatch, run, t } = rig(false, false)
+  dispatch({ type: 'scan' })
+  run(240)
+  dispatch({ type: 'rename', id: 'earth', name: 'Blue Lantern' })
+  dispatch({ type: 'frameTarget' })
+  expect(run().message).toBe('Camera facing Blue Lantern')
+  dispatch({ type: 'rename', id: 'earth', name: 'Moon' })
+  dispatch({ type: 'frameTarget' })
+  expect(run().message).toBe('Camera facing Earth (alias Moon)')
+  expect(play.framing.id).toBe('earth')
+  dispatch({ type: 'target', id: 'moon' })
+  dispatch({ type: 'frameTarget' })
+  expect(run().message).toBe('Moon is behind Earth (alias Moon)')
+  expect(play.framing.id).toBe('moon')
+  expect(t.nav.target).toBe('moon')
+  play.dispose()
+})
+
+it('checks visibility once at the presented bearing even during a long coast step', () => {
+  const { play, dispatch } = rig(false, false)
+  dispatch({ type: 'target', id: 'moon' })
+  dispatch({ type: 'warp', factor: 100000 })
+  play.step(dt)
+  dispatch({ type: 'frameTarget' })
+  expect(play.present(0, dt).message).toBe('Moon is behind Earth')
+  expect(play.present(1, dt).message).toBe('Moon is behind Earth')
+  dispatch({ type: 'frameTarget' })
+  expect(play.present(1, dt).message).toBe('Camera facing Moon')
+  play.dispose()
+})
+
 it('frames only on demand without altering propulsion, steering, or the clock', () => {
   const { play, dispatch, t, ship } = rig()
   dispatch({ type: 'view', view: 'cockpit' })
   dispatch({ type: 'target', id: null })
   dispatch({ type: 'frameTarget' })
+  expect(play.read().message).toBe('Select a body to frame')
   expect(play.read().view).toBe('cockpit')
   expect(play.framing.id).toBeNull()
   dispatch({ type: 'target', id: 'moon' })
@@ -179,6 +598,7 @@ it('frames only on demand without altering propulsion, steering, or the clock', 
   dispatch({ type: 'frameTarget' })
   expect(play.framing.revision).toBeGreaterThan(request)
   expect(play.framing.id).toBe('earth')
+  expect(play.read().message).toBe('Camera facing Earth')
   dispatch({ type: 'recenter' })
   expect(play.framing.id).toBeNull()
   expect(play.read().message).toBe('')
@@ -297,6 +717,25 @@ it('keeps all diagnostics and sterile changes in memory, including reset and man
   expect(store).not.toHaveBeenCalled()
 })
 
+it('uses the steering tray readings only in the cockpit, including a paused flight', () => {
+  const { dispatch, play } = rig()
+  const inset = (open = true) => play.present(1, 0, open).trayInstruments
+  expect(inset()).toBe(false)
+  dispatch({ type: 'cycleView' })
+  expect(inset()).toBe(true)
+  dispatch({ type: 'pause' })
+  expect(inset()).toBe(true)
+  expect(inset(false)).toBe(false)
+  dispatch({ type: 'panel', panel: 'settings' })
+  expect(inset()).toBe(false)
+  dispatch({ type: 'panel', panel: 'flight' })
+  expect(inset()).toBe(true)
+  dispatch({ type: 'pause' })
+  expect(inset()).toBe(true)
+  dispatch({ type: 'cycleView' })
+  expect(inset()).toBe(false)
+})
+
 it('routes camera changes without changing attitude and remembers a manual pause across settings', () => {
   const { dispatch, play, ship, run, store } = rig()
   const q = { ...ship.attitude }
@@ -405,6 +844,101 @@ it('brakes the real 100,000× coast before ignition and never fires an unarmed n
   expect(ship.fuel).toBe(18000)
   expect(t.current().nodes).toHaveLength(0)
   expect(r.play.read().message).toContain('Burn time passed')
+})
+
+function distant(r: Rig, prograde = 10) {
+  const start = r.t.current().time
+  const nodes = [burn(start + 2700, prograde), burn(start + 3000)]
+  r.dispatch({ type: 'panel', panel: 'orbit' })
+  r.dispatch({ type: 'burn', nodes })
+  expect(settle(r).planner).toMatchObject({ state: 'ready', coastRate: 1000, guidance: null })
+  expect(r.t.nav.warp).toBe(1)
+  r.dispatch({ type: 'execute' })
+  expect(r.t.planning.display).toMatchObject({ coasting: true, guidance: { phase: 'waiting' } })
+  expect(r.t.nav.warp).toBe(1000)
+  return nodes
+}
+
+it('coasts a distant Execute to alignment, then flies only the first burn at 1×', () => {
+  const r = rig(false, false)
+  const { t, run, ship, play, dispatch } = r
+  const nodes = distant(r, 250)
+  const ignition = t.planning.display.guidance!.ignition
+  run(12)
+  expect(t.current().rails).toBe(true)
+  dispatch({ type: 'slower' })
+  run(12)
+  expect(t.nav.warp).toBe(100)
+  dispatch({ type: 'warp', factor: 100000 })
+  run(2)
+  expect(t.current().time).toBeCloseTo(ignition - 40, 7)
+  expect(t.current()).toMatchObject({
+    warp: 1,
+    rails: false,
+    ship: { fuel: 18000, hold: 'target' },
+  })
+  expect(t.planning.display).toMatchObject({ coasting: false, guidance: { phase: 'aligning' } })
+  dispatch({ type: 'faster' })
+  expect(play.read().message).toContain('Aligning')
+  run(35 * 60)
+  dispatch({ type: 'faster' })
+  expect(play.read().message).toContain('Waiting for ignition')
+  expect(t.nav.controls.throttle).toBe(0)
+  expect(ship.fuel).toBeGreaterThan(17990)
+  for (let i = 0; i < 400 && t.nav.controls.throttle === 0; i++) play.step(dt)
+  expect(t.nav.controls.throttle).toBeGreaterThan(0)
+  expect(t.current().time).toBeCloseTo(t.planning.display.guidance!.ignition + dt, 7)
+  dispatch({ type: 'faster' })
+  expect(play.read().message).toContain('Firing')
+  for (let i = 0; i < 1800 && t.planning.display.guidance; i++) play.step(dt)
+  expect(play.read().message).toContain('Burn complete')
+  expect(t.nav.warp).toBe(1)
+  expect(t.nav.nodes).toEqual(nodes.slice(1))
+  play.dispose()
+})
+
+it.each(['steer', 'abort', 'target'])('hands the coast back at 1× on %s', (command) => {
+  const r = rig()
+  const { dispatch, keys, play, run, ship, t } = r
+  const nodes = distant(r)
+  run(30)
+  dispatch({ type: 'pause' })
+  const time = t.current().time
+  run(60)
+  expect(t.current().time).toBe(time)
+  if (command === 'abort') dispatch({ type: 'abortBurn' })
+  dispatch({ type: 'pause' })
+  if (command === 'steer') keys.pitch = 1
+  if (command === 'target') dispatch({ type: 'target', id: 'moon' })
+  play.step(dt)
+  expect(t.current().time).toBeCloseTo(time + dt, 8)
+  expect(t.nav).toMatchObject({ warp: 1, rails: false, nodes, controls: { throttle: 0 } })
+  expect(t.planning.display).toMatchObject({ coasting: false, guidance: null })
+  expect(ship.hold).toBe('manual')
+  if (command === 'steer') expect(t.nav.controls.pitch).toBe(1)
+  else expect(ship.fuel).toBe(18000)
+  play.dispose()
+})
+
+it('disarms the coast on reaching the real air boundary and never reapplies warp', () => {
+  const r = rig()
+  const { ship, t, run, play } = r
+  // A ballistic ellipse dipping into air can still have a complete chart.
+  const high = earth.radius + 400000
+  const low = earth.radius + 60000
+  const ratio = Math.sqrt((2 * low) / (high + low))
+  ship.velocity.x *= ratio
+  ship.velocity.y *= ratio
+  ship.velocity.z *= ratio
+  const nodes = distant(r)
+  for (let i = 0; i < 180 && t.nav.warp > 1; i++) play.step(dt)
+  expect(t.stats().reason).toBe('atmosphere')
+  expect(t.current()).toMatchObject({ warp: 1, nodes, ship: { fuel: 18000 } })
+  expect(t.planning.display.guidance).toBeNull()
+  expect(run(5).message).toContain('atmosphere')
+  expect(t.nav.warp).toBe(1)
+  expect(t.nav.controls.throttle).toBe(0)
+  play.dispose()
 })
 
 it('delivers a finite burn with an ignition split and never executes a second node on its own', () => {

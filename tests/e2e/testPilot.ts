@@ -88,6 +88,16 @@ export async function enter(page: Page, fresh: boolean, pilot?: Pilot) {
       )
     await pilot.signIn(page)
   } else await page.goto('/play?mode=sol')
+  if (fresh) {
+    // An occupied Earth slot (local or cloud) now requires an explicit
+    // choice before we can inspect it from a fresh, unedited preview.
+    const restart = button(page, 'Start over…')
+    await expect(restart.or(page.locator('body[data-flight=active]'))).toBeVisible(ready)
+    if (await restart.isVisible()) {
+      await restart.click()
+      await button(page, 'Start flight').click()
+    }
+  }
   await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', ready)
 }
 

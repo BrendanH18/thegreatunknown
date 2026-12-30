@@ -2,8 +2,8 @@ import { expect, it } from 'vitest'
 import type { Body, Meeting, Port, PortId, Ship, Vec3 } from '../core/contracts'
 import { dockReading, portIds, portPose, stagingRange } from '../core/ports'
 import { arrivalTime as time, arrive } from '../flight/arrival'
-import { checkOrbit } from '../flight/journeyOrbit'
-import { createShip } from '../ship'
+import { checkOrbit, insertion } from '../flight/journeyOrbit'
+import { createPilot, createShip } from '../ship'
 import { solarSystem } from '../universe'
 import { createEphemeris } from './ephemeris'
 import { conic, kepler } from './kepler'
@@ -29,6 +29,7 @@ function quote(port: Port, ship: Ship, epoch = time, level = 0) {
   expect(ship).toEqual(before)
   if (!result.ok) throw new Error(result.message)
   const { trip } = result
+  expect(trip.tow).toBeUndefined()
   expect(trip.departure).toBe(epoch)
   expect(trip.arrival).toBeGreaterThan(epoch)
   expect(trip.deltaV).toBeGreaterThan(0)
@@ -60,6 +61,29 @@ it.each(portIds)('rejoins a moving %s port from beyond visual range', (id) => {
   expect(trip.position).not.toBe(ship.position)
   expect(trip.velocity).not.toBe(ship.velocity)
   expect(trip.deltaV).toBeLessThan(15)
+})
+
+it('can pay to meet Meridian after a return jump throughout a sidereal day', () => {
+  const port = makePort(sol, 'earth')!
+  const destination = {
+    star: sol.star,
+    label: 'Sol',
+    available: true,
+    startId: null,
+    estimates: undefined,
+  }
+  const pilot = createPilot()
+  const day = (2 * Math.PI) / earth.spinRate
+  for (let i = 0; i < 96; i++) {
+    const epoch = time + 60 + (i * day) / 96
+    const ship = insertion(sol, destination, epoch)
+    ship.fuel = 3054 // After two 500 kg jumps on the Moon survey round trip.
+    pilot.refresh(ship, 0)
+    const trip = quote(port, ship, epoch)
+    expect(trip.deltaV).toBeLessThan(10)
+    expect(ship.fuel - trip.fuel).toBeGreaterThan(3000)
+  }
+  pilot.dispose()
 })
 
 it('replans from a late Earth pass and refuses an invalid future port pose', () => {
@@ -199,9 +223,31 @@ it('rechecks fuel and uses a longer coast when the direct burns would spend the 
   expect(available - slow.deltaV).toBeGreaterThanOrEqual(25)
   expect(available - quick.deltaV).toBeLessThan(25)
   ship.fuel = 34
+  const assisted = planMeeting(sol, port, ship, time, 0)
+  expect(assisted).toMatchObject({
+    ok: true,
+    trip: { ...slow, fuel: 0, tow: { required: slow.deltaV + 25, supply: 6 } },
+  })
+})
+
+it.each(portIds)('uses the same verified coast and staging at %s with an empty tank', (id) => {
+  const { port, ship } = missed(id, -80_000)
+  const paid = quote(port, ship)
+  ship.fuel = 0
+  const before = structuredClone(ship)
   expect(planMeeting(sol, port, ship, time, 0)).toMatchObject({
-    ok: false,
-    message: expect.stringMatching(/fuel.*approach/),
+    ok: true,
+    trip: { ...paid, fuel: 0, tow: { required: paid.deltaV + 25, available: 0, supply: 40 } },
+  })
+  expect(ship).toEqual(before)
+})
+
+it('supplies no extra fuel when stranded with enough for the last leg', () => {
+  const { port, ship } = missed('jupiter', 1e8)
+  ship.fuel = 100
+  expect(planMeeting(sol, port, ship, time, 0)).toMatchObject({
+    ok: true,
+    trip: { fuel: 0, tow: { supply: 0 } },
   })
 })
 
@@ -279,8 +325,7 @@ it('never advances the last kilometre or accepts an unsafe starting state', () =
     [{ ...ship, velocity: times(ship.velocity, 1.5) }, /bound orbit/],
     [{ ...ship, velocity: times(ship.velocity, 0.9) }, /periapsis/],
     [{ ...ship, velocity: vec() }, /orbit/],
-    [{ ...ship, fuel: 0 }, /fuel/],
-    [{ ...ship, fuel: 0.2 }, /fuel/],
+    [{ ...ship, fuel: -0.2 }, /fuel/],
     [{ ...ship, fuel: NaN }, /fuel/],
     [{ ...ship, angularVelocity: vec(Infinity) }, /Invalid/],
   ] as const) {
@@ -289,6 +334,11 @@ it('never advances the last kilometre or accepts an unsafe starting state', () =
       ok: false,
       message: expect.stringMatching(reason),
     })
+    if (candidate.fuel > 0)
+      expect(planMeeting(sol, port, { ...candidate, fuel: 0 }, time, 0)).toMatchObject({
+        ok: false,
+        message: expect.stringMatching(reason),
+      })
     expect(candidate).toEqual(before)
   }
   expect(planMeeting(sol, port, ship, time, 4).ok).toBe(false)

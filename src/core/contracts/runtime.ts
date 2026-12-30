@@ -1,6 +1,7 @@
 import type { AutopilotDisplay, AutopilotRequest } from './autopilot'
 import type { Outfit, StationView } from './ports'
 import type { PracticeApproach } from './landing'
+import type { OrbitReading } from './missions'
 import type { ExcursionDisplay } from './expedition'
 import type { PlanningDisplay } from './planning'
 import type {
@@ -227,11 +228,29 @@ export interface Flight {
   readonly trajectory: Borrowed<Trajectory> | null
 }
 
+/** Local survey durability, independent of cloud sync and later edits to the ship. */
+export type SurveySave =
+  | 'ready'
+  | 'approach'
+  | 'blocked'
+  | 'blockedWithRewards'
+  | 'landingWithRewards'
+  | 'pending'
+  | 'stale'
+  | 'storage'
+  | 'pilot'
+
 export interface Session {
+  /** The short phone's steering tray carries the side readings of the cockpit. */
+  readonly trayInstruments?: boolean
+  /** Installed only after the live flight takes ownership of its slot. */
+  readonly surveySave?: (() => SurveySave) | undefined
   /** Compact in-flight instruction. Safety, pilot input and tutorial messages take precedence. */
   readonly assignment?: string
   /** Scan takes precedence over collecting dust while this target needs a fresh pass. */
   readonly reading?: boolean
+  /** The first reading while Two bearings is waiting for a second one. */
+  readonly firstBearing?: OrbitReading | null
   readonly flight: Flight
   readonly planner?: PlanningDisplay
   /** Absent in fixtures without a flight computer. */
@@ -242,6 +261,8 @@ export interface Session {
   readonly journal: Journal
   readonly scanProgress: number
   readonly message: string
+  /** Thermal and landing status, including trim changes, yield to critical flight warnings. */
+  readonly messageIsStatus?: boolean
   readonly debug: Readonly<Record<string, Stats>> | null
 }
 

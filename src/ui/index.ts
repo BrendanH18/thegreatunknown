@@ -1,14 +1,31 @@
 import type { FlightSoundControls } from '../audio/flightSound'
-import type { AutopilotDisplay, BurnPhase, Dispatch, Hud, Session } from '../core/contracts'
-import { flightWarning } from '../game/guide'
+import type {
+  AutopilotDisplay,
+  BurnPhase,
+  Dispatch,
+  Hold,
+  Hud,
+  LandingDisplay,
+  Mode,
+  Session,
+  SurveySave,
+} from '../core/contracts'
+import { missedBurn } from '../core/burns'
+import { wholeReading } from '../core/labels'
+import { surfaceReminder } from '../core/landing'
+import { bearingSteps } from '../core/missions'
+import { burnArmed, complete, flightWarning, returnHint, stationHint } from '../game/guide'
+import { targetName } from '../game/targetName'
 import { controls } from './controls'
 import { entryInstruments, type EntrySource } from './entry'
 import { glass } from './glass'
 import { engaged, guidanceBox } from './guidance'
+import { canBrake, inLandingRange, trimRisk, unassistedRisk } from './landingRisk'
 import { lessonView, closedEditor, type LessonAdapter } from './lesson'
 import { focusFlight, menus } from './menus'
 import { disable, key, measure, write as writeText, writeReading } from './readings'
 import { createSettings } from './settings'
+import { locationNotice } from './locationNotice'
 import { surveyReadout } from './surveyReadout'
 import { flightPress } from './touch'
 import type { createAutopilot } from './autopilot'
@@ -34,6 +51,223 @@ const charts = {
   autopilot: ['Autopilot', 'Autopilot'],
 } as const
 const cancelReminder = ' · scan again to cancel'
+const emptyFuel = 'Fuel empty · No thrust'
+
+// Periapsis assumes a coast. A surface controller can coast deliberately
+// before braking, while Manual and Level leave the throttle to the pilot.
+function controlledLanding(landing: LandingDisplay) {
+  const { mode, reading, throttle, hover } = landing
+  if (landing.settling) return true
+  if (landing.fuel <= 0 || !landing.canFly) return false
+  if (mode === 'ascent') return true
+  const upright = Math.cos((reading.tilt * Math.PI) / 180)
+  if (mode === 'approach' || mode === 'rate') {
+    // The landing pilot inhibits thrust below this vertical projection.
+    return !landing.message.startsWith('Impact ') && upright >= 0.7
+  }
+  return !trimRisk(reading, throttle, hover, upright)
+}
+
+// These actions are short enough to keep the risk and the remedy on
+// the same line. Never replace another body's forecast or a thrust fault.
+function bearingAction({ assignment, flight, planner, firstBearing }: Session) {
+  if (
+    !firstBearing ||
+    firstBearing.bodyId !== flight.primary.body.id ||
+    planner?.guidance ||
+    flight.controls.throttle
+  )
+    return
+  if (flight.nodes.length) {
+    if (flight.ship.fuel && assignment === bearingSteps.review) return 'Orbit → Review burn'
+    return
+  }
+  // A reading needs no propellant. At warp the mission asks for 1×
+  // before it checks the selected target.
+  if (assignment?.endsWith('Return to 1× to scan'))
+    return flight.target?.body.id === firstBearing.bodyId
+      ? 'Return to 1× to scan'
+      : bearingSteps.target
+  if (assignment?.endsWith(bearingSteps.scan)) return 'Scan at 1×'
+  if (assignment?.endsWith(bearingSteps.target)) return bearingSteps.target
+  if (!flight.ship.fuel) return
+  switch (assignment) {
+    case bearingSteps.plan:
+      return 'Orbit → Survey course'
+    case bearingSteps.brake:
+      return 'Brake climb · Check Up'
+    case bearingSteps.escape:
+      return 'Check escape in Orbit'
+    case bearingSteps.prepare:
+      return 'Prepare to land'
+  }
+  return landingStep(assignment)
+}
+
+function landingStep(assignment: Session['assignment']) {
+  if (assignment === bearingSteps.slow || assignment === bearingSteps.slowing) return assignment
+  if (assignment === bearingSteps.land) return 'Landing → Approach'
+}
+
+function heldSurveyWarning(assignment: string, warning: string) {
+  // Rate can command zero thrust while gravity slows a climb. The
+  // primary's coast forecast still applies in both parts of the hold.
+  if (!warning.startsWith('Impact risk') && !warning.startsWith('Terrain risk')) return
+  const risk = warning.startsWith('Impact') ? 'Impact risk' : 'Terrain risk'
+  if (assignment.endsWith(bearingSteps.scan))
+    return (warning.endsWith('without thrust') ? warning : risk) + ' · Scan at 1×'
+  if (assignment.endsWith(bearingSteps.target)) return risk + ' · ' + bearingSteps.target
+  const step = assignment === bearingSteps.coastFromFlight ? assignment : landingStep(assignment)
+  if (step) return risk + ' · ' + step
+}
+
+// One borrowed readout per HUD, reused across flight samples.
+export function createFlightAlert() {
+  const result = {
+    throttle: 0,
+    message: '',
+    warning: undefined as string | undefined,
+    critical: false,
+  }
+  return (session: Session, deckOpen: boolean, landing: LandingDisplay | null | undefined) => {
+    const { flight } = session
+    const { ship, controls } = flight
+    const delivered = landing?.throttle ?? controls.throttle
+    const demand = landing?.throttleDemand ?? delivered
+    const dry = ship.fuel === 0
+    const throttle = dry ? 0 : 100 * delivered
+    const forecast = flightWarning(
+      flight,
+      landing ? (delivered > 0 && !dry ? 'powered' : 'unpowered') : undefined,
+    )
+    const auto = engaged(session.autopilot)
+    const descent = auto?.request?.program === 'descend'
+    const guided = descent && canBrake(flight, landing)
+    // A coast through the primary is expected under active braking. Keep
+    // independent forecasts for other bodies and failures of the controller.
+    const hazard =
+      (guided || landing?.settling) &&
+      (forecast?.startsWith('Impact risk') || forecast?.startsWith('Terrain risk'))
+        ? undefined
+        : forecast
+    const controlled = !!landing && !descent && controlledLanding(landing)
+    const fastRate =
+      controlled &&
+      !landing.settling &&
+      landing.mode === 'rate' &&
+      landing.vertical < -0.7 &&
+      landing.reading.gap < 40
+    const landingRisk = !!landing && (!controlled || fastRate)
+    const unsafeDescent =
+      !deckOpen &&
+      !guided &&
+      !flight.paused &&
+      !ship.landed &&
+      ship.integrity > 0 &&
+      (landing ? landingRisk && inLandingRange(flight, landing) : unassistedRisk(flight))
+    const collision = !!hazard && (hazard.startsWith('Impact ') || hazard.startsWith('Terrain '))
+    const emptyTank = dry && demand > 0 && !flight.excursion
+    const critical =
+      emptyTank ||
+      unsafeDescent ||
+      (collision && (!landing || hazard.startsWith('Impact forecast') || landingRisk))
+    // During the last metres of a manual descent the trim itself can
+    // be insufficient. The ship is already firing, so say what to check.
+    const lowTrim =
+      critical &&
+      (landing?.mode === 'manual' || landing?.mode === 'level') &&
+      delivered > 0 &&
+      !dry &&
+      hazard?.startsWith('Impact risk')
+    let warning = emptyTank && !collision ? emptyFuel : hazard
+    if (unsafeDescent && fastRate) warning = 'Slow descent to 0.5 m/s'
+    else if (unsafeDescent || lowTrim)
+      warning = delivered > 0 && !dry ? 'Impact risk · Check thrust' : 'Impact risk · Thrust off'
+    const coastRisk =
+      warning === 'Impact risk · Check periapsis'
+        ? 'Impact risk'
+        : warning === 'Terrain risk · Check predicted path'
+          ? 'Terrain risk'
+          : undefined
+    const action = !deckOpen && !landing && !auto && coastRisk ? bearingAction(session) : undefined
+    if (action) warning = coastRisk + ' · ' + action
+    // A closed deck leaves Rate in control. Show the next survey step
+    // in place of its standing reminder, even if the orbit is now clear.
+    const heldAssignment =
+      !deckOpen &&
+      !auto &&
+      !critical &&
+      controlled &&
+      landing.mode === 'rate' &&
+      session.firstBearing?.bodyId === flight.primary.body.id &&
+      session.assignment
+    const surveyWarning =
+      heldAssignment && warning ? heldSurveyWarning(heldAssignment, warning) : undefined
+    // Repeating an input (including Scan or a rejected warp request)
+    // must not hide a live impact warning for the rest of a descent.
+    // A heading refusal is also a status. Keep it visible during a safe
+    // hold, then resume the survey cue when the standing reminder returns.
+    const message =
+      unsafeDescent ||
+      (critical && session.messageIsStatus) ||
+      (heldAssignment && (!warning || surveyWarning) && session.message === surfaceReminder)
+        ? ''
+        : session.message
+    result.throttle = throttle
+    // After Cut even the ordinary mission objective may describe a coast.
+    result.message =
+      action && message === missedBurn
+        ? 'Burn missed · ' + action
+        : message || (!warning && landing?.settling ? 'Gear settling' : '')
+    result.warning = surveyWarning ?? warning
+    result.critical = critical
+    return result
+  }
+}
+
+const saveWarnings: Record<SurveySave, readonly [string, string]> = {
+  ready: ['', ''],
+  approach: [
+    'Land to autosave',
+    'Land or reach open space to save new rewards. Wait for autosave before reloading.',
+  ],
+  blocked: [
+    'Autosave paused',
+    'New rewards at risk. Wait for autosave before reloading. Check New & saved flights for details.',
+  ],
+  blockedWithRewards: [
+    'Reload loses rewards',
+    'Autosave paused. Wait for autosave before reloading. Check New & saved flights for details.',
+  ],
+  landingWithRewards: [
+    'Land to save rewards',
+    'Reload loses rewards. Land or reach open space, then wait for autosave before reloading.',
+  ],
+  pending: ['Rewards unsaved', 'Wait to reload until the local save finishes.'],
+  stale: [
+    'Save changed\nReload loses rewards',
+    'This tab cannot save. Open Flights, then New & saved flights to load the changed flight.',
+  ],
+  storage: [
+    'Check storage\nReload risks rewards',
+    'Autosave unavailable. Check browser storage and free space on this device.',
+  ],
+  pilot: [
+    'Pilot changed\nReload loses rewards',
+    'This flight cannot save. Reopen the game with the correct pilot.',
+  ],
+}
+const deckWarning: Record<SurveySave, string> = {
+  ready: '',
+  approach: 'Land to autosave',
+  blocked: 'Autosave paused · Wait to reload',
+  blockedWithRewards: 'Reload loses rewards',
+  landingWithRewards: 'Unsaved · Land to save rewards',
+  pending: 'Rewards unsaved · Wait to reload',
+  stale: 'Save changed · Reload loses rewards',
+  storage: 'Check storage · Reload risks rewards',
+  pilot: 'Pilot changed · Reload loses rewards',
+}
 
 export function createHud(
   root: HTMLElement,
@@ -48,7 +282,11 @@ export function createHud(
   landing?: () => void,
   station?: () => void,
   sound?: FlightSoundControls,
+  surface?: () => LandingDisplay | null,
+  rejectedLocation?: Mode,
 ): Hud & {
+  trayInstruments(paused: boolean): boolean
+  dismissPanel(): void
   landingVisible(visible: boolean): void
   stationVisible(visible: boolean): void
 } {
@@ -78,13 +316,17 @@ export function createHud(
   const toggle = find('.controls')
   const instruments = entry && entryInstruments(hud, toggle, entry, lifetime.signal)
   const mission = find('.mission')
+  const notice = rejectedLocation && locationNotice(mission, rejectedLocation)
   const guidance = find('.guidance')
   const readGuidance = guidanceBox(guidance)
   let phase: BurnPhase | undefined
   let stage: AutopilotDisplay['phase'] | undefined
+  let coastSpeed: AutopilotDisplay['fastCoast']
   let leg: string | undefined
   let command: 'abortBurn' | 'disengage' | undefined
   const pilot = controls(find('.axes'), dispatch, lifetime.signal)
+  const { damp, holds } = pilot
+  let attitude: Hold = 'manual'
   const choose = find<HTMLButtonElement>('.choose')
   const frame = find<HTMLButtonElement>('.frameTarget')
   const picker = menus(
@@ -105,9 +347,38 @@ export function createHud(
   )
   let targetId: string | undefined
   const scan = find<HTMLButtonElement>('.scan')
+  const saveWait = find('.saveWait')
   const readSurvey = surveyReadout(scan, instrument)
   const slower = find<HTMLButtonElement>('.slower')
   const faster = find<HTMLButtonElement>('.faster')
+  const warpControls = find('.warp')
+  const navigation = find('header nav')
+  const narrow = matchMedia('(max-width: 470px)')
+  const short = matchMedia('(480px <= height < 640px)')
+  // Credits and sound take the bottom of the paused view, raising the keys.
+  const shortPause = matchMedia('(480px <= height <= 830px)')
+  const detail = find('.detail')
+  // On phones guidance occupies the normal warp row. Replace its duplicate
+  // rate with the same controls, keeping their tab order ahead of Disengage.
+  function placeWarp(inline: boolean) {
+    if (inline === (warpControls.parentElement === guidance)) return
+    if (inline) find('.abort').before(warpControls)
+    else navigation.before(warpControls)
+  }
+  // Rotation can cross the phone breakpoint between instrument samples.
+  // Move the controls with the layout so they never cover the countdown.
+  function placeCoastWarp() {
+    const kind = guidance.dataset.auto
+    placeWarp(
+      !guidance.hidden &&
+        (kind === 'coasting' || kind === 'planning') &&
+        !paused &&
+        tray.hidden &&
+        !picker.dialog.open &&
+        narrow.matches,
+    )
+  }
+  narrow.addEventListener('change', placeCoastWarp, { signal: lifetime.signal })
   const power = find<SVGElement>('.power')
   const names = new Map<string, string>()
   let indexed: WeakSet<Session['journal']['discoveries']> | undefined
@@ -129,6 +400,8 @@ export function createHud(
   let takingReading = false
   let discoveries = 0
   let collected = 0
+  let receipt = ''
+  let deckReceipt = ''
   function lessonEditor() {
     return panelView && 'lessonEditor' in panelView ? panelView.lessonEditor() : closedEditor
   }
@@ -154,7 +427,10 @@ export function createHud(
     dialog.style.pointerEvents = 'auto'
     const back = document.createElement('button')
     back.textContent = `Loading ${name.toLowerCase()}… Return to flight`
-    const close = () => dispatch({ type: 'panel', panel: 'flight' })
+    const close = () => {
+      if (chart !== dialog) return
+      dispatch({ type: 'panel', panel: 'flight' })
+    }
     back.onclick = close
     dialog.oncancel = (e) => {
       e.preventDefault()
@@ -197,17 +473,27 @@ export function createHud(
       },
     )
   }
-  function closeChart() {
+  function dismissPanel() {
     if (panelView && 'dispose' in panelView) panelView.dispose()
     chart?.close()
     chart?.remove()
     chart = panelView = activeChart = undefined
+    settings?.dispose()
+    settings = undefined
   }
   function expand(open: boolean) {
     tray.hidden = !open
     toggle.setAttribute('aria-expanded', String(open))
-    if (!open) pilot.clear()
+    if (!open) {
+      cancelDamp()
+      pilot.clear()
+    }
     next = 0
+  }
+  // A paused landing temporarily hides the steering tray. Keep its open
+  // state for Resume and the header layout, but let Escape reach flight.
+  function pausedLanding() {
+    return paused && hud.classList.contains('landingOpen')
   }
   toggle.onclick = () => expand(!!tray.hidden)
   // W1 suspends flight keys while UI has focus. Keep keyboard focus visible,
@@ -225,7 +511,7 @@ export function createHud(
     if (event.repeat && event.key === 'Enter') event.preventDefault()
     if (
       !event.defaultPrevented &&
-      tray.hidden &&
+      (tray.hidden || pausedLanding()) &&
       event.key === 'Escape' &&
       event.target instanceof HTMLElement
     ) {
@@ -237,7 +523,15 @@ export function createHud(
   window.addEventListener(
     'keydown',
     (event) => {
-      if (tray.hidden || event.key !== 'Escape') return
+      if (
+        tray.hidden ||
+        event.key !== 'Escape' ||
+        pausedLanding() ||
+        picker.dialog.open ||
+        event.defaultPrevented ||
+        event.isComposing
+      )
+        return
       if (
         event.target !== document.body &&
         !(event.target instanceof HTMLCanvasElement) &&
@@ -245,8 +539,9 @@ export function createHud(
       )
         return
       event.preventDefault()
+      if (event.repeat) return
       expand(false)
-      toggle.focus()
+      focusFlight()
     },
     { capture: true, signal: lifetime.signal },
   )
@@ -274,7 +569,10 @@ export function createHud(
       if (button.disabled || hud.hidden || picker.dialog.open || lifetime.signal.aborted) return
       // W1 clears held keys when a HUD control takes focus.
       button.focus({ preventScroll: true })
-      expand(false)
+      // Frame and heading selection leave the steering tray available.
+      // End captured axes even when the tray stays on screen.
+      if (button === frame || button === holds) pilot.clear()
+      else if (!pausedLanding()) expand(false)
       action()
     }
     button.onpointerdown = (event) => {
@@ -339,6 +637,12 @@ export function createHud(
     dispatch({ type: 'frameTarget' })
     focusFlight()
   })
+  const cancelDamp = flightPress(
+    damp,
+    lifetime.signal,
+    () => !hud.hidden && !tray.hidden && !picker.dialog.open,
+    () => dispatch({ type: 'hold', hold: 'damp' }),
+  )
   if (accounts)
     bindAction(find<HTMLButtonElement>('.account'), () =>
       dispatch({ type: 'panel', panel: 'account' }),
@@ -347,13 +651,16 @@ export function createHud(
     [choose, 'targets'],
     [maps, 'charts'],
     [flights, 'flights'],
+    [holds, 'holds'],
   ] as const) {
     if (trigger)
       bindAction(trigger, () => {
         cancelAbort()
         cancelRecenter()
         cancelSurvey()
-        picker.show(kind, choose.value)
+        cancelDamp()
+        placeWarp(false) // The picker borrows guidance, but not the warp controls.
+        picker.show(kind, choose.value, attitude, command)
       })
   }
   find('.settings').onclick = () => dispatch({ type: 'panel', panel: 'settings' })
@@ -379,23 +686,57 @@ export function createHud(
   for (const type of ['slower', 'faster', 'pause', 'cycleView'] as const)
     find('.' + type).onclick = () => dispatch({ type })
 
+  const alert = createFlightAlert()
   function sample(session: Session) {
     const {
       flight,
       view,
       journal,
       settings: { bindings },
-      message,
       scanProgress,
     } = session
     const { ship, primary, target, sources, warp, rails, controls } = flight
     const { x, y, z } = ship.velocity
-    const throttle = Math.round(100 * controls.throttle)
+    // A pilot may close the landing deck to scan or walk. Keep the
+    // instruments relative to the ground while the ship is supported
+    // or flying on surface trim, even on a rotating world.
+    const deckOpen = hud.classList.contains('landingOpen')
+    const landing = deckOpen ? null : surface?.()
+    const ground = landing?.reading
+    // Input stays live at burnout. The instruments describe available
+    // thrust, matching the cockpit, plume and engine sound.
+    const { throttle, message, warning, critical } = alert(session, deckOpen, landing)
+    const dry = ship.fuel === 0
     displayedView = view
     firing = Boolean(controls.throttle)
     samples++
     const burn = session.planner?.guidance
     const auto = engaged(session.autopilot)
+    // Guidance is the fallback for standalone HUDs without a live writer.
+    const waiting =
+      auto?.phase === 'burning' || auto?.phase === 'steering' || burn?.phase === 'burning'
+    const risk = journeys ? (session.surveySave?.() ?? (waiting ? 'blocked' : 'ready')) : 'ready'
+    const [warningText, help] = saveWarnings[risk]
+    write('#save-help', help)
+    if (scan.title !== help) {
+      scan.title = help
+      saveWait.classList.toggle('extended', warningText.includes('\n'))
+    }
+    if (
+      samples > 1 &&
+      (journal.discoveries.length > discoveries || journal.sampled.length > collected)
+    ) {
+      receipt = message
+      deckReceipt = journal.sampled.length > collected ? 'Sample unsaved' : 'Survey unsaved'
+    }
+    if (risk === 'ready' || receipt !== message) receipt = ''
+    const compact =
+      receipt && risk === 'landingWithRewards'
+        ? deckReceipt + ' · Land to save'
+        : receipt && risk === 'blockedWithRewards'
+          ? deckReceipt + ' · Wait to reload'
+          : deckWarning[risk]
+    writeText(saveWait, hud.classList.contains('landingOpen') ? compact : warningText)
     const offered = auto ? 'disengage' : burn ? 'abortBurn' : undefined
     // A held press belongs only to the command the pilot saw.
     if (command && command !== offered) cancelAbort()
@@ -404,29 +745,63 @@ export function createHud(
     command = offered
     phase = burn?.phase
     stage = auto?.phase
+    coastSpeed = auto?.fastCoast
     leg = auto?.label
     readGuidance(session)
-    write('.factor', paused ? 'Paused' : warp + '×')
+    placeCoastWarp()
+    const fast = auto?.fastCoast
+    const canFastForward = fast === 'available'
+    write('.factor', paused ? 'Paused' : fast === 'active' ? 'Fast' : warp + '×')
     const capped = auto && auto.cap < 100000
-    write('.warp small', capped ? 'Max ' + auto.cap + '×' : 'Time warp')
+    write(
+      '.warp small',
+      capped
+        ? 'Max ' + auto.cap + '×'
+        : canFastForward
+          ? 'Fast →'
+          : fast === 'armed'
+            ? 'Fast set'
+            : 'Time warp',
+    )
     // With the autopilot engaged they set its cap, also while it holds 1×.
     disable(slower, paused || (auto?.cap ?? warp) <= 1)
-    disable(faster, paused || (auto ? auto.cap : burn ? Infinity : warp) >= 100000)
+    disable(
+      faster,
+      paused ||
+        (!canFastForward &&
+          (auto ? auto.cap : burn && !session.planner?.coasting ? Infinity : warp) >= 100000),
+    )
     write('.cycleView span', view)
     hud.classList.toggle('cockpit', view === 'cockpit')
     hud.classList.toggle('walking', !!flight.excursion)
-    const warning = flightWarning(flight)
-    const objective = warning || session.assignment || journal.objective
+    const fuelHint =
+      !message &&
+      !warning &&
+      !session.assignment &&
+      !landing &&
+      !hud.classList.contains('landingOpen') &&
+      !hud.classList.contains('stationOpen') &&
+      !guide?.instructing() &&
+      (stationHint(session) ?? returnHint(session))
+    const assignment = burn && session.assignment === bearingSteps.review ? '' : session.assignment
+    const objective = warning || assignment || fuelHint || journal.objective
+    const homecoming = !!fuelHint && primary.body.id === 'earth' && journal.objective === complete
+    const objectiveLabel = homecoming ? 'Survey complete' : 'Objective'
+    mission.classList.toggle('homecoming', homecoming)
+    // A transient log entry can occupy this same status region. Only mark
+    // the warning when it is the text actually on the instruments.
+    mission.classList.toggle('warning', !message && !!warning)
+    mission.classList.toggle('critical', !message && critical)
     write(
       '.mission small',
       message
         ? 'Flight log'
         : warning
           ? 'Flight warning'
-          : session.assignment
+          : assignment
             ? 'Mission'
             : objective
-              ? 'Objective'
+              ? objectiveLabel
               : '',
     )
     // Keep the complete status announcement even when the compact Cancel
@@ -434,44 +809,78 @@ export function createHud(
     const reminder = scanProgress > 0 && message.endsWith(cancelReminder)
     write(
       '.objectiveText',
-      reminder ? message.slice(0, -cancelReminder.length) : message || objective,
+      receipt
+        ? 'Unsaved · ' + receipt
+        : reminder
+          ? message.slice(0, -cancelReminder.length)
+          : message || objective,
     )
     write('.cancelReminder', reminder ? cancelReminder : '')
-    const empty = !message && !warning && (!!offered || !objective)
+    // The lesson already names the armed burn and how to cancel. Keep
+    // the log for free flight, hidden tips and any other feedback.
+    const duplicate = message === burnArmed && !!guide?.explainsBurn()
+    const empty = duplicate || (!message && !warning && (!!offered || !objective))
     mission.classList.toggle('feedback', !!message || !!warning)
     if (mission.hidden !== empty) mission.hidden = empty
-    // Progression replaces these lists on discovery, rename and collection.
-    // A weak identity check also catches a same-length replacement on load.
-    if (discoveries !== journal.discoveries.length || !indexed?.has(journal.discoveries)) {
+    // A jump can change the local catalogue without changing any discoveries.
+    // Compare only copied IDs, never retain a borrowed frame.
+    let changed = picker.targets.length !== sources.length + 1
+    for (let i = 0; !changed && i < sources.length; i++)
+      changed = picker.targets[i + 1]!.id !== sources[i]!.body.id
+    if (
+      changed ||
+      discoveries !== journal.discoveries.length ||
+      !indexed?.has(journal.discoveries)
+    ) {
       names.clear()
       for (const d of journal.discoveries) names.set(d.bodyId, d.name)
+      // Slot zero clears the target. Keep aliases on their original IDs.
+      for (let i = 0; i < sources.length; i++) {
+        const { body } = sources[i]!
+        const alias = names.get(body.id)
+        const name = alias ? targetName(body, alias, sources) : body.name
+        if (alias) names.set(body.id, name)
+        picker.targets[i + 1] = { id: body.id, name }
+      }
+      picker.targets.length = sources.length + 1
       indexed = new WeakSet([journal.discoveries])
     }
     write('.state small', names.get(primary.body.id) ?? primary.body.name)
+    attitude = ship.hold
+    const unavailable = paused || !!ship.landed
+    // Surface assist can keep flying after the pilot closes its deck.
+    // The dedicated Damp action can still level a manually trimmed ship.
+    const holdsOff = unavailable || !!landing
+    disable(holds, holdsOff)
+    disable(damp, unavailable)
+    if (holdsOff && picker.dialog.open && picker.dialog.dataset.kind === 'holds') picker.close()
+    const damping = !command && !landing && attitude === 'damp'
+    if (damp.ariaPressed !== String(damping)) damp.ariaPressed = String(damping)
+    const steering = auto ? 'Auto' : burn ? 'Guided' : (landing?.mode ?? ship.hold)
     write(
       '.state small:last-child',
-      (ship.landed ? 'Landed' : ship.hold) + (rails ? ' · Rails' : ''),
+      (ship.landed ? 'Landed' : steering) + (rails ? ' · Rails' : ''),
     )
-    write('.altLabel', flight.clearance === undefined ? 'Altitude' : 'AGL')
-    reading('.alt', measure(flight.clearance ?? flight.altitude))
-    reading('.speed', measure(Math.hypot(x, y, z), true))
+    write('.altLabel', ground ? 'Pad gap' : flight.clearance === undefined ? 'Altitude' : 'AGL')
+    write('.flight small:has(+ .speed)', ground ? 'Surface' : 'Speed')
+    reading('.alt', measure(ground ? ground.gap : (flight.clearance ?? flight.altitude)))
+    reading(
+      '.speed',
+      measure(
+        ground ? Math.hypot(ground.vertical, ground.east, ground.north) : Math.hypot(x, y, z),
+        true,
+      ),
+    )
     lastFuel = ship.fuel
-    const fuel = lastFuel > 0 && lastFuel < 1 ? '<1' : Math.round(lastFuel)
+    const fuel = wholeReading(lastFuel)
     instrument('.mass', fuel + ' kg')
     instrument('.reserve', 'Δv  ' + measure(ship.deltaV, true))
-    instrument('.thrust', throttle + '%')
-    const arc = throttle + ' 100'
+    write('.dial small', dry ? 'No fuel' : 'Throttle')
+    const thrust = wholeReading(throttle) + '%'
+    instrument('.thrust', thrust)
+    const arc = Math.round(throttle) + ' 100'
     if (power.getAttribute('stroke-dasharray') !== arc) power.setAttribute('stroke-dasharray', arc)
 
-    // Copy labels in source order without retaining borrowed frames or
-    // rebuilding a Map on every instrument update. Slot zero clears the target.
-    for (let i = 0; i < sources.length; i++) {
-      const { id, name } = sources[i]!.body
-      const item = (picker.targets[i + 1] ??= { id, name })
-      item.id = id
-      item.name = names.get(id) ?? name
-    }
-    picker.targets.length = sources.length + 1
     const idChanged = targetId !== target?.body.id
     targetId = target?.body.id
     const id = targetId ?? ''
@@ -510,8 +919,16 @@ export function createHud(
       ['.recenter', 'Recenter camera', key(bindings, 'recenter', '0')],
       ['.openAutopilot', 'Autopilot', picker.shortcuts.autopilot],
       ['.settings', 'Settings', key(bindings, 'settings', 'Comma')],
-      ['.slower', 'Decrease time warp', key(bindings, 'slower', 'BracketLeft')],
-      ['.faster', 'Increase time warp', key(bindings, 'faster', 'BracketRight')],
+      [
+        '.slower',
+        fast === 'active' || fast === 'armed' ? 'Cancel fast coasts' : 'Decrease time warp',
+        key(bindings, 'slower', 'BracketLeft'),
+      ],
+      [
+        '.faster',
+        canFastForward ? 'Fast-forward transfer coasts' : 'Increase time warp',
+        key(bindings, 'faster', 'BracketRight'),
+      ],
     ] as const) {
       const button = find(selector)
       if (button.ariaLabel !== title) button.ariaLabel = title
@@ -521,30 +938,57 @@ export function createHud(
     }
     if (!tray.hidden) {
       pilot.update(bindings, paused)
-      instrument(
-        '.detail',
-        `${view} · ${throttle}% throttle · Fuel ${fuel} kg · Δv ${measure(ship.deltaV, true)}`,
-      )
+      detail.classList.toggle('insetReadings', !!session.trayInstruments)
+      if (session.trayInstruments) {
+        instrument('.trayPe', measure(flight.orbit.periapsis - primary.body.radius))
+        instrument('.trayHeat', Math.round(100 * ship.heat) + '%')
+        instrument('.trayReserve', measure(ship.deltaV, true))
+      } else {
+        instrument(
+          '.traySummary',
+          `${view} · ${dry ? 'No thrust' : thrust + ' throttle'} · Fuel ${fuel} kg · Δv ${measure(ship.deltaV, true)}`,
+        )
+      }
     }
   }
 
   return {
+    dismissPanel,
+    trayInstruments(paused) {
+      return (
+        !tray.hidden &&
+        narrow.matches &&
+        (paused ? shortPause : short).matches &&
+        !hud.classList.contains('landingOpen')
+      )
+    },
     stationVisible(visible) {
       if (visible) expand(false)
       hud.classList.toggle('stationOpen', visible)
     },
     landingVisible(visible) {
       if (visible) expand(false)
+      next = 0
+      // The deck hides Target, but keyboard and gamepad surveys still work.
+      if (visible && instruments) find('.entry').after(saveWait)
+      else scan.after(saveWait)
       hud.classList.toggle('landingOpen', visible)
     },
     update(session) {
       const now = performance.now()
       if (lifetime.signal.aborted) return
-      if (chart && session.panel !== activeChart) closeChart()
-      if (settings && session.panel !== 'settings') {
-        settings.dispose()
-        settings = undefined
-      }
+      if (
+        notice?.isConnected &&
+        (session.panel !== 'flight' ||
+          session.message ||
+          session.scanProgress ||
+          session.flight.controls.throttle ||
+          session.flight.warp !== 1 ||
+          session.flight.target?.body.id !== session.flight.primary.body.id)
+      )
+        notice.remove()
+      if ((chart && session.panel !== activeChart) || (settings && session.panel !== 'settings'))
+        dismissPanel()
       if (session.panel !== 'flight') {
         if (!hud.hidden) {
           cancelAbort()
@@ -576,24 +1020,27 @@ export function createHud(
         return
       }
       transferDestination = undefined
-      guide?.display(session.settings.bindings, hud)
+      if (!notice?.isConnected) guide?.display(session.settings.bindings, hud)
       instruments?.update(now)
       if (
         now < next &&
         // Show camera switches and ignition/cut on the first presentation.
         // Changes between nonzero analog levels keep the normal cadence.
         displayedView === session.view &&
+        (tray.hidden || detail.classList.contains('insetReadings') === !!session.trayInstruments) &&
         firing === Boolean(session.flight.controls.throttle) &&
         scanning === Boolean(session.scanProgress) &&
         takingReading === !!session.reading &&
         discoveries === session.journal.discoveries.length &&
         collected === session.journal.sampled.length &&
         // A paused replacement or refuel can publish within the same HUD interval.
-        (!paused || lastFuel === session.flight.ship.fuel) &&
+        (lastFuel === session.flight.ship.fuel ||
+          (!paused && lastFuel > 0 && session.flight.ship.fuel > 0)) &&
         targetId === session.flight.target?.body.id &&
         paused === session.flight.paused &&
         phase === session.planner?.guidance?.phase &&
         stage === engaged(session.autopilot)?.phase &&
+        coastSpeed === engaged(session.autopilot)?.fastCoast &&
         leg === engaged(session.autopilot)?.label
       )
         return
@@ -618,8 +1065,7 @@ export function createHud(
       pilot.clear()
       picker.close()
       guide?.dispose()
-      closeChart()
-      settings?.dispose()
+      dismissPanel()
       hud.remove()
     },
   }

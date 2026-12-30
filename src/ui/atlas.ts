@@ -2,19 +2,10 @@ import type { Atlas, AtlasQuery, AtlasSample, Dispatch, JumpQuote } from '../cor
 import { browseStars } from './atlas/browse'
 import { horizon } from './glass'
 import { navigate } from './systemInput'
-import {
-  AtlasView,
-  centre,
-  course,
-  limit,
-  marker,
-  name,
-  normalize,
-  range,
-  type Mark,
-} from './atlas/geometry'
+import { AtlasView, centre, course, limit, marker, name, range, type Mark } from './atlas/geometry'
 import { plot } from './atlas/plot'
 import { profile } from './atlas/profile'
+import { matchedAlias, searchStars } from './atlas/search'
 import { preview, properties, validStar } from './atlas/travel'
 import './system.css'
 import './atlas.css'
@@ -35,11 +26,12 @@ const markup = `
   <article>
     <div class="identity" aria-live="polite" aria-atomic="true"><small></small><strong></strong><button class="focus" disabled>Focus</button></div>
     <div class="route"></div><div class="bearing"></div><div class="type"></div>
-    <div class="fuel"></div><div role="status"></div>
+    <div class="fuel"></div><div role="status" id="jump-status"></div>
+    <div class="jumpReserve" id="jump-warning" aria-live="polite" aria-atomic="true"></div>
     <div class="actions">
       <button class="browse">Find a star</button>
       <button class="inspect" aria-haspopup="dialog" disabled>Star details</button>
-      <button class="review" disabled>Review jump</button>
+      <button class="review" aria-describedby="jump-status jump-warning" disabled>Review jump</button>
     </div>
   </article>
   <div class="catalogue">
@@ -55,13 +47,28 @@ const markup = `
 </aside>
 <dialog aria-label="Confirm jump">
   <small>Jump request</small><h3></h3><p></p>
-  <div class="actions"><button autofocus>Cancel</button><button class="confirm">Confirm jump</button></div>
+  <div class="jumpReserve" id="jump-risk"></div>
+  <div class="actions"><button autofocus>Cancel</button><button class="confirm" aria-describedby="jump-risk">Confirm jump</button></div>
 </dialog>`
 
-// Only the browser host can lose its native modal between flight frames.
-type AtlasPanel = Atlas & { readonly closed?: boolean }
+// Only navigation preferences survive a hidden tab. The returning pilot
+// gets a new sample, a new inspection and a fresh, unconfirmed quote.
+interface AtlasPosition {
+  query: AtlasQuery
+  selection: string
+  filter: string
+  page: number
+  scope: 'all' | 'visitable' | 'observe'
+  profile: boolean
+  searching: boolean
+}
+type AtlasPanel = Atlas & { readonly closed?: boolean; position?(): AtlasPosition | undefined }
 
-export const createAtlas = (root: HTMLElement, dispatch: Dispatch): AtlasPanel => {
+export const createAtlas = (
+  root: HTMLElement,
+  dispatch: Dispatch,
+  restored?: AtlasPosition,
+): AtlasPanel => {
   const dialog = document.createElement('dialog')
   dialog.className = 'tgu-system tgu-atlas'
   dialog.ariaLabel = 'Galaxy atlas'
@@ -79,6 +86,8 @@ export const createAtlas = (root: HTMLElement, dispatch: Dispatch): AtlasPanel =
   const profileView = profile(dialog)
   const status = find('article [role=status]')
   const fuel = find('.fuel')
+  const warning = find('#jump-warning')
+  const risk = find('#jump-risk')
   const focus = button('.focus')
   const previous = button('.pages button')
   const next = button('.pages button:last-child')
@@ -88,7 +97,7 @@ export const createAtlas = (root: HTMLElement, dispatch: Dispatch): AtlasPanel =
   let selection = ''
   let catalogueState = 'Loading catalogue…'
   let points: Mark[] = []
-  let matches: Mark[] = []
+  let filtered = searchStars([], '', inScope)
   let here: Mark | undefined, selected: Mark | undefined
   let preset: Mark | 'galaxy' | 'sample' | 'route' | undefined
   let page = 0,
@@ -204,6 +213,7 @@ export const createAtlas = (root: HTMLElement, dispatch: Dispatch): AtlasPanel =
       approved &&
       (message ||
         !q ||
+        q.freeService !== approved.freeService ||
         q.fuelKg !== approved.fuelKg ||
         q.availableKg !== approved.availableKg ||
         q.afterJumpSeconds !== approved.afterJumpSeconds)
@@ -212,9 +222,13 @@ export const createAtlas = (root: HTMLElement, dispatch: Dispatch): AtlasPanel =
       canvas.focus()
     }
     if (fuel.textContent !== text) fuel.textContent = text
+    const caution = message ? '' : (route?.warning ?? '')
+    if (warning.textContent !== caution) warning.textContent = caution
     const feedback =
       message ||
-      (changed ? 'Quote changed · Review again' : (q?.preparation ?? 'Eligible for jump'))
+      (changed
+        ? 'Quote changed · Review again'
+        : (q?.preparation ?? (caution ? '' : 'Eligible for jump')))
     if (status.textContent !== feedback) status.textContent = feedback
     if (review.disabled !== !!message) {
       const recover = document.activeElement === review
@@ -264,6 +278,7 @@ export const createAtlas = (root: HTMLElement, dispatch: Dispatch): AtlasPanel =
   }
   function list() {
     results.replaceChildren()
+    const { matches, term, action } = filtered
     const start = page * size
     for (const m of matches.slice(start, start + size)) {
       const row = document.createElement('button')
@@ -271,6 +286,12 @@ export const createAtlas = (root: HTMLElement, dispatch: Dispatch): AtlasPanel =
         distance = document.createElement('span')
       const group = sample?.browse?.query.kind === 'regions' && m.region
       star.textContent = group ? group + ' · ' + name(m.star) : name(m.star)
+      const alias = matchedAlias(m.star.id, term)
+      if (alias) {
+        const alternate = document.createElement('small')
+        alternate.textContent = alias.label
+        star.append(alternate)
+      }
       star.style.setProperty('--body', m.tint)
       const id = document.createElement('small')
       id.textContent = sample?.canVisit && (m === here || !m.canVisit) ? m.star.id : identity(m)
@@ -293,25 +314,33 @@ export const createAtlas = (root: HTMLElement, dispatch: Dispatch): AtlasPanel =
     results.scrollTop = 0
     previous.disabled = !page
     next.disabled = start + size >= matches.length
-    find('.pages small').textContent = matches.length
-      ? `${start + 1}–${start + results.childElementCount} of ${matches.length} · 3D range`
-      : catalogueState ||
+    const status = find('.pages small')
+    const count = `${start + 1}–${start + results.childElementCount} of ${matches.length}`
+    if (action === 'reveal') status.textContent = 'Exact match hidden · Try All stars'
+    else if (action === 'ambiguous') status.textContent = 'Multiple exact matches · Choose a star'
+    else if (action === 'prefix') status.textContent = 'Longer IDs · Choose a star'
+    else if (action === 'unlisted' && picker)
+      status.textContent = 'ID not in list · Try Browse stars'
+    else if (!matches.length)
+      status.textContent =
+        catalogueState ||
         (availability.hidden || scope === all ? 'No matches' : 'No matches · Try All stars')
+    else {
+      const exactFirst = action === 'exact' && !page && matches.length > 1
+      status.textContent = count + (exactFirst ? ' · Exact match first' : ' · 3D range')
+      return
+    }
+    if (matches.length > size) status.append(' · ' + count)
   }
   function inScope(m: Mark) {
     if (availability.hidden || scope === all) return true
     return m !== here && (scope === visitable ? m.canVisit : !m.canVisit)
   }
   function filter(keepPage = false) {
-    const id = search.value.trim()
-    const term = normalize(search.value)
-    matches = catalogueState
-      ? []
-      : points.filter(
-          (m) => (includesOrigin || m !== here) && inScope(m) && m.search.includes(term),
-        )
-    const exact = matches.findIndex((m) => m.star.id === id)
-    if (exact > 0) matches.unshift(...matches.splice(exact, 1))
+    filtered = catalogueState
+      ? searchStars([], '', inScope)
+      : searchStars(points, search.value, inScope, includesOrigin ? undefined : here)
+    const { matches } = filtered
     page = keepPage ? Math.max(0, Math.min(page, Math.ceil(matches.length / size) - 1)) : 0
     list()
   }
@@ -363,7 +392,19 @@ export const createAtlas = (root: HTMLElement, dispatch: Dispatch): AtlasPanel =
       e.preventDefault()
       first?.focus()
     }
-    if (e.key === 'Enter' && !e.repeat) first?.click()
+    if (e.key === 'Enter' && !e.repeat) {
+      e.preventDefault()
+      if (filtered.action === 'reveal') all.focus()
+      else if (filtered.action === 'unlisted') (picker?.open ?? first)?.focus()
+      else if (filtered.action === 'ambiguous' || filtered.action === 'prefix') first?.focus()
+      else if (filtered.action === 'exact') {
+        if (page) {
+          page = 0
+          list()
+        }
+        choose(filtered.matches[0]!)
+      } else first?.click()
+    }
   }
   browse.onclick = () => {
     dialog.classList.add('searching')
@@ -429,7 +470,11 @@ export const createAtlas = (root: HTMLElement, dispatch: Dispatch): AtlasPanel =
     find('dialog p').textContent =
       selected.star.id + ' · ' + range(selected.distance) + '\n' + fuel.textContent
     confirm.ariaLabel = find('dialog h3').textContent
-    confirm.ariaDescription = find('dialog p').textContent
+    risk.textContent = warning.textContent
+    button('.confirm').textContent = risk.textContent ? 'Jump anyway' : 'Confirm jump'
+    confirm.ariaDescription = [find('dialog p').textContent, risk.textContent]
+      .filter(Boolean)
+      .join('\n')
     confirm.showModal()
     button('dialog button[autofocus]').focus()
   }
@@ -445,6 +490,7 @@ export const createAtlas = (root: HTMLElement, dispatch: Dispatch): AtlasPanel =
     controls()
     inspect.disabled = true
     review.disabled = true
+    warning.textContent = ''
     status.textContent = 'Jump requested · ' + pending
     canvas.focus()
     const { id, name, position, spectralClass, absoluteMagnitude, mass, temperature } =
@@ -483,6 +529,19 @@ export const createAtlas = (root: HTMLElement, dispatch: Dispatch): AtlasPanel =
   return {
     get closed() {
       return !dialog.open || !dialog.isConnected
+    },
+    position() {
+      if (disposed || !sample?.browse || loading() || pending || !selected || !sample.stars?.length)
+        return
+      return {
+        query: sample.browse.query,
+        selection: selected.star.id,
+        filter: search.value,
+        page,
+        scope: scope === all ? 'all' : scope === visitable ? 'visitable' : 'observe',
+        profile: profileView.showing(),
+        searching: dialog.classList.contains('searching'),
+      }
     },
     update(value) {
       if (
@@ -543,7 +602,10 @@ export const createAtlas = (root: HTMLElement, dispatch: Dispatch): AtlasPanel =
       here = currentValid ? marker(value.current, value.current, value.visited) : undefined
       if (here) index.set(here.star.id, here)
       else canvas.width = 0
-      const target = focusReturned ? index.get(focusId) : undefined
+      const position = stars && restored?.query === value.browse?.query ? restored : undefined
+      if (stars) restored = undefined
+      const returning = position && index.get(position.selection)
+      const target = returning ?? (focusReturned ? index.get(focusId) : undefined)
       availability.hidden = !value.canVisit
       if (target && !inScope(target)) setScope(all)
       if (!pending && (reset || requested || target || value.browse?.busy)) {
@@ -552,6 +614,17 @@ export const createAtlas = (root: HTMLElement, dispatch: Dispatch): AtlasPanel =
         page = 0
       }
       if (target) selection = target.star.id
+      if (position && returning) {
+        search.value = position.filter
+        page = position.page
+        setScope(
+          position.scope === 'all'
+            ? all
+            : position.scope === 'visitable'
+              ? visitable
+              : button('.availability button:last-child'),
+        )
+      }
       selected = index.get(selection)
       points = [...index.values()]
       // Retain the route's order and first selection for curated primary lists.
@@ -588,7 +661,9 @@ export const createAtlas = (root: HTMLElement, dispatch: Dispatch): AtlasPanel =
               ? preset
               : index.get(preset?.star.id ?? ''),
         )
-      if (browsing) {
+      if (returning && position?.profile && value.inspect) inspect.click()
+      else if (returning && position?.searching) browse.click()
+      else if (browsing) {
         const row = Array.from(results.querySelectorAll('button')).find(
           (r) => r.dataset.id === browsing,
         )
@@ -617,7 +692,7 @@ export const createAtlas = (root: HTMLElement, dispatch: Dispatch): AtlasPanel =
       disposed = true
       here = selected = preset = undefined
       sample = undefined
-      points.length = matches.length = 0
+      points.length = filtered.matches.length = 0
       results.replaceChildren()
       observer.disconnect()
       cancelAnimationFrame(frame)

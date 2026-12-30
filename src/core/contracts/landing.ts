@@ -105,6 +105,8 @@ export interface LandingPilot {
     aim: Readonly<Vec3> | null
     message: string
     outcome: 'flying' | 'hold' | 'orbit' | 'abort'
+    /** A pilot taking over now can start with fixed upright hover throttle. */
+    canTrim: boolean
   }
   reset(): void
   stats(): Stats
@@ -116,10 +118,19 @@ export interface LandingDisplay extends LandingDemand {
   /** Resolve a row only when the pilot opens the log. Earlier systems can be unloaded. */
   readonly sampleReport?: (sample: FieldSample) => { world: string; finding: string } | undefined
   readonly reading: LandingReading
+  /** Low approach advice includes the space needed as the pads settle.
+   * Contact and support still use the actual footprint in reading.hazard. */
+  readonly siteHazard?: string
   readonly phase: GearPhase
   readonly settling: boolean
   readonly active: boolean
+  /** The current message explains a refused request or a failed orbital approach. */
+  readonly refused?: boolean
+  /** A fuel check is pending or was cancelled before taking control. */
+  readonly approachNotice?: boolean
   readonly message: string
+  /** Manual trim or held input can request thrust with an empty tank. */
+  readonly throttleDemand?: number
   readonly throttle: number
   readonly hover: number
   readonly fuel: number

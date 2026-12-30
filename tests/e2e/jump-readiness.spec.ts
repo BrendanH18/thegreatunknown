@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { flightStorage } from './flightStorage'
 import { open } from './lowDetail'
 
 const ready = { timeout: 60_000 }
@@ -12,14 +13,14 @@ async function capture(page: Page, name: string) {
     })
 }
 
-test.beforeEach(async ({ page }) => {
+async function start(page: Page) {
   test.setTimeout(180_000)
   page.on('pageerror', (error) => {
     throw error
   })
   await open(page)
   await expect(page.locator('#space')).toBeFocused()
-})
+}
 
 async function earnDrive(page: Page) {
   await button(page, /^Scan/).click()
@@ -34,9 +35,129 @@ async function earnDrive(page: Page) {
   await expect(page.locator('#space')).toBeFocused()
 }
 
+test('a paid jump survives a reload before the arrival finishes saving', async ({ page }) => {
+  await start(page)
+  await interruptedJump(page)
+})
+
+test('a paid jump survives repeated slow archive opens', async ({ page }) => {
+  await page.addInitScript(() => {
+    if (sessionStorage.getItem('slow-opens')) return
+    const open = IDBFactory.prototype.open
+    let delayed = 0
+    IDBFactory.prototype.open = function (name, version) {
+      const request = open.call(this, name, version)
+      // Leave the independent, unversioned reads at reveal untouched.
+      // The archive also gets an error event when probing an absent store.
+      if (name === 'thegreatunknown-archive' && version === 1) {
+        for (const type of ['success', 'error'] as const)
+          request.addEventListener(type, (event) => {
+            event.stopImmediatePropagation()
+            setTimeout(() => {
+              sessionStorage.setItem('slow-opens', String(++delayed))
+              const handler = type === 'success' ? request.onsuccess : request.onerror
+              handler?.call(request, event)
+            }, 3500)
+          })
+      }
+      return request
+    }
+  })
+  await start(page)
+  await interruptedJump(page)
+  expect(await page.evaluate(() => Number(sessionStorage.getItem('slow-opens')))).toBeGreaterThan(2)
+})
+
+test('a paid jump survives a failed launch check and recovery database open', async ({ page }) => {
+  await page.addInitScript(() => {
+    if (sessionStorage.getItem('failed-check')) return
+    const factory = indexedDB
+    const open = factory.open
+    factory.open = function (name, version) {
+      if (name !== 'thegreatunknown-archive') return open.call(this, name, version)
+      // Only the initial recovery probe fails. Later reads work again.
+      factory.open = open
+      sessionStorage.setItem('failed-check', 'true')
+      throw new DOMException('Slow archive', 'TimeoutError')
+    }
+    // In an empty browser the warm open is the first to create the store.
+    // Fail that open too, then let the ordinary departure saves succeed.
+    const proto = IDBDatabase.prototype
+    const create = proto.createObjectStore
+    proto.createObjectStore = function (name, options) {
+      if (this.name !== 'thegreatunknown-archive') return create.call(this, name, options)
+      proto.createObjectStore = create
+      sessionStorage.setItem('failed-open', 'true')
+      throw new DOMException('Recovery open failed', 'UnknownError')
+    }
+  })
+  await start(page)
+  await interruptedJump(page)
+  expect(
+    await page.evaluate(() =>
+      ['failed-check', 'failed-open'].map((key) => sessionStorage.getItem(key)),
+    ),
+  ).toEqual(['true', 'true'])
+})
+
+async function interruptedJump(page: Page) {
+  const read = () => flightStorage(page, 'sol')
+  await earnDrive(page)
+  await page.keyboard.press('g')
+  await page.locator('.results button[data-id="hyg/16496"]').click(ready)
+  await button(page, 'Review jump').click()
+  await expect
+    .poll(async () => (await read())?.slot, ready)
+    .toMatchObject({
+      system: 'sun',
+      surveys: 1,
+      fuel: 18000,
+    })
+
+  // At the first observable reveal another tab can queue a writer and
+  // block later transactions until navigation discards them. Queue a read
+  // at that exact boundary. Only hold verification after the canvas swaps.
+  const reveal = await page.evaluateHandle(async () => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const open = indexedDB.open('thegreatunknown-archive')
+      open.onsuccess = () => resolve(open.result)
+      open.onerror = () => reject(open.error)
+    })
+    const departure = document.querySelector('#space')!
+    const digest = crypto.subtle.digest.bind(crypto.subtle)
+    crypto.subtle.digest = (algorithm, data) =>
+      departure.isConnected ? digest(algorithm, data) : new Promise<ArrayBuffer>(() => {})
+    const copy = new Promise<IDBValidKey | undefined>((resolve, reject) => {
+      const observer = new MutationObserver(() => {
+        if (departure.isConnected) return
+        observer.disconnect()
+        const get = db.transaction('slots').objectStore('slots').getKey(['autosave', 1])
+        get.onsuccess = () => resolve(get.result)
+        get.onerror = () => reject(get.error)
+        db.close()
+      })
+      observer.observe(document.body, { attributes: true, childList: true, subtree: true })
+    })
+    return { copy }
+  })
+  await button(page, 'Confirm jump').click()
+  await expect(page.locator('.tgu:visible .mass')).toHaveText('17500 kg', ready)
+  expect(await reveal.evaluate(({ copy }) => copy)).toEqual(['autosave', 1])
+  const arrival = { system: 'hyg/16496', surveys: 1, fuel: 17500 }
+  const interrupted = await read()
+  expect(interrupted?.slot.system).toBe('sun')
+  expect(interrupted?.auto).toMatchObject(arrival)
+
+  await page.reload()
+  await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', ready)
+  await expect(page.locator('.mass')).toHaveText('17500 kg')
+  await expect.poll(read, ready).toMatchObject({ slot: arrival, auto: null })
+}
+
 test('an Unknown pilot can budget multiple burns and review a paused, warped jump to Sol', async ({
   page,
 }) => {
+  await start(page)
   await button(page, 'Flights').click()
   await button(page, 'New & saved flights').click()
   await button(page, 'New flight').click()
@@ -105,6 +226,7 @@ test('an Unknown pilot can budget multiple burns and review a paused, warped jum
 test('manual thrust that puts a burn over budget blocks review without resuming flight', async ({
   page,
 }) => {
+  await start(page)
   await earnDrive(page)
   await page.keyboard.press('m')
   const chart = page.getByRole('dialog', { name: 'Orbit planner' })
@@ -132,9 +254,10 @@ test('manual thrust that puts a burn over budget blocks review without resuming 
   await expect(page.locator('.factor')).toHaveText('Paused')
 })
 
-test('Fly to warns before spending the jump reserve and clears stale warnings on a phone', async ({
+test('Fly to keeps two jump fares for Mars and clears the estimate on a refused route', async ({
   page,
 }) => {
+  await start(page)
   await page.keyboard.press('m')
   const chart = page.getByRole('dialog', { name: 'Orbit planner' })
   await chart.locator('input[name=prograde]').fill('6000')
@@ -146,21 +269,24 @@ test('Fly to warns before spending the jump reserve and clears stale warnings on
   const pilot = page.getByRole('dialog', { name: 'Autopilot' })
   const choose = (name: string) => pilot.getByRole('radio', { name, exact: true }).click()
   const warning = pilot.locator('.jumpReserve')
+  const fuel = pilot.locator('#route-fuel')
   await choose('Mars')
   await expect(pilot.locator('.quote')).toHaveAttribute('data-state', 'ready', ready)
-  await expect(warning).toContainText(/500 kg.*jump.*Free refuelling at Sol stations/)
-  await expect(warning).toBeInViewport({ ratio: 1 })
-  await expect(button(page, 'Engage')).toHaveAccessibleDescription(/Low fuel/)
+  await expect(warning).toBeEmpty()
+  await expect(fuel).toContainText('1,100 kg')
+  await expect(fuel).toBeInViewport({ ratio: 1 })
+  await expect(button(page, 'Engage')).toHaveAccessibleDescription(/fuel after margins.*1,100 kg/)
   await expect(button(page, 'Engage')).toBeEnabled()
   await expect(button(page, 'Engage')).toBeInViewport({ ratio: 1 })
   await capture(page, 'phone-route')
   await page.setViewportSize({ width: 320, height: 568 })
   await expect(pilot.locator('.verdict')).toBeInViewport({ ratio: 1 })
-  await expect(warning).toBeInViewport({ ratio: 1 })
+  await expect(fuel).toBeInViewport({ ratio: 1 })
   await expect(button(page, 'Engage')).toBeInViewport({ ratio: 1 })
   await capture(page, 'small-route')
   await choose('Jupiter')
   await expect(pilot.locator('.quote')).toHaveAttribute('data-state', 'refused', ready)
+  await expect(fuel).toBeHidden()
   await expect(warning).toBeEmpty()
   await expect(button(page, 'Engage')).toBeDisabled()
   await choose('Moon')

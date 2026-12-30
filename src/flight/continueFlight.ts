@@ -1,47 +1,87 @@
 import type { FlightPlayer } from '../cloud/player'
-import { flightDate, saveModes } from '../core/cloudProtocol'
+import { flightDate, isFutureFlight, saveModes } from '../core/cloudProtocol'
 import type { Mode, SlotHeader } from '../core/contracts'
+import {
+  clearStartCommit,
+  readStartCommit,
+  rememberContinuedStart,
+  type FlightStart,
+} from '../core/flightStart'
+import { ArchiveConflict } from '../game/archiveStorage'
 import { followsCommit, type Autosave } from '../game/autosave'
 import { saveDetails, type SaveDetails } from '../game/saveDetails'
 import { checkCloud, chooseFlight } from '../ui/chooseFlight'
 
+const defaultStart: FlightStart = { mode: 'sol', seed: 1 }
+
 export type SavedFlight =
-  | { kind: 'load'; header: SlotHeader; checkpoint?: true }
+  | {
+      kind: 'load'
+      header: SlotHeader
+      checkpoint?: true
+      archiveInterruption?(signal: AbortSignal): Promise<void>
+    }
   | { kind: 'recover'; autosave: Autosave; previous?: SlotHeader }
+
+// A second tab can finish saving while the chooser or its new view opens.
+export class RecoveryChanged extends Error {}
+class PreservationFailed extends Error {}
 
 export interface OpeningChoice extends SaveDetails {
   mode: Mode
+  /** Distant start from the slot header, interruption journal or cloud archive header. */
+  seed?: number
   source: 'device' | 'autosave' | 'cloud'
+  /** Only local writes for the requested mode and seed can match this entry. */
+  startCommit?: string | undefined
   replaces?: boolean
   /** A stale recovery, unrelated device flight or offline fork needs a choice. */
   review?: boolean
+  /** Only the device flight paired with a displayed interruption has this choice. */
+  keepCurrent?(): Promise<SavedFlight>
   load(): Promise<SavedFlight>
 }
 
-// Revision and simulation time are both local to a single voyage. A clock
-// from a different flight, or a higher revision, cannot break a tie.
-export function recentFlights(choices: OpeningChoice[]) {
-  choices.sort((a, b) => (b.savedAt ?? 0) - (a.savedAt ?? 0))
+// Use one clock reading for both the decision and the chooser, without
+// changing the original save dates.
+function futureFlights(choices: OpeningChoice[]) {
+  const now = Date.now()
+  return choices.filter((choice) => isFutureFlight(choice.savedAt, now))
+}
+
+// Put reliable dates first for keyboard focus. Neither revision nor
+// simulation time can establish the order of two different flights.
+export function recentFlights(choices: OpeningChoice[], future = futureFlights(choices)) {
+  const date = (choice: OpeningChoice) => (future.includes(choice) ? 0 : (choice.savedAt ?? 0))
+  choices.sort((a, b) => date(b) - date(a))
   const [first, second] = choices
   if (!first || choices.some((choice) => choice.review)) return
   if (!second) return first
-  if (choices.some((choice) => choice.savedAt === undefined)) return
+  if (future.length || choices.some((choice) => choice.savedAt === undefined)) return
   if (first.savedAt !== second.savedAt) return first
 }
 
 async function available(
   player: FlightPlayer,
   signal: AbortSignal,
+  requested?: FlightStart,
   afterFailure = false,
   retried = false,
-): Promise<{ choices: OpeningChoice[]; notice: string; signIn?: () => void }> {
+): Promise<{
+  choices: OpeningChoice[]
+  notice: string
+  signIn?: () => void
+  previous: SlotHeader | null
+}> {
   const choices: OpeningChoice[] = []
+  const only = requested?.mode
   let notice = ''
   function unreadable(error: unknown) {
     // Private browsing can deny storage outright. Keep guest play usable.
     if (
-      !(error instanceof DOMException && error.name === 'SecurityError') &&
-      !(error instanceof ReferenceError)
+      player.signedIn ||
+      (!(error instanceof DOMException && error.name === 'SecurityError') &&
+        !(error instanceof ReferenceError))
     )
       notice = 'Some saves could not be opened. You can export device saves from Flights.'
     return undefined
@@ -57,30 +97,61 @@ async function available(
     if (local >= 0) choices.splice(local, 1)
   }
   // Inspect one at a time so three large archives never coexist in memory.
-  for (const mode of saveModes) {
+  const modes = only ? [only] : saveModes
+  for (const mode of modes) {
     const header = await player.archive.inspect(mode, lookup).catch(unreadable)
     if (header) inspected.set(mode, header)
     if (!header?.revision) continue
     choices.push({
       mode,
       source: 'device',
+      ...(requested && header.seed === requested.seed && { startCommit: player.commitId(header) }),
+      ...(mode === 'unknown' && header.seed !== null && { seed: header.seed }),
       ...player.details(header),
       load: async () => ({ kind: 'load', header }),
     })
   }
   const autosave = await checkpoint
-  if (autosave) {
-    const { mode } = autosave.record.voyage.snapshot.journal
+  let completedExit: string | undefined
+  // A second tab can resolve the conflict while this chooser is open.
+  // Recheck the key before carrying a now-empty reservation into flight.
+  if (!autosave && player.autosave.reserved === 'existing')
+    await player.autosave.protectExisting(signal)
+  if (autosave && (!only || autosave.record.voyage.snapshot.journal.mode === only)) {
+    const { mode, seed } = autosave.record.voyage.snapshot.journal
     const previous = inspected.get(mode)
+    const committed = followsCommit(autosave, previous, player.commitId)
+    if (committed && requested?.seed === seed && previous?.seed === seed)
+      completedExit = autosave.pendingCommit
     const review =
       autosave.baseRevision === undefined
         ? !!previous?.revision
-        : autosave.baseRevision !== previous?.revision &&
-          !followsCommit(autosave, previous, player.commitId)
+        : autosave.baseRevision !== previous?.revision && !committed
     if (!review) supersede(mode)
+    const device = choices.find((choice) => choice.mode === mode && choice.source === 'device')
+    if (device && previous) {
+      device.keepCurrent = async () => ({
+        kind: 'load',
+        header: previous,
+        async archiveInterruption(pending) {
+          try {
+            await player.autosave.keepCurrent(
+              previous,
+              autosave,
+              AbortSignal.any([pending, AbortSignal.timeout(15000)]),
+            )
+          } catch (error) {
+            if (error instanceof ArchiveConflict) throw new RecoveryChanged()
+            throw new PreservationFailed()
+          }
+        },
+      })
+    }
     choices.push({
       mode,
       source: 'autosave',
+      ...(requested && seed === requested.seed && { startCommit: autosave.pendingCommit }),
+      ...(mode === 'unknown' && { seed }),
       review,
       ...saveDetails(autosave.record, autosave.savedAt, autosave.approach),
       // Another tab can replace or clear the copy while the choices are open.
@@ -88,26 +159,50 @@ async function available(
         const current = await player.autosave.read(
           AbortSignal.any([signal, AbortSignal.timeout(15000)]),
         )
-        if (current?.id !== autosave.id) throw new Error('Autosave changed')
+        if (current?.id !== autosave.id) throw new RecoveryChanged()
         return { kind: 'recover', autosave: current, ...(previous && { previous }) }
       },
     })
   }
   signal.throwIfAborted()
+  // Pin even an empty slot to the inspection done before the choice. Never
+  // take ownership of a newer save that arrived while a prompt was open.
+  const previous = inspected.get(only ?? 'sol') ?? null
   const sync = player.initialSync()
-  if (sync && !(await checkCloud(sync, signal))) return { choices, notice }
-  if (player.signedIn && !choices.length) {
+  const fallback = choices.length ? undefined : (requested ?? defaultStart)
+  if (sync && !(await checkCloud(sync, signal, fallback, !!notice)))
+    return { choices, notice, previous }
+  // A remembered pilot selects a device archive even after sign-in expires.
+  // Until we can check the cloud, that archive may be behind another device.
+  if (player.signedIn) {
     const status = player.status()
-    if (status === 'signIn')
-      return {
-        choices,
-        notice: 'Sign in again to check your cloud saves, or start a new flight on this device.',
-        signIn: player.openAccount,
-      }
-    if (['offline', 'wait', 'pending'].includes(status))
-      notice ||= 'Could not check your cloud saves. Try again or start a new flight on this device.'
+    // A reload after this entry's own committed interruption resumes local
+    // play. Fresh requests and Continue still need the offline warning.
+    const exit = completedExit && readStartCommit()
+    if (
+      status === 'offline' &&
+      (!requested || (exit && !exit.continued && exit.id === completedExit)) &&
+      !afterFailure &&
+      !notice &&
+      !modes.some((mode) => player.attention(mode)) &&
+      recentFlights(choices)
+    )
+      return { choices, notice, previous }
+    if (['signIn', 'offline', 'wait', 'pending'].includes(status)) {
+      const reason =
+        status === 'signIn'
+          ? 'Cloud sync is paused. Sign in again to check your cloud saves.'
+          : 'Could not confirm your latest cloud saves.'
+      const local = choices.length
+        ? 'You can play offline, but this device may have older progress.'
+        : notice
+          ? 'Review the device storage warning before starting a flight.'
+          : 'You can start a new flight on this device.'
+      notice = [notice, reason, local].filter(Boolean).join(' ')
+      if (status === 'signIn') return { choices, previous, notice, signIn: player.openAccount }
+    }
   }
-  for (const mode of saveModes) {
+  for (const mode of modes) {
     const head = player.history(mode)[0]
     if (!head || !['available', 'conflict'].includes(player.attention(mode) ?? '')) continue
     const state = await player
@@ -116,7 +211,7 @@ async function available(
     if (!state || state.base === head.id) continue
     // Another tab saved during the check. Review that copy, not the older one.
     if (!retried && inspected.has(mode) && inspected.get(mode)?.revision !== state.revision)
-      return available(player, signal, afterFailure, true)
+      return available(player, signal, requested, afterFailure, true)
     // A clean device based on an older cloud receipt can follow its next
     // version. Offline changes or unrelated copies always need a decision.
     const review =
@@ -130,6 +225,7 @@ async function available(
     choices.push({
       mode,
       source: 'cloud',
+      ...(mode === 'unknown' && { seed: head.seed }),
       review,
       ...(savedAt && { savedAt }),
       ...(head.preview && { preview: head.preview }),
@@ -141,45 +237,127 @@ async function available(
       },
     })
   }
-  return { choices, notice }
+  return { choices, notice, previous }
 }
 
+// Ordinary entry follows the latest unambiguous save. A requested start
+// checks only its own slot. A refresh can follow an exact exit write or
+// continued device save, subject to the same checks during adoption.
 export async function continueFlight(
   player: FlightPlayer,
   signal: AbortSignal,
   exchange: (next: SavedFlight, signal: AbortSignal) => Promise<void>,
-) {
+  requested?: FlightStart,
+): Promise<(FlightStart & { kind: 'new'; previous: SlotHeader | null }) | undefined> {
   const status = document.querySelector<HTMLElement>('#status')!
-  let failed = false
+  const start = requested ?? defaultStart
+  let failure = ''
   while (player.current()) {
     status.textContent = 'Checking saved flights…'
-    const { choices, notice, signIn } = await available(player, signal, failed)
+    const { choices, notice, signIn, previous } = await available(
+      player,
+      signal,
+      requested,
+      !!failure,
+    )
     signal.throwIfAborted()
     if (!player.current()) break
-    const message = failed
-      ? 'Could not load that flight. Try again or choose another flight.'
-      : notice
-    if (!message && !choices.length) return false
-    const recent = recentFlights(choices)
-    const choice = (!message && recent) || (await chooseFlight(choices, message, signal, signIn))
+    const message = [failure, notice].filter(Boolean).join(' ')
+    const fresh = { kind: 'new' as const, ...start, previous }
+    const future = futureFlights(choices)
+    const recent = recentFlights(choices, future)
+    const startCommit = requested && readStartCommit()
+    const matches =
+      startCommit &&
+      recent?.startCommit === startCommit.id &&
+      (!startCommit.continued ||
+        (recent.source === 'device' &&
+          !future.length &&
+          !player.attention(start.mode) &&
+          (!startCommit.checkpoint || (previous && player.hasCheckpoint(previous)))))
+    const automatic = !message && (!requested || matches) && recent
+    // Consume exit IDs once. An interrupted reload may recheck Continue,
+    // but opening a new decision must retire it even if the pilot cancels.
+    if (startCommit && (!automatic || !startCommit.continued)) clearStartCommit()
+    if (!message && !choices.length) return fresh
+    const choice =
+      automatic ||
+      (await chooseFlight(choices, message, signal, signIn, {
+        future,
+        start,
+        previous: previous?.revision
+          ? {
+              ...player.details(previous),
+              ...(previous.mode === 'unknown' && previous.seed !== null && { seed: previous.seed }),
+            }
+          : undefined,
+        backup:
+          !!previous?.revision &&
+          (await player
+            .hasBackup(start.mode, AbortSignal.any([signal, AbortSignal.timeout(3000)]))
+            .catch(() => undefined)),
+      }))
+    signal.throwIfAborted()
     if (!player.current()) break
     if (choice === 'retry') {
-      failed = false
+      failure = ''
       void player.refresh()
       continue
     }
-    if (!choice) return false
+    if (!choice) {
+      // Catch another tab's completed save while we can still show the
+      // new details. Keep the original proof for races after this check.
+      if (previous) {
+        const current = await player.archive
+          .inspect(start.mode, AbortSignal.any([signal, AbortSignal.timeout(5000)]))
+          .catch(() => undefined)
+        signal.throwIfAborted()
+        if (!player.current()) break
+        if (current?.revision !== previous.revision) {
+          failure = current
+            ? 'This save changed while you were choosing. Check the updated flight before starting over.'
+            : 'Could not check the save again. Try again before starting over.'
+          continue
+        }
+      }
+      status.textContent = 'Preparing flight…'
+      return fresh
+    }
     status.textContent =
       choice.source === 'autosave' ? 'Recovering flight…' : 'Loading saved flight…'
     try {
       const next = await choice.load()
       signal.throwIfAborted()
       if (!player.current()) break
+      // Only the unchanged device write can select its earlier orbit.
+      // The archive still checks the checkpoint digest and flight on read.
+      if (automatic && startCommit?.checkpoint && next.kind === 'load') next.checkpoint = true
       await exchange(next, signal)
-      return true
-    } catch {
+      if (
+        requested &&
+        (!automatic || startCommit?.continued) &&
+        next.kind === 'load' &&
+        !next.checkpoint &&
+        next.header.seed !== null &&
+        player.current()
+      ) {
+        // Use the flight actually chosen, which may have a different seed
+        // from the launch link. Only adoption verifies the selected header.
+        const { mode, seed } = next.header
+        const commit = choice.source === 'device' ? player.commitId(next.header) : undefined
+        rememberContinuedStart({ mode, seed }, commit)
+      }
+      return
+    } catch (error) {
       signal.throwIfAborted()
-      failed = true
+      if (error instanceof RecoveryChanged)
+        failure = 'The autosave changed in another tab. Review the available flights.'
+      else if (error instanceof ArchiveConflict)
+        failure = 'The saved flight changed in another tab. Review the available flights.'
+      else if (error instanceof PreservationFailed)
+        failure =
+          'Could not archive the interrupted flight. Check device storage or continue without archiving.'
+      else failure = 'Could not load that flight. Try again or choose another flight.'
     }
   }
   throw new Error('Pilot changed')

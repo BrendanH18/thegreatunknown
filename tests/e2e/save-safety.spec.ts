@@ -172,3 +172,51 @@ test('the crash menu remembers the chosen save while its list is empty', async (
   })
   expect(shown).toEqual(['sol', 'sandbox'])
 })
+
+test('the crash warning and rewind action follow the selected save', async ({ page }) => {
+  const card = await page.evaluateHandle(async () => {
+    const path = '/src/ui/flightMenu.ts'
+    const { createFlightEnd }: typeof Flights = await import(path)
+    const loads: { mode: string; checkpoint: boolean }[] = []
+    const end = createFlightEnd(
+      document.body,
+      'Hard landing',
+      'Mars',
+      0,
+      'sol',
+      {
+        retry() {},
+        start() {},
+        load(mode, checkpoint) {
+          loads.push({ mode, checkpoint: !!checkpoint })
+        },
+      },
+      undefined,
+      (slot) => slot.mode !== 'unknown',
+    )
+    const slots = (['sol', 'unknown', 'sandbox'] as const).map((mode) => ({
+      mode,
+      revision: 1,
+      seed: 1,
+      time: 0,
+    }))
+    end.update(slots, false, '')
+    return { end, loads }
+  })
+  const choose = page.getByRole('combobox', { name: 'Saved flight' })
+  const rewind = page.getByRole('button', { name: 'Load earlier checkpoint' })
+  const note = page.locator('#rewind-note')
+  await expect(rewind).toHaveAccessibleDescription(/replaces your Exploration · Earth save/)
+  await choose.selectOption('sandbox')
+  await expect(note).toBeVisible()
+  await expect(rewind).toHaveAccessibleDescription(/replaces your Sandbox save/)
+  await choose.selectOption('unknown')
+  await expect(rewind).toBeHidden()
+  await expect(note).toBeHidden()
+  await expect(note).toBeEmpty()
+  await choose.selectOption('sandbox')
+  await expect(rewind).toHaveAccessibleDescription(/replaces your Sandbox save/)
+  await rewind.click()
+  expect(await card.evaluate(({ loads }) => loads)).toEqual([{ mode: 'sandbox', checkpoint: true }])
+  await card.evaluate(({ end }) => end.dispose())
+})

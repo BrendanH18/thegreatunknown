@@ -8,7 +8,7 @@ import { boardingRadius, sampleLimit, samplingRadius } from '../core/field'
 import { expeditionInput } from './expeditionInput'
 import { expeditionLog } from './expeditionLog'
 import { focusFlight } from './menus'
-import { writeReading } from './readings'
+import { key, writeReading } from './readings'
 
 function bearing(angle: number) {
   return String((Math.round(angle) + 360) % 360).padStart(3, '0') + '°'
@@ -56,7 +56,7 @@ export function createExpedition(
       <div class="ldHint" role="status"></div>
       <div class="ldActions">
         <button title="Turn in place to face your selection">Face target</button>
-        <button title="Collect within ${samplingRadius} m">Collect sample</button>
+        <button title="Collect within ${samplingRadius} m">Collect sample <kbd aria-hidden="true"></kbd></button>
         <button title="Board within ${boardingRadius} m of the ship">Board</button>
       </div>
     </div>
@@ -84,6 +84,7 @@ export function createExpedition(
   const face = actions[0]!,
     sample = actions[1]!,
     board = actions[2]!
+  const shortcut = sample.querySelector('kbd')!
   const book = expeditionLog(deck, settings)
   const onboard = deck.querySelector<HTMLButtonElement>('.ldLog')!
   let current: LandingDisplay | undefined
@@ -145,6 +146,11 @@ export function createExpedition(
     ship.ariaDescription = shipRange.textContent + ' at bearing ' + shipBearing.textContent
     writeReading(hint, message)
     hint.classList.toggle('ldAttention', !!walk.message || full)
+    const collect = settings ? key(settings.bindings, 'collect', 'C') : 'C'
+    if (shortcut.textContent !== collect) {
+      writeReading(shortcut, collect)
+      sample.setAttribute('aria-keyshortcuts', collect)
+    }
     sample.disabled = full || !walk.canSample
     board.disabled = !walk.canBoard
   }

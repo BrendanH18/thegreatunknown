@@ -3,6 +3,8 @@ import type { FlightRecord, Mode, SlotHeader } from '../core/contracts'
 import { absent, connections, hasKey, recoveryKey, transact } from './archiveStorage'
 import { flightEnvelope } from './flightRecord'
 
+const prepareTimeout = 5000
+
 // Native structured cloning preserves signed zero and avoids encoding a large
 // journal or waiting for a catalogue worker while the page is going away.
 export interface RecoveryContext {
@@ -44,12 +46,14 @@ interface Owner {
   mode: Mode
 }
 
+type Refresh = { key: 'pendingCommit' | 'id'; value: string }
+
 function commit(
   db: IDBDatabase,
   checkpoint: Autosave,
   delayed: boolean,
   insert: boolean,
-  refreshOf?: string,
+  refresh?: Refresh,
 ) {
   return new Promise<boolean>((resolve, reject) => {
     const tx = db.transaction('slots', 'readwrite')
@@ -71,14 +75,14 @@ function commit(
     // Queue a warm write synchronously inside the lifecycle event. A cold
     // open or an earlier insert yields before starting the transaction,
     // letting another tab queue a more recent checkpoint first.
-    if ((!delayed && !refreshOf) || insert) return put()
+    if ((!delayed && !refresh) || insert) return put()
     const request = store.get(recoveryKey)
     request.onsuccess = () => {
       const stored = request.result as Autosave | undefined
-      // The commit ID orders a refresh even if the clock went backwards.
+      // An exact ID orders a refresh even if the clock went backwards.
       // Only delayed writes without that identity rely on timestamps.
-      if (refreshOf && stored && stored.pendingCommit !== refreshOf) return
-      if (!refreshOf && stored && stored.savedAt > checkpoint.savedAt) return
+      if (refresh && stored && stored[refresh.key] !== refresh.value) return
+      if (!refresh && stored && stored.savedAt > checkpoint.savedAt) return
       try {
         put()
       } catch (error) {
@@ -89,7 +93,10 @@ function commit(
   })
 }
 
-export function recoverySlot(namespace?: string) {
+export function recoverySlot(
+  namespace?: string,
+  preserve?: (header: SlotHeader, copy: Autosave, signal: AbortSignal) => Promise<void>,
+) {
   const open = connections(namespace)
   let connection: Promise<IDBDatabase | null> | undefined
   let ready: IDBDatabase | undefined
@@ -99,6 +106,7 @@ export function recoverySlot(namespace?: string) {
   // After an empty launch check, another tab can still save while the
   // scene loads. Use an atomic add for the first checkpoint only.
   let first: 'empty' | Promise<boolean> | undefined
+  let refreshing: Promise<boolean> | undefined
   let disposed = false
   let starting = 0
 
@@ -111,7 +119,7 @@ export function recoverySlot(namespace?: string) {
   // An adopted flight warms its connection before the pilot takes over.
   // This lets pagehide queue a final put without waiting for IndexedDB.
   function prepare() {
-    return (connection ??= open(true, AbortSignal.timeout(5000))
+    return (connection ??= open(true, AbortSignal.timeout(prepareTimeout))
       .then((db) => {
         if (db) {
           ready = db
@@ -137,12 +145,15 @@ export function recoverySlot(namespace?: string) {
     async protectExisting(signal: AbortSignal) {
       if (waiting) {
         await prepare()
-        if (first && first !== 'empty') await owned
+        if (refreshing || (first && first !== 'empty')) await owned
       }
       signal.throwIfAborted()
       owned = Promise.resolve(undefined)
       try {
-        const check = AbortSignal.any([signal, AbortSignal.timeout(3000)])
+        // Keep the initial probe short. A retry should allow the same slow
+        // storage that can still open in time for a recovery write.
+        const timeout = reserved === 'unavailable' ? prepareTimeout : 3000
+        const check = AbortSignal.any([signal, AbortSignal.timeout(timeout)])
         const found = await hasKey(open, recoveryKey, check)
         signal.throwIfAborted()
         // Another tab may have retired the copy since the previous retry.
@@ -155,6 +166,16 @@ export function recoverySlot(namespace?: string) {
     },
     get reserved() {
       return reserved
+    },
+    async keepCurrent(header: SlotHeader, copy: Autosave, signal: AbortSignal) {
+      if (disposed || !preserve || header.mode !== copy.record.voyage.snapshot.journal.mode)
+        throw new Error('Cannot archive this interruption')
+      await preserve(header, copy, signal)
+      // The transaction removed only the displayed copy. Another tab may
+      // already have taken its place, so compete for an empty key again.
+      reserved = undefined
+      first = 'empty'
+      owned = Promise.resolve(undefined)
     },
     async read(signal: AbortSignal): Promise<Autosave | undefined> {
       const value = await transact(open, recoveryKey, signal, {}, (row) => row)
@@ -221,11 +242,22 @@ export function recoverySlot(namespace?: string) {
           ...context,
         }
         const next = { id: checkpoint.id, mode: record.voyage.snapshot.journal.mode }
+        const superseding = !!waiting
         waiting = next
         let delayed = !ready
         const db = ready ?? (await prepare())
-        // Back-to-back edits must not mistake our own insert for a conflict.
-        if (first && first !== 'empty') {
+        // An overlapping refresh may name an aborted or superseded write.
+        // As for a legacy claim, follow the exact copy we actually own
+        // once that transaction settles. Ordinary warm writes don't wait.
+        const guarded = !!(pendingCommit || refreshOf)
+        let refresh: Refresh | undefined
+        if (refreshOf && !first && !refreshing && !superseding)
+          refresh = { key: 'pendingCommit', value: refreshOf }
+        else if (guarded && first !== 'empty') {
+          const owner = await owned
+          if (owner?.mode === next.mode) refresh = { key: 'id', value: owner.id }
+        } else if (first && first !== 'empty') {
+          // Back-to-back edits must not mistake our own insert for a conflict.
           delayed = true
           await owned
         }
@@ -236,16 +268,20 @@ export function recoverySlot(namespace?: string) {
         // A verified write can race the transaction. Follow its outcome without
         // losing the last committed or claimed ID if this replacement fails.
         const previous = owned
-        const result = commit(db, checkpoint, delayed, first === 'empty', refreshOf)
-        if (first === 'empty') first = result
+        const insert = first === 'empty' || (guarded && !refresh)
+        const result = commit(db, checkpoint, delayed, insert, refresh)
+        if (insert) first = result
+        else if (refresh) refreshing = result
         owned = result.then(
           (written) => {
-            if (!written && (first === result || refreshOf)) reserved = 'existing'
+            if (!written && (first === result || refresh)) reserved = 'existing'
             if (first === result) first = undefined
+            if (refreshing === result) refreshing = undefined
             return written ? next : previous
           },
           () => {
             if (first === result) first = 'empty'
+            if (refreshing === result) refreshing = undefined
             return previous
           },
         )

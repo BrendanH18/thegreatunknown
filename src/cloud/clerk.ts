@@ -1,4 +1,5 @@
 import { clerkOrigin, clerkUser, playerSelection } from '../core/cloudProtocol'
+import { launchQuery, pendingQuery, readLaunch, readPendingLaunch } from '../core/flightStart'
 
 interface FormOptions {
   routing: 'hash'
@@ -27,11 +28,26 @@ export interface Clerk {
 
 export class SessionChanged extends Error {}
 
-export const signInUrl = '/account'
-export const signUpUrl = '/account?signup'
-// Registration has a separate destination from ordinary sign-in, including
-// when a social sign-in transfers into account creation.
-export const signUpLanding = '/account?welcome=1'
+export const firstFlightUrl = '/account?welcome=1'
+
+// History can carry a custom seed for any slot. Sign-in keeps the selected
+// slot, but only a distant start can include a seed in its public URL.
+export function accountLinks(pending: unknown, source: 'url' | 'history' = 'url') {
+  let request = new URLSearchParams()
+  if (typeof pending === 'string' && pending) {
+    const choice = readPendingLaunch(new URLSearchParams(pending))
+    const canonical = source === 'history' ? pendingQuery : launchQuery
+    if (canonical(choice).toString() === pending) request = launchQuery(choice)
+  }
+  const start = request.toString()
+  return {
+    signInUrl: start ? '/account?' + start : '/account',
+    signUpUrl: start ? '/account?signup&' + start : '/account?signup',
+    welcomeUrl: start ? firstFlightUrl + '&' + start : firstFlightUrl,
+    briefing: readLaunch(request),
+    playUrl: start ? '/play?' + start : '/play',
+  }
+}
 
 export function configuration() {
   const key = document.querySelector<HTMLMetaElement>('meta[name="flight-account"]')?.content
@@ -59,8 +75,12 @@ export function playAsGuest(config: AccountConfig, offerBriefing = false) {
   if (selectedPlayer(config)) localStorage.removeItem(config.selection)
   // Replacing /play with itself can keep the pilot's history entry. Let
   // the guest's own saves and lesson choice decide whether to brief them.
-  if (history.state?.flightStarted)
-    history.replaceState({ ...history.state, flightStarted: false }, '')
+  if (history.state?.flightStarted || history.state?.pendingStart || history.state?.startCommit) {
+    const entry = { ...history.state, flightStarted: false }
+    delete entry.pendingStart
+    delete entry.startCommit
+    history.replaceState(entry, '')
+  }
   location.replace(offerBriefing ? '/play?intro=1' : '/play')
 }
 
@@ -99,7 +119,7 @@ function script(url: string, key?: string) {
 
 // Use Clerk's browser entrypoints only after explicit opt-in. Keep sign-in,
 // social redirects and interactive verification outside the flight document.
-export function connectClerk(config: AccountConfig, interactive = false) {
+export function connectClerk(config: AccountConfig, interactive?: ReturnType<typeof accountLinks>) {
   async function load() {
     const sdk = window as Window & { Clerk?: Clerk; __internal_ClerkUICtor?: unknown }
     if (interactive && !sdk.__internal_ClerkUICtor)
@@ -132,10 +152,10 @@ export function connectClerk(config: AccountConfig, interactive = false) {
             formFieldInput: { minHeight: '44px', fontSize: '16px' },
           },
         },
-        signInUrl,
-        signUpUrl,
-        signInForceRedirectUrl: signInUrl,
-        signUpForceRedirectUrl: signUpLanding,
+        signInUrl: interactive.signInUrl,
+        signUpUrl: interactive.signUpUrl,
+        signInForceRedirectUrl: interactive.signInUrl,
+        signUpForceRedirectUrl: interactive.welcomeUrl,
         afterSignOutUrl: '/',
       }),
     })

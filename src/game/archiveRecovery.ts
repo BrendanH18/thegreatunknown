@@ -1,10 +1,13 @@
 import type { Mode, PreservedPage, RecoveryOffer } from '../core/contracts'
-import { flightLimit } from '../core/cloudProtocol'
+import { flightLimit, isPreview } from '../core/cloudProtocol'
+import type { SaveDetails } from './saveDetails'
 import {
   absent,
   conflict,
   equalBytes,
   isRow,
+  isSaveDate,
+  readPageMetadata,
   scanKeys,
   transact,
   type connections,
@@ -14,6 +17,20 @@ import {
 // than ordinary export. Never silently flatten a clone into lossy JSON.
 export const reviewLimit = 8 * 1024 * 1024
 class UnsupportedOriginal extends RangeError {}
+export class BackupPreservationError extends RangeError {}
+
+// A slot export cannot rescue a damaged previous save. Distinguish this
+// refusal from a failed review of the current flight.
+export function encodeBackup(value: unknown) {
+  try {
+    return encodeOriginal(value)
+  } catch (error) {
+    if (error instanceof UnsupportedOriginal)
+      throw new BackupPreservationError('Cannot safely preserve the previous local save.')
+    throw error
+  }
+}
+
 function safe(ok: boolean): asserts ok {
   if (!ok)
     throw new UnsupportedOriginal(
@@ -85,6 +102,18 @@ export function preserved(mode: Mode, fingerprint: string) {
   return ['preserved', mode, fingerprint]
 }
 
+export const preservedInfo = (mode: Mode, digest: string) => ['preserved-info', mode, digest]
+
+function summary(value: unknown, mode: Mode, digest: string): SaveDetails | undefined {
+  const info = value as (SaveDetails & { mode: Mode; digest: string }) | null
+  if (info?.mode !== mode || info.digest !== digest) return
+  const { preview, savedAt } = info
+  const date = isSaveDate(savedAt)
+  if (!isPreview(preview)) return date ? { savedAt } : undefined
+  const { location, surveyed } = preview
+  return { preview: { location, surveyed }, ...(date && { savedAt }) }
+}
+
 export async function pageOriginals(
   open: ReturnType<typeof connections>,
   mode: Mode,
@@ -111,7 +140,25 @@ export async function pageOriginals(
     return true
   })
   signal.throwIfAborted()
-  return Object.freeze({ mode, fingerprints: Object.freeze(fingerprints), next })
+  // Never open a preserved file to describe it. A missing or unreadable
+  // index must not prevent an otherwise valid export.
+  const metadata = await readPageMetadata(
+    open,
+    fingerprints.map((digest) => preservedInfo(mode, digest)),
+    signal,
+  ).catch(() => [])
+  signal.throwIfAborted()
+  const summaries: Record<string, SaveDetails> = {}
+  for (const [i, digest] of fingerprints.entries()) {
+    const details = summary(metadata[i], mode, digest)
+    if (details) summaries[digest] = Object.freeze(details)
+  }
+  return Object.freeze({
+    mode,
+    fingerprints: Object.freeze(fingerprints),
+    next,
+    ...(Object.keys(summaries).length && { summaries: Object.freeze(summaries) }),
+  })
 }
 
 export interface Review {

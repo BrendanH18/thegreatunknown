@@ -61,9 +61,23 @@ async function capture(page: Page, name: string) {
     })
 }
 
+async function openTaggedSpot(page: Page, path: string, tags: string) {
+  const clean = new URL(path, page.url()).href
+  const tagged = clean + '&' + tags
+  await page.goto(tagged)
+  const retry = page.getByRole('link', { name: 'Open clean link' })
+  await expect(retry).toBeVisible(ready)
+  await expect(page).toHaveURL(tagged)
+  await expect(retry).toHaveAttribute('href', path)
+  await retry.click()
+  await expect(page).toHaveURL(clean)
+}
+
 test('a shared approach and rejected links leave the existing campaign intact', async ({
   page,
 }, info) => {
+  // Each of the seven rejected links boots a new flight and opens Saved flights.
+  test.setTimeout(300_000)
   const pilot = info.project.name === 'chromium' ? await testPilot() : null
   try {
     if (pilot) await pilot.signIn(page)
@@ -84,10 +98,17 @@ test('a shared approach and rejected links leave the existing campaign intact', 
       )
         writes.push(req.method())
     })
-    await page.goto(base + '?seed=42&body=moon&lat=0&lon=0')
+    await openTaggedSpot(
+      page,
+      '/play?seed=42&body=moon&lat=0&lon=0',
+      'fbclid=example&igshid=photo&mibextid=share&twclid=post',
+    )
     await expect(page.locator('.landingDeck:visible .ldBody')).toHaveText('Moon', ready)
     await capture(page, 'approach')
     await inspect(page, 'Sandbox', 42)
+    await expect(menu(page).locator('.autosave')).toContainText(
+      'Land or reach open space to autosave',
+    )
     await expect(page).toHaveURL(base + '?seed=42&body=moon&lat=0&lon=0')
     expect(
       await page.evaluate(() =>
@@ -108,8 +129,17 @@ test('a shared approach and rejected links leave the existing campaign intact', 
       '?seed=42&body=' + encodeURIComponent(primary) + '&lat=0&lon=2',
       '?body=earth&seed=4&lat=0&lon=-150',
       '?seed=42&body=moon&sound=choice#picture',
+      '?seed=42&body=moon&fbclid=example&token=private',
+      '?seed=42&body=moon&msclkid=a&msclkid=b',
+      '?seed=42&body=moon&mc_cid=a&mc_unknown=b',
     ]) {
       await page.goto(base + query)
+      await flight(page)
+      const notice = page.getByRole('dialog', { name: 'Location unavailable' })
+      await expect(notice).toContainText('Exploration · Earth')
+      await expect(page.getByRole('link', { name: 'Open clean link' })).toHaveCount(0)
+      await expect(notice).toContainText('You’re previewing Earth orbit')
+      await button(page, 'Start Earth orbit').click()
       await inspect(page, 'Exploration · Earth')
       await expect(page).toHaveURL(base + query)
     }
@@ -120,6 +150,63 @@ test('a shared approach and rejected links leave the existing campaign intact', 
   } finally {
     await pilot?.close()
   }
+})
+
+test('a tagged location over a saved flight distinguishes the shared place from Earth', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 568 })
+  await page.goto('/play?mode=sol')
+  await inspect(page, 'Exploration · Earth')
+  await expect(menu(page).locator('.autosave')).toContainText('Autosaved on this device', ready)
+  const original = await slots(page)
+  const link = '/play?seed=1&body=moon&lat=15&lon=112'
+  await page.goto(link + '&utm_source=launch')
+  const guard = page.getByRole('dialog', { name: 'Extra tags on this link' })
+  await expect(guard).toContainText('The shared location did not open', ready)
+  await expect(guard).toContainText('You’re previewing Earth orbit')
+  const retry = guard.getByRole('link', { name: 'Open clean link' })
+  await expect(retry).toBeFocused()
+  await expect(retry).toHaveAttribute('href', link)
+  const fallback = button(page, 'Start Earth orbit')
+  await expect(fallback).toBeInViewport({ ratio: 1 })
+  await capture(page, 'tagged-choice')
+  await fallback.click()
+  await inspect(page, 'Exploration · Earth')
+  expect(await slots(page)).toEqual(original)
+})
+
+test('a tagged location stays a preview until the pilot explicitly opens the clean link', async ({
+  page,
+}) => {
+  const link = '/play?seed=1&body=moon&lat=15&lon=112'
+  const tagged = link + '&utm_source=launch#pilot'
+  const notice = page.getByRole('complementary', { name: 'Shared location' })
+  const retry = page.getByRole('link', { name: 'Open clean link' })
+  await page.goto('/play?mode=unknown')
+  await inspect(page, 'Exploration · The Great Unknown')
+  await expect(menu(page).locator('.autosave')).toContainText('Autosaved on this device', ready)
+  const original = await slots(page)
+  await page.goto(tagged)
+  await flight(page)
+  await expect(notice).toContainText('Previewing Earth')
+  await expect(retry).toHaveAttribute('href', link)
+  await expect(retry).toBeInViewport()
+  await expect(page).toHaveURL(tagged)
+  await capture(page, 'tagged')
+  await button(page, 'Dismiss').click()
+  await expect(notice).toHaveCount(0)
+  await expect(page.locator('#space')).toBeFocused()
+  await expect(page).toHaveURL(tagged)
+  expect(await slots(page)).toEqual(original)
+  await page.reload()
+  await flight(page)
+  await retry.click()
+  await expect(page).toHaveURL(link)
+  await expect(page.locator('.landingDeck:visible .ldBody')).toHaveText('Moon', ready)
+  await expect(notice).toHaveCount(0)
+  await capture(page, 'untagged')
+  expect(await slots(page)).toEqual(original)
 })
 
 test('a rejected location leaves the latest flight alone until the guest flies', async ({
@@ -182,7 +269,14 @@ test('a seeded home shares a fresh orbit and autosaves after the pilot takes con
   await inspect(page, 'Sandbox', 42)
   await expect(menu(page).locator('.autosave')).toContainText('Autosaved on this device', ready)
   const original = await slots(page)
-  await page.goto('/play?seed=7&body=saturn')
+  await openTaggedSpot(
+    page,
+    '/play?seed=7&body=saturn',
+    'gclid=example&msclkid=ad&gbraid=app&wbraid=web#pilot',
+  )
+  await expect(page.getByRole('dialog', { name: 'Fly here?' })).toContainText('Sandbox', ready)
+  await capture(page, 'shared-review')
+  await button(page, 'Fly here').click()
   await inspect(page, 'Sandbox', 7)
   expect((await copy(page)).search).toBe('?seed=7&body=saturn')
   expect(await slots(page)).toEqual(original)
@@ -191,6 +285,36 @@ test('a seeded home shares a fresh orbit and autosaves after the pilot takes con
   await expect(menu(page)).toHaveCount(0, ready)
   await inspect(page, 'Sandbox', 42)
   expect((await copy(page)).href).toBe(url.href)
+})
+
+test('leaving a shared Observatory view protects the existing Earth survey', async ({ page }) => {
+  await page.goto('/play?mode=sol')
+  await flight(page)
+  await page.getByRole('button', { name: /^Scan/ }).click()
+  await expect(page.getByRole('button', { name: /^Collect/ })).toBeEnabled(ready)
+  await inspect(page, 'Exploration · Earth')
+  await expect(menu(page).locator('.autosave')).toContainText('Autosaved on this device', ready)
+  const original = await slots(page)
+  await openTaggedSpot(
+    page,
+    '/play?observatory=sun',
+    'utm_source=chat&fbclid=example&_gl=a%26pilot%3Dguest&mc_cid=email&mc_eid=reader#pilot',
+  )
+  const view = page.getByRole('dialog', { name: 'Observatory', exact: true })
+  await expect(view).toHaveAttribute('data-phase', 'ready', ready)
+  await expect(view).toHaveAttribute('data-target', 'sun')
+  await page.keyboard.press('Escape')
+  await expect(view).toHaveCount(0)
+  const guard = page.getByRole('dialog', { name: 'Fly here?' })
+  await expect(guard).toContainText('1 world surveyed')
+  await expect(guard).toContainText('selecting a target')
+  await capture(page, 'observatory-review')
+  expect(await slots(page)).toEqual(original)
+  await guard.getByRole('link', { name: 'Review saved flight' }).click()
+  await button(page, 'Continue Exploration · Earth').click(ready)
+  await flight(page)
+  await expect(page.getByRole('button', { name: /^Collect/ })).toBeEnabled(ready)
+  expect(await slots(page)).toEqual(original)
 })
 
 test('an Observatory link opens the exact view and shares the current target without clipboard access', async ({

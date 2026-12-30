@@ -9,6 +9,8 @@ type Picture = {
   time: number
   fuel: number
   relativeSpeed: number
+  air: { pressurePa: number; dynamicPa: number }
+  shield: { temperatureK: number }
   bodyFixedUp: { x: number; y: number; z: number }
   generation?: number
   contact?: { stats: { padClearance: number } }
@@ -55,6 +57,11 @@ test('return from orbit, land, lift off under power and fly again', async ({ pag
   const panel = page.locator('#return-transfer')
   const select = (name: string) => press(panel.getByRole('button', { name, exact: true }), touch)
   const command = (name: string) => page.locator(`main button[data-command="${name}"]`)
+  const gauge = (label: string) =>
+    page
+      .locator('.return-gauges dl div')
+      .filter({ has: page.getByText(label, { exact: true }) })
+      .locator('dd')
   const read = () => page.evaluate(() => window.readReturn())
 
   async function prepare() {
@@ -109,6 +116,8 @@ test('return from orbit, land, lift off under power and fly again', async ({ pag
   }
 
   const ready = await arrive('ready', 'begin')
+  await expect(page.locator('.ri-brief')).toContainText('relative to Earth’s rotating surface')
+  await expect(gauge('Surface m/s')).toHaveText(ready.relativeSpeed.toFixed(0))
   await expect(page.locator('#space')).toHaveCount(0)
   if (touch) expect((await read()).mapWidth).toBe(4096)
   await expect(command('abort')).toBeEnabled()
@@ -138,14 +147,30 @@ test('return from orbit, land, lift off under power and fly again', async ({ pag
     await expect(page.getByRole('heading', { name: 'Clearing the station' })).toBeVisible()
     await shot('clearing')
     const entry = await arrive('brake', 'brake')
+    await expect(gauge('Ambient Pa')).toHaveText(entry.air.pressurePa.toFixed(1))
+    await expect(gauge('Dynamic Pa')).toHaveText(entry.air.dynamicPa.toFixed(1))
+    await expect(gauge('Shield K')).toHaveText(entry.shield.temperatureK.toFixed(1))
     // The 300 m/s deorbit burn spends about 1.6 t on the way here.
     expect(ready.fuel - entry.fuel).toBeGreaterThan(1500)
     expect(errors).toEqual([])
     // CI ends here. The rest takes many more minutes in software rendering.
     if (process.env.M4_FIRST_BURN) return
-    await fly('brake', 'approach', 'approach')
-    await fly('approach', 'offer', 'descend')
+    const approach = await fly('brake', 'approach', 'approach')
+    await expect(gauge('Dynamic kPa')).toHaveText((approach.air.dynamicPa / 1000).toFixed(1))
+    const held = await fly('approach', 'offer', 'descend')
+    await expect(command('defer')).toHaveAccessibleDescription(/before 830 m AGL \(about \d+ s\)/)
+    // Reading the options takes longer than the typical live descent window.
+    await page.waitForTimeout(20_000)
+    expect((await read()).active.picture).toEqual(held)
+    await press(command('defer'), touch)
+    await expect(command('speed')).toBeDisabled()
+    await expect(command('speed')).toHaveText('Real time')
+    await expect.poll(async () => (await read()).active.picture.tick).toBeGreaterThan(held.tick)
+    await fly('pause', 'paused', 'resume')
+    await expect(command('resume')).toHaveAccessibleDescription(/After Resume,.*before 830 m AGL/)
+    await fly('resume', 'deferred', 'descend')
     await fly('descend', 'checkpoint', 'lower')
+    await expect(command('speed')).toHaveAttribute('aria-pressed', 'true')
     const gate = await fly('lower', 'gate', 'land')
     const ground = await fly('land', 'supported', 'depart')
     continuity(gate, ground)
@@ -197,8 +222,7 @@ test('return from orbit, land, lift off under power and fly again', async ({ pag
     expect(hover.tick - exit.tick).toBe(1800)
     expect(Math.abs(hover.padGap! - 20)).toBeLessThan(1)
     expect(hover.relativeSpeed).toBeLessThan(0.5)
-    const pads = page.locator('.return-gauges dl div').filter({ hasText: 'Pads m' })
-    await expect(pads.locator('dd')).toHaveText(hover.padGap!.toFixed(1))
+    await expect(gauge('Pads m')).toHaveText(hover.padGap!.toFixed(1))
     const { requests } = await read()
     for (const [action, held] of [
       ['land', gate],
@@ -236,7 +260,7 @@ test('return from orbit, land, lift off under power and fly again', async ({ pag
   expect(resumed?.fuel).toBe(original?.fuel)
   await shot('resumed')
   await select('Fresh orbit')
-  await select('Start fresh')
+  await select('Start Earth Exploration')
   await expect(panel).toHaveAttribute('data-phase', 'offer', { timeout: 30000 })
   await expect(button('Prepare return')).toBeVisible()
   expect((await flightStorage(page, 'sol'))?.slot).toEqual(resumed)

@@ -41,13 +41,15 @@ test('sound follows the toolbar while the cockpit invitation clears the instrume
     [844, 390],
     [375, 812],
     [390, 844],
+    [375, 667],
   ] as const) {
     await page.setViewportSize({ width, height })
     const invitation = (await lesson.boundingBox())!
     const bar = (await sound.boundingBox())!
     expect(bar.height).toBeLessThan(50)
     if (width < 470) {
-      expect(bar.y).toBeGreaterThan(invitation.y + invitation.height)
+      expect(bar.y).toBeGreaterThanOrEqual((await page.locator('.warp').boundingBox())!.y + 44)
+      expect(bar.y + bar.height).toBeLessThan(invitation.y)
       expect(bar.y + bar.height).toBeLessThan(height / 4)
     } else {
       expect(bar.x).toBeGreaterThan(invitation.x + invitation.width)
@@ -56,6 +58,17 @@ test('sound follows the toolbar while the cockpit invitation clears the instrume
     await touchTarget(enable)
     await touchTarget(silent)
   }
+  const initial = await sound.boundingBox()
+  await button(page, 'Start lesson').tap()
+  await expect(page.locator('.lesson')).toHaveAttribute('data-stage', 'scan')
+  expect(await sound.boundingBox()).toEqual(initial)
+  await touchTarget(button(page, 'Skip lesson'))
+  await page.locator('.scan').tap()
+  await expect(page.locator('.lesson')).toHaveAttribute('data-stage', 'collect')
+  await expect(page.locator('.mission.feedback')).toBeVisible()
+  expect(await sound.boundingBox()).toEqual(initial)
+  await touchTarget(silent)
+  await touchTarget(button(page, 'Skip lesson'))
   await enable.press('Tab')
   await expect(silent).toBeFocused()
   await expect(silent).toHaveCSS('outline-style', 'solid')
@@ -64,6 +77,15 @@ test('sound follows the toolbar while the cockpit invitation clears the instrume
   const speaker = button(page, 'Flying silently · Sound options')
   await expect(enable).toBeHidden()
   await touchTarget(speaker)
+  // Reopening the speaker during the next reward must also clear Skip.
+  await page.locator('.scan').tap()
+  await expect(page.locator('.lesson')).toHaveAttribute('data-stage', 'orbit')
+  await expect(page.locator('.mission.feedback')).toBeVisible()
+  await speaker.press('Enter')
+  expect((await sound.boundingBox())!.y).toBe(initial!.y)
+  await touchTarget(enable)
+  await touchTarget(button(page, 'Skip lesson'))
+  await page.keyboard.press('Escape')
   await page.setViewportSize({ width: 1366, height: 768 })
   await touchTarget(speaker)
   const pause = (await button(page, 'Pause').boundingBox())!

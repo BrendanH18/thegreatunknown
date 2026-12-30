@@ -5,6 +5,7 @@ import type { LandingSite } from './landing'
 import type { Expedition } from './expedition'
 import type { MissionLedger } from './missions'
 import type { ShipLog } from './ports'
+import type { SavePreview } from '../cloudProtocol'
 
 /** The embedded ship owns hull integrity. Heat and dry mass are derived checks. */
 interface ArchiveState {
@@ -151,6 +152,10 @@ export interface PreservedPage {
   readonly mode: Mode
   readonly fingerprints: readonly string[]
   readonly next: string | null
+  /** Display only, keyed by file fingerprint. Older and damaged originals may have no entry. */
+  readonly summaries?: Readonly<
+    Record<string, { readonly preview?: SavePreview; readonly savedAt?: number }>
+  >
 }
 
 /** The only recovery surface for the live owner. No unconditional ticket factory. */

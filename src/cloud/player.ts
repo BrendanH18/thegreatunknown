@@ -12,7 +12,14 @@ import type { SaveDetails } from '../game/saveDetails'
 import { ArchiveConflict, conflict } from '../game/archiveStorage'
 import { firstOrbit, guestOrbit } from '../game/firstOrbit'
 import type { SyncState } from '../game/archiveSync'
-import { configuration, playAsGuest, playerSession, selectedPlayer, SessionChanged } from './clerk'
+import {
+  accountLinks,
+  configuration,
+  playAsGuest,
+  playerSession,
+  selectedPlayer,
+  SessionChanged,
+} from './clerk'
 import { RateLimit, remoteSaves, StaleSave } from './remote'
 
 export type SyncStatus =
@@ -59,7 +66,6 @@ export function createPlayer(openWorld: OpenTransferWorld) {
   const session = config && owner ? playerSession(config, owner) : undefined
   const remote = session && remoteSaves(session)
   const namespace = config && owner ? config.origin + '/' + owner : undefined
-  const autosave = recoverySlot(namespace)
   const player = createPlayerArchive(
     namespace
       ? {
@@ -87,6 +93,9 @@ export function createPlayer(openWorld: OpenTransferWorld) {
           },
         }
       : undefined,
+  )
+  const autosave = recoverySlot(namespace, (header, copy, caller) =>
+    player.transfer.preserveInterruption(header, copy, caller, checkPlayer),
   )
   const { log } = player.transfer
   let history: CloudHistory = { sol: [], unknown: [], sandbox: [] }
@@ -142,9 +151,14 @@ export function createPlayer(openWorld: OpenTransferWorld) {
       checkPlayer()
       // A reachable game origin can still have navigator.onLine === false
       // (notably WebKit on Linux). The save endpoint decides reachability.
-      update('checking')
+      // A device flight can open mid-retry. Keep the offline notice until
+      // the retry has a result, even if an online event triggered it.
+      if (status !== 'offline') update('checking')
       const list = await remote.list(signal)
       checkPlayer()
+      // A successful list confirms the connection, even when a slow
+      // upload still needs a receipt before we can say "up to date".
+      if (status === 'offline') update('checking')
       // Edits made during the list request are already visible to this pass.
       if (again === 'routine') again = undefined
       const issues = new Map<Mode, Attention>()
@@ -308,23 +322,21 @@ export function createPlayer(openWorld: OpenTransferWorld) {
   async function offer(
     bytes: Uint8Array<ArrayBuffer>,
     caller: AbortSignal,
-    retry?: { mode: Mode; digest: string; savedAt?: number },
+    local?: { mode: Mode; savedAt?: number; retryDigest?: string; currentRevision?: number },
   ): Promise<TransferOffer> {
     checkPlayer()
     const source = transferDetails(bytes)
     const { mode } = source
-    if (retry && mode !== retry.mode) conflict()
+    if (local && mode !== local.mode) conflict()
     const state = await log.state(mode, caller)
+    if (local?.currentRevision !== undefined && local.currentRevision !== state.revision) conflict()
     return {
       mode,
-      source: retry?.savedAt ? { ...source, savedAt: retry.savedAt } : source,
+      source: local?.savedAt ? { ...source, savedAt: local.savedAt } : source,
       revision: state.revision,
       async apply(s) {
         checkPlayer()
-        return player.transfer.replace(mode, state, bytes, openWorld, s, {
-          ...(retry && { retryDigest: retry.digest }),
-          ...(retry?.savedAt && { savedAt: retry.savedAt }),
-        })
+        return player.transfer.replace(mode, state, bytes, openWorld, s, local)
       },
     }
   }
@@ -337,7 +349,9 @@ export function createPlayer(openWorld: OpenTransferWorld) {
     autosave,
     current: () => !signal.aborted && (!config || owner === selectedPlayer(config)),
     openAccount() {
-      location.assign('/account')
+      // A guest opening Account in flight isn't resuming a pilot launch.
+      const pending = session?.current() ? window.history.state?.pendingStart : undefined
+      location.assign(accountLinks(pending, 'history').signInUrl)
     },
     firstOrbit: namespace ? firstOrbit(namespace) : guestOrbit,
     configured: !!config,
@@ -373,16 +387,21 @@ export function createPlayer(openWorld: OpenTransferWorld) {
       if (retry?.digest !== digest) conflict()
       const file = await player.live.exportPreserved(mode, digest, caller)
       if (!file) conflict()
-      return offer(new Uint8Array(await file.arrayBuffer()), caller, { mode, ...retry })
+      return offer(new Uint8Array(await file.arrayBuffer()), caller, {
+        mode,
+        retryDigest: digest,
+        ...(retry.savedAt && { savedAt: retry.savedAt }),
+      })
     },
     async fromFile(file: Blob, caller: AbortSignal) {
       if (!file.size || file.size > flightLimit) throw new RangeError('Invalid file size')
       return offer(new Uint8Array(await file.arrayBuffer()), caller)
     },
     async fromBackup(mode: Mode, caller: AbortSignal) {
-      const file = await player.transfer.backup(mode, caller)
-      if (!file) return null
-      return offer(new Uint8Array(await file.arrayBuffer()), caller)
+      const backup = await player.transfer.backup(mode, caller)
+      if (!backup) return null
+      const { bytes, ...details } = backup
+      return offer(bytes, caller, { mode, ...details })
     },
     fromCloud(mode: Mode, state: SyncState, choice: CloudSave): TransferOffer {
       const head = history[mode][0]
