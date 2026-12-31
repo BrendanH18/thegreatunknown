@@ -1,6 +1,33 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
+import { open } from './lowDetail'
 
 const key = 'thegreatunknown.settings.v1'
+
+test('a flight-only setting survives the next edit when storage recovers', async ({ page }) => {
+  test.setTimeout(90_000)
+  await open(page)
+  await page.locator('.settings').click()
+  const release = await page.evaluateHandle((settings) => {
+    const set = Storage.prototype.setItem
+    Storage.prototype.setItem = function (key, value) {
+      if (key === settings) throw new DOMException('Blocked', 'SecurityError')
+      set.call(this, key, value)
+    }
+    return () => {
+      Storage.prototype.setItem = set
+    }
+  }, key)
+  const palette = page.getByRole('switch', { name: 'Colour-safe palette' })
+  await palette.click()
+  await expect(palette).toBeChecked()
+  await release.evaluate((unblock) => unblock())
+  await page.getByRole('switch', { name: /Speech subtitles/ }).click()
+  await expect(palette).toBeChecked()
+  expect(await page.evaluate((key) => JSON.parse(localStorage.getItem(key)!), key)).toMatchObject({
+    palette: 'colorblind',
+    subtitles: false,
+  })
+})
 
 test('compact flight uses Low maps while saving the preferred preset and explicit FOV', async ({
   page,
@@ -55,4 +82,36 @@ test('a fresh profile starts with the same vertical FOV as the lab', async ({ pa
   await page.keyboard.press(',')
   await expect(page.locator('dialog [name=fov]')).toHaveValue('51')
   expect(await page.evaluate((key) => localStorage.getItem(key), key)).toBeNull()
+})
+
+test('two tabs keep independent preference changes and key swaps', async ({ page, context }) => {
+  test.setTimeout(90_000)
+  await open(page)
+  await page.locator('.settings').click()
+  const other = await context.newPage()
+  await other.goto('/play?mode=sandbox')
+  await other.locator('.settings').click()
+  const swap = async (tab: Page, first: RegExp, second: RegExp) => {
+    const settings = tab.getByRole('dialog', { name: 'Settings' })
+    const button = (name: string | RegExp) => settings.getByRole('button', { name })
+    await button('Key bindings').click()
+    await button(first).click()
+    await button(second).click()
+    await button('Swap').click()
+  }
+  await other.getByRole('switch', { name: 'Colour-safe palette' }).click()
+  await other.getByRole('switch', { name: 'Reduce motion' }).click()
+  await swap(other, /^Scan,/, /^Collect,/)
+  await other.close()
+  await page.getByRole('switch', { name: /Speech subtitles/ }).click()
+  await swap(page, /^Pitch up,/, /^Pitch down,/)
+  expect(
+    await page.evaluate(() => JSON.parse(localStorage.getItem('thegreatunknown.settings.v1')!)),
+  ).toMatchObject({
+    palette: 'colorblind',
+    reducedMotion: true,
+    subtitles: false,
+    bindings: { pitchUp: 'KeyS', pitchDown: 'KeyW', scan: 'KeyC', collect: 'KeyF' },
+  })
+  await expect(page.getByRole('button', { name: 'Scan, C' })).toBeVisible()
 })

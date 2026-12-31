@@ -30,7 +30,13 @@ type Offer = {
   ticket?: Ticket
   bytes?: Uint8Array
 }
-type Source = { live: Live; signal: AbortSignal; loaded: boolean; slow: number }
+type Source = {
+  live: Live
+  signal: AbortSignal
+  loaded: boolean
+  slow: number
+  leaving?: { warning(): string; wait(signal: AbortSignal): Promise<void> | undefined }
+}
 const sources = new WeakMap<HTMLCanvasElement, Source>()
 let controller: ReturnType<typeof install> | undefined
 let release:
@@ -48,9 +54,10 @@ export function supply(
   live: Live,
   signal: AbortSignal,
   loaded: boolean,
+  leaving?: Source['leaving'],
 ) {
   if (sources.has(canvas) || signal.aborted) throw Error('Invalid source')
-  const source = { live, signal, loaded, slow: 0 }
+  const source = { live, signal, loaded, slow: 0, ...(leaving && { leaving }) }
   watch(live, signal)
   sources.set(canvas, source)
   signal.addEventListener(
@@ -162,6 +169,8 @@ function install(stop: (() => void) | undefined, signal: AbortSignal) {
   let session: Transferred | undefined
   let stage = 'off',
     dirty = false
+  let reviewed = ''
+  let description = ''
   let explicit: false | 'menu' | 'fresh' = false
   let origin: Session['journal']['mode'] = 'sol'
   let paused = false
@@ -188,13 +197,15 @@ function install(stop: (() => void) | undefined, signal: AbortSignal) {
     return dirty
   }
 
-  function show(key: string, description: string, text: string, dismiss = 'Back') {
+  function show(key: string, message: string, text: string, dismiss = 'Back') {
     if (stage === key) return
     explicit = false
     stage = key
     panel.dataset.phase = key
     if (key === 'off') panel.close()
-    info.textContent = description
+    description = message
+    reviewed = key === 'restart' || key === 'prepared' ? (bound?.leaving?.warning() ?? '') : ''
+    info.textContent = reviewed ? reviewed + ' ' + message : message
     // Withdraw the old element. A delayed activation must not become the
     // next command, even when the panel is in the same place.
     const next = document.createElement('button')
@@ -204,11 +215,49 @@ function install(stop: (() => void) | undefined, signal: AbortSignal) {
     command.textContent = text
     command.hidden = !text
     cancel.hidden = key === 'off'
-    cancel.textContent = key === 'preparing' || key === 'prepared' ? 'Cancel' : dismiss
+    cancel.textContent = reviewed || key === 'preparing' || key === 'prepared' ? 'Cancel' : dismiss
     if (key !== 'off') {
       if (!panel.open) panel.showModal()
-      const action = text && key !== 'restart' ? command : cancel
+      const action = text && key !== 'restart' && !reviewed ? command : cancel
       action.focus({ preventScroll: true })
+    }
+  }
+  function changedRisk() {
+    const loss = bound?.leaving?.warning() ?? ''
+    if (loss === reviewed) return false
+    reviewed = loss
+    info.textContent = loss ? loss + ' ' + description : description
+    cancel.textContent = loss || stage === 'prepared' ? 'Cancel' : 'Back'
+    cancel.focus()
+    return true
+  }
+  async function confirmExit() {
+    if (command.disabled || changedRisk()) return
+    const button = command
+    button.disabled = true
+    try {
+      await bound?.leaving?.wait(AbortSignal.timeout(5000))
+    } catch {
+      if (command === button) {
+        info.textContent = [
+          reviewed,
+          description,
+          'Autosave is taking longer than expected. Try again or cancel to stay in orbit.',
+        ]
+          .filter(Boolean)
+          .join(' ')
+        cancel.focus()
+      }
+      return
+    } finally {
+      button.disabled = false
+    }
+    // Cancel, visibility loss and retirement all withdraw the original button.
+    if (command !== button || closed || document.hidden || changedRisk()) return
+    if (stage === 'restart') restart('#fresh-orbit')
+    else if (stage === 'prepared') {
+      requested = 'claim'
+      dirty = true
     }
   }
   function revoke(owner: Source) {
@@ -501,9 +550,8 @@ function install(stop: (() => void) | undefined, signal: AbortSignal) {
         )
         return
       }
-      if (stage === 'restart') return restart('#fresh-orbit')
+      if (stage === 'restart' || stage === 'prepared') return void confirmExit()
       if (!shown || !bound || bound.signal.aborted) return
-      if (stage === 'prepared') requested = 'claim'
       if (stage === 'offer' || stage === 'refused') requested = 'prepare'
       if (requested) dirty = true
     },
@@ -536,12 +584,14 @@ function install(stop: (() => void) | undefined, signal: AbortSignal) {
     if (stage === 'restart' || stage === 'unavailable') return
     if (explicit) origin = frame.journal.mode
     if (!stamp || !owner || owner.signal.aborted || owner.loaded) {
-      if (explicit)
+      if (explicit) {
+        bound = owner
         return unavailable(
           owner?.loaded
             ? 'Loaded flights have no launch history. Start a fresh orbit to land on Earth.'
             : 'Start Earth Exploration with seed 1. Pause within the first minute of manual flight at 1×, with Earth targeted and no burn plan.',
         )
+      }
       return clear()
     }
     if (bound && (bound !== owner || !same(shown, stamp))) clear()
@@ -579,8 +629,9 @@ function install(stop: (() => void) | undefined, signal: AbortSignal) {
     )
       return clear()
     if (!offer?.ticket) return
-    if (action === 'claim' && stage === 'prepared') cross(offer, frame.settings, slowDisplay)
-    else
+    if (action === 'claim' && stage === 'prepared') {
+      if (!changedRisk()) cross(offer, frame.settings, slowDisplay)
+    } else
       show(
         'prepared',
         'Transfer ends this orbit and starts guided descent. Cancel keeps the orbit paused so you can check your autosave in Flights.',

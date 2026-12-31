@@ -1,6 +1,6 @@
 import { retiring } from '../../tools/flight/orbit-transfer/index'
 import { defaultSettings } from '../core'
-import { resolveBindings } from '../core/settings'
+import { mergeSettings, resolveBindings } from '../core/settings'
 import type {
   Action,
   AutopilotRequest,
@@ -135,8 +135,21 @@ export function createActions(t: Ticks, io: IO) {
     pressed = null
     input.rebind(settings.bindings)
   }
-  function note(text: string, cue: Parameters<CockpitAudio['cue']>[0] = 'select') {
-    timeout = 4
+  // Until storage works again, keep the local edits relative to the last
+  // device settings so another tab's unrelated changes can still come in.
+  let unsavedSince: Settings | undefined
+  function applySettings(next: Settings) {
+    const rebind = keys.some((key) => settings.bindings[key] !== next.bindings[key])
+    Object.assign(settings, next)
+    if (rebind) release()
+  }
+  function syncSettings(next: Settings) {
+    if (!unsavedSince) return applySettings(next)
+    applySettings(mergeSettings(unsavedSince, settings, next))
+    unsavedSince = next
+  }
+  function note(text: string, cue: Parameters<CockpitAudio['cue']>[0] = 'select', seconds = 4) {
+    timeout = seconds
     session.message = text
     session.messageIsStatus = false
     audio.cue(cue)
@@ -402,9 +415,15 @@ export function createActions(t: Ticks, io: IO) {
     if (a.type === 'settings') {
       const updated = applyPatch(settings, a.patch)
       if (!updated) return note('Invalid flight settings', 'alert')
-      Object.assign(settings, updated)
-      if (a.patch.bindings) release()
-      if (!isolated && !io.store(settings)) note('Settings changed for this flight only', 'alert')
+      const next = isolated ? updated : mergeSettings(unsavedSince ?? settings, updated)
+      if (!isolated && !io.store(next)) {
+        unsavedSince ??= { ...settings }
+        applySettings(updated)
+        note('Settings changed for this flight only', 'alert')
+      } else {
+        unsavedSince = undefined
+        applySettings(next)
+      }
       return
     }
     if (
@@ -763,6 +782,7 @@ export function createActions(t: Ticks, io: IO) {
 
   return {
     dispatch,
+    syncSettings,
     lesson: lesson?.render,
     note,
     pause,

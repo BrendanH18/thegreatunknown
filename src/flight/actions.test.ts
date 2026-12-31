@@ -98,6 +98,36 @@ async function lunarHover() {
   return rig(false, false, false, start)
 }
 
+it('keeps flight-only edits when a later change can save again, including key swaps', () => {
+  const { play, dispatch, store } = rig()
+  const previous = defaultSettings()
+  vi.stubGlobal('localStorage', { getItem: () => JSON.stringify(previous) })
+  try {
+    store.mockReturnValueOnce(false)
+    dispatch({ type: 'settings', patch: { palette: 'colorblind', bindings: { scan: 'KeyC' } } })
+    expect(play.read().message).toContain('this flight only')
+    previous.fov = 70
+    play.syncSettings(previous)
+    expect(play.read().settings).toMatchObject({ palette: 'colorblind', fov: 70 })
+    dispatch({ type: 'settings', patch: { subtitles: false } })
+    const expected = {
+      palette: 'colorblind',
+      fov: 70,
+      subtitles: false,
+      bindings: { scan: 'KeyC', collect: 'KeyF' },
+    }
+    expect(play.read().settings).toMatchObject(expected)
+    expect(store).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        ...expected,
+        bindings: expect.objectContaining(expected.bindings),
+      }),
+    )
+  } finally {
+    vi.unstubAllGlobals()
+  }
+})
+
 it('reports zero Rate targets separately from Approach, manual control and movement', async () => {
   const { t, play, run } = await lunarHover()
   const deck = t.landing!

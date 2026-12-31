@@ -1,8 +1,26 @@
 import { expect, test, type Locator } from '@playwright/test'
 import { open } from './lowDetail'
+import { flightStorage } from './flightStorage'
 import { touchViewport } from './touch'
 
 const ready = { timeout: 60_000 }
+
+test('a jump keeps the survey and dust collected immediately before departure', async ({
+  page,
+}) => {
+  test.setTimeout(120_000)
+  await open(page, '/play?mode=sandbox')
+  const button = (name: RegExp) => page.getByRole('button', { name })
+  await button(/^Scan/).click()
+  await button(/^Collect/).click()
+  await page.keyboard.press('g')
+  await page.locator('.results button[data-id="hyg/16496"]').click(ready)
+  await button(/^Review jump$/).click()
+  await button(/^Confirm jump$/).click()
+  await expect
+    .poll(async () => (await flightStorage(page, 'sandbox'))?.slot, ready)
+    .toMatchObject({ system: 'hyg/16496', surveys: 1, samples: 1 })
+})
 
 for (const paused of [false, true]) {
   test.describe(paused ? 'Paused coast on a phone' : 'Running coast on desktop', () => {

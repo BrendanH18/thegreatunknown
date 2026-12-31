@@ -26,6 +26,7 @@ export interface TransferMenu {
 export interface RestoreGuard {
   readonly mode: Mode
   readonly revision: number | undefined
+  readonly leaving?: { warning(): string; wait(signal: AbortSignal): Promise<void> | undefined }
   writing: boolean
   /** A batch transfer or a conflict can change the slot without returning a header. */
   replacement?: SlotHeader | 'check'
@@ -308,17 +309,40 @@ function openPanel(
     detail: string,
     label: string,
     apply: () => Promise<void>,
-    account = false,
+    exit?: 'account' | 'replace',
+    notice = '',
   ) {
     if (signal.aborted) return
-    report('')
+    report(notice)
     body.hidden = true
     review.hidden = false
     const choices = element('div', '', 'transfer-buttons')
-    review.replaceChildren(element('strong', heading), element('p', detail), choices)
+    const leaving = exit && !guard?.replacement ? guard?.leaving : undefined
+    const risk = leaving?.warning() ?? ''
+    const description = risk ? risk + '\n\n' + detail : detail
+    review.replaceChildren(element('strong', heading), element('p', description), choices)
     const cancel = action(choices, 'Cancel', direct ? end : showBody)
-    cancel.ariaDescription = heading + ' ' + detail
-    action(choices, label, () => perform(apply, account), true).ariaDescription = detail
+    cancel.ariaDescription = heading + ' ' + description
+    function reviewAgain(message = '') {
+      confirm(heading, detail, label, apply, exit, message)
+    }
+    function accept() {
+      if (leaving && leaving.warning() !== risk) return reviewAgain()
+      return perform(async () => {
+        if (leaving) {
+          const until = AbortSignal.any([signal, AbortSignal.timeout(5000)])
+          try {
+            await leaving.wait(until)
+            until.throwIfAborted()
+          } catch {
+            return reviewAgain('Autosave has not finished. Try again or cancel to keep flying.')
+          }
+          if (leaving.warning() !== risk) return reviewAgain()
+        }
+        await apply()
+      }, exit === 'account')
+    }
+    action(choices, label, accept, true).ariaDescription = description
     dialog.scrollTop = 0
     cancel.focus()
   }
@@ -404,6 +428,7 @@ function openPanel(
               : ''),
         )
       },
+      mode === guard?.mode ? 'replace' : undefined,
     )
   }
 
@@ -613,7 +638,7 @@ function openPanel(
             (signingOut ? '' : ' Your account will stay signed in.'),
           label,
           () => player.leaveAccount(signingOut, signal),
-          true,
+          'account',
         ),
       )
     }
@@ -637,7 +662,7 @@ function openPanel(
           async () => {
             player.openAccount()
           },
-          true,
+          'account',
         )
       },
       true,

@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import type { Binding } from './contracts'
 import { defaultSettings, readSettings, writeSettings } from './index'
-import { keyMap, resolveBindings } from './settings'
+import { keyMap, mergeSettings, resolveBindings } from './settings'
 
 afterEach(() => vi.unstubAllGlobals())
 
@@ -20,6 +20,29 @@ it('distinguishes a missing FOV from an explicit previous default', () => {
   expect(readSettings().fov).toBe(51)
   raw = '{"fov":60}'
   expect(readSettings().fov).toBe(60)
+})
+
+it('applies a stale edit to the latest preferences and swaps back only the changed keys', () => {
+  const before = defaultSettings()
+  before.bindings = resolveBindings({ pitchUp: 'KeyS' })
+  const stored = {
+    ...before,
+    palette: 'colorblind',
+    reducedMotion: true,
+    bindings: resolveBindings({ ...before.bindings, scan: 'KeyC' }),
+  }
+  let raw = JSON.stringify(stored)
+  vi.stubGlobal('localStorage', { getItem: () => raw })
+  const after = { ...defaultSettings(), subtitles: false }
+  expect(mergeSettings(before, after)).toEqual({
+    ...stored,
+    subtitles: false,
+    bindings: resolveBindings({ scan: 'KeyC' }),
+  })
+  raw = '{'
+  expect(mergeSettings(before, after)).toEqual(after)
+  vi.stubGlobal('localStorage', undefined)
+  expect(mergeSettings(before, after)).toEqual(after)
 })
 
 it('swaps either side of every pair and round trips the entire permutation', () => {

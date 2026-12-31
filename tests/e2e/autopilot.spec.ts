@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { returnToControls } from './flightFocus'
+import { flightStorage } from './flightStorage'
 
 // The real game, not a fixture: the flight computer plans, warps and burns on
 // its own clock. Software graphics run the simulation at a fraction of real
@@ -110,6 +111,118 @@ async function chooseAltitude(page: Page, km: string) {
 
 test.describe('desktop', () => {
   test.use({ viewport: { width: 1366, height: 768 } })
+
+  test('flight switches protect unsaved rewards during Autopilot alignment', async ({ page }) => {
+    test.setTimeout(510_000)
+    await start(page, [])
+    const button = (name: string | RegExp) =>
+      page.getByRole('button', { name, exact: typeof name === 'string' })
+    const openFlights = async () => {
+      await button('Flights').click()
+      await button('New & saved flights').click()
+      await expect(button('New flight')).toBeEnabled()
+    }
+    await openFlights()
+    await button('Return to flight').click()
+    await page.locator('.openAutopilot').click()
+    const { dialog, box, disengage } = parts(page)
+    await dialog.getByText('Change altitude', { exact: true }).click()
+    await chooseAltitude(page, '600')
+    await dialog.getByRole('button', { name: 'Engage' }).click()
+    await expect(box).toHaveAttribute('data-auto', 'burning', { timeout: 30_000 })
+    await button(/^Scan/).click()
+    await button(/^Collect/).click()
+    await openFlights()
+    const review = page.getByRole('alertdialog')
+    const check = async () => {
+      await expect(review).toHaveAccessibleDescription(
+        /lose.*unsaved.*survey.*Autopilot.*autosave/is,
+      )
+      await expect(button('Cancel')).toBeFocused()
+      await page.keyboard.press('Enter')
+      await expect(review).toBeHidden()
+    }
+    await button('New flight').click()
+    await page.getByRole('radio', { name: 'Sandbox' }).check()
+    await button(/^Sandbox · Earth/).click()
+    await page.screenshot({ path: test.info().outputPath('switch.png') })
+    await check()
+    await button('Landing').click()
+    await button('Practice landing').click()
+    await check()
+    await button('Saved flights').click()
+    await button('Load Exploration · Earth').click()
+    await check()
+    await button('Return to flight').click()
+    await button('Flights').click()
+    await button('Earth Return').click()
+    await button('Fresh orbit').click()
+    await expect(page.locator('#return-transfer')).toContainText(
+      /lose.*unsaved.*survey.*Autopilot.*autosave/is,
+    )
+    await expect(button('Cancel')).toBeFocused()
+    await button('Cancel').click()
+    // Earth Return deliberately leaves the orbit paused on cancellation.
+    await button('Resume').click()
+    // Follow the warning through ignition. Both rewards must be durable
+    // before the pilot takes over or requests a different flight.
+    await expect
+      .poll(async () => (await flightStorage(page, 'sol'))?.slot, { timeout: 360_000 })
+      .toMatchObject({ surveys: 1, samples: 1 })
+    await disengage.click()
+    await openFlights()
+    await button('Load Exploration · Earth').click()
+    await expect(review).not.toContainText(/unsaved/i)
+    await button('Load flight').click()
+    await expect(page.locator('.flight-menu')).toBeHidden({ timeout: 30_000 })
+    expect((await flightStorage(page, 'sol'))?.slot).toMatchObject({ surveys: 1, samples: 1 })
+  })
+
+  test('reload explains the interrupted Autopilot trip once on desktop and phone', async ({
+    page,
+  }) => {
+    test.setTimeout(150_000)
+    await start(page, [])
+    const { dialog, box, factor } = parts(page)
+    await page.keyboard.press('y')
+    await dialog.getByRole('radio', { name: 'Moon', exact: true }).click()
+    await dialog.getByRole('button', { name: 'Engage' }).click()
+    await expect(box).toHaveAttribute('data-auto', 'coasting', { timeout: 30_000 })
+    await page.reload()
+    const ready = () =>
+      expect(page.locator('body')).toHaveAttribute('data-flight', 'active', { timeout: 60_000 })
+    await ready()
+    const notice = page.locator('.mission .objectiveText')
+    await page.screenshot({ path: test.info().outputPath('resume-desktop.png') })
+    await expect(notice).toHaveText(/Autopilot off.*Moon/i)
+    await expect(box).toBeHidden()
+    await expect(factor).toHaveText('1×')
+    await page.setViewportSize({ width: 390, height: 844 })
+    // Count from the game's first playable frame. Capturing a desktop
+    // frame and resizing can themselves take several seconds on CI.
+    await page.waitForFunction(
+      () => performance.now() - performance.getEntriesByName('flight-ready')[0]!.startTime >= 5000,
+    )
+    await expect(notice).toHaveText(/Autopilot off.*Moon/i)
+    await expect(notice).toBeInViewport({ ratio: 1 })
+    await page.screenshot({ path: test.info().outputPath('resume-phone.png') })
+    await expect(notice).not.toHaveText(/Autopilot off/i, { timeout: 20_000 })
+    await page.getByRole('button', { name: 'Flights', exact: true }).click()
+    await page.getByRole('button', { name: 'New & saved flights' }).click()
+    await expect(page.locator('.flight-menu .notice')).toContainText(/Autopilot off.*Moon/i)
+    await page.getByRole('button', { name: 'Return to flight' }).click()
+    const click = (name: string) => page.getByRole('button', { name, exact: true }).click()
+    await click('Select target')
+    await click('Mars')
+    await click('Flights')
+    await click('New & saved flights')
+    await expect(page.getByRole('button', { name: 'New flight' })).toBeEnabled()
+    await expect(page.locator('.flight-menu .notice')).not.toContainText(/Autopilot off.*Moon/i)
+    await click('Return to flight')
+    await page.reload()
+    await ready()
+    await expect(notice).not.toHaveText(/Autopilot off/i)
+  })
 
   test('Change altitude flies its first burn, warps the coast and Disengage hands back', async ({
     page,
