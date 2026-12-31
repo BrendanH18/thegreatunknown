@@ -121,3 +121,5 @@ into repair cards that touch separate files. For a repair:
 | R02 | Opus | Astra | M05.1, M05.2, M05.3, M05.7, M10.1 |
 | R03 | Opus | Astra | M07.1, M07.2, M07.3, M07.4 |
 | R04 | Opus | Astra | M04.1, M04.2, M04.3, M05.5, M05.6 |
+| R05 | Astra | Opus | M09.1, M09.2, M09.3, M09.4, M09.5, M01.3 |
+| R06 | Astra | Opus | M01.1, M01.2, M01.4 |

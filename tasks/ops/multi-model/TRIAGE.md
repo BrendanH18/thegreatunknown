@@ -40,3 +40,8 @@ goes to a builder. IDs are the card and the finding number in its report.
 | M04.2 A burn for the whole budget is accepted, then dropped before ignition | Fix | Confirmed in source. Turning uses the same tank. Autopilot already keeps 25 m/s for it. |
 | M04.3 Autopilot's height ignores the ground and the landed state | Fix | Confirmed in source. It measures from the mean radius. |
 | M04 suspicion: impact warning on a bound orbit that leaves the sphere of influence | Check with M04.1 | Same code path. |
+| M09.1 A transfer retry warns about one cloud version and removes two | Fix first | Confirmed in source. The retry text is always singular. |
+| M09.2 A late upload undoes a confirmed restore | Fix first | Confirmed in source. The restore clears the upload markers while the request is still live. Both flights stay recoverable. |
+| M09.3 Sign out fails after the session expires | Fix | Confirmed in source. It rejects an absent user before clearing the selection. |
+| M09.4 An expired restore still says Cloud up to date | Fix | Confirmed in source. The error skips the session handling ordinary sync uses. |
+| M09.5 Retry sync leaves an out-of-date message | Fix | Confirmed in source. The status is copied once and never refreshed. |
