@@ -1405,8 +1405,8 @@ test.each([
   expect(progress.status()).toBe('Autosave waiting for safe flight')
 })
 
-test('only a real firing phase or station can name a checkpoint', () => {
-  const { ticks, progress, saveProblem } = setup()
+test('only a real firing phase or station can name a checkpoint', async () => {
+  const { ticks, progress, saveProblem, journal, snapshot } = setup()
   ticks.current = () => ({ time: 12, altitude: 400000 })
   saveProblem.mockReturnValue('Finish or abort the burn first')
   ticks.ship.hold = 'pilot'
@@ -1430,6 +1430,14 @@ test('only a real firing phase or station can name a checkpoint', () => {
   // Nothing more will be written, even if the last ticks changed the flight.
   ticks.ship.fuel--
   progress.observe()
+  expect(progress.status()).toBe('Flight ended · Autosave stopped')
+  // Nor can a wreck land to keep what it earned.
+  snapshot.mockImplementation(() => {
+    throw new Error('Flight has ended')
+  })
+  journal.discoveries = ['earth']
+  progress.observe()
+  await progress.flush()
   expect(progress.status()).toBe('Flight ended · Autosave stopped')
 })
 

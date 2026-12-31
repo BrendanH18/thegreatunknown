@@ -340,3 +340,36 @@ it('keeps the paid impulse after a partial burn and refuses to reuse the stock d
     play.dispose()
   }
 }, 30_000)
+
+it.each([
+  ['Not enough time to turn', 16, true],
+  ['Ignition time passed', 60, false],
+])('never moves a late first burn off its course: %s', (reason, wait, ready) => {
+  const { play, t, ship, dispatch, step, until, warp, chart, leave, settle } = pilot()
+  try {
+    dispatch(target)
+    const { burn } = lunarPlan(chart())!
+    dispatch({ type: 'burn', nodes: [burn!] })
+    settle()
+    leave()
+    // Facing backwards leaves the longest turn.
+    dispatch({ type: 'hold', hold: 'retrograde' })
+    step(1800)
+    warp(100_000)
+    until(() => t.nav.warp === 1)
+    expect(t.stats().reason).toBe('approaching burn')
+    step(wait * 60)
+    expect(chart().flight.nodes).toEqual([burn])
+    dispatch({ type: 'execute' })
+    expect(play.read().message).toBe(reason + ' · Clear all burns, then check Moon course')
+    expect(t.planning.display.guidance).toBeNull()
+    expect(t.planning.display.turnTooLate).toBe(ready)
+    dispatch({ type: 'burn', nodes: [] })
+    const cleared = lunarPlan(settle())
+    expect(cleared?.title).toBe('Window passed')
+    expect(cleared?.detail).toContain('Autopilot → Fly to… → Moon')
+    expect(ship.fuel).toBeGreaterThan(17_990)
+  } finally {
+    play.dispose()
+  }
+})

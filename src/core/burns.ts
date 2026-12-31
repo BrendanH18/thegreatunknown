@@ -3,6 +3,9 @@ import type { Burn } from './contracts'
 export const burnKeys = ['time', 'prograde', 'normal', 'radial'] as const
 export const missedBurn = 'Burn time passed · replan'
 
+/** The first burn of Moon course. Its later burns need this exact time. */
+export const lunarDeparture: Burn = { time: 21_079_830, prograde: 3128, normal: 0, radial: 0 }
+
 /** Seconds. No forecast looks further ahead, however long the orbit is. */
 export const forecastRange = 730 * 86400
 

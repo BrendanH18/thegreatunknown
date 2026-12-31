@@ -1,4 +1,5 @@
 import { departureProblem, floorRadius } from '../autopilot/orbits'
+import { lunarDeparture as departure } from '../core/burns'
 import type { Burn, Flight, Session, State } from '../core/contracts'
 import { dustRange, scanRange } from '../game/payload'
 import { engineExhaust, scheduleBurn } from '../ship/burn'
@@ -7,7 +8,6 @@ import { coast, distance, dot, empty, length } from './integration'
 
 type Suggestion = { title: string; detail: string; burn?: Burn }
 
-const departure = { time: 21_079_830, prograde: 3128, normal: 0, radial: 0 }
 const correction = { time: 21_133_820, prograde: -223, normal: 721, radial: 85 }
 const braking = 600
 const exhaust = engineExhaust(0)

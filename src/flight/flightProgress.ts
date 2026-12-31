@@ -672,6 +672,7 @@ export function flightProgress(
       if (checkpointFailed)
         return rewardGeneration ? 'Rewards unsaved · Autosave paused' : 'Autosave paused'
       if (active) return 'Autosaving…'
+      if (t.endCause) return 'Flight ended · Autosave stopped'
       if (rewardGeneration) {
         const reason = log.saveProblem()
         return (
@@ -679,7 +680,6 @@ export function flightProgress(
           (reason ? saveAdvice(reason) : 'Wait for autosave before reloading')
         )
       }
-      if (t.endCause) return 'Flight ended · Autosave stopped'
       const reason = log.saveProblem()
       if (reason) {
         const when = saveWhen(reason)

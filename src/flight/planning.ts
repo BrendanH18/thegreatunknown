@@ -13,7 +13,9 @@ import type {
 } from '../core/contracts'
 import {
   armingReserve,
+  burnKeys,
   keepsReserve,
+  lunarDeparture,
   missedBurn,
   pilotPlan,
   planCost,
@@ -30,6 +32,8 @@ const turnProblem = {
   fuel: 'Not enough fuel to turn and burn',
   spin: 'Spinning too fast · return to flight and use Stop rotation',
 }
+// Flown later, this burn spends most of the tank and misses the Moon.
+const leaveCourse = ' · Clear all burns, then check Moon course'
 
 // Keep short countdowns (including the first lesson) in real time. Give
 // the pilot at least two seconds at the offered rate to slow or abort.
@@ -320,11 +324,12 @@ export function createPlanning(
     if (invalid) return invalid
     const initial = before()
     if (!initial) return 'Replan after entering the burn reference frame'
+    const fixed = burnKeys.every((key) => node[key] === lunarDeparture[key])
     try {
       const next = createBurnGuidance(ship, node, initial, level)
       if (!(next.stats().ignition > now)) {
         next.cancel()
-        return 'Ignition time passed · move the node later'
+        return 'Ignition time passed' + (fixed ? leaveCourse : ' · move the node later')
       }
       const issue = checkTurn(
         ship,
@@ -337,7 +342,9 @@ export function createPlanning(
       if (issue) {
         next.cancel()
         display.turnTooLate = issue === 'late'
-        return turnProblem[issue]
+        return fixed && display.turnTooLate
+          ? 'Not enough time to turn' + leaveCourse
+          : turnProblem[issue]
       }
       active = next
       display.coasting = display.coastRate > 1

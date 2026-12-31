@@ -30,6 +30,9 @@
     font-size: 14px;
     font-weight: 400;
   }
+  & .recover.primary:enabled span {
+    color: inherit;
+  }
   & .loadSlot:not([hidden]) {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
