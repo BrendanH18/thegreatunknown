@@ -80,7 +80,9 @@ Neon reached its usage limit at 19:41 on 30 December, before a verdict. Its
 70 related browser tests passed in both engines. Its fault probes timed out
 on opening the first page in every case, including plain 404s, which points
 to its proxy, not the game. They count as no result. Scripts are in R09/V09.
-The review starts again on Neon when the limit resets, about 22:30.
+The review started again on Neon at 22:35. The proxy fault was one line:
+Node marks every fully read request as destroyed, and the proxy then never
+answered. The lead confirmed that and supplied a corrected copy.
 
 ## R03 review (V03, Astra)
 
