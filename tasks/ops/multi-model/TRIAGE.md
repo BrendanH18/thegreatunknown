@@ -96,6 +96,12 @@ Changes needed, five must-fix. The first is new with the repair.
 | 6 to 9 and the narrow takeover wait | Fix if small. |
 | The longer manual-coast limit | Keep. Astra found it reasonable. |
 
+Opus answered all of these at `95c6e484`. One Cut now stops every source of
+thrust, and Space, the trigger and the button share one rule for taking over.
+The landing panel's Cut no longer releases held steering. V02 decides on the
+merge. It conflicts with R01, R04 and R06 in `actions.ts`, `play.ts`,
+`landing.ts`, `orbit.ts` and `index.ts`.
+
 ## R09 review (V09, Neon)
 
 Neon reached its usage limit at 19:41 on 30 December, before a verdict. Its
