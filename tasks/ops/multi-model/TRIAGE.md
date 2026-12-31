@@ -198,6 +198,10 @@ Approved, no lost flights and no must-fix findings. One more small round:
 | R4. A retry that fails again is not announced | Fix. New. |
 | R5. The main late-restore test sometimes fails | Fix. It would make CI unreliable. |
 
+Astra fixed all five at `6d355750`. Two limits stay: a third unresolved
+upload displaces the oldest marker, and one unreadable cloud file still delays
+retries. V05 does a narrow recheck before the merge.
+
 ## Integration notes
 
 - `leavingAction` in src/ui/index.ts (R03) says "Landing → To orbit". Use
