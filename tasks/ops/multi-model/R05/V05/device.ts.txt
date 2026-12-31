@@ -1,0 +1,217 @@
+import { readFileSync } from 'node:fs'
+import type { Browser, BrowserContext, Page, Route } from '@playwright/test'
+import { testStorage } from '../cloudFixture.ts'
+import { packFlight } from '../../tools/cloud/storage.ts'
+
+export const origin = 'http://127.0.0.1:5183'
+export const owner = 'https://clerk.example/user_A'
+export const text = readFileSync('tests/fixtures/archive/flight-v3.txt', 'utf8')
+export type Fate = 'ok' | 'lost' | 'fail' | 'late' | 'hold'
+
+export class Cloud {
+  s = testStorage()
+  log: string[] = []
+  // who sent each accepted version, by id
+  by = new Map<string, string>()
+  parentOf = new Map<string, string | null>()
+  names = new Map<string, string>()
+  late: { device: string; run: () => Promise<void> }[] = []
+  violations: string[] = []
+  async list() { return this.s.storage.history(owner) }
+  async label(id: string) {
+    if (!this.names.has(id)) {
+      const f = await this.s.storage.read(owner, 'sol', id)
+      this.names.set(id, f ? JSON.parse(f.data.toString()).record.voyage.snapshot.journal.discoveries[0].name : '?')
+    }
+    return this.names.get(id)!
+  }
+  async labels() { return Promise.all((await this.list()).sol.map((v) => this.label(v.id))) }
+  async commit(d: Device, h: Record<string, string>, body: Buffer) {
+    const { header, record } = JSON.parse(body.toString())
+    const parent = h['if-match']?.slice(1, -1) ?? null
+    const before = (await this.list()).sol.map((v) => v.id)
+    const r = await this.s.storage.save(owner, {
+      mode: 'sol', seed: header.seed, time: header.time, parent, request: h['idempotency-key']!,
+      sourceSavedAt: h['x-save-date'] === 'unknown' ? null : Number(h['x-save-date']),
+    } as never, await packFlight([body]))
+    const name = record.voyage.snapshot.journal.discoveries[0].name
+    if (r && !before.includes(r.id)) {
+      this.by.set(r.id, d.name); this.parentOf.set(r.id, parent); this.names.set(r.id, name)
+      this.log.push(`  cloud<- ${d.name} ${name} on ${parent ? await this.label(parent) : 'empty'}`)
+      // A device may publish only on top of something it wrote or its pilot accepted.
+      if (parent && this.by.get(parent) !== d.name && !d.known.has(parent))
+        this.violations.push(`${d.name} published ${name} over unseen ${await this.label(parent)} from ${this.by.get(parent)}`)
+    } else if (!r) this.log.push(`  cloud refuses ${d.name} ${name}`)
+    return r
+  }
+}
+
+export class Device {
+  known = new Set<string>()
+  fate: Fate = 'ok'
+  offline = false
+  unauth = false
+  held: (() => void)[] = []
+  puts = 0
+  lists = 0
+  context!: BrowserContext
+  page!: Page
+  constructor(readonly name: string, readonly cloud: Cloud) {}
+  async open(browser: Browser) {
+    this.context = await browser.newContext()
+    await this.context.route(origin + '/__sync', (r) => r.fulfill({ contentType: 'text/html', body: '<main></main><p id="status"></p>' }))
+    await this.context.route(origin + '/__v05.js', (r) => r.fulfill({ path: 'v05lib/v05.js', contentType: 'text/javascript' }))
+    await this.context.route('**/api/saves**', (r) => this.serve(r))
+    this.page = await this.tab()
+  }
+  async serve(route: Route) {
+    const req = route.request()
+    if (this.offline) return route.abort().catch(() => {})
+    if (this.unauth) return route.fulfill({ status: 401 }).catch(() => {})
+    const m = /\/api\/saves(?:\/sol(?:\/(.+))?)?$/.exec(req.url())!
+    if (req.method() === 'GET') {
+      if (!m[1]) { this.lists++; const json = await this.cloud.list(); return route.fulfill({ json }).catch(() => {}) }
+      const f = await this.cloud.s.storage.read(owner, 'sol', m[1])
+      return (f ? route.fulfill({ body: f.data, headers: { 'X-Save-Digest': f.digest } }) : route.fulfill({ status: 404 })).catch(() => {})
+    }
+    this.puts++
+    const headers = await req.allHeaders(); const body = req.postDataBuffer()!
+    const fate = this.fate
+    if (fate !== 'ok') this.fate = 'ok'
+    if (fate === 'fail') return route.fulfill({ status: 503 }).catch(() => {})
+    if (fate === 'late') {
+      this.cloud.late.push({ device: this.name, run: async () => { await this.cloud.commit(this, headers, body) } })
+      return route.abort().catch(() => {})
+    }
+    if (fate === 'hold') await new Promise<void>((r) => this.held.push(r))
+    const r = await this.cloud.commit(this, headers, body)
+    if (fate === 'lost') return route.abort().catch(() => {})
+    return (r ? route.fulfill({ json: r }) : route.fulfill({ status: 409 })).catch(() => {})
+  }
+  async tab() {
+    const page = await this.context.newPage()
+    await this.boot(page)
+    return page
+  }
+  async boot(page = this.page) {
+    await page.goto(origin + '/__sync')
+    await page.evaluate(async (text) => {
+      const key = document.createElement('meta')
+      key.name = 'flight-account'; key.content = 'pk_test_' + btoa('clerk.example$')
+      document.head.append(key)
+      localStorage.setItem('tgu-player.https://clerk.example', 'user_A')
+      Object.assign(window, { Clerk: { user: { id: 'user_A' }, session: { id: 'sess_A', getToken: async () => 't' }, load: async () => {} } })
+      const { createPlayer, transferWorlds, continueFlight } = await import(/* @vite-ignore */ String('/__v05.js'))
+      const open = transferWorlds({ async submit() { throw Error('stars') }, stats: () => ({}), dispose() {} })
+      const signal = new AbortController().signal
+      const world = await open('sol', 1, signal)
+      const player = createPlayer(open)
+      Object.assign(window, { v: { player, open, signal, world, continueFlight, base: JSON.parse(text).record } })
+    }, text)
+  }
+  async settle(page = this.page) {
+    // Let every pass finish. A held request keeps a pass open, so bound the wait.
+    for (let i = 0; i < 40; i++) {
+      await page.evaluate(async () => { const { player } = (window as any).v; await Promise.race([player.refresh(), new Promise((r) => setTimeout(r, 250))]) })
+      const s = await this.status(page)
+      if (!['checking', 'pending'].includes(s)) return s
+      if (this.held.length) return s
+    }
+    return this.status(page)
+  }
+  status(page = this.page): Promise<string> { return page.evaluate(() => (window as any).v.player.status()) }
+  attention(page = this.page): Promise<string | undefined> { return page.evaluate(() => (window as any).v.player.attention('sol')) }
+  async edit(name: string, page = this.page) {
+    return page.evaluate(async (name) => {
+      const { player, signal, world, base } = (window as any).v
+      const at = await player.archive.inspect('sol', signal)
+      const record = at.revision ? structuredClone(await player.archive.read(at, world.authority, signal)) : structuredClone(base)
+      record.voyage.snapshot.journal.discoveries[0].name = name
+      await player.archive.write(at, record, world.authority, signal, { commitId: crypto.randomUUID() })
+    }, name)
+  }
+  local(page = this.page): Promise<any> {
+    return page.evaluate(async () => {
+      const { player, signal, world } = (window as any).v
+      const at = await player.archive.inspect('sol', signal)
+      if (!at.revision) return null
+      const record = await player.archive.read(at, world.authority, signal)
+      const backup = await player.fromBackup('sol', signal).catch(() => null)
+      const state = await player.state('sol', signal)
+      return { name: record.voyage.snapshot.journal.discoveries[0].name, revision: at.revision, base: state.base, pending: state.pending?.digest.slice(0, 6), savedAt: player.details(at).savedAt, backup: !!backup }
+    })
+  }
+  async markers(page = this.page): Promise<any> {
+    return page.evaluate(async () => {
+      const name = (await indexedDB.databases()).find((d) => d.name?.includes('archive/'))!.name!
+      const db: IDBDatabase = await new Promise((r) => { const q = indexedDB.open(name); q.onsuccess = () => r(q.result) })
+      const st = db.transaction('slots').objectStore('slots')
+      const get = (k: IDBValidKey) => new Promise<any>((r) => { const q = st.get(k); q.onsuccess = () => r(q.result) })
+      const out = { sending: await get(['uploading', 'sol']), base: await get(['base', 'sol']), pending: await get(['pending', 'sol']), stamp: await get(['saved-at', 'sol']) }
+      db.close(); return out
+    })
+  }
+  /** What the panel offers: the cloud head if it differs or a write is queued, and any earlier version. */
+  async restore(index: number, page = this.page) {
+    const r = await page.evaluate(async (index) => {
+      const { player, signal } = (window as any).v
+      const list = player.history('sol'); const save = list[index]
+      if (!save) return { skip: 'none' }
+      const state = await player.state('sol', signal)
+      if (!index && save.id === state.base && !state.pending) return { skip: 'synced' }
+      try { await player.fromCloud('sol', state, save).apply(signal) } catch (e) { return { skip: String(e) } }
+      return { id: save.id, head: list[0].id }
+    }, index)
+    if ('id' in r && r.id) { this.known.add(r.id); this.known.add(r.head!) }
+    return r
+  }
+  async backup(page = this.page) {
+    return page.evaluate(async () => {
+      const { player, signal } = (window as any).v
+      try { const o = await player.fromBackup('sol', signal); if (!o) return 'none'; await o.apply(signal); return 'ok' } catch (e) { return String(e) }
+    })
+  }
+  async importFile(file: string, page = this.page) {
+    return page.evaluate(async (file) => {
+      const { player, signal } = (window as any).v
+      const o = await player.fromFile(new Blob([file]), signal); const h = await o.apply(signal); return h.revision as number
+    }, file)
+  }
+  exportFile(page = this.page): Promise<string> {
+    return page.evaluate(async () => { const { player, signal } = (window as any).v; return (await player.archive.exportCopy('sol', signal)).text() })
+  }
+  async keep(page = this.page) {
+    const seen: string | undefined = await page.evaluate(() => (window as any).v.player.history('sol')[0]?.id)
+    if (seen) this.known.add(seen)
+    const r = await page.evaluate(async () => {
+      const { player, signal } = (window as any).v
+      const head = player.history('sol')[0]; const state = await player.state('sol', signal)
+      if (!head || head.id === state.base || !state.pending) return null
+      try { await player.keepDevice('sol', state, head, signal); return head.id as string } catch { return null }
+    })
+    if (r) this.known.add(r)
+    return r
+  }
+  /** Ordinary Continue playing on a fresh document. Returns the flight or the choices shown. */
+  async continue(page = this.page): Promise<{ auto?: string; choices?: string }> {
+    await this.boot(page)
+    const r = await page.evaluate(async () => {
+      const { player, signal, world, continueFlight } = (window as any).v
+      const stop = new AbortController()
+      let auto: string | undefined
+      const done = continueFlight(player, stop.signal, async (next: any) => {
+        if (next.kind !== 'load') { auto = next.kind; return }
+        const rec = await player.archive.read(next.header, world.authority, signal)
+        auto = rec.voyage.snapshot.journal.discoveries[0].name
+      }).then((f: any) => { auto ??= 'fresh ' + f?.mode }).catch((e: unknown) => { auto ??= 'error ' + e })
+      const asked = (async () => { for (let i = 0; i < 100; i++) { await new Promise((r) => setTimeout(r, 50)); if (document.querySelector('.flight-choices, dialog')) { await new Promise((r) => setTimeout(r, 50)); return true } } })()
+      const shown = await Promise.race([done.then(() => false), asked])
+      const choices = shown ? document.body.innerText : undefined
+      if (shown) stop.abort(new Error('stop'))
+      const head = player.history('sol')[0]?.id, base = (await player.state('sol', signal)).base
+      return { auto, choices, adopted: base === head ? head : undefined }
+    })
+    if (r.adopted) this.known.add(r.adopted)
+    return r
+  }
+}

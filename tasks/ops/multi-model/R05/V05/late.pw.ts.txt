@@ -1,0 +1,120 @@
+import { expect, test, type Browser } from '@playwright/test'
+import { Cloud, Device } from './device.ts'
+
+async function two(browser: Browser) {
+  const c = new Cloud(); const a = new Device('A', c); const b = new Device('B', c)
+  await a.open(browser); await a.edit('mars'); await a.settle()
+  await b.open(browser); await b.continue()
+  return { c, a, b }
+}
+async function report(t: string, c: Cloud, a: Device, b: Device) {
+  const line = { a: await a.local(), aS: await a.status(), aAtt: await a.attention(), b: await b.local(), bS: await b.status(), cloud: await c.labels(), log: c.log, bad: c.violations }
+  console.log(t + '\n' + JSON.stringify(line, null, 1))
+  return line
+}
+const cases: Record<string, (x: { c: Cloud; a: Device; b: Device; browser: Browser }) => Promise<void>> = {
+  async 'plain late landing then continue'({ c, a }) {
+    a.fate = 'late'; await a.edit('moon'); await a.settle(); expect(await a.restore(0)).toHaveProperty('id')
+    await c.late[0]!.run(); console.log('A continue', await a.continue()); await a.settle()
+    console.log('A again', await a.continue())
+  },
+  async 'live held, restore, release same tab'({ a }) {
+    a.fate = 'hold'; await a.edit('moon'); await expect.poll(() => a.held.length).toBe(1); await a.restore(0)
+    a.held.splice(0).forEach((f) => f()); await a.page.waitForTimeout(2500); await a.settle()
+  },
+  async 'other device writes on top of the late one'({ c, a, b }) {
+    a.fate = 'late'; await a.edit('moon'); await a.settle(); await a.restore(0); await c.late[0]!.run()
+    console.log('B continue', await b.continue()); await b.edit('moon progress'); await b.settle()
+    console.log('A settle', await a.settle()); console.log('A continue', await a.continue())
+  },
+  async 'other device writes before the late one'({ c, a, b }) {
+    a.fate = 'late'; await a.edit('moon'); await a.settle(); await a.restore(0)
+    await b.edit('jupiter'); await b.settle(); await c.late[0]!.run(); console.log('A settle', await a.settle()); console.log('A continue', await a.continue())
+  },
+  async 'edit after the restore, then late landing'({ c, a }) {
+    a.offline = false; a.fate = 'late'; await a.edit('moon'); await a.settle(); await a.restore(0)
+    a.offline = true; await a.edit('venus'); await a.settle(); await c.late[0]!.run(); a.offline = false
+    console.log('A settle', await a.settle()); console.log('A continue', await a.continue())
+  },
+  async 'edit after the restore is sent before the late one lands'({ c, a }) {
+    a.fate = 'late'; await a.edit('moon'); await a.settle(); await a.restore(0)
+    a.fate = 'late'; await a.edit('venus'); await a.settle(); await c.late[0]!.run(); await c.late[1]!.run()
+    console.log('A settle', await a.settle()); console.log('A continue', await a.continue())
+  },
+  async 'two restores, second an earlier version, then late landing'({ c, a }) {
+    await a.edit('ceres'); await a.settle()
+    a.fate = 'late'; await a.edit('moon'); await a.settle(); await a.restore(0); a.offline = true
+    console.log('second', await a.restore(1)); await a.settle(); a.offline = false; await c.late[0]!.run()
+    console.log('A settle', await a.settle()); console.log('A continue', await a.continue())
+  },
+  async 'earlier version restored while pending, then late landing'({ c, a }) {
+    await a.edit('ceres'); await a.settle(); a.fate = 'late'; await a.edit('moon'); await a.settle()
+    console.log('earlier', await a.restore(1)); a.offline = false; await c.late[0]!.run()
+    console.log('A settle', await a.settle()); console.log('A continue', await a.continue())
+  },
+  async 'restore head after an earlier restore was also sent late'({ c, a }) {
+    await a.edit('ceres'); await a.settle(); a.fate = 'late'; await a.edit('moon'); await a.settle()
+    a.fate = 'late'; await a.restore(1); await a.settle(); console.log('head', await a.restore(0)); await c.late[0]!.run(); await c.late[1]?.run()
+    console.log('A settle', await a.settle()); console.log('A continue', await a.continue())
+  },
+  async 'late landing days after a failed upload: import of the same flight elsewhere'({ c, a, b }) {
+    a.fate = 'fail'; await a.edit('moon'); await a.settle(); const file = await a.exportFile(); await a.restore(0); await a.settle()
+    console.log('marker', JSON.stringify((await a.markers()).sending?.pending?.digest.slice(0, 8)), 'rev', JSON.parse(file).header.revision)
+    console.log('B before', await b.local()); console.log('B import rev', await b.importFile(file)); await b.settle()
+    console.log('cloud after B import', await c.labels()); console.log('A settle', await a.settle()); console.log('cloud', await c.labels())
+    console.log('B continue', await b.continue())
+  },
+  async 'yy two restores, upload of the second fails, first upload lands'({ c, a }) {
+    await a.edit('ceres'); await a.settle(); a.fate = 'late'; await a.edit('moon'); await a.settle(); console.log('first', await a.restore(0))
+    a.fate = 'fail'; console.log('second', await a.restore(1)); await a.settle(); console.log('local', (await a.local()).name, 'cloud', await c.labels()); await c.late[0]!.run()
+    console.log('A settle', await a.settle(), await c.labels()); console.log('A continue', await a.continue())
+  },
+  async 'yy two restores, second published, first upload lands after'({ c, a }) {
+    await a.edit('ceres'); await a.settle(); a.fate = 'late'; await a.edit('moon'); await a.settle(); await a.restore(0)
+    console.log('second', await a.restore(1)); await a.settle(); console.log('local', (await a.local()).name, 'cloud', await c.labels()); await c.late[0]!.run()
+    console.log('A settle', await a.settle(), await c.labels()); console.log('A continue', await a.continue())
+  },
+  async 'zz import elsewhere with a different revision'({ c, a, b }) {
+    a.fate = 'fail'; await a.edit('moon'); await a.settle(); const file = await a.exportFile(); await a.restore(0); await a.settle()
+    await b.edit('b1'); await b.settle(); await a.settle(); console.log('B import rev', await b.importFile(file)); await b.settle()
+    console.log('A settle', await a.settle(), 'cloud', await c.labels()); console.log('A continue', await a.continue())
+  },
+  async 'zz sign out between restore and landing'({ c, a }) {
+    a.fate = 'late'; await a.edit('moon'); await a.settle(); await a.restore(0)
+    await a.page.evaluate(() => localStorage.removeItem('tgu-player.https://clerk.example')); await a.page.goto('about:blank'); await c.late[0]!.run()
+    const puts = a.puts; await a.page.waitForTimeout(500); expect(a.puts).toBe(puts); console.log('A returns', await a.continue(), await c.labels())
+  },
+  async 'zz switch of pilot while the list is held'({ c, a }) {
+    a.fate = 'late'; await a.edit('moon'); await a.settle(); await a.restore(0); await a.settle(); await c.late[0]!.run()
+    let go!: () => void; const gate = new Promise<void>((r) => (go = r)); let held = false
+    await a.page.route('**/api/saves', async (r) => { held = true; await gate; await r.fallback() }, { times: 1 })
+    void a.page.evaluate(() => { void (window as any).v.player.refresh() }); await expect.poll(() => held).toBe(true)
+    const puts = a.puts; await a.page.evaluate(() => localStorage.setItem('tgu-player.https://clerk.example', 'user_B')); go(); await a.page.waitForTimeout(1500)
+    console.log('after switch puts +', a.puts - puts, 'status', await a.status(), 'dbs', await a.page.evaluate(async () => (await indexedDB.databases()).map((d) => d.name)))
+    expect(a.puts).toBe(puts); console.log('A returns', await a.continue(), await c.labels())
+  },
+  async 'zz three restores back and forth during late uploads'({ c, a }) {
+    await a.edit('ceres'); await a.settle(); a.fate = 'late'; await a.edit('moon'); await a.settle(); await a.restore(1); a.offline = true; await a.settle()
+    await a.backup(); a.offline = false; await c.late[0]!.run(); console.log('A settle', await a.settle(), await c.labels()); console.log('A continue', await a.continue())
+  },
+  async 'two tabs both see the late landing'({ c, a }) {
+    a.fate = 'late'; await a.edit('moon'); await a.settle(); await a.restore(0)
+    const t2 = await a.tab(); await a.settle(t2); await c.late[0]!.run()
+    await Promise.all([a.settle(a.page), a.settle(t2)]); await a.settle(t2); await a.settle()
+    console.log('status', await a.status(), await a.status(t2), 'puts', a.puts, 'lists', a.lists)
+  },
+  async 'publish of the restore refused by a third write'({ c, a, b }) {
+    a.fate = 'late'; await a.edit('moon'); await a.settle(); await a.restore(0); await c.late[0]!.run(); await b.continue()
+    a.fate = 'hold'; const s = a.settle(); await expect.poll(() => a.held.length).toBe(1); await b.edit('b-new'); await b.settle()
+    a.held.splice(0).forEach((f) => f()); await s; console.log('A settle', await a.settle()); console.log('A continue', await a.continue())
+  },
+  async 'restore, 503 on republish, reload, recover'({ c, a }) {
+    a.fate = 'late'; await a.edit('moon'); await a.settle(); await a.restore(0); await c.late[0]!.run()
+    a.fate = 'fail'; await a.settle(); console.log('A', await a.local(), await a.status()); console.log('A continue', await a.continue()); await a.settle()
+  },
+}
+for (const [name, run] of Object.entries(cases))
+  test(name, async ({ browser }) => {
+    const x = await two(browser); await run({ ...x, browser }); await x.a.settle(); await x.b.settle()
+    const r = await report(name, x.c, x.a, x.b); await x.c.s.close(); expect(r.bad).toEqual([])
+  })

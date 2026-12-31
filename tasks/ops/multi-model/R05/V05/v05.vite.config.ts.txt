@@ -1,0 +1,3 @@
+import base from './vite.config'
+import { mergeConfig } from 'vite'
+export default mergeConfig(base as object, { cacheDir: '.v05cache', server: { port: 5183, hmr: false, watch: null } })

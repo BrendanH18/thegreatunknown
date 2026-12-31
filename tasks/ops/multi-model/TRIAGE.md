@@ -54,3 +54,13 @@ goes to a builder. IDs are the card and the finding number in its report.
 | M11.1 Earth Return can never be prepared on a slow connection, and retries start over | Fix | Confirmed in source. A 20 second limit covers the whole download, even while data arrives. |
 | M11.2 The loading screen says "You can wait", then gives up | Fix | Confirmed in source. The same kind of limit on each Earth map. |
 | R03 gap: on small moons the flight view shows the impact warning in place of the Survey course step | Fix after R02 lands | Needs src/ui/index.ts, which R02 owns. Goes with M03.4 in R10. |
+
+## R05 review (V05, Opus)
+
+Approved at `13118140`. All six findings are fixed. Three minor problems:
+
+| Finding | Decision |
+| --- | --- |
+| An old upload marker can publish over a flight imported on another device | Back to the builder. It is new with the repair, and it is the kind of loss the repair was meant to end. |
+| Only the latest upload attempt is remembered | Only if the first correction covers it cheaply. It is older than the repair and needs two unresolved uploads. |
+| Sync status is announced twice | Back to the builder. It is new with the repair. |

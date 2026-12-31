@@ -1,0 +1,54 @@
+import { expect, test } from '@playwright/test'
+import { Cloud, Device } from './device.ts'
+function rng(s: number) { return () => ((s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 2 ** 32) }
+const first = Number(process.env.SEED ?? 1), budget = Number(process.env.MS ?? 45000)
+test('random interleavings', async ({ browser }) => {
+  const until = Date.now() + budget; let runs = 0, steps = 0, asks = 0; const bad: string[] = []
+  const count: Record<string, number> = {}
+  for (let seed = first; Date.now() < until; seed++, runs++) {
+    const r = rng(seed * 7919); const c = new Cloud(); const a = new Device('A', c), b = new Device('B', c)
+    await a.open(browser); await b.open(browser)
+    // Different local revision numbers, as two real devices would have.
+    await a.edit('a0'); await a.settle(); await a.edit('a1'); await a.settle(); await b.continue(); await b.edit('b1'); await b.settle(); await a.continue(); await a.edit('a2'); await a.edit('a3'); await a.settle()
+    let n = 0; const trail: string[] = []
+    try {
+      for (let i = 0; i < 12; i++) {
+        steps++
+        let d = r() < 0.7 ? a : b, x = r(), op = ''
+        // Lean towards the order under review: a lost upload, a restore, its landing, then Continue.
+        const last = trail.at(-1) ?? ''
+        if (/edit .*(late|lost|fail)/.test(last) && r() < 0.6) { d = last[0] === 'A' ? a : b; x = r() < 0.7 ? 0.3 : 0.45 }
+        else if (/restore .*true/.test(last) && c.late.length && r() < 0.6) x = 0.6
+        else if (/land|reload/.test(last) && r() < 0.6) { d = a; x = 0.95 }
+        if (x < 0.22) { op = 'edit ' + d.name.toLowerCase() + 'n' + ++n; if (r() < 0.45) { d.fate = (['late', 'lost', 'fail'] as const)[Math.floor(r() * 3)]!; op += ' ' + d.fate }
+          await d.edit(op.split(' ')[1]!).catch((e) => { op += ' refused ' + String(e).slice(0, 60) }); await d.settle() }
+        else if (x < 0.42) op = 'restore head ' + JSON.stringify('id' in (await d.restore(0)))
+        else if (x < 0.52) op = 'restore earlier ' + JSON.stringify('id' in (await d.restore(1 + Math.floor(r() * 2))))
+        else if (x < 0.58) op = 'backup ' + (await d.backup())
+        else if (x < 0.66) { op = 'land'; await c.late.shift()?.run() }
+        else if (x < 0.72) { d.offline = !d.offline; op = 'offline ' + d.offline }
+        else if (x < 0.8) { op = 'reload'; await d.boot() }
+        else if (x < 0.86) op = 'keep ' + !!(await d.keep())
+        else if (x < 0.92) { op = 'settle ' + (await d.settle()) }
+        else {
+          const before = (await d.local())?.name; const got = await d.continue(); const head = (await c.list()).sol[0]
+          op = `continue ${before} -> ${got.choices ? 'asks' : got.auto}`
+          if (got.choices) asks++
+          // The pilot's own device flight may give way only to somebody else's newer cloud flight.
+          else if (got.auto !== before && (!head || c.by.get(head.id) === d.name)) bad.push(`REVERSED seed ${seed}: ${d.name} Continue swapped ${before} for its own older upload ${got.auto}`)
+        }
+        count[op.split(' ')[0]!] = (count[op.split(' ')[0]!] ?? 0) + 1
+        trail.push(d.name + ' ' + op); c.log.push(d.name + ' ' + op)
+      }
+      a.offline = b.offline = false; a.fate = b.fate = 'ok'
+      while (c.late.length) await c.late.shift()!.run()
+      await a.settle(); await b.settle(); const p = a.puts + b.puts; await a.settle(); await b.settle(); await a.settle(); await b.settle()
+      if (a.puts + b.puts > p) bad.push(`seed ${seed}: still uploading after settling`)
+      for (const d of [a, b]) { const s = await d.status(); if (!['synced', 'available', 'conflict'].includes(s)) bad.push(`seed ${seed}: ${d.name} ends ${s}`) }
+    } catch (e) { bad.push(`seed ${seed}: ${String(e).slice(0, 300)}`) }
+    bad.push(...c.violations.map((v) => `seed ${seed}: ${v}`))
+    if (bad.some((x) => x.includes(`seed ${seed}:`))) console.log('--- seed ' + seed + '\n' + c.log.join('\n'))
+    await a.context.close(); await b.context.close(); await c.s.close()
+  }
+  console.log(JSON.stringify({ first, runs, steps, asks, count, bad }, null, 1))
+})

@@ -1,0 +1,2 @@
+import { defineConfig } from 'vite'
+export default defineConfig({ define: { __BUILD_SHA__: '"x"' }, publicDir: false, build: { outDir: 'v05lib', emptyOutDir: true, minify: false, target: 'esnext', lib: { entry: 'tests/v05/entry.ts', formats: ['es'], fileName: () => 'v05.js' }, rollupOptions: { output: { inlineDynamicImports: true } } } })

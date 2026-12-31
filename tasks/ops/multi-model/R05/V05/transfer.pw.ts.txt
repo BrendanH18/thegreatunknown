@@ -1,0 +1,217 @@
+import { randomUUID } from 'node:crypto'
+import { readFileSync } from 'node:fs'
+import { expect, test, type Page } from '@playwright/test'
+import type { Clerk } from '../../src/cloud/clerk'
+import type { Mode } from '../../src/core/contracts'
+import { packFlight } from '../../tools/cloud/storage'
+import { issuer } from '../cloudFixture'
+import { flightStorage } from '../e2e/flightStorage'
+import { lowDetail } from '../e2e/lowDetail'
+import { pilotHost } from '../e2e/testPilot'
+
+const selection = 'tgu-player.' + issuer
+const guestDb = 'thegreatunknown-archive'
+const transfer = 'Transfer browser flights'
+const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
+const panel = (page: Page) => page.getByRole('dialog', { name: transfer, exact: true })
+const savedAt = Date.UTC(2026, 11, 17, 8)
+const legacy = (version: number) =>
+  readFileSync('tests/fixtures/archive/flight-v' + version + '.txt', 'utf8')
+
+// An Unknown pilot has jumped to Sol. Verifying this v7 record still needs
+// the seeded home system, including a real star worker on the account page.
+function unknown() {
+  const { header, record } = JSON.parse(legacy(3))
+  const { voyage } = record
+  const { snapshot } = voyage
+  header.mode = snapshot.journal.mode = 'unknown'
+  snapshot.journal.visited.unshift('sun')
+  Object.assign(voyage.prefix, { source: 'v1', time: snapshot.time, visits: 2, discoveries: 1 })
+  voyage.events = []
+  Object.assign(record, {
+    version: 7,
+    surface: null,
+    expedition: { walker: null, samples: [] },
+    shipLog: { outfit: { finish: 'ivory', payload: 'standard' }, berth: null, calls: [] },
+    missions: { active: null, reports: [] },
+  })
+  return JSON.stringify({ header, record })
+}
+
+interface Seed {
+  text: string
+  kind?: 'backup' | 'recovery' | 'pending'
+  date?: number
+  baseRevision?: number
+  commitId?: string
+}
+
+async function seed(page: Page, rows: Seed[], name = guestDb) {
+  await page.evaluate(
+    async ({ name, rows, savedAt }) => {
+      const db = await new Promise<IDBDatabase>((resolve, reject) => {
+        const request = indexedDB.open(name, 1)
+        request.onupgradeneeded = () => request.result.createObjectStore('slots')
+        request.onsuccess = () => resolve(request.result)
+        request.onerror = () => reject(request.error)
+      })
+      try {
+        for (const row of rows) {
+          const { text, kind, date = savedAt } = row
+          const { header, record } = JSON.parse(text)
+          const { mode, revision } = header
+          const bytes = new TextEncoder().encode(text)
+          const hash = await crypto.subtle.digest('SHA-256', bytes)
+          const digest = Array.from(new Uint8Array(hash), (v) =>
+            v.toString(16).padStart(2, '0'),
+          ).join('')
+          const tx = db.transaction('slots', 'readwrite')
+          const store = tx.objectStore('slots')
+          if (kind === 'recovery')
+            store.put(
+              {
+                id: crypto.randomUUID(),
+                savedAt: date,
+                record,
+                baseRevision: row.baseRevision,
+                pendingCommit: row.commitId,
+              },
+              ['autosave', 1],
+            )
+          else if (kind === 'backup') {
+            store.put({ bytes, digest }, ['before-transfer', mode])
+            if (row.date !== undefined)
+              store.put({ owner: digest, savedAt: date }, ['previous-approach', mode])
+          } else {
+            store.put({ bytes, digest }, mode)
+            store.put(revision, ['revision', mode])
+            store.put({ digest, savedAt: date, commitId: row.commitId }, ['saved-at', mode])
+            if (kind === 'pending')
+              store.put({ ...header, digest, request: crypto.randomUUID(), savedAt: date }, [
+                'pending',
+                mode,
+              ])
+          }
+          await new Promise<void>((resolve, reject) => {
+            tx.oncomplete = () => resolve()
+            tx.onabort = () => reject(tx.error)
+          })
+        }
+      } finally {
+        db.close()
+      }
+    },
+    { name, rows, savedAt },
+  )
+}
+
+async function setup(page: Page) {
+  const host = await pilotHost()
+  const { origin, storage, user } = host
+  const owner = issuer + '/' + user
+  const errors: string[] = []
+  const writes: string[] = []
+  const game: string[] = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  page.on('request', (request) => {
+    if (request.method() === 'PUT') writes.push(request.headers()['x-player']!)
+    if (/\/assets\/(boot|render|rapier)-/.test(request.url())) game.push(request.url())
+  })
+  const connect = (device: Page) =>
+    device.route(issuer + '/**', async (route) => {
+      const body = route.request().url().endsWith('ui.browser.js')
+        ? 'window.__internal_ClerkUICtor=class{}'
+        : `window.Clerk={
+          user:{id:'${user}',primaryEmailAddress:{emailAddress:'pilot@example.com'}},
+          session:{id:'sess_test',getToken:async()=>'${await host.token()}'},
+          load:async()=>{},mountUserProfile(el){el.textContent='Test profile'}
+        }`
+      await route.fulfill({
+        contentType: 'text/javascript',
+        headers: { 'Access-Control-Allow-Origin': '*' },
+        body,
+      })
+    })
+  await connect(page)
+  await page.goto(origin)
+  return {
+    origin,
+    connect,
+    user,
+    writes,
+    game,
+    account: guestDb + '/' + owner,
+    history: () => storage.history(owner),
+    async publish(text: string, position?: 1 | 2) {
+      const { mode, seed, time }: { mode: Mode; seed: number; time: number } =
+        JSON.parse(text).header
+      const versions = (await storage.history(owner))[mode]
+      const parent = versions[0]?.id ?? null
+      const history = versions.map((v) => v.id).join(',')
+      const result = await storage.save(
+        owner,
+        {
+          mode,
+          seed,
+          time,
+          parent,
+          request: randomUUID(),
+          ...(position && { earlier: { history, position } }),
+        },
+        await packFlight([Buffer.from(text)]),
+      )
+      expect(result).not.toBeNull()
+    },
+    async files(mode: Mode) {
+      return Promise.all(
+        (await storage.history(owner))[mode].map(async ({ id }) =>
+          (await storage.read(owner, mode, id))!.data.toString('utf8'),
+        ),
+      )
+    },
+    async close() {
+      await host.close()
+      expect(errors).toEqual([])
+      expect(writes.every((owner) => owner === user)).toBe(true)
+    },
+  }
+}
+
+
+// Every mixture of versions already in the cloud, incoming flights and the request that fails.
+const shard = Number(process.env.SHARD ?? 0)
+const mixes = [2, 3].flatMap((have) => [1, 2, 3].flatMap((send) => (['none', 'put1', 'put2', 'list', 'full'] as const).map((fail) => ({ have, send, fail }))))
+  .filter((m) => !(m.fail === 'put2' && m.send < 2) && m.have + m.send > 3 && !(m.fail === 'list' && m.send < 2)).filter((_, i) => i % 3 === shard)
+test('each warning matches what the transfer removes, before and after a failure', async ({ browser }) => {
+  const wrong: string[] = []
+  for (const { have, send, fail } of mixes) {
+    const context = await browser.newContext(); const page = await context.newPage(); const pilot = await setup(page)
+    try {
+      const commitId = randomUUID(); const rows: Seed[] = [{ text: legacy(5), commitId }]
+      if (send > 1) rows.unshift({ text: legacy(4), kind: 'backup' })
+      if (send > 2) rows.push({ text: legacy(6), kind: 'recovery', baseRevision: 0, commitId })
+      await seed(page, rows)
+      for (let i = 0; i < have; i++) await pilot.publish(legacy(6).replace('17945.55', '1794' + i + '.55'))
+      await page.goto(pilot.origin + '/account')
+      let puts = 0, lists = 0, broken = fail !== 'none'
+      await page.route(pilot.origin + '/api/saves**', async (r) => {
+        const put = r.request().method() === 'PUT'; put ? puts++ : lists++
+        const stop = broken && (put ? fail === 'full' || (fail === 'put1' && puts === 1) || (fail === 'put2' && puts === 2) : fail === 'list' && lists === 3)
+        return stop ? r.fulfill({ status: 503 }) : r.fallback()
+      })
+      for (const pass of ['first', 'retry']) {
+        if (pass === 'retry') { if (fail === 'none') break; broken = false }
+        await button(page, transfer).click(); const go = page.locator('.browser-transfer footer button:not([hidden]):not([autofocus])')
+        await expect(panel(page)).toContainText(/Incoming ·|No guest flights|already|Nothing/i, { timeout: 20000 })
+        const text = await panel(page).innerText(); const before = (await pilot.history()).sandbox.map((v) => v.id)
+        const said = Number(/remove (\d) cloud version/.exec(text)?.[1] ?? 0), named = (text.match(/^(Latest|Earlier) cloud save/gm) ?? []).length
+        lists = Math.min(lists, 1); await go.click(); await expect(button(page, 'Done')).toBeVisible({ timeout: 20000 }); const result = await panel(page).innerText()
+        await button(page, 'Done').click(); const after = (await pilot.history()).sandbox.map((v) => v.id); const gone = before.filter((id) => !after.includes(id)).length
+        const complete = !/Could not finish/.test(result); const line = `have ${have} send ${send} fail ${fail} ${pass}: said ${said} named ${named} gone ${gone}${complete ? '' : ' (unfinished)'} puts ${puts} lists ${lists}`
+        console.log(line); if (said !== named || (complete ? gone !== said : gone > said)) wrong.push(line)
+        if (pass === 'retry' || fail === 'none') { const files = await pilot.files('sandbox'); const want = [legacy(6), legacy(5), legacy(4)].slice(3 - send - (send < 3 ? 0 : 0)).filter((t) => (send > 2 || t !== legacy(6)) && (send > 1 || t !== legacy(4))); if (!want.every((t) => files.includes(t))) wrong.push(line + ' missing an incoming flight: ' + result.slice(0, 200)) }
+      }
+    } catch (e) { console.log('ERR', have, send, fail, String(e).slice(0, 300)); wrong.push(`have ${have} send ${send} fail ${fail}: ${String(e).slice(0, 400)}`) } finally { await pilot.close().catch((e) => wrong.push(String(e).slice(0, 200))); await context.close() }
+  }
+  console.log('WRONG', JSON.stringify(wrong, null, 1))
+})
