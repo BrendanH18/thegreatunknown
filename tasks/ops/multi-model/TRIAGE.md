@@ -222,6 +222,10 @@ space, and the chart follows a forced theme. V01 (Astra) decides on the merge.
 Three long onboarding flights ran past their limits in the builder's sandbox.
 The lead times them on this build and on `891ea1cc`, each alone.
 
+V01 found one must-fix early: a tap on More passes through to the control under
+it, and in Rate that set a climb of 9.5 m/s. The lead confirmed it. Opus makes
+the tag catch the press and scroll its panel.
+
 ## R04 review (V04, Astra)
 
 Changes needed at `99605e22`. M04.3, M05.6, M12.1 and M02.2 are fixed, M04.1,
