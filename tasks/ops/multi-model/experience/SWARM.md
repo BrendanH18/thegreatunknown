@@ -92,3 +92,12 @@ the script as text, and what a builder should do differently.
 | E1 | D02 and D03: can the Moon course start from the lesson's orbit, for lesson burns at different times and after some turning? What does the station offer after coasting to the high point? |
 | E2 | D07, D08 and D09: over several hundred systems, what kind of world does a pilot arrive at, which looks would the new rule give, what else could be chosen, and which quotes would each engine cover? |
 | E3 | D05 and D04: what do 4× and 16× Pace cost through a whole Autopilot trip, is the flight identical, and how long do "Rewards unsaved" and "Autosave paused" stay up at normal speed? |
+
+## Last three journeys (Codex GPT-6.3 Astra xhigh, asked for by P19)
+
+| Card | Journey |
+| --- | --- |
+| O15 | Leaving during a burn, a countdown and a landing, then coming back from the homepage |
+| O16 | Arriving from a post: shared links with the tags that social apps add |
+| O17 | The first ten minutes in desktop Firefox and WebKit, and turning a phone in WebKit |
+
