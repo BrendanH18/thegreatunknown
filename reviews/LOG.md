@@ -2627,7 +2627,7 @@ became nine repairs. A different model reviewed each one.
 | Repair | Built by | Reviewed by | Approved at |
 | --- | --- | --- | --- |
 | R01 Phone and layout | Neon, then Opus | Astra | `14536837` |
-| R02 Steering, Cut and quick taps | Opus | Astra | @@V02@@ |
+| R02 Steering, Cut and quick taps | Opus | Astra | `1a58800e` |
 | R03 Surface missions | Opus | Astra | `2ff00c17` |
 | R04 Warp, planner and landing warnings | Opus | Astra | `86a91c15` |
 | R05 Account and resume | Astra | Opus | `6d355750` |

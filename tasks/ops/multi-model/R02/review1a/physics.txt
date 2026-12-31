@@ -1,0 +1,54 @@
+1a58800e · openJourney · Lunar start seed 1, 15 N 112 E, at 60 Hz
+Ship samples are elapsed simulation seconds, body, mean altitude m, last deck gap m
+(may be stale away from terrain), radial speed m/s, throttle fraction, propellant kg,
+inOrbit, landing mode, program, autopilot state, leg, steering phase, flight message,
+deck message, end cause. Rounded to 0.001.
+
+V02.25. Practice 25 m hover as in the previous report. Wait 32 ticks, Level full
+14 seconds, then Level zero down through 1.9 km gap. Request a 100 km climb.
+'first' is the answer to Engage. Both runs then allow one second for a decision.
+rate = select Rate and allow the descent to stop, then start To orbit.
+ceiling = negative control. Try To orbit immediately in the fast fall, ignoring
+the low-hover condition, then make no recovery attempt.
+["rate", "burn", [14.533, "moon", 1737.073, 855.756, 119.376, 1, 17303.551, false, "level", null, "idle", "", null, "", "Level · you control thrust", ""]]
+["rate", "fall", [153, "moon", 2779.356, 1898.056, -104.277, 0, 17303.541, false, "level", null, "idle", "", null, "", "Level · you control thrust", ""]]
+["rate", "offer", "ready", null, null]
+["rate", "first", [153, "moon", 2779.356, 1898.056, -104.277, 0, 17303.541, false, "level", null, "idle", "", null, "Landing controls are flying · From a low hover, use To orbit", "Level · you control thrust", ""]]
+["rate", "braking", [155, "moon", 2572.717, 1691.417, -97.205, 1, 17254.086, false, "rate", null, "idle", "", null, "", "Rate · tracking surface speeds", ""]]
+["rate", "+8.3", [163.333, "moon", 2066.923, 1185.622, -23.928, 1, 16842.076, false, "rate", null, "idle", "", null, "", "Rate · tracking surface speeds", ""]]
+["rate", "braked", [195, "moon", 2032.846, 1151.544, 0, 0.152, 16490.743, false, "rate", null, "idle", "", null, "", "Rate · tracking surface speeds", ""]]
+["rate", "retry To orbit", [195.3, "moon", 2033.253, 1151.951, 2.716, 1, 16475.911, false, "ascent", null, "idle", "", null, "", "Ascent · lifting clear", ""]]
+["rate", "done", [630.467, "moon", 40013.782, 38403.365, 0.028, 0, 9350.698, true, "manual", null, "idle", "", null, "", "Orbit reached · thrust off", ""]]
+["ceiling", "burn", [14.533, "moon", 1737.073, 855.756, 119.376, 1, 17303.551, false, "level", null, "idle", "", null, "", "Level · you control thrust", ""]]
+["ceiling", "fall", [153, "moon", 2779.356, 1898.056, -104.277, 0, 17303.541, false, "level", null, "idle", "", null, "", "Level · you control thrust", ""]]
+["ceiling", "offer", "ready", null, null]
+["ceiling", "first", [153, "moon", 2779.356, 1898.056, -104.277, 0, 17303.541, false, "level", null, "idle", "", null, "Landing controls are flying · From a low hover, use To orbit", "Level · you control thrust", ""]]
+["ceiling", "early", [154.1, "moon", 2663.672, 1782.372, -106.058, 0, 17303.541, false, "level", null, "idle", "", null, "", "Start ascent from rest or a low hover", ""]]
+["ceiling", "+8.3", [162.433, "moon", 1723.613, 842.313, -119.559, 0, 17303.541, false, "level", null, "idle", "", null, "", "Start ascent from rest or a low hover", ""]]
+["ceiling", "done", [169.183, "moon", 879.651, -1.648, -130.506, 0, 17303.541, false, "level", null, "idle", "", null, "Hard landing · check speed, drift and tilt", "Hard landing · check speed, drift and tilt", "Hard landing · check speed, drift and tilt"]]
+
+V02.25–26. Staged high-altitude or slow-rise saves have surface velocity corrected
+for their radius. high = 40 km Rate. fall = 40 km Level down 100 m/s.
+zero = 15 km with initial +0.25 m/s, request Rate +0.5 m/s for 300 ticks then 0
+for 195. 'attempt' gives [Execute, Engage]. 'advice' is the result of trying
+To orbit now, including above the ceiling as a negative control. 'handover' after
+a refusal tests releasing the assist and engaging the 100 km Autopilot climb.
+climb = standard 25 m start, Rate then To orbit. Check the two answers at 15 km
+and at each tick when both inOrbit and ascending. Log first and last, any
+unexpected answer and the total number of ticks at automatic shutdown.
+["climb", "15km", ["Landing controls are climbing · Wait for orbit", "Landing controls are climbing · Wait for orbit"], [107.833, "moon", 15002.114, 14230.313, 142.529, 1, 12846.367, false, "ascent", null, "idle", "", null, "Landing controls are climbing · Wait for orbit", "Ascent · building orbital speed", ""]]
+["climb", "still To orbit", ["Landing controls are climbing · Wait for orbit", "Landing controls are climbing · Wait for orbit"], [437.7, "moon", 40012.404, 38615.081, 0.036, 1, 10375.708, true, "ascent", null, "idle", "", null, "Landing controls are climbing · Wait for orbit", "Ascent · raising periapsis", ""]]
+["climb", "still To orbit", ["Landing controls are climbing · Wait for orbit", "Landing controls are climbing · Wait for orbit"], [438.067, "moon", 40012.415, 38586.168, 0.026, 0.657, 10358.077, true, "ascent", null, "idle", "", null, "Landing controls are climbing · Wait for orbit", "Ascent · raising periapsis", ""]]
+["climb", "finished", 23, [438.083, "moon", 40012.415, 38585.08, 0.026, 0, 10358.077, true, "manual", null, "idle", "", null, "Landing controls are climbing · Wait for orbit", "Orbit reached · thrust off", ""]]
+["climb", "later", [442.167, "moon", 40012.51, 38385.073, 0.02, 0, 10358.077, true, "manual", null, "idle", "", null, "", "Orbit reached · thrust off", ""]]
+["zero", "attempt", ["Landing controls are flying · Reach orbit before planning a burn", "Landing controls are flying · From a low hover, use To orbit"], [8.267, "moon", 15002.662, 14121.345, 0.004, 0.159, 17936.052, false, "rate", null, "idle", "", null, "Landing controls are flying · From a low hover, use To orbit", "Rate · tracking surface speeds", ""]]
+["zero", "advice", [8.433, "moon", 15002.78, 14121.462, 1.409, 1, 17927.812, false, "ascent", null, "idle", "", null, "Landing controls are flying · From a low hover, use To orbit", "Ascent · lifting clear", ""]]
+["zero", "finish", [346.1, "moon", 40017.015, 39559.395, 0.026, 0, 10470.879, true, "manual", null, "idle", "", null, "", "Orbit reached · thrust off", ""]]
+["high", "attempt", ["Landing controls are flying · Reach orbit before planning a burn", "Landing controls are flying · From a low hover, use To orbit"], [5.017, "moon", 40000, 39118.682, 0, 0.155, 17961.539, false, "rate", null, "idle", "", null, "Landing controls are flying · From a low hover, use To orbit", "Rate · tracking surface speeds", ""]]
+["high", "advice", [5.183, "moon", 40000, 39118.682, 0, 0.155, 17960.262, false, "rate", null, "idle", "", null, "Landing controls are flying · From a low hover, use To orbit", "Start ascent from rest or a low hover", ""]]
+["high", "handover", [7.433, "moon", 39996.385, 39118.682, -0.987, 1, 17947.902, false, "manual", "ascend", "steering", "Climb to orbit", "Stop the fall", "Autopilot engaged · steer to take over", "", ""]]
+["high", "finish", [2890.292, "moon", 100000.688, 39118.682, 0, 0, 10847.012, true, "manual", null, "idle", "", null, "In orbit · 100 × 100 km", "", ""]]
+["fall", "attempt", ["Landing controls are flying · Reach orbit before planning a burn", "Landing controls are flying · From a low hover, use To orbit"], [0.017, "moon", 39998.333, 39117.016, -100.026, 0, 18000, false, "level", null, "idle", "", null, "Landing controls are flying · From a low hover, use To orbit", "Level · you control thrust", ""]]
+["fall", "advice", [0.183, "moon", 39981.641, 39100.323, -100.285, 0, 18000, false, "level", null, "idle", "", null, "Landing controls are flying · From a low hover, use To orbit", "Start ascent from rest or a low hover", ""]]
+["fall", "handover", [2.433, "moon", 39752.384, 39100.323, -101.276, 1, 17987.639, false, "manual", "ascend", "steering", "Climb to orbit", "Stop the fall", "Autopilot engaged · steer to take over", "", ""]]
+["fall", "finish", [2902.205, "moon", 100001.155, 39100.323, 0, 0, 10466.697, true, "manual", null, "idle", "", null, "In orbit · 100 × 100 km", "", ""]]

@@ -573,6 +573,14 @@ V02.23 in part.
 | V02.27. Orbit scrolls the reason for a refused burn out of view on a phone | Fixed. It scrolls to the reason and keeps the draft. |
 | V02.28. The message says "descending" while the ship climbs to a higher hover | Fixed. It says "flying". |
 
+Astra (V02) approved `1a58800e`. V02.25 to V02.28 are fixed. 134 unit tests, both
+browser tests and 32 comparisons of accepted edits pass. Left, both minor:
+
+| Finding | Decision |
+| --- | --- |
+| V02.29. The landing panel keeps "Wait for orbit" for three seconds after the climb ends by itself | Left. The orbit is safe by then. |
+| V02.30. After a refused edit the keyboard focus is above the visible part of Orbit | Left. Tab brings it back, and Enter is safe. |
+
 ## Fourth full run (`84deefdd`)
 
 Started before the last four corrections. The 24 machines lost 20 to 30 percent

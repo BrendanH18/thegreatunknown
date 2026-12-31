@@ -1,0 +1,43 @@
+1a58800e · openJourney · Lunar start seed 1, 15 N 112 E, at 60 Hz
+Ship samples are elapsed simulation seconds, body, mean altitude m, last deck gap m
+(may be stale away from terrain), radial speed m/s, throttle fraction, propellant kg,
+inOrbit, landing mode, program, autopilot state, leg, steering phase, flight message,
+deck message, end cause. Rounded to 0.001.
+
+V02.26. Matched 25 m Moon practice flights. Start To orbit after 32 steps.
+On first inOrbit tick, send a single Execute or Engage (100 km climb) command.
+No further commands until 4 s after automatic engine shutdown. 'complete' counts
+the remaining powered ticks. +60, +120, +60 are successive intervals after cutoff,
+giving readings at 1, 3 and 4 s. 'new command' is another Execute.
+
+90370552
+["execute", "before", [437.7, "moon", 40012.404, 38615.081, 0.036, 1, 10375.708, true, "ascent", null, "idle", "", null, "", "Ascent · raising periapsis", ""]]
+["execute", "before cutoff", [437.7, "moon", 40012.404, 38615.081, 0.036, 1, 10375.708, true, "ascent", null, "idle", "", null, "Cut landing controls before planning a burn", "Ascent · raising periapsis", ""]]
+["execute", "complete", 23, [438.083, "moon", 40012.415, 38585.08, 0.026, 0, 10358.077, true, "manual", null, "idle", "", null, "Cut landing controls before planning a burn", "Orbit reached · thrust off", ""]]
+["execute", "since shutdown +60", [439.083, "moon", 40012.441, 38488.361, 0.025, 0, 10358.077, true, "manual", null, "idle", "", null, "Cut landing controls before planning a burn", "Orbit reached · thrust off", ""]]
+["execute", "since shutdown +120", [441.083, "moon", 40012.487, 38373.907, 0.022, 0, 10358.077, true, "manual", null, "idle", "", null, "Cut landing controls before planning a burn", "Orbit reached · thrust off", ""]]
+["execute", "since shutdown +60", [442.083, "moon", 40012.508, 38383.658, 0.02, 0, 10358.077, true, "manual", null, "idle", "", null, "", "Orbit reached · thrust off", ""]]
+["execute", "new command", [442.1, "moon", 40012.509, 38383.871, 0.02, 0, 10358.077, true, "manual", null, "idle", "", null, "Plan a burn in Orbit first", "Orbit reached · thrust off", ""]]
+["engage", "before", [437.7, "moon", 40012.404, 38615.081, 0.036, 1, 10375.708, true, "ascent", null, "idle", "", null, "", "Ascent · raising periapsis", ""]]
+["engage", "before cutoff", [437.7, "moon", 40012.404, 38615.081, 0.036, 1, 10375.708, true, "ascent", null, "idle", "", null, "Cut landing controls before starting the autopilot", "Ascent · raising periapsis", ""]]
+["engage", "complete", 23, [438.083, "moon", 40012.415, 38585.08, 0.026, 0, 10358.077, true, "manual", null, "idle", "", null, "Cut landing controls before starting the autopilot", "Orbit reached · thrust off", ""]]
+["engage", "since shutdown +60", [439.083, "moon", 40012.441, 38488.361, 0.025, 0, 10358.077, true, "manual", null, "idle", "", null, "Cut landing controls before starting the autopilot", "Orbit reached · thrust off", ""]]
+["engage", "since shutdown +120", [441.083, "moon", 40012.487, 38373.907, 0.022, 0, 10358.077, true, "manual", null, "idle", "", null, "Cut landing controls before starting the autopilot", "Orbit reached · thrust off", ""]]
+["engage", "since shutdown +60", [442.083, "moon", 40012.508, 38383.658, 0.02, 0, 10358.077, true, "manual", null, "idle", "", null, "", "Orbit reached · thrust off", ""]]
+["engage", "new command", [442.1, "moon", 40012.509, 38383.871, 0.02, 0, 10358.077, true, "manual", null, "idle", "", null, "Plan a burn in Orbit first", "Orbit reached · thrust off", ""]]
+
+1a58800e
+["execute", "before", [437.7, "moon", 40012.404, 38615.081, 0.036, 1, 10375.708, true, "ascent", null, "idle", "", null, "", "Ascent · raising periapsis", ""]]
+["execute", "before cutoff", [437.7, "moon", 40012.404, 38615.081, 0.036, 1, 10375.708, true, "ascent", null, "idle", "", null, "Landing controls are climbing · Wait for orbit", "Ascent · raising periapsis", ""]]
+["execute", "complete", 23, [438.083, "moon", 40012.415, 38585.08, 0.026, 0, 10358.077, true, "manual", null, "idle", "", null, "Landing controls are climbing · Wait for orbit", "Orbit reached · thrust off", ""]]
+["execute", "since shutdown +60", [439.083, "moon", 40012.441, 38488.361, 0.025, 0, 10358.077, true, "manual", null, "idle", "", null, "Landing controls are climbing · Wait for orbit", "Orbit reached · thrust off", ""]]
+["execute", "since shutdown +120", [441.083, "moon", 40012.487, 38373.907, 0.022, 0, 10358.077, true, "manual", null, "idle", "", null, "Landing controls are climbing · Wait for orbit", "Orbit reached · thrust off", ""]]
+["execute", "since shutdown +60", [442.083, "moon", 40012.508, 38383.658, 0.02, 0, 10358.077, true, "manual", null, "idle", "", null, "", "Orbit reached · thrust off", ""]]
+["execute", "new command", [442.1, "moon", 40012.509, 38383.871, 0.02, 0, 10358.077, true, "manual", null, "idle", "", null, "Plan a burn in Orbit first", "Orbit reached · thrust off", ""]]
+["engage", "before", [437.7, "moon", 40012.404, 38615.081, 0.036, 1, 10375.708, true, "ascent", null, "idle", "", null, "", "Ascent · raising periapsis", ""]]
+["engage", "before cutoff", [437.7, "moon", 40012.404, 38615.081, 0.036, 1, 10375.708, true, "ascent", null, "idle", "", null, "Landing controls are climbing · Wait for orbit", "Ascent · raising periapsis", ""]]
+["engage", "complete", 23, [438.083, "moon", 40012.415, 38585.08, 0.026, 0, 10358.077, true, "manual", null, "idle", "", null, "Landing controls are climbing · Wait for orbit", "Orbit reached · thrust off", ""]]
+["engage", "since shutdown +60", [439.083, "moon", 40012.441, 38488.361, 0.025, 0, 10358.077, true, "manual", null, "idle", "", null, "Landing controls are climbing · Wait for orbit", "Orbit reached · thrust off", ""]]
+["engage", "since shutdown +120", [441.083, "moon", 40012.487, 38373.907, 0.022, 0, 10358.077, true, "manual", null, "idle", "", null, "Landing controls are climbing · Wait for orbit", "Orbit reached · thrust off", ""]]
+["engage", "since shutdown +60", [442.083, "moon", 40012.508, 38383.658, 0.02, 0, 10358.077, true, "manual", null, "idle", "", null, "", "Orbit reached · thrust off", ""]]
+["engage", "new command", [442.1, "moon", 40012.509, 38383.871, 0.02, 0, 10358.077, true, "manual", null, "idle", "", null, "Plan a burn in Orbit first", "Orbit reached · thrust off", ""]]
