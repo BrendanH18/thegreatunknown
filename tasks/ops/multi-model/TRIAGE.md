@@ -168,6 +168,12 @@ extra Sandbox worlds can be finished, though only with precise steering.
 New Sandbox offers are limited to orders To orbit or that simple pilot can
 finish. Existing orders keep their caution and instructions.
 
+Opus fixed all seven at `2ff00c17`. The printed cut speed allows for the fuel
+burnt. The hand climb has its own steps, and a pilot that reads Up once a
+second and reacts a second late finished all 133 climbs with them. From orbit,
+Sandbox offers 68 of the 82 and none of the 21, because the rest need a second
+tank while braking. Accepted orders keep their steps. V03 decides on the merge.
+
 ## R01 recheck (Astra, 727985f1)
 
 Changes needed again, all in the "More ↓" cue and the forced-colour chart.
