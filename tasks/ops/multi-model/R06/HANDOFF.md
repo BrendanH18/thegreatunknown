@@ -1,5 +1,108 @@
 # R06 · Switching flights, reload and shared preferences
 
+## Corrections on the merged game
+
+Fast-forwarded to `082e7ef1`. The Boat image on `bx_jpcufygp` had the
+same Git trees for `src`, `tools` and `tests` under `8519767`. No save
+format, stored key, checkpoint eligibility or account identity changes.
+
+### Reproduction on the merge
+
+- Both settings unit cases kept A's failed volume, field of view and Scan
+  assignment over B's newer ones. This happened with the storage event
+  delivered and with it still pending.
+- Turning and selecting a heading hold after a Moon coast removed the
+  reminder from Flights in Chromium. The low coast unit case offered
+  manual landing advice during Coast to braking.
+- With the device write receipt held back, the Chromium switch test lost
+  the confirmation and stayed busy. Guest sign-in, Switch to guest and
+  Sign out each returned to the original confirmation without identifying
+  the rewards. The last two used an expired session.
+
+### What changed
+
+1. Apply just the fields and assignments changed on the device since
+   the failed edit over the flight's own settings. Then apply the current
+   pilot input. This covers both storage notifications and a fresh read
+   before saving. Unrelated edits and unique key assignments survive.
+2. The reminder tracks fuel spent with translational thrust. Attitude
+   control alone keeps it. A different target, burn plan, primary body
+   or Autopilot program still clears it.
+3. The integration lead owns the narrow-screen route. The display list
+   below covers the existing text, including assistive descriptions.
+4. The coast to braking now uses the same advice as the descent and
+   powered hover. The checkpoint checks still permit a clear coast.
+5. Flights and account confirmations wait up to five seconds for the
+   local writer. A timeout names the loss, focuses Cancel and requires
+   another deliberate confirmation. Another check detects a late receipt.
+   Cancel and Escape retire the decision, leaving the original pilot's
+   writer alone. Opening Flights also bounds the wait for the writer.
+
+Compare [New flight before](pending-flight-before.png) and
+[after](pending-flight-after.png), and [guest sign-in before](pending-account-before.png)
+and [after](pending-account-after.png). The tests delayed the IndexedDB
+completion event. The device had written the record but the game had
+no receipt. A stalled write might also fail to reach storage.
+The second confirmation covers account exits and Flights switches.
+Earth Return has its own retry-or-cancel loop at
+`tools/flight/orbit-transfer/index.ts:234–251`. If the receipt never
+arrives, that separate transfer still asks the pilot to retry.
+
+### Places that display the Autopilot route
+
+The text comes from `src/flight/flightProgress.ts:104`. Keep the raw
+wording for consent comparisons. The display sites are as follows.
+
+| Surface                                                     | File and line                                                                                       |
+| ----------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| Flights switch warning and alert dialog description         | `src/ui/flightMenu.ts:569–571`                                                                      |
+| Flights autosave status                                     | `src/ui/flightMenu.ts:988–994`                                                                      |
+| Flights notice, including the restored-copy branch          | `src/ui/flightMenu.ts:1068–1071,1085–1088`                                                          |
+| Account & saves review text and both button descriptions    | `src/ui/flightCloud.ts:345–349,362`                                                                 |
+| Earth Return opening, risk refresh and delayed-save message | `tools/flight/orbit-transfer/index.ts:208,229,242–249`. The dialog points to this text at line 153. |
+
+### Merged verification
+
+Type checking, lint, Prettier and the production bundle passed. Vitest
+passed all 966 cases across 68 files in the core, flight, UI, cloud,
+surface and orbit groups, including the resume, checkpoint, landing,
+station and survey journeys. Playwright ran the 15 files from the
+previous pass plus `browser-transfer`, `flight-menu-backup` and
+`flight-menu-preserved`. The browser groups shared the project's two
+workers with a single WebKit worker.
+
+Chromium passed 193 distinct cases including one rerun. The first
+`flight-resume` run at line 1449 expected three uploads and saw four.
+The trace showed the lost receipt and a retry for the same Moon
+revision, followed by Mars revision 2 and a distinct Mars revision 3
+with 1.6 seconds more flight time. Each Mars upload had a new request
+key and a new parent. The unchanged test passed three of three repeats.
+WebKit passed 181 cases. The suite skipped 11 WebKit cases in
+`flight-resume` and one in `browser-transfer`. All 12 passed in
+Chromium. No assertion or time limit changed.
+
+Both engines tested Sign out and Switch to guest with an expired
+session and a delayed survey receipt. Each warned before changing
+pilots. A different active user blocked Sign out. Cancelling both
+exits after expiry and disengaging in orbit saved the survey and sample
+to the original pilot only. I found no further defect on R05's path.
+These checks used the local test pilot and simulated Clerk sessions.
+No live accounts or native Apple devices were used.
+
+Three supplementary Chromium checks ran on Boat outside these counts.
+
+- After reload, a turn kept the Moon reminder and a main-engine burn
+  cleared it.
+- After the session expired, the pilot switched to guest play, earned
+  a survey and dust during a burn and cancelled guest sign-in. Returning
+  to the ship and disengaging in clear orbit saved both to the guest
+  archive. The earlier pilot save kept its digest.
+- After a blocked volume, FOV, palette and Scan swap, another tab changed
+  the first two and swapped Scan with Change view. Changing subtitles
+  in the first tab retained the newer choices, the palette and 34 unique
+  assignments. The initial check timed out on the Key bindings panel.
+  I corrected the probe to reopen Preferences before changing subtitles.
+
 ## Follow-up after independent review
 
 I checked the clean branch at `07acde60` before editing. Boat `bx_rr8nhb22`
@@ -79,7 +182,7 @@ The successful landings used clear lunar ground and sufficient fuel.
 A ship that cannot brake, an unusable archive or a superseded slot
 cannot be guaranteed a new save. The table identifies which cases were
 flown. Account tests used this branch's local pilot fixture.
-Recheck Sign out with R05's expired-session path after integration.
+The merged verification above covers R05's expired-session path.
 
 ## Initial repair at `07acde60`
 

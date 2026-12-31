@@ -1423,6 +1423,12 @@ test('a survey during a hover needs a landing, then a verified write', async () 
 })
 
 test.each([
+  [
+    'descend',
+    'coasting',
+    'Coast to braking',
+    'Keep Autopilot on. At hover, choose Autopilot → Climb to orbit',
+  ],
   ['descend', 'steering', 'Descent', 'Climb to orbit'],
   ['descend', 'steering', 'Climb to orbit', 'Keep Autopilot on'],
   ['ascend', 'steering', 'Climb to orbit', 'Keep Autopilot on'],
@@ -1434,9 +1440,12 @@ test.each([
   async (program, phase, label, instruction) => {
     const { progress, ticks, journal, saveProblem, snapshot } = setup()
     const display = { title: program, request: { program }, phase, label }
-    const pilot = { engaged: true, busy: true, display }
+    const pilot = { engaged: true, busy: phase !== 'coasting', display }
     Object.assign(ticks, { autopilot: pilot })
-    saveProblem.mockReturnValue('Disengage the autopilot first')
+    if (!pilot.busy) {
+      ticks.current = () => ({ time: 12, altitude: 12000, reliefBound: 13900 })
+      saveProblem.mockReturnValue('Wait for touchdown or climb above high terrain')
+    } else saveProblem.mockReturnValue('Disengage the autopilot first')
     snapshot.mockImplementation(() => {
       throw new Error(saveProblem())
     })

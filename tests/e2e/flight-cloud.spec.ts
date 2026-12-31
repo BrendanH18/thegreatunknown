@@ -195,6 +195,206 @@ test('guest sign-in retries autosave and requires new consent if the risk clears
   }
 })
 
+// Stall only the receipt of the actual save. The transaction can finish
+// on disk while the flight still has no proof of a successful write.
+async function holdSurvey(page: Page) {
+  await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', { timeout: 60_000 })
+  const receipt = await page.evaluateHandle(() => {
+    const receipt = { held: false, release: () => {} }
+    const put = IDBObjectStore.prototype.put
+    IDBObjectStore.prototype.put = function (value, key) {
+      const request = put.call(this, value, key)
+      if (key === 'sol') {
+        IDBObjectStore.prototype.put = put
+        const complete = this.transaction.oncomplete
+        this.transaction.oncomplete = function (event) {
+          receipt.held = true
+          receipt.release = () => complete?.call(this, event)
+        }
+      }
+      return request
+    }
+    return receipt
+  })
+  await page.getByRole('button', { name: /^Scan/ }).click()
+  await advance(page, 5 * 60)
+  await expect.poll(() => receipt.evaluate((r) => r.held), { timeout: 30_000 }).toBe(true)
+  return () => receipt.evaluate((r) => r.release())
+}
+
+test('a stalled save needs a second deliberate confirmation to start another flight', async ({
+  page,
+}) => {
+  test.setTimeout(120_000)
+  await lowDetail(page)
+  await page.addInitScript(installClock)
+  await page.goto('/play?mode=sol')
+  await holdSurvey(page)
+  await openFlights(page)
+  await button(page, 'New flight').click()
+  await page.getByRole('radio', { name: 'Sandbox' }).check()
+  const start = button(page, 'Start flight')
+  const review = page.getByRole('alertdialog')
+  const open = () => page.getByRole('button', { name: /^Sandbox · Earth/ }).click()
+  await open()
+  await start.click()
+  await expect(review).toHaveAccessibleDescription(/autosave has not finished.*lose.*survey/is, {
+    timeout: 10_000,
+  })
+  await expect(button(page, 'Cancel')).toBeFocused()
+  await page.screenshot({ path: test.info().outputPath('slow-switch.png') })
+  await page.keyboard.press('Escape')
+  await expect(review).toBeHidden()
+  await open()
+  await start.click()
+  await expect(review).toHaveAccessibleDescription(/autosave has not finished.*lose.*survey/is, {
+    timeout: 10_000,
+  })
+  await start.click()
+  await expect(page.locator('.flight-menu')).toBeHidden({ timeout: 30_000 })
+  await expect
+    .poll(async () => (await flightStorage(page, 'sandbox'))?.slot.surveys, { timeout: 30_000 })
+    .toBe(0)
+  expect((await flightStorage(page, 'sol'))?.slot.surveys).toBe(1)
+})
+
+for (const exit of ['Sign in or create account', 'Switch to guest', 'Sign out']) {
+  test('a stalled save still allows an informed exit via ' + exit, async ({ page }) => {
+    test.setTimeout(135_000)
+    const pilot = await testPilot()
+    const signedIn = exit !== 'Sign in or create account'
+    const click = (name: string) => button(page, name).click({ timeout: 30_000 })
+    const accept = signedIn ? exit : 'Continue'
+    const cancel = button(page, 'Cancel')
+    const selected = () =>
+      page.evaluate(() => Object.keys(localStorage).some((k) => k.startsWith('tgu-player.')))
+    try {
+      await lowDetail(page)
+      await page.addInitScript(installClock)
+      if (signedIn) await pilot.signIn(page)
+      else await page.goto(pilot.origin + '/play?mode=sol')
+      await holdSurvey(page)
+      if (signedIn) {
+        await page.evaluate(() => {
+          Object.assign(Reflect.get(window, 'Clerk'), { user: null, session: null })
+        })
+      }
+      await click('Account')
+      const confirm = async () => {
+        await click(exit)
+        await click(accept)
+        await expect(cancel).toHaveAccessibleDescription(
+          /autosave has not finished.*lose.*survey/is,
+          { timeout: 10_000 },
+        )
+        await expect(cancel).toBeFocused()
+        expect(await selected()).toBe(signedIn)
+      }
+      await confirm()
+      await page.screenshot({ path: test.info().outputPath('slow-account.png') })
+      await page.keyboard.press('Enter')
+      await expect(cancel).toBeHidden()
+      expect(await selected()).toBe(signedIn)
+      await confirm()
+      await click(accept)
+      await expect(page).toHaveURL(
+        pilot.origin + (exit === 'Sign out' ? '/' : signedIn ? '/play' : '/account'),
+        { timeout: 30_000 },
+      )
+      await expect(panel(page)).toBeHidden({ timeout: 30_000 })
+      expect(await selected()).toBe(false)
+      expect((await flightStorage(page, 'sol', signedIn))?.slot.surveys).toBe(1)
+      expect((await flightStorage(page, 'sol', !signedIn))?.slot.surveys).toBeUndefined()
+    } finally {
+      await pilot.close()
+    }
+  })
+}
+
+test('cancelling a pending account exit retires it even when the receipt arrives late', async ({
+  page,
+}) => {
+  test.setTimeout(120_000)
+  const pilot = await testPilot()
+  const click = (name: string) => button(page, name).click({ timeout: 30_000 })
+  try {
+    await lowDetail(page)
+    await page.addInitScript(installClock)
+    await pilot.signIn(page)
+    const release = await holdSurvey(page)
+    await click('Account')
+    for (const label of ['Switch to guest', 'Sign out']) {
+      await click(label)
+      await click(label)
+      await expect(button(page, label)).toBeDisabled()
+      if (label === 'Sign out') await page.keyboard.press('Escape')
+      else await click('Cancel')
+      await expect(button(page, 'Cancel')).toBeHidden()
+    }
+    await release()
+    await click('Return to flight')
+    await openFlights(page)
+    await expect(local(page)).toContainText('Autosaved on this device')
+    await expect(entry(page)).toHaveText('Cloud up to date', { timeout: 30_000 })
+    expect((await flightStorage(page, 'sol', true))?.slot.surveys).toBe(1)
+    expect((await flightStorage(page, 'sol'))?.slot.surveys).toBeUndefined()
+  } finally {
+    await pilot.close()
+  }
+})
+
+test('an expired or changed session cannot silently discard or redirect a pilot’s rewards', async ({
+  page,
+}) => {
+  test.setTimeout(180_000)
+  const pilot = await testPilot()
+  const click = (name: string) => button(page, name).click({ timeout: 30_000 })
+  const cancel = button(page, 'Cancel')
+  const review = async (name: string) => {
+    await click(name)
+    await expect(cancel).toBeFocused()
+    await expect(cancel).toHaveAccessibleDescription(/lose.*survey.*samples.*Autopilot/is)
+  }
+  try {
+    await lowDetail(page)
+    await page.addInitScript(installClock)
+    await pilot.signIn(page)
+    await aim(page, 'Earth')
+    await page.locator('.openAutopilot').click()
+    const computer = page.getByRole('dialog', { name: 'Autopilot' })
+    await computer.getByText('Change altitude', { exact: true }).click()
+    await computer.locator('[name=altitude]').fill('600')
+    await click('Engage')
+    await advance(page, 120)
+    await expect(page.locator('.guidance')).toHaveAttribute('data-auto', 'burning')
+    await page.getByRole('button', { name: /^Scan/ }).click()
+    await advance(page, 5 * 60)
+    await page.getByRole('button', { name: /^Collect/ }).click()
+    await page.evaluate(() => {
+      Object.assign(Reflect.get(window, 'Clerk'), { user: { id: 'user_other' } })
+    })
+    await click('Account')
+    await review('Sign out')
+    await click('Sign out')
+    await expect(panel(page)).toContainText('Your session changed')
+    await page.evaluate(() => {
+      Object.assign(Reflect.get(window, 'Clerk'), { user: null, session: null })
+    })
+    for (const name of ['Sign out', 'Switch to guest']) {
+      await review(name)
+      await click('Cancel')
+    }
+    await click('Return to flight')
+    await click('Disengage')
+    await openFlights(page)
+    await expect(local(page)).toContainText('Autosaved on this device')
+    expect((await flightStorage(page, 'sol', true))?.slot).toMatchObject({ surveys: 1, samples: 1 })
+    expect((await flightStorage(page, 'sol'))?.slot.surveys).toBeUndefined()
+  } finally {
+    await pilot.close()
+  }
+})
+
 async function openFlights(page: Page) {
   await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', { timeout: 45000 })
   await button(page, 'Flights').click()

@@ -14,7 +14,7 @@ import type { Service } from '../game/sandbox'
 import { solarSystem } from '../universe'
 import styles from './flightMenu.css?inline'
 import { attachSpotCopy } from './copySpot'
-import { attachTransfers, type TransferMenu } from './flightCloud'
+import { attachTransfers, checkExit, type TransferMenu } from './flightCloud'
 import { write } from './readings'
 import {
   choiceDescription,
@@ -430,7 +430,9 @@ export function createFlightMenu(
   const entry = transfers && attachTransfers(root, find('section'), transfers, signal)
   if (entry) click(entry.button, () => entry.open(sample.mode))
   let updates = 0
-  let pending: { action: Choice; source: HTMLButtonElement; risk: string; loss: string } | undefined
+  let pending:
+    | { action: Choice; source: HTMLButtonElement; risk: string; loss: string; stalled: boolean }
+    | undefined
   let servicing = false
   let requested: RecoveryTarget | undefined
   let recovery: ReturnType<typeof recoveryDialog> | undefined
@@ -579,11 +581,12 @@ export function createFlightMenu(
     risk = '',
   ) {
     if (!menu.open || pending || source.disabled || sample.busy) return
-    pending = { action, source, risk, loss: lossOnExit(action) }
+    pending = { action, source, risk, loss: lossOnExit(action), stalled: false }
     review.ariaLabel = find('h3').textContent = heading
     review.querySelector('p')!.textContent = message
     describeRisk(risk, pending.loss)
     accept.textContent = label
+    accept.disabled = false
     review.showModal()
     cancel.focus()
   }
@@ -650,13 +653,25 @@ export function createFlightMenu(
     )
   }
   click(cancel, dismiss)
-  click(accept, () => {
+  click(accept, async () => {
     if (!pending) return
-    const { action } = pending
-    const loss = lossOnExit(action)
-    if (loss !== pending.loss) {
-      pending.loss = loss
-      describeRisk(pending.risk, loss)
+    const request = pending
+    const { action } = request
+    if (guard?.leaving && (action.type === 'new' || action.type === 'resumeVoyage')) {
+      accept.disabled = true
+      cancel.focus()
+      const changed = await checkExit(guard.leaving, request.loss, request.stalled, signal)
+      if (signal.aborted || pending !== request) return
+      accept.disabled = false
+      if (changed) {
+        Object.assign(request, changed)
+        describeRisk(request.risk, changed.loss)
+        cancel.focus()
+        return
+      }
+    } else if (lossOnExit(action) !== pending.loss) {
+      pending.loss = lossOnExit(action)
+      describeRisk(pending.risk, pending.loss)
       cancel.focus()
       return
     }

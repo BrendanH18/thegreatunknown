@@ -128,6 +128,58 @@ it('keeps flight-only edits when a later change can save again, including key sw
   }
 })
 
+it.each([true, false])(
+  'retains only nonconflicting failed edits when another tab saves (event %s)',
+  (event) => {
+    const { play, dispatch, store } = rig()
+    const device = defaultSettings()
+    vi.stubGlobal('localStorage', { getItem: () => JSON.stringify(device) })
+    try {
+      store.mockReturnValueOnce(false)
+      dispatch({
+        type: 'settings',
+        patch: {
+          palette: 'colorblind',
+          volume: 0.2,
+          fov: 70,
+          bindings: { scan: 'KeyC', pitchUp: 'KeyS' },
+        },
+      })
+      device.volume = 0.9
+      device.fov = 80
+      device.bindings.scan = 'KeyV'
+      device.bindings.view = 'KeyF'
+      const check = () => {
+        const current = play.read().settings
+        expect(current).toMatchObject({
+          palette: 'colorblind',
+          volume: 0.9,
+          fov: 80,
+          bindings: {
+            scan: 'KeyV',
+            view: 'KeyF',
+            collect: 'KeyC',
+            pitchUp: 'KeyS',
+            pitchDown: 'KeyW',
+          },
+        })
+        expect(new Set(Object.values(current.bindings)).size).toBe(
+          Object.keys(device.bindings).length,
+        )
+      }
+      if (event) {
+        play.syncSettings(device)
+        check()
+      }
+      dispatch({ type: 'settings', patch: { subtitles: false } })
+      check()
+      expect(store).toHaveBeenLastCalledWith(play.read().settings)
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  },
+)
+
 it('reports zero Rate targets separately from Approach, manual control and movement', async () => {
   const { t, play, run } = await lunarHover()
   const deck = t.landing!
