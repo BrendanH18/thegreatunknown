@@ -119,6 +119,51 @@ async function arm(page: Page, touch: boolean, review = true) {
   await snap(page, 'armed')
 }
 
+test('a refused turn stays visible below Execute in the planner', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/play?mode=sol')
+  await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', { timeout: 60_000 })
+  await page.keyboard.press('m')
+  const chart = orbit(page)
+  await chart.locator('[name=time]').fill('5')
+  await chart.locator('[name=prograde]').fill('10')
+  await button(page, 'Add burn').click()
+  await button(page, 'Execute next burn').click()
+  const notice = chart.locator('.message')
+  await expect(notice).toContainText('Not enough time to turn')
+  await expect(notice).toBeInViewport({ ratio: 0.99 })
+})
+
+test('steering too late to turn back offers a later lesson burn before arming', async ({
+  page,
+}) => {
+  await page.addInitScript(installClock)
+  await ready(page)
+  await arm(page, false)
+  // A 1.5 s pitch and 5.3 s of free spin leave the ship about 130° off
+  // course with 17 s to ignition. Use the original burn after the takeover.
+  await advance(page, 2142)
+  await page.keyboard.down('w')
+  await advance(page, 90)
+  await page.keyboard.up('w')
+  await advance(page, 318)
+  await button(page, 'Review saved burn').click()
+  await stage(page, 'compare')
+  await button(page, 'Execute next burn').click()
+  await stage(page, 'late')
+  await expect(lesson(page)).toContainText('Not enough time to turn')
+  await expect(page.locator('.guidance')).toBeHidden()
+  await snap(page, 'turn-refused')
+  await button(page, 'Use 60 s').click()
+  await stage(page, 'update')
+  await button(page, 'Update burn').click()
+  await stage(page, 'compare')
+  await button(page, 'Execute next burn').click()
+  await stage(page, 'countdown')
+  await advance(page, 3700)
+  await stage(page, 'check')
+})
+
 test('a late abort offers the same burn and remembers success before opening the results', async ({
   page,
 }) => {

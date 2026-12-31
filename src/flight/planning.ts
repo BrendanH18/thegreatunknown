@@ -19,11 +19,17 @@ import {
   planCost,
   steeringReserve,
 } from '../core/burns'
-import { createBurnGuidance } from '../ship'
+import { createBurnGuidance, createPilot } from '../ship'
+import { copyAttitude, integrate } from '../ship/attitude'
 import type { Navigation } from './telemetry'
 
 export const overBudget = 'Plan exceeds remaining Δv'
 const alignment = 40
+const turnProblem = {
+  late: 'Not enough time to turn · increase T+ for Burn 1 and choose Update burn',
+  fuel: 'Not enough fuel to turn and burn',
+  spin: 'Use Stop rotation before planning this burn',
+}
 
 // Keep short countdowns (including the first lesson) in real time. Give
 // the pilot at least two seconds at the offered rate to slow or abort.
@@ -31,6 +37,46 @@ function coastRate(untilIgnition: number, rates: readonly number[]) {
   if (untilIgnition <= 90) return 1
   const left = untilIgnition - alignment
   return rates.findLast((rate) => left >= 2 * rate) ?? 1
+}
+
+// Only on Execute. Fly the attitude on a copy until guidance would wait
+// or fire. Its target is inertial, so there's no orbit to integrate here.
+function checkTurn(
+  ship: Ship,
+  node: Burn,
+  initial: State,
+  level: number,
+  now: number,
+  start: number,
+) {
+  const attitude = { x: 0, y: 0, z: 0, w: 1 }
+  copyAttitude(attitude, ship.attitude)
+  const { x, y, z } = ship.angularVelocity
+  const trial: Ship = { ...ship, attitude, angularVelocity: { x, y, z }, hold: 'target' }
+  // A warped coast leaves the ship spinning freely until the slowdown.
+  if (start > now) integrate(attitude, trial.angularVelocity, { x: 0, y: 0, z: 0 }, start - now)
+  const pilot = createPilot()
+  const guide = createBurnGuidance(trial, node, initial, level)
+  let time = start
+  let rounding = 0
+  // A coast leaves 40 s to steer. Bound even an unwarped rehearsal
+  // far beyond the ~400 s to brake the fastest restorable spin.
+  for (let i = 0; i < 30_000; i++) {
+    const command = guide.plan(time, 1 / 60, level)
+    const phase = guide.stats().phase
+    if (!command) return phase === 'fuel' ? 'fuel' : 'late'
+    if (phase !== 'aligning') return ''
+    const { controls, target, seconds } = command
+    const profile = pilot.plan(trial, controls, target, level, node)
+    guide.accept(profile, seconds)
+    pilot.commit(trial, seconds)
+    // Match the flight clock, including the shortened tick at ignition.
+    const corrected = seconds - rounding
+    const end = time + corrected
+    rounding = end - time - corrected
+    time = end
+  }
+  return 'spin'
 }
 
 export function planProblem(input: readonly Burn[], now: number, budget: number, reserve = 0) {
@@ -69,6 +115,7 @@ export function createPlanning(
     guidance: null as BurnStatus | null,
     coastRate: 1,
     coasting: false,
+    turnTooLate: false,
     own: null as readonly Burn[] | null,
   }
   const stats = { projections: 0, slices: 0, lastMs: 0, worstMs: 0, cancellations: 0 }
@@ -97,6 +144,7 @@ export function createPlanning(
     armable = false
     display.state = 'idle'
     display.coastRate = 1
+    display.turnTooLate = false
     display.impulses = 0
     display.reason = ''
   }
@@ -272,6 +320,19 @@ export function createPlanning(
       if (!(next.stats().ignition > now)) {
         next.cancel()
         return 'Ignition time passed · move the node later'
+      }
+      const issue = checkTurn(
+        ship,
+        node,
+        initial,
+        level,
+        now,
+        display.coastRate > 1 ? brakeAt : now,
+      )
+      if (issue) {
+        next.cancel()
+        display.turnTooLate = issue === 'late'
+        return turnProblem[issue]
       }
       active = next
       display.coasting = display.coastRate > 1

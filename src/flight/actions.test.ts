@@ -1,3 +1,4 @@
+import { Quaternion, Vector3 } from 'three'
 import { it, expect, vi } from 'vitest'
 import { defaultSettings } from '../core'
 import type { Controls } from '../core/contracts'
@@ -877,6 +878,54 @@ function arm(r: Rig, nodes = [burn()]) {
   expect(r.ship.hold).toBe('target')
   expect(r.t.planning.display.guidance?.phase).toBe('aligning')
 }
+
+it.each([
+  [130, 0.375, 17, false],
+  [130, 0.375, 22, false],
+  [130, -0.375, 22, true],
+  [130, 0.375, 30, true],
+  [0, 0, 16, true],
+] as const)(
+  'checks a %i° turn at %f rad/s with %i s to ignition before arming',
+  (angle, spin, left, flies) => {
+    const r = rig()
+    const { ship, t, play, dispatch, run } = r
+    const node = burn(left + 0.5, 10)
+    dispatch({ type: 'panel', panel: 'orbit' })
+    dispatch({ type: 'burn', nodes: [node] })
+    settle(r)
+    const path = t.nav.trajectory!
+    const before = path.points.find((p) => p.time === node.time)!
+    const attitude = new Quaternion()
+      .setFromUnitVectors(new Vector3(0, 0, -1), new Vector3().copy(before.velocity).normalize())
+      .multiply(new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), (angle * Math.PI) / 180))
+    Object.assign(ship, { attitude })
+    ship.angularVelocity.x = spin
+    const original = {
+      ...ship,
+      attitude: attitude.clone(),
+      angularVelocity: { ...ship.angularVelocity },
+    }
+    dispatch({ type: 'execute' })
+    if (!flies) {
+      expect(play.read().message).toContain('Not enough time to turn')
+      expect(play.read().panel).toBe('orbit')
+      expect(t.nav.paused).toBe(true)
+      expect(t.nav.trajectory).toBe(path)
+      expect(t.nav.nodes).toEqual([node])
+      expect(t.planning.display.guidance).toBeNull()
+      expect(ship).toEqual(original)
+      // The flight computer still hands this same burn to live guidance.
+      expect(t.planning.fly(0, node, before, 0, 1)).toBe('')
+      expect(t.planning.display.guidance?.phase).toBe('aligning')
+    } else {
+      expect(t.planning.display.guidance?.ignition).toBeCloseTo(left, 2)
+      run((left + 2) * 60)
+      expect(t.planning.outcome).toBe('complete')
+    }
+    play.dispose()
+  },
+)
 
 it('replaces projected impulses on edit and retarget and never executes stale, late or impossible plans', () => {
   const r = rig()

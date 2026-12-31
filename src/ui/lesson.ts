@@ -87,7 +87,7 @@ const shortTips: Partial<Record<Invitation | Hint['stage'] | 'replay', Tip>> = {
   firing: ['Δv left', 'Speed to gain. Abort to stop.'],
   stopped: ['Burn stopped', 'Check orbit and fuel before retrying.'],
   review: ['Burn stopped', 'Plan kept. Nothing armed.'],
-  expired: ['Missed ignition', 'Replan at T+60 s.'],
+  expired: ['', 'Replan at T+60 s.'],
   check: ['Burn complete', 'Compare with preview.'],
   done: completed,
 }
@@ -302,7 +302,7 @@ export function lessonView(
       (landscape?.matches && (tipName === 'guiding' || tipName === 'firing'))
     const tip = host === hud && compact ? shortTips[tipName] : undefined
     const copy = tip ?? (invitation && offers[invitation])
-    const headline = copy?.[0] ?? hint?.title ?? ''
+    const headline = hint?.stage === 'expired' ? hint.title : (copy?.[0] ?? hint?.title ?? '')
     const action = hint?.action
     const shortcut = action && shortcuts[action]
     const currentKey = shortcut && keys[shortcut]
