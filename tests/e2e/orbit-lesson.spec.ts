@@ -3,7 +3,7 @@ import { advance, installClock } from '../lunar/clock'
 import { reachable, snap } from '../m6-onboarding/view'
 import { flightStorage } from './flightStorage'
 import { lowDetail } from './lowDetail'
-import { expectCue } from './scrollCue'
+import { expectCue, pressCue } from './scrollCue'
 
 test.use({ hasTouch: true, viewport: { width: 390, height: 844 } })
 
@@ -389,6 +389,7 @@ for (const wait of [6, 10, 20]) {
 
 test('skipping the lesson keeps the Orbit title, primary return button and scroll cue', async ({
   page,
+  browserName,
 }) => {
   await lowDetail(page)
   await page.goto('/play?mode=sol')
@@ -415,10 +416,65 @@ test('skipping the lesson keeps the Orbit title, primary return button and scrol
     const editor = chart.locator('.editor')
     await editor.evaluate((el) => el.scrollTo(0, 0))
     await expectCue(chart, '.editor', `${width}×${height}`)
+    if (width === 390)
+      await pressCue(page, editor, chart.locator('.scrollCue'), browserName === 'chromium')
     await editor.evaluate((el) => el.scrollTo(0, el.scrollHeight))
     const end = await expectCue(chart, '.editor', `${width}×${height} end`)
     expect(end.shown).toBe(false)
   }
+})
+
+test('the More cue over Execute turns the page and never starts the burn', async ({ page }) => {
+  test.setTimeout(90_000)
+  await lowDetail(page)
+  await page.goto('/play?mode=sol')
+  await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', { timeout: 30_000 })
+  await page.locator('.lessonSkip').tap()
+  await page.getByRole('button', { name: 'Maps', exact: true }).tap()
+  await page.getByRole('button', { name: /^Orbit/ }).tap()
+  const chart = page.getByRole('dialog', { name: 'Orbit planner' })
+  await chart.locator('[name=time]').fill('600')
+  await chart.locator('[name=prograde]').fill('10')
+  await chart.locator('.apply').tap()
+  const execute = chart.locator('.execute')
+  await expect(execute).toBeEnabled()
+  // Part way down, the cue lies across the end of the armed button.
+  const editor = chart.locator('.editor')
+  const cue = chart.locator('.scrollCue')
+  async function cover() {
+    await editor.evaluate((list) => {
+      const button = list.querySelector('.execute')!.getBoundingClientRect()
+      list.scrollTop += button.bottom - list.getBoundingClientRect().bottom + 2
+    })
+    await expect(cue).toHaveCSS('opacity', '1')
+    const tag = (await cue.boundingBox())!
+    const button = (await execute.boundingBox())!
+    const x = tag.x + tag.width / 2
+    const y = tag.y + tag.height / 2
+    expect(y).toBeGreaterThan(button.y)
+    expect(y).toBeLessThan(button.y + button.height)
+    expect(x).toBeLessThan(button.x + button.width)
+    return { x, y, left: button.x + 12, scroll: await editor.evaluate((el) => el.scrollTop) }
+  }
+  await page.evaluate(() => {
+    document.querySelector('.execute')!.addEventListener('click', () => {
+      document.body.dataset.executed = 'yes'
+    })
+  })
+  for (const press of ['tap', 'click'] as const) {
+    const spot = await cover()
+    if (press === 'tap') await page.touchscreen.tap(spot.x, spot.y)
+    else await page.mouse.click(spot.x, spot.y)
+    await expect.poll(() => editor.evaluate((el) => el.scrollTop)).toBeGreaterThan(spot.scroll + 5)
+    await page.waitForTimeout(550)
+    await expect(page.locator('body')).not.toHaveAttribute('data-executed', 'yes')
+    await expect(execute).toBeEnabled()
+  }
+  // The same row beside the cue still belongs to Execute.
+  const { left, y } = await cover()
+  await page.touchscreen.tap(left, y)
+  await expect(page.locator('body')).toHaveAttribute('data-executed', 'yes')
+  await expect(page.getByRole('button', { name: 'Abort burn' })).toBeVisible({ timeout: 30_000 })
 })
 
 test('chart lettering contrasts with a forced theme and follows a change of theme', async ({

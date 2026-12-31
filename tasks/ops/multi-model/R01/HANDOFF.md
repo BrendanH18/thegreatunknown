@@ -7,7 +7,8 @@ independent reviews of `b9e47b78` and `727985f1` found.
 - **Branch:** `t3/r01-opus-more-hint`, on top of `727985f1`
 - **Builders:** Gemini Neon (`b9e47b78`, `727985f1`), Claude Opus 5.6 (the
   "More ↓" hint and chart ink)
-- **Boat:** `bx_a3tsujk8`, stopped after the checks
+- **Boat:** `bx_a3tsujk8`, then `bx_dfb34jhe` for the press repair, both
+  stopped after the checks
 
 ## What the repair does now
 
@@ -32,14 +33,31 @@ and upgrades. It replaces five separate rows that each took space.
   space it would take, so showing or hiding it moves nothing. It cannot
   squeeze a button, create overflow or change a size inside a
   ResizeObserver.
-- It is 14 px high. In the landing deck it sits in the empty strip under a
-  button's label. Presses go through to whatever is beneath.
-- `attachScrollCue` only compares the scroll position with the content. The
-  height correction for the old row is gone.
+- It is 14 px high and clipped to that size, so it catches no press outside
+  what the pilot sees.
+- It catches its own presses (`attachScrollCue` in `src/ui/readings.ts`). A tap
+  or click turns 80% of a page, at once under reduced motion. A drag or swipe
+  moves the panel with the finger, also where the tag sits beside the
+  scroller. Nothing underneath hears any of it. Focus, held keys and a held
+  Thrust stay as they were.
+- After a press the tag holds its spot, unseen, for 500 ms. The second tap of a
+  double tap therefore cannot press the control that the first one uncovered.
+- On phones and in windows under 450 px high the landing deck has a constant
+  11 px foot for the tag (`--foot` in `src/ui/landing.css`). 6 px come from the
+  empty margin below the deck and 5 px from the gap above it. **Auto**,
+  **Modes**, **Launch** and the **+** key keep 44 px, less at most 3 px at
+  one corner. The North speed at 683×384 is clear too.
 - Orbit's forecast row and compact lesson rules are back to their original
   form, because the hint no longer lives there.
 
 The hints in Autopilot, the pickers and the station panel are unchanged.
+
+### Speaker beside the view button
+
+In windows over 1080 px wide and up to 510 px high the toolbar kept its wide
+spacing, while the speaker assumed the compact one. The view button covered
+23 px of the speaker. The compact spacing in `src/ui/hud.css` now also applies
+up to 510 px high. `891ea1cc` has the same fault, so R01 did not cause it.
 
 ### Disengage (M03.3)
 
@@ -68,6 +86,11 @@ The heading stays, and **Return to flight** keeps its primary style.
 
 ![At 1024×610 the old hint created its own overflow. After, everything fits and no hint is shown.](landing-1024x610.jpg)
 
+The two landing pictures show the tag before it caught presses and got its
+foot. This one compares `a7f9c0f7` with the finished repair:
+
+![The landing deck at 320×480 and 683×384, and the toolbar at 1280×480. After, Auto and the North speed are clear of the tag, and the speaker is clear of the view button.](press-and-foot.jpg)
+
 ![Orbit at 880×540. The old hint wrapped the forecast onto a second line. The new one floats over the editor.](orbit-880x540.jpg)
 
 ![Orbit opened in ordinary colours, switched to a light forced theme, then to a dark one. Before, the scale keeps its old ink and vanishes on white.](forced-colours.jpg)
@@ -78,7 +101,55 @@ Earlier pictures still apply to the [Maps label](hud-360x640.png), the
 [Disengage button](disengage-360x640.png) and
 [settings in forced colours](forced-settings-1366x768.png).
 
-## Tests
+## Tests for the press repair
+
+`pressCue` in `tests/e2e/scrollCue.ts` taps, clicks, drags up and slides off
+the tag with real input, plus a wobbling tap and two finger swipes in Chromium.
+It records every press or value change outside the tag and compares the focus.
+`expectCue` now requires the tag to catch the press, and that every button in
+full view keeps 44 px beside the tag or 40 px above it.
+
+| New or changed test | `a7f9c0f7` | Now |
+| --- | --- | --- |
+| Real landing flight at 390×844 and 844×390: Rate targets, Level throttle, double tap at the end, Thrust held by key, mouse and (Chromium) a second finger | Fails in both engines | Passes in both |
+| Landing hint and button targets at eleven sizes | Fails at nine sizes. The tag is not due at 1024×610 and 1280×800 | Passes |
+| Landing tab, missions and upgrades | Fails | Passes |
+| Orbit hint and presses | Fails | Passes |
+| Orbit at 390×844 with the tag over the enabled **Execute**: a press on the tag never executes, a press beside it does | Fails | Passes |
+| Speaker and view button at 844×390, 1024×480, 1280×480, 1320×510 and 1320×511 | Fails | Passes |
+
+The held Thrust steps come late in the flight test, so I also ran them alone on
+`a7f9c0f7`. They fail there in both engines, because the panel does not turn.
+
+Type check, lint, Prettier and all 157 unit tests under `src/ui` pass.
+
+| Suite | Chromium | WebKit |
+| --- | --- | --- |
+| landing-controls | 14 | 12, 2 skipped |
+| orbit-lesson | 17 | 16, 1 skipped |
+| flight-menus | 5 | 5 ¹ |
+| landing-holds | 9 | 9 |
+| compact-flight | 7 | 7 ² |
+| landing-flight | 7 | 5, 2 skipped |
+| practice-landing | 3 | 3 |
+| tests/landing-deck | 78 | 78 ³ |
+| tests/port-deck | 19 | 19 |
+| tests/m6-sound/layout | 1 | 1 |
+
+1. My new check first pressed the missions tag at 360×640, where the mission
+   fits and no tag is due. It now presses at 320×480.
+2. The first WebKit run had four failures because the dev server it needs was
+   not running.
+3. In the last run one walking test (`expedition.pw.ts:425`) failed when the dev
+   server did not deliver a module. The suite had passed in full before that and
+   did so again afterwards.
+
+No existing assertion or time limit was loosened. `landing-deck` was what ruled
+out a tag on top of the last row: 19 of its cases per engine failed until the
+deck got its foot. The suites ran with sandbox configs without traces, with
+`m6-sound` headless. The long onboarding flights were not run here.
+
+## Tests for the first correction (`9076346a`)
 
 `tests/e2e/scrollCue.ts` compares the hint's lettering with every clipping
 ancestor and the screen edge, measures how much of each mode button is
@@ -168,9 +239,11 @@ longer than 1.7 s. I left the test alone. A 90 s limit would settle it.
 
 ## Remaining risks
 
-- The hint covers the last 14 px of whatever is at the panel's bottom right.
-  Resting at the top it covers no landing button's label. Part way through a
-  scroll it can cross a line of text until the pilot scrolls on.
+- Outside the landing deck's foot, the hint covers the last 14 px of whatever
+  is at the panel's bottom right. Part way through a scroll it can cross a line
+  of text or the end of a wide button, such as **Execute next burn**, until the
+  pilot scrolls on. The rest of the button still works.
+- For 500 ms after a press that reaches the end, the hint's spot ignores presses.
 - The landing readings can scroll on their own on short phones, and the
   journal's records and the mission list have no hint. That is as before.
 - The chart redraws when forced colours or the light or dark preference

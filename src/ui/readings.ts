@@ -1,4 +1,5 @@
 import type { Bindings, Binding } from '../core/contracts'
+import { readSettings } from '../core/settings'
 
 export function key(bindings: Bindings, action: Binding, fallback: string) {
   const code = bindings[action] ?? fallback
@@ -93,7 +94,9 @@ export function adaptAutopilotPath(text: string, nested?: boolean) {
   return text.replace(/Maps → Autopilot →/g, 'Autopilot →')
 }
 
-/** Show a non-interactive "More ↓" cue whenever a scrollable container has content below the fold. */
+/** Show a "More ↓" cue whenever a scrollable container has content below the
+ * fold. A tap turns most of a page and a drag moves the content. Neither
+ * reaches the controls under the cue, or takes focus from the flight. */
 export function attachScrollCue(
   getScroller: HTMLElement | (() => HTMLElement),
   cue: HTMLElement,
@@ -101,25 +104,96 @@ export function attachScrollCue(
   extraTargets: readonly HTMLElement[] = [],
 ) {
   const resolve = typeof getScroller === 'function' ? getScroller : () => getScroller
+  const options = signal ? { signal } : {}
+  // A press owns the spot until a double tap is over. Otherwise the second
+  // tap could land on the control that the first one scrolled there.
+  let owned = false
+  let timer = 0
+  let press: { id: number; x: number; y: number; top: number; moved: boolean } | undefined
   const refresh = () => {
     const scroller = resolve()
-    const hidden =
+    const end =
       scroller.clientHeight <= 0 ||
       scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 1
+    const hidden = end && !owned
     if (cue.hidden !== hidden) cue.hidden = hidden
+    const opacity = end ? '0' : ''
+    if (cue.style.opacity !== opacity) cue.style.opacity = opacity
   }
   const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(refresh) : null
   const watched = new Set<HTMLElement>(extraTargets)
   if (typeof getScroller !== 'function') watched.add(getScroller)
   for (const el of watched) {
     observer?.observe(el)
-    el.addEventListener('scroll', refresh, signal ? { passive: true, signal } : { passive: true })
+    el.addEventListener('scroll', refresh, { ...options, passive: true })
   }
-  signal?.addEventListener('abort', () => observer?.disconnect(), { once: true })
-  return {
-    refresh,
-    dispose() {
-      observer?.disconnect()
+
+  function release(e: PointerEvent) {
+    if (e.pointerId !== press?.id) return
+    press = undefined
+    clearTimeout(timer)
+    timer = window.setTimeout(() => {
+      owned = false
+      refresh()
+    }, 500)
+  }
+  // No emulated mouse, focus change or long press, as with flightPress.
+  for (const type of ['touchstart', 'mousedown'] as const)
+    cue.addEventListener(type, (e) => e.preventDefault(), { ...options, passive: false })
+  cue.addEventListener('click', (e) => e.stopPropagation(), options)
+  cue.addEventListener(
+    'pointerdown',
+    (e) => {
+      e.preventDefault()
+      if (e.button !== 0) return
+      cue.setPointerCapture(e.pointerId)
+      clearTimeout(timer)
+      owned = true
+      const { pointerId: id, clientX: x, clientY: y } = e
+      press = { id, x, y, top: resolve().scrollTop, moved: false }
     },
+    options,
+  )
+  cue.addEventListener(
+    'pointermove',
+    (e) => {
+      if (e.pointerId !== press?.id) return
+      const travel = press.y - e.clientY
+      // A fingertip wobbles past such a small tag without meaning to drag.
+      if (Math.hypot(e.clientX - press.x, travel) > 8) press.moved = true
+      if (press.moved) resolve().scrollTop = press.top + travel
+    },
+    options,
+  )
+  cue.addEventListener(
+    'pointerup',
+    (e) => {
+      const tapped = e.pointerId === press?.id && !press.moved
+      release(e)
+      if (!tapped) return
+      const scroller = resolve()
+      scroller.scrollBy({
+        top: scroller.clientHeight * 0.8,
+        behavior: readSettings().reducedMotion ? 'auto' : 'smooth',
+      })
+    },
+    options,
+  )
+  for (const type of ['pointercancel', 'lostpointercapture'] as const)
+    cue.addEventListener(type, release, options)
+  cue.addEventListener(
+    'wheel',
+    (e) => {
+      const scroller = resolve()
+      if (!scroller.contains(cue)) scroller.scrollTop += e.deltaY
+    },
+    { ...options, passive: true },
+  )
+
+  function dispose() {
+    clearTimeout(timer)
+    observer?.disconnect()
   }
+  signal?.addEventListener('abort', dispose, { once: true })
+  return { refresh, dispose }
 }

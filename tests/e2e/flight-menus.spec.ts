@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { expectCue } from './scrollCue'
+import { expectCue, pressCue } from './scrollCue'
 import { touchViewport } from './touch'
 
 // The mouse and touch sequences can each pass 100 s on a slow CI runner.
@@ -168,7 +168,10 @@ test.describe('touch menus', () => {
     await expect(objective).toHaveText('Autopilot → Fly to… → Moon')
   })
 
-  test('the More cue floats over the landing tab, missions and upgrades', async ({ page }) => {
+  test('the More cue floats over the landing tab, missions and upgrades', async ({
+    page,
+    browserName,
+  }) => {
     const tap = (name: string) => page.getByRole('button', { name, exact: true }).tap()
     const skip = page.locator('.lessonSkip')
     if (await skip.isVisible().catch(() => false)) await skip.tap()
@@ -200,6 +203,8 @@ test.describe('touch menus', () => {
         await list.evaluate((el) => el.scrollTo(0, 0))
         const top = await expectCue(panel, scroller, name)
         if (top.shown) shown++
+        if (width === 320)
+          await pressCue(page, list, panel.locator('.scrollCue'), browserName === 'chromium')
         await list.evaluate((el) => el.scrollTo(0, el.scrollHeight))
         expect((await expectCue(panel, scroller, name + ' end')).shown).toBe(false)
       }

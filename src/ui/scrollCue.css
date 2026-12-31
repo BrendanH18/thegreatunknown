@@ -14,9 +14,13 @@
   font-weight: 600;
   line-height: 14px;
   white-space: nowrap;
+  /* The font's own box is taller than the tag and would catch presses. */
+  overflow: hidden;
   color: var(--ice);
   background: #0a1524;
   border-radius: 6px 0 0;
-  pointer-events: none;
+  pointer-events: auto;
+  touch-action: none;
   user-select: none;
+  cursor: pointer;
 }

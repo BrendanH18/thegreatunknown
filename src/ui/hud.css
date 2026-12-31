@@ -1094,7 +1094,7 @@
 }
 
 /* Keep the Flights label even when the other tools collapse to icons. */
-@media (max-width: 1080px) {
+@media (max-width: 1080px), (max-height: 510px) {
   .tgu:has(.flights) {
     & nav {
       gap: 2px;
