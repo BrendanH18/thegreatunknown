@@ -9,6 +9,7 @@ import {
   complete,
   considerDetour,
   flightWarning,
+  fuelWarning,
   returnHint,
   stationHint,
   type GuideSession,
@@ -183,6 +184,36 @@ function arrival(primary: GravitySource, fuel: number) {
   tree.sample(f.time)
   return telemetry(tree, { ...f, target: primary.body.id }, f.ship).read(f.ship, f.time)
 }
+
+it('checks actual thrust, fuel and intent before warning of a departing orbit', () => {
+  const flight = arrival(earth, 6000)
+  const { ship, primary } = flight
+  const orbit = { ...flight.orbit }
+  const { mu } = primary.body
+  const edge = Math.sqrt(2 * mu * (1 / ship.position.x - 1 / (primary.soi + ship.position.x)))
+  const fast = { ...ship, velocity: vec(0, 0, 70 - edge) }
+  describe(fast, mu, orbit)
+  const s: GuideSession = {
+    journal: createProgression('sol', 1).journal,
+    panel: 'flight',
+    scanProgress: 0,
+    flight: { ...flight, ship: fast, orbit },
+  }
+  const burn = (change: Partial<Flight>) =>
+    fuelWarning({ ...s, flight: { ...s.flight, ...change } }, 1)
+  expect(burn({})).toBe('Leaving Earth · Cut engine')
+  expect(burn({ target: null })).toBe('Leaving Earth · Cut engine')
+  expect(burn({ target: moon })).toBeUndefined()
+  expect(burn({ ship: { ...fast, attitude: { ...vec(0, 1), w: 0 } } })).toBeUndefined()
+  expect(burn({ ship: { ...fast, fuel: 4 } })).toContain('Low fuel')
+  expect(burn({ orbit: { ...orbit, periapsis: primary.body.radius } })).toBeUndefined()
+  expect(burn({ nodes: [{ time: 200, prograde: 100, normal: 0, radial: 0 }] })).toBeUndefined()
+  expect(fuelWarning(s, 0.1)).toBeUndefined()
+  const planner = { guidance: { phase: 'burning' } } as NonNullable<GuideSession['planner']>
+  expect(fuelWarning({ ...s, planner }, 1)).toBeUndefined()
+  const autopilot = { engaged: true, phase: 'burning' } as NonNullable<GuideSession['autopilot']>
+  expect(fuelWarning({ ...s, autopilot }, 1)).toBeUndefined()
+})
 
 it('offers a lunar fuel stop after sampling and preserves the durable return marker', () => {
   const p = departure()

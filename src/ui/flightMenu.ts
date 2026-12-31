@@ -346,6 +346,7 @@ export function createFlightMenu(
   spot?: { getLink: () => string; description: string },
   ended = false,
   leaveRisk?: () => string,
+  rewindFrom?: SlotHeader,
 ): FlightMenu {
   const menu = document.createElement('dialog')
   menu.className = 'flight-menu'
@@ -1080,6 +1081,14 @@ export function createFlightMenu(
           .join(' '),
       )
       if (!menu.open) menu.showModal()
+      // A station shortcut requests the same review, after the normal slot inspection.
+      if (rewindFrom && !busy) {
+        const before = rewindFrom
+        rewindFrom = undefined
+        if (!document.hidden && !detailsChanged(before, slotFor(value, value.mode)))
+          rows.find((row) => row.mode === value.mode)?.rewind.click()
+        if (review.open) return
+      }
       if (collection) return
       // The restored file is not the running flight. Reinspect it before
       // offering Load, just as for an import through the account panel.
