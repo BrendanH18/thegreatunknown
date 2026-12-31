@@ -112,9 +112,9 @@ for (const initial of [15_500, 14_400]) {
     await advance(page, 2_000, '.guidance .program', 'Set the approach to Mars')
     await expect(primary).toHaveText('Mars')
     await expect(guidance).toContainText('Set the approach to Mars')
-    await expect(page.locator('.saveWait')).toHaveText('Autosave paused')
+    await expect(page.locator('.saveWait')).toHaveText('Saves after this burn')
     await expect(page.locator('.scan')).toHaveAccessibleDescription(
-      /Autosave paused.*New rewards at risk/,
+      /Saves after this burn.*Reloading/,
     )
     if (oneJump) {
       // Save before the first correction, while the entry quote still applies.
@@ -137,9 +137,9 @@ for (const initial of [15_500, 14_400]) {
     await advance(page, 12_000, '.guidance .ignition', 'Firing')
     await expect(guidance).toContainText('Firing')
     await expect(factor).toHaveText('1×')
-    await expect(page.locator('.saveWait')).toHaveText('Autosave paused')
+    await expect(page.locator('.saveWait')).toHaveText('Saves after this burn')
     await expect(page.locator('.scan')).toHaveAccessibleDescription(
-      /Autosave paused.*New rewards at risk/,
+      /Saves after this burn.*Reloading/,
     )
     await advance(page, 30_000, '.guidance[hidden]')
     await expect(page.locator('.guidance')).toBeHidden()

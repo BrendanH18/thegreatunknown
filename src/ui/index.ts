@@ -7,6 +7,7 @@ import type {
   Hud,
   LandingDisplay,
   Mode,
+  SaveWhen,
   Session,
   SurveySave,
 } from '../core/contracts'
@@ -258,10 +259,20 @@ export function createFlightAlert() {
   }
 }
 
+const landingHelp =
+  'Reloading now can lose progress. Land or reach open space, then wait for autosave.'
+const saveHelp: Record<Exclude<SaveWhen, ''>, string> = {
+  'Saves after this burn':
+    'Reloading now can lose progress since your last save. Wait for autosave before reloading.',
+  'Saves after landing': landingHelp,
+  'Saves in open space': landingHelp,
+  'Saves when docked':
+    'Reloading now can lose progress. Dock or close station controls, then wait for autosave.',
+}
 const saveWarnings: Record<SurveySave, readonly [string, string]> = {
   ready: ['', ''],
   approach: [
-    'Land to autosave',
+    'Saves after landing',
     'Land or reach open space to save new rewards. Wait for autosave before reloading.',
   ],
   blocked: [
@@ -292,7 +303,7 @@ const saveWarnings: Record<SurveySave, readonly [string, string]> = {
 }
 const deckWarning: Record<SurveySave, string> = {
   ready: '',
-  approach: 'Land to autosave',
+  approach: 'Saves after landing',
   blocked: 'Autosave paused · Wait to reload',
   blockedWithRewards: 'Reload loses rewards',
   landingWithRewards: 'Unsaved · Land to save rewards',
@@ -762,10 +773,19 @@ export function createHud(
     const waiting =
       auto?.phase === 'burning' || auto?.phase === 'steering' || burn?.phase === 'burning'
     const risk = journeys ? (session.surveySave?.() ?? (waiting ? 'blocked' : 'ready')) : 'ready'
-    const [warningText, help] = saveWarnings[risk]
+    const when = risk === 'blocked' || risk === 'blockedWithRewards' ? session.saveWhen?.() : ''
+    const quiet = risk === 'approach' || (risk === 'blocked' && !!when)
+    const [warningText, warningHelp] = saveWarnings[risk]
+    const help = when
+      ? quiet
+        ? saveHelp[when]
+        : when + '. Wait for autosave before reloading.'
+      : warningHelp
     write('#save-help', help)
     if (scan.title !== help) {
       scan.title = help
+      saveWait.title = help
+      saveWait.classList.toggle('quiet', quiet)
       saveWait.classList.toggle('extended', warningText.includes('\n'))
     }
     if (
@@ -782,7 +802,7 @@ export function createHud(
         : receipt && risk === 'blockedWithRewards'
           ? deckReceipt + ' · Wait to reload'
           : deckWarning[risk]
-    writeText(saveWait, hud.classList.contains('landingOpen') ? compact : warningText)
+    writeText(saveWait, quiet && when ? when : deckOpen ? compact : warningText)
     const offered = auto ? 'disengage' : burn ? 'abortBurn' : undefined
     // A held press belongs only to the command the pilot saw.
     if (command && command !== offered) cancelAbort()
@@ -1019,6 +1039,10 @@ export function createHud(
     },
     stationVisible(visible) {
       if (visible) expand(false)
+      next = 0
+      // Station controls hide the entire footer, including the save line.
+      if (visible) root.querySelector('.portPanel .dpHeader > div')?.append(saveWait)
+      else scan.after(saveWait)
       hud.classList.toggle('stationOpen', visible)
     },
     landingVisible(visible) {

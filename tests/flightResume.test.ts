@@ -774,9 +774,19 @@ function setup({
   }
   vi.stubGlobal('window', Object.assign(new EventTarget(), { BroadcastChannel: Channel }))
   const ticks = {
-    ship: { landed: false, frameId: 'earth', fuel: 100, hold: 'damp' },
+    ship: {
+      landed: false,
+      frameId: 'earth',
+      fuel: 100,
+      hold: 'damp',
+      position: { x: 6400000, y: 0, z: 0 },
+      velocity: { x: 0, y: 0, z: 0 },
+    },
+    planning: { display: { guidance: null as { phase: string } | null } },
+    inGas: () => false,
+    endCause: '',
     nav: { target: 'earth', warp: 1, nodes: [], paused: false },
-    ports: { log: {} },
+    ports: { log: {}, display: { port: null as object | null } },
     missions: { revision: 0 },
     landing: { hovering, assisted: hovering, field: { samples: [] } },
     current: () => ({ time: 12 }),
@@ -1377,6 +1387,116 @@ test('a coasting pilot sees that loading the save leaves the autopilot off', asy
   expect(progress.status()).toBe('Autosaved on this device')
 })
 
+test.each([
+  'Visit log unavailable',
+  'Wait for stable ground support',
+  'Maximum 1,024 burns',
+  'Choose increasing times in the future',
+  'Enter finite burn components',
+  'Enter a nonzero burn',
+  'Unknown refusal',
+])('no save promise for %s even during a hover or an Autopilot burn', (reason) => {
+  const { ticks, progress, saveProblem } = setup({ hovering: true })
+  saveProblem.mockReturnValue(reason)
+  expect(progress.surveySave()).toBe('blocked')
+  expect(progress.saveWhen()).toBe('')
+  Object.assign(ticks, { autopilot: { busy: true, display: { phase: 'burning' } } })
+  expect(progress.saveWhen()).toBe('')
+  expect(progress.status()).toBe('Autosave waiting for safe flight')
+})
+
+test('only a real firing phase or station can name a checkpoint', () => {
+  const { ticks, progress, saveProblem } = setup()
+  ticks.current = () => ({ time: 12, altitude: 400000 })
+  saveProblem.mockReturnValue('Finish or abort the burn first')
+  ticks.ship.hold = 'pilot'
+  expect(progress.saveWhen()).toBe('')
+  ticks.ship.hold = 'target'
+  ticks.planning.display.guidance = { phase: 'burning' }
+  expect(progress.saveWhen()).toBe('Saves after this burn')
+  ticks.inGas = () => true
+  expect(progress.saveWhen()).toBe('')
+  ticks.inGas = () => false
+  ticks.planning.display.guidance = null
+  saveProblem.mockReturnValue('Close station controls or dock to resume autosaving')
+  expect(progress.saveWhen()).toBe('')
+  ticks.ports.display.port = {}
+  expect(progress.status()).toBe('Saves when docked')
+  saveProblem.mockReturnValue('Flight has ended')
+  ticks.endCause = 'Surface impact'
+  expect(progress.surveySave()).toBe('ready')
+  expect(progress.saveWhen()).toBe('')
+})
+
+test('a snapshot failure after the checks pass stays amber until a verified retry', async () => {
+  const { progress, snapshot, saveProblem, journal, ticks } = setup()
+  snapshot.mockImplementationOnce(() => {
+    throw new Error('Invalid snapshot')
+  })
+  ticks.ship.fuel--
+  progress.observe()
+  await progress.flush()
+  expect(progress.surveySave()).toBe('blocked')
+  expect(progress.status()).toBe('Autosave paused')
+  saveProblem.mockReturnValue('Wait for touchdown or reach open space')
+  expect(progress.saveWhen()).toBe('')
+  journal.discoveries = ['earth']
+  progress.observe()
+  expect(progress.surveySave()).toBe('blockedWithRewards')
+  saveProblem.mockReturnValue('')
+  await progress.flush()
+  expect(progress.surveySave()).toBe('ready')
+})
+
+test.each([
+  ['Disengage the autopilot first', 'transfer', 'burning', 'Saves after this burn'],
+  ['Autopilot is flying · Wait for the hover', 'descend', 'burning', 'Saves after this burn'],
+  ['Autopilot is flying · Wait for the hover', 'descend', 'steering', 'Saves after landing'],
+  [
+    'Autopilot is hovering · Land or climb to orbit first',
+    'descend',
+    'steering',
+    'Saves after landing',
+  ],
+  ['Autopilot is climbing · Wait for orbit', 'ascend', 'steering', 'Saves in open space'],
+  ['Autopilot is climbing · Wait for orbit', 'descend', 'steering', 'Saves in open space'],
+  ['Autopilot is climbing · Wait for orbit', 'ascend', 'burning', 'Saves after this burn'],
+  ['Disengage the autopilot first', 'transfer', 'steering', ''],
+])('checkpoint during %s (%s, %s)', (reason, program, phase, expected) => {
+  const { ticks, progress, saveProblem } = setup()
+  saveProblem.mockReturnValue(reason)
+  ticks.current = () => ({ time: 12, altitude: 400000 })
+  Object.assign(ticks, {
+    autopilot: { engaged: true, busy: true, display: { phase, request: { program } } },
+  })
+  expect(progress.saveWhen()).toBe(expected)
+})
+
+test.each([
+  'Wait for touchdown or reach open space',
+  'Wait for touchdown or climb above high terrain',
+  'Autosave resumes after landing or leaving the atmosphere',
+])('surface checkpoint follows the direction of flight for %s', (reason) => {
+  const { ticks, progress, saveProblem, slot } = setup()
+  saveProblem.mockReturnValue(reason)
+  ticks.current = () => ({ time: 12, primary: { body: { kind: 'rocky' } } })
+  expect(progress.saveWhen()).toBe('Saves after landing')
+  ticks.ship.velocity.x = 3
+  expect(progress.saveWhen()).toBe('Saves in open space')
+  Object.assign(slot, { unreadable: true })
+  expect(progress.surveySave()).toBe('storage')
+  expect(progress.saveWhen()).toBe('')
+  expect(progress.status()).toContain('Autosave unavailable')
+})
+
+test('entering a gas giant’s atmosphere never suggests landing to save', () => {
+  const { ticks, progress, saveProblem } = setup()
+  saveProblem.mockReturnValue('Autosave resumes after landing or leaving the atmosphere')
+  ticks.current = () => ({ time: 12, primary: { body: { kind: 'gas' } } })
+  ticks.ship.velocity.x = -50
+  expect(progress.saveWhen()).toBe('Saves in open space')
+})
+
 test.each([true, false])('automatic hover stays untouched with preview=%s', async (preview) => {
   const { ticks, progress, write, hide, autosave, saveProblem } = setup({ hovering: true, preview })
   saveProblem.mockReturnValue('Wait for touchdown or reach open space')
@@ -1388,11 +1508,11 @@ test.each([true, false])('automatic hover stays untouched with preview=%s', asyn
   expect(write).not.toHaveBeenCalled()
   expect(autosave.write).not.toHaveBeenCalled()
   expect(progress.surveySave()).toBe('approach')
-  expect(progress.status()).toBe('Land or reach open space to autosave')
+  expect(progress.status()).toBe('Saves after landing')
   ticks.landing.hovering = false
   progress.observe()
   expect(progress.surveySave()).toBe('blocked')
-  expect(progress.status()).toBe('Autosave waiting for safe flight')
+  expect(progress.status()).toBe('Saves after landing')
   saveProblem.mockReturnValue('')
   await progress.flush()
   expect(write).toHaveBeenCalledOnce()

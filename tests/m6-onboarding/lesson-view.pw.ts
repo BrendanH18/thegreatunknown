@@ -446,7 +446,7 @@ async function cockpitLesson(page: Page, profile: keyof typeof screens) {
       await reachable(inspect)
       if (name.startsWith('burning')) {
         await expect(page.locator('.thrust')).toHaveText('100%')
-        await expect(page.locator('.saveWait')).toHaveText('Autosave paused')
+        await expect(page.locator('.saveWait')).toHaveText('Saves after this burn')
         await expect(page.locator('.surveyLimit')).toHaveText('Sample collected')
       }
       if (profile !== 'portrait' ? !(await speaker.isVisible()) : complete && height > 600) {
@@ -496,7 +496,7 @@ async function cockpitLesson(page: Page, profile: keyof typeof screens) {
     await message(phase + '-warp', status + ' · time warp locked at 1×')
   }
   await expect(page.locator('.thrust')).toHaveText('100%')
-  await expect(page.locator('.saveWait')).toHaveText('Autosave paused')
+  await expect(page.locator('.saveWait')).toHaveText('Saves after this burn')
   await advance(page, 120)
   await stage('check')
   await expect(page.locator('.thrust')).toHaveText('0%')
@@ -884,7 +884,7 @@ test('a pilot can stop, retime and finish the lesson burn on a short phone', asy
   await expect(lesson).toContainText('Abort')
   await expect(guidance.locator('.ignition')).toHaveText('Firing')
   await expect(page.locator('.thrust')).toHaveText('100%')
-  await expect(page.locator('.saveWait')).toHaveText('Autosave paused')
+  await expect(page.locator('.saveWait')).toHaveText('Saves after this burn')
   await frame('firing')
   await page.screenshot({
     path: test.info().outputPath('daylight.png'),

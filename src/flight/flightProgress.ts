@@ -1,5 +1,5 @@
 import type { FlightPlayer } from '../cloud/player'
-import type { Progression, SlotHeader, SurveySave } from '../core/contracts'
+import type { Progression, SaveWhen, SlotHeader, SurveySave } from '../core/contracts'
 import {
   clearPendingStart,
   leaveSpot,
@@ -8,9 +8,11 @@ import {
 } from '../core/flightStart'
 import { BackupPreservationError } from '../game/archiveRecovery'
 import { ArchiveConflict } from '../game/archiveStorage'
+import { inner, norm } from '../physics/vectors'
 import type { FlightSlot, Passage } from './journey'
 import { rememberTrip } from './autopilotReload'
 import type { trackFlight } from './journeyRecord'
+import { practiceWorld } from './practiceWorlds'
 import type { Ticks } from './ticks'
 
 // Keep long burns and walks bounded even when the controls never come to rest.
@@ -53,6 +55,7 @@ export function flightProgress(
   let timer: ReturnType<typeof setTimeout> | undefined
   let recoveryWarning: ReturnType<typeof setTimeout> | undefined
   let error = ''
+  let checkpointFailed = false
   let conflict = false
   let changedPilot = !player.current()
   let checkpoints = 0
@@ -89,6 +92,58 @@ export function flightProgress(
     if (t.landing?.assisted || t.landing?.local) return true
     const flight = t.current()
     return flight.altitude <= (flight.reliefBound ?? 0)
+  }
+
+  // Match the writer's refusal first. A broken log or invalid plan can
+  // coexist with a perfectly ordinary hover, burn or station approach.
+  function saveWhen(reason = log.saveProblem()): SaveWhen {
+    if (conflict || changedPilot || error || slot.unreadable || checkpointFailed || t.endCause)
+      return ''
+    const auto = t.autopilot
+    switch (reason) {
+      case 'Close station controls or dock to resume autosaving':
+        return t.ports?.display.port ? 'Saves when docked' : ''
+      case 'Finish or abort the burn first':
+        // An unexplained pilot hold isn't proof of a burn. Manual
+        // alignment and countdown already save with ignition disarmed.
+        if (t.ship.hold === 'pilot' || t.planning.display.guidance?.phase !== 'burning') return ''
+        break
+      case 'Disengage the autopilot first':
+      case 'Autopilot is flying · Wait for the hover':
+      case 'Autopilot is hovering · Land or climb to orbit first':
+      case 'Autopilot is climbing · Wait for orbit':
+        if (!auto?.busy) return ''
+        if (auto.display.phase === 'steering') {
+          if (reason === 'Autopilot is climbing · Wait for orbit') return 'Saves in open space'
+          return auto.display.request?.program === 'descend' ? 'Saves after landing' : ''
+        }
+        if (auto.display.phase !== 'burning') return ''
+        break
+      case 'Wait for touchdown or reach open space':
+      case 'Wait for touchdown or climb above high terrain':
+      case 'Autosave resumes after landing or leaving the atmosphere': {
+        const { landing, ship } = t
+        if (
+          reason === 'Autosave resumes after landing or leaving the atmosphere' &&
+          !practiceWorld(t.current().primary.body)
+        )
+          return 'Saves in open space'
+        // Launch starts in Rate, before the pilot chooses Climb to orbit.
+        // Ignore small upward motion as the gear settles.
+        const rising = inner(ship.position, ship.velocity) > 0.5 * norm(ship.position)
+        return landing?.ascending || (rising && !landing?.hovering && !landing?.approaching)
+          ? 'Saves in open space'
+          : 'Saves after landing'
+      }
+      default:
+        // Even "Wait for stable ground support" can mean a stranded plan
+        // on a landed ship. There is no known next checkpoint.
+        return ''
+    }
+    const flight = t.current()
+    return t.inGas() || t.landing?.local || flight.altitude <= (flight.reliefBound ?? 0)
+      ? ''
+      : 'Saves after this burn'
   }
 
   // The checkpoint refusal describes what blocked the writer. It is not
@@ -204,6 +259,7 @@ export function flightProgress(
     savedTime = header.time!
     lastWrite = performance.now()
     checkpoints++
+    checkpointFailed = false
     error = ''
     conflict = false
     if (!signal.aborted) {
@@ -252,6 +308,9 @@ export function flightProgress(
       // throughout unsafe flight and after a loss.
       state = log.checkpoint()
     } catch {
+      // Even after the ordinary gates pass, the snapshot itself can fail
+      // validation. Don't predict another save until a retry succeeds.
+      if (!log.saveProblem()) checkpointFailed = true
       if (!t.endCause && !t.nav.paused) schedule(2000)
       return
     }
@@ -546,14 +605,22 @@ export function flightProgress(
     flush,
     wait,
     saved,
+    saveWhen,
     surveySave(): SurveySave {
       if (conflict) return slot.unreadable ? 'storage' : 'stale'
       if (changedPilot) return 'pilot'
       if (error || slot.unreadable) return 'storage'
-      if (log.saveProblem()) {
+      if (t.endCause) return 'ready'
+      if (checkpointFailed) return rewardGeneration ? 'blockedWithRewards' : 'blocked'
+      const reason = log.saveProblem()
+      if (reason) {
         if (rewardGeneration)
-          return landingInProgress() ? 'landingWithRewards' : 'blockedWithRewards'
-        return initialHover && t.landing?.hovering ? 'approach' : 'blocked'
+          return landingInProgress() && saveWhen(reason)
+            ? 'landingWithRewards'
+            : 'blockedWithRewards'
+        return initialHover && t.landing?.hovering && saveWhen(reason) === 'Saves after landing'
+          ? 'approach'
+          : 'blocked'
       }
       return rewardGeneration ? 'pending' : 'ready'
     },
@@ -585,14 +652,19 @@ export function flightProgress(
       )
     },
     saveNotice() {
+      if (checkpointFailed) return ''
       const reason = log.saveProblem()
       if (!reason) return log.saveNotice()
+      if (t.autopilot?.busy && saveWhen(reason) === 'Saves after this burn') return ''
       // The status line already carries the advice for earned rewards.
       return rewardGeneration || initialHover ? '' : saveAdvice(reason)
     },
     status() {
       if (!player.current()) return 'Pilot changed · reopen the game to continue'
       if (error) return error
+      if (slot.unreadable) return 'Autosave unavailable · check browser storage'
+      if (checkpointFailed)
+        return rewardGeneration ? 'Rewards unsaved · Autosave paused' : 'Autosave paused'
       if (active) return 'Autosaving…'
       if (rewardGeneration) {
         const reason = log.saveProblem()
@@ -601,10 +673,14 @@ export function flightProgress(
           (reason ? saveAdvice(reason) : 'Wait for autosave before reloading')
         )
       }
-      if (dirty) return log.saveProblem() ? 'Autosave waiting for safe flight' : 'Autosave pending'
-      if (slot.unreadable) return 'Autosave unavailable · check browser storage'
-      if (initialHover && t.landing?.hovering && log.saveProblem())
-        return 'Land or reach open space to autosave'
+      const reason = log.saveProblem()
+      if (reason && !t.endCause) {
+        const when = saveWhen(reason)
+        if (when === 'Saves after this burn' && t.autopilot?.busy)
+          return 'Saves after this burn. Let Autopilot finish. Reloading now can lose progress since your last save.'
+        return when || 'Autosave waiting for safe flight'
+      }
+      if (dirty) return 'Autosave pending'
       if (preview) return 'Autosave starts when you fly'
       if (!slot.header) return 'Autosave on'
       let status = 'Autosaved on this device'
