@@ -157,3 +157,8 @@ Changes needed at `07acde60`. All three original findings are fixed.
 | The Autopilot reminder outlives its use | Fix. |
 | A "this flight only" setting reverts by itself | Fix. The repair caused this. |
 | Same-tab links lose rewards | Leave. Not new, and the flight view warns beforehand. |
+
+The full browser runs on `727985f1` confirm the recheck. The 22 e2e specs
+passed in Chromium (135) and all but one in WebKit (130 passed, 4 skipped).
+The port panel passed (38). Five onboarding cases failed: four on the squeezed
+mode buttons in both engines, one on the resize loop in WebKit.
