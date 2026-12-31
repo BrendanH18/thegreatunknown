@@ -70,6 +70,33 @@ it.each([
   30_000,
 )
 
+it('warns until the engine stops, not only until the tow is lost', () => {
+  const { t, play, close } = openJourney(system, 1, 'sol', arrive(earth, false))
+  cleanup.push(close)
+  const alert = createFlightAlert()
+  const read = () => alert(play.present(1, dt), false, null).warning
+  const leaving = 'Leaving Earth · Cut engine'
+  play.dispatch({ type: 'target', id: 'moon' })
+  play.dispatch({ type: 'hold', hold: 'prograde' })
+  for (let i = 0; i < 16 / dt; i++) play.step(dt)
+  play.dispatch({ type: 'control', axis: 'throttle', value: 1 })
+  for (let i = 0; i < 250 / dt && read() !== leaving; i++) play.step(dt)
+  for (let i = 0; i < 20 / dt; i++) {
+    play.step(dt)
+    expect(read()).toBe(leaving)
+  }
+  expect(t.current().orbit.apoapsis).toBeNull()
+  play.dispatch({ type: 'pause' })
+  read()
+  play.dispatch({ type: 'pause' })
+  play.dispatch({ type: 'control', axis: 'throttle', value: 1 })
+  play.step(dt)
+  expect(read()).toBe(leaving)
+  play.dispatch({ type: 'control', axis: 'throttle', value: 0 })
+  play.step(dt)
+  expect(read()).toBeUndefined()
+}, 30_000)
+
 it('keeps low and empty fuel ahead of Scan Earth through a burn and release', () => {
   const start = arrive(earth, false)
   start.ship.fuel = 55

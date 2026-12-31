@@ -1423,6 +1423,7 @@ test('only a real firing phase or station can name a checkpoint', async () => {
   ticks.ports.display.port = {}
   expect(progress.saveWhen()).toBe('Dock or close to save')
   expect(progress.status()).toBe('Dock or close station controls to save')
+  expect(progress.saveNotice()).toBe('')
   saveProblem.mockReturnValue('Flight has ended')
   ticks.endCause = 'Surface impact'
   expect(progress.surveySave()).toBe('ready')

@@ -183,12 +183,17 @@ function inTugOrbit({ orbit, primary }: Flight) {
 // negative-energy orbit. Estimate a few more seconds at the current heading
 // and throttle as one impulse, keeping the present periapsis for the limit.
 // Sandbox refuels anywhere, so leaving is never a trap there.
-function leavingOrbit({ flight: f, journal, planner, autopilot }: GuideSession, throttle: number) {
+function leavingOrbit(
+  { flight: f, journal, planner, autopilot }: GuideSession,
+  throttle: number,
+  warned: boolean,
+) {
   const { primary, ship, orbit, target } = f
   const away = !!target && target.body.id !== primary.body.id
   // An escape doesn't serve a moon of this body. A long transfer to one
   // comes close to it though, so wait until the path is well past.
   const seconds = away ? 2 : 5
+  const beyond = orbit.apoapsis === null || orbit.apoapsis >= primary.soi
   if (
     journal.mode === 'sandbox' ||
     (away && target.body.parentId !== primary.body.id) ||
@@ -196,18 +201,21 @@ function leavingOrbit({ flight: f, journal, planner, autopilot }: GuideSession, 
     autopilot?.engaged ||
     ship.hold === 'pilot' ||
     f.nodes.length ||
-    !inTugOrbit(f)
+    (beyond ? !warned : !inTugOrbit(f))
   )
     return false
   const along = alongEngine(ship)
   if (along <= 0) return false
+  // Past the limit every second still adds to the way back.
+  if (beyond) return true
   const exhaust = engineExhaust(journal.upgrades.engine)
   const burn = Math.min(ship.fuel, (seconds * thrust * throttle) / exhaust)
   const dv = -exhaust * Math.log1p(-burn / (ship.dryMass + ship.fuel))
   return orbit.energy + dv * (along + dv / 2) >= -primary.body.mu / (primary.soi + orbit.periapsis)
 }
 
-export function fuelWarning(s: GuideSession, throttle: number) {
+/** Pass whether this burn has already been warned that it leaves the body. */
+export function fuelWarning(s: GuideSession, throttle: number, warned = false) {
   const { flight: f, journal } = s
   if (f.excursion || f.station?.docked || f.station?.selected || f.ship.integrity <= 0) return
   const station = f.sources[0]?.body.id === 'sun' && portIds.includes(f.primary.body.id as PortId)
@@ -220,7 +228,8 @@ export function fuelWarning(s: GuideSession, throttle: number) {
       : 'Fuel empty · Flights → New & saved flights'
   }
   if (throttle <= 0 || f.paused || f.ship.landed) return
-  if (station && leavingOrbit(s, throttle)) return `Leaving ${f.primary.body.name} · Cut engine`
+  if (station && leavingOrbit(s, throttle, warned))
+    return `Leaving ${f.primary.body.name} · Cut engine`
   if (f.ship.fuel < 1800) return 'Low fuel · Under 10% left'
 }
 

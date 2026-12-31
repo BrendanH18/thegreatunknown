@@ -211,6 +211,15 @@ it('checks actual thrust, fuel and intent before warning of a departing orbit', 
   expect(burn({ target: moon, ship: past, orbit: wide })).toBe('Leaving Earth · Cut engine')
   const jupiter = source('jupiter', 48e9, null, 0)
   expect(burn({ target: jupiter, ship: past, orbit: wide })).toBeUndefined()
+  // Losing the tow doesn't end a warned burn. Turning back does.
+  const lost = { ...flight, ship: fast, orbit: { ...orbit, apoapsis: null } }
+  const away = (change: Partial<Flight>, warned = true) =>
+    fuelWarning({ ...s, flight: { ...lost, ...change } }, 1, warned)
+  expect(away({}, false)).toBeUndefined()
+  expect(away({})).toBe('Leaving Earth · Cut engine')
+  expect(away({ target: moon })).toBe('Leaving Earth · Cut engine')
+  expect(away({ target: jupiter })).toBeUndefined()
+  expect(away({ ship: { ...fast, attitude: { ...vec(0, 1), w: 0 } } })).toBeUndefined()
   const sandbox = createProgression('sandbox', 1).journal
   expect(fuelWarning({ ...s, journal: sandbox }, 1)).toBeUndefined()
   expect(burn({ ship: { ...fast, attitude: { ...vec(0, 1), w: 0 } } })).toBeUndefined()

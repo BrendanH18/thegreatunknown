@@ -296,8 +296,10 @@ test('a seeded home shares a fresh orbit and autosaves after the pilot takes con
     'gclid=example&msclkid=ad&gbraid=app&wbraid=web#pilot',
   )
   await expect(page.getByRole('dialog', { name: 'Fly here?' })).toContainText('Sandbox', ready)
+  await expect(page.locator('.tgu .mission')).toHaveCSS('visibility', 'hidden')
   await capture(page, 'shared-review')
   await button(page, 'Fly here').click()
+  await expect(page.locator('.tgu .mission')).toBeVisible()
   await inspect(page, 'Sandbox', 7)
   expect((await copy(page)).search).toBe('?seed=7&body=saturn')
   expect(await slots(page)).toEqual(original)

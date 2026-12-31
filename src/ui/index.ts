@@ -154,6 +154,8 @@ export function createFlightAlert() {
     warning: undefined as string | undefined,
     critical: false,
   }
+  // Without a memory the warning would end as soon as the tow is lost.
+  let leavingId = ''
   return (session: Session, deckOpen: boolean, landing: LandingDisplay | null | undefined) => {
     const { flight } = session
     const { ship, controls } = flight
@@ -190,10 +192,13 @@ export function createFlightAlert() {
       ship.integrity > 0 &&
       (landing ? landingRisk && inLandingRange(flight, landing) : unassistedRisk(flight))
     const collision = !!hazard && (hazard.startsWith('Impact ') || hazard.startsWith('Terrain '))
-    const fuel = deckOpen ? undefined : fuelWarning(session, delivered)
-    const leaving = !hazard && fuel?.startsWith('Leaving ')
+    const { id } = flight.primary.body
+    const fuel = deckOpen ? undefined : fuelWarning(session, delivered, leavingId === id)
+    const escaping = !!fuel?.startsWith('Leaving ')
+    if (!flight.paused) leavingId = escaping ? id : ''
+    const leaving = !hazard && escaping
     const critical =
-      !!leaving ||
+      leaving ||
       (!!fuel && dry) ||
       unsafeDescent ||
       (collision && (!landing || hazard.startsWith('Impact forecast') || landingRisk))

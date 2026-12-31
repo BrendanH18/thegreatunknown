@@ -661,7 +661,10 @@ export function flightProgress(
       if (checkpointFailed) return ''
       const reason = log.saveProblem()
       if (!reason) return log.saveNotice()
-      if (t.autopilot?.busy && saveWhen(reason) === 'Saves after this burn') return ''
+      const when = saveWhen(reason)
+      // The status line already says both of these in full.
+      if (when === 'Dock or close to save') return ''
+      if (when === 'Saves after this burn' && t.autopilot?.busy) return ''
       // The status line already carries the advice for earned rewards.
       return rewardGeneration || initialHover ? '' : saveAdvice(reason)
     },
