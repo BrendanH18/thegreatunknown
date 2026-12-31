@@ -339,11 +339,14 @@ export function createFlightEnd(
       backupNote.hidden = !current?.revision
       ownCopy = copy?.mode === mode
       // An unavailable slot or unfinished recovery check isn't proof of an empty flight.
-      const first = current?.revision === 0 && !ownCopy && !notice
+      // Once proven, a restart's own progress or failure doesn't change the advice.
+      const first = current?.revision === 0 && !ownCopy && (retryFirst || !notice)
       if (retryFirst !== first) {
         retryFirst = first
+        const focused = document.activeElement === retry
         if (first) rewind.before(retry, explanation)
         else row.after(retry, explanation)
+        if (focused) retry.focus({ preventScroll: true })
       }
       describe()
       row.hidden = !choice.length

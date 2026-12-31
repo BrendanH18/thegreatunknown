@@ -583,12 +583,27 @@ test('the crash card only recommends progress from the flight that ended', async
     earth,
   )
   await expect(primary).toHaveCount(0)
+  const retry = end.getByRole('button', { name: 'Try again' })
+  await retry.focus()
   await card.evaluate(
     (card, slots) => card.update(slots, false, '', { mode: 'sol' }),
     [empty, earth],
   )
   await expect(primary).toHaveText('Try again')
   await expect(end.getByRole('button').first()).toHaveText('Try again')
+  await expect(retry).toBeFocused()
+  // A press and a failed restart both bring a notice. Neither moves the button.
+  for (const [busy, notice] of [
+    [true, 'Preparing flight…'],
+    [false, 'Could not restart. Try again or choose a new flight.'],
+  ] as const) {
+    await card.evaluate(
+      (card, [slots, busy, notice]) => card.update(slots, busy, notice, { mode: 'sol' }),
+      [[empty, earth], busy, notice] as const,
+    )
+    await expect(primary).toHaveText('Try again')
+    await expect(end.getByRole('button').first()).toHaveText('Try again')
+  }
   await card.evaluate(
     (card, slots) => card.update(slots, false, '', { mode: 'sandbox' }),
     [empty, earth],
