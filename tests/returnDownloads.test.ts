@@ -130,7 +130,9 @@ it('does not expire files that a server sends one after another', async () => {
     return send(input, init)
   })
   const { outcome, job } = assets()
-  await pass(180_000)
+  // The last part arrives at 160 seconds. Checking its hash takes real time,
+  // so stop before the fake clock reaches the 20 second limit after it.
+  await pass(170_000)
   await job
   stop()
   expect(steps).toHaveLength(4)
