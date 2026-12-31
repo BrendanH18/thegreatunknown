@@ -434,13 +434,13 @@ test('a confirmed Earth restart retires the previous edit before another reload'
       history.replaceState(
         { ...history.state, earthRestart: true },
         '',
-        '/play?seed=42&body=moon&utm_source=chat#fresh-orbit',
+        '/play?seed=42&body=moon&unknown=chat#fresh-orbit',
       )
       location.reload()
     }),
   ])
   await expect(target).toHaveAccessibleDescription('Earth', ready)
-  await expect(page).toHaveURL('/play?utm_source=chat')
+  await expect(page).toHaveURL('/play?unknown=chat')
   await expect
     .poll(() => flightStorage(page, 'sol'), ready)
     .toMatchObject({

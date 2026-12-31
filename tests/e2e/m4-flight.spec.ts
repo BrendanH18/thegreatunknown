@@ -334,7 +334,7 @@ for (const exit of ['Restart', 'Return to menu']) {
     await button('New & saved flights').tap()
     const original = await autosaved(page, 'sol')
 
-    const preview = '/play?seed=42&body=moon&utm_source=chat#pilot'
+    const preview = '/play?seed=42&body=moon&unknown=chat#pilot'
     await page.goto(preview)
     await button('Start Earth orbit').tap(ready)
     await button('Flights').tap()
@@ -348,12 +348,12 @@ for (const exit of ['Restart', 'Return to menu']) {
     if (exit === 'Restart') await button('Restart').tap()
     else {
       const menu = page.getByRole('link', { name: 'Return to menu' })
-      await expect(menu).toHaveAttribute('href', '/play?utm_source=chat#flights')
+      await expect(menu).toHaveAttribute('href', '/play?unknown=chat#flights')
       await menu.tap()
       await button('New & saved flights').tap(ready)
       await button('Return to flight').tap()
     }
-    await expect(page).toHaveURL('/play?utm_source=chat', ready)
+    await expect(page).toHaveURL('/play?unknown=chat', ready)
     await expect(button('Select target')).toHaveAccessibleDescription('Venus', ready)
     expect((await flightStorage(page, 'sol'))?.slot).toEqual(original)
   })

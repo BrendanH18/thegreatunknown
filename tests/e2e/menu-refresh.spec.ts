@@ -114,9 +114,9 @@ for (const [query, consent, remaining] of [
   ['observatory=sun', 'Fly here', ''],
   ['seed=42&body=unknown', 'Start Earth orbit', ''],
   [
-    'seed=42&body=moon&lat=0&lon=0&utm_source=chat#pilot',
+    'seed=42&body=moon&lat=0&lon=0&unknown_tag=chat#pilot',
     'Start Earth orbit',
-    '?utm_source=chat#pilot',
+    '?unknown_tag=chat#pilot',
   ],
 ] as const) {
   test('Load and autosave Earth after previewing ' + query, async ({ page }) => {

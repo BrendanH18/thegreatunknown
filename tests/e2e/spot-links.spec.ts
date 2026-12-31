@@ -62,16 +62,31 @@ async function capture(page: Page, name: string) {
 }
 
 async function openTaggedSpot(page: Page, path: string, tags: string) {
-  const clean = new URL(path, page.url()).href
-  const tagged = clean + '&' + tags
-  await page.goto(tagged)
-  const retry = page.getByRole('link', { name: 'Open clean link' })
-  await expect(retry).toBeVisible(ready)
-  await expect(page).toHaveURL(tagged)
-  await expect(retry).toHaveAttribute('href', path)
-  await retry.click()
-  await expect(page).toHaveURL(clean)
+  const tagged = new URL(path + '&' + tags, page.url())
+  const clean = new URL(path + tagged.hash, page.url())
+  await page.goto(tagged.href)
+  await expect(page).toHaveURL(clean.href, ready)
+  await flight(page)
+  await expect(page.getByRole('link', { name: 'Open clean link' })).toHaveCount(0)
 }
+
+test('a post opens the Moon in the same history entry without keeping its tags', async ({
+  page,
+}) => {
+  const link = '/play?seed=1&body=moon&lat=15&lon=112#pilot'
+  await page.goto('/')
+  await page.goto('/play?igsh=private&seed=1&body=moon&ref=producthunt&lat=15&lon=112#pilot')
+  await expect(page).toHaveURL(link, ready)
+  const moon = page.locator('.landingDeck:visible .ldBody')
+  await expect(moon).toHaveText('Moon', ready)
+  await page.reload()
+  await expect(moon).toHaveText('Moon', ready)
+  await page.goBack()
+  await expect(page).toHaveURL('/')
+  await page.goForward()
+  await expect(page).toHaveURL(link)
+  await expect(moon).toHaveText('Moon', ready)
+})
 
 test('a shared approach and rejected links leave the existing campaign intact', async ({
   page,
@@ -124,20 +139,28 @@ test('a shared approach and rejected links leave the existing campaign intact', 
       expect(link.searchParams.has(key)).toBe(true)
       expect(Number(link.searchParams.get(key))).toBeCloseTo(0, 3)
     }
+    const recoverable = [
+      '?seed=42&body=moon&fbclid=example&token=private',
+      '?seed=42&body=moon&mc_cid=a&mc_unknown=b',
+    ]
     for (const query of [
       '?seed=42&body=unknown',
       '?seed=42&body=' + encodeURIComponent(primary) + '&lat=0&lon=2',
       '?body=earth&seed=4&lat=0&lon=-150',
       '?seed=42&body=moon&sound=choice#picture',
-      '?seed=42&body=moon&fbclid=example&token=private',
       '?seed=42&body=moon&msclkid=a&msclkid=b',
-      '?seed=42&body=moon&mc_cid=a&mc_unknown=b',
+      ...recoverable,
     ]) {
       await page.goto(base + query)
       await flight(page)
-      const notice = page.getByRole('dialog', { name: 'Location unavailable' })
+      const retry = recoverable.includes(query)
+      const notice = page.getByRole('dialog', {
+        name: retry ? 'Extra tags on this link' : 'Location unavailable',
+      })
       await expect(notice).toContainText('Exploration · Earth')
-      await expect(page.getByRole('link', { name: 'Open clean link' })).toHaveCount(0)
+      const clean = page.getByRole('link', { name: 'Open clean link' })
+      if (retry) await expect(clean).toHaveAttribute('href', '/play?seed=42&body=moon')
+      else await expect(clean).toHaveCount(0)
       await expect(notice).toContainText('You’re previewing Earth orbit')
       await button(page, 'Start Earth orbit').click()
       await inspect(page, 'Exploration · Earth')
@@ -161,7 +184,7 @@ test('a tagged location over a saved flight distinguishes the shared place from 
   await expect(menu(page).locator('.autosave')).toContainText('Autosaved on this device', ready)
   const original = await slots(page)
   const link = '/play?seed=1&body=moon&lat=15&lon=112'
-  await page.goto(link + '&utm_source=launch')
+  await page.goto(link + '&unknown=launch')
   const guard = page.getByRole('dialog', { name: 'Extra tags on this link' })
   await expect(guard).toContainText('The shared location did not open', ready)
   await expect(guard).toContainText('You’re previewing Earth orbit')
@@ -180,7 +203,7 @@ test('a tagged location stays a preview until the pilot explicitly opens the cle
   page,
 }) => {
   const link = '/play?seed=1&body=moon&lat=15&lon=112'
-  const tagged = link + '&utm_source=launch#pilot'
+  const tagged = link + '&unknown=launch#pilot'
   const notice = page.getByRole('complementary', { name: 'Shared location' })
   const retry = page.getByRole('link', { name: 'Open clean link' })
   await page.goto('/play?mode=unknown')
@@ -217,7 +240,7 @@ test('a rejected location leaves the latest flight alone until the guest flies',
   await expect(menu(page).locator('.autosave')).toContainText('Autosaved on this device', ready)
   const original = await slots(page)
 
-  const path = '/play?seed=42&body=moon&utm_source=chat#pilot'
+  const path = '/play?seed=42&body=moon&unknown=chat#pilot'
   for (const rejected of [path, '/play?mode=sol&seed=42&body=moon']) {
     await page.goto(rejected)
     await inspect(page, 'Exploration · Earth')
@@ -236,7 +259,7 @@ test('a rejected location leaves the latest flight alone until the guest flies',
   await button(page, 'Moon').click()
   await inspect(page, 'Exploration · Earth')
   await expect(menu(page).locator('.autosave')).toContainText('Autosaved on this device', ready)
-  await expect(page).toHaveURL('/play?utm_source=chat#pilot')
+  await expect(page).toHaveURL('/play?unknown=chat#pilot')
   await page.reload()
   await expect(button(page, 'Select target')).toHaveAccessibleDescription('Moon', ready)
 })
