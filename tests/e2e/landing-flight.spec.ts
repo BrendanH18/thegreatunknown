@@ -62,7 +62,7 @@ for (const earth of [false, true]) {
     await expect(panel.locator('.ldBody')).toHaveText('Moon', ready)
     if (!earth) {
       // Leave in the frame the link appears, before the landing is stored.
-      await fromEarth.evaluate((link: HTMLElement) => {
+      await panel.locator('.ldEarth').evaluate((link: HTMLElement) => {
         const watch = new MutationObserver(() => {
           if (link.hidden) return
           watch.disconnect()
