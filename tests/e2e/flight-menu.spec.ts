@@ -558,6 +558,57 @@ test('retire a changed request, a hidden review and a disposed dialog', async ({
   expect(await actions(page)).toEqual([prepare, prepare, cancelled, prepare])
 })
 
+test('the crash card only recommends progress from the flight that ended', async ({ page }) => {
+  await page.goto(url)
+  const card = await page.evaluateHandle(async () => {
+    const path = '/src/ui/flightMenu.ts'
+    const { createFlightEnd }: typeof Flights = await import(path)
+    return createFlightEnd(
+      document.body,
+      'Hard landing',
+      'Moon',
+      0,
+      'sandbox',
+      { retry() {}, recover() {}, load() {}, start() {} },
+      undefined,
+      (slot) => slot.seed === 2,
+    )
+  })
+  const end = page.getByRole('dialog', { name: 'Flight ended' })
+  const primary = end.locator('button.primary')
+  const empty = { mode: 'sandbox', revision: 0, time: null, seed: null } as const
+  const earth = { ...saved, seed: 2 }
+  await card.evaluate(
+    (card, earth) => card.update([earth], false, 'Some saves are unavailable.'),
+    earth,
+  )
+  await expect(primary).toHaveCount(0)
+  await card.evaluate(
+    (card, slots) => card.update(slots, false, '', { mode: 'sol' }),
+    [empty, earth],
+  )
+  await expect(primary).toHaveText('Try again')
+  await expect(end.getByRole('button').first()).toHaveText('Try again')
+  await card.evaluate(
+    (card, slots) => card.update(slots, false, '', { mode: 'sandbox' }),
+    [empty, earth],
+  )
+  await expect(primary).toHaveAccessibleName('Recover')
+  await card.evaluate(
+    (card, slots) => card.update(slots, false, '', { mode: 'sol' }),
+    [earth, sandbox],
+  )
+  await expect(primary).toHaveText('Load save')
+  const choice = end.getByRole('combobox', { name: 'Saved flight' })
+  await choice.selectOption('sol')
+  await expect(primary).toHaveCount(0)
+  await choice.selectOption('sandbox')
+  await expect(primary).toHaveText('Load save')
+  await card.evaluate((card, slot) => card.update([slot], false, ''), { ...sandbox, seed: 2 })
+  await expect(primary).toHaveText('Load earlier checkpoint')
+  await card.evaluate((card) => card.dispose())
+})
+
 test('flight ended retry note describes a landing retry when provided and keeps save note accurate', async ({
   page,
 }) => {

@@ -253,11 +253,14 @@ export function createFlightEnd(
     retryNote ?? `Restart ${names[mode]} with a fresh ship and journal.`
   const backupNote = card.querySelector<HTMLElement>('#retry-note .backupNote')!
   const retry = card.querySelector<HTMLButtonElement>('.retry')!
+  const explanation = card.querySelector<HTMLElement>('#retry-note')!
   const load = row.querySelector('button')!
   const lifetime = new AbortController()
   const { signal } = lifetime
   let saves: readonly SlotHeader[] = []
   let picked: string = mode
+  let ownCopy = false
+  let retryFirst = false
   function describe() {
     const slot = saves.find((s) => s.mode === choice.value)
     const saved = slot && details?.(slot)
@@ -268,12 +271,21 @@ export function createFlightEnd(
     rewind.hidden = !slot || !hasCheckpoint?.(slot)
     rewindNote.hidden = rewind.hidden
     rewindNote.textContent = slot && !rewind.hidden ? checkpointWarning(slot.mode) : ''
-    load.textContent = rewind.hidden
-      ? 'Load save'
-      : saved?.unchecked
-        ? 'Resume flight'
-        : 'Resume approach'
-    const primary = !rewind.hidden ? rewind : !recover.hidden ? recover : slot ? load : retry
+    load.textContent =
+      retryFirst && slot
+        ? `Load ${names[slot.mode]}`
+        : rewind.hidden
+          ? 'Load save'
+          : saved?.unchecked
+            ? 'Resume flight'
+            : 'Resume approach'
+    // The select falls back to another flight when this one has no save.
+    // Keep that flight available without recommending it or its checkpoint.
+    let primary
+    if (slot?.mode === mode && !rewind.hidden) primary = rewind
+    else if (ownCopy && !recover.hidden) primary = recover
+    else if (slot?.mode === mode) primary = load
+    else if (retryFirst) primary = retry
     for (const button of buttons) button.classList.toggle('primary', button === primary)
   }
   choice.addEventListener(
@@ -323,7 +335,16 @@ export function createFlightEnd(
           choice.add(new Option(names[m], m, false, m === picked))
       }
       saves = slots
-      backupNote.hidden = !slotFor({ slots }, mode)?.revision
+      const current = slotFor({ slots }, mode)
+      backupNote.hidden = !current?.revision
+      ownCopy = copy?.mode === mode
+      // An unavailable slot or unfinished recovery check isn't proof of an empty flight.
+      const first = current?.revision === 0 && !ownCopy && !notice
+      if (retryFirst !== first) {
+        retryFirst = first
+        if (first) rewind.before(retry, explanation)
+        else row.after(retry, explanation)
+      }
       describe()
       row.hidden = !choice.length
       choice.disabled = busy || choice.length < 2

@@ -94,6 +94,15 @@ test('the homepage offers a guest launch without loading flight or account code'
     ),
   ).toBe(true)
   await page.getByRole('link', { name: 'The game', exact: true }).click()
+  const moon = page.locator('#game .feature').first()
+  await expect(moon.getByRole('heading')).toHaveText('Step onto the Moon')
+  const landing = moon.getByRole('link', { name: 'Try a Moon landing' })
+  await expect(landing).toHaveAttribute('href', '/play?seed=1&body=moon&lat=15&lon=112')
+  await expect(landing).toHaveAccessibleDescription(
+    'Start 25 m up, no account needed. Saves as your Sandbox flight.',
+  )
+  expect((await landing.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+  await expect(moon.locator('a img')).toHaveCount(0)
   const captures = page.locator('#game figure.capture img')
   await expect(captures).toHaveCount(6)
   await expect(page.locator('a[href$=".jpg"]')).toHaveCount(0)

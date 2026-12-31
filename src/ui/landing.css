@@ -369,7 +369,7 @@
       & .ldAuto span:last-child {
         display: inline;
       }
-      & :is(.ldNote, .ldHelp, .ldLog) {
+      & :is(.ldNote, .ldHelp, .ldLinks) {
         grid-column: 1 / -1;
       }
     }
@@ -531,10 +531,24 @@
       background: #cefcff;
     }
   }
+  & .ldLinks {
+    display: flex;
+  }
   & .ldLog {
     width: 100%;
     color: var(--signal);
     border-top: 1px solid var(--line);
+  }
+  & .ldEarth {
+    display: flex;
+    align-items: center;
+    flex: none;
+    min-height: 44px;
+    border-top: 1px solid var(--line);
+    padding-inline: var(--pad);
+    color: var(--ice);
+    text-underline-offset: 0.2em;
+    touch-action: manipulation;
   }
   & .ldCommands,
   & form .ldLine {
@@ -651,6 +665,7 @@
       font-size: 14px;
     }
     & button,
+    & .ldEarth,
     & .ldNote,
     & .ldHelp,
     & form {
