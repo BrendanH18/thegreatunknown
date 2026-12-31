@@ -15,6 +15,7 @@ import { createFlightEnd, createFlightMenu, createJournal, type JournalSample } 
 import { openFlightAccount, type RestoreGuard } from '../ui/flightCloud'
 import type { createActions } from './actions'
 import type { createAtlasRoute } from './atlasRoute'
+import { autopilotFirst } from './autopilot'
 import { takeTrip } from './autopilotReload'
 import type { Passage } from './journey'
 import { canShareOrbit } from './journeyOrbit'
@@ -681,7 +682,7 @@ export function connectJourney(
       (a.type === 'rename' || a.type === 'upgrade')
     ) {
       if (a.type === 'upgrade' && t.autopilot?.busy)
-        notice = 'Disengage the autopilot before upgrading'
+        notice = autopilotFirst(t.autopilot.display, 'before upgrading')
       else if (a.type === 'upgrade' && t.planning.display.guidance)
         notice = 'Finish or abort the burn before upgrading'
       else {

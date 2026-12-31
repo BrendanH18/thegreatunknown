@@ -106,3 +106,127 @@ fixed and reran those. None is counted as a game fault.
 The scripts are in `probes/`. No source file was changed.
 
 `bx_tbb8r7cj` was stopped at the end of the review.
+
+---
+
+# Second round (2cb99ce1)
+
+**block**, on one line of advice (S1.4). It costs no ship. It blocks because it
+is a regression that a player would notice. The fix is small, and a check of
+the diff and its test would be enough for me.
+
+S1.1, S1.2 and S1.3 are fixed. The bounce, the gamepad and the low-tank mission
+work.
+
+Reviewed in Boat sandbox `bx_v982yny7`. Its `src`, `tests`, `public` and `tools`
+match `2cb99ce1`. Headless comparisons used `e26ce923` and `891ea1cc` there.
+
+## Blocking
+
+### S1.4 · "Reach orbit" is given where only Cut gets the pilot to orbit
+
+`src/flight/actions.ts:310-315`, `assistRefusal`
+
+The repair for S1.1 advises Cut only when `inOrbit` holds. Otherwise it says
+**Reach orbit before planning a burn** or **… before starting the autopilot**.
+My first report suggested those words, and they are wrong for a ship on its way
+up, because the burn or Autopilot is how it reaches orbit.
+
+**Steps, Deimos (Chromium desktop)**
+
+1. Open `/play?seed=1&body=deimos&lat=15&lon=0` and climb in Rate.
+2. Choose Auto → To orbit. The deck says **No room for a safe orbit**. Rate
+   keeps flying.
+3. Open Maps → Orbit and choose Add burn.
+4. Open Autopilot, choose Mars and press Engage.
+
+**Expected:** the step that works, which is Cut.
+
+**Actual:** step 3 says **Landing controls are flying · Reach orbit before
+planning a burn**. Step 4 offers Fly to Mars with a price and an arrival time,
+then says **Reach orbit before starting the autopilot**. See
+`shots/r2-autopilot-deimos.jpg`. After Cut, Engage works at once.
+
+| Where | `2cb99ce1` | Before |
+| --- | --- | --- |
+| Deimos, Enceladus and Mimas, climbing in Rate | Reach orbit before … | Cut landing controls before … (`e26ce923`, `891ea1cc`) |
+| Moon, 50 km up, rising at 299 m/s in Level with the engine off | Reach orbit before … | Cut landing controls before … (`e26ce923`) |
+
+The add-burn answer on Enceladus also reproduced in WebKit at 390×844. Phobos
+and Miranda have no room for an orbit either, by the game's own check.
+
+In the Moon case Cut is safe: the ship takes 11 minutes to come down. During
+Two bearings on the small moons, the mission guide says **Cut thrust → Orbit**
+above the terrain, so it contradicts this line. Without a mission nothing
+points to Cut.
+
+**Suggested fix:** use three answers instead of two.
+
+- In orbit, or rising above the terrain and any air: keep **Cut landing
+  controls before …**.
+- Lower but rising, or on a moon with no room for an orbit
+  (`needsSurveyTurn`): **Landing controls are flying · Climb clear before …**.
+- Otherwise, as now.
+
+Test a hover at 25 m, a Rate climb on Deimos and a Level coast over the Moon.
+
+## The three repairs
+
+| Finding | Result |
+| --- | --- |
+| S1.1 | Fixed. In Rate, Level, Approach and Manual with a set throttle at 25 m, Execute, Add burn and Engage never name Cut, and the ship flies on. Confirmed in the browser in Rate (Chromium desktop) and Level (WebKit 390×844). In an Autopilot-flown Approach, Cut is named only while the orbit is still safe (low point 104 km). |
+| S1.2 | Fixed. The prompt goes as soon as Rate, Level or Approach flies. Browser and headless. |
+| S1.3 | Fixed. Under thrust it says **No warp under thrust**. The line goes on release, and then two presses warp. Headless. |
+
+## Newly covered
+
+- **Bounce with thrust held, in the browser.** The fast Deimos arrival, held
+  from 0.13 m, by key and gamepad (Chromium desktop) and by mouse on the tray
+  (WebKit 390×844). All three stayed at 0% while the gear settled, then climbed
+  away at 100% and stopped on release.
+- **Gamepad during a guided burn at 4 km.** A tap keeps guidance, a hold takes
+  over, and Cut works while the trigger is held.
+- **Touchdown, walk, sample, board, launch, To orbit.** Chromium
+  desktop and WebKit 390×844 both passed, through to **Orbit reached**.
+- **Ground truth with 4,000 kg.** The offer says to refuel first, and the guide
+  says **Refuel at Far Lantern before descent**. I followed it: transfer, dock,
+  service, depart and move clear. The guide then gave **Change altitude to
+  104 km**. Autopilot flew it, Approach reached the hover, and the ship landed
+  in Rate with 7,496 kg left. The guide then says **Step outside**.
+
+## Other advice that could cost the ship
+
+I searched the player texts that name Cut, Disengage, Abort, Close or Release.
+One more is unsafe to follow. It is the same at `891ea1cc`, so it doesn't block.
+
+- **S1.5 · Photograph, Observatory and Upgrades during an Autopilot descent.**
+  They say **Disengage the autopilot before …** (`photos.ts:167`,
+  `observatory.ts:45`, `journeyPanels.ts:684`). Disengage stops the engine. Left
+  alone, the ship hit the ground 66 s later from 3 km, 25 s from 1 km and 14 s
+  from 300 m (headless). Suggested: **Autopilot is landing · Wait for the
+  hover**. With the landing panel open, Photograph and Observatory show no
+  message at all, so the button seems dead.
+
+These are safe where they appear, from the code and the runs above:
+
+- Execute while Autopilot lands now names the landing controls, not Disengage.
+- Closing the landing panel leaves the assist flying.
+- **Cut thrust before jumping** did not appear from a hover. Galaxy said
+  **Eligible for jump**.
+- The mission and low-fuel lines that name Cut check first that the ship is
+  rising, high enough or able to brake. I read these but did not fly each one.
+
+## Not tested
+
+- The low-tank mission was flown in two legs. The second started from a prepared
+  flight at the station's height with 17,953 kg, as the first leg had ended.
+- S1.5 was followed to the ground headless only. In the browser I saw the
+  missing message at 49 km, not low down.
+- The low-tank guide on Mars, and new key bindings from another tab.
+- Losing the window's focus or pausing during a bounce. Astra checks the tray.
+- Real phones, gamepads and frame rates, and the full test suites.
+
+Probes added: `small.mjs`, `bounce2.mjs`, `advice.mjs`, `mission.mjs`,
+`s2.unit.ts` and `unit2.sh`.
+
+`bx_v982yny7` was stopped at the end of this round. No source file was changed.

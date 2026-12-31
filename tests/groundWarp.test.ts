@@ -280,6 +280,26 @@ it('asks for Cut before a burn once the ship stays up without its engine', () =>
   expect(play.read().message).toBe('Cut landing controls before planning a burn')
 })
 
+it('names the step that a climb from a small moon or a low world still needs', () => {
+  const says = (id: string, height: number, rise: number) => {
+    const { t, play, step } = fly(above(id, height, 0, rise))
+    step()
+    t.landing!.command({ type: 'mode', mode: 'level' })
+    step(8)
+    expect(t.landing!.assisted).toBe(true)
+    play.dispatch({ type: 'execute' })
+    return play.read().message
+  }
+  const cut = 'Cut landing controls before planning a burn'
+  const flying = 'Landing controls are flying · '
+  // Rising with nothing in the way, the burn itself reaches orbit.
+  expect(says('moon', 40_000, 300)).toBe(cut)
+  expect(says('deimos', 12_000, 3)).toBe(cut)
+  expect(says('moon', 40_000, -300)).toBe(flying + 'Reach orbit before planning a burn')
+  expect(says('moon', 6000, 100)).toBe(flying + 'Reach orbit before planning a burn')
+  expect(says('deimos', 12_000, -3)).toBe(flying + 'Climb clear before planning a burn')
+})
+
 it('asks again once thrust has changed the fall', () => {
   const { t, play, step, warp, climbTo, coast } = fly(above('moon', 200_000, 0.8))
   climbTo(1000)

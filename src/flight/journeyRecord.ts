@@ -3,6 +3,7 @@ import { emptyMissions } from '../core/missions'
 import { emptyShipLog } from '../core/ports'
 import { createEventLog } from '../game'
 import type { createActions } from './actions'
+import { autopilotFirst } from './autopilot'
 import type { Passage } from './journey'
 import { approaching } from './journeyOrbit'
 import { overBudget } from './planning'
@@ -87,7 +88,7 @@ export function trackFlight(
     if (broken) return 'Visit log unavailable'
     if (t.ports?.active && !t.ports.attached)
       return 'Close station controls or dock to resume autosaving'
-    if (t.autopilot?.busy) return 'Disengage the autopilot first'
+    if (t.autopilot?.busy) return autopilotFirst(t.autopilot.display)
     const { guidance, own } = t.planning.display
     const countdown =
       !own &&

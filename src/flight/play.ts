@@ -28,6 +28,7 @@ import { createHud, type LessonAdapter } from '../ui'
 import { reviewSharedFlight } from '../ui/locationNotice'
 import type { createLandingPanel } from '../ui/landing'
 import { createActions } from './actions'
+import { autopilotFirst } from './autopilot'
 import { arrive, createCamera } from './arrival'
 import { createAtlasRoute } from './atlasRoute'
 import { createLanding } from './landing'
@@ -487,7 +488,7 @@ export function createPlay({
         actions.preview,
         (time) => {
           if (t.ports?.active) return 'Leave station controls before jumping'
-          if (t.autopilot?.busy) return 'Disengage the autopilot first'
+          if (t.autopilot?.busy) return autopilotFirst(t.autopilot.display)
           if (t.planning.display.guidance || t.ship.hold === 'pilot')
             return 'Abort the active burn first'
           if (t.landing?.local) return 'Climb clear of the surface before jumping'

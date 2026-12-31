@@ -28,6 +28,15 @@ import type { Navigation, Terrain } from './telemetry'
 
 export const engagementNotice = 'Autopilot engaged'
 
+/** What a pilot can do first while the autopilot flies. Never ask them to take
+ * the engine away from a landing or a climb. The ship would fall. */
+export function autopilotFirst(display: AutopilotDisplay, plan = 'first') {
+  const program = display.request?.program
+  if (program === 'descend') return 'Autopilot is landing · Wait for the hover'
+  if (program === 'ascend') return 'Autopilot is climbing · Wait for orbit'
+  return 'Disengage the autopilot ' + plan
+}
+
 /** Search time per tick in flight, and per slice in the paused dialog. */
 const flying = 2 // ms
 const paused = 8

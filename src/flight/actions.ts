@@ -26,7 +26,7 @@ import { groundAhead } from '../core/landing'
 import { missionPlans } from '../core/missions'
 import { burnArmed, flightWarning } from '../game/guide'
 import type { Helm } from '../core/takeover'
-import { surveyWarpLimit } from '../game/missionBearing'
+import { needsSurveyTurn, surveyWarpLimit } from '../game/missionBearing'
 import { inOrbit } from '../game/missionOrbit'
 import { targetName } from '../game/targetName'
 import { frameBlocker } from './frameVisibility'
@@ -307,11 +307,18 @@ export function createActions(t: Ticks, io: IO) {
     t.autopilot?.quote(request, t.current().time, game.journal.upgrades.engine)
     if (request) idleEstimate()
   }
-  /** Cut is safe advice only where the ship keeps flying without its engine. */
+  /** Cut is safe advice in orbit, or while the ship still rises above the
+   * terrain and air. There the plan may be what takes it into orbit. */
   function assistRefusal(plan: string) {
-    return inOrbit(t.current())
-      ? 'Cut landing controls before ' + plan
-      : 'Landing controls are flying · Reach orbit before ' + plan
+    const flight = t.current()
+    const { altitude, primary, reliefBound } = flight
+    const clear = altitude > Math.max(primary.body.atmosphere?.top ?? 0, reliefBound ?? 0)
+    const rising = inner(t.ship.position, t.ship.velocity) > 0
+    if (inOrbit(flight) || (rising && clear))
+      return 'Cut landing controls before ' + plan
+    // Small moons have no room for To orbit.
+    const goal = needsSurveyTurn(flight) ? 'Climb clear' : 'Reach orbit'
+    return `Landing controls are flying · ${goal} before ${plan}`
   }
   function engage(request: AutopilotRequest, target?: string) {
     const { autopilot } = t
@@ -877,7 +884,7 @@ export function createActions(t: Ticks, io: IO) {
     helm,
     lesson: lesson?.render,
     note,
-    /** A refused warp or station request. The landing deck shows these too. */
+    /** A refused warp, station, photograph or Observatory request. The landing deck shows these too. */
     refuse: refuseWarp,
     pause,
     step,

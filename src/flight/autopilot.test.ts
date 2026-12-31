@@ -6,6 +6,7 @@ import type {
   AutopilotLeg,
   AutopilotProgram,
   AutopilotQuote,
+  AutopilotDisplay,
   AutopilotRequest,
   Burn,
   BurnTrial,
@@ -22,6 +23,7 @@ import { createPilot } from '../ship'
 import { solarSystem } from '../universe'
 import { createActions } from './actions'
 import { arrive } from './arrival'
+import { autopilotFirst } from './autopilot'
 import type { Passage } from './journey'
 import { flightSurface } from './journeyOrbit'
 import { trackFlight } from './journeyRecord'
@@ -378,6 +380,18 @@ it('retires transfer estimates on edits to the ship, retargeting, closure and ev
   for (const id of ['mars', 'venus', 'jupiter', 'moon']) choose(id)
   expect(quoted).toHaveLength(9)
   r.play.dispose()
+})
+
+it('never asks a pilot to disengage a landing or a climb', () => {
+  const says = (request: AutopilotRequest) =>
+    autopilotFirst({ request } as AutopilotDisplay, 'before upgrading')
+  expect(says({ program: 'descend', clearance: 250 })).toBe(
+    'Autopilot is landing · Wait for the hover',
+  )
+  expect(says({ program: 'ascend', altitude: 1e5 })).toBe('Autopilot is climbing · Wait for orbit')
+  expect(says({ program: 'transfer', targetId: 'moon' })).toBe(
+    'Disengage the autopilot before upgrading',
+  )
 })
 
 it('refuses a ship that is not in free flight', () => {
