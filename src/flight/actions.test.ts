@@ -920,6 +920,29 @@ it('replaces projected impulses on edit and retarget and never executes stale, l
   expect(t.current().nodes).toEqual([])
 })
 
+it('sends Execute in free flight to the planner without arming anything', () => {
+  const r = rig()
+  const { dispatch, t, play } = r
+  dispatch({ type: 'execute' })
+  expect(play.read().message).toBe('Plan a burn in Orbit first')
+  dispatch({ type: 'panel', panel: 'orbit' })
+  dispatch({ type: 'burn', nodes: [burn()] })
+  expect(settle(r).planner?.state).toBe('ready')
+  dispatch({ type: 'panel', panel: 'flight' })
+  dispatch({ type: 'execute' })
+  expect(play.read().message).toBe('Open Orbit to review and execute your burn')
+  expect(t.planning.display.guidance).toBeNull()
+  dispatch({ type: 'panel', panel: 'orbit' })
+  settle(r)
+  dispatch({ type: 'execute' })
+  const armed = t.planning.display.guidance
+  expect(armed).not.toBeNull()
+  dispatch({ type: 'execute' })
+  expect(play.read().message).toBe('Burn already armed')
+  expect(t.planning.display.guidance).toEqual(armed)
+  play.dispose()
+})
+
 it('brakes the real 100,000× coast before ignition and never fires an unarmed node', () => {
   const r = rig()
   const { dispatch, t, run, ship } = r
@@ -1221,5 +1244,63 @@ it('shows drag, warp refusal and the surface stop even after the notification ex
   const end = play.present(1, 20)
   expect(end.message).toContain('free flight ended')
   expect(end.flight.paused).toBe(true)
+  play.dispose()
+})
+
+it('says who a press on thrust would take the ship from, and whether that changed', async () => {
+  const { t, play, run, keys } = await lunarHover()
+  const deck = t.landing!
+  const seen = () => ({ ...play.helm() })
+  run()
+  deck.command({ type: 'mode', mode: 'rate' })
+  const rate = seen()
+  expect(rate.who).toBe('rate')
+  deck.command({ type: 'rate', vertical: -0.5, east: 0, north: 0 })
+  expect(seen()).toEqual(rate)
+  // Steering out of Rate keeps the hover throttle. The pilot chose no computer.
+  run()
+  keys.pitch = 1
+  run()
+  expect(deck.trimmed).toBe(true)
+  expect(seen()).toEqual({ who: 'trim', watch: rate.watch })
+  keys.pitch = 0
+  run()
+  deck.command({ type: 'mode', mode: 'level' })
+  expect(seen()).toEqual({ who: 'level', watch: rate.watch + 1 })
+  deck.command({ type: 'cut' })
+  expect(seen()).toEqual({ who: '', watch: rate.watch + 2 })
+  deck.command({ type: 'throttle', value: 0.15 })
+  expect(seen().who).toBe('trim')
+  // Thrust from one hand is a takeover too. Another hand may join it.
+  keys.throttle = 1
+  run()
+  expect(seen()).toEqual({ who: '', watch: rate.watch + 2 })
+  // So is a computer that lets go by itself. Only a new order counts.
+  deck.command({ type: 'mode', mode: 'ascent' })
+  const climb = seen()
+  expect(climb).toEqual({ who: 'ascent', watch: rate.watch + 3 })
+  keys.throttle = 0
+  t.ship.fuel = 0
+  for (let i = 0; i < 600 && seen().who === 'ascent'; i++) run()
+  expect(seen()).toEqual({ who: '', watch: climb.watch })
+  play.pause(true)
+  expect(seen().who).toBe('')
+  expect(seen().watch).toBeGreaterThan(climb.watch)
+  play.dispose()
+})
+
+it('protects a guided burn only near the ground', () => {
+  const { t, play, dispatch, run } = rig()
+  run()
+  dispatch({ type: 'panel', panel: 'orbit' })
+  dispatch({
+    type: 'burn',
+    nodes: [{ time: t.current().time + 60, prograde: 20, normal: 0, radial: 0 }],
+  })
+  for (let i = 0; i < 2000 && t.planning.display.state === 'computing'; i++) play.present(1, 0)
+  dispatch({ type: 'execute' })
+  expect(t.planning.display.guidance).not.toBeNull()
+  run()
+  expect(play.helm().who).toBe('')
   play.dispose()
 })

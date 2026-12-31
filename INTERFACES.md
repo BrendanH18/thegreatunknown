@@ -212,7 +212,42 @@ on cycleView and applies slower/faster through [1, 2, 5, 10, 100, 1000,
 and warp actions remain available to the HUD. Single letters denote codes
 KeyW etc. Use holdManual KeyH, execute Enter, collect KeyC and capture KeyB.
 Cut dispatches abortBurn, then control throttle 0, and releases momentary
-thrust, so it stops a planned burn and takes over from the autopilot. A steering key tapped between
+thrust, so it stops a planned burn and takes over from the autopilot. The Cut
+key works from any focused flight button and before any other use of the same
+key, including Escape. Text fields, lists and dialogs keep theirs, and a
+focused button keeps Space and Enter. On-screen steering never takes focus
+from the flight when pressed. Execute runs only in Orbit, as a press of
+Execute next burn. Buttons, lists, sliders and summaries there pass the key
+on, except Enter, Space and the keys that they use to move or to pick by number
+or name. The burn list keeps every letter in its items' names. Escape always
+closes Orbit. Execute on Escape works by its button only. Number fields, lesson
+notes and other dialogs keep every key. In flight it names the next step.
+A quick tap on a steering or Thrust button lasts at least 100 ms, and a
+walking step 150 ms, the same as one switch press. A longer hold ends with
+the finger. Cut, pause, menus, a cancelled pointer, lost focus and touchdown
+end it at once. Under surface controls or within 5 km of the ground a tap gets
+no such pulse, because a kick upward can return faster than the gear's 2 m/s
+limit. Thrust then reads **Hold to thrust** for a moment.
+While Level, Rate, Approach, To orbit or an Autopilot descent flies the ship,
+or Manual carries it on a set throttle, a press on thrust takes over only
+after 100 ms. The Thrust button, the bound key and the right trigger share
+this rule (`createGate` in core/takeover). Near the ground it also covers any
+other autopilot program or guided burn. A shorter tap changes nothing. Cut, a
+release, lost focus, pause, touchdown and a mode chosen by the pilot drop a
+press that still waits. Looking around, steering and a computer that lets go or
+hands over by itself do not. With nothing to protect, thrust starts at once.
+Cut never waits. A switch press on Thrust changes nothing under the rule and
+says what still flies, as in **Level stays on**. In Rate with a speed set it
+reads **Rate on, use Zero rates** and brings that button into view. It never
+advises Cut. `createActions.helm()` says who flies, and counts the pilot's own
+orders.
+Every Cut (tray, landing panel, key, pad, switch or second finger) also calls
+`cut()` of createInput. A held key, trigger or button then stays off until it is
+released and pressed again. Contact with the ground and Launch do the same. Cut
+on the tray and on the landing panel act on contact, once per press. Letting go
+of one of two holds leaves the other firing. Beside a focused flight button or
+slider the pad still cuts, and its other buttons stay off.
+A steering key tapped between
 two reads still counts in the next one. A hold binding dispatches its named
 hold. In flight, look adjusts yaw and pitch in radians, independent of ship
 attitude. The Recenter camera button, its binding and a canvas double-click
@@ -225,7 +260,9 @@ left trigger for damping, the left stick click for Manual, D-pad right
 and left for Prograde and Retrograde, and the right stick click to face
 the target. Respect the active deck, pause and landing assist before
 applying an orbital hold. Frame releases held axes and leaves the tray
-open. Escape closes Holds first, then the tray and restores canvas focus.
+open. Escape closes Holds first, then the tray and restores canvas focus,
+unless the pilot has mapped Cut to it. The momentary keys are disabled, with
+the reason in their description, while the gear holds the ship down.
 In orbit South scans and Back / Select (button 8) collects dust. On
 foot, D-pad down samples or boards. The Collect binding requests the
 current field sample even with Shift held for brisk walking. Ignore

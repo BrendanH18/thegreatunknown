@@ -25,10 +25,12 @@ import { deviceAllowed } from './deviceAllowed'
 import { groundAhead } from '../core/landing'
 import { missionPlans } from '../core/missions'
 import { burnArmed, flightWarning } from '../game/guide'
+import type { Helm } from '../core/takeover'
 import { surveyWarpLimit } from '../game/missionBearing'
 import { targetName } from '../game/targetName'
 import { frameBlocker } from './frameVisibility'
 import { flightLesson, type LessonCampaign } from './lesson'
+import { localRange } from '../ui/landingRisk'
 import { zeroControls } from './telemetry'
 import { inner, norm } from '../physics/vectors'
 import { groundReason, warpRates, type Ticks } from './ticks'
@@ -132,7 +134,37 @@ export function createActions(t: Ticks, io: IO) {
   /** Remember even a brief touch. A thrust tap must also release trim. */
   let pressed: keyof Controls | null = null
 
+  // A tap on thrust must not take a landing, a descent or a set throttle
+  // from the pilot. Near the ground that holds for any computer. Away from
+  // it, thrust answers at once.
+  function carrier(): string {
+    const { landing, autopilot } = t
+    if (landing?.helm) return landing.helm
+    const program = autopilot?.engaged && autopilot.display.request?.program
+    if (program === 'descend') return program
+    if (!program && !t.planning.display.guidance) return ''
+    const { clearance, altitude } = session.flight
+    if (!landing?.local && (clearance ?? altitude) >= localRange) return ''
+    return program || 'guidance'
+  }
+  let orders = 0
+  let halted = false
+  function helm(): Helm {
+    const { nav, ship, ports, landing } = t
+    const halt = !!(
+      nav.paused ||
+      t.endCause ||
+      ship.landed ||
+      ports?.active ||
+      landing?.field.display
+    )
+    if (halt !== halted) orders++
+    halted = halt
+    return { who: halt ? '' : carrier(), watch: orders + (landing?.orders ?? 0) }
+  }
+
   function release() {
+    orders++
     t.landing?.field.release()
     t.ports?.release()
     for (const axis of axes) extra[axis] = keyboard[axis] = controls[axis] = 0
@@ -355,6 +387,7 @@ export function createActions(t: Ticks, io: IO) {
     }
     if (a.type === 'engage') return engage(a.request, a.target)
     if (a.type === 'abortBurn' || a.type === 'disengage') {
+      orders++
       // A deferred Approach has no control of the ship yet. Cancel it even
       // when X should leave paused trim alone or abort a separate countdown.
       const cancelled = t.landing?.cancelApproachCheck()
@@ -382,8 +415,9 @@ export function createActions(t: Ticks, io: IO) {
     }
     if (a.type === 'panel') return panel(a.panel)
     if (a.type === 'execute' || a.type === 'burn') {
+      const chart = session.panel === 'orbit'
       if (
-        session.panel !== 'orbit' ||
+        (!chart && a.type === 'burn') ||
         t.contact ||
         t.destroyed ||
         t.ship.landed ||
@@ -391,6 +425,18 @@ export function createActions(t: Ticks, io: IO) {
       )
         return note('Use the orbit planner in free flight', 'alert')
       if (t.landing?.assisted) return note('Cut landing controls before planning a burn', 'alert')
+      // The key alone never arms a burn that the pilot has not just reviewed.
+      if (!chart)
+        return note(
+          t.autopilot?.engaged
+            ? 'The autopilot is flying · Disengage to fly your own burn'
+            : planning.display.guidance
+              ? 'Burn already armed'
+              : t.nav.nodes.length
+                ? 'Open Orbit to review and execute your burn'
+                : 'Plan a burn in Orbit first',
+          'alert',
+        )
       if (a.type === 'burn') {
         const plan = t.nav.nodes
         const issue = planning.edit(a.nodes, t.current().time)
@@ -650,6 +696,7 @@ export function createActions(t: Ticks, io: IO) {
     const guiding = t.planning.display.guidance !== null
     const drops = t.stats().warpDrops
     const supported = t.ship.landed
+    const grounded = t.landing?.grounded
     if (!automatic && !guiding && t.nav.warp > 1) {
       const limit = checkSurveyCoast()
       if (limit !== Infinity) t.acceptGround()
@@ -672,6 +719,11 @@ export function createActions(t: Ticks, io: IO) {
     }
     t.tick(dt, game.journal.upgrades.engine, game.journal.upgrades.shield)
     if (guiding) lesson?.guidance()
+    // Thrust held through a touchdown was not meant for the next launch.
+    if (!grounded && t.landing?.grounded) {
+      input.cut?.()
+      extra.throttle = 0
+    }
     const message = t.planning.message()
     const report = t.autopilot?.message()
     const thermal = t.entry.read()
@@ -811,6 +863,7 @@ export function createActions(t: Ticks, io: IO) {
   return {
     dispatch,
     syncSettings,
+    helm,
     lesson: lesson?.render,
     note,
     /** A refused warp or station request. The landing deck shows these too. */

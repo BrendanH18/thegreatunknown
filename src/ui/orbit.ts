@@ -12,7 +12,7 @@ import { jumpReserve, reserveWarning } from './jumpReserve'
 import { courseDraft } from './lunarDraft'
 import { assess, burnName, cost, delay, edit, pathDanger, problem, uncovered } from './orbitPlan'
 import { orbitPlot, timeAt, type Track } from './orbitPlot'
-import { attachScrollCue, disable, measure, write } from './readings'
+import { attachScrollCue, disable, key as keyName, measure, write } from './readings'
 import type { LessonEditor } from './lesson'
 import './system.css'
 import './orbit.css'
@@ -106,6 +106,8 @@ const markup = `
   </div>
   <div class="scrollCue" aria-hidden="true" hidden>More ↓</div>
 </aside>`
+
+const navigation = /^(Arrow|Page|Home$|End$)/
 
 function samePlan(nodes: readonly Burn[], plan: Burn[]) {
   if (nodes.length !== plan.length) return false
@@ -483,11 +485,55 @@ export function createOrbit(
   dialog.addEventListener('keydown', (e) => {
     if (e.repeat && e.key === 'Enter') e.preventDefault()
   })
+  // The flight's own keys are off while this chart is open. Answer Execute
+  // here as a press of its button. Escape always closes the chart.
+  function keeps(focus: Element | null, key: string) {
+    if (!focus || focus === document.body || focus === dialog) return false
+    // Enter and Space press what they are on. They must never arm a burn
+    // from Add burn or from the list that takes focus after it.
+    if (key === 'Enter' || key === ' ') return true
+    if (focus === execute) return false
+    // A lesson note or another dialog holds focus to be read first.
+    if (!dialog.contains(focus) || focus.closest('.lesson')) return true
+    if (!focus.matches('button, summary, select, [type=range]')) return true
+    // Lists and sliders move on these. A list also finds its items by number,
+    // and by any letter of their names, however slowly the pilot types.
+    if (navigation.test(key)) return true
+    if (!(focus instanceof HTMLSelectElement)) return false
+    const letter = key.toLowerCase()
+    return /^\d$/.test(key) || [...focus.options].some((o) => o.text.toLowerCase().includes(letter))
+  }
+  let shortcut = 'Enter'
+  const lifetime = new AbortController()
+  window.addEventListener(
+    'keydown',
+    (e) => {
+      if (
+        e.code !== shortcut ||
+        e.key === 'Escape' ||
+        e.repeat ||
+        e.defaultPrevented ||
+        e.isComposing ||
+        e.altKey ||
+        e.ctrlKey ||
+        e.metaKey ||
+        e.shiftKey ||
+        !dialog.open ||
+        keeps(document.activeElement, e.key) ||
+        !execute.getClientRects().length
+      )
+        return
+      e.preventDefault()
+      execute.click()
+    },
+    { signal: lifetime.signal },
+  )
   find('header button').focus()
 
   return {
     dispose() {
       scrollCue.dispose()
+      lifetime.abort()
       chart.dispose()
     },
     lessonEditor(): LessonEditor {
@@ -501,6 +547,10 @@ export function createOrbit(
     update(session: Session, stamp: number) {
       const { flight, settings, message, planner } = session
       const { ship, trajectory, nodes, primary, orbit, controls: axes } = flight
+      shortcut = settings.bindings.execute ?? 'Enter'
+      const label = keyName(settings.bindings, 'execute', 'Enter')
+      const usable = shortcut === 'Escape' ? null : label
+      if (execute.ariaKeyShortcuts !== usable) execute.ariaKeyShortcuts = usable
       const changed = !samePlan(nodes, plan) || !own !== !planner?.own
       const teaching = teachingSteps.has(tips[0]?.getAttribute('data-stage') ?? '')
       if (

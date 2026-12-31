@@ -94,6 +94,8 @@ export function createLanding(
   let preparation = 0
   let disposed = false
   let launching = false
+  /** Every mode and Cut that the pilot chose. */
+  let orders = 0
   let warnedOffline = false
   let descending = false
   let pending: DescentCheck | null = null
@@ -213,6 +215,10 @@ export function createLanding(
     nav.warp = 1
     nav.rails = false
     if (!descending) ship.hold = 'manual'
+  }
+  function choose(mode: LandingMode, orbitalDescent = false) {
+    orders++
+    setMode(mode, orbitalDescent)
   }
   function refuse(reason: string) {
     // Keep the reason through normal pilot updates, even at accelerated pace.
@@ -349,7 +355,7 @@ export function createLanding(
     if (c.type === 'cut') {
       computer?.disengage('')
       planning.cancel()
-      setMode('manual')
+      choose('manual')
       Object.assign(nav.controls, stopped)
       lastStop = { message: 'Engines off', failed: false }
       return
@@ -400,10 +406,11 @@ export function createLanding(
         if (typeof result === 'function') {
           refusal = ''
           pending = result
+          orders++
           return
         }
         if (result) return refuse(result)
-        setMode('approach', true)
+        choose('approach', true)
         return
       }
       // Check the first command without touching the live pilot's borrowed aim,
@@ -426,7 +433,7 @@ export function createLanding(
     if (c.type === 'throttle') {
       if (!Number.isFinite(c.value)) return
       holdingPowerReading = false
-      if (d.mode !== 'level' && d.mode !== 'manual') setMode('manual')
+      if (d.mode !== 'level' && d.mode !== 'manual') choose('manual')
       if (d.mode === 'manual') ship.hold = 'manual'
       manual = Math.max(0, Math.min(c.value, 1))
       nav.controls.throttle = manual
@@ -434,7 +441,7 @@ export function createLanding(
       return
     }
     if (c.type === 'rate') {
-      if (d.mode !== 'rate') setMode('rate')
+      if (d.mode !== 'rate') choose('rate')
       d.vertical = limit(c.vertical, 10)
       d.east = limit(c.east, 5)
       d.north = limit(c.north, 5)
@@ -442,7 +449,7 @@ export function createLanding(
     }
     if (c.type !== 'mode') return
     const trim = c.mode === 'level' || c.mode === 'manual' ? takeoverTrim() : 0
-    setMode(c.mode)
+    choose(c.mode)
     manual = nav.controls.throttle = trim
   }
 
@@ -697,6 +704,18 @@ export function createLanding(
     },
     get assisted() {
       return !!controlled()
+    },
+    /** What carries the ship here: an assist, a set throttle or nothing. */
+    get helm() {
+      const mode = controlled() ? display!.mode : ''
+      return mode !== 'manual' ? mode : manual > 0 && ship.fuel > 0 ? 'trim' : ''
+    },
+    get orders() {
+      return orders
+    },
+    /** The pads carry the ship, before or after stable support. */
+    get grounded() {
+      return ship.landed || (gear.phase === 'contact' && !!gear.stats().settling)
     },
     get ascending() {
       return display?.mode === 'ascent'

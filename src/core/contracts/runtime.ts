@@ -319,6 +319,8 @@ export interface Renderer extends Subsystem {
 export interface Input extends Subsystem {
   read(out: Controls): void
   rebind(bindings: Readonly<Bindings>): void
+  /** Let go of a held key and trigger until each is pressed again. */
+  cut?(): void
 }
 
 export interface Job {

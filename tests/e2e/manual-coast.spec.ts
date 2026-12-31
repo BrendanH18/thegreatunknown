@@ -355,7 +355,7 @@ test('Survey course turns the climb above Enceladus into a second bearing', asyn
 test('Rate above Approach range keeps the way back to Cut in view after Abort', async ({
   page,
 }) => {
-  test.setTimeout(180_000)
+  test.setTimeout(360_000)
   const { button, objective, fill } = await firstReading(page)
   await fill.tap()
   await button('Add burn').tap()

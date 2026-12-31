@@ -6,7 +6,7 @@ import { inner } from '../physics/vectors'
 import { rotate } from '../ship/attitude'
 import { maxAlpha, thrust } from '../ship/burn'
 
-const localRange = 5000
+export const localRange = 5000
 const handoverGap = 4500
 const maxDescentRate = 10
 const finalGap = 40
