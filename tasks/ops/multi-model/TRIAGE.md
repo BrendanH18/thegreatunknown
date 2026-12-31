@@ -47,3 +47,5 @@ goes to a builder. IDs are the card and the finding number in its report.
 | M09.5 Retry sync leaves an out-of-date message | Fix | Confirmed in source. The status is copied once and never refreshed. |
 | M12.1 A burn far in the future is accepted, blocks the earlier burn without a reason and prints "pointLimit" | Fix | Confirmed in source. The draft is checked with no end time. Added to R04, which owns this check. |
 | M12.2 After a practice landing crash, Try again describes a different restart | Fix | Confirmed in source. The note only knows the mode. |
+| M02.1 A ship orbiting the Moon is told only to track Earth's range | Fix | Confirmed in source. The outbound trip names Autopilot and the return does not. Added to R03, which owns guide.ts. |
+| M02.2 The tutorial hides a forecast that ends at the surface and says "Forecast ready" | Fix first | Confirmed in source. The teaching layout hides the forecast line, and a surface contact counts as ready. Added to R04. |

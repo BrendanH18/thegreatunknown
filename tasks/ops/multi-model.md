@@ -119,8 +119,8 @@ into repair cards that touch separate files. For a repair:
 | --- | --- | --- | --- |
 | R01 | Neon | Astra | M03.1, M03.2, M03.3, M06.1, M06.3, M06.5 |
 | R02 | Opus | Astra | M05.1, M05.2, M05.3, M05.7, M10.1 |
-| R03 | Opus | Astra | M07.1, M07.2, M07.3, M07.4 |
-| R04 | Opus | Astra | M04.1, M04.2, M04.3, M05.5, M05.6, M12.1 |
+| R03 | Opus | Astra | M07.1, M07.2, M07.3, M07.4, M02.1 |
+| R04 | Opus | Astra | M04.1, M04.2, M04.3, M05.5, M05.6, M12.1, M02.2 |
 | R05 | Astra | Opus | M09.1, M09.2, M09.3, M09.4, M09.5, M01.3 |
 | R06 | Astra | Opus | M01.1, M01.2, M01.4 |
 | R07 | Neon | Opus | M10.2, M10.3, M10.4 and its suspicions, M06.2, M12.2 |
