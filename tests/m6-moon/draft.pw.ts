@@ -52,7 +52,7 @@ test('Moon course respects manual edits, cancelled drafts and existing burns', a
     if (touch) await course.tap()
     else await course.press('Enter')
     await expect(course).toHaveAttribute('aria-expanded', 'true')
-    await expect(panel.locator('.courseDetail')).toContainText('Sol')
+    await expect(panel.locator('.courseDetail')).toContainText('The second burn closes the gap.')
     await expect(panel.locator('.courseEpoch')).toContainText('21079830')
     for (const node of [course, fill]) {
       const rect = await node.boundingBox()

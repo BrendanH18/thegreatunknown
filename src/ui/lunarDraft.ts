@@ -3,6 +3,7 @@ import { bearingSteps } from '../core/missions'
 import { surveyCourse } from '../game/missionBearing'
 import { bearingPlan } from '../physics/bearingPlan'
 import { lunarPlan } from '../physics/lunarPlan'
+import { adaptAutopilotPath } from './readings'
 
 // A disclosure inside the existing editor. The only output is an editable
 // burn. The session and trajectory are borrowed for one HUD update only.
@@ -57,7 +58,7 @@ export function courseDraft(host: HTMLElement, refresh: () => void) {
         ? 'Finish your edit or choose Reset to discard it.'
         : survey
           ? 'Fill draft, then Add burn to preview the turn. Check the path before you execute the burn.'
-          : 'Edit or Reset the draft. Add burn previews an ideal impulse. Warp in flight. At the burn alert, reopen Orbit within 10 s to execute.'
+          : 'Fill draft, then Add burn to preview.'
       if (next.textContent !== note) next.textContent = note
     },
     update(session: Session, ready: boolean) {
@@ -104,7 +105,7 @@ export function courseDraft(host: HTMLElement, refresh: () => void) {
       toggle.ariaLabel = label
       title.textContent = advice.title
       toggle.ariaDescription = advice.title
-      detail.textContent = advice.detail
+      detail.textContent = adaptAutopilotPath(advice.detail)
       fill.hidden = epoch.hidden = !burn
       if (burn) {
         epoch.textContent = survey
