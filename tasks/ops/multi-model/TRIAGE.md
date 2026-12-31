@@ -221,6 +221,9 @@ Opus answered all four at `a7f9c0f7`. More is now a floating tag that takes no
 space, and the chart follows a forced theme. V01 (Astra) decides on the merge.
 Three long onboarding flights ran past their limits in the builder's sandbox.
 The lead times them on this build and on `891ea1cc`, each alone.
+Alone in Chromium, none is slower: campaign 7.9 against 8.2 minutes,
+Stormwatch 6.5 against 7.7, and the four tutorial sizes pass on both builds
+well inside their limits. The overruns came from a busy sandbox.
 
 V01 found one must-fix early: a tap on More passes through to the control under
 it, and in Rate that set a climb of 9.5 m/s. The lead confirmed it. Opus makes
