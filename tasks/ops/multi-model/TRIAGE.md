@@ -24,3 +24,10 @@ goes to a builder. IDs are the card and the finding number in its report.
 | M10.4 "Recenter camera" | Fix | Use Recentre in visible and spoken labels. Leave identifiers alone. |
 | M10.5 "Practice landing" | Reject | A noun phrase. Practice is the Canadian noun. |
 | M10 suspicions: Import & restore and Landing controls named inconsistently, "maneuver" in a refusal | Fix with M10.3 | Check each on screen or in a test first. |
+| M05.1 Steering with the mouse blocks the Cut key and drops keyboard thrust | Fix first | Confirmed in source. Input drops every flight key once focus leaves the view. The pilot cannot stop the engine by key. |
+| M05.2 A second finger cannot pause or change view while thrusting | Fix first | These buttons only listen for a click, which a second touch does not send. Cut and Flights already handle it. |
+| M05.3 Cut mapped to Escape closes the tray and leaves the burn armed | Fix first | Confirmed in source. The tray takes Escape before the pilot's binding. |
+| M05.4 Execute burn shortcut | Same as M10.1 | Found independently by two models. |
+| M05.5 A tipped lander is told a target speed while it cannot brake | Fix | Two crashes while following the cue. The risk check should allow for the turn back upright. |
+| M05.6 Landing controls hide the reason for a refused warp or station | Fix | Confirmed in source. The flight log is hidden while the deck is open. |
+| M05.7 Steering buttons look live after touchdown | Fix | Disable them and keep the liftoff protection. |

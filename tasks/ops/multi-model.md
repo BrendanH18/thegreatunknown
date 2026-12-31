@@ -116,3 +116,4 @@ into repair cards that touch separate files. For a repair:
 | Card | Builder | Reviewer | Findings |
 | --- | --- | --- | --- |
 | R01 | Neon | Astra | M03.1, M03.2, M03.3, M06.1, M06.3, M06.5 |
+| R02 | Opus | Astra | M05.1, M05.2, M05.3, M05.7, M10.1 |
