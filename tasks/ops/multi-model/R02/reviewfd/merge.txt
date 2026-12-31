@@ -1,0 +1,77 @@
+WebKit holds Space and taps with a finger. Chromium holds touch and taps with a second finger.
+Each row includes viewport width, tick, mode, power, Thrust CSS hold, focus, and [scroll offset, maximum, cue rect, Cut rect].
+Rect = [left, top, width, height, opacity, centre hit]. Upper-left origin, CSS px.
+BEGIN deck-390 webkit 2026-12-31T12:28:31.867Z
+held 390 76 MANUAL 100% false space [0,44,[327,829,56.5,14,"1","scrollCue"],[291,528,44,44,"1","ldCut"]]
+after More 390 92 MANUAL 100% false space [44,44,[0,0,0,0,"0",""],[291,528,44,44,"1","ldCut"]]
+cut 390 108 MANUAL 0% false space [0,81,[327,829,56.5,14,"1","scrollCue"],[291,528,44,44,"1","ldCut"]]
+still down 390 132 MANUAL 0% false space [0,81,[327,829,56.5,14,"1","scrollCue"],[291,528,44,44,"1","ldCut"]]
+pointers [[52, 'keydown', 'space'], [76, 'pointerdown', 'scrollCue'], [76, 'pointerup', 'scrollCue'], [92, 'pointerdown', 'ldCut'], [92, 'pointerup', 'ldCut'], [132, 'keyup', 'space'], [164, 'pointerdown', 'ldCut'], [164, 'pointerup', 'ldCut']]
+BEGIN deck-320 webkit 2026-12-31T12:28:41.118Z
+held 320 76 MANUAL 100% false space [0,170,[257,465,56.5,14,"1","scrollCue"],[221,298,44,44,"1","ldCut"]]
+after More 320 92 MANUAL 100% false space [39,170,[257,465,56.5,14,"1","scrollCue"],[221,298,44,44,"1","ldCut"]]
+cut 320 108 MANUAL 0% false space [0,207,[257,465,56.5,14,"1","scrollCue"],[221,298,44,44,"1","ldCut"]]
+still down 320 132 MANUAL 0% false space [0,207,[257,465,56.5,14,"1","scrollCue"],[221,298,44,44,"1","ldCut"]]
+pointers [[52, 'keydown', 'space'], [76, 'pointerdown', 'scrollCue'], [76, 'pointerup', 'scrollCue'], [92, 'pointerdown', 'ldCut'], [92, 'pointerup', 'ldCut'], [132, 'keyup', 'space'], [164, 'pointerdown', 'ldCut'], [164, 'pointerup', 'ldCut']]
+BEGIN deck-390 chromium 2026-12-31T12:29:30.781Z
+held 390 76 MANUAL 100% true space [0,44,[327,829,56.5,14,"1","scrollCue"],[291,528,44,44,"1","ldCut"]]
+after More 390 92 MANUAL 100% true space [44,44,[0,0,0,0,"0",""],[291,528,44,44,"1","ldCut"]]
+cut 390 108 MANUAL 0% false space [0,81,[327,829,56.5,14,"1","scrollCue"],[291,528,44,44,"1","ldCut"]]
+still down 390 132 MANUAL 0% false space [0,81,[327,829,56.5,14,"1","scrollCue"],[291,528,44,44,"1","ldCut"]]
+pointers [[52, 'pointerdown', 'thrust'], [76, 'pointerdown', 'scrollCue'], [76, 'pointerup', 'scrollCue'], [92, 'pointerdown', 'ldCut'], [108, 'pointerup', 'ldCut'], [132, 'pointerup', 'thrust'], [164, 'pointerdown', 'ldCut'], [164, 'pointerup', 'ldCut']]
+BEGIN deck-320 chromium 2026-12-31T12:30:06.983Z
+held 320 76 MANUAL 100% true space [0,170,[257,465,56.5,14,"1","scrollCue"],[221,298,44,44,"1","ldCut"]]
+after More 320 92 MANUAL 100% true space [39,170,[257,465,56.5,14,"1","scrollCue"],[221,298,44,44,"1","ldCut"]]
+cut 320 108 MANUAL 0% false space [0,207,[257,465,56.5,14,"1","scrollCue"],[221,298,44,44,"1","ldCut"]]
+still down 320 132 MANUAL 0% false space [0,207,[257,465,56.5,14,"1","scrollCue"],[221,298,44,44,"1","ldCut"]]
+pointers [[52, 'pointerdown', 'thrust'], [76, 'pointerdown', 'scrollCue'], [76, 'pointerup', 'scrollCue'], [92, 'pointerdown', 'ldCut'], [108, 'pointerup', 'ldCut'], [132, 'pointerup', 'thrust'], [164, 'pointerdown', 'ldCut'], [164, 'pointerup', 'ldCut']]
+
++600 s prograde 10 m/s. Execute bound to F, Add burn with Enter twice. Two taps on More, then F on burn list.
+Positions = scroll offset and rectangles of More and Execute. More x2 = panel still open, new scroll offset, Execute click before F, focus class.
+BEGIN orbit-390 webkit 2026-12-31T12:28:50.274Z
+Enter twice true true 
+positions 90 {"x":321.5,"y":822,"width":56.5,"height":14} {"x":12,"y":790.34375,"width":366,"height":44}
+More x2 true [199,"no",""]
+execute false {"n":34,"power":"0%","fuel":"18000 kg","hint":"Thrust","off":false,"held":false,"focus":"space","warp":"100×","message":"Burn armed · alignment and thrust at 1×"}
+BEGIN orbit-320 webkit 2026-12-31T12:28:58.188Z
+Enter twice true true 
+positions 395 {"x":251.5,"y":464,"width":56.5,"height":14} {"x":12,"y":490.125,"width":296,"height":44}
+More x2 true [503,"no",""]
+execute false {"n":34,"power":"0%","fuel":"18000 kg","hint":"Thrust","off":false,"held":false,"focus":"space","warp":"100×","message":"Burn armed · alignment and thrust at 1×"}
+BEGIN orbit-390 chromium 2026-12-31T12:30:34.110Z
+Enter twice true true 
+positions 90 {"x":321.5,"y":822,"width":56.5,"height":14} {"x":12,"y":790.34375,"width":366,"height":44}
+More x2 true [198,"no",""]
+execute true {"n":34,"power":"0%","fuel":"18000 kg","hint":"Thrust","off":false,"held":false,"focus":"0","warp":"1×","message":"Scan Earth","dialog":"Orbit planner\nReturn to flight\nReplay lesson\n1 / 1 · Earth\nClose-up\n"}
+BEGIN orbit-320 chromium 2026-12-31T12:30:45.015Z
+Enter twice true true 
+positions 395 {"x":251.5,"y":464,"width":56.5,"height":14} {"x":12,"y":453.125,"width":296,"height":44}
+More x2 true [503,"no",""]
+execute false {"n":34,"power":"0%","fuel":"18000 kg","hint":"Thrust","off":false,"held":false,"focus":"space","warp":"100×","message":"Burn armed · alignment and thrust at 1×"}
+BEGIN orbit-320 webkit 2026-12-31T12:32:04.805Z
+Enter twice true true 
+positions 395 {"x":251.5,"y":464,"width":56.5,"height":14} {"x":12,"y":490.125,"width":296,"height":44}
+More x2 true [503,"no",""]
+execute false {"n":34,"power":"0%","fuel":"18000 kg","hint":"Thrust","off":false,"held":false,"focus":"space","warp":"100×","message":"Burn armed · alignment and thrust at 1×"}
+
+Chromium replays. "execute true" above means the chart stayed open after F. 
+The first set leaves the native list open if Enter opened it. The second checks :open and uses Escape only on an open picker.
+Closed row = Orbit open, picker open. F received by page is read from capture-phase DOM events.
+BEGIN orbit-390 chromium 2026-12-31T12:32:42.772Z
+More x2 true [198,"no",""]
+F received: False Execute click: False Orbit still open: true
+BEGIN orbit-390 chromium 2026-12-31T12:32:56.858Z
+More x2 true [198,"no",""]
+F received: False Execute click: False Orbit still open: true
+BEGIN orbit-320 chromium 2026-12-31T12:33:09.713Z
+More x2 true [503,"no",""]
+F received: True Execute click: True Orbit still open: false
+BEGIN orbit-390 chromium 2026-12-31T12:33:22.524Z
+More x2 true [198,"no",""]
+picker open true
+closed true false
+F received: True Execute click: True Orbit still open: false
+BEGIN orbit-320 chromium 2026-12-31T12:33:35.500Z
+More x2 true [503,"no",""]
+picker open false
+F received: True Execute click: True Orbit still open: false

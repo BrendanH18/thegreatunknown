@@ -1,0 +1,27 @@
+BEGIN warp-key webkit 2026-12-31T12:32:12.623Z
+at speed {"n":56,"power":"0%","fuel":"5900 kg","hint":"Thrust","off":false,"held":false,"focus":"space","warp":"100×","message":"Flight recovered"}
+brake {"n":664,"power":"0%","fuel":"5900 kg","hint":"Thrust","off":false,"held":false,"focus":"space","warp":"1×","message":"Ground ahead · Thrust away from the surface"}
+mission ["\n    \n    \n    Flight logGround ahead · Thrust away from the surface\n  "]
+press {"n":680,"power":"100%","fuel":"5894 kg","hint":"Thrust","off":false,"held":false,"focus":"space","warp":"1×","message":"Ground ahead · Thrust away from the surface"}
+held {"n":696,"power":"100%","fuel":"5879 kg","hint":"Thrust","off":false,"held":false,"focus":"space","warp":"1×","message":"Ground ahead · Thrust away from the surface"}
+4s {"n":952,"power":"100%","fuel":"5662 kg","hint":"Thrust","off":false,"held":false,"focus":"space","warp":"1×","message":"Impact risk · Check periapsis"}
+lift {"n":968,"power":"0%","fuel":"5646 kg","hint":"Thrust","off":false,"held":false,"focus":"space","warp":"1×","message":"Impact risk · Check periapsis"}
+input [[672,"keydown","space","Space"],[952,"keyup","space","Space"]]
+BEGIN warp-pad webkit 2026-12-31T12:32:21.529Z
+at speed {"n":56,"power":"0%","fuel":"5900 kg","hint":"Thrust","off":false,"held":false,"focus":"space","warp":"100×","message":"Flight recovered"}
+brake {"n":664,"power":"0%","fuel":"5900 kg","hint":"Thrust","off":false,"held":false,"focus":"space","warp":"1×","message":"Ground ahead · Thrust away from the surface"}
+mission ["\n    \n    \n    Flight logGround ahead · Thrust away from the surface\n  "]
+press {"n":680,"power":"100%","fuel":"5894 kg","hint":"Thrust","off":false,"held":false,"focus":"space","warp":"1×","message":"Ground ahead · Thrust away from the surface"}
+held {"n":696,"power":"100%","fuel":"5879 kg","hint":"Thrust","off":false,"held":false,"focus":"space","warp":"1×","message":"Ground ahead · Thrust away from the surface"}
+4s {"n":952,"power":"100%","fuel":"5647 kg","hint":"Thrust","off":false,"held":false,"focus":"space","warp":"1×","message":"Impact risk · Check periapsis"}
+lift {"n":968,"power":"0%","fuel":"5646 kg","hint":"Thrust","off":false,"held":false,"focus":"space","warp":"1×","message":"Impact risk · Check periapsis"}
+input []
+BEGIN warp-mouse webkit 2026-12-31T12:32:31.174Z
+at speed {"n":56,"power":"0%","fuel":"5900 kg","hint":"Thrust","off":false,"held":false,"focus":"space","warp":"100×","message":"Flight recovered"}
+brake {"n":664,"power":"0%","fuel":"5900 kg","hint":"Thrust","off":false,"held":false,"focus":"space","warp":"1×","message":"Ground ahead · Thrust away from the surface"}
+mission ["\n    \n    \n    Flight logGround ahead · Thrust away from the surface\n  "]
+press {"n":680,"power":"100%","fuel":"5894 kg","hint":"Thrust","off":false,"held":true,"focus":"space","warp":"1×","message":"Ground ahead · Thrust away from the surface"}
+held {"n":696,"power":"100%","fuel":"5894 kg","hint":"Thrust","off":false,"held":true,"focus":"space","warp":"1×","message":"Ground ahead · Thrust away from the surface"}
+4s {"n":952,"power":"100%","fuel":"5654 kg","hint":"Thrust","off":false,"held":true,"focus":"space","warp":"1×","message":"Impact risk · Check periapsis"}
+lift {"n":968,"power":"0%","fuel":"5646 kg","hint":"Thrust","off":false,"held":false,"focus":"space","warp":"1×","message":"Impact risk · Check periapsis"}
+input [[672,"pointerdown","thrust","mouse"],[952,"gotpointercapture","thrust","mouse"],[952,"pointerup","thrust","mouse"],[952,"lostpointercapture","thrust","mouse"]]

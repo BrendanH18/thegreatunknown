@@ -1,0 +1,39 @@
+Seed 1, 60 Hz. Manual. The first hold starts at or just below the threshold.
+id/site             gap   down   drift  hold threshold (m, m/s)
+Deimos 15 10        .34   1.90    0     .13
+Enceladus 35 -79    .35   1.30   .30    .11
+Moon 45 -86         .65   1.30   .24    .41
+Mars 9 40           .65   1.30   .24    .41
+
+Physical sources use createInput. Dispatch sends the throttle action directly, bypassing the tray.
+Hold continues through contact. Lift and keyboard Cut occur 22 ticks after first settling.
+Late releases after 2 ticks then presses after 22 ticks. For a real landing the harness sends
+Launch to the deck at support without the additional physical release in play.ts.
+Final = 120 ticks after free flight or 36 after Launch. Power is 0 to 1.
+Old is 79fd5e8a (scratch copy with all 7 differing source hashes checked). New is fdc5cb27.
+
+body       source   style  grip hit unloaded exit/tick       max settling   old (gap/power)   new (gap/power)
+deimos     key      hold      8    9   1521   clear  1531             0     5.039 / 0.000      24.594 / 1.000
+deimos     key      lift      8    9   1521   clear  1531             0     5.039 / 0.000       5.039 / 0.000
+deimos     key      late      8    9   1521   clear  1531             0    24.594 / 1.000      24.594 / 1.000
+deimos     key      cut       8    9   1521   clear  1531             0     5.039 / 0.000       5.039 / 0.000
+deimos     pad      hold      8    9   1521   clear  1531             0     5.039 / 0.000      24.594 / 1.000
+deimos     pad      lift      8    9   1521   clear  1531             0     5.039 / 0.000       5.039 / 0.000
+deimos     pad      late      8    9   1521   clear  1531             0    24.594 / 1.000      24.594 / 1.000
+deimos     pad      cut       8    9   1521   clear  1531             0     5.039 / 0.000       5.039 / 0.000
+deimos     dispatch hold      8    9   1521   clear  1531             0     5.039 / 0.000      24.594 / 1.000
+deimos     dispatch lift      8    9   1521   clear  1531             0     5.039 / 0.000       5.039 / 0.000
+deimos     dispatch late      8    9   1521   clear  1531             0    24.594 / 1.000      24.594 / 1.000
+deimos     dispatch cut       8    9   1521   clear  1531             0     5.039 / 0.000       5.039 / 0.000
+enceladus  key      hold     12   14    166   landed  465             0     0.663 / 0.197       0.663 / 0.197
+enceladus  key      late     12   14    166   landed  465             0     1.773 / 1.000       0.663 / 0.197
+enceladus  pad      hold     12   14    166   landed  465             0     0.663 / 0.197       0.663 / 0.197
+enceladus  pad      late     12   14    166   landed  465             0     1.773 / 1.000       0.663 / 0.197
+moon       key      hold     11   15      5   landed  327             0     0.656 / 0.348       0.656 / 0.348
+moon       key      late     11   15      5   landed  327             0     1.509 / 1.000       0.656 / 0.348
+moon       pad      hold     11   15      5   landed  327             0     0.656 / 0.348       0.656 / 0.348
+moon       pad      late     11   15      5   landed  327             0     1.509 / 1.000       0.656 / 0.348
+mars       key      hold     11   12      2   landed  291             0     0.677 / 0.557       0.677 / 0.557
+mars       key      late     11   12      2   landed  291             0     1.172 / 1.000       0.677 / 0.557
+mars       pad      hold     11   12      2   landed  291             0     0.677 / 0.557       0.677 / 0.557
+mars       pad      late     11   12      2   landed  291             0     1.172 / 1.000       0.677 / 0.557
