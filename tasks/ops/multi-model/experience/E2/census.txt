@@ -1,0 +1,240 @@
+// E2 census. Runs in the Boat sandbox only, bundled with rolldown from ~/e2/src.
+// Usage: node census.mjs <shard> <shards> <out.jsonl> <census|quotes>
+// census: every system, no quotes. quotes: the first 18 of each survey list and the 112 nearest stars.
+// Uses the game's own survey(), insertion(), createTransfer().quote(), descentProblem().
+// The only change to the game source: engineExhaust() reads globalThis.__isp.
+import { appendFileSync, readFileSync, writeFileSync } from 'node:fs'
+import { createTransfer } from './src/autopilot/transfer'
+import { arrivalHeight, jumpArrival, parkingRadius } from './src/autopilot/orbits'
+import { leastTransfer } from './src/autopilot/route'
+import { descentProblem } from './src/autopilot/surface'
+import { climbCost, visit } from './src/autopilot/surfaceThrust'
+import type { Body, Destination, GravitySource, Ship, StarSystem, Voyage } from './src/core/contracts'
+import { fieldWorld } from './src/core/missions'
+import { createRandom } from './src/core/random'
+import { arrivalTime, circularStart } from './src/flight/arrival'
+import { survey } from './src/flight/atlasRouteStars'
+import { checkOrbit, flightSurface, insertion } from './src/flight/journeyOrbit'
+import { createProgression } from './src/game'
+import { needsReturnPlan } from './src/game/missionOffers'
+import { dustRange, scanRange } from './src/game/payload'
+import { createEphemeris } from './src/physics'
+import { flightReliefBound } from './src/planet/flightGround'
+import { regions } from './src/universe/atlasRegions'
+import { sideMetres } from './src/universe/starSchema'
+import { starsJob } from './src/universe/stars.worker'
+
+const g: any = globalThis
+const [shard, shards, out] = [Number(process.argv[2]), Number(process.argv[3]), process.argv[4]!]
+const quotes = process.argv[5] === 'quotes'
+const CUT = 14_000 // m/s. leastTransfer() is a lower bound, and a full tank at 900 s holds 12,235.
+const cat = readFileSync('public/catalogue/hyg-4.4.bin')
+g.fetch = async () => new Response(cat)
+const jobs: any = { submit: async (job: any) => starsJob(job), stats: () => ({}), dispose() {} }
+const signal = new AbortController().signal
+const time = arrivalTime + 901.25
+const TODAY = [450, 465, 480, 495]
+const NEW = [450, 465, 600, 900]
+const g0 = 9.80665
+const earth = 6371000
+const dry = 6000
+
+function look(b: Body, starK: number) {
+  if (b.kind !== 'rocky') return b.kind
+  if (/\/p\d+$/.test(b.parentId!)) return 'pale' // moon of a planet
+  const R = b.radius / earth
+  const rho = b.mass / ((4 / 3) * Math.PI * b.radius ** 3)
+  if (b.temperature >= 600) return 'scorched'
+  if (starK < 5300 && R >= 0.8 && R <= 1.2) return 'rust'
+  if (rho < 0.7 * (4100 + 1400 * R * R)) return 'pale'
+  if (R >= 1.2) return 'basalt'
+  return 'weathered'
+}
+
+const finish = (work: Generator<void, any, void>) => {
+  for (;;) {
+    const s = work.next()
+    if (s.done) return s.value
+  }
+}
+
+// Same test as jumpArrival() for each planet, then the game's checkOrbit().
+function safe(system: StarSystem, tree: any, s: GravitySource) {
+  const { body, soi } = s
+  if (body.kind === 'star') return false
+  const r = body.radius + arrivalHeight(body)
+  if (r >= 0.3 * soi || (body.rings && r >= body.rings[0])) return false
+  if (tree.sources.some(({ body: m, soi: e }: GravitySource) => m.parentId === body.id && m.orbit && m.orbit.periapsis - e <= r)) return false
+  try {
+    checkOrbit(system, circularStart(body, time, arrivalHeight(body), 20, 10, 47), time)
+    return true
+  } catch { return false }
+}
+
+function park(system: StarSystem, b: Body, height: number, fuel = 18_000) {
+  const ship = circularStart(b, time, height, 20, 10, 47)
+  ship.fuel = fuel
+  return ship
+}
+
+function quote(system: StarSystem, tree: any, ship: Ship, target: string, isp: number, terrain: any) {
+  g.__isp = [isp, isp, isp, isp]
+  ship.deltaV = isp * g0 * Math.log1p(ship.fuel / dry)
+  const s = { time, ship, level: 0, nodes: [], tree, terrain } as any
+  try {
+    return finish(createTransfer({ program: 'transfer', targetId: target } as any, system.bodies).quote(s))
+  } catch (e) { return { ok: false, reason: 'ERR ' + (e as Error).message } }
+}
+
+// Landing ability with `fuel` aboard, from a parking orbit, at one Isp.
+function landing(tree: any, s: GravitySource, ship: Ship, isp: number, terrain: any) {
+  const b = s.body
+  if (b.atmosphere || b.kind === 'gas' || b.kind === 'star') return 'no'
+  g.__isp = [isp, isp, isp, isp]
+  ship.deltaV = isp * g0 * Math.log1p(ship.fuel / dry)
+  const p = descentProblem({ tree, ship, terrain } as any, 100)
+  const parking = parkingRadius(s, terrain)
+  if (!parking) return 'no'
+  const r = Math.hypot(ship.position.x, ship.position.y, ship.position.z)
+  const v = Math.hypot(ship.velocity.x, ship.velocity.y, ship.velocity.z)
+  const brake = Math.sqrt(v * v + Math.max(0, 2 * b.mu * (1 / b.radius - 1 / r)))
+  const grav = b.mu / b.radius ** 2
+  const mass = dry + ship.fuel
+  const down = brake + visit * grav
+  const atGround = mass * Math.exp(-down / (isp * g0))
+  const canTouch = ship.deltaV >= down && 240_000 / atGround > 1.2 * grav
+  const left = Math.max(0, atGround - dry)
+  const back = left > 0 && isp * g0 * Math.log1p(left / dry) >= climbCost(b.mu, b.radius, parking, 0, 0, 240_000 / atGround)
+  // auto = Autopilot will take it down and bring it back. touch = by hand, and stuck or not.
+  const auto = typeof p !== 'string'
+  // No orbit, but a hop clear of the highest terrain and one 500 kg jump: the game's "jump away" route.
+  const grav1 = Math.max(0.1, 1 - grav / (240_000 / atGround))
+  const hop = Math.sqrt(2 * grav * (flightReliefBound(b) + 5000)) / grav1
+  const jump = !back && left > 500 && isp * g0 * Math.log((dry + left) / (dry + 500)) >= hop
+  return (auto ? 'auto' : typeof p === 'string' && /heavy/.test(p) ? 'heavy' : 'refused') + (canTouch ? (back ? '+back' : jump ? '+jumponly' : '+trapped') : '+cannotland')
+}
+
+async function study(voyage: Voyage, id: string, group: string, seed: number, rank: number) {
+  const destination = (await voyage.resolve(id)) as Destination | undefined
+  if (!destination?.available) return
+  const system = voyage.system(destination.star)
+  const terrain = flightSurface(seed)
+  let ship: Ship
+  try { ship = insertion(system, destination, time) } catch { return { group, seed, rank, id, arrival: null } }
+  const tree: any = createEphemeris(system)
+  tree.sample(time)
+  const starK = system.star.temperature
+  const source = tree.sources.find((s: any) => s.body.id === ship.frameId)
+  const b: Body = source.body
+  const brief = (s: GravitySource) => {
+    const x = s.body
+    return {
+      id: x.id.split('/').slice(-2).join('/'), kind: x.kind, look: look(x, starK), K: Math.round(x.temperature),
+      R: +(x.radius / earth).toFixed(3), g: +(x.mu / x.radius ** 2).toFixed(2), rings: !!x.rings,
+      moon: x.parentId !== system.star.id, parent: x.parentId!.split('/').slice(-1)[0],
+      safe: x.parentId === system.star.id ? safe(system, tree, s) : false,
+      room400: x.radius + arrivalHeight(x) < 0.3 * s.soi, park: parkingRadius(s, terrain) !== null,
+      field: fieldWorld(x) && !x.atmosphere,
+    }
+  }
+  const all = tree.sources.filter((s: any) => s.body.kind !== 'star' && !s.body.id.endsWith('/binary/b'))
+  const height = Math.hypot(ship.position.x, ship.position.y, ship.position.z) - b.radius
+  const row: any = {
+    group, seed, rank, id, starK: Math.round(starK),
+    au: +(Math.hypot(destination.star.position.x, destination.star.position.y, destination.star.position.z) / sideMetres * 10).toFixed(1),
+    arrival: b.kind === 'star' ? 'star' : b.id.split('/').slice(-2).join('/'),
+    listed: b.kind !== 'star' && height >= 0 && height <= Math.min(scanRange(0), dustRange(b)),
+    worlds: all.map(brief), quotes: [] as any[], land: {} as any, plan: {} as any,
+  }
+  if (b.kind === 'star') return row
+  if (!quotes) for (const x of row.worlds) { const s = all.find((s: any) => s.body.id.endsWith('/' + x.id)); if (!x.moon && x.safe && !s.body.atmosphere && x.kind !== 'gas') x.land = Object.fromEntries([450, 480, 495, 600, 900].map((isp) => [isp, landing(tree, s, park(system, s.body, arrivalHeight(s.body), 17_500), isp, terrain)])) }
+  // Landing on the arrival world itself, from the arrival orbit, after a 500 kg fare.
+  for (const isp of [450, 480, 495, 600, 900]) {
+    const s = { ...ship, fuel: 17_500 }
+    row.land[isp] = landing(tree, source, s as Ship, isp, terrain)
+  }
+  // needsReturnPlan() with the best engine of today and of D09, for every airless solid world.
+  for (const [name, table] of [['today', TODAY], ['new', NEW]] as const) {
+    g.__isp = table
+    row.plan[name] = all.filter((s: any) => fieldWorld(s.body) && !s.body.atmosphere)
+      .map((s: any) => [s.body.id.split('/').slice(-2).join('/'), needsReturnPlan({ primary: s, reliefBound: flightReliefBound(s.body), ship } as any)])
+  }
+  if (!quotes) return row
+  // Quotes: every other planet and own moon from the usual arrival, and own moons of each other safe planet.
+  const jobsQ: [GravitySource, Ship, GravitySource][] = []
+  for (const t of all) {
+    if (t === source) continue
+    if (t.body.parentId === system.star.id || t.body.parentId === b.id) jobsQ.push([source, { ...ship, fuel: 18_000 }, t])
+  }
+  for (const p of all) {
+    if (p === source || p.body.parentId !== system.star.id || !safe(system, tree, p)) continue
+    for (const t of all) if (t.body.parentId === p.body.id) jobsQ.push([p, park(system, p.body, arrivalHeight(p.body)), t])
+  }
+  for (const [from, s, t] of jobsQ) {
+    const parking = parkingRadius(t, terrain)
+    const r = from.body.radius + arrivalHeight(from.body)
+    const q: any = { from: from.body.id.split('/').slice(-1)[0], to: t.body.id.split('/').slice(-2).join('/'), kind: t.body.kind, hop: t.body.parentId === from.body.id ? 'moon' : 'planet', least: parking ? Math.round(leastTransfer(tree.sources, from, t, r, parking)) : null, r: {} }
+    const ask = (isp: number) => {
+      const res = quote(system, tree, s, t.body.id, isp, terrain)
+      const have = isp * g0 * Math.log(4)
+      const need = res.ok ? res.quote.deltaV : res.shortfallDeltaV ? have - 25 + res.shortfallDeltaV : null
+      const rec: any = { ok: res.ok, need: need && Math.round(need), risk: res.ok && !!res.quote.captureRisk, days: res.ok ? Math.round((res.quote.arrival - time) / 86400) : null, why: res.ok ? undefined : res.reason.replace(/[\d,]+/g, '#').slice(0, 60) }
+      if (res.ok && parking) {
+        const fuel = 24_000 * Math.exp(-res.quote.deltaV / (isp * g0)) - dry
+        rec.fuel = Math.round(fuel)
+        rec.land = landing(tree, t, { ...circularStart(t.body, time, parking - t.body.radius, 20, 10, 47), fuel: Math.max(0, fuel) } as Ship, isp, terrain)
+      }
+      q.r[isp] = rec
+      return res.ok
+    }
+    if (q.least !== null && q.least > CUT) { q.r = null; row.quotes.push(q); continue }
+    // Skip levels only where the answer follows from a neighbour level.
+    if (ask(900)) { if (!ask(450)) for (const i of [465, 480, 495, 600]) ask(i); else for (const i of [495, 600]) ask(i) }
+    row.quotes.push(q)
+  }
+  return row
+}
+
+async function main() {
+  writeFileSync(out, '')
+  const t0 = Date.now()
+  const list: [string, number, string][] = []
+  // Sol and the first Great Unknown launch share seed 1. Rerolled Unknown starts use random seeds.
+  const seeds = [1, 42, ...Array.from({ length: 22 }, (_, i) => Math.floor(createRandom(2026).fork('e2/' + i).next() * 2 ** 32))]
+  let n = 0
+  const mine = () => n++ % shards === shard
+  if (process.env.FROM) seeds.length = 1 // top-up run: only the nearest stars from rank FROM
+  for (const seed of seeds) for (const mode of (seed === 1 ? ['sol', 'unknown'] : ['unknown']) as any[]) {
+    const journal = createProgression(mode, seed).journal
+    const { voyage, stars } = await survey(journal, createRandom(seed), jobs, signal)
+    const observed = stars.findIndex((s) => s.id.startsWith('gen/'))
+    const put = async (id: string, group: string, rank: number) => {
+      if (!mine()) return true
+      const row = await study(voyage, id, group, seed, rank)
+      if (row) appendFileSync(out, JSON.stringify(row) + '\n')
+      return row
+    }
+    if (mode === 'unknown' && !process.env.FROM) { // the start itself
+      await put(voyage.home.id, 'home', 0)
+    }
+    if (mode === 'sol' || seed !== 1) {
+      let rank = 0
+      for (const s of stars.slice(observed)) {
+        if (s.id === voyage.home.id) continue
+        if (quotes && (process.env.FROM || rank >= 18)) break
+        await put(s.id, mode === 'sol' ? 'sol-survey' : 'unknown-survey', rank++)
+      }
+    }
+    if (mode === 'sol') {
+      const d = (s: any) => Math.hypot(s.position.x, s.position.y, s.position.z)
+      const near = stars.slice(0, observed).filter((s) => s.id !== 'sun').sort((a, b) => d(a) - d(b))
+      let rank = 0
+      for (const s of near) { if (rank >= (quotes ? 112 : 200)) break; if (!voyage.canVisit((await voyage.resolve(s.id))!.star)) continue; const at = rank++; if (at < Number(process.env.FROM ?? 0)) continue; await put(s.id, 'sol-nearby', at) }
+      rank = 0
+      if (!quotes) for (const [, target] of regions) for (const s of (await voyage.cell(...(target as [number, number, number]))).slice(0, 5)) await put(s.id, 'sol-regions', rank++)
+    }
+    voyage.dispose()
+    console.log(shard, mode, seed, ((Date.now() - t0) / 1000).toFixed(0) + ' s')
+  }
+}
+main().then(() => process.exit(0), (e) => { console.error(e); process.exit(1) })

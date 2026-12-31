@@ -1,0 +1,202 @@
+systems 1107 no arrival 0
+Counter({'unknown-survey': 830, 'sol-nearby': 200, 'sol-survey': 40, 'home': 24, 'sol-regions': 13})
+
+Q1 arrival kind
+all 1083 | rocky 100.0%
+sol-survey 40 | rocky 100.0%
+sol-nearby 200 | rocky 100.0%
+sol-regions 13 | rocky 100.0%
+unknown-survey 830 | rocky 100.0%
+first6 144 | rocky 100.0%
+weighted rocky 100.0%
+arrival K p10 p50 p90 329 389 532
+arrival not first planet formed 7
+
+Q1 system holds, and with a safe arrival orbit
+all ice planet has 75% weighted 76% safe 100% room at 400km 100% autopilot parking 100%
+all ice moon has 71% weighted 69% safe 0% room at 400km 72% autopilot parking 100%
+all ocean has 7% weighted 8% safe 100% room at 400km 100% autopilot parking 100%
+all lava moon has 11% weighted 11% safe 0% room at 400km 0% autopilot parking 100%
+all gas giant has 38% weighted 36% safe 100% room at 400km 100% autopilot parking 100%
+all rings has 15% weighted 15% safe 100% room at 400km 100% autopilot parking 100%
+all any different kind with safe orbit 86%
+first6 ice planet has 78% weighted 78% safe 100% room at 400km 100% autopilot parking 100%
+first6 ice moon has 70% weighted 70% safe 0% room at 400km 75% autopilot parking 100%
+first6 ocean has 8% weighted 8% safe 100% room at 400km 100% autopilot parking 100%
+first6 lava moon has 8% weighted 8% safe 0% room at 400km 0% autopilot parking 100%
+first6 gas giant has 36% weighted 36% safe 100% room at 400km 100% autopilot parking 100%
+first6 rings has 17% weighted 17% safe 100% room at 400km 100% autopilot parking 100%
+first6 any different kind with safe orbit 90%
+moons counted safe Counter({0: 1083})
+
+Q2 look shares
+all weathered 34.3% rust 27.6% basalt 17.5% pale 16.9% scorched 3.8%
+sol-survey rust 32.5% pale 22.5% weathered 22.5% basalt 20.0% scorched 2.5%
+sol-nearby weathered 42.5% rust 23.5% pale 16.0% basalt 14.0% scorched 4.0%
+sol-regions weathered 30.8% pale 23.1% rust 23.1% basalt 15.4% scorched 7.7%
+unknown-survey weathered 32.9% rust 28.4% basalt 18.2% pale 16.7% scorched 3.7%
+first6 weathered 37.5% rust 23.6% basalt 19.4% pale 16.0% scorched 3.5%
+weighted weathered 34.0% rust 26.9% basalt 18.3% pale 17.1% scorched 3.7%
+all rocky incl moons 4908 Counter({'pale': 1987, 'weathered': 1305, 'rust': 931, 'basalt': 644, 'scorched': 41})
+rocky planets 3524 {'basalt': '18%', 'rust': '26%', 'weathered': '37%', 'pale': '17%', 'scorched': '1%'}
+rocky arrivals {'pale': '17%', 'weathered': '34%', 'rust': '28%', 'basalt': '17%', 'scorched': '4%'}
+survey kind today blocks of five 164 distinct {1: 164} all same 100% all different 0% same twice running 100%
+nearby kind today blocks of five 40 distinct {1: 40} all same 100% all different 0% same twice running 100%
+  first five per start kind today all same 24 all different 0 mean distinct 1.0 of 24
+  Sol/seed 1 first ten: ['rocky', 'rocky', 'rocky', 'rocky', 'rocky', 'rocky', 'rocky', 'rocky', 'rocky', 'rocky']
+survey look D07 blocks of five 164 distinct {2: 30, 3: 83, 4: 49, 5: 2} all same 0% all different 1% same twice running 25%
+nearby look D07 blocks of five 40 distinct {1: 1, 2: 8, 3: 19, 4: 12} all same 2% all different 0% same twice running 28%
+  first five per start look D07 all same 0 all different 1 mean distinct 3.0 of 24
+  Sol/seed 1 first ten: ['pale', 'basalt', 'rust', 'scorched', 'pale', 'rust', 'pale', 'weathered', 'pale', 'basalt']
+
+Alternatives (rocky arrivals)
+D07 | arrivals weathered 34.2% rust 27.8% basalt 17.4% pale 16.9% scorched 3.8% | weighted weathered 33.9% rust 27.0% basalt 18.2% pale 17.1% scorched 3.7%
+    blocks of five 164 distinct {2: 30, 3: 83, 4: 49, 5: 2} all same 0% all different 1% same twice running 25%
+(550, 5300, 0.8, 1.2, 0.7, 1.2) | arrivals weathered 32.9% rust 26.1% basalt 16.5% pale 16.2% scorched 8.3% | weighted weathered 32.9% rust 26.0% basalt 17.4% pale 16.3% scorched 7.4%
+    blocks of five 164 distinct {2: 27, 3: 78, 4: 55, 5: 4} all same 0% all different 2% same twice running 23%
+(520, 5300, 0.8, 1.2, 0.7, 1.2) | arrivals weathered 30.9% rust 25.3% basalt 16.2% pale 15.7% scorched 11.9% | weighted weathered 30.6% rust 24.9% basalt 17.2% pale 15.7% scorched 11.6%
+    blocks of five 164 distinct {2: 22, 3: 82, 4: 53, 5: 7} all same 0% all different 4% same twice running 22%
+(520, 5300, 0.8, 1.15, 0.72, 1.15) | arrivals weathered 30.1% rust 21.9% pale 18.1% basalt 18.0% scorched 11.9% | weighted weathered 29.8% rust 21.9% pale 18.7% basalt 17.9% scorched 11.6%
+    blocks of five 164 distinct {2: 20, 3: 80, 4: 56, 5: 8} all same 0% all different 5% same twice running 22%
+(500, 5300, 0.8, 1.1, 0.7, 1.2) | arrivals weathered 34.3% rust 18.6% pale 15.9% basalt 15.8% scorched 15.5% | weighted weathered 33.2% rust 18.9% basalt 16.5% pale 15.9% scorched 15.5%
+    blocks of five 164 distinct {2: 23, 3: 79, 4: 58, 5: 4} all same 0% all different 2% same twice running 23%
+(520, 5300, 0.7, 1.1, 0.72, 1.1) | arrivals weathered 24.9% rust 24.0% basalt 20.8% pale 18.4% scorched 11.9% | weighted weathered 25.6% rust 23.7% basalt 20.2% pale 18.9% scorched 11.6%
+    blocks of five 164 distinct {2: 17, 3: 84, 4: 56, 5: 7} all same 0% all different 4% same twice running 23%
+(500, 5300, 0.75, 1.1, 0.75, 1.1) | arrivals weathered 25.1% rust 21.2% pale 21.1% basalt 17.0% scorched 15.5% | weighted weathered 25.0% rust 21.6% pale 21.1% basalt 16.9% scorched 15.5%
+    blocks of five 164 distinct {2: 15, 3: 80, 4: 64, 5: 5} all same 0% all different 3% same twice running 22%
+
+Grid: limits with the most even arrivals
+(480, 5300, 0.7, 1.1, 0.74, 1.05) | arrivals weathered 22.1% rust 21.9% scorched 19.9% pale 18.9% basalt 17.3% | weighted weathered 22.6% rust 21.9% pale 19.7% scorched 19.1% basalt 16.7%
+    blocks of five 164 distinct {2: 16, 3: 79, 4: 67, 5: 2} all same 0% all different 1% same twice running 22%
+(480, 5300, 0.7, 1.1, 0.72, 1.05) | arrivals weathered 22.2% rust 21.9% scorched 19.9% basalt 19.3% pale 16.8% | weighted weathered 22.6% rust 21.9% scorched 19.1% basalt 18.5% pale 17.9%
+    blocks of five 164 distinct {2: 15, 3: 81, 4: 66, 5: 2} all same 0% all different 1% same twice running 22%
+(480, 5300, 0.7, 1.1, 0.74, 1.1) | arrivals weathered 22.5% rust 21.9% scorched 19.9% pale 18.9% basalt 16.8% | weighted weathered 22.9% rust 21.9% pale 19.7% scorched 19.1% basalt 16.4%
+    blocks of five 164 distinct {2: 17, 3: 77, 4: 68, 5: 2} all same 0% all different 1% same twice running 22%
+(480, 5300, 0.7, 1.1, 0.72, 1.1) | arrivals weathered 22.6% rust 21.9% scorched 19.9% basalt 18.8% pale 16.8% | weighted weathered 22.9% rust 21.9% scorched 19.1% basalt 18.2% pale 17.9%
+    blocks of five 164 distinct {2: 16, 3: 79, 4: 67, 5: 2} all same 0% all different 1% same twice running 22%
+
+star K below 5300 share of systems 84%
+
+Q3 choice at a star (safe planets)
+all choices {2: 5, 3: 78, 4: 264, 5: 288, 6: 232, 7: 165, 8: 44, 9: 7} mean 5.27 kinds {1: 148, 2: 586, 3: 333, 4: 16} looks {1: 12, 2: 123, 3: 424, 4: 380, 5: 129, 6: 15}
+  offers rocky 100%
+  offers ice 75%
+  offers gas 38%
+  offers ocean 7%
+  offers rings 15%
+  unsafe planets 7 Counter({('rocky', False): 7})
+first6 choices {2: 1, 3: 8, 4: 33, 5: 38, 6: 31, 7: 25, 8: 8} mean 5.37 kinds {1: 15, 2: 83, 3: 45, 4: 1} looks {2: 15, 3: 54, 4: 54, 5: 18, 6: 3}
+  offers rocky 100%
+  offers ice 78%
+  offers gas 36%
+  offers ocean 8%
+  offers rings 17%
+  unsafe planets 0 Counter()
+
+Q4b landing on the arrival world, 17,500 kg, by Isp (Autopilot + by hand)
+450 {'heavy+cannotland': '74%', 'refused+jumponly': '17%', 'heavy+trapped': '6%', 'refused+trapped': '3%', 'auto+back': '0%', 'heavy+jumponly': '0%'}
+480 {'heavy+cannotland': '71%', 'refused+jumponly': '18%', 'heavy+trapped': '8%', 'heavy+jumponly': '2%', 'refused+trapped': '1%', 'auto+back': '1%', 'auto+jumponly': '0%'}
+495 {'heavy+cannotland': '69%', 'refused+jumponly': '19%', 'heavy+trapped': '9%', 'heavy+jumponly': '2%', 'auto+back': '1%', 'refused+trapped': '0%'}
+600 {'heavy+cannotland': '54%', 'heavy+jumponly': '14%', 'refused+jumponly': '13%', 'heavy+trapped': '12%', 'auto+back': '6%', 'auto+jumponly': '0%'}
+900 {'heavy+jumponly': '42%', 'auto+back': '20%', 'heavy+trapped': '17%', 'heavy+cannotland': '14%', 'heavy+back': '7%'}
+all airless safe planets 5075
+450 {'heavy+cannotland': '57%', 'refused+jumponly': '22%', 'refused+cannotland': '8%', 'refused+trapped': '6%', 'heavy+trapped': '4%', 'auto+back': '4%', 'heavy+jumponly': '0%', 'auto+jumponly': '0%'}
+480 {'heavy+cannotland': '54%', 'refused+jumponly': '24%', 'heavy+trapped': '6%', 'refused+cannotland': '6%', 'auto+back': '5%', 'refused+trapped': '5%', 'heavy+jumponly': '1%', 'auto+jumponly': '0%'}
+495 {'heavy+cannotland': '53%', 'refused+jumponly': '24%', 'heavy+trapped': '6%', 'auto+back': '6%', 'refused+cannotland': '5%', 'refused+trapped': '5%', 'heavy+jumponly': '2%'}
+600 {'heavy+cannotland': '41%', 'refused+jumponly': '23%', 'auto+back': '13%', 'heavy+trapped': '11%', 'heavy+jumponly': '10%', 'refused+trapped': '3%', 'auto+jumponly': '0%', 'refused+cannotland': '0%'}
+900 {'heavy+jumponly': '35%', 'auto+back': '32%', 'heavy+trapped': '12%', 'heavy+cannotland': '9%', 'refused+jumponly': '7%', 'heavy+back': '5%', 'auto+jumponly': '0%'}
+needsReturnPlan true: today 27% new 1% of 8477
+
+Landing by kind, 17,500 kg
+rocky 3493 450 {'heavy+cannotland': '73%', 'refused+jumponly': '17%', 'heavy+trapped': '6%', 'refused+trapped': '4%', 'heavy+jumponly': '0%', 'auto+back': '0%'}
+rocky 3493 495 {'heavy+cannotland': '67%', 'refused+jumponly': '19%', 'heavy+trapped': '9%', 'heavy+jumponly': '3%', 'auto+back': '1%', 'refused+trapped': '1%'}
+rocky 3493 600 {'heavy+cannotland': '53%', 'heavy+jumponly': '14%', 'refused+jumponly': '13%', 'heavy+trapped': '12%', 'auto+back': '7%', 'auto+jumponly': '0%'}
+rocky 3493 900 {'heavy+jumponly': '41%', 'auto+back': '21%', 'heavy+trapped': '17%', 'heavy+cannotland': '13%', 'heavy+back': '7%'}
+ice 1582 450 {'refused+jumponly': '31%', 'refused+cannotland': '24%', 'heavy+cannotland': '21%', 'refused+trapped': '12%', 'auto+back': '12%', 'auto+jumponly': '0%'}
+ice 1582 495 {'refused+jumponly': '35%', 'heavy+cannotland': '21%', 'auto+back': '16%', 'refused+cannotland': '15%', 'refused+trapped': '13%'}
+ice 1582 600 {'refused+jumponly': '43%', 'auto+back': '26%', 'heavy+cannotland': '14%', 'refused+trapped': '10%', 'heavy+trapped': '7%', 'auto+jumponly': '0%', 'refused+cannotland': '0%'}
+ice 1582 900 {'auto+back': '55%', 'refused+jumponly': '24%', 'heavy+jumponly': '21%', 'auto+jumponly': '0%'}
+
+Hand landing, all approaches together (arrival worlds, 17,500 kg)
+arrival worlds 1083 450 {'cannotland': '74%', 'jumponly': '17%', 'trapped': '9%', 'back': '0%'} Autopilot down and up 0%
+arrival worlds 1083 480 {'cannotland': '71%', 'jumponly': '20%', 'trapped': '9%', 'back': '1%'} Autopilot down and up 1%
+arrival worlds 1083 495 {'cannotland': '69%', 'jumponly': '21%', 'trapped': '9%', 'back': '1%'} Autopilot down and up 1%
+arrival worlds 1083 600 {'cannotland': '54%', 'jumponly': '27%', 'trapped': '12%', 'back': '6%'} Autopilot down and up 7%
+arrival worlds 1083 900 {'jumponly': '42%', 'back': '27%', 'trapped': '17%', 'cannotland': '14%'} Autopilot down and up 20%
+all airless safe planets 5075 450 {'cannotland': '64%', 'jumponly': '22%', 'trapped': '10%', 'back': '4%'} Autopilot down and up 4%
+all airless safe planets 5075 480 {'cannotland': '60%', 'jumponly': '25%', 'trapped': '11%', 'back': '5%'} Autopilot down and up 5%
+all airless safe planets 5075 495 {'cannotland': '57%', 'jumponly': '26%', 'trapped': '11%', 'back': '6%'} Autopilot down and up 6%
+all airless safe planets 5075 600 {'cannotland': '41%', 'jumponly': '32%', 'trapped': '14%', 'back': '13%'} Autopilot down and up 13%
+all airless safe planets 5075 900 {'jumponly': '42%', 'back': '37%', 'trapped': '12%', 'cannotland': '9%'} Autopilot down and up 32%
+Cannot land today (495 s), trapped after landing at 900 s arrival worlds 188 of 1083 | at 600 s (against 480) 130
+Cannot land today (495 s), trapped after landing at 900 s all airless safe planets 608 of 5075 | at 600 s (against 480) 695
+examples from Sol list [('gen/1/10,0,0/0', 1.434, 11.73), ('gen/1/10,0,0/3', 1.271, 12.46), ('gen/1/0,0,10/1', 1.541, 11.35), ('gen/1/-11,0,0/0', 1.309, 11.31)]
+
+Choosing instead of taking the top row
+D07 limits | arrivals weathered 37.5% rust 23.6% basalt 19.4% pale 16.0% scorched 3.5% | weighted weathered 37.5% rust 23.6% basalt 19.4% pale 16.0% scorched 3.5%
+    blocks of five 164 distinct {2: 30, 3: 83, 4: 49, 5: 2} all same 0% all different 1% same twice running 25%
+  row where the fifth different arrival look appears: median 17 never 4 of 24
+  D08 choice at the first five stars, picking an unseen look: distinct Counter({5: 19, 4: 5})
+suggested 500/0.7-1.1/0.72/1.1 | arrivals weathered 27.1% rust 20.8% pale 18.8% basalt 17.4% scorched 16.0% | weighted weathered 27.1% rust 20.8% pale 18.8% basalt 17.4% scorched 16.0%
+    blocks of five 164 distinct {2: 16, 3: 81, 4: 62, 5: 5} all same 0% all different 3% same twice running 22%
+  row where the fifth different arrival look appears: median 12 never 1 of 24
+  D08 choice at the first five stars, picking an unseen look: distinct Counter({5: 21, 4: 3})
+first list of six holds ice, giant, ocean, rings: ['100%', '92%', '29%', '75%']
+
+Suggested limits over all arrivals
+500/0.7-1.1/0.72/1.1 | arrivals weathered 23.4% rust 23.2% basalt 20.2% pale 17.7% scorched 15.5% | weighted weathered 23.7% rust 22.9% basalt 19.5% pale 18.5% scorched 15.5%
+    blocks of five 164 distinct {2: 16, 3: 81, 4: 62, 5: 5} all same 0% all different 3% same twice running 22%
+systems 515 trips 3984
+
+ planet from the usual arrival 2235
+450 0.7% {'rocky': '1% of 1142', 'gas': '0% of 289', 'ice': '0% of 759', 'ocean': '7% of 45'} systems with at least one 3%
+465 1.1% {'rocky': '2% of 1142', 'gas': '0% of 289', 'ice': '0% of 759', 'ocean': '7% of 45'} systems with at least one 5%
+480 1.3% {'rocky': '2% of 1142', 'gas': '0% of 289', 'ice': '0% of 759', 'ocean': '11% of 45'} systems with at least one 6%
+495 1.4% {'rocky': '2% of 1142', 'gas': '0% of 289', 'ice': '0% of 759', 'ocean': '11% of 45'} systems with at least one 6%
+600 3.4% {'rocky': '6% of 1142', 'gas': '0% of 289', 'ice': '0% of 759', 'ocean': '16% of 45'} systems with at least one 15%
+900 14.2% {'rocky': '24% of 1142', 'gas': '7% of 289', 'ice': '1% of 759', 'ocean': '42% of 45'} systems with at least one 48%
+  arrive and land 450 {'refused+crash': 12, 'no': 3}
+  days median 307 capture risk 0
+  arrive and land 900 {'refused+crash': 278, 'refused+stuck': 1, 'no': 19}
+  days median 99 capture risk 6
+  arrive and land 600 {'refused+crash': 70, 'no': 7}
+  days median 172 capture risk 1
+
+ moon from the usual arrival 116
+450 87.9% {'rocky': '89% of 101', 'lava': '80% of 15'} systems with at least one 18%
+465 90.5% {'rocky': '91% of 101', 'lava': '87% of 15'} systems with at least one 18%
+480 93.1% {'rocky': '94% of 101', 'lava': '87% of 15'} systems with at least one 19%
+495 94.0% {'rocky': '95% of 101', 'lava': '87% of 15'} systems with at least one 19%
+600 100.0% {'rocky': '100% of 101', 'lava': '100% of 15'} systems with at least one 20%
+900 100.0% {'rocky': '100% of 101', 'lava': '100% of 15'} systems with at least one 20%
+  by planet kind {('rocky', '450'): '88% of 116', ('rocky', '495'): '94% of 116', ('rocky', '600'): '100% of 116', ('rocky', '900'): '100% of 116'}
+  arrive and land 450 {'auto+back': 80, 'refused+stuck': 11, 'refused+crash': 11}
+  days median 1 capture risk 0
+  arrive and land 900 {'auto+back': 116}
+  days median 1 capture risk 0
+  arrive and land 600 {'auto+back': 110, 'refused+stuck': 5, 'refused+crash': 1}
+  days median 1 capture risk 0
+
+ moon from another safe planet 1633
+450 71.0% {'ice': '60% of 983', 'rocky': '89% of 596', 'lava': '85% of 54'} systems with at least one 79%
+465 72.1% {'ice': '60% of 983', 'rocky': '92% of 596', 'lava': '85% of 54'} systems with at least one 80%
+480 73.2% {'ice': '60% of 983', 'rocky': '94% of 596', 'lava': '89% of 54'} systems with at least one 81%
+495 73.9% {'ice': '60% of 983', 'rocky': '96% of 596', 'lava': '91% of 54'} systems with at least one 81%
+600 77.5% {'ice': '63% of 983', 'rocky': '100% of 596', 'lava': '98% of 54'} systems with at least one 83%
+900 90.3% {'ice': '84% of 983', 'rocky': '100% of 596', 'lava': '100% of 54'} systems with at least one 86%
+  by planet kind {('gas', '450'): '0% of 398', ('gas', '495'): '0% of 398', ('gas', '600'): '8% of 398', ('gas', '900'): '60% of 398', ('ice', '450'): '100% of 585', ('ice', '495'): '100% of 585', ('ice', '600'): '100% of 585', ('ice', '900'): '100% of 585', ('ocean', '450'): '100% of 22', ('ocean', '495'): '100% of 22', ('ocean', '600'): '100% of 22', ('ocean', '900'): '100% of 22', ('rocky', '450'): '88% of 628', ('rocky', '495'): '95% of 628', ('rocky', '600'): '100% of 628', ('rocky', '900'): '100% of 628'}
+  arrive and land 450 {'auto+back': 1035, 'refused+stuck': 55, 'refused+crash': 70}
+  days median 1 capture risk 0
+  arrive and land 900 {'refused+stuck': 68, 'auto+back': 1331, 'refused+crash': 75}
+  days median 1 capture risk 0
+  arrive and land 600 {'auto+back': 1209, 'refused+stuck': 21, 'refused+crash': 35}
+  days median 1 capture risk 0
+
+Landable moon in reach
+450 usual arrival 12% weighted 10% any safe arrival 75%
+495 usual arrival 14% weighted 13% any safe arrival 78%
+600 usual arrival 17% weighted 15% any safe arrival 81%
+900 usual arrival 17% weighted 15% any safe arrival 85%
+usual arrival has a moon at all 20%
+[(('rocky', True, True, 'auto+back', ''), 70), (('rocky', True, True, 'refused+stuck', ''), 11), (('lava', False, True, 'auto+back', ''), 10), (('rocky', True, False, None, 'Needs # m/s · # available after margins'), 9), (('rocky', True, True, 'refused+crash', ''), 9), (('lava', False, False, None, 'Needs # m/s · # available after margins'), 3), (('rocky', True, False, None, 'This needs # m/s · # m/s left'), 2), (('lava', False, True, 'refused+crash', ''), 2)]
+D08 rule 1.4 x ideal cost against the quote, 450 s: Counter({(True, True): 1098, (False, False): 487, (False, True): 164})

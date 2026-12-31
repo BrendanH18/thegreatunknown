@@ -1,0 +1,19 @@
+// E2 pictures. node shoot.mjs <port> <name> <body> [look] [arrive]   Playwright, software WebGL2.
+import { createRequire } from 'node:module'
+const { chromium } = createRequire('/home/user/tgu/package.json')('@playwright/test')
+const [port, name, body, look, arrive] = process.argv.slice(2)
+const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] })
+const page = await browser.newPage({ viewport: { width: 1280, height: 720 } })
+const errors = []
+page.on('pageerror', (e) => errors.push(String(e)))
+await page.addInitScript(([look, arrive]) => {
+  localStorage.setItem('thegreatunknown.settings.v1', JSON.stringify({ preset: 'low', scale: 1 }))
+  if (look && look !== '-') globalThis.__look = look
+  if (arrive === '1') globalThis.__arrive = true
+}, [look, arrive])
+await page.goto(`http://127.0.0.1:${port}/play?seed=1&body=${body}`)
+await page.locator('body[data-flight=active]').waitFor({ timeout: 90000 })
+await page.waitForTimeout(Number(process.env.WAIT ?? 12000))
+await page.screenshot({ path: `shots/${name}.jpg`, type: 'jpeg', quality: 80, timeout: 60000 })
+console.log(name, (await page.locator('body').innerText()).replace(/\s+/g, ' ').slice(0, 260), errors.slice(0, 2))
+await browser.close()

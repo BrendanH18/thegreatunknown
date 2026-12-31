@@ -1,0 +1,74 @@
+# E2 quote analysis: python3 quotes.py [infer]   (reads q?.jsonl)
+import json,glob,math,sys,collections as C
+rows={}
+for f in sorted(glob.glob('q*.jsonl')):
+    for l in open(f):
+        try: r=json.loads(l)
+        except ValueError: continue
+        rows[(r['group'],r['seed'],r['rank'],r['id'])]=r
+rows=[r for r in rows.values() if r['arrival'] and r['group']!='home'] # a start is not a jump
+have=lambda i,f=18000:i*9.80665*math.log((6000+f)/6000)
+if len(sys.argv)>1:
+    good=bad=0
+    for r in rows:
+        for q in r['quotes']:
+            if not q['r'] or '450' not in q['r'] or q['r']['450']['ok'] or not q['r']['450']['need']: continue
+            for i in('465','480','495','600'):
+                if i not in q['r']: continue
+                p=q['r']['450']['need']<=have(int(i))-25+1
+                if p==q['r'][i]['ok']: good+=1
+                else: bad+=1; print(i,round(have(int(i))),q['r']['450'],q['r'][i])
+    print('inferred right',good,'wrong',bad); 
+    why=C.Counter((i,x.get('why')) for r in rows for q in r['quotes'] if q['r'] for i,x in q['r'].items() if not x['ok']); print(why.most_common(12)); print(len(rows)); sys.exit()
+def reach(q,i):
+    if not q['r']: return False
+    if i in q['r']: return q['r'][i]['ok']
+    if not q['r'].get('900',{}).get('ok'): return False
+    b=q['r'].get('450')
+    if b is None: return None
+    if b['ok']: return True
+    return bool(b['need']) and b['need']<=have(int(i))-24
+kindof=lambda q:q['kind']
+print('systems',len(rows),'trips',sum(len(r['quotes']) for r in rows))
+for hop in('planet','moon'):
+  for only in(True,False) if hop=='moon' else (True,):
+    Q=[(r,q) for r in rows for q in r['quotes'] if q['hop']==hop and (q['from']==r['arrival'].split('/')[-1])==only]
+    print('\n',hop,'from the usual arrival' if only else 'from another safe planet',len(Q))
+    for i in('450','465','480','495','600','900'):
+        k=C.Counter(); t=C.Counter()
+        for r,q in Q: t[q['kind']]+=1; k[q['kind']]+=bool(reach(q,i))
+        s=len({id(r) for r,q in Q if reach(q,i)}); S=len(rows)
+        print(i,f"{100*sum(k.values())/max(1,len(Q)):.1f}%",{a:f'{100*k[a]/t[a]:.0f}% of {t[a]}' for a in t},'systems with at least one',f'{100*s/S:.0f}%')
+    fk=C.Counter(); ok=C.Counter()
+    if hop=='moon':
+        for r,q in Q:
+            f=next(w['kind'] for w in r['worlds'] if w['id'].split('/')[-1]==q['from']); fk[f]+=1
+            for i in('450','495','600','900'): ok[(f,i)]+=bool(reach(q,i))
+        print('  by planet kind',{(f,i):f'{100*v/fk[f]:.0f}% of {fk[f]}' for (f,i),v in sorted(ok.items())})
+    for i in('450','900','600'):
+        L=C.Counter(q['r'][i]['land'] for r,q in Q if q['r'] and i in q['r'] and q['r'][i].get('land') and q['kind']!='gas')
+        print('  arrive and land',i,dict(L))
+        d=sorted(q['r'][i]['days'] for r,q in Q if q['r'] and i in q['r'] and q['r'][i]['ok']); print('  days median',d[len(d)//2] if d else None,'capture risk',sum(q['r'][i]['risk'] for r,q in Q if q['r'] and i in q['r'] and q['r'][i]['ok']))
+def moonland(r,frm,i,fuel=17500):
+    # Quote fits 17,500 kg aboard (one 500 kg fare spent) and Autopilot takes the ship down and back.
+    for q in r['quotes']:
+        if q['hop']!='moon' or not frm(q) or not reach(q,i): continue
+        x=q['r'].get(i) or q['r'].get('495') or q['r'].get('600') or q['r'].get('900')
+        w=next(w for w in r['worlds'] if w['id']==q['to'])
+        if not w['field'] or w['kind'] in('lava','gas'): continue
+        if (q['r'].get(i,x)['need'] or 0)<=have(int(i),fuel) and 'auto+back' in x.get('land',''): yield q
+print('\nLandable moon in reach')
+W=sum(1/(1+r['rank']//6) for r in rows)
+for i in('450','495','600','900'):
+    a=[r for r in rows if any(True for _ in moonland(r,lambda q:q['from']==r['arrival'].split('/')[-1],i))]
+    b=[r for r in rows if any(True for _ in moonland(r,lambda q:True,i))]
+    print(i,'usual arrival',f'{100*len(a)/len(rows):.0f}%','weighted',f"{100*sum(1/(1+r['rank']//6) for r in a)/W:.0f}%",'any safe arrival',f'{100*len(b)/len(rows):.0f}%')
+print('usual arrival has a moon at all',f"{100*sum(any(w['moon'] and w['parent']==r['arrival'].split('/')[-1] for w in r['worlds']) for r in rows)/len(rows):.0f}%")
+m=C.Counter()
+for r in rows:
+    for q in r['quotes']:
+        if q['hop']=='moon' and q['from']==r['arrival'].split('/')[-1]:
+            w=next(w for w in r['worlds'] if w['id']==q['to']); x=(q['r'] or {}).get('450') or {}
+            m[(w['kind'],w['field'],x.get('ok'),x.get('land'),(x.get('why') or '')[:40])]+=1
+print(m.most_common(12))
+print('D08 rule 1.4 x ideal cost against the quote, 450 s:',C.Counter((1.4*q['least']<=have(450,17500),reach(q,'450')) for r in rows for q in r['quotes'] if q['least'] and q['hop']=='moon'))

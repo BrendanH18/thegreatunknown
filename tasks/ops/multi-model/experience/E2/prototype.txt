@@ -1,0 +1,30 @@
+# E2 picture prototype. Applied to the throwaway copy ~/e2 in the sandbox, never to the repository.
+# python3 prototype.py && npx vite build --outDir dist-e2
+import re
+def sub(p,a,b):
+    s=open(p).read(); assert a in s,(p,a); open(p,'w').write(s.replace(a,b,1))
+# 1. D07 palettes, switched for all rocky worlds by window.__look: [orbit colour, loose, cliff, high, roughness].
+P="""const e2: any = { scorched: [0x655b56, 0x5c524d, 0x2f2a29, 0x8a7f78, 0.9], rust: [0xa6533a, 0x9a4d35, 0x4a2a22, 0xc08a62, 0.9], pale: [0xcfcac0, 0xb9b4ab, 0x6f6b67, 0xe6e2da, 0.86], basalt: [0x6c7986, 0x5d6873, 0x33383e, 0x8b96a0, 0.78] }
+const e2look = () => e2[(globalThis as any).__look]
+"""
+sub('shaders/planet/ground.ts','type V = Node',P+'type V = Node')
+sub('shaders/planet/ground.ts','= profiles[kind]\n',"= kind === 'rocky' && e2look() ? e2look().slice(1) : profiles[kind]\n")
+sub('src/universe/planetary.ts','const materials = {',P+'const materials = {')
+sub('src/universe/planetary.ts',"const [composition, color, albedo] = materials[kind]","const [composition, plain, albedo] = materials[kind]\n  const color = kind === 'rocky' && e2look() ? e2look()[0] : plain")
+# 2. A Sandbox link opens at the height and sun angle of a jump arrival, with window.__arrive.
+sub('src/flight/journeyOrbit.ts',"""  const orbit = parkingOrbit(system, id)
+  if (!orbit) throw new RangeError('No clear orbit here')
+""","""  const orbit = parkingOrbit(system, id)
+  if (!orbit) throw new RangeError('No clear orbit here')
+  if ((globalThis as any).__arrive) {
+    const { tree, source } = orbit
+    const { body } = source
+    tree.sample(arrivalTime)
+    const d = starlight(body, tree.frame(system.star.id), source.frame, arrivalTime)
+    const lat = (Math.atan2(d.z, Math.hypot(d.x, d.y)) * 180) / Math.PI
+    const lon = (Math.atan2(d.y, d.x) * 180) / Math.PI - 35
+    const ship = circularStart(body, arrivalTime, arrivalHeight(body), lat, lon, 47)
+    checkOrbit(system, ship, arrivalTime)
+    return { ship, time: arrivalTime }
+  }
+""")

@@ -1,0 +1,152 @@
+# E2 analysis: python3 analyse.py  (reads c?.jsonl from census.mjs)
+import json,glob,collections as C,random
+rows=[json.loads(l) for f in sorted(glob.glob('c?.jsonl')) for l in open(f)]
+rows.sort(key=lambda r:(r['group'],r['seed'],r['rank']))
+pct=lambda a,b:f'{100*a/b:.0f}%' if b else '-'
+print('systems',len(rows),'no arrival',sum(r['arrival'] is None for r in rows))
+print(C.Counter(r['group'] for r in rows))
+ok=[r for r in rows if r['arrival']]
+def arr(r): return next((w for w in r['worlds'] if w['id']==r['arrival']),None)
+def lk(r): a=arr(r); return a['look'] if a else 'star'
+# Weight: 1/page, with six rows to a page of Survey targets. Home starts are not jumps.
+def wt(r): return 1/(1+r['rank']//6)
+jumps=[r for r in ok if r['group']!='home']
+G={'all':jumps,**{g:[r for r in jumps if r['group']==g] for g in ['sol-survey','sol-nearby','sol-regions','unknown-survey']},'first6':[r for r in jumps if r['rank']<6]}
+def dist(rs,f,w=lambda r:1):
+    c=C.Counter()
+    for r in rs: c[f(r)]+=w(r)
+    t=sum(c.values()); return ' '.join(f'{k} {100*v/t:.1f}%' for k,v in c.most_common())
+print('\nQ1 arrival kind')
+for g,rs in G.items(): print(g,len(rs),'|',dist(rs,lambda r:(arr(r) or {'kind':'star'})['kind']))
+print('weighted',dist(jumps,lambda r:(arr(r) or {'kind':'star'})['kind'],wt))
+K=sorted(arr(r)['K'] for r in jumps if arr(r)); print('arrival K p10 p50 p90',K[len(K)//10],K[len(K)//2],K[9*len(K)//10])
+print('arrival not first planet formed',sum(1 for r in jumps if arr(r) and arr(r)['id']!=next(w['id'] for w in r['worlds'] if not w['moon'])))
+print('\nQ1 system holds, and with a safe arrival orbit')
+tests={'ice planet':lambda w:w['kind']=='ice' and not w['moon'],'ice moon':lambda w:w['kind']=='ice' and w['moon'],'ocean':lambda w:w['kind']=='ocean','lava moon':lambda w:w['kind']=='lava','gas giant':lambda w:w['kind']=='gas','rings':lambda w:w['rings']}
+for rs,name in((jumps,'all'),(G['first6'],'first6')):
+  for t,f in tests.items():
+    has=[r for r in rs if any(f(w) for w in r['worlds'])]
+    s=[r for r in has if any(f(w) and w['safe'] for w in r['worlds'])]
+    other=[r for r in has if any(f(w) and w['id']!=r['arrival'] for w in r['worlds'])]
+    room=[r for r in has if any(f(w) and w['room400'] for w in r['worlds'])]
+    pk=[r for r in has if any(f(w) and w['park'] for w in r['worlds'])]
+    W=sum(map(wt,rs)); print(name,t,'has',pct(len(has),len(rs)),'weighted',pct(sum(map(wt,has)),W),'safe',pct(len(s),len(has)),'room at 400km',pct(len(room),len(has)),'autopilot parking',pct(len(pk),len(has)))
+  d=[r for r in rs if any(w['kind']!='rocky' and w['safe'] for w in r['worlds'])]
+  print(name,'any different kind with safe orbit',pct(len(d),len(rs)))
+n=C.Counter(sum(1 for w in r['worlds'] if w['kind']!='gas' and w['moon'] and w['safe']) for r in jumps); print('moons counted safe',n)
+print('\nQ2 look shares')
+for g,rs in G.items(): print(g,dist(rs,lk))
+print('weighted',dist(jumps,lk,wt))
+rk=[w for r in ok for w in r['worlds'] if w['kind']=='rocky']
+print('all rocky incl moons',len(rk),C.Counter(w['look'] for w in rk)); p=[w for w in rk if not w['moon']]
+print('rocky planets',len(p),{k:pct(v,len(p)) for k,v in C.Counter(w['look'] for w in p).items()})
+print('rocky arrivals',{k:pct(v,len([1 for r in jumps if (arr(r) or {}).get("kind")=="rocky"])) for k,v in C.Counter(lk(r) for r in jumps if (arr(r) or {}).get('kind')=='rocky').items()})
+def seqs(rs):
+    by=C.defaultdict(list)
+    for r in rs: by[(r['group'],r['seed'])].append(r)
+    return by
+def five(rs,f,label):
+    a=C.Counter(); same=diff=rep=tot=0
+    for k,v in seqs(rs).items():
+        v.sort(key=lambda r:r['rank'])
+        for i in range(0,len(v)-4,5):
+            s=[f(r) for r in v[i:i+5]]; n=len(set(s)); a[n]+=1; tot+=1; same+=n==1; diff+=n==5
+            rep+=sum(x==y for x,y in zip(s,s[1:]))
+    print(label,'blocks of five',tot,'distinct',dict(sorted(a.items())),'all same',pct(same,tot),'all different',pct(diff,tot),'same twice running',pct(rep,4*tot))
+sv=[r for r in jumps if 'survey' in r['group'] and r['listed']]
+for f,n in((lambda r:(arr(r) or {'kind':'star'})['kind'],'kind today'),(lk,'look D07')):
+    five(sv,f,'survey '+n); five(G['sol-nearby'],f,'nearby '+n)
+    first=[]
+    for k,v in seqs(sv).items(): first.append([f(r) for r in sorted(v,key=lambda r:r['rank'])[:5]])
+    print('  first five per start',n,'all same',sum(len(set(s))==1 for s in first),'all different',sum(len(set(s))==5 for s in first),'mean distinct',sum(len(set(s)) for s in first)/len(first),'of',len(first))
+    print('  Sol/seed 1 first ten:',[f(r) for r in sorted(seqs(sv)[('sol-survey',1)],key=lambda r:r['rank'])[:10]])
+# Alternative limits, on rocky first planets
+def alt(w,starK,rule):
+    if w['kind']!='rocky' or w['moon']: return w['look']
+    return rule(w['K'],starK,w['R'],w['g'])
+def rho(R,g): return g/(6.6743e-11*4/3*3.14159265*R*6371000)
+def mk(hot,cool,r0,r1,light,big):
+    def rule(K,s,R,g):
+        if K>=hot: return 'scorched'
+        if s<cool and r0<=R<=r1: return 'rust'
+        if rho(R,g)<light*(4100+1400*R*R): return 'pale'
+        if R>=big: return 'basalt'
+        return 'weathered'
+    return rule
+rs=[r for r in jumps if arr(r) and arr(r)['kind']=='rocky']
+def show(name,rule):
+    f=lambda r:alt(arr(r),r['starK'],rule) if arr(r) else 'star'
+    print(name,'| arrivals',dist(rs,f),'| weighted',dist(rs,f,wt)); five(sv,f,'   ')
+print('\nAlternatives (rocky arrivals)')
+show('D07',mk(600,5300,.8,1.2,.7,1.2))
+for a in [(550,5300,.8,1.2,.7,1.2),(520,5300,.8,1.2,.7,1.2),(520,5300,.8,1.15,.72,1.15),(500,5300,.8,1.1,.7,1.2),(520,5300,.7,1.1,.72,1.1),(500,5300,.75,1.1,.75,1.1)]: show(str(a),mk(*a))
+print('\nGrid: limits with the most even arrivals')
+best=[]
+for hot in (480,500,520,550,600):
+  for r0,r1 in ((.7,1.1),(.75,1.1),(.8,1.1),(.8,1.15),(.8,1.2),(.7,1.0),(.75,1.05)):
+    for light in (.68,.7,.72,.74,.76):
+      for big in (1.05,1.1,1.15,1.2):
+        f=mk(hot,5300,r0,r1,light,big); c=C.Counter(alt(arr(r),r['starK'],f) for r in rs); t=len(rs)
+        best.append((max(c.values())/t,-min(c.get(k,0) for k in('scorched','rust','pale','basalt','weathered'))/t,(hot,5300,r0,r1,light,big),dict(c)))
+best.sort(key=lambda x:x[0]+x[1])
+for b in best[:4]: show(str(b[2]),mk(*b[2]))
+print('\nstar K below 5300 share of systems',pct(sum(r['starK']<5300 for r in jumps),len(jumps)))
+print('\nQ3 choice at a star (safe planets)')
+for rs,name in((jumps,'all'),(G['first6'],'first6')):
+    S=[[w for w in r['worlds'] if w['safe']] for r in rs]
+    print(name,'choices',dict(sorted(C.Counter(len(s) for s in S).items())),'mean',round(sum(map(len,S))/len(S),2),'kinds',dict(sorted(C.Counter(len({w['kind'] for w in s}) for s in S).items())),'looks',dict(sorted(C.Counter(len({w['look'] for w in s}) for s in S).items())))
+    for k in ['rocky','ice','gas','ocean']: print('  offers',k,pct(sum(any(w['kind']==k for w in s) for s in S),len(S)))
+    print('  offers rings',pct(sum(any(w['rings'] for w in s) for s in S),len(S)))
+    unsafe=[w for r in rs for w in r['worlds'] if not w['moon'] and not w['safe']]; print('  unsafe planets',len(unsafe),C.Counter((w['kind'],w['rings']) for w in unsafe))
+print('\nQ4b landing on the arrival world, 17,500 kg, by Isp (Autopilot + by hand)')
+air=[r for r in jumps if arr(r) and arr(r)['kind'] in('rocky','ice','lava')]
+for isp in ['450','480','495','600','900']: print(isp,{k:pct(v,len(air)) for k,v in C.Counter(r['land'][isp] for r in air).most_common()})
+pl=[w for r in jumps for w in r['worlds'] if 'land' in w]
+print('all airless safe planets',len(pl))
+for isp in ['450','480','495','600','900']: print(isp,{k:pct(v,len(pl)) for k,v in C.Counter(w['land'][isp] for w in pl).most_common()})
+T=N=n=0
+for r in jumps:
+    if arr(r):
+        for (i,a),(j,b) in zip(r['plan']['today'],r['plan']['new']): n+=1; T+=a; N+=b
+print('needsReturnPlan true: today',pct(T,n),'new',pct(N,n),'of',n)
+print('\nLanding by kind, 17,500 kg')
+for k in('rocky','ice'):
+  q=[w for w in pl if w['kind']==k]
+  for isp in ['450','495','600','900']: print(k,len(q),isp,{a:pct(v,len(q)) for a,v in C.Counter(w['land'][isp] for w in q).most_common()})
+
+print('\nHand landing, all approaches together (arrival worlds, 17,500 kg)')
+for name,q,get in(('arrival worlds',air,lambda r,i:r['land'][i]),('all airless safe planets',pl,lambda w,i:w['land'][i])):
+    for i in ['450','480','495','600','900']: print(name,len(q),i,{a:pct(v,len(q)) for a,v in C.Counter(get(x,i).split('+')[1] for x in q).most_common()},'Autopilot down and up',pct(sum(get(x,i).startswith('auto') for x in q),len(q)))
+c=lambda x,i:x['land'][i].split('+')[1]
+for name,q in(('arrival worlds',[dict(land=r['land'],id=r['id'],w=arr(r)) for r in air]),('all airless safe planets',pl)):
+    print('Cannot land today (495 s), trapped after landing at 900 s',name,sum(c(x,'495')=='cannotland' and c(x,'900')=='trapped' for x in q),'of',len(q),'| at 600 s (against 480)',sum(c(x,'480')=='cannotland' and c(x,'600')=='trapped' for x in q))
+ex=[(r['id'],arr(r)['R'],arr(r)['g']) for r in air if r['group']=='sol-survey' and c(r,'495')=='cannotland' and c(r,'900')=='trapped']; print('examples from Sol list',ex[:4])
+print('\nChoosing instead of taking the top row')
+fn=mk(500,5300,.7,1.1,.72,1.1)
+for name,f in(('D07 limits',mk(600,5300,.8,1.2,.7,1.2)),('suggested 500/0.7-1.1/0.72/1.1',fn)):
+    show(name,f)
+    need=[];five_ok=0
+    for k,v in seqs(sv).items():
+        seen=[];
+        for i,r in enumerate(sorted(v,key=lambda r:r['rank'])):
+            l=alt(arr(r),r['starK'],f)
+            if l not in seen: seen.append(l)
+            if len(seen)==5: break
+        five_ok+=len(seen)==5; need.append(i+1 if len(seen)==5 else 99)
+    print('  row where the fifth different arrival look appears: median',sorted(need)[len(need)//2],'never',need.count(99),'of',len(need))
+    need=[]
+    for k,v in seqs(sv).items():
+        seen=[]
+        for i,r in enumerate(sorted(v,key=lambda r:r['rank'])):
+            new=next((x for x in(alt(w,r['starK'],f) for w in r['worlds'] if w['safe']) if x not in seen),None)
+            if new: seen.append(new)
+            if i==4: break
+        need.append(len(seen))
+    print('  D08 choice at the first five stars, picking an unseen look: distinct',C.Counter(need))
+six=[]
+for k,v in seqs(sv).items():
+    top=sorted(v,key=lambda r:r['rank'])[:6]
+    six.append((any(w['kind']=='ice' and w['safe'] for r in top for w in r['worlds']),any(w['kind']=='gas' for r in top for w in r['worlds']),any(w['kind']=='ocean' for r in top for w in r['worlds']),any(w['rings'] for r in top for w in r['worlds'])))
+print('first list of six holds ice, giant, ocean, rings:',[pct(sum(x[i] for x in six),len(six)) for i in range(4)])
+rs=[r for r in jumps if arr(r)]
+print('\nSuggested limits over all arrivals'); show('500/0.7-1.1/0.72/1.1',fn)
