@@ -80,8 +80,8 @@ export function descentRadius(source: GravitySource, parking: number) {
 export function farSide({ sources }: Pick<Ephemeris, 'sources'>, source: GravitySource) {
   let radius = ceilingRadius(source)
   for (const { body, soi } of sources) {
-    if (body.parentId !== source.body.id) continue
-    const near = body.orbit!.periapsis
+    if (body.parentId !== source.body.id || !body.orbit) continue
+    const near = body.orbit.periapsis
     if (soi > 0.1 * near) radius = Math.min(radius, 0.95 * (near - soi))
   }
   return radius

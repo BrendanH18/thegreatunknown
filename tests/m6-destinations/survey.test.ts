@@ -210,7 +210,12 @@ it.each([
           samples: [site, { ...site, longitude: 0.01 }],
           ledger: { active, reports: [] },
         }
-        expect(missionHint(back), mode).toBe('Out of range on one tank · Abandon mission')
+        // Sandbox can refuel between burns, so only Exploration is stuck here.
+        expect(missionHint(back), mode).toBe(
+          mode === 'sandbox'
+            ? 'Out of range on this tank · See Missions'
+            : 'Out of range on one tank · Abandon mission',
+        )
         expect(buildMissionBoard(back, [], '', false).active?.description).toContain(
           'is out of range on one tank',
         )

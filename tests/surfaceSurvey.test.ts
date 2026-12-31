@@ -476,6 +476,12 @@ it('asks a fast climb to slow before the impact warning names To orbit', async (
   deck.command({ type: 'cut' })
   deck.command({ type: 'close' })
   expect(strip()).toBe('Impact risk · Slow to 60 m/s')
+  // Service stays shut below the terrain bound, so the strip can't send a
+  // coasting pilot there yet.
+  play.assign('Coast clear · Service → Refuel')
+  expect(alert(play.present(1, 0), deck.active, deck.instruments()).warning).toBe(
+    'Impact risk · Coast clear',
+  )
   deck.command({ type: 'toggle' })
   await until(() => reading().vertical < 55, 60)
   deck.command({ type: 'close' })

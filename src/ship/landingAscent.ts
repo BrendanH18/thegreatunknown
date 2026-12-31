@@ -8,6 +8,7 @@ import type {
   LandingReading,
   Orbit,
   Ship,
+  Vec3,
 } from '../core/contracts'
 import { describe } from '../physics/conics'
 import { inner, norm } from '../physics/vectors'
@@ -22,6 +23,11 @@ export const ascentStartSpeed = 60
 /** Whether To orbit can take over at this height and motion. */
 export function canStartAscent(r: number, floor: number, vertical: number, drift: number) {
   return r <= floor && Math.abs(vertical) <= ascentStartSpeed && drift <= ascentStartSpeed
+}
+
+/** Whether the hull points up and steadily enough for To orbit. */
+export function canPointAscent(upright: number, turning: Borrowed<Vec3>) {
+  return upright >= 0.9 && norm(turning) <= 0.35
 }
 
 export function ascentGoal(body: Body, floor: number, ceiling: number) {
@@ -95,7 +101,7 @@ export function createLandingAscent(
     if (goal < floor + 5_000) return 'No room for a safe orbit'
     if (!canStartAscent(r, floor, vertical, Math.hypot(ground.east, ground.north)))
       return 'Start ascent from rest or a low hover'
-    if (upright < 0.9 || norm(ship.angularVelocity) > 0.35) return 'Level the ship before launch'
+    if (!canPointAscent(upright, ship.angularVelocity)) return 'Level the ship before launch'
     if (!(full > gravity)) return 'Too heavy to lift off'
     // Aim along the rotation of the surface. Save the plane, not the
     // local east bearing, which changes quickly near a pole.

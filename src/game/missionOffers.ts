@@ -31,6 +31,13 @@ export function needsReturnPlan({ primary, reliefBound, ship }: MissionScene['fl
   return ideal > engineExhaust(3) * Math.log1p(18_000 / ship.dryMass)
 }
 
+/** Sandbox shows a doubtful trip with a caution, since fuel and backups are
+ * free. Exploration waits until the usual estimate finds a way back. */
+function worthOffering(scene: MissionScene) {
+  const { via, tight, far } = returnRoute(scene)
+  return via !== 'none' && !far && (scene.journal.mode === 'sandbox' || !tight)
+}
+
 /** Rebuild on the paused board and again when accepting. Only the current
  * primary and destinations resolved by this voyage may issue an order. */
 export function missionOffers(scene: MissionScene, targets: readonly ReturnTarget[]) {
@@ -70,7 +77,7 @@ export function missionOffers(scene: MissionScene, targets: readonly ReturnTarge
     if (
       fieldWorld(body) &&
       (journal.mode === 'sandbox' || journal.upgrades.jump > 0 || !needsReturnPlan(flight)) &&
-      returnRoute(scene).via !== 'none'
+      worthOffering(scene)
     ) {
       if (samples.length <= sampleLimit - 2) offer('field')
       if (samples.length < sampleLimit) {

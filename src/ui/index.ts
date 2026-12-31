@@ -73,9 +73,10 @@ function leavingAction(planned: boolean, assignment = '') {
   if (planned) return assignment === bearingSteps.review ? 'Orbit → Review burn' : undefined
   if (assignment === bearingSteps.plan) return 'Orbit → Survey course'
   if (assignment.startsWith(climbSteps.sideways)) return climbSteps.sideways
+  if (assignment.startsWith('Coast clear')) return 'Coast clear'
   if (assignment.endsWith(climbSteps.refuel)) return 'Flights → ' + climbSteps.refuel
   if (assignment.startsWith(climbSteps.ascend)) return 'Landing → ' + climbSteps.ascend
-  // To orbit refuses until the ship slows or sinks, so name that first.
+  // To orbit refuses until the ship is level and slow, so name that first.
   const [first, then] = assignment.split(', then ')
   if (then === climbSteps.ascend) return first
 }

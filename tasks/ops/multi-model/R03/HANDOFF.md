@@ -1,8 +1,148 @@
 # R03 · Surface missions and the Great Unknown's targets
 
-Two passes. The second answers the independent review (V03) of
-`6950336a` and comes first. The first pass follows as it was written.
-Where they differ, such as on jump routes and offer counts, the second applies.
+Three passes, newest first. Where they differ, the later one applies. The third
+answers the recheck of `edc7f5bd` in [REVIEW.md](REVIEW.md).
+
+# Third pass
+
+Base `edc7f5bd` with `f16dcaf8` merged. Saves, mission IDs, merit, proofs, public
+links, Autopilot quotes and jump arrivals are unchanged.
+
+## The rule
+
+`returnRoute` in `src/game/missionLaunch.ts` tries the usual estimate first. Where
+that fails, `barely` asks whether an ideal pilot could still do it: one impulse at
+the ground, the world's spin, the least possible drag, the lowest orbit clear of
+the terrain, and the service, jumps and upgrades available in that mode.
+
+1. The estimate fits: no warning.
+2. Only the ideal fits, or it needs a refuel, jump or engine: a caution with the
+   remedy, and the steps stay on screen.
+3. Not even the ideal fits: "Don’t land", "No way back" or "Abandon mission".
+
+## What changed
+
+- **A. After the samples.** The landing warning shows only while the next step is
+  a sample on this world. After that Missions lists what is left: jump away and
+  back, refuel, fly to the world.
+- **B. Low approaches.** `finalApproach` charges the present speed, the fall and
+  the hover still ahead at 0.5 m/s, using the measured ground clearance. It runs out
+  at touchdown. On the pads an engine the pilot can pay for is named, as in
+  "Flights → Upgrades → Main engine 1".
+- **C. One cut speed.** `climbTarget` sets it for the offer, the pads and the
+  climb. A coast is no longer rejected over a rounded gap.
+- **D. Null orbit.** `farSide` skips a child without an orbit. Real systems always
+  have one, so play is unaffected.
+- **E. Transfer dates.** Wherever the return jump ends elsewhere, the brief says to
+  check the Autopilot estimate and wait for a better window if it is refused.
+- **F. HUD.** The strip keeps "Coast clear" until Service opens. The hint asks for
+  Level first when the ship is tipped or turning too fast. `canPointAscent` in
+  `src/ship/landingAscent.ts` is now the one check for the command and the hint.
+- **G. Hard orders.** Sandbox offers them with "Even a careful pilot may run out of
+  fuel here". Exploration still hides new ones, but an accepted order gets outcome 3
+  only from the ideal bound.
+
+Seed 42 World 2 is offered in Sandbox again, **by a different route**. It no longer
+mentions the jump. The pilot refuels above the terrain and burns into orbit there.
+
+## Hidden worlds
+
+[hidden.csv](revisit/checks/hidden.csv), full tank, 60 km orbit:
+
+| Mode | In the inventory | Still hidden | Now offered |
+| --- | ---: | ---: | --- |
+| Exploration | 368 | 367 | 1, plain |
+| Sandbox | 82 | 0 | 82, with the caution |
+
+For an accepted order, 292 of the 367 get outcome 3. None of those was filed in
+the recheck. The other 75 include all 15 that were, and get the caution.
+
+Sandbox also offers 21 worlds that the first pass already hid. The recheck's
+own fuel estimate puts 20 of them short, by 1 to 272 kg, and one 24 kg clear
+([script](repro/pass3-bound.test.ts.txt)). I did not fly these. All 300 arrival
+planets keep their offers, and in Sol no offer from orbit changed.
+
+## Flights
+
+The recheck's scripts, real ship, terrain and landing modules, following the live
+instructions. Every row filed for +4 except the last.
+
+| Flight | Fuel left at filing, kg |
+| --- | ---: |
+| Seed 291 World 4, 15 s and 60 s of extra hover | 866, 599 |
+| Same site, stock ship, buying Main engine 1 and 2 as told | 675 |
+| Service route: seeds 2, 43, 126, 149 World 2 and 149 World 5 | 1,132, 1,413, 1,111, 1,271, 1,027 |
+| Jump route: seeds 10 and 263 World 2 | 1,136, 1,136 |
+| Hard Sandbox orders: seeds 28 World 6, 52 World 7, 42 World 2 | 921, 626, 1,081 |
+| Hard Exploration order: seed 37 World 2 | 80 |
+| Seed 263, returning on day 360 | Autopilot refused as before, 6,860 of 6,654 m/s |
+
+Seeds 37, 42 and 52 finished by scripted manual steering, because To orbit refused.
+On the Moon, Callisto and Europa the tipped ship was told to Level first, and To
+orbit then started.
+
+## Saves in the running game
+
+Chromium on the production build: [seed 10](pass3-10-aloft.jpg),
+[seed 263 on day 360](pass3-263-day-360.jpg), [seed 291](pass3-291-pads.jpg),
+[seed 2](pass3-2-pads.jpg), plus `263-aloft` and the finished seed 28 save. The
+original Moon, pad, World 2 and Titan saves and the links for seeds 19, 20 and 42
+were replayed too.
+
+"Landing controls → Auto → To orbit" **does not fit on one line** at 320 or 360 px
+after "Impact risk" ([picture](pass3-w320-wrapped.jpg)), so the strip keeps
+"Landing → Auto → To orbit". The merged "Impact risk · Landing controls → Approach"
+also wraps at 320 px. I left that one alone.
+
+## Cost
+
+Worst hint at a full tank, median CPU and sampled allocation
+([script](repro/pass3-cost.test.ts.txt)): 189 µs and 60 kB, on the Titan pads in
+Exploration. The same script on `edc7f5bd` gives 373 µs and 238 kB, in orbit. The
+pads alone went up, from 93 µs and 29 kB before.
+
+## Tests
+
+With the final test files, 23 tests fail on `edc7f5bd`. Two of those are the merged
+wording. The other 21 cover A to G: 8 in the new `tests/mission-routes/cautions.test.ts`,
+the crash in `returns.test.ts`, 8 in `missionBrief.test.ts`, 3 in `m6-destinations`
+and 1 in `surfaceSurvey`.
+
+Older expectations changed where the text itself was the finding:
+
+- Stock Mars, Io and Moon ships that To orbit refuses now read "Tight fuel" or "No
+  way back", not "Low fuel · Check saved flights".
+- In Sandbox the saved World 2 return reads "Out of range on this tank".
+- The test ships now stand upright, because the hint checks that.
+
+On the final source:
+
+| Group | Result |
+| --- | --- |
+| Type checks, ESLint, Prettier, build | clean |
+| `src`, `mission-routes`, `m6-progress`, `m6-destinations` | 2,392 passed |
+| `surfaceSurvey`, in two halves | 36 passed |
+| `autopilot`, `m4-ascent`, `m4-return`, `m5-navigation`, `m5-route`, `m5-travel`, `m6-guide`, `m6-onboarding`, `m6-flight` | 133 passed |
+| Top-level `tests/*.test.ts` except `surfaceSurvey`, cloud and host, with the survey journey | 542 passed |
+| mission-flight, mission-atlas, atlas, landing-flight, manual-coast in Chromium and WebKit | 36 passed, 2 skipped |
+
+The specs skip those two landing-flight tests in WebKit themselves. Cloud, host and
+the other browser specs were not run.
+
+After the flights and save replays I made the ideal bound use the real ground height
+and reworded two hints. I then flew seeds 2, 10, 28, 37 and 291 (15 s) again with the
+same results. I did not repeat the other flights or the browser replays of the saves.
+
+## Remaining limits
+
+- The bound is generous by design. A caution can still end in a failed flight. From
+  orbit it assumes ground at the mean radius, so a very high landing site could beat
+  it slightly. On the pads and on a low approach it uses the real height.
+- Exploration hides 15 worlds that a scripted pilot finished.
+- The transfer check uses an ideal cost and 1.4 times that. It does not look up the
+  actual date, so Autopilot has the last word.
+- After a missed sideways burn in Sandbox the pilot has to refuel by hand again. The
+  hint then only says to raise the low point.
 
 # Second pass
 
