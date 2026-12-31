@@ -1,0 +1,3 @@
+# Runs the named cases, four at a time: bash run.sh moon.test.ts fresh lesson1 ...
+cd ~/tgu; file=$1; shift
+printf '%s\n' "$@" | xargs -P 4 -I{} sh -c "CASE={} timeout 280 npx vitest run tests/e1/$file 2>&1 | grep -F 'E1 {' | sed 's,.*E1 {,{,'"

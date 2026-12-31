@@ -1,0 +1,6 @@
+# Sandbox only: a fuel tolerance in the game's own lunarPlan, set by SPARE (kg).
+cd ~/tgu && git diff --quiet -- src/physics/lunarPlan.ts && sed -i \
+ -e "s/^const steeringKg = 5/const steeringKg = 5\nconst spare = Number(process.env.SPARE ?? 0)/" \
+ -e "s/ship.fuel !== tank || /ship.fuel < tank - spare || /" \
+ -e "s/fuel >= upper - turns \* steeringKg/fuel >= upper - turns * steeringKg - spare/" src/physics/lunarPlan.ts
+git diff --stat -- src/physics/lunarPlan.ts | cat

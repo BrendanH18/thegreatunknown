@@ -1,0 +1,336 @@
+// E1 throwaway experiment. Copy to ~/tgu/tests/e1/moon.test.ts in Boat and run
+//   CASE=lesson1 npx vitest run tests/e1/moon.test.ts
+// CASE names are the keys of `cases` below. Prints one JSON line per case.
+import { expect, it } from 'vitest'
+import type { Burn, Flight, State, Vec3 } from '../../src/core/contracts'
+import { arrivalTime } from '../../src/flight/arrival'
+import { kepler } from '../../src/physics/kepler'
+import { lunarPlan } from '../../src/physics/lunarPlan'
+import { burnVector } from '../../src/ship/burn'
+import { cross, inner, norm, sub, unit } from '../../src/physics/vectors'
+import { pilot } from '../m6-lunar-plan/flight'
+
+const T1 = 21_079_830
+const T2 = 21_133_820
+const stockDeparture: Burn = { time: T1, prograde: 3128, normal: 0, radial: 0 }
+const stockCorrection: Burn = { time: T2, prograde: -223, normal: 721, radial: 85 }
+const parking: State = {
+  position: { x: 3716645.94, y: 5388721.3, z: 1730543.41 },
+  velocity: { x: -6084.956, y: 3063.351, z: 3529.573 },
+} as State
+const outbound: State = {
+  position: { x: -114428510, y: -105739938, z: -21070140 },
+  velocity: { x: -1085.012, y: -1545.649, z: -490.483 },
+} as State
+const plus = (a: Vec3, b: Vec3) => ({ x: a.x + b.x, y: a.y + b.y, z: a.z + b.z })
+const cost = (b: Burn) => Math.hypot(b.prograde, b.normal, b.radial)
+
+interface Case {
+  before?: 'none' | 'turn10' | 'play20' | 'play120'
+  early?: number // m/s fired by hand, throttle, before any lesson
+  lesson?: number // s after the start
+  vector?: [number, number, number] // the lesson's burn, if not 10 m/s prograde
+  slow?: boolean // wait for the departure at 100x (numerical) instead of on rails
+  tap?: number // ticks of yaw only
+  laps?: number // extra whole orbits to wait after the first pass
+  fuel?: number // kg taken from the tank, standing in for turning
+  coast?: boolean // D03: coast to the high point, 100x cap, after the lesson
+  stock?: boolean // fly today's fixed recipe whatever the orbit
+  fixed?: boolean // new departure, but today's fixed correction
+}
+const cases: Record<string, Case> = {
+  fresh: { stock: true },
+  freshNew: {},
+  lesson1: { lesson: 60 },
+  lesson2: { lesson: 120 },
+  lesson5: { lesson: 300 },
+  lesson10: { lesson: 600 },
+  lesson1coast: { lesson: 60, coast: true },
+  lesson1fixed: { lesson: 60, fixed: true },
+  lesson1old: { lesson: 60, stock: true },
+  lesson20: { lesson: 1200 },
+  lesson30: { lesson: 1800 },
+  lesson46: { lesson: 2760 },
+  lesson60: { lesson: 3600 },
+  lesson75: { lesson: 4500 },
+  lesson85: { lesson: 5100 },
+  turned: { before: 'play120', lesson: 180 },
+  early16: { early: 16 },
+  early16lesson: { early: 16, lesson: 180 },
+  lap1: { lesson: 5546 + 60 },
+  lap1later: { lesson: 60, laps: 1 },
+  lap2: { lesson: 60, laps: 2 },
+  lap3: { lesson: 60, laps: 3 },
+  lap5: { lesson: 60, laps: 5 },
+  lap8: { lesson: 60, laps: 8 },
+  lap15: { lesson: 60, laps: 15 },
+  pro20: { lesson: 120, vector: [20, 0, 0] },
+  pro30: { lesson: 120, vector: [30, 0, 0] },
+  pro50: { lesson: 120, vector: [50, 0, 0] },
+  pro100: { lesson: 120, vector: [100, 0, 0] },
+  pro200: { lesson: 120, vector: [200, 0, 0] },
+  pro20at46: { lesson: 2760, vector: [20, 0, 0] },
+  pro30at46: { lesson: 2760, vector: [30, 0, 0] },
+  pro50at46: { lesson: 2760, vector: [50, 0, 0] },
+  pro100at46: { lesson: 2760, vector: [100, 0, 0] },
+  retro16: { lesson: 120, vector: [-16, 0, 0] },
+  retro50: { lesson: 120, vector: [-50, 0, 0] },
+  side16: { lesson: 120, vector: [0, 16, 0] },
+  side50: { lesson: 1400, vector: [0, 50, 0] },
+  side50b: { lesson: 120, vector: [0, 50, 0] },
+  up16: { lesson: 120, vector: [0, 0, 16] },
+  up50: { lesson: 120, vector: [0, 0, 50] },
+  down50: { lesson: 120, vector: [0, 0, -50] },
+  slowfresh: { slow: true },
+  slowlesson: { lesson: 60, slow: true },
+  freshlap1: { laps: 1 },
+  freshlap2: { laps: 2 },
+  freshlap3: { laps: 3 },
+  pro15at46: { lesson: 2760, vector: [15, 0, 0] },
+  retro10at46: { lesson: 2760, vector: [-10, 0, 0] },
+  tap1: { tap: 1, stock: true },
+  tap6: { tap: 6, stock: true },
+  fuel800: { fuel: 800, stock: true },
+  fuel1500: { fuel: 1500, stock: true },
+  fuel20: { fuel: 20, stock: true },
+  fuel50: { fuel: 50, stock: true },
+  fuel100: { fuel: 100, stock: true },
+  fuel200: { fuel: 200, stock: true },
+  fuel400: { fuel: 400, stock: true },
+  turn10: { before: 'turn10', stock: true },
+  play20: { before: 'play20', stock: true },
+  play120: { before: 'play120', stock: true },
+}
+
+/** Time in [from, to] at which the coasting ship is nearest to a fixed point. */
+function pass(ship: State, mu: number, now: number, from: number, to: number, goal: Vec3) {
+  const gap = (t: number) => norm(sub(kepler(ship, mu, t - now).position, goal))
+  let best = from
+  const step = Math.min(30, (to - from) / 200)
+  for (let t = from; t <= to; t += step) if (gap(t) < gap(best)) best = t
+  let a = Math.max(from, best - step)
+  let b = Math.min(to, best + step)
+  for (let i = 0; i < 80; i++) {
+    const m = a + (b - a) * 0.382
+    const n = a + (b - a) * 0.618
+    if (gap(m) < gap(n)) b = n
+    else a = m
+  }
+  return (a + b) / 2
+}
+
+/** The node that turns the ship's own velocity into `goal` at `time`. */
+function match(ship: State, mu: number, now: number, time: number, goal: Vec3): Burn {
+  const s = kepler(ship, mu, time - now)
+  const d = sub(goal, s.velocity)
+  const v = unit(s.velocity)
+  const h = unit(cross(unit(s.position), v))
+  const r = unit(cross(v, h))
+  const round = (x: number) => Math.round(x)
+  return { time, prograde: round(inner(d, v)), normal: round(inner(d, h)), radial: round(inner(d, r)) }
+}
+
+const name = process.env.CASE ?? 'fresh'
+it('flies ' + name, () => {
+  const c = cases[name]!
+  const out: Record<string, unknown> = { case: name }
+  const p = pilot()
+  const { t, ship, dispatch, step, until, warp, chart, leave, settle, play } = p
+  const flight = () => t.current()
+  const km = (m: number) => +(m / 1000).toFixed(1)
+  function near(f: Flight) {
+    const n = f.trajectory!.closest
+    return n && { h: +((n.time - T1) / 3600).toFixed(2), altKm: km(n.distance - 1_737_400) }
+  }
+  function apsides() {
+    const { orbit, primary } = flight()
+    return [km(orbit.periapsis - primary.body.radius), orbit.apoapsis && km(orbit.apoapsis - primary.body.radius)]
+  }
+  /** pilot().execute without its price check on turns, which it reports. */
+  function burn(b: Burn, tag: string) {
+    if (play.read().panel !== 'orbit') chart()
+    const before = ship.fuel
+    dispatch({ type: 'burn', nodes: [b] })
+    const s = settle()
+    out[tag + 'Forecast'] = near(s.flight)
+    leave()
+    if (b.time - flight().time > 120) {
+      warp(100_000)
+      until(() => t.nav.warp === 1)
+      step(60)
+    }
+    chart()
+    dispatch({ type: 'execute' })
+    until(() => !t.planning.display.guidance)
+    const msg = play.read().message
+    out[tag] = [Math.round(b.time - arrivalTime), b.prograde, b.normal, b.radial, +cost(b).toFixed(0)]
+    if (!msg.includes('Burn complete')) out[tag + 'Message'] = msg
+    const main = (before + ship.dryMass) * -Math.expm1(-cost(b) / (450 * 9.80665))
+    out[tag + 'TurnKg'] = +(before - ship.fuel - main).toFixed(2)
+  }
+  function turn(axis: 'yaw' | 'pitch', value: number, ticks: number) {
+    dispatch({ type: 'control', axis, value })
+    step(ticks)
+    dispatch({ type: 'control', axis, value: 0 })
+  }
+  function steady() {
+    dispatch({ type: 'hold', hold: 'damp' })
+    step(600)
+  }
+  try {
+    dispatch({ type: 'target', id: 'earth' })
+    dispatch({ type: 'scan' })
+    step(248)
+    dispatch({ type: 'collect' })
+    const kg = ship.fuel
+    if (c.before === 'turn10') {
+      turn('yaw', 1, 40)
+      steady()
+    } else if (c.before === 'play20') {
+      turn('yaw', 1, 240)
+      step(120)
+      turn('pitch', -1, 240)
+      steady()
+    } else if (c.before === 'play120') {
+      for (let i = 0; i < 10; i++) turn(i % 2 ? 'yaw' : 'pitch', i % 4 < 2 ? 1 : -1, 360)
+      steady()
+    }
+    if (c.tap) turn('yaw', 1, c.tap)
+    if (c.fuel) {
+      ship.fuel -= c.fuel
+      ship.deltaV = 450 * 9.80665 * Math.log1p(ship.fuel / ship.dryMass)
+    }
+    if (c.early) {
+      const v0 = norm(ship.velocity)
+      dispatch({ type: 'hold', hold: 'prograde' })
+      step(1200)
+      const start = ship.deltaV
+      dispatch({ type: 'control', axis: 'throttle', value: 1 })
+      for (let i = 0; i < 6000 && start - ship.deltaV < c.early; i++) step()
+      dispatch({ type: 'control', axis: 'throttle', value: 0 })
+      step(60)
+      out.earlyDv = +(start - ship.deltaV).toFixed(2)
+      void v0
+    }
+    out.preKg = +(kg - ship.fuel).toFixed(3)
+    if (c.lesson) {
+      const time = arrivalTime + c.lesson
+      if (time - flight().time > 200) {
+        warp(100)
+        until(() => time - flight().time < 100)
+        warp(1)
+        step(120)
+      }
+      const [prograde, normal, radial] = c.vector ?? [10, 0, 0]
+      burn({ time, prograde, normal, radial }, 'lesson')
+    }
+    if (c.coast) {
+      dispatch({ type: 'panel', panel: 'flight' })
+      const from = flight().time
+      dispatch({ type: 'panel', panel: 'autopilot' })
+      dispatch({ type: 'engage', request: { program: 'coast', to: 'apoapsis' } })
+      dispatch({ type: 'warp', factor: 100 })
+      until(() => !play.read().autopilot!.engaged)
+      out.coastS = Math.round(flight().time - from)
+      out.coastEndKm = km(flight().altitude)
+    }
+    if (c.slow) {
+      warp(100)
+      until(() => flight().time > T1 - 400)
+      warp(1)
+      step(60)
+    }
+    out.orbit = apsides()
+    if (flight().time < T1 - 100) {
+      const e = kepler(ship, flight().primary.body.mu, T1 - 100 - flight().time)
+      out.checkpoint = [
+        +norm(sub(e.position, parking.position)).toFixed(1),
+        +norm(sub(e.velocity, parking.velocity)).toFixed(4),
+      ]
+    }
+    out.readyAt = Math.round(flight().time - arrivalTime)
+    dispatch({ type: 'target', id: 'moon' })
+    let s = chart()
+    const today = lunarPlan(s)
+    out.today = today && [today.title, today.detail, today.burn]
+    // 1. Departure
+    const mu = s.flight.primary.body.mu
+    const stockAt = kepler(parking, mu, 100)
+    const goal = plus(stockAt.velocity, burnVector(stockDeparture, stockAt))
+    let depart = stockDeparture
+    let late = 0
+    if (!c.stock) {
+      const now = s.flight.time
+      const period = s.flight.orbit.period!
+      let from = Math.max(now + 60, T1 - 300)
+      if (from > T1 + 300) from = now + 60 // the first pass is gone
+      let when = pass(ship, mu, now, from, from + period, stockAt.position)
+      when += (c.laps ?? 0) * period
+      when = Math.round(when)
+      late = when - T1
+      depart = match(ship, mu, now, when, goal)
+      out.passMissKm = km(norm(sub(kepler(ship, mu, when - now).position, stockAt.position)))
+      out.lateS = late
+    }
+    leave()
+    burn(depart, 'depart')
+    s = chart()
+    out.beforeCorrection = near(s.flight)
+    const next = lunarPlan(s)
+    out.todayCorrection = next && [next.title, next.burn]
+    // 2. Correction at the stored outbound point, or the same clock offset
+    const f = s.flight
+    let fix = { ...stockCorrection, time: T2 + late }
+    if (!c.stock && !c.fixed) {
+      const goal2 = plus(outbound.velocity, burnVector(stockCorrection, outbound))
+      const when = Math.round(pass(ship, mu, f.time, T2 + late - 3000, T2 + late + 3000, outbound.position))
+      const there = kepler(ship, mu, when - f.time)
+      out.outboundMissKm = km(norm(sub(there.position, outbound.position)))
+      fix = match(ship, mu, f.time, when, goal2)
+    }
+    burn(fix, 'fix')
+    s = chart()
+    out.afterCorrection = near(s.flight)
+    const coast = lunarPlan(s)
+    out.todayCoast = coast?.title
+    leave()
+    for (let i = 0; i < 5 && ship.frameId === 'earth'; i++) {
+      warp(100_000)
+      until(() => t.nav.warp === 1)
+    }
+    out.arrived = ship.frameId
+    if (ship.frameId !== 'moon') throw Error('never reached the Moon')
+    s = chart()
+    out.flyby = near(s.flight)
+    out.todayBrake = lunarPlan(s)?.title
+    // 3. Brake 600 m/s at the closest approach, as today
+    burn({ time: Math.round(s.flight.trajectory!.closest!.time / 60) * 60, prograde: -600, normal: 0, radial: 0 }, 'brake')
+    out.captured = apsides()
+    out.fuelCaptured = +ship.fuel.toFixed(0)
+    if (flight().orbit.apoapsis === null) throw Error('not captured')
+    s = chart()
+    const lower = lunarPlan(s)
+    out.todayLower = [lower?.title, lower?.burn?.prograde]
+    // 4. Lower periapsis to 300 km, the same formula as lunarPlan.moon()
+    const { orbit, primary, time: now } = s.flight
+    const { periapsis: pe, apoapsis: ap, period } = orbit
+    const mm = primary.body.mu
+    const a = (pe + ap!) / 2
+    const sine = inner(ship.position, ship.velocity) / Math.sqrt(mm * a)
+    const mean = Math.atan2(sine, 1 - norm(ship.position) / a) - sine
+    const delay = ((Math.PI - mean) * period!) / (2 * Math.PI)
+    const speed = (low: number) => Math.sqrt((2 * mm * low) / (ap! * (ap! + low)))
+    const dv = Math.round(speed(primary.body.radius + 300_000) - speed(pe))
+    burn({ time: Math.round(now + delay), prograde: dv, normal: 0, radial: 0 }, 'lower')
+    out.lunar = apsides()
+    out.fuelLeft = +ship.fuel.toFixed(0)
+    out.dvLeft = +ship.deltaV.toFixed(0)
+    out.days = +((flight().time - arrivalTime) / 86400).toFixed(2)
+  } catch (error) {
+    out.error = String(error).slice(0, 200)
+  } finally {
+    console.log('E1 ' + JSON.stringify(out))
+    play.dispose()
+  }
+  expect(true).toBe(true)
+}, 600_000)
