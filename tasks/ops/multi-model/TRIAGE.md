@@ -130,3 +130,11 @@ guard before the review and missed the first one.
 | 8. Deleting a burn from a tight plan is refused | Fix. A deletion that lowers the cost is always allowed. |
 | 9. The confirmation and the 100x cap can be invisible | Fix. |
 | 10. Cost near the ground at high warp | Reduce. 1.9 MB per check breaks the rule on object churn. |
+
+## R07 review (V07, Opus)
+
+Changes needed at `69955206`: two sentences, plus three minor wording points.
+All five are accepted. Neon had no usage left, so the lead merged R07 and made
+the changes in the reviewer's words. The retry note leaves out "25 m above",
+which is not confirmed for shared landing links. Opus wrote and reviewed these
+lines, so another model checks them with the combined build.
