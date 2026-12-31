@@ -45,6 +45,14 @@ settings or store knowledge in agent memory.
   fixed across a large group of subagents and Claude to review all
   changes. Stage the work as for the polish pass. Recheck the combined
   game, the new tests and every subsequent correction.
+* For the 30 December multi-model pass, the owner wants another staged
+  review, repair and recheck of the whole game, shared between Claude
+  Opus 5.6, Codex GPT-6.3 Astra at xhigh and Gemini Neon at medium. In T3
+  use `claudeAgent` / `claude-opus-5-6` with `effort=high`, `codex` /
+  `gpt-6.3-astra` with `reasoningEffort=xhigh` and `antigravity` /
+  `gemini-4-neon` with `thought_level=medium`. All three review and
+  repair in this pass. A different model reviews each repair, and Opus
+  gives the combined sign-off. Follow tasks/ops/multi-model.md.
 * Except for the GPU work below, every project command runs on Boat, including
   installs, linters, builds, tests, servers, browsers, profiling, data generation
   and CI. Use ops/BOAT.md and ops/SANDBOXES.md. Start each fork with an
