@@ -6,7 +6,7 @@ and "Enn" experiments in this folder.
 
 ## Verdict
 
-**Close to ready for people who like orbital mechanics.** Make the six small
+**Close to ready for people who like orbital mechanics.** Make the seven small
 fixes below, then watch six people play before posting widely. Hold the pitch to
 sightseers and phone players until there is less waiting and new stars look
 less alike.
@@ -24,6 +24,7 @@ game runs on real devices, and whether people enjoy it, is still unknown.
 | 4 | "Autosave paused" covers 86% of a Moon trip and reads as trouble. | "Saves after this burn". Keep amber for rewards at risk. | P02 P03 P04 P25 · D04 · E3 |
 | 5 | During a burn the first fuel warning comes at 0 kg. The free tow then gives advice that an empty ship can't follow. | Warn on the way: "Leaving Earth · Cut engine". Say that the tug can't reach this orbit, and offer **Earlier checkpoint** when there is one. | P26 |
 | 6 | Nothing says how many real minutes Autopilot will take, and "Duration" never counts down. | Real minutes beside **Engage**, and "Burn left". | P04 P08 P14 · D05 · E3 |
+| 7 | A Moon or Saturn link with a social app's tag opens above Earth: 18 of 18. Facebook and Reddit tags get **Open clean link**. Instagram's `igsh` and a plain `ref` get "Location unavailable" and no way on. | Ignore known tags, add these two, and go straight to the place. | [O16](O16/TIMELINE.md) |
 
 ## Next, in this order
 
@@ -60,7 +61,8 @@ They give each file one owner.
 - The Moon landing and walk, Special delivery, the docking view, the
   Observatory and its links, hull colours and naming worlds.
 - The free tow and refuel in a safe orbit, and retry after a landing crash.
-- Resume, and flights that stay separate.
+- Resume, and flights that stay separate. Closing the tab during a Moon burn cost
+  about 100 seconds, and nothing the game called saved was lost. (O15)
 - Keyboard play: a lesson, a mission and a landing without a mouse.
 
 ## Questions for the owner
@@ -106,6 +108,8 @@ Seen in the captures, the source or both. None blocks the first audience.
   back to orbit. It can still get home by jumping. Flown once. (O1-ground)
 - **Jupiter:** First light asks for dust within 500 km and doesn't say how. (P31)
 - **Lesson:** it ignores a pilot who fires early.
+- **Coming back** after closing the tab in a burn: the game says "Saved flight
+  resumed", but not that Autopilot is off. Only a reload says so. (O15)
 - **Ground colour** changes at touchdown on Io and Pluto. (P28)
 - **Names:** Autopilot calls a world the pilot named Ochre "World 1". (P27)
 - **Planner on phones in Chromium** draws Earth as an oval.
@@ -121,4 +125,13 @@ about 0.3 MB a jump. See [the readings](jumps/result.txt).
 
 ## Coverage
 
-PENDING O15 O16 O17
+- **Play:** 22 recorded journeys and checks by Codex GPT-6.3 Astra, on desktop,
+  laptop, tablet and phone sizes, mostly in Chromium. One pilot's first evening
+  carries much of what this report says about the first hour.
+- **Reading:** 26 reviews of those journeys, 12 plans, 3 experiments and a panel
+  of 5, all by Claude Opus 5.6. The first 14 reviewers worked without a draft.
+- **Lead's own checks:** ten jumps for leaks, both homepage links, and the source
+  behind faults 2, 3, 5 and 7, Earth Return's speed and the on-foot photograph.
+- **Not covered:** real people, phones, tablets and graphics cards, WebGPU,
+  sound, a gamepad, signed-in accounts, the live homepage with **Get started**
+  first, an installed copy, and a flight to Saturn in Exploration.
