@@ -80,3 +80,36 @@ All commands ran in Boat sandbox `bx_xsz65xs9`:
 ## Sandbox status
 
 - Boat sandbox `bx_xsz65xs9` was stopped via `boat stop bx_xsz65xs9` (`bx_xsz65xs9 stopping`).
+
+---
+
+## Recheck
+
+**approve**
+
+Rechecked commit `8ac111f7` ("Stop sending pilots to Stormwatch for planets the lift cannot reach") on `t3/multi-model-gameplay-review-pass` in Boat sandbox `bx_a9frybv5` (tree `88be60b`).
+
+### Findings
+
+None. B1 is fixed.
+
+### Verification summary
+
+- **Full Sol matrix (all Sol bodies × engines 0–3 × Exploration & Sandbox × station orbit 18k/10k, high orbit 17.5k/10k, and intermediate heights `0.25H` / `0.49H` / `0.51H` / `0.75H` at 18k/10k):**
+  - **Mercury & Venus:** `never` (Abandon mission) in Exploration and open-space refuelling in Sandbox at every engine level, fuel level, and height. Never sent to Stormwatch.
+  - **Pluto:** Below engine 3, station orbit advises `far` ("Refuel first. A better engine also helps." in Exploration; refuelling between burns in Sandbox). At engine 3, station orbit (18k and 10k) advises the Stormwatch lift; after paying the 500 kg fee to high orbit (17.5k), advises `Autopilot → Fly to… → Pluto. Check the estimate first. If it is refused, wait for a better window.`
+  - **High orbit (`17,500 kg` and `10,000 kg`):** Zero destinations advise returning to Stormwatch, and the 500 kg tug fee (`17,500 kg`) never triggers `"Refuel"`.
+  - **Ganymede, Callisto, Io, Europa:**
+    - `ganymede` and `callisto`: `lift` from station orbit (L0–L3, both modes, 18k and 10k) → `direct` after lift (planner accepts: `5,282–5,732 m/s` and `4,688–4,689 m/s`).
+    - `io`: `direct` (18k) / `refuel` (10k) from station orbit; `far` (Exploration) / open-space refuel (Sandbox) from high orbit; never advises lift.
+    - `europa`: `far` (L0–L2) / `never` (L3 at 18k, `far` at 10k) in Exploration and open-space refuel in Sandbox from station orbit; `direct` in high orbit at 17.5k; never advises lift.
+  - **Uranus, Neptune, Saturn & Saturn's moons:** Unchanged (`lift` → `direct` for Uranus/Neptune, accepted by planner; `direct` for Saturn; `none` for Saturn's moons).
+  - **Step-by-step from station orbit:** No loops and no unavailable actions across all tested paths. (One synthetic probe point—`io` at `0.49H` ≈ 2.97M km with engine 3 and a full `18,000 kg` tank in Exploration—returned `never` while realistic part-full fuel `10,000 kg` returned `far`; disregarded because an Exploration ship cannot reach 2.97M km with ≥ 17,900 kg fuel.)
+
+### Test counts (`bx_a9frybv5`)
+
+- **Vitest (`npx vitest run src/game tests/mission-routes`):** 28 test files passed, **541 / 541** tests passed (`src/game/missionBrief.test.ts`: 83 / 83, including the 6 new tests).
+
+### Sandbox status
+
+- Boat sandbox `bx_a9frybv5` was stopped via `boat stop bx_a9frybv5` (`bx_a9frybv5 stopping`).

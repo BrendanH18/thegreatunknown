@@ -432,3 +432,6 @@ Stormwatch advice, confirmed with `leastTransfer`:
 | Finding | Decision |
 | --- | --- |
 | The guide sends samples for Mercury, Venus and Pluto to the Stormwatch tug, which can't bring them within reach. For the first two it repeats that from high orbit. | Fixed. Mercury and Venus are out of range. Pluto needs engine 3 and a good window. Nobody in high orbit is sent back. |
+
+Neon approved the fix (`8ac111f7`): every Sol world, engines 0–3, both modes and
+heights from the station to high orbit, 541 unit tests passed. V10 is closed.
