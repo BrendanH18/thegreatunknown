@@ -1,5 +1,9 @@
 # Multi-model gameplay pass · 30 December 2026
 
+**After this pass:** the owner has queued one more phase, a player's review
+that prioritises Claude. Start it as soon as this pass is signed off. See
+[FOLLOW-UP.md](multi-model/FOLLOW-UP.md).
+
 The owner asked for a pass like the one that ended in #49, run with Claude
 Opus 5.6 High, Codex GPT-6.3 Astra xhigh and Gemini Neon medium. Look at
 the whole game at `891ea1cc`, reproduce what is wrong, fix it, and have a
