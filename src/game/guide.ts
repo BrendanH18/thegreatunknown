@@ -113,8 +113,10 @@ function hazard(f: Flight, height: number, inbound: boolean, surface?: SurfacePo
   if (ship.landed || gap <= 0) return 'At surface · Check ship status'
   const air = atmosphere?.top ?? 0
   if ((air > 0 && height <= air) || f.density > 0) return 'In atmosphere · Check altitude'
-  // An outbound escape's periapsis is in the past. A bound orbit returns.
-  if (orbit && (inbound || orbit.energy < 0)) {
+  // An outbound escape's periapsis is in the past. A bound orbit returns
+  // unless it leaves the sphere of influence first.
+  const returns = orbit?.energy < 0 && !((orbit.apoapsis ?? 0) >= primary.soi)
+  if (orbit && (inbound || returns)) {
     // The future subpoint may be a valley or a ridge. The path forecast
     // samples it, while this hint is a conservative warning.
     const relief = f.reliefBound ?? 0
@@ -134,6 +136,15 @@ function hazard(f: Flight, height: number, inbound: boolean, surface?: SurfacePo
       return surface === 'powered'
         ? 'Air entry risk without thrust'
         : 'Air entry risk · Check periapsis'
+  } else if (orbit && f.altitude < (f.reliefBound ?? 0)) {
+    // On the way out a ridge can still rise faster than the ship climbs.
+    // No ground is steeper than 45°, so a steeper climb is clear of it.
+    const { position: p, velocity: v } = ship
+    const climb = (p.x * v.x + p.y * v.y + p.z * v.z) / Math.hypot(p.x, p.y, p.z)
+    if (climb < Math.hypot(v.x, v.y, v.z) * Math.SQRT1_2)
+      return surface === 'powered'
+        ? 'Terrain risk without thrust'
+        : 'Terrain risk · Check predicted path'
   }
   if (f.target && f.trajectory) {
     const closest = approachOf(f, forecastEnd(f))

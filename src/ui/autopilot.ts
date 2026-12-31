@@ -28,6 +28,7 @@ import {
   speed,
   stationDeparture,
   titleOf,
+  whereabouts,
   type Choice,
   type Local,
 } from './autopilotPrograms'
@@ -574,19 +575,8 @@ export function createAutopilot(
 
       offer(flight)
       const { request, prompt } = autopilot ? compose(choice, flight) : absent
-      const { primary, orbit, ship, nodes } = flight
-      // A wrapped orbit summary must keep each unit with its reading.
-      const height = (radius: number) =>
-        measure(radius - primary.body.radius).replace(' ', '\u00a0')
-      const { x, y, z } = ship.position
-      write(
-        find('.orbitNow'),
-        orbit.periapsis < primary.body.radius
-          ? `Suborbital over ${primary.body.name} · ${height(Math.hypot(x, y, z))} up`
-          : orbit.apoapsis === null
-            ? `Passing ${primary.body.name} · Pe\u00a0${height(orbit.periapsis)}`
-            : `${primary.body.name} orbit · Pe\u00a0${height(orbit.periapsis)} · Ap\u00a0${height(orbit.apoapsis)}`,
-      )
+      const { primary, ship, nodes } = flight
+      write(find('.orbitNow'), whereabouts(flight))
       for (const { id, card, radio, note, options } of cards) {
         const reason = autopilot ? blocked(id, flight) : absent.prompt
         const selected = choice.program === id

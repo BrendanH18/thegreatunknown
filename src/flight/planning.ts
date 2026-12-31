@@ -11,7 +11,14 @@ import type {
   Ship,
   State,
 } from '../core/contracts'
-import { missedBurn, pilotPlan } from '../core/burns'
+import {
+  armingReserve,
+  keepsReserve,
+  missedBurn,
+  pilotPlan,
+  planCost,
+  steeringReserve,
+} from '../core/burns'
 import { createBurnGuidance } from '../ship'
 import type { Navigation } from './telemetry'
 
@@ -26,7 +33,7 @@ function coastRate(untilIgnition: number, rates: readonly number[]) {
   return rates.findLast((rate) => left >= 2 * rate) ?? 1
 }
 
-export function planProblem(input: readonly Burn[], now: number, budget: number) {
+export function planProblem(input: readonly Burn[], now: number, budget: number, reserve = 0) {
   if (!Array.isArray(input) || input.length > 1024) return 'Maximum 1,024 burns'
   let previous = now
   let cost = 0
@@ -40,7 +47,8 @@ export function planProblem(input: readonly Burn[], now: number, budget: number)
     cost += speed
     previous = node.time
   }
-  return cost > budget ? overBudget : ''
+  if (cost > budget) return overBudget
+  return cost > budget - reserve ? overBudget + keepsReserve(reserve) : ''
 }
 
 // Forecasts belong to a single paused chart session. The stepper owns a
@@ -70,6 +78,8 @@ export function createPlanning(
   let id: string | null = null
   let planned = nav.nodes
   let active: BurnGuidance | null = null
+  /** The forecast covers the first burn and stops only at its own limits. */
+  let armable = false
   let spent = false
   let notice = ''
   let outcome: 'complete' | 'stopped' = 'stopped'
@@ -84,6 +94,7 @@ export function createPlanning(
       request = null
     }
     nav.trajectory = null
+    armable = false
     display.state = 'idle'
     display.coastRate = 1
     display.impulses = 0
@@ -147,13 +158,15 @@ export function createPlanning(
             display.impulses === planned.length &&
             (display.reason === 'horizon' || display.reason === 'surface')
           display.state = reached ? 'ready' : 'truncated'
+          const limited = display.reason === 'pointLimit' || display.reason === 'timeLimit'
+          armable = reached || (limited && display.impulses > 0)
           if (reached) display.reason += ' · ballistic, no drag'
           const initial = before()
           if (!active && initial && planned[0]) {
             const probe = createBurnGuidance(ship, planned[0], initial, level)
             const ignition = probe.stats().ignition
             brakeAt = ignition - alignment
-            if (reached && canCoast()) display.coastRate = coastRate(ignition - epoch, rates)
+            if (armable && canCoast()) display.coastRate = coastRate(ignition - epoch, rates)
             probe.cancel()
           }
           break
@@ -187,8 +200,8 @@ export function createPlanning(
       display.own = null
     } else {
       if (delivered) remaining(nav.nodes.slice(1))
-      notice =
-        'Burn ' + (reason || result.phase) + ' · ' + result.error.toFixed(3) + ' m/s remaining'
+      const cause = result.phase === 'fuel' ? 'stopped · Not enough fuel' : result.phase
+      notice = 'Burn ' + (reason || cause) + ' · ' + result.error.toFixed(3) + ' m/s remaining'
     }
     ship.hold = 'manual'
     if (display.coasting) {
@@ -207,11 +220,13 @@ export function createPlanning(
     finish(reason)
   }
 
-  function edit(list: readonly Burn[], now: number) {
+  function edit(list: readonly Burn[], now: number, reserve = steeringReserve(ship.deltaV)) {
     const delivered = spent
     // A burn that has started leaves the plan. What the pilot put behind it stays.
     const nodes = pilotPlan(list, nav.nodes, delivered ? [] : display.own, now)
-    const invalid = planProblem(nodes, now, ship.deltaV)
+    // Always let the pilot trim a plan that is over the limit.
+    const trims = planCost(nodes) < planCost(display.own ?? nav.nodes)
+    const invalid = planProblem(nodes, now, trims ? Infinity : ship.deltaV, trims ? 0 : reserve)
     if (invalid) return invalid
     // Without it the editor changed that burn, which still holds the original
     // impulse. Discard it before allowing the pilot to enter a replacement.
@@ -235,7 +250,7 @@ export function createPlanning(
     if (
       !nav.paused ||
       ship.landed ||
-      display.state !== 'ready' ||
+      !armable ||
       now !== epoch ||
       nav.target !== id ||
       ship.frameId !== frame ||
@@ -244,7 +259,11 @@ export function createPlanning(
       return 'Wait for a complete, current projection'
     const node = planned[0]
     if (!node) return 'Add a burn first'
-    const invalid = planProblem(planned, now, ship.deltaV)
+    // Name the reserve that an edit has to restore.
+    const { deltaV } = ship
+    const invalid =
+      planProblem(planned, now, deltaV, armingReserve) &&
+      planProblem(planned, now, deltaV, steeringReserve(deltaV))
     if (invalid) return invalid
     const initial = before()
     if (!initial) return 'Replan after entering the burn reference frame'

@@ -33,6 +33,7 @@ import { readDock } from '../physics/ports'
 import { inner, norm } from '../physics/vectors'
 import { engineExhaust, scheduleBurn } from '../ship/burn'
 import { cost } from './orbitPlan'
+import { measure } from './readings'
 
 // What the dialog can tell from one paused flight sample. These are hints to
 // steer the choice and check the quoted departure.
@@ -40,7 +41,30 @@ import { cost } from './orbitPlan'
 export type Local = Pick<
   Flight,
   'time' | 'ship' | 'primary' | 'sources' | 'target' | 'orbit' | 'reliefBound' | 'nodes'
->
+> &
+  Partial<Pick<Flight, 'clearance'>>
+
+/** Where the ship is, for the heading of the dialog. */
+export function whereabouts({ ship, primary, orbit, clearance }: Local) {
+  const { name, radius } = primary.body
+  if (ship.landed) return `Landed on ${name}`
+  // A wrapped summary must keep each unit with its reading.
+  const height = (metres: number) => measure(metres).replace(' ', '\u00a0')
+  const { periapsis, apoapsis } = orbit
+  if (periapsis < radius) {
+    // Near the ground read the height above it, named as on the HUD.
+    const up =
+      clearance === undefined
+        ? height(norm(ship.position) - radius) + ' up'
+        : height(clearance) + ' AGL'
+    const leaving =
+      inner(ship.position, ship.velocity) > 0 && (apoapsis === null || apoapsis >= primary.soi)
+    return `${leaving ? 'Leaving' : 'Suborbital over'} ${name} · ${up}`
+  }
+  return apoapsis === null
+    ? `Passing ${name} · Pe\u00a0${height(periapsis - radius)}`
+    : `${name} orbit · Pe\u00a0${height(periapsis - radius)} · Ap\u00a0${height(apoapsis - radius)}`
+}
 
 export interface Range {
   readonly min: number

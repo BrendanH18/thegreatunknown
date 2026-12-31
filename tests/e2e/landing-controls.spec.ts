@@ -157,6 +157,34 @@ for (const [width, height] of [
   })
 }
 
+for (const [width, height] of [
+  [1080, 740],
+  [580, 432],
+  [390, 844],
+] as const) {
+  test(`the open deck explains a refused warp and station request at ${width}×${height}`, async ({
+    page,
+  }) => {
+    test.setTimeout(90_000)
+    await page.setViewportSize({ width, height })
+    await open(page, '/play?seed=1&body=moon&lat=15&lon=112')
+    const deck = page.locator('.landingDeck:visible')
+    await expect(deck.locator('.ldStatus')).toHaveText('Rate assist')
+    const pilot = deck.locator('.ldPilot')
+    await page.keyboard.press(']')
+    await expect(pilot).toHaveText('Landing controls · Warp locked at 1×')
+    await expect(pilot).toBeInViewport({ ratio: 0.9 })
+    await page.screenshot({ path: test.info().outputPath('warp.png') })
+    await page.getByRole('button', { name: 'Flights', exact: true }).click()
+    await page.getByRole('button', { name: 'Space stations', exact: true }).click()
+    await expect(pilot).toHaveText('Finish the landing or climb to orbit first')
+    await expect(pilot).toBeInViewport({ ratio: 0.9 })
+    await page.screenshot({ path: test.info().outputPath('station.png') })
+    // It gives the line back to the landing.
+    await expect(pilot).toHaveText('To land · choose Settle −0.5 below', { timeout: 20_000 })
+  })
+}
+
 for (const landing of [false, true]) {
   const scene = landing ? 'moon' : 'orbit'
   test(`sound taps leave the engine alone with safe insets in ${scene}`, async ({

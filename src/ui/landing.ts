@@ -21,6 +21,7 @@ import {
   panelDescentAdvice,
   roughSite,
   thrustAdvice,
+  turnAdvice,
 } from './landingRisk'
 import { focusFlight } from './menus'
 import { modal } from './movementKeys'
@@ -883,7 +884,11 @@ export function createLandingPanel(
     vertical.value.classList.toggle('ldCaution', !!descent)
     motion[2]!.value.classList.toggle('ldCaution', sideways)
     tilt.classList.toggle('ldCaution', tipped)
-    const urgent = descent === brakeAdvice || descent === thrustAdvice
+    const urgent =
+      descent === brakeAdvice ||
+      descent === thrustAdvice ||
+      descent === turnAdvice ||
+      (!!descent && descent === display.message)
     deck.classList.toggle('ldCritical', critical || urgent)
     const advice = descent || (sideways ? driftAdvice : tipped ? 'Level to under 5° tilt' : '')
     // Above the 5 km local approach, the site under the orbit can change
@@ -1026,11 +1031,12 @@ export function createLandingPanel(
       note,
       heavy || showNotice || display.message === warning.textContent ? '' : display.message,
     )
+    // A refused request has its own line, so it never hides a danger.
     writeReading(
       pilot,
       showNotice
         ? feedback
-        : (!critical && !caution && (holdHint || landingStep)) || (paused ? note.textContent : ''),
+        : holdHint || (!critical && !caution && landingStep) || (paused ? note.textContent : ''),
     )
     // A zero sample can be a deliberate coast. Level leaves thrust to
     // the pilot, and a scheduled burn need not brake the ship.

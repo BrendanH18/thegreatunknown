@@ -443,3 +443,10 @@ ship. Holds outlast a computer that lets go by itself, contact retires them,
 the burn list keeps its letters and the panel's Cut acts on contact. My
 question for the recheck: contact now cuts a held thrust, which could hurt a
 pilot who climbs away while the pads bounce. Astra (V02) on `bx_6fee5n4p`.
+
+Astra (V04) approved `86a91c15`: none of 84 clear arrivals warned, all nine
+contacts and all 452 crossings around the Sun did, 3,535 unit tests and 208
+browser tests passed. Merged, with the wrong time in one test comment
+corrected. Left as they are: two grazes that cleared a ridge by 6 and 10 m
+warned one orbit before the real impact, and the 5 m/s reserve can still
+refuse a second burn on a nearly empty tank.

@@ -44,6 +44,119 @@ test('a paused coast reloads at the saved position with no warp or automatic ign
   await expect(button('Coast at 100× and execute next burn')).toBeEnabled()
 })
 
+test('Orbit keeps a steering reserve and explains an older plan for the whole tank', async ({
+  page,
+}) => {
+  test.setTimeout(120_000)
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  const record = JSON.parse(
+    readFileSync('tests/fixtures/archive/lunar-approach.txt', 'utf8'),
+  ) as FlightRecord
+  const { ship, time } = record.voyage.snapshot
+  // 1,000 kg carries 680.3 m/s.
+  Object.assign(ship.velocity, { x: 0, y: 1595 })
+  ship.fuel = 1000
+  Object.assign(record.voyage.snapshot, {
+    nodes: [{ time: time + 900, prograde: 679, normal: 0, radial: 0 }],
+  })
+  await lowDetail(page)
+  await resume(page, record)
+  await page.keyboard.press('m')
+  const chart = page.getByRole('dialog', { name: 'Orbit planner' })
+  const speed = chart.locator('[name=prograde]')
+  const note = chart.locator('.validation')
+  await expect(speed).toHaveValue('679')
+  await expect(chart.locator('.forecast')).toContainText('Forecast ready', { timeout: 60_000 })
+  await expect(chart.locator('.execute')).toBeDisabled()
+  await expect(note).toHaveText('Plan exceeds available Δv · keeps 25 m/s for steering')
+  await expect(chart.locator('.budget')).toHaveText('Δv  679.0 / 655.3 m/s')
+  await page.screenshot({ path: test.info().outputPath('older-plan.png') })
+  await speed.fill('680')
+  await expect(note).toHaveText('Plan exceeds available Δv · keeps 25 m/s for steering')
+  await expect(button('Update burn')).toBeDisabled()
+  // Any cheaper plan is allowed, even one that still uses some of the reserve.
+  await speed.fill('656')
+  await expect(note).toHaveText('Draft burn')
+  await expect(button('Update burn')).toBeEnabled()
+  await speed.fill('655')
+  await expect(note).toHaveText('Draft burn')
+  await button('Update burn').click()
+  await expect(chart.locator('.execute')).toBeEnabled({ timeout: 60_000 })
+  await expect(note).toBeEmpty()
+})
+
+test('Orbit deletes a burn from a plan that is over the limit', async ({ page }) => {
+  test.setTimeout(120_000)
+  const record = JSON.parse(
+    readFileSync('tests/fixtures/archive/lunar-approach.txt', 'utf8'),
+  ) as FlightRecord
+  const { ship, time } = record.voyage.snapshot
+  // 1,000 kg carries 680.3 m/s, of which 655 m/s can be planned.
+  Object.assign(ship.velocity, { x: 0, y: 1595 })
+  ship.fuel = 1000
+  const burn = (after: number, prograde: number) => ({
+    time: time + after,
+    prograde,
+    normal: 0,
+    radial: 0,
+  })
+  Object.assign(record.voyage.snapshot, { nodes: [burn(900, 665), burn(1800, 1)] })
+  await lowDetail(page)
+  await resume(page, record)
+  await page.keyboard.press('m')
+  const chart = page.getByRole('dialog', { name: 'Orbit planner' })
+  const speed = chart.locator('[name=prograde]')
+  const budget = chart.locator('.budget')
+  const remove = chart.locator('.remove')
+  await expect(budget).toContainText('666.0 / 655.3 m/s')
+  await chart.getByRole('combobox', { name: 'Planned burn' }).selectOption({ index: 1 })
+  await expect(speed).toHaveValue('1')
+  await expect(remove).toBeEnabled()
+  await page.screenshot({ path: test.info().outputPath('over-limit.png') })
+  await remove.click()
+  // What is left is still over the limit, and can go too.
+  await expect(budget).toContainText('665.0 / 655.3 m/s')
+  await expect(speed).toHaveValue('665')
+  await remove.click()
+  await expect(budget).toContainText('0.0 / 655.3 m/s')
+})
+
+test('Orbit executes a covered burn and explains a later one beyond the forecast', async ({
+  page,
+}) => {
+  test.setTimeout(120_000)
+  await open(page)
+  await page.keyboard.press('m')
+  const chart = page.getByRole('dialog', { name: 'Orbit planner' })
+  const button = (name: string) => chart.getByRole('button', { name, exact: true })
+  const time = chart.locator('[name=time]')
+  const speed = chart.locator('[name=prograde]')
+  const note = chart.locator('.validation')
+  const ready = { timeout: 60_000 }
+  await time.fill('60')
+  await speed.fill('10')
+  await button('Add burn').click()
+  await expect(chart.locator('.execute')).toBeEnabled(ready)
+  await button('+ New').click()
+  await time.fill('1e308')
+  await speed.fill('10')
+  await expect(note).toHaveText('Choose a time within two years.')
+  await expect(button('Add burn')).toBeDisabled()
+  await expect(chart.locator('.clock')).toHaveText('From now over 100 years · Δv in m/s')
+  await time.fill('9999999')
+  await expect(note).toHaveText('Draft burn')
+  await button('Add burn').click()
+  await expect(chart.locator('.forecast')).toHaveText(
+    'Partial path · 1 of 2 burns covered · Forecast limit reached',
+    ready,
+  )
+  await expect(note).toHaveText('Forecast ends before burn 2')
+  await expect(chart.locator('.execute')).toBeEnabled()
+  await page.screenshot({ path: test.info().outputPath('distant.png') })
+  await chart.locator('.execute').click()
+  await expect(page.locator('.guidance')).toContainText('aligning', ready)
+})
+
 test('Orbit names the coast and keeps speed and Abort available at a distant burn', async ({
   page,
 }) => {

@@ -35,6 +35,7 @@ import {
   stationDeparture,
   suggestAltitude,
   titleOf,
+  whereabouts,
   type Local,
 } from './autopilotPrograms'
 
@@ -66,6 +67,20 @@ function orbiting(id: string, height: number, factor = 1, target: string | null 
   const velocity = { x: rise * speed, y: factor * speed, z: 0 }
   return local(id, { position: { x: r, y: 0, z: 0 }, velocity }, target)
 }
+
+it('describes the flight with the clearance the other instruments use', () => {
+  const hover = orbiting('moon', -896, 0.01)
+  expect(whereabouts(hover)).toBe('Suborbital over Moon · -896.0\u00a0m up')
+  expect(whereabouts({ ...hover, clearance: 25 })).toBe('Suborbital over Moon · 25.0\u00a0m AGL')
+  const landed = { ...hover, clearance: 8, ship: { ...hover.ship, landed: true } }
+  expect(whereabouts(landed)).toBe('Landed on Moon')
+  // Straight up and out of the Moon's reach, so there is no suborbital arc.
+  const climb = orbiting('moon', 50_000, 0.1, null, 1.6)
+  expect(whereabouts(climb)).toBe('Leaving Moon · 50.0\u00a0km up')
+  expect(whereabouts(orbiting('moon', 50_000, 0.1, null, -1.6))).toContain('Suborbital over')
+  expect(whereabouts(orbiting('moon', 50_000))).toMatch(/^Moon orbit · Pe.* · Ap/)
+  expect(whereabouts(orbiting('moon', 50_000, 1.5))).toMatch(/^Passing Moon · Pe/)
+})
 
 const names = (flight: Local) =>
   Object.fromEntries(destinations(flight).map((g) => [g.title, g.bodies.map((b) => b.name)]))

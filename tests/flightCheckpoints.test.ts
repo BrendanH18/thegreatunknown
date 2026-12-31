@@ -246,12 +246,12 @@ test('a draft over budget stays editable and the entire flight still round-trips
   try {
     const nodes = [
       { time: arrivalTime + 1000, prograde: 10, normal: 0, radial: 0 },
-      { time: arrivalTime + 86400, prograde: 6107, normal: 0, radial: 0 },
+      { time: arrivalTime + 86400, prograde: 6080, normal: 0, radial: 0 },
     ]
     expect(t.planning.edit(nodes, arrivalTime)).toBe('')
     expect(log.snapshot().voyage.snapshot.nodes).toEqual(nodes)
     play.dispatch({ type: 'control', axis: 'throttle', value: 1 })
-    for (let i = 0; i < 60; i++) play.step(1 / 60)
+    for (let i = 0; i < 180; i++) play.step(1 / 60)
     play.dispatch({ type: 'control', axis: 'throttle', value: 0 })
     t.select('earth')
     expect(game.act({ type: 'scan' }, t.current()).accepted).toBe(true)

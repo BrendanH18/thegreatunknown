@@ -359,6 +359,10 @@
       color: var(--accent);
     }
   }
+  &.danger .legs:has(option:only-child):has(button:disabled)::after {
+    content: 'Check path';
+    color: #ffcca0;
+  }
   & .forecast,
   & .live,
   & .apsides,

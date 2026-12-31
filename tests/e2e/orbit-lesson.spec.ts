@@ -88,6 +88,45 @@ test('the first burn compares live altitudes and keeps arming separate from edit
   await expect(page.locator('.mass')).toHaveText('18000 kg')
 })
 
+test('the lesson warns before a burn into the ground and still lets the pilot choose it', async ({
+  page,
+}) => {
+  test.setTimeout(150_000)
+  const { button, chart } = await openLesson(page)
+  const warning = chart.locator('.jumpReserve')
+  const label = () =>
+    chart
+      .locator('.legs')
+      .evaluate((node) => getComputedStyle(node, '::after').content.replaceAll('"', ''))
+  await expect(warning).toBeEmpty()
+  await chart.locator('[name=time]').fill('60')
+  await chart.locator('[name=prograde]').fill('-350')
+  await button('Add burn').tap()
+  await expect(warning).toHaveText('Impact risk · Path reaches the ground on Earth')
+  await expect(chart).toHaveClass(/teaching/)
+  expect(await label()).toBe('Check path')
+  await expect(chart.locator('.forecast')).not.toContainText('Forecast ready')
+  await expect(chart.locator('.execute')).toBeEnabled()
+  for (const [width, height] of [
+    [844, 390],
+    [1280, 800],
+    [390, 844],
+  ] as const) {
+    await page.setViewportSize({ width, height })
+    await warning.scrollIntoViewIfNeeded()
+    await expect(warning).toBeInViewport({ ratio: 0.9 })
+    await page.screenshot({ path: test.info().outputPath(`ground-${width}.png`) })
+  }
+  // A shallower burn dips into air, where the forecast has no drag.
+  await chart.locator('[name=prograde]').fill('-100')
+  await button('Update burn').tap()
+  await expect(warning).toHaveText(/^Air entry risk · Path enters air on Earth/)
+  await chart.locator('[name=prograde]').fill('10')
+  await button('Update burn').tap()
+  await expect(warning).toBeEmpty()
+  await expect.poll(label).toBe('Forecast ready')
+})
+
 test('Review saved burn allows a pilot to retime an aborted lesson and earn credit', async ({
   page,
 }) => {
