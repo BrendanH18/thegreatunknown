@@ -74,7 +74,7 @@ Approved at `13118140`. All six findings are fixed. Three minor problems:
   files. Astra reviews both together. The R03 gap goes with R03's corrections
   or the integration, so R10 is no longer needed.
 
-## R09 review (V09, Neon), interrupted
+## R09 review (V09, Neon)
 
 Neon reached its usage limit at 19:41 on 30 December, before a verdict. Its
 70 related browser tests passed in both engines. Its fault probes timed out
@@ -83,6 +83,16 @@ to its proxy, not the game. They count as no result. Scripts are in R09/V09.
 The review started again on Neon at 22:35. The proxy fault was one line:
 Node marks every fully read request as destroyed, and the proxy then never
 answered. The lead confirmed that and supplied a corrected copy.
+
+**Verdict: changes needed at `30787fca`, one must-fix.** Both original
+findings are fixed from 200 to 1500 kbit/s, and 40 of 40 stalled downloads
+recovered.
+
+| Finding | Decision |
+| --- | --- |
+| 1. A 404, 500 or 503 on the landing library locks Earth Return | Fix. `download()` never checks the status. The lead confirmed it. |
+| 2. No test for that, or for a stalled forecast download | Fix with 1. |
+| Damaged bytes with status 200 can be reused from the browser's cache | Leave. Older behaviour, rare. |
 
 ## R03 review (V03, Astra)
 
