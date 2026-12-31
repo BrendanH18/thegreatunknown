@@ -68,10 +68,13 @@ export function controls(
   const gate = createGate(link.helm)
   /** Who flew when the button last gave advice. */
   let advised: string | undefined
+  /** The advice names Zero rates. */
+  let zero = false
   const thrust = () => buttons.find(({ button }) => button.value === 'thrust')!.button
   function label(text: string) {
     const button = thrust()
     advised = undefined
+    zero = text === useZero
     button.firstChild!.replaceWith(text)
     // Advice takes two lines. The key gives up its place meanwhile.
     ;(button.lastElementChild as HTMLElement).hidden = text !== 'Thrust'
@@ -87,7 +90,7 @@ export function controls(
   function refresh() {
     if (advised === undefined) return
     if (link.helm().who !== advised) label('Thrust')
-    else if (thrust().firstChild!.textContent === useZero && !link.zero?.(false)) {
+    else if (zero && !link.zero?.(false)) {
       label(carriers.rate!)
       advised = 'rate'
     }

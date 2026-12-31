@@ -306,6 +306,8 @@ test('Survey course turns the climb above Enceladus into a second bearing', asyn
   await button('Reset').tap()
   // Centre the instructions between the proposed burn and its button.
   await chart.locator('.courseNext').scrollIntoViewIfNeeded()
+  // The More cue rests on the last row until the pilot scrolls on.
+  await chart.locator('.editor').evaluate((list) => list.scrollBy(0, 16))
   const offer = chart.locator('.courseEpoch')
   await expect(offer).toBeInViewport({ ratio: 0.99 })
   await reachable(fill)
