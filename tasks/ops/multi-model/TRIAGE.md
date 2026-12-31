@@ -411,4 +411,5 @@ R01 is merged in `7c335393`. My integration on top: the Flights menu, account
 and Earth Return dialogs and upgrade reviews now name the Autopilot button that
 the toolbar shows, and follow a resize (`followAutopilotPath` in
 `src/ui/readings.ts`). A model other than Opus still has to check this and the
-Stormwatch change `94576f83`.
+Stormwatch change `94576f83`. Both specs plus `flight-menus` pass in Chromium
+and WebKit (30 each). Neon (V10) reviews on `bx_xsz65xs9`.
