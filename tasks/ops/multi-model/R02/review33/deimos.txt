@@ -1,0 +1,79 @@
+390 × 844, WebKit. Staged guest record from the real checkpoint generator, then the unmodified game. Seconds measured in 60 Hz ticks.
+---- retry ----
+2026-12-31T11:33:37.189Z webkit 33c6d465
+initial {"power":"0%","fuel":"18000 kg","focus":"space","hint":"Thrust","held":[],"off":false,"alt":"50.2","warp":"1×","guide":"","message":"Flight recovered","zero":"hidden","hintBox":"hidden"} ["active",null,null,null,null,null]
+manual {"power":"0%","fuel":"18000 kg","focus":"space","mode":"Manual","motion":"PAD GAP 40.2 m DOWN 1.85 m/s DRIFT 0.00 m/s","trim":"0.0%","hint":"Thrust","held":[],"off":false,"alt":"49.7","warp":"1×","guide":"","message":"Flight recovered","warning":"","zero":"hidden","hintBox":[342,396.546875,44,44,"12px",true,false]} ["active","Deimos","","Choose Level to stop spinning. ↑↓ trim thrust. Hover balances weight when upright.",false,null]
+low {"power":"0%","fuel":"18000 kg","focus":"space","mode":"Gear down","motion":"PAD GAP 1.47 m DOWN 1.90 m/s DRIFT 0.00 m/s","trim":"0.0%","hint":"Thrust","held":[],"off":false,"alt":"9.50","warp":"1×","guide":"","message":"Impact risk · Check periapsis","warning":"Fast descent · Rate to brake","zero":"hidden","hintBox":[342,396.546875,44,44,"12px",true,false]} ["active","Deimos","Fast descent · Rate to brake","Choose Level to stop spinning. ↑↓ trim thrust. Hover balances weight when upright.",false,null]
+check 21 0.77 1302
+check 22 0.74 1303
+check 23 0.7 1304
+check 24 0.67 1305
+check 25 0.64 1306
+check 26 0.61 1307
+check 27 0.58 1308
+check 28 0.55 1309
+check 29 0.51 1310
+check 30 0.48 1311
+check 31 0.45 1312
+check 32 0.42 1313
+check 33 0.39 1314
+check 34 0.36 1315
+check 35 0.32 1316
+check 36 0.29 1317
+check 37 0.26 1318
+check 38 0.23 1319
+check 39 0.2 1320
+check 40 0.17 1321
+check 41 0.13 1322
+braking {"power":"0%","fuel":"18000 kg","focus":"space","mode":"Gear down","motion":"PAD GAP 0.13 m DOWN 1.90 m/s DRIFT 0.00 m/s","trim":"0.0%","hint":"Thrust","held":[],"off":false,"alt":"8.17","warp":"1×","guide":"","message":"Impact risk · Check periapsis","warning":"Fast descent · Rate to brake","zero":"hidden","hintBox":[342,396.546875,44,44,"12px",true,false]} ["active","Deimos","Fast descent · Rate to brake","Choose Level to stop spinning. ↑↓ trim thrust. Hover balances weight when upright.",false,null]
+holding {"power":"0%","fuel":"17998 kg","focus":"space","mode":"Settling","motion":"PAD GAP 0.11 m UP 0.17 m/s DRIFT 0.09 m/s","trim":"0.0%","hint":"Thrust","held":[],"off":true,"alt":"8.11","warp":"1×","guide":"","message":"Impact risk · Check periapsis","warning":"","zero":"hidden","hintBox":[342,396.546875,44,44,"12px",true,true]} ["active","Deimos","","Wait for stable support before launch.",false,null]
+bounce {"power":"0%","fuel":"17998 kg","focus":"space","mode":"Settling","motion":"PAD GAP 1.52 m UP 0.14 m/s DRIFT 0.09 m/s","trim":"0.0%","hint":"Thrust","held":[],"off":true,"alt":"9.52","warp":"1×","guide":"","message":"Impact risk · Check periapsis","warning":"","zero":"hidden","hintBox":[342,396.546875,44,44,"12px",true,true]} ["active","Deimos","","Wait for stable support before launch.",false,null]
+still held 0 {"power":"0%","fuel":"17998 kg","focus":"space","mode":"Settling","motion":"PAD GAP 2.73 m UP 0.12 m/s DRIFT 0.09 m/s","trim":"0.0%","hint":"Thrust","held":[],"off":true,"alt":"10.7","warp":"1×","guide":"","message":"Impact risk · Check periapsis","warning":"","zero":"hidden","hintBox":[342,396.546875,44,44,"12px",true,true]} ["active","Deimos","","Wait for stable support before launch.",false,null]
+still held 1 {"power":"0%","fuel":"17998 kg","focus":"space","mode":"Settling","motion":"PAD GAP 3.72 m UP 0.10 m/s DRIFT 0.09 m/s","trim":"0.0%","hint":"Thrust","held":[],"off":true,"alt":"11.7","warp":"1×","guide":"","message":"Impact risk · Check periapsis","warning":"","zero":"hidden","hintBox":[342,396.546875,44,44,"12px",true,true]} ["active","Deimos","","Wait for stable support before launch.",false,null]
+still held 2 {"power":"0%","fuel":"17998 kg","focus":"space","mode":"Settling","motion":"PAD GAP 4.53 m UP 0.08 m/s DRIFT 0.09 m/s","trim":"0.0%","hint":"Thrust","held":[],"off":true,"alt":"12.5","warp":"1×","guide":"","message":"Impact risk · Check periapsis","warning":"","zero":"hidden","hintBox":[342,396.546875,44,44,"12px",true,true]} ["active","Deimos","","Wait for stable support before launch.",false,null]
+still held 3 {"power":"0%","fuel":"17998 kg","focus":"space","mode":"Manual","motion":"PAD GAP 5.13 m UP 0.06 m/s DRIFT 0.09 m/s","trim":"0.0%","hint":"Thrust","held":[],"off":false,"alt":"13.1","warp":"1×","guide":"","message":"Impact risk · Check periapsis","warning":"","zero":"hidden","hintBox":[342,396.546875,44,44,"12px",true,false]} ["active","Deimos","","Choose Level to stop spinning. ↑↓ trim thrust. Hover balances weight when upright.",false,null]
+held at clearance {"power":"0%","fuel":"17998 kg","focus":"space","mode":"Manual","motion":"PAD GAP 5.20 m UP 0.05 m/s DRIFT 0.09 m/s","trim":"0.0%","hint":"Thrust","held":[],"off":false,"alt":"13.2","warp":"1×","guide":"","message":"Impact risk · Check periapsis","warning":"","zero":"hidden","hintBox":[342,396.546875,44,44,"12px",true,false]} ["active","Deimos","","Choose Level to stop spinning. ↑↓ trim thrust. Hover balances weight when upright.",false,null]
+input [[46535,"keydown","space","Space"]]
+drift 0 {"power":"0%","fuel":"17998 kg","focus":"space","mode":"Manual","motion":"PAD GAP 5.77 m UP 0.01 m/s DRIFT 0.09 m/s","trim":"0.0%","hint":"Thrust","held":[],"off":false,"alt":"13.8","warp":"1×","guide":"","message":"Impact risk · Check periapsis","warning":"","zero":"hidden","hintBox":[342,396.546875,44,44,"12px",true,false]} ["active","Deimos","","Choose Level to stop spinning. ↑↓ trim thrust. Hover balances weight when upright.",false,null]
+drift 1 {"power":"0%","fuel":"17998 kg","focus":"space","mode":"Manual","motion":"PAD GAP 5.66 m DOWN 0.03 m/s DRIFT 0.09 m/s","trim":"0.0%","hint":"Thrust","held":[],"off":false,"alt":"13.7","warp":"1×","guide":"","message":"Impact risk · Check periapsis","warning":"Level to under 5° tilt","zero":"hidden","hintBox":[342,396.546875,44,44,"12px",true,false]} ["active","Deimos","Level to under 5° tilt","Choose Level to stop spinning. ↑↓ trim thrust. Hover balances weight when upright.",false,null]
+drift 2 {"power":"0%","fuel":"17998 kg","focus":"space","mode":"Manual","motion":"PAD GAP 4.85 m DOWN 0.07 m/s DRIFT 0.09 m/s","trim":"0.0%","hint":"Thrust","held":[],"off":false,"alt":"12.9","warp":"1×","guide":"","message":"Impact risk · Check periapsis","warning":"Level to under 5° tilt","zero":"hidden","hintBox":[342,396.546875,44,44,"12px",true,false]} ["active","Deimos","Level to under 5° tilt","Choose Level to stop spinning. ↑↓ trim thrust. Hover balances weight when upright.",false,null]
+drift 3 {"power":"0%","fuel":"17998 kg","focus":"space","mode":"Manual","motion":"PAD GAP 3.38 m DOWN 0.11 m/s DRIFT 0.09 m/s","trim":"0.0%","hint":"Thrust","held":[],"off":false,"alt":"11.4","warp":"1×","guide":"","message":"Impact risk · Check periapsis","warning":"Level to under 5° tilt","zero":"hidden","hintBox":[342,396.546875,44,44,"12px",true,false]} ["active","Deimos","Level to under 5° tilt","Choose Level to stop spinning. ↑↓ trim thrust. Hover balances weight when upright.",false,null]
+drift 4 {"power":"0%","fuel":"17998 kg","focus":"space","mode":"Manual","motion":"PAD GAP 1.20 m DOWN 0.15 m/s DRIFT 0.09 m/s","trim":"0.0%","hint":"Thrust","held":[],"off":false,"alt":"9.21","warp":"1×","guide":"","message":"Impact risk · Check periapsis","warning":"Level to under 5° tilt","zero":"hidden","hintBox":[342,396.546875,44,44,"12px",true,false]} ["active","Deimos","Level to under 5° tilt","Choose Level to stop spinning. ↑↓ trim thrust. Hover balances weight when upright.",false,null]
+drift 5 {"power":"0%","fuel":"17998 kg","focus":"H2","mode":"Manual","motion":"Pad gap0.03 m         Down0.17 m/s         Drift0.09 m/s","trim":"0.0%","hint":"Thrust","held":[],"off":false,"alt":"8.00","warp":"Paused","guide":"","message":"","warning":"Level to under 5° tilt","zero":"hidden","hintBox":"hidden"} ["active","Deimos","Level to under 5° tilt","Choose Level to stop spinning. ↑↓ trim thrust. Hover balances weight when upright.",true,"DEIMOS · HULL 0%\nFlight ended\n\nHard landing · check speed, drift and tilt\n"]
+
+---- flight-old ----
+2026-12-31T11:35:32.944Z webkit 95c6e484
+initial {"power":"0%","fuel":"18000 kg","focus":"space","hint":"Thrust","held":[],"off":false,"alt":"50.2","warp":"1×","guide":"","message":"Flight recovered","zero":"hidden","hintBox":"hidden"} ["active",null,null,null,null,null]
+manual {"power":"0%","fuel":"18000 kg","focus":"space","mode":"Manual","motion":"PAD GAP 40.5 m DOWN 1.85 m/s DRIFT 0.00 m/s","trim":"0.0%","hint":"Thrust","held":[],"off":false,"alt":"49.9","warp":"1×","guide":"","message":"Flight recovered","warning":"","zero":"hidden","hintBox":[342,396.546875,44,44,"12px",true,false]} ["active","Deimos","","Choose Level to stop spinning. ↑↓ trim thrust. Hover balances weight when upright.",false,null]
+low {"power":"0%","fuel":"18000 kg","focus":"space","mode":"Gear down","motion":"PAD GAP 1.47 m DOWN 1.90 m/s DRIFT 0.00 m/s","trim":"0.0%","hint":"Thrust","held":[],"off":false,"alt":"9.50","warp":"1×","guide":"","message":"Impact risk · Check periapsis","warning":"Fast descent · Rate to brake","zero":"hidden","hintBox":[342,396.546875,44,44,"12px",true,false]} ["active","Deimos","Fast descent · Rate to brake","Choose Level to stop spinning. ↑↓ trim thrust. Hover balances weight when upright.",false,null]
+check 21 0.77 1302
+check 22 0.74 1303
+check 23 0.7 1304
+check 24 0.67 1305
+check 25 0.64 1306
+check 26 0.61 1307
+check 27 0.58 1308
+check 28 0.55 1309
+check 29 0.51 1310
+check 30 0.48 1311
+check 31 0.45 1312
+check 32 0.42 1313
+check 33 0.39 1314
+check 34 0.36 1315
+check 35 0.32 1316
+check 36 0.29 1317
+check 37 0.26 1318
+check 38 0.23 1319
+check 39 0.2 1320
+check 40 0.17 1321
+check 41 0.13 1322
+braking {"power":"0%","fuel":"18000 kg","focus":"space","mode":"Gear down","motion":"PAD GAP 0.13 m DOWN 1.90 m/s DRIFT 0.00 m/s","trim":"0.0%","hint":"Thrust","held":[],"off":false,"alt":"8.17","warp":"1×","guide":"","message":"Impact risk · Check periapsis","warning":"Fast descent · Rate to brake","zero":"hidden","hintBox":[342,396.546875,44,44,"12px",true,false]} ["active","Deimos","Fast descent · Rate to brake","Choose Level to stop spinning. ↑↓ trim thrust. Hover balances weight when upright.",false,null]
+holding {"power":"0%","fuel":"17998 kg","focus":"space","mode":"Settling","motion":"PAD GAP 0.10 m UP 0.17 m/s DRIFT 0.09 m/s","trim":"0.0%","hint":"Thrust","held":[],"off":true,"alt":"8.11","warp":"1×","guide":"","message":"Impact risk · Check periapsis","warning":"","zero":"hidden","hintBox":[342,396.546875,44,44,"12px",true,true]} ["active","Deimos","","Wait for stable support before launch.",false,null]
+bounce {"power":"0%","fuel":"17998 kg","focus":"space","mode":"Settling","motion":"PAD GAP 1.51 m UP 0.14 m/s DRIFT 0.09 m/s","trim":"0.0%","hint":"Thrust","held":[],"off":true,"alt":"9.51","warp":"1×","guide":"","message":"Impact risk · Check periapsis","warning":"","zero":"hidden","hintBox":[342,396.546875,44,44,"12px",true,true]} ["active","Deimos","","Wait for stable support before launch.",false,null]
+still held 0 {"power":"0%","fuel":"17998 kg","focus":"space","mode":"Settling","motion":"PAD GAP 2.73 m UP 0.12 m/s DRIFT 0.09 m/s","trim":"0.0%","hint":"Thrust","held":[],"off":true,"alt":"10.7","warp":"1×","guide":"","message":"Impact risk · Check periapsis","warning":"","zero":"hidden","hintBox":[342,396.546875,44,44,"12px",true,true]} ["active","Deimos","","Wait for stable support before launch.",false,null]
+still held 1 {"power":"0%","fuel":"17998 kg","focus":"space","mode":"Settling","motion":"PAD GAP 3.73 m UP 0.10 m/s DRIFT 0.09 m/s","trim":"0.0%","hint":"Thrust","held":[],"off":true,"alt":"11.7","warp":"1×","guide":"","message":"Impact risk · Check periapsis","warning":"","zero":"hidden","hintBox":[342,396.546875,44,44,"12px",true,true]} ["active","Deimos","","Wait for stable support before launch.",false,null]
+still held 2 {"power":"0%","fuel":"17998 kg","focus":"space","mode":"Settling","motion":"PAD GAP 4.53 m UP 0.08 m/s DRIFT 0.09 m/s","trim":"0.0%","hint":"Thrust","held":[],"off":true,"alt":"12.5","warp":"1×","guide":"","message":"Impact risk · Check periapsis","warning":"","zero":"hidden","hintBox":[342,396.546875,44,44,"12px",true,true]} ["active","Deimos","","Wait for stable support before launch.",false,null]
+still held 3 {"power":"100%","fuel":"17942 kg","focus":"space","mode":"Manual","motion":"PAD GAP 11.1 m UP 10.3 m/s DRIFT NW 5.34 m/s","trim":"100.0%","hint":"Thrust","held":[],"off":false,"alt":"18.9","warp":"1×","guide":"","message":"Sandbox · Choose a survey target","warning":"","zero":"hidden","hintBox":[342,396.546875,44,44,"12px",true,false]} ["active","Deimos","","Choose Level to stop spinning. ↑↓ trim thrust. Hover balances weight when upright.",false,null]
+held at clearance {"power":"100%","fuel":"17876 kg","focus":"space","mode":"Manual","motion":"PAD GAP 33.0 m UP 22.1 m/s DRIFT NW 11.6 m/s","trim":"100.0%","hint":"Thrust","held":[],"off":false,"alt":"40.6","warp":"1×","guide":"","message":"Sandbox · Choose a survey target","warning":"","zero":"hidden","hintBox":[342,396.546875,44,44,"12px",true,false]} ["active","Deimos","","Choose Level to stop spinning. ↑↓ trim thrust. Hover balances weight when upright.",false,null]
+input [[24069,"keydown","space","Space"]]
+still climbing {"power":"100%","fuel":"17778 kg","focus":"space","mode":"Manual","motion":"PAD GAP 99.0 m UP 40.6 m/s DRIFT NW 21.5 m/s","trim":"100.0%","hint":"Thrust","held":[],"off":false,"alt":"103.4","warp":"1×","guide":"","message":"Sandbox · Choose a survey target","warning":"","zero":"hidden","hintBox":[342,396.546875,44,44,"12px",true,false]} ["active","Deimos","","Choose Level to stop spinning. ↑↓ trim thrust. Hover balances weight when upright.",false,null]

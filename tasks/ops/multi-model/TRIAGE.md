@@ -450,3 +450,21 @@ browser tests passed. Merged, with the wrong time in one test comment
 corrected. Left as they are: two grazes that cleared a ridge by 6 and 10 m
 warned one orbit before the real impact, and the 5 m/s reserve can still
 refuse a second burn on a nearly empty tank.
+
+Astra (V02): the four earlier findings are fixed, 1,057 passed, four skips.
+One new blocker and one small point, both fixed by the lead on the merged
+build (`Let held thrust climb away from a bounce`):
+
+| Finding | Decision |
+| --- | --- |
+| 14. On Deimos a fast touch bounces for a minute without landing. Contact had already cancelled a held thrust, so the climb never came and the ship was lost. | Fixed. Only a firm landing or Launch retires a hold. `tests/heldClimb.test.ts` loses the ship with the old rule. |
+| 15. "Use Zero rates" stays for up to 2.5 s after the pilot puts that button away | Fixed. |
+| The 5 km crossing test can read a stale height | Fixed, it waits for a fresh reading. |
+
+## First full run on all nine repairs (`79fd5e8a`)
+
+| Failure | Cause |
+| --- | --- |
+| `flight-warnings:87`, all browsers | Old wording. Below the terrain bound R06 says "Land to save rewards" on purpose. Test updated. |
+| `landingReserve`, Venus | The 5 s default limit on a busy machine. Now 30 s, as in `handClimb`. |
+| WebKit `entry-instruments:357`, `survey-save:169` | Being repeated alone. |

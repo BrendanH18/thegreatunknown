@@ -1,0 +1,34 @@
+WebKit 960 × 700. - in a sequence denotes 1250 ms. ! is a second Enter. The first Enter activates Add burn. Each binding uses a full swap.
+---- seq ----
+2026-12-31T11:29:56.024Z webkit 33c6d465
+KeyU:bbuu Add {"chart":true,"shortcut":"U","selected":"Burn 1 · +0:10:00","focus":"SELECT ","guide":false}
+KeyU:bbuu b {"chart":true,"shortcut":"U","selected":"Burn 1 · +0:10:00","focus":"SELECT ","guide":false}
+KeyU:bbuu b {"chart":true,"shortcut":"U","selected":"Burn 1 · +0:10:00","focus":"SELECT ","guide":false}
+KeyU:bbuu u {"chart":true,"shortcut":"U","selected":"Burn 1 · +0:10:00","focus":"SELECT ","guide":false}
+KeyU:bbuu u {"chart":true,"shortcut":"U","selected":"Burn 1 · +0:10:00","focus":"SELECT ","guide":false}
+KeyU:bbuu Ctrl {"chart":true,"shortcut":"U","selected":"Burn 1 · +0:10:00","focus":"SUMMARY ","guide":false}
+KeyU:bbuu summary {"chart":false,"focus":"CANVAS ","guide":true}
+KeyR:buur Add {"chart":true,"shortcut":"R","selected":"Burn 1 · +0:10:00","focus":"SELECT ","guide":false}
+KeyR:buur b {"chart":true,"shortcut":"R","selected":"Burn 1 · +0:10:00","focus":"SELECT ","guide":false}
+KeyR:buur u {"chart":true,"shortcut":"R","selected":"Burn 1 · +0:10:00","focus":"SELECT ","guide":false}
+KeyR:buur u {"chart":true,"shortcut":"R","selected":"Burn 1 · +0:10:00","focus":"SELECT ","guide":false}
+KeyR:buur r {"chart":true,"shortcut":"R","selected":"Burn 1 · +0:10:00","focus":"SELECT ","guide":false}
+KeyR:buur Ctrl {"chart":true,"shortcut":"R","selected":"Burn 1 · +0:10:00","focus":"SUMMARY ","guide":false}
+KeyR:buur summary {"chart":false,"focus":"CANVAS ","guide":true}
+KeyR:bu-r Add {"chart":true,"shortcut":"R","selected":"Burn 1 · +0:10:00","focus":"SELECT ","guide":false}
+KeyR:bu-r b {"chart":true,"shortcut":"R","selected":"Burn 1 · +0:10:00","focus":"SELECT ","guide":false}
+KeyR:bu-r u {"chart":true,"shortcut":"R","selected":"Burn 1 · +0:10:00","focus":"SELECT ","guide":false}
+KeyR:bu-r r {"chart":true,"shortcut":"R","selected":"Burn 1 · +0:10:00","focus":"SELECT ","guide":false}
+KeyR:bu-r Ctrl {"chart":true,"shortcut":"R","selected":"Burn 1 · +0:10:00","focus":"SUMMARY ","guide":false}
+KeyR:bu-r summary {"chart":false,"focus":"CANVAS ","guide":true}
+KeyU:b-u Add {"chart":true,"shortcut":"U","selected":"Burn 1 · +0:10:00","focus":"SELECT ","guide":false}
+KeyU:b-u b {"chart":true,"shortcut":"U","selected":"Burn 1 · +0:10:00","focus":"SELECT ","guide":false}
+KeyU:b-u u {"chart":true,"shortcut":"U","selected":"Burn 1 · +0:10:00","focus":"SELECT ","guide":false}
+KeyU:b-u Ctrl {"chart":true,"shortcut":"U","selected":"Burn 1 · +0:10:00","focus":"SUMMARY ","guide":false}
+KeyU:b-u summary {"chart":false,"focus":"CANVAS ","guide":true}
+KeyF:f Add {"chart":true,"shortcut":"F","selected":"Burn 1 · +0:10:00","focus":"SELECT ","guide":false}
+KeyF:f f {"chart":false,"focus":"CANVAS ","guide":false}
+KeyF:f result {"chart":false,"focus":"CANVAS ","guide":true}
+Enter:! Add {"chart":true,"shortcut":"Enter","selected":"Burn 1 · +0:10:00","focus":"SELECT ","guide":false}
+Enter:! ! {"chart":true,"shortcut":"Enter","selected":"Burn 1 · +0:10:00","focus":"SELECT ","guide":false}
+Enter:! result {"chart":true,"shortcut":"Enter","selected":"Burn 1 · +0:10:00","focus":"SELECT ","guide":false}

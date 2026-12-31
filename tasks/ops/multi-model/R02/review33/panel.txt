@@ -1,0 +1,31 @@
+Chromium CDP. Down on Cut, drag up 108 pixels in four moves and lift. Then hold Thrust, tap Cut with another finger, reselect Rate and release. The first probe had a local time cap in the later keyboard cases, covered separately below.
+2026-12-31T11:26:37.546Z chromium 33c6d465
+before scroll {"power":"11%","mode":"Rate assist","focus":"space","hint":"Thrust","zero":[13,472,151.734375,44,"14px",false,false],"held":[]} [[0,170,170],[0,49,300]]
+start on Cut {"power":"0%","mode":"Manual","focus":"space","hint":"Thrust","zero":"hidden","held":[]} [[0,170,170],[0,49,256]]
+after scroll {"power":"0%","mode":"Manual","focus":"space","hint":"Thrust","zero":"hidden","held":[]} [[0,170,170],[0,49,256]]
+scroll [[33933,"pointerdown","ldCut","touch"],[38073,"pointerup","ldCut","touch"]]
+thrust held {"power":"100%","mode":"Manual","focus":"space","hint":"Thrust","zero":"hidden","held":["thrust"]} [[0,170,170],[0,49,256]]
+second {"power":"0%","mode":"Manual","focus":"space","hint":"Thrust","zero":"hidden","held":[]} [[0,170,170],[0,49,256]]
+rate again {"power":"3%","mode":"Rate assist","focus":"space","hint":"Thrust","zero":[13,472,151.734375,44,"14px",false,false],"held":[]} [[0,170,170],[0,49,317]]
+up {"power":"6%","mode":"Rate assist","focus":"space","hint":"Thrust","zero":[13,472,151.734375,44,"14px",false,false],"held":[]} [[0,170,170],[0,49,317]]
+both [[41369,"click","ldRate",""],[45753,"pointerdown","thrust","touch"],[47885,"pointerdown","ldCut","touch"],[49961,"click","ldRate",""],[51888,"pointerup","ldCut","touch"],[51889,"pointerup","thrust","touch"]]
+
+WebKit. Mouse, keyboard repeats, switch and direct touch. The scroll arrays give offset, visible and total height of deck and tool strip.
+2026-12-31T11:29:44.658Z webkit 33c6d465
+mouse down {"power":"0%","mode":"Manual","focus":"space","hint":"Thrust","zero":"hidden","held":[]} [[0,170,170],[0,49,256]]
+mouse up {"power":"20%","mode":"Rate assist","focus":"space","hint":"Thrust","zero":[13,472,151.734375,44,"14px",false,false],"held":[]} [[0,170,170],[0,49,317]]
+events [[4532,"pointerdown","ldCut","mouse"],[4753,"click","ldRate",""],[5004,"pointerup","space","mouse"],[5004,"click","flying","mouse"]]
+Enter down {"power":"0%","mode":"Manual","focus":"space","hint":"Thrust","zero":"hidden","held":[]} [[0,170,170],[0,49,256]]
+Enter up {"power":"20%","mode":"Rate assist","focus":"space","hint":"Thrust","zero":[13,472,151.734375,44,"14px",false,false],"held":[]} [[0,170,170],[0,49,317]]
+events [[5751,"blur","space",""],[5752,"focusin","ldCut",""],[5786,"keydown","ldCut","Enter"],[5786,"blur","ldCut",""],[5788,"focusin","space",""],[5873,"keydown","space","Enter"],[6072,"click","ldRate",""],[6241,"keyup","space","Enter"]]
+Space down {"power":"0%","mode":"Manual","focus":"space","hint":"Thrust","zero":"hidden","held":[]} [[0,170,170],[0,49,256]]
+Space up {"power":"21%","mode":"Rate assist","focus":"space","hint":"Thrust","zero":[13,472,151.734375,44,"14px",false,false],"held":[]} [[0,170,170],[0,49,317]]
+events [[6780,"blur","space",""],[6780,"focusin","ldCut",""],[6786,"keydown","ldCut","Space"],[6786,"blur","ldCut",""],[6786,"focusin","space",""],[6839,"keydown","space","Space"],[6956,"click","ldRate",""],[7100,"keyup","space","Space"]]
+switch down {"power":"0%","mode":"Manual","focus":"space","hint":"Thrust","zero":"hidden","held":[]} [[0,170,170],[0,49,256]]
+switch up {"power":"23%","mode":"Rate assist","focus":"space","hint":"Thrust","zero":[13,472,151.734375,44,"14px",false,false],"held":[]} [[0,170,170],[0,49,317]]
+events [[7651,"blur","space",""],[7651,"focusin","ldCut",""],[7869,"click","ldCut",""],[7871,"blur","ldCut",""],[7871,"focusin","space",""],[8154,"click","ldRate",""]]
+tap down {"power":"0%","mode":"Manual","focus":"space","hint":"Thrust","zero":"hidden","held":[]} [[0,170,170],[0,49,256]]
+tap up {"power":"21%","mode":"Rate assist","focus":"space","hint":"Thrust","zero":[13,472,151.734375,44,"14px",false,false],"held":[]} [[0,170,170],[0,49,317]]
+events [[8711,"pointerdown","ldCut","touch"],[8755,"pointerup","ldCut","touch"],[9030,"click","ldRate",""]]
+slider {"power":"16%","mode":"Manual","focus":"0.163","hint":"Thrust","zero":"hidden","held":[]} [[0,170,170],[92,49,219]]
+switch from slider {"power":"0%","mode":"Manual","focus":"0","hint":"Thrust","zero":"hidden","held":[]} [[0,170,170],[92,49,256]]
