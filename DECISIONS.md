@@ -1382,3 +1382,9 @@ The [triage](tasks/ops/multi-model/TRIAGE.md) has every finding and reason.
   A retry goes on from what arrived.
 - Show **More ↓** on panels with more to read. It turns the page and
   never reaches the control under it.
+
+## 2026-12-31 · Seven fixes from the player-experience review
+
+- Let the homepage's Moon landing link skip the first-flight briefing. The owner
+  accepted the exception. The landing explains itself in one line, and the way
+  on to Earth offers the lesson.

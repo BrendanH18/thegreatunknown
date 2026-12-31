@@ -57,6 +57,11 @@ settings or store knowledge in agent memory.
   more agents and more load. Run it as a large swarm, beyond seven reviewers
   at once and the usual load limit. Keep the memory, swap and disk checks.
   Follow tasks/ops/multi-model/experience/SWARM.md.
+* The owner approved building the seven fixes at the top of that review's
+  report on 31 December. Codex GPT-6.3 Astra builds them, Claude Opus 5.6
+  High reviews each one and the combined game. Follow
+  tasks/ops/multi-model/fixes/BUILD.md. Show the owner the result before
+  publishing anything.
 * Except for the GPU work below, every project command runs on Boat, including
   installs, linters, builds, tests, servers, browsers, profiling, data generation
   and CI. Use ops/BOAT.md and ops/SANDBOXES.md. Start each fork with an
@@ -151,6 +156,9 @@ settings or store knowledge in agent memory.
   Resume the latest flight on ordinary entry. Show location, survey
   progress and the real save date when known. Preserve older saves and
   keep special launch links independent of resume.
+* The homepage's **Try a Moon landing** link opens the landing directly and
+  skips the first-flight briefing. The owner accepted this exception on
+  31 December 2026. Offer the lesson when that guest first reaches Earth.
 * Use the Earth hero and the canonical root address for social previews
   of the homepage and game. Keep both pages installable, with a standalone
   launch into `/play`, the horizon icon and the dark `#070b11` theme.
