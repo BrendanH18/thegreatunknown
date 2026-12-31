@@ -535,8 +535,8 @@ fixed. Six points remain.
 
 Astra, on the wording in `99c63a6c`: Descend holds its hover for minutes, so
 "Wait for the hover" leads nowhere once it is there, and the climb back on the
-fuel reserve still said "landing". Fixed. It now says "Autopilot is descending
-· Wait for the hover", then "Autopilot is hovering · Land or climb to orbit
+fuel reserve still said "landing". Fixed. It now says "Autopilot is flying ·
+Wait for the hover", then "Autopilot is hovering · Land or climb to orbit
 first", then "Autopilot is climbing · Wait for orbit".
 
 Opus S1, third round (`99c63a6c`): approve. S1.4 and S1.5 are fixed.
@@ -544,8 +544,8 @@ Opus S1, third round (`99c63a6c`): approve. S1.4 and S1.5 are fixed.
 | Finding | Decision |
 | --- | --- |
 | S1.6. A high hover in Rate drifts up slightly, and so still gets the advice to cut | Fixed. Outside an orbit, Cut needs half a minute of climb left. |
-| S1.7. On a phone, Add burn answers below its buttons | Left, as in the original. |
-| S1.8. Autopilot's Climb to orbit answers a hover with "Reach orbit before starting the autopilot" | Fixed. It says "Choose To orbit there". |
+| S1.7. On a phone, Add burn answers below its buttons | Fixed with V02.27. |
+| S1.8. Autopilot's Climb to orbit answers a hover with "Reach orbit before starting the autopilot" | Fixed. See V02.25. |
 
 Astra (V02), third round, on the advice in `99c63a6c` alone:
 
@@ -562,3 +562,13 @@ Astra (V02), third round, on the advice in `99c63a6c` alone:
 | Chromium `port-flight:67` | The test signs in with a token that the server takes for five minutes. On a busy machine the flight took 6.6. The test now renews it, as Clerk does. |
 | Chromium `autopilot:181` | The notice stays for ten seconds. It ran out between two checks. They are now one, without a screenshot before them. |
 | Chromium `orbit-lesson:429` | Eight screen sizes in the default 30 s on a busy machine. It now has 90 s. |
+
+Astra (V02), fourth round (`90370552`): eight of the nine points are fixed, and
+V02.23 in part.
+
+| Finding | Decision |
+| --- | --- |
+| V02.25. "Choose To orbit there" also shows where To orbit can't start: falling fast, or in a high hover. Trying it costs the time to recover. | Fixed. It says "From a low hover, use To orbit". |
+| V02.26. During To orbit itself, the advice is to start it again, or to cut in its last moments | Fixed. It says "Landing controls are climbing · Wait for orbit" until the climb is over. |
+| V02.27. Orbit scrolls the reason for a refused burn out of view on a phone | Fixed. It scrolls to the reason and keeps the draft. |
+| V02.28. The message says "descending" while the ship climbs to a higher hover | Fixed. It says "flying". |

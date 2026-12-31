@@ -313,18 +313,20 @@ export function createActions(t: Ticks, io: IO) {
   function coasts(flight: Flight) {
     const { altitude, primary, reliefBound } = flight
     const clear = altitude > Math.max(primary.body.atmosphere?.top ?? 0, reliefBound ?? 0)
-    // A hover drifts up a little too. Ask for half a minute before the ship
-    // falls. To orbit finishes by itself, and can't start again at speed.
+    // A hover drifts up a little too. Ask for half a minute before the ship falls.
     const pull = primary.body.mu / norm(t.ship.position)
     const rising = inner(t.ship.position, t.ship.velocity) > 30 * pull
-    return inOrbit(flight) || (rising && clear && !t.landing?.ascending)
+    return inOrbit(flight) || (rising && clear)
   }
   function assistRefusal(plan: string, climb = false) {
     const flight = t.current()
+    // To orbit finishes by itself, and can't start again at speed.
+    if (t.landing?.ascending) return 'Landing controls are climbing · Wait for orbit'
     if (coasts(flight)) return cutFirst + plan
-    // Small moons have no room for To orbit.
+    // Small moons have no room for To orbit. Elsewhere it takes over from a
+    // low hover, and from nothing faster or higher.
     const small = needsSurveyTurn(flight)
-    if (climb && !small) return 'Landing controls are flying · Choose To orbit there'
+    if (climb && !small) return 'Landing controls are flying · From a low hover, use To orbit'
     return `Landing controls are flying · ${small ? 'Climb clear' : 'Reach orbit'} before ${plan}`
   }
   function engage(request: AutopilotRequest, target?: string) {
@@ -799,7 +801,7 @@ export function createActions(t: Ticks, io: IO) {
       (session.message === escapePrompt && (t.nav.warp > 1 || !escapeNoticeFor)) ||
       (session.message === assistLock && !t.landing?.assisted) ||
       (session.message === groundPrompt && (t.landing?.assisted || t.nav.controls.throttle)) ||
-      (session.message.startsWith(cutFirst) && !coasts(t.current())) ||
+      (session.message.startsWith(cutFirst) && (t.landing?.ascending || !coasts(t.current()))) ||
       (session.message === thrustPrompt && !t.nav.controls.throttle) ||
       (session.message === steeringLock && !steering()) ||
       (session.message === pausedHold && !t.nav.paused) ||

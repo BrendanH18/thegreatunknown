@@ -178,6 +178,8 @@ export function createOrbit(
   let missing = ''
   let danger = ''
   let ready = false,
+  /** An edit was sent, and the plan has yet to change. */
+  let submitted = false
     dirty = false,
     detail = false
   let forecast: ReturnType<typeof assess>['forecast'] = null
@@ -359,6 +361,11 @@ export function createOrbit(
     const cutoff = editor.getBoundingClientRect().bottom - 4
     if (bottom > cutoff) editor.scrollTop = Math.ceil(bottom - cutoff)
   }
+  /** Bring the answer to a refused edit into view, above the More cue. */
+  function showAnswer() {
+    const { bottom } = find('.message').getBoundingClientRect()
+    editor.scrollTop += Math.max(0, bottom + 40 - editor.getBoundingClientRect().bottom)
+  }
   reset.onclick = () => {
     select(dirty ? selected : plan.length)
     controls[0]!.number.focus({ preventScroll: true })
@@ -460,6 +467,7 @@ export function createOrbit(
     pick.focus({ preventScroll: true })
     showSelection()
     next = 0
+    submitted = true
     dispatch({ type: 'burn', nodes })
   }
   apply.onclick = () => {
@@ -617,6 +625,8 @@ export function createOrbit(
         `From centre · Pe ${measure(orbit.periapsis)} · Ap ${orbit.apoapsis === null ? 'unbound' : measure(orbit.apoapsis)}`,
       )
       write(find('.message'), message)
+      if (submitted && !changed && message) showAnswer()
+      submitted = false
       const closest = trajectory?.closest
       write(
         find('.approach'),

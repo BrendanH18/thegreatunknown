@@ -389,7 +389,7 @@ it('never asks a pilot to disengage a landing or a climb', () => {
       'before upgrading',
     )
   const down = { program: 'descend', clearance: 250 } as const
-  const descending = 'Autopilot is descending · Wait for the hover'
+  const descending = 'Autopilot is flying · Wait for the hover'
   expect(says(down, 'Lower periapsis')).toBe(descending)
   expect(says(down, 'Descent', 'Braking')).toBe(descending)
   // Waiting would not end the hover for minutes.

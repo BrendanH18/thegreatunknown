@@ -276,7 +276,7 @@ it.each(['rate', 'level', 'manual'] as const)(
     play.dispatch({ type: 'engage', request: { program: 'circularize', at: 'periapsis' } })
     expect(play.read().message).toBe(flying + 'starting the autopilot')
     play.dispatch({ type: 'engage', request: { program: 'ascend', altitude: 100_000 } })
-    expect(play.read().message).toBe('Landing controls are flying · Choose To orbit there')
+    expect(play.read().message).toBe('Landing controls are flying · From a low hover, use To orbit')
     expect(t.landing!.assisted).toBe(true)
   },
 )
@@ -305,10 +305,17 @@ it('lets To orbit finish, although the ship already rises fast', async () => {
   for (let i = 0; i < 40_000 && t.current().altitude < 15_000; i++) play.step(dt)
   expect(t.landing!.ascending).toBe(true)
   expect(inner(t.ship.position, t.ship.velocity) / norm(t.ship.position)).toBeGreaterThan(60)
-  play.dispatch({ type: 'execute' })
-  expect(play.read().message).toBe(
-    'Landing controls are flying · Reach orbit before planning a burn',
-  )
+  const climbing = 'Landing controls are climbing · Wait for orbit'
+  const ask = () => {
+    play.dispatch({ type: 'execute' })
+    expect(play.read().message).toBe(climbing)
+    play.dispatch({ type: 'engage', request: { program: 'ascend', altitude: 100_000 } })
+    expect(play.read().message).toBe(climbing)
+  }
+  ask()
+  // The orbit clears the ground a little before the climb is over.
+  while (t.landing!.ascending && t.current().orbit.periapsis < 1_737_400 + 12_000) play.step(dt)
+  if (t.landing!.ascending) ask()
 }, 30_000)
 
 it('takes back the advice to cut once the burn has spoiled the orbit', () => {

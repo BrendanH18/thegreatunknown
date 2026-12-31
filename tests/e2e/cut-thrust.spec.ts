@@ -465,6 +465,24 @@ async function armedBurn(page: Page) {
   await expect(page.locator('.guidance')).toContainText('Burn armed')
 }
 
+test('Orbit shows why it refused a burn over the ground, and keeps the draft', async ({ page }) => {
+  test.setTimeout(120_000)
+  await prepare(page)
+  await open(page, lunar)
+  await advance(page, 16)
+  await page.keyboard.press('m')
+  const chart = page.getByRole('dialog', { name: 'Orbit planner' })
+  const prograde = chart.locator('[name=prograde]')
+  await prograde.fill('25')
+  await chart.getByRole('button', { name: 'Add burn', exact: true }).click()
+  const answer = chart.locator('.message')
+  await expect(answer).toHaveText(
+    'Landing controls are flying · Reach orbit before planning a burn',
+  )
+  await expect(answer).toBeInViewport({ ratio: 1 })
+  await expect(prograde).toHaveValue('25')
+})
+
 const advice = {
   Rate: 'Rate on, use Zero rates',
   Level: 'Level stays on',

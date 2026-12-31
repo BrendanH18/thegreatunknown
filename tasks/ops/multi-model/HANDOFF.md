@@ -64,8 +64,6 @@ The evidence is in the folder of each card.
 - The More tag can hide a word or the corner of a wide button until the pilot
   scrolls. Autopilot and System scroll without the tag.
 - Cut on the landing panel acts on contact, so a stray drag can't be taken back.
-- On a phone, Add burn answers a refusal below its buttons, out of view until
-  the pilot scrolls.
 - Docking buttons ignore quick taps. Settings and Autopilot ignore a second
   finger.
 - On the pads without the fuel to leave, the brief says to abandon the mission

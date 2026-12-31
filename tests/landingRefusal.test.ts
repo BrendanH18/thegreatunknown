@@ -210,7 +210,7 @@ it('says what a pilot can do in the hover and on the way back to orbit', async (
     expect(ready()).toBe(true)
   }
   until(() => display.phase === 'steering')
-  expect(autopilotFirst(display)).toBe('Autopilot is descending · Wait for the hover')
+  expect(autopilotFirst(display)).toBe('Autopilot is flying · Wait for the hover')
   until(() => display.steering!.phase.startsWith('Hover'))
   const hovering = 'Autopilot is hovering · Land or climb to orbit first'
   expect(autopilotFirst(display)).toBe(hovering)

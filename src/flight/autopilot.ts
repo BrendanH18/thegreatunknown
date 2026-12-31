@@ -41,7 +41,7 @@ export function autopilotFirst(display: AutopilotDisplay, plan = 'first') {
   if (program === 'descend')
     return steering?.phase.startsWith('Hover')
       ? 'Autopilot is hovering · Land or climb to orbit first'
-      : 'Autopilot is descending · Wait for the hover'
+      : 'Autopilot is flying · Wait for the hover'
   return 'Disengage the autopilot ' + plan
 }
 

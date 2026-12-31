@@ -437,3 +437,63 @@ At 250 m hover, I also ran four instrumented flights. A minute into each hover t
 - **Limits.** Browser flights used controlled ticks and test records or Moon practice. The [slow-rise record](review99/slow-rise.json) is the raw fixture used for guest-slot staging. I did not test importing it through the player UI. I used the flight simulator for reserve return and long matched outcomes. The browser rejected the low-altitude staged resume, so I used live practice for the browser hover. I repeated the mobile atlas descent check on desktop after a list selection timed out. I did not submit a jump, fly through a dense atmosphere, repeat unrelated suites, rerun the older builds, or use physical hardware for this addition. Comparisons to previous commits in this section are from source.
 
 **Shutdown confirmed again.** I removed only the supplied diff after verifying it matched the working changes, and checked that the sandbox Git checkout was clean. Boat recorded `bx_g5ax7cjx` stopped at 13:55:01 UTC on 31 December 2026 with both stop and snapshot completed. Only the uncommitted review and evidence were written in the local checkout.
+
+## Recheck of 90370552
+
+**Changes needed.** The original ship-loss cases now have working alternatives. One new direction can send the pilot to an ascent control that cannot start. I tested the supplied bundle and matched the sandbox source and test trees to `90370552` (`6d22a36f` and `ce98a93d`). This pass covers only the changes since `99c63a6c`. Comparisons to `891ea1cc` are from source.
+
+### Must fix · V02.25 · “Choose To orbit there” can send a falling pilot to a refused command
+
+**From Moon practice, without changing the starting ship.** In the simulator, use the seed 1 site at 15 N, 112 E. At the initial 25 m hover select Level, set full throttle for 14 seconds, then set zero. On the way back down through 1.9 km pad gap, request Autopilot → Climb to orbit → 100 km. The flight computer has a ready plan. Engage directs the pilot to choose To orbit on the landing deck. Follow it one second later. At 106 m/s down the command refuses, leaving 0% thrust and about 15 seconds before a hard landing.
+
+Three matched runs reproduced the refusal. In the first I left the controls there and the ship hit at 130.5 m/s. In the second I released Level and engaged the original Autopilot climb two seconds later. It stopped the fall and reached 100 km orbit. In the third, **Rate** arrested the fall and held 1,139 m of pad clearance. **To orbit** then worked, reaching 40 km. The falling trajectory predated the advice. The problem is spending the remaining time on a recovery the game will reject. [Practice flight readings](review90/physics.txt).
+
+**Two browser reproductions at greater height**
+
+1. Start with [this staged Level descent](review90/fall.json) or [this staged hover](review90/high.json). They are guest Sandbox records above the Moon at 40 km mean altitude. In the first flight select Level while falling at 100 m/s. In the second select Rate and wait five seconds for 0.00 m/s.
+2. Close the landing deck. Choose Y → Climb to orbit → 100 km. The plan is available with fuel to spare. Engage gets [Choose To orbit there](review90/webkit-high-390-engage.png).
+3. Return to flight and choose Flights → Landing controls → Auto → To orbit. The deck replies **Start ascent from rest or a low hover**. In Level, thrust is [still zero at 101.5 m/s down](review90/webkit-fall-390-try.png). Rate [still holds at 15.5% power](review90/webkit-high-390-try.png). In both cases a second attempt at the original program gives the same direction. Reproduced twice per flight in WebKit at 390 × 844, with the deck refusal also reproduced in both simulator flights.
+
+At `src/flight/actions.ts:322–335` the test for choosing To orbit asks only whether the world has space for an orbit. The launch checks at `src/ship/landingAscent.ts:20–30,99–106` and `src/autopilot/orbits.ts:35–41` also require a suitable height, speed and attitude. The lunar ceiling is 20 km. The vertical and lateral speed limit is 60 m/s. Even the upright, stationary 40 km hover cannot start this way. `891ea1cc` already enforced the low-hover requirement, but gave Cut at Engage. This particular false instruction is new.
+
+**Expected and recovery.** Suggest the landing deck ascent only when it can take over. Otherwise explain how to get or keep support, or offer a direct change to a valid Autopilot climb. In these two high-altitude examples, I deliberately released the assist, waited two seconds, then immediately requested 100 km again. Both browser flights engaged. Both matched simulations finished in 100 × 100 km orbits. This demonstrates a possible transfer. It does not establish that cutting first is safe near the ground. The refused command itself preserved the existing controls. [Browser readings](review90/flight.txt) and [flight trajectories](review90/physics.txt).
+
+### Minor · V02.26 · The last part of To orbit gives two misleading directions
+
+- **While building speed**, start Moon practice at `/play?seed=1&body=moon&lat=15&lon=112`. Choose Auto → To orbit. Press Pace twice. At 14 km pad gap and 142.5 m/s up, close the deck and try Y → Climb to orbit → 100 km → Engage. The panel says [Choose To orbit there](review90/webkit-climb-390-engage.png) even though To orbit is already running. Following it gives [Start ascent from rest or a low hover](review90/webkit-climb-390-try.png). One WebKit flight and one matched simulation. The refusal leaves the original ascent running. It should say to let that climb finish.
+- **During final insertion**, I repeated the same ascent at 1× in the simulator. Press Execute, or request the Autopilot climb, on the first tick when the orbit clears terrain. At 437.70 s, the gear display still said **Ascent · raising periapsis** at full power. Both commands advised Cut. To orbit still had 23 ticks (0.38 seconds) to run. Its normal completion left the advice in the log with the engine already off. Reproduced in both runs, with and without the earlier restart attempt. The orbit was already safe. This conflicts with the “never during To orbit” requirement in `INTERFACES.md`, and I found no ship loss here.
+
+In `src/flight/actions.ts:320,327`, the ascent check qualifies only the upward-motion branch. Check for an ongoing ascent before giving either instruction, including the in-orbit branch. On `891ea1cc` there was no instruction to choose To orbit. Cut at Engage was already possible throughout ascent. [Simulation samples](review90/physics.txt).
+
+### Minor · V02.27 · Orbit scrolls away from the explanation after refusing Add burn
+
+In Moon practice at 390 × 844, Cut and immediately engage Descend and hover at 50 m. At hover open Orbit with M, set Prograde to 25 m/s and activate Add burn. Repeat from a new flight while powering up with Climb to orbit. The correct refusal is written in both cases. The editor [returns to New burn and Draft burn](review90/chromium-short-390-add.png). To learn why the draft was refused, the pilot has to [scroll back down past Execute](review90/chromium-short-390-scrolled.png). In Chromium the visible editor ended at y=836 and the message started at y=946. This occurred on both attempts in each of two Chromium passes, and on the [WebKit hover](review90/webkit-short-390-add.png) and [WebKit climb](review90/webkit-up-390-add.png).
+
+Keep the explanation in view when declining an edit. Preserve the current safe focus behaviour and the draft. The new refusal comes from `src/flight/actions.ts:450–454`. `src/ui/orbit.ts:356–361,448–463,619` resets scroll and writes the message at the bottom. The scroll behaviour already existed in `891ea1cc`. Its valid edit could take over during steering, so this specific refusal was absent. I saw no unplanned burn, loss of the active program or blocked exit.
+
+### Minor · V02.28 · The ship can climb toward a hover while the log describes a descent
+
+In Moon practice cut the initial assist and immediately engage Descend and hover at 500 m. Press Enter or B during the approach. At 10 seconds the ship was [rising at 20.7 m/s](review90/webkit-full-1366-going-up.png), with clearance increasing through 247 m, but the log said **Autopilot is descending · Wait for the hover**. The 50 m setting reproduced the same mismatch in both phone browsers. Waiting was safe. At `src/flight/autopilot.ts:41–44` every approach to hover gets the same direction regardless of actual motion. “Autopilot active · Wait for the hover” would work from either side. This description is new since `891ea1cc`.
+
+### Result for each earlier finding
+
+| ID | Verdict on 90370552 | Recheck |
+| --- | --- | --- |
+| V02.16 | Fixed | The first free step reset Pace to 1×. Held and fresh burns at 1×, 4× and 16× each advanced one second and used 49.441 kg over the next 60 input ticks. [Six flights](review90/pace.txt) |
+| V02.17 | Fixed | A disabled press in settling stayed idle after release of the gear. In WebKit the press at tick 1,367 was still down as Manual returned. It gave no thrust, and a [fresh press](review90/webkit-grey-390-power.png) worked normally. No stuck grey control. |
+| V02.18 | Fixed | During the retrograde burn in the original 20 km orbit, Cut gave way to the impact warning by 2.5 seconds. A fresh Enter gave Reach orbit. |
+| V02.19 | Fixed | At the 25 m hover, Cut and Faster gave Press again. [Holding Thrust](review90/webkit-tray-390-powered.png) or Space cleared it. The next Faster refused at 1×. A new pair after release reached 2×. |
+| V02.20 | Fixed | Execute appeared on the open deck in Rate, Level, powered Manual and Approach. Checked [portrait](review90/webkit-deck-390-open.png) and [landscape](review90/webkit-warp-844-open.png). |
+| V02.21 | Passed this recheck | No missed 0.13 m setup. Two holds and two outside releases passed per engine with no retries. This sample cannot establish that a timing failure is impossible. |
+| V02.22 | Fixed for steering | With the 50 m hover and on initial climb, Enter and adding a burn in Orbit preserved Autopilot. The [open deck](review90/webkit-short-390-deck.png) names the hover. Selection and another Enter never armed the draft. |
+| V02.23 | Partly fixed | At 15 km after Zero rates, Execute said Reach orbit, and following the new advice worked. The simulated flight reached 40 km. A +300 m/s climb over the Moon still got Cut and was rising 30 seconds later. V02.25 and V02.26 cover the remaining advice. |
+| V02.24 | Fixed for hover and reserve | Hover advice now names landing or climbing. In both phone browsers the direct change to Climb to orbit worked. Three 250 m hover flights with 3,300, 3,600 and 4,000 kg correctly said to wait for orbit on the reserve climb and during circularization. All three reached 104 × 104 km. |
+
+[Browser messages, key actions and pointer events](review90/flight.txt) · [Matched flights and reserve returns](review90/physics.txt) · [435 unit tests in 29 files and eight browser tests passed](review90/checks.txt).
+
+
+**Limits and recovery checks.** I used the project flight clock for presentation and button checks at 390 × 844, 844 × 390 and 1366 × 810. In the [desktop 500 m hover](review90/webkit-full-1366-execute.png), the camera, Observatory and Ran jump quote all gave the hover message. The direct change to the 100 km climb worked. I did not submit a jump. In the first Chromium run, Enter on the newly focused Planned burn selector followed by Escape left Orbit open. My attempt to open Autopilot immediately then timed out. In a repeat, the selector still had focus, and Return to flight worked. The saved Chromium log is the completed repeat. The selector behaviour did not prevent recovery.
+
+The low-altitude fall, long reserve returns, final insertion timing and matched fuel comparisons used the game simulator. The two high-altitude browser flights used staged guest records. I did not use a physical phone, test native assistive hardware, repeat unrelated suites or rerun old binaries. The browser suite ran on the supplied build with no test edits.
+
+**Shutdown confirmed.** Boat reports `bx_y4w4uukt` stopped at 14:16:07 UTC on 31 December 2026. Stop and snapshot both completed. The sandbox checkout was clean. Only this review and the evidence in `review90/` were added locally. No commit, push or pull request.
