@@ -1,0 +1,162 @@
+V02 recheck of 95c6e484, 2026-12-31 UTC, Boat.
+Real UI with emulated standard pad and assistive clicks. Each steady-frame run drives tests/lunar/clock.ts. Gauges are UI readings.
+
+--- 90 ticks until next activation, 1.5 simulated seconds ---
+2026-12-31T08:50:57.940Z webkit 95c6e484
+approach {"power":"16%","fuel":"17626 kg","focus":"space","mode":"Gear down","motion":"PAD GAP 2.05 m DOWN 0.50 m/s DRIFT 0.00 m/s","trim":"16.0%","hint":"Thrust","held":[],"off":false,"alt":"10.1","warp":"1×","guide":"","message":"Impact risk · Check periapsis","warning":""}
+advice {"power":"16%","fuel":"17625 kg","focus":"space","mode":"Gear down","motion":"PAD GAP 1.98 m DOWN 0.50 m/s DRIFT 0.00 m/s","trim":"16.0%","hint":"Cut first","held":[],"off":false,"alt":"9.99","warp":"1×","guide":"","message":"Impact risk · Check periapsis","warning":""}
+advice Moon GEAR DOWN Mark Cut PAD GAP 1.98 m DOWN 0.50 m/s DRIFT 0.00 m/s Tilt 0.0° Slope 0.7° ✓ Clear site Throttle 16.0% Hover 16.0% Fuel 17624 kg Manual Level Rate Auto ▾ Settle −0.5 Zero rates Pace 1× − VERTICAL -0.5 m/s EAST 0.0 m/s NORTH 0.0 m/s + Gear down · fly to touchdown Aim for 0.5 m/s down, drift below 0.5 m/s and tilt below 5°. ↑↓ vertical · ←→ east · Shift ↑↓ north. Field log · 0 samples
+Cut {"power":"0%","fuel":"17624 kg","focus":"space","mode":"Gear down","motion":"PAD GAP 1.92 m DOWN 0.66 m/s DRIFT 0.00 m/s","trim":"0.0%","hint":"Thrust","held":[],"off":false,"alt":"9.93","warp":"1×","guide":"","message":"Impact risk · Check periapsis","warning":""}
+before next switch {"power":"0%","fuel":"17624 kg","focus":"H2","mode":"Gear down","motion":"         Pad gap0.29 m         Down2.39 m/s         Drift0.00 m/s       ","trim":"0.0%","hint":"Thrust","held":[],"off":false,"alt":"8.04","warp":"Paused","guide":"","message":"","warning":"Fast descent · Rate to brake"}
+pulse ["held","Thrust"]
+after 1 pulse {"power":"0%","fuel":"17624 kg","focus":"H2","mode":"Gear down","motion":"         Pad gap0.29 m         Down2.39 m/s         Drift0.00 m/s       ","trim":"0.0%","hint":"Thrust","held":[],"off":false,"alt":"8.04","warp":"Paused","guide":"","message":"","warning":"Fast descent · Rate to brake"}
+end {"power":"0%","fuel":"17624 kg","focus":"H2","mode":"Gear down","motion":"         Pad gap0.29 m         Down2.39 m/s         Drift0.00 m/s       ","trim":"0.0%","hint":"Thrust","held":[],"off":false,"alt":"8.04","warp":"Paused","guide":"","message":"","warning":"Fast descent · Rate to brake"}
+final TIME WARP
+Paused
+Flights
+THROTTLE
+0%
+MOON
+MANUAL
+AGL
+8.04
+m
+SPEED
+4.30
+m/s
+FUEL
+17624 kg
+300 K · Vacuum
+Shield 24.0 kg · Hull 0%
+Hull lost
+Rates ›
+Hull lost
+Controls
+TARGET
+Moon
+Frame
+To centre
+1738 km
+Height over mean radius
+881.4 m
+Scan
+In range · 0–4000 km
+Autosave paused
+MOON · HULL 0%
+Flight ended
+
+Hard landing
+
+T
+
+--- 60 ticks until next activation, one simulated second ---
+2026-12-31T08:51:34.787Z webkit 95c6e484
+approach {"power":"16%","fuel":"17626 kg","focus":"space","mode":"Gear down","motion":"PAD GAP 2.05 m DOWN 0.50 m/s DRIFT 0.00 m/s","trim":"16.0%","hint":"Thrust","held":[],"off":false,"alt":"10.1","warp":"1×","guide":"","message":"Impact risk · Check periapsis","warning":""}
+advice {"power":"16%","fuel":"17625 kg","focus":"space","mode":"Gear down","motion":"PAD GAP 1.98 m DOWN 0.50 m/s DRIFT 0.00 m/s","trim":"16.0%","hint":"Cut first","held":[],"off":false,"alt":"9.99","warp":"1×","guide":"","message":"Impact risk · Check periapsis","warning":""}
+advice Moon GEAR DOWN Mark Cut PAD GAP 1.98 m DOWN 0.50 m/s DRIFT 0.00 m/s Tilt 0.0° Slope 0.7° ✓ Clear site Throttle 16.0% Hover 16.0% Fuel 17624 kg Manual Level Rate Auto ▾ Settle −0.5 Zero rates Pace 1× − VERTICAL -0.5 m/s EAST 0.0 m/s NORTH 0.0 m/s + Gear down · fly to touchdown Aim for 0.5 m/s down, drift below 0.5 m/s and tilt below 5°. ↑↓ vertical · ←→ east · Shift ↑↓ north. Field log · 0 samples
+Cut {"power":"0%","fuel":"17624 kg","focus":"space","mode":"Gear down","motion":"PAD GAP 1.92 m DOWN 0.66 m/s DRIFT 0.00 m/s","trim":"0.0%","hint":"Thrust","held":[],"off":false,"alt":"9.93","warp":"1×","guide":"","message":"Impact risk · Check periapsis","warning":""}
+before next switch {"power":"0%","fuel":"17624 kg","focus":"space","mode":"Gear down","motion":"PAD GAP 0.67 m DOWN 2.12 m/s DRIFT 0.00 m/s","trim":"0.0%","hint":"Thrust","held":[],"off":false,"alt":"8.70","warp":"1×","guide":"","message":"Impact risk · Check periapsis","warning":"Fast descent · Rate to brake"}
+pulse ["held","Thrust"]
+after 1 pulse {"power":"0%","fuel":"17619 kg","focus":"space","mode":"Gear down","motion":"PAD GAP 0.21 m DOWN 1.59 m/s DRIFT 0.00 m/s","trim":"0.0%","hint":"Thrust","held":[],"off":false,"alt":"8.24","warp":"1×","guide":"","message":"Impact risk · Check periapsis","warning":"Fast descent · Rate to brake"}
+end {"power":"0%","fuel":"17619 kg","focus":"space","mode":"Landed","motion":"PAD GAP 0.00 m VERTICAL 0.00 m/s DRIFT 0.00 m/s","trim":"0.0%","hint":"Thrust","held":[],"off":true,"alt":"8.00","warp":"1×","guide":"","message":"Touchdown · stable support","warning":""}
+final Sound off
+Enable
+Fly silent
+TIME WARP
+1×
+Flights
+300 K · Vacuum
+Shield 24.0 kg · Hull 100%
+Rates ›
+Controls
+chase · 0% throttle · Fuel 17619 kg · Δv 6.652 km/s
+Pitch
+↑
+Yaw
+←
+Roll
+↶
+Lift
+↑
+Slide
+←
+Fwd
+Thrust
+Pitch
+↓
+Yaw
+→
+Roll
+↷
+Lift
+↓
+Slide
+→
+Back
+Cut
+Moon
+LANDED
+Mark
+PAD GAP
+0.00 m
+VERTICAL
+0.00 m/s
+DRIFT
+0.00 m/s
+Til
+
+--- Choose Zero rates instead ---
+2026-12-31T08:52:15.834Z webkit 95c6e484
+approach {"power":"16%","fuel":"17626 kg","focus":"space","mode":"Gear down","motion":"PAD GAP 2.05 m DOWN 0.50 m/s DRIFT 0.00 m/s","trim":"16.0%","hint":"Thrust","held":[],"off":false,"alt":"10.1","warp":"1×","guide":"","message":"Impact risk · Check periapsis","warning":""}
+advice {"power":"16%","fuel":"17625 kg","focus":"space","mode":"Gear down","motion":"PAD GAP 1.98 m DOWN 0.50 m/s DRIFT 0.00 m/s","trim":"16.0%","hint":"Cut first","held":[],"off":false,"alt":"9.99","warp":"1×","guide":"","message":"Impact risk · Check periapsis","warning":""}
+advice Moon GEAR DOWN Mark Cut PAD GAP 1.98 m DOWN 0.50 m/s DRIFT 0.00 m/s Tilt 0.0° Slope 0.7° ✓ Clear site Throttle 16.0% Hover 16.0% Fuel 17624 kg Manual Level Rate Auto ▾ Settle −0.5 Zero rates Pace 1× − VERTICAL -0.5 m/s EAST 0.0 m/s NORTH 0.0 m/s + Gear down · fly to touchdown Aim for 0.5 m/s down, drift below 0.5 m/s and tilt below 5°. ↑↓ vertical · ←→ east · Shift ↑↓ north. Field log · 0 samples
+Zero rates {"power":"17%","fuel":"17611 kg","focus":"space","mode":"Gear down","motion":"PAD GAP 1.68 m DOWN 0.05 m/s DRIFT 0.00 m/s","trim":"16.7%","hint":"Thrust","held":[],"off":false,"alt":"9.68","warp":"1×","guide":"","message":"Impact risk · Check periapsis","warning":""}
+remains up {"power":"16%","fuel":"17589 kg","focus":"space","mode":"Gear down","motion":"PAD GAP 1.65 m VERTICAL 0.00 m/s DRIFT 0.00 m/s","trim":"16.0%","hint":"Thrust","held":[],"off":false,"alt":"9.65","warp":"1×","guide":"","message":"Impact risk · Check periapsis","warning":""}
+
+--- Repetition for screenshots ---
+2026-12-31T09:03:34.327Z webkit 95c6e484
+approach {"power":"16%","fuel":"17626 kg","focus":"space","mode":"Gear down","motion":"PAD GAP 2.05 m DOWN 0.50 m/s DRIFT 0.00 m/s","trim":"16.0%","hint":"Thrust","held":[],"off":false,"alt":"10.1","warp":"1×","guide":"","message":"Impact risk · Check periapsis","warning":""}
+switch press {"power":"16%","fuel":"17625 kg","focus":"space","mode":"Gear down","motion":"PAD GAP 1.98 m DOWN 0.50 m/s DRIFT 0.00 m/s","trim":"16.0%","hint":"Cut first","held":[],"off":false,"alt":"9.99","warp":"1×","guide":"","message":"Impact risk · Check periapsis","warning":""}
+cut {"power":"0%","fuel":"17625 kg","focus":"space","mode":"Gear down","motion":"PAD GAP 1.92 m DOWN 0.66 m/s DRIFT 0.00 m/s","trim":"0.0%","hint":"Thrust","held":[],"off":false,"alt":"9.93","warp":"1×","guide":"","message":"Impact risk · Check periapsis","warning":""}
+wait for next action {"power":"0%","fuel":"17625 kg","focus":"H2","mode":"Gear down","motion":"         Pad gap0.29 m         Down2.39 m/s         Drift0.00 m/s       ","trim":"0.0%","hint":"Thrust","held":[],"off":false,"alt":"8.04","warp":"Paused","guide":"","message":"","warning":"Fast descent · Rate to brake"}
+end TIME WARP
+Paused
+Flights
+THROTTLE
+0%
+MOON
+MANUAL
+AGL
+8.04
+m
+SPEED
+4.30
+m/s
+FUEL
+17625 kg
+300 K · Vacuum
+Shield 24.0 kg · Hull 0%
+Hull lost
+Rates ›
+Hull lost
+Controls
+TARGET
+Moon
+Frame
+To centre
+1738 km
+Height over mean radius
+881.4 m
+Scan
+In range · 0–4000 km
+Autosave paused
+MOON · HULL 0%
+Flight ended
+
+Hard landing
+
+Try again
+
+Restart Sandbox with a fresh ship and journal.
+
+New fli

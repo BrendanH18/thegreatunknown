@@ -1,0 +1,601 @@
+V02, 95c6e484. Boat /home/user/tgu. No project code changes.
+Source and test trees match 95c6e484 (1da657cb, d7a34502).
+Initial flight run shared compute with the browsers. The shell timestamps in the scratch log did not retain failure exit codes. The test totals and timeout messages below are from the underlying runners.
+Other cases and reruns (no timeout overrides)
+pnpm exec vitest run tests/driftDecision.test.ts tests/lowGravityTraverse.test.ts
+pnpm exec vitest run tests/surfaceSurvey.test.ts --maxWorkers=1 -t "lands on mimas with the first bearing after Abort at 75%"
+pnpm exec vitest run tests/landingReserve.test.ts --maxWorkers=1
+pnpm exec playwright test --config=../v02/coast.config.ts --workers=1 -g "Rate above Approach range" --output=$HOME/v02/out-coast
+import { defineConfig } from '@playwright/test'
+export default defineConfig({
+ testDir:'/home/user/tgu/tests/e2e',testMatch:'manual-coast.spec.ts',workers:1,retries:0,reporter:'list',
+ use:{baseURL:'http://127.0.0.1:4273',screenshot:'only-on-failure',trace:'retain-on-first-failure'},
+ projects:[{name:'chromium',use:{browserName:'chromium'}},{name:'webkit',use:{browserName:'webkit'}}]
+})
+
+Vitest and Playwright invocations in suite.sh
+cd ~/tgu
+log=$HOME/v02
+group(){
+ local tag=$1; shift
+ echo "$(date -u +%T) $tag start" >> "$log/times"
+ "$@" >"$log/$tag.log" 2>&1
+ echo "$(date -u +%T) $tag $?" >> "$log/times"
+}
+pw(){
+ local tag=$1 slots=$2;shift 2
+ group "$tag" pnpm exec playwright test --project=chromium --project=webkit --workers="$slots" --output="$log/out-$tag" "$@"
+}
+group unit pnpm exec vitest run src/core src/ui src/flight tests/climbRecovery.test.ts --maxWorkers=2 &
+pw deck 1 --config=tests/landing-deck/playwright.config.ts
+wait
+group flight nice -n 8 taskset -c 3 pnpm exec vitest run --maxWorkers=1 tests/{landingJourney,surfaceSurvey,landingReserve,portJourney,orbitalApproach,landingBraking,landingRefusal,landingSite,marsSupport,portSafety}.test.ts tests/m4-landing src/physics/{landingGear,contact}.test.ts src/ship/{landingPilot,pilot}.test.ts &
+pw input 2 --config=tests/m8-input/playwright.config.ts
+pw bulk 2 'tests/e2e/(control-tray|cut-thrust|gamepad|landing-controls|landing-holds|orbit-lesson|compact-flight|touch-abort|target-view|target-view-touch|pause-credits)\.spec\.ts'
+wait
+pw field 1 tests/e2e/field-flight.spec.ts
+
+Additional cases ran in their own output directories.
+
+=== unit ===
+ ✓ src/flight/actions.test.ts (48 tests) 8888ms
+ ✓ src/flight/autopilot.test.ts (54 tests) 11511ms
+ ✓ src/ui/autopilotPrograms.test.ts (47 tests) 62ms
+ ✓ src/flight/device.test.ts (15 tests) 6146ms
+ ✓ src/flight/arrival.test.ts (16 tests) 205ms
+ ✓ src/ui/controls.test.ts (16 tests) 97ms
+ ✓ src/flight/walkCamera.test.ts (15 tests) 392ms
+ ✓ src/flight/entry.test.ts (19 tests) 402ms
+ ✓ src/core/images/decoder.test.ts (14 tests) 212ms
+ ✓ src/core/runtime/residency.test.ts (12 tests) 52ms
+ ✓ src/core/loop.test.ts (16 tests) 74ms
+ ✓ src/core/runtime/streams.test.ts (8 tests) 74ms
+ ✓ src/core/tangent.test.ts (18 tests) 33ms
+ ✓ src/ui/jumpReserve.test.ts (51 tests) 19098ms
+ ✓ src/core/localPose.test.ts (8 tests) 236ms
+ ✓ tests/climbRecovery.test.ts (8 tests) 6162ms
+ ✓ src/flight/tidalClock.test.ts (11 tests) 298ms
+ ✓ src/core/frames.test.ts (8 tests) 98ms
+ ✓ src/flight/journeyService.test.ts (18 tests) 483ms
+ ✓ src/flight/ticks.test.ts (19 tests) 267ms
+ ✓ src/core/settings.test.ts (10 tests) 139ms
+ ✓ src/flight/sky.test.ts (7 tests) 91ms
+ ✓ src/core/jobs.test.ts (11 tests) 55ms
+ ✓ src/flight/serviceSize.test.ts (31 tests) 23ms
+ ✓ src/ui/system.test.ts (8 tests) 13ms
+ ✓ src/flight/portCamera.test.ts (8 tests) 157ms
+ ✓ src/core/spot.test.ts (18 tests) 39ms
+ ✓ src/flight/play.test.ts (6 tests) 125ms
+ ✓ src/flight/orbitFraming.test.ts (9 tests) 41ms
+ ✓ src/core/runtime/assets.test.ts (7 tests) 22ms
+ ✓ src/flight/journeyOrbit.test.ts (5 tests) 52ms
+ ✓ src/flight/sandboxOrbit.test.ts (11 tests) 79ms
+ ✓ src/flight/presentation.test.ts (3 tests) 23ms
+ ✓ src/flight/warm.test.ts (3 tests) 24ms
+ ✓ src/flight/earthStream.test.ts (7 tests) 48ms
+ ✓ src/ui/atlas/search.test.ts (5 tests) 166ms
+ ✓ src/ui/orbitPlan.test.ts (6 tests) 13ms
+ ✓ src/ui/guidance.test.ts (7 tests) 10ms
+ ✓ src/flight/photoPose.test.ts (3 tests) 24ms
+ ✓ src/core/input-pads.test.ts (5 tests) 29ms
+ ✓ src/ui/atlas/travel.test.ts (6 tests) 10ms
+ ✓ src/core/runtime/entities.test.ts (4 tests) 30ms
+ ✓ src/ui/landingRisk.test.ts (5 tests) 9ms
+ ✓ src/flight/sceneBudget.test.ts (3 tests) 17ms
+ ✓ src/ui/atlas/geometry.test.ts (4 tests) 6ms
+ ✓ src/flight/frameVisibility.test.ts (8 tests) 6ms
+ ✓ src/core/runtime/events.test.ts (4 tests) 8ms
+ ✓ src/core/random.test.ts (8 tests) 1674ms
+ ✓ src/flight/portControl.test.ts (2 tests) 21ms
+ ✓ src/ui/readings.test.ts (4 tests) 7ms
+ ✓ src/core/images/decode.worker.test.ts (1 test) 271ms
+ ✓ src/flight/viewQuality.test.ts (3 tests) 7ms
+ ✓ src/core/takeover.test.ts (4 tests) 9ms
+ ✓ src/ui/orbitAltitude.test.ts (3 tests) 6ms
+ ✓ src/ui/atlas/query.test.ts (2 tests) 10ms
+ ✓ src/ui/bindings.test.ts (2 tests) 78ms
+ ✓ src/core/flightStart.test.ts (2 tests) 5ms
+ ✓ src/core/surfaceModule.test.ts (4 tests) 10ms
+ ✓ src/core/missions.test.ts (1 test) 4ms
+ ✓ src/ui/glass.test.ts (1 test) 6ms
+ Test Files  60 passed (60)
+      Tests  662 passed (662)
+   Duration  40.97s (tests 81%, import 10%, transform 8%)
+
+=== rate ===
+ ✓ tests/driftDecision.test.ts (5 tests) 4334ms
+ ✓ tests/lowGravityTraverse.test.ts (7 tests) 5622ms
+ Test Files  2 passed (2)
+      Tests  12 passed (12)
+   Duration  12.77s (tests 82%, transform 10%, import 8%)
+
+=== flight ===
+ ✓ tests/landingJourney.test.ts (49 tests) 106335ms
+ ❯ tests/surfaceSurvey.test.ts (30 tests | 1 failed) 455147ms
+   × lands on mimas with the first bearing after Abort at 75% of the survey burn 140497ms
+ ❯ tests/landingReserve.test.ts (83 tests | 6 failed) 156334ms
+ ✓ tests/portJourney.test.ts (48 tests) 64322ms
+ ✓ tests/orbitalApproach.test.ts (43 tests) 20702ms
+ ✓ tests/landingBraking.test.ts (15 tests) 8468ms
+ ✓ src/physics/landingGear.test.ts (19 tests) 9714ms
+ ✓ src/ship/landingPilot.test.ts (23 tests) 46162ms
+ ✓ tests/landingRefusal.test.ts (25 tests) 43855ms
+ ✓ src/ship/pilot.test.ts (23 tests) 211ms
+ ✓ tests/landingSite.test.ts (5 tests) 10512ms
+ ✓ tests/marsSupport.test.ts (1 test) 7420ms
+ ✓ tests/m4-landing/landing.test.ts (10 tests) 202641ms
+ ✓ tests/portSafety.test.ts (6 tests) 1283ms
+ ✓ tests/m4-landing/support.test.ts (5 tests) 97ms
+ ✓ src/physics/contact.test.ts (2 tests) 2833ms
+ FAIL  tests/landingReserve.test.ts > can land after the first rate caution on moon at 3500 m, 300 kg, starting in Rate 0
+TestTimeoutError: Test timed out in 5000ms.
+ ❯ tests/landingReserve.test.ts:251:12
+ FAIL  tests/landingReserve.test.ts > leaves five seconds to choose Approach on rising earth trim at 2000 m with 3500 kg
+ FAIL  tests/landingReserve.test.ts > leaves five seconds to choose Approach on rising mars trim at 3500 m with 1350 kg
+TestTimeoutError: Test timed out in 5000ms.
+ ❯ tests/landingReserve.test.ts:269:12
+ FAIL  tests/landingReserve.test.ts > recovers with Cut after missing the first Approach cue on io
+TestTimeoutError: Test timed out in 5000ms.
+ ❯ tests/landingReserve.test.ts:282:12
+ FAIL  tests/landingReserve.test.ts > allows for drag on venus during a powered rate descent with 2900 kg
+ FAIL  tests/landingReserve.test.ts > allows for drag on titan during a powered rate descent with 485 kg
+TestTimeoutError: Test timed out in 5000ms.
+ ❯ tests/landingReserve.test.ts:336:12
+ FAIL  tests/surfaceSurvey.test.ts > lands on mimas with the first bearing after Abort at 75% of the survey burn
+TestTimeoutError: Test timed out in 120000ms.
+ ❯ tests/surfaceSurvey.test.ts:893:3
+ Test Files  2 failed | 14 passed (16)
+      Tests  7 failed | 380 passed (387)
+   Duration  1158.70s (tests 99%, import 1%)
+
+=== retry ===
+ ✓ tests/surfaceSurvey.test.ts (30 tests | 29 skipped) 58039ms
+   ✓ lands on mimas with the first bearing after Abort at 75% of the survey burn 58036ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 29 skipped (30)
+   Duration  60.05s (tests 97%, transform 2%, import 1%)
+
+=== retry2 ===
+ ✓ tests/landingReserve.test.ts (83 tests) 76379ms
+ Test Files  1 passed (1)
+      Tests  83 passed (83)
+   Duration  77.59s (tests 99%, transform 1%, import 1%)
+
+=== deck ===
+  ✓    1 [chromium] › tests/landing-deck/entry.pw.ts:9:1 › surface marks accept the printed minus sign and a decimal comma (1.6s)
+  ✓    2 [chromium] › tests/landing-deck/entry.pw.ts:32:1 › the field log names the walking keys in use (1.6s)
+  ✓    3 [chromium] › tests/landing-deck/expedition.pw.ts:63:1 › the module carries both deck styles through a retry and removes them on disposal (715ms)
+  ✓    4 [chromium] › tests/landing-deck/expedition.pw.ts:90:1 › egress requires support and switches the deck from flight to the selected ground site (990ms)
+  ✓    5 [chromium] › tests/landing-deck/expedition.pw.ts:134:1 › walking shows the active field instruction and gives priority to warnings (595ms)
+  ✓    6 [chromium] › tests/landing-deck/expedition.pw.ts:161:1 › flight shortcuts cannot take over a walk and held input clears across interruptions (825ms)
+  ✓    7 [chromium] › tests/landing-deck/expedition.pw.ts:242:1 › touch, pointer capture, held buttons and brisk pace mix without sticking (1.7s)
+  ✓    8 [chromium] › tests/landing-deck/expedition.pw.ts:284:1 › a quick tap takes one short step that any interruption ends at once (1.4s)
+  ✓    9 [chromium] › tests/landing-deck/expedition.pw.ts:350:1 › no available sites, refusals, a full log and modal interruption keep the ship reachable (558ms)
+  ✓   10 [chromium] › tests/landing-deck/expedition.pw.ts:410:1 › holding a flight button before moving the stick still lets the pilot walk (509ms)
+  ✓   11 [chromium] › tests/landing-deck/expedition.pw.ts:424:1 › gamepads arm at neutral, edge-trigger actions and require neutral again after pause (455ms)
+  ✓   12 [chromium] › tests/landing-deck/expedition.pw.ts:456:1 › field log follows a flight from the site through boarding into orbit, including other worlds (1.2s)
+  ✓   13 [chromium] › tests/landing-deck/expedition.pw.ts:490:1 › the two banks leave the centre clear and preserve the header, audio and 44 px targets (1.3s)
+  ✓   14 [chromium] › tests/landing-deck/panel.pw.ts:10:1 › tiny hover corrections remain distinct from a cut engine (630ms)
+  ✓   15 [chromium] › tests/landing-deck/panel.pw.ts:40:3 › repeated taps cannot replace Approach with a direct mode (641ms)
+  ✓   16 [chromium] › tests/landing-deck/panel.pw.ts:40:3 › repeated taps cannot replace To orbit with a direct mode (623ms)
+  ✓   17 [chromium] › tests/landing-deck/panel.pw.ts:59:3 › slow Approach ignores repeats but allows Manual by distinct tap (558ms)
+  ✓   18 [chromium] › tests/landing-deck/panel.pw.ts:59:3 › slow Approach ignores repeats but allows Manual by keyboard (533ms)
+  ✓   19 [chromium] › tests/landing-deck/panel.pw.ts:59:3 › slow Approach ignores repeats but allows Manual by later tap (672ms)
+  ✓   20 [chromium] › tests/landing-deck/panel.pw.ts:103:1 › a repeated tap on Modes cannot start a descent on a short phone (758ms)
+  ✓   21 [chromium] › tests/landing-deck/panel.pw.ts:122:1 › a short phone has room for the mission and both choices after touchdown (1.8s)
+  ✓   22 [chromium] › tests/landing-deck/panel.pw.ts:165:1 › the edge of Modes cannot hand control to Rate on a repeated tap (470ms)
+  ✓   23 [chromium] › tests/landing-deck/panel.pw.ts:179:1 › a two-line orbital refusal fits between the readings and both rows of keys (382ms)
+  ✓   24 [chromium] › tests/landing-deck/panel.pw.ts:283:1 › paused surface guidance distinguishes a coast forecast from loss of braking (507ms)
+  ✓   25 [chromium] › tests/landing-deck/panel.pw.ts:312:1 › Manual can take over external guidance even at zero thrust (766ms)
+  ✓   26 [chromium] › tests/landing-deck/panel.pw.ts:355:1 › keeps impact risk and a refused Rate visible together on a heavy world (710ms)
+  ✓   27 [chromium] › tests/landing-deck/panel.pw.ts:384:3 › Auto reveals both choices in one tap at 320 × 480 (967ms)
+  ✓   28 [chromium] › tests/landing-deck/panel.pw.ts:384:3 › Auto reveals both choices in one tap at 375 × 553 (1.1s)
+  ✓   29 [chromium] › tests/landing-deck/panel.pw.ts:423:3 › Auto explains both refusals over water at 320 × 480 (1.1s)
+  ✓   30 [chromium] › tests/landing-deck/panel.pw.ts:423:3 › Auto explains both refusals over water at 375 × 553 (1.1s)
+  ✓   31 [chromium] › tests/landing-deck/panel.pw.ts:423:3 › Auto explains both refusals over water at 412 × 732 (1.3s)
+  ✓   32 [chromium] › tests/landing-deck/panel.pw.ts:479:3 › interrupted survey keeps the next braking control in reach at 320 × 480 (2.2s)
+  ✓   33 [chromium] › tests/landing-deck/panel.pw.ts:479:3 › interrupted survey keeps the next braking control in reach at 390 × 844 (2.1s)
+  ✓   34 [chromium] › tests/landing-deck/panel.pw.ts:626:1 › a refusal never replaces local terrain, fuel or gear warnings (304ms)
+  ✓   35 [chromium] › tests/landing-deck/panel.pw.ts:643:1 › an impact forecast outranks a refusal even over distant water (299ms)
+  ✓   36 [chromium] › tests/landing-deck/panel.pw.ts:681:1 › opening Auto keeps keyboard focus and the warning until a pilot chooses (381ms)
+  ✓   37 [chromium] › tests/landing-deck/panel.pw.ts:698:1 › shows a refusal once above the Auto buttons without displacing a braking warning (489ms)
+  ✓   38 [chromium] › tests/landing-deck/panel.pw.ts:723:1 › steering out of a fast Approach warns while Rate can still brake (318ms)
+  ✓   39 [chromium] › tests/landing-deck/panel.pw.ts:755:1 › Cut and tilt warn earlier than a steady descent at hover power (337ms)
+  ✓   40 [chromium] › tests/landing-deck/panel.pw.ts:774:1 › Rate follows the full footprint across falling and rising ground (509ms)
+  ✓   41 [chromium] › tests/landing-deck/panel.pw.ts:853:1 › a low hover shows how to land only at a clear site (662ms)
+  ✓   42 [chromium] › tests/landing-deck/panel.pw.ts:899:3 › a slow sidestep at 8 m stops only after the site clears at 320 × 480 (887ms)
+  ✓   43 [chromium] › tests/landing-deck/panel.pw.ts:899:3 › a slow sidestep at 8 m stops only after the site clears at 375 × 553 (877ms)
+  ✓   44 [chromium] › tests/landing-deck/panel.pw.ts:899:3 › a slow sidestep at 8 m stops only after the site clears at 390 × 844 (1.0s)
+  ✓   45 [chromium] › tests/landing-deck/panel.pw.ts:983:1 › rate advice follows the requested motion as the ship lifts, hovers and settles (442ms)
+  ✓   46 [chromium] › tests/landing-deck/panel.pw.ts:1012:1 › an empty tank shows the requested trim, zero thrust and the terrain warning (315ms)
+  ✓   47 [chromium] › tests/landing-deck/panel.pw.ts:1036:1 › a short phone keeps the chosen speed target beside its slider (747ms)
+  ✓   48 [chromium] › tests/landing-deck/panel.pw.ts:1059:1 › fine adjustments keep the other axes and use real downward and lateral speeds (483ms)
+  ✓   49 [chromium] › tests/landing-deck/panel.pw.ts:1084:1 › manual and level use fractional throttle, guidance requires an explicit selection (517ms)
+  ✓   50 [chromium] › tests/landing-deck/panel.pw.ts:1116:1 › pace resumes only once the gear is loaded and launch needs support (497ms)
+  ✓   51 [chromium] › tests/landing-deck/panel.pw.ts:1136:1 › a failed download keeps powered flight available and offers a retry (321ms)
+  ✓   52 [chromium] › tests/landing-deck/panel.pw.ts:1147:1 › validates signed marks, keeps drafts while reading changes, and removes the mark (625ms)
+  ✓   53 [chromium] › tests/landing-deck/panel.pw.ts:1176:1 › pausing, covering, crashing, closing and disposal leave no active steering (342ms)
+  ✓   54 [chromium] › tests/landing-deck/panel.pw.ts:1200:1 › an active mission stays beside the flight instruments without replacing warnings (376ms)
+  ✓   55 [chromium] › tests/landing-deck/panel.pw.ts:1238:1 › recovery keeps the landing cues below mean radius through gear contact (243ms)
+  ✓   56 [chromium] › tests/landing-deck/panel.pw.ts:1249:1 › compact screens keep throttle and touchdown actions reachable with a finger (2.6s)
+  ✓   57 [chromium] › tests/landing-deck/panel.pw.ts:1297:1 › a pointer can set thrust from the rail and return straight to flight keys (248ms)
+  ✓   58 [chromium] › tests/landing-deck/panel.pw.ts:1323:1 › the instrument samples at 10 Hz and surfaces mode changes and hazards immediately (241ms)
+  ✓   59 [chromium] › tests/landing-deck/panel.pw.ts:1366:1 › paused local coasts require guidance and room to brake (371ms)
+  ✓   60 [chromium] › tests/landing-deck/panel.pw.ts:1404:1 › paused Settle and liftoff need no turn at a clear site with the gear down (298ms)
+  ✓   61 [chromium] › tests/landing-deck/panel.pw.ts:1444:1 › live fuel advice offers Approach while there is time and fuel to use it (554ms)
+  ✓   62 [chromium] › tests/landing-deck/panel.pw.ts:1487:1 › the last fuel warning keeps the landing step and both taps in reach (1.0s)
+  ✓   63 [chromium] › tests/landing-deck/panel.pw.ts:1543:1 › low fuel keeps a safe way to stop sideways movement and land with the gear down (625ms)
+  ✓   64 [chromium] › tests/landing-deck/panel.pw.ts:1596:1 › low fuel keeps the instructions to leave a rough site (630ms)
+  ✓   65 [chromium] › tests/landing-deck/panel.pw.ts:1644:1 › low fuel preserves a pending stop only on the same clear patch with time to brake (433ms)
+  ✓   66 [chromium] › tests/landing-deck/panel.pw.ts:1698:3 › a short climb over rough ground returns to hover at 320 × 480 (955ms)
+  ✓   67 [chromium] › tests/landing-deck/panel.pw.ts:1783:5 › low fuel on Io keeps the 1 m/s crossing at 320 × 480 (877ms)
+  ✓   68 [chromium] › tests/landing-deck/panel.pw.ts:1783:5 › low fuel on Dione keeps the 1 m/s crossing at 320 × 480 (779ms)
+  ✓   69 [chromium] › tests/landing-deck/panel.pw.ts:1698:3 › a short climb over rough ground returns to hover at 375 × 667 (1.0s)
+  ✓   70 [chromium] › tests/landing-deck/panel.pw.ts:1783:5 › low fuel on Io keeps the 1 m/s crossing at 375 × 667 (873ms)
+  ✓   71 [chromium] › tests/landing-deck/panel.pw.ts:1783:5 › low fuel on Dione keeps the 1 m/s crossing at 375 × 667 (812ms)
+  ✓   72 [chromium] › tests/landing-deck/panel.pw.ts:1885:3 › Io keeps the sidestep on a short phone after a late stop starting with 127.9 kg (1.1s)
+  ✓   73 [chromium] › tests/landing-deck/panel.pw.ts:1885:3 › Io keeps the sidestep on a short phone after a late stop starting with 120.2 kg (1.0s)
+  ✓   74 [chromium] › tests/landing-deck/panel.pw.ts:1885:3 › Io keeps the sidestep on a short phone after a late stop starting with 200 kg (1.1s)
+  ✓   75 [chromium] › tests/landing-deck/panel.pw.ts:1949:1 › low fuel never sends the pilot to Settle on rough or fast approaches (287ms)
+  ✓   76 [chromium] › tests/landing-deck/panel.pw.ts:1973:1 › paused Rate budgets the drop from hover and the time holding a descent rate (394ms)
+  ✓   77 [chromium] › tests/landing-deck/panel.pw.ts:2007:1 › paused Level and Manual distinguish a fuel shortfall from a powered climb (402ms)
+  ✓   78 [chromium] › tests/landing-deck/panel.pw.ts:2039:1 › paused Approach budgets the fall, braking burn and drift before trusting the pilot (340ms)
+  ✓   79 [chromium] › tests/landing-deck/panel.pw.ts:2076:1 › paused Mars ascent coasts above the air while Cut and scheduled burns keep the warning (312ms)
+  ✓   80 [webkit] › tests/landing-deck/entry.pw.ts:9:1 › surface marks accept the printed minus sign and a decimal comma (4.9s)
+  ✓   81 [webkit] › tests/landing-deck/entry.pw.ts:32:1 › the field log names the walking keys in use (2.5s)
+  ✓   82 [webkit] › tests/landing-deck/expedition.pw.ts:63:1 › the module carries both deck styles through a retry and removes them on disposal (709ms)
+  ✓   83 [webkit] › tests/landing-deck/expedition.pw.ts:90:1 › egress requires support and switches the deck from flight to the selected ground site (1.1s)
+  ✓   84 [webkit] › tests/landing-deck/expedition.pw.ts:134:1 › walking shows the active field instruction and gives priority to warnings (736ms)
+  ✓   85 [webkit] › tests/landing-deck/expedition.pw.ts:161:1 › flight shortcuts cannot take over a walk and held input clears across interruptions (957ms)
+  ✓   86 [webkit] › tests/landing-deck/expedition.pw.ts:242:1 › touch, pointer capture, held buttons and brisk pace mix without sticking (2.0s)
+  ✓   87 [webkit] › tests/landing-deck/expedition.pw.ts:284:1 › a quick tap takes one short step that any interruption ends at once (1.4s)
+  ✓   88 [webkit] › tests/landing-deck/expedition.pw.ts:350:1 › no available sites, refusals, a full log and modal interruption keep the ship reachable (722ms)
+  ✓   89 [webkit] › tests/landing-deck/expedition.pw.ts:410:1 › holding a flight button before moving the stick still lets the pilot walk (657ms)
+  ✓   90 [webkit] › tests/landing-deck/expedition.pw.ts:424:1 › gamepads arm at neutral, edge-trigger actions and require neutral again after pause (621ms)
+  ✓   91 [webkit] › tests/landing-deck/expedition.pw.ts:456:1 › field log follows a flight from the site through boarding into orbit, including other worlds (1.4s)
+  ✓   92 [webkit] › tests/landing-deck/expedition.pw.ts:490:1 › the two banks leave the centre clear and preserve the header, audio and 44 px targets (2.4s)
+  ✓   93 [webkit] › tests/landing-deck/panel.pw.ts:10:1 › tiny hover corrections remain distinct from a cut engine (661ms)
+  ✓   94 [webkit] › tests/landing-deck/panel.pw.ts:40:3 › repeated taps cannot replace Approach with a direct mode (749ms)
+  ✓   95 [webkit] › tests/landing-deck/panel.pw.ts:40:3 › repeated taps cannot replace To orbit with a direct mode (671ms)
+  ✓   96 [webkit] › tests/landing-deck/panel.pw.ts:59:3 › slow Approach ignores repeats but allows Manual by distinct tap (705ms)
+  ✓   97 [webkit] › tests/landing-deck/panel.pw.ts:59:3 › slow Approach ignores repeats but allows Manual by keyboard (735ms)
+  ✓   98 [webkit] › tests/landing-deck/panel.pw.ts:59:3 › slow Approach ignores repeats but allows Manual by later tap (679ms)
+  ✓   99 [webkit] › tests/landing-deck/panel.pw.ts:103:1 › a repeated tap on Modes cannot start a descent on a short phone (681ms)
+  ✓  100 [webkit] › tests/landing-deck/panel.pw.ts:122:1 › a short phone has room for the mission and both choices after touchdown (1.7s)
+  ✓  101 [webkit] › tests/landing-deck/panel.pw.ts:165:1 › the edge of Modes cannot hand control to Rate on a repeated tap (678ms)
+  ✓  102 [webkit] › tests/landing-deck/panel.pw.ts:179:1 › a two-line orbital refusal fits between the readings and both rows of keys (740ms)
+  ✓  103 [webkit] › tests/landing-deck/panel.pw.ts:283:1 › paused surface guidance distinguishes a coast forecast from loss of braking (780ms)
+  ✓  104 [webkit] › tests/landing-deck/panel.pw.ts:312:1 › Manual can take over external guidance even at zero thrust (937ms)
+  ✓  105 [webkit] › tests/landing-deck/panel.pw.ts:355:1 › keeps impact risk and a refused Rate visible together on a heavy world (817ms)
+  ✓  106 [webkit] › tests/landing-deck/panel.pw.ts:384:3 › Auto reveals both choices in one tap at 320 × 480 (1.0s)
+  ✓  107 [webkit] › tests/landing-deck/panel.pw.ts:384:3 › Auto reveals both choices in one tap at 375 × 553 (1.1s)
+  ✓  108 [webkit] › tests/landing-deck/panel.pw.ts:423:3 › Auto explains both refusals over water at 320 × 480 (1.3s)
+  ✓  109 [webkit] › tests/landing-deck/panel.pw.ts:423:3 › Auto explains both refusals over water at 375 × 553 (1.3s)
+  ✓  110 [webkit] › tests/landing-deck/panel.pw.ts:423:3 › Auto explains both refusals over water at 412 × 732 (1.2s)
+  ✓  111 [webkit] › tests/landing-deck/panel.pw.ts:479:3 › interrupted survey keeps the next braking control in reach at 320 × 480 (2.8s)
+  ✓  112 [webkit] › tests/landing-deck/panel.pw.ts:479:3 › interrupted survey keeps the next braking control in reach at 390 × 844 (2.4s)
+  ✓  113 [webkit] › tests/landing-deck/panel.pw.ts:626:1 › a refusal never replaces local terrain, fuel or gear warnings (692ms)
+  ✓  114 [webkit] › tests/landing-deck/panel.pw.ts:643:1 › an impact forecast outranks a refusal even over distant water (753ms)
+  ✓  115 [webkit] › tests/landing-deck/panel.pw.ts:681:1 › opening Auto keeps keyboard focus and the warning until a pilot chooses (869ms)
+  ✓  116 [webkit] › tests/landing-deck/panel.pw.ts:698:1 › shows a refusal once above the Auto buttons without displacing a braking warning (1.1s)
+  ✓  117 [webkit] › tests/landing-deck/panel.pw.ts:723:1 › steering out of a fast Approach warns while Rate can still brake (873ms)
+  ✓  118 [webkit] › tests/landing-deck/panel.pw.ts:755:1 › Cut and tilt warn earlier than a steady descent at hover power (664ms)
+  ✓  119 [webkit] › tests/landing-deck/panel.pw.ts:774:1 › Rate follows the full footprint across falling and rising ground (833ms)
+  ✓  120 [webkit] › tests/landing-deck/panel.pw.ts:853:1 › a low hover shows how to land only at a clear site (1.6s)
+  ✓  121 [webkit] › tests/landing-deck/panel.pw.ts:899:3 › a slow sidestep at 8 m stops only after the site clears at 320 × 480 (1.5s)
+  ✓  122 [webkit] › tests/landing-deck/panel.pw.ts:899:3 › a slow sidestep at 8 m stops only after the site clears at 375 × 553 (1.5s)
+  ✓  123 [webkit] › tests/landing-deck/panel.pw.ts:899:3 › a slow sidestep at 8 m stops only after the site clears at 390 × 844 (1.5s)
+  ✓  124 [webkit] › tests/landing-deck/panel.pw.ts:983:1 › rate advice follows the requested motion as the ship lifts, hovers and settles (954ms)
+  ✓  125 [webkit] › tests/landing-deck/panel.pw.ts:1012:1 › an empty tank shows the requested trim, zero thrust and the terrain warning (783ms)
+  ✓  126 [webkit] › tests/landing-deck/panel.pw.ts:1036:1 › a short phone keeps the chosen speed target beside its slider (1.2s)
+  ✓  127 [webkit] › tests/landing-deck/panel.pw.ts:1059:1 › fine adjustments keep the other axes and use real downward and lateral speeds (950ms)
+  ✓  128 [webkit] › tests/landing-deck/panel.pw.ts:1084:1 › manual and level use fractional throttle, guidance requires an explicit selection (968ms)
+  ✓  129 [webkit] › tests/landing-deck/panel.pw.ts:1116:1 › pace resumes only once the gear is loaded and launch needs support (899ms)
+  ✓  130 [webkit] › tests/landing-deck/panel.pw.ts:1136:1 › a failed download keeps powered flight available and offers a retry (734ms)
+  ✓  131 [webkit] › tests/landing-deck/panel.pw.ts:1147:1 › validates signed marks, keeps drafts while reading changes, and removes the mark (1.0s)
+  ✓  132 [webkit] › tests/landing-deck/panel.pw.ts:1176:1 › pausing, covering, crashing, closing and disposal leave no active steering (821ms)
+  ✓  133 [webkit] › tests/landing-deck/panel.pw.ts:1200:1 › an active mission stays beside the flight instruments without replacing warnings (873ms)
+  ✓  134 [webkit] › tests/landing-deck/panel.pw.ts:1238:1 › recovery keeps the landing cues below mean radius through gear contact (580ms)
+  ✓  135 [webkit] › tests/landing-deck/panel.pw.ts:1249:1 › compact screens keep throttle and touchdown actions reachable with a finger (3.0s)
+  ✓  136 [webkit] › tests/landing-deck/panel.pw.ts:1297:1 › a pointer can set thrust from the rail and return straight to flight keys (597ms)
+  ✓  137 [webkit] › tests/landing-deck/panel.pw.ts:1323:1 › the instrument samples at 10 Hz and surfaces mode changes and hazards immediately (625ms)
+  ✓  138 [webkit] › tests/landing-deck/panel.pw.ts:1366:1 › paused local coasts require guidance and room to brake (758ms)
+  ✓  139 [webkit] › tests/landing-deck/panel.pw.ts:1404:1 › paused Settle and liftoff need no turn at a clear site with the gear down (685ms)
+  ✓  140 [webkit] › tests/landing-deck/panel.pw.ts:1444:1 › live fuel advice offers Approach while there is time and fuel to use it (1.1s)
+  ✓  141 [webkit] › tests/landing-deck/panel.pw.ts:1487:1 › the last fuel warning keeps the landing step and both taps in reach (1.6s)
+  ✓  142 [webkit] › tests/landing-deck/panel.pw.ts:1543:1 › low fuel keeps a safe way to stop sideways movement and land with the gear down (1.1s)
+  ✓  143 [webkit] › tests/landing-deck/panel.pw.ts:1596:1 › low fuel keeps the instructions to leave a rough site (1.0s)
+  ✓  144 [webkit] › tests/landing-deck/panel.pw.ts:1644:1 › low fuel preserves a pending stop only on the same clear patch with time to brake (799ms)
+  ✓  145 [webkit] › tests/landing-deck/panel.pw.ts:1698:3 › a short climb over rough ground returns to hover at 320 × 480 (1.3s)
+  ✓  146 [webkit] › tests/landing-deck/panel.pw.ts:1783:5 › low fuel on Io keeps the 1 m/s crossing at 320 × 480 (1.2s)
+  ✓  147 [webkit] › tests/landing-deck/panel.pw.ts:1783:5 › low fuel on Dione keeps the 1 m/s crossing at 320 × 480 (1.2s)
+  ✓  148 [webkit] › tests/landing-deck/panel.pw.ts:1698:3 › a short climb over rough ground returns to hover at 375 × 667 (1.4s)
+  ✓  149 [webkit] › tests/landing-deck/panel.pw.ts:1783:5 › low fuel on Io keeps the 1 m/s crossing at 375 × 667 (1.2s)
+  ✓  150 [webkit] › tests/landing-deck/panel.pw.ts:1783:5 › low fuel on Dione keeps the 1 m/s crossing at 375 × 667 (1.2s)
+  ✓  151 [webkit] › tests/landing-deck/panel.pw.ts:1885:3 › Io keeps the sidestep on a short phone after a late stop starting with 127.9 kg (1.4s)
+  ✓  152 [webkit] › tests/landing-deck/panel.pw.ts:1885:3 › Io keeps the sidestep on a short phone after a late stop starting with 120.2 kg (1.5s)
+  ✓  153 [webkit] › tests/landing-deck/panel.pw.ts:1885:3 › Io keeps the sidestep on a short phone after a late stop starting with 200 kg (1.5s)
+  ✓  154 [webkit] › tests/landing-deck/panel.pw.ts:1949:1 › low fuel never sends the pilot to Settle on rough or fast approaches (669ms)
+  ✓  155 [webkit] › tests/landing-deck/panel.pw.ts:1973:1 › paused Rate budgets the drop from hover and the time holding a descent rate (775ms)
+  ✓  156 [webkit] › tests/landing-deck/panel.pw.ts:2007:1 › paused Level and Manual distinguish a fuel shortfall from a powered climb (817ms)
+  ✓  157 [webkit] › tests/landing-deck/panel.pw.ts:2039:1 › paused Approach budgets the fall, braking burn and drift before trusting the pilot (688ms)
+  ✓  158 [webkit] › tests/landing-deck/panel.pw.ts:2076:1 › paused Mars ascent coasts above the air while Cut and scheduled burns keep the warning (617ms)
+  158 passed (2.6m)
+
+=== input ===
+  ✓   2 [chromium] › tests/m8-input/escape.pw.ts:16:1 › an immediate Escape closes a pending menu once and preserves manual pause (15.6s)
+  ✓   1 [chromium] › tests/m8-input/flight.pw.ts:14:1 › Settings and the speaker share one explicit sound choice, including after interruption (27.3s)
+  ✓   4 [chromium] › tests/m8-input/flight.pw.ts:69:1 › a mouse can hold Thrust through touch consent, interruption, resume and mute (26.7s)
+  ✓   3 [chromium] › tests/m8-input/sound.pw.ts:5:1 › Fly silent survives a return visit without granting permission to play (39.5s)
+  ✓   6 [chromium] › tests/m8-input/sound.pw.ts:50:1 › a held Space can stop sound but never start it after the action changes (9.2s)
+  ✓   7 [webkit] › tests/m8-input/escape.pw.ts:16:1 › an immediate Escape closes a pending menu once and preserves manual pause (13.2s)
+  ✓   5 [chromium] › tests/m8-input/flight.pw.ts:96:1 › leave and return, lost capture and scripted presses cannot grant sound (28.3s)
+  ✓   8 [webkit] › tests/m8-input/flight.pw.ts:14:1 › Settings and the speaker share one explicit sound choice, including after interruption (11.2s)
+  ✓  10 [webkit] › tests/m8-input/flight.pw.ts:69:1 › a mouse can hold Thrust through touch consent, interruption, resume and mute (9.8s)
+  ✓   9 [chromium] › tests/m8-input/flight.pw.ts:142:1 › touch keeps a real Space burn and cancellation retires pending permission (22.0s)
+  ✓  11 [webkit] › tests/m8-input/flight.pw.ts:96:1 › leave and return, lost capture and scripted presses cannot grant sound (10.8s)
+  ✓  12 [chromium] › tests/m8-input/flight.pw.ts:172:1 › a held pad must centre after reconnect and never releases a physical key (14.3s)
+  ✓  13 [webkit] › tests/m8-input/flight.pw.ts:142:1 › touch keeps a real Space burn and cancellation retires pending permission (9.1s)
+  ✓  15 [webkit] › tests/m8-input/flight.pw.ts:172:1 › a held pad must centre after reconnect and never releases a physical key (6.0s)
+  -  16 [webkit] › tests/m8-input/flight.pw.ts:207:1 › a second touch can drag away and tap again without losing the first burn
+  ✓  14 [chromium] › tests/m8-input/flight.pw.ts:207:1 › a second touch can drag away and tap again without losing the first burn (17.4s)
+  ✓  17 [webkit] › tests/m8-input/flight.pw.ts:242:1 › restarting a flight after an interrupted Earth download never grants sound consent (10.1s)
+  ✓  18 [chromium] › tests/m8-input/flight.pw.ts:242:1 › restarting a flight after an interrupted Earth download never grants sound consent (14.9s)
+  ✓  19 [webkit] › tests/m8-input/sound.pw.ts:5:1 › Fly silent survives a return visit without granting permission to play (18.8s)
+  ✓  20 [webkit] › tests/m8-input/sound.pw.ts:50:1 › a held Space can stop sound but never start it after the action changes (4.9s)
+  1 skipped
+  19 passed (2.7m)
+
+=== bulk ===
+  ✓    2 [chromium] › tests/e2e/compact-flight.spec.ts:22:1 › critical warnings on a dry ship clear on release unless impact still threatens (18.1s)
+  ✓    1 [chromium] › tests/e2e/control-tray.spec.ts:51:1 › manual flight leaves the hull clear and shows full keys after a swap (47.7s)
+  ✓    4 [chromium] › tests/e2e/control-tray.spec.ts:106:1 › keyboard navigation skips an unavailable target and keeps Space local to focused buttons (1.5s)
+  ✓    3 [chromium] › tests/e2e/compact-flight.spec.ts:59:1 › survey rewards, sound and abort stay clear of the instruments through rotation (43.4s)
+  ✓    5 [chromium] › tests/e2e/control-tray.spec.ts:154:3 › touch tray › paused chase keeps the timer and takeover notice clear of the steering summary (17.7s)
+  ✓    6 [chromium] › tests/e2e/compact-flight.spec.ts:141:1 › an armed coast leaves the cockpit view button and horizon clear with Controls open (12.8s)
+  ✓    8 [chromium] › tests/e2e/compact-flight.spec.ts:177:1 › mass remains legible beside live warnings, guidance and all held controls (9.1s)
+  ✓    9 [chromium] › tests/e2e/compact-flight.spec.ts:267:1 › the optional entry source can be absent (2.4s)
+  ✓   10 [chromium] › tests/e2e/compact-flight.spec.ts:272:1 › guidance and a framed Moon stay clear without the lesson (2.0s)
+  ✓   11 [chromium] › tests/e2e/compact-flight.spec.ts:280:1 › a real burn and the paused replacement show the correct mass immediately (1.2s)
+  ✓    7 [chromium] › tests/e2e/control-tray.spec.ts:180:3 › touch tray › cockpit sound stays separate from Abort and steering takes over in place (28.4s)
+  ✓   13 [chromium] › tests/e2e/control-tray.spec.ts:266:3 › touch tray › stop rotation and change holds without losing the tray or the next flight key (45.7s)
+  ✓   14 [chromium] › tests/e2e/control-tray.spec.ts:319:3 › touch tray › guidance, warning and all axes stay reachable around the ship (2.3s)
+  ✓   12 [chromium] › tests/e2e/cut-thrust.spec.ts:49:5 › above orbit, every Cut stops Space until a new press (1.3m)
+  ✓   15 [chromium] › tests/e2e/control-tray.spec.ts:371:1 › steering with the mouse leaves Cut, the view key, a held throttle and the pad working (45.6s)
+  ✓   16 [chromium] › tests/e2e/cut-thrust.spec.ts:49:5 › above orbit, every Cut stops trigger until a new press (1.8m)
+  ✓   17 [chromium] › tests/e2e/control-tray.spec.ts:432:1 › Cut on Escape stops an armed burn before it closes anything (1.7m)
+  ✓   19 [chromium] › tests/e2e/control-tray.spec.ts:475:3 › two contacts › Pause, view and warp each act once beside a held Thrust (3.1s)
+  ✓   20 [chromium] › tests/e2e/control-tray.spec.ts:525:3 › two contacts › a second finger pauses the real flight and leaves nothing running (14.7s)
+  ✓   21 [chromium] › tests/e2e/control-tray.spec.ts:576:3 › quick taps › a tap on Thrust burns briefly, and fast taps do not add up (22.7s)
+  ✓   18 [chromium] › tests/e2e/cut-thrust.spec.ts:49:5 › above the Moon, every Cut stops Space until a new press (2.8m)
+  ✓   22 [chromium] › tests/e2e/control-tray.spec.ts:610:3 › quick taps › a tap on Thrust in an assisted descent changes nothing and the ship still lands (1.8m)
+  ✓   24 [chromium] › tests/e2e/control-tray.spec.ts:652:5 › quick taps › Level outlasts a tap on Thrust and yields to a hold (39.2s)
+  ✓   25 [chromium] › tests/e2e/control-tray.spec.ts:652:5 › quick taps › Rate outlasts a tap on Thrust and yields to a hold (42.3s)
+  ✓   26 [chromium] › tests/e2e/control-tray.spec.ts:652:5 › quick taps › Approach outlasts a tap on Thrust and yields to a hold (40.7s)
+  ✓   27 [chromium] › tests/e2e/control-tray.spec.ts:652:5 › quick taps › To orbit outlasts a tap on Thrust and yields to a hold (40.9s)
+  ✓   28 [chromium] › tests/e2e/control-tray.spec.ts:652:5 › quick taps › Descend and hover outlasts a tap on Thrust and yields to a hold (24.4s)
+  ✓   23 [chromium] › tests/e2e/cut-thrust.spec.ts:49:5 › above the Moon, every Cut stops trigger until a new press (3.2m)
+  ✓   29 [chromium] › tests/e2e/control-tray.spec.ts:719:3 › quick taps › advice on Thrust goes out as soon as someone else flies (23.1s)
+  ✓   31 [chromium] › tests/e2e/control-tray.spec.ts:754:3 › quick taps › nothing can take over after the press on Thrust has ended (36.2s)
+  ✓   32 [chromium] › tests/e2e/control-tray.spec.ts:799:3 › quick taps › everything that stops a held Thrust also stops its pulse (35.5s)
+  ✓   30 [chromium] › tests/e2e/cut-thrust.spec.ts:49:5 › above the Moon, every Cut stops finger until a new press (2.6m)
+  ✓   34 [chromium] › tests/e2e/cut-thrust.spec.ts:49:5 › above the Moon, every Cut stops Enter on Thrust until a new press (2.8m)
+  ✓   33 [chromium] › tests/e2e/control-tray.spec.ts:858:1 › steering is off with a reason on the ground and returns on liftoff (4.5m)
+  ✓   36 [chromium] › tests/e2e/gamepad.spec.ts:3:1 › a neutral standard pad dispatches once per press and keeps flight axes independent (2.1s)
+  ✓   37 [chromium] › tests/e2e/gamepad.spec.ts:80:1 › South scans Earth and Back collects orbital dust on a separate press (24.6s)
+  ✓   38 [chromium] › tests/e2e/gamepad.spec.ts:104:1 › flight requires fresh input after handover and focus interruptions (44.4s)
+  ✓   35 [chromium] › tests/e2e/cut-thrust.spec.ts:49:5 › above the Moon, every Cut stops Rate until a new press (2.7m)
+  ✓   39 [chromium] › tests/e2e/landing-controls.spec.ts:84:1 › the sound choice clears the lunar lander with Landing or Controls open (1.0m)
+  ✓   41 [chromium] › tests/e2e/landing-controls.spec.ts:143:3 › all landing commands stay reachable with sound at 320×568 (30.3s)
+  ✓   42 [chromium] › tests/e2e/landing-controls.spec.ts:143:3 › all landing commands stay reachable with sound at 390×844 (31.9s)
+  ✓   43 [chromium] › tests/e2e/landing-controls.spec.ts:143:3 › all landing commands stay reachable with sound at 844×390 (10.5s)
+  ✓   44 [chromium] › tests/e2e/landing-controls.spec.ts:143:3 › all landing commands stay reachable with sound at 1366×768 (20.4s)
+  ✓   45 [chromium] › tests/e2e/landing-controls.spec.ts:160:3 › sound taps leave the engine alone with safe insets in orbit (23.3s)
+  ✓   40 [chromium] › tests/e2e/cut-thrust.spec.ts:49:5 › above the Moon, every Cut stops set throttle until a new press (2.3m)
+  ✓   46 [chromium] › tests/e2e/landing-controls.spec.ts:160:3 › sound taps leave the engine alone with safe insets in moon (31.6s)
+  ✓   47 [chromium] › tests/e2e/cut-thrust.spec.ts:150:1 › letting go of one of two holds leaves the other firing (24.1s)
+  ✓   49 [chromium] › tests/e2e/cut-thrust.spec.ts:183:1 › the primary button ends a mouse hold while the other is still down (19.0s)
+  ✓   48 [chromium] › tests/e2e/landing-holds.spec.ts:49:1 › Z restores Level after steering and keeps trim until direct thrust takes over (38.8s)
+  ✓   51 [chromium] › tests/e2e/landing-holds.spec.ts:82:1 › a held thrust key cannot set permanent power when switching to Level (36.4s)
+  ✓   50 [chromium] › tests/e2e/cut-thrust.spec.ts:209:1 › the pad cuts beside a landing slider, where its other buttons stay off (52.1s)
+  ✓   53 [chromium] › tests/e2e/cut-thrust.spec.ts:285:3 › a brief Space leaves the descent alone, and the ship lands (1.1m)
+  ✓   52 [chromium] › tests/e2e/landing-holds.spec.ts:101:1 › pad holds and keyboard Damp leave a lunar Rate hover powered (1.6m)
+  ✓   55 [chromium] › tests/e2e/landing-holds.spec.ts:144:3 › touch landing controls › Level keeps thrust in a fast Approach and Rate stops the descent (24.8s)
+  ✓   54 [chromium] › tests/e2e/cut-thrust.spec.ts:304:3 › Space outlasts a tap to take over, whatever else the pilot does (1.2m)
+  ✓   56 [chromium] › tests/e2e/landing-holds.spec.ts:173:3 › touch landing controls › taking over while Approach is still slowing sets hover throttle (25.4s)
+  ✓   58 [chromium] › tests/e2e/landing-holds.spec.ts:198:3 › touch landing controls › the left trigger levels a trimmed ship after steering with L3 (15.9s)
+  ✓   59 [chromium] › tests/e2e/landing-holds.spec.ts:226:3 › touch landing controls › Stop rotation selects Level with the landing deck closed (23.3s)
+  ✓   60 [chromium] › tests/e2e/landing-holds.spec.ts:254:3 › touch landing controls › manual trim survives a heading change and paused Damp until the pilot cuts thrust (22.0s)
+  ✓   57 [chromium] › tests/e2e/cut-thrust.spec.ts:345:3 › a pending Space never takes over late (1.1m)
+  ✓   61 [chromium] › tests/e2e/landing-holds.spec.ts:289:1 › paused pad holds never carry into orbit and fresh presses still work (18.7s)
+  ✓   63 [chromium] › tests/e2e/orbit-lesson.spec.ts:30:1 › the first burn compares live altitudes and keeps arming separate from editing (18.3s)
+  ✓   62 [chromium] › tests/e2e/cut-thrust.spec.ts:285:3 › a brief trigger leaves the descent alone, and the ship lands (55.9s)
+  ✓   64 [chromium] › tests/e2e/orbit-lesson.spec.ts:90:1 › Review saved burn allows a pilot to retime an aborted lesson and earn credit (1.2m)
+  ✓   65 [chromium] › tests/e2e/cut-thrust.spec.ts:304:3 › trigger outlasts a tap to take over, whatever else the pilot does (1.2m)
+  ✓   66 [chromium] › tests/e2e/orbit-lesson.spec.ts:120:1 › editing a paused countdown cancels ignition and lets the pilot review the new time (1.1m)
+  ✓   67 [chromium] › tests/e2e/cut-thrust.spec.ts:345:3 › a pending trigger never takes over late (1.3m)
+  ✓   69 [chromium] › tests/e2e/cut-thrust.spec.ts:396:1 › a brief Space or trigger leaves an Autopilot descent alone (20.7s)
+  ✓   70 [chromium] › tests/e2e/pause-credits.spec.ts:57:1 › the same tap pauses and resumes on desktop and across phone rotation (20.9s)
+  ✓   68 [chromium] › tests/e2e/orbit-lesson.spec.ts:148:3 › correcting a committed custom edit after abort earns first burn credit (1.2m)
+  ✓   71 [chromium] › tests/e2e/pause-credits.spec.ts:67:1 › the same tap pauses and resumes with the phone controls and sound links in reach (21.9s)
+  ✓   73 [chromium] › tests/e2e/pause-credits.spec.ts:106:1 › the same tap pauses and resumes after silencing the phone and desktop speaker (27.7s)
+  ✓   74 [chromium] › tests/e2e/pause-credits.spec.ts:128:1 › on the shortest phone the paused objective and Resume stay readable after skipping (9.1s)
+  ✓   75 [chromium] › tests/e2e/pause-credits.spec.ts:153:1 › Resume stays readable for a pilot who paused with the keyboard (4.9s)
+  ✓   76 [chromium] › tests/e2e/pause-credits.spec.ts:164:1 › paused cockpit keeps the lesson clear of the canopy display and flight controls (5.3s)
+  ✓   72 [chromium] › tests/e2e/orbit-lesson.spec.ts:148:3 › correcting a committed custom edit after pause earns first burn credit (1.1m)
+  ✓   77 [chromium] › tests/e2e/pause-credits.spec.ts:198:1 › credits, lesson, sight and touch tray stay separate across rotation (11.2s)
+  ✓   79 [chromium] › tests/e2e/pause-credits.spec.ts:273:1 › enlarged credits return after scrolling the paused tray and resuming (6.6s)
+  ✓   80 [chromium] › tests/e2e/pause-credits.spec.ts:297:1 › attribution order, dialogs and Escape preserve flight ownership (6.9s)
+  ✓   81 [chromium] › tests/e2e/pause-credits.spec.ts:356:1 › expanded credits across flight exchange and synthetic graphics interruption (16.1s)
+  ✓   82 [chromium] › tests/e2e/target-view-touch.spec.ts:16:3 › default HUD keeps flight controls independent of concurrent pointer actions (5.4s)
+  ✓   83 [chromium] › tests/e2e/target-view-touch.spec.ts:16:3 › journeys HUD keeps flight controls independent of concurrent pointer actions (6.5s)
+  ✓   84 [chromium] › tests/e2e/target-view-touch.spec.ts:166:5 › default frameTarget returns control after every contact order (6.9s)
+  ✓   78 [chromium] › tests/e2e/orbit-lesson.spec.ts:201:3 › direct Execute credits a first Add after correcting Prograde from 20 to 10 m/s (58.1s)
+  ✓   85 [chromium] › tests/e2e/target-view-touch.spec.ts:166:5 › default maps returns control after every contact order (8.4s)
+  ✓   87 [chromium] › tests/e2e/target-view-touch.spec.ts:166:5 › default choose returns control after every contact order (8.4s)
+  ✓   88 [chromium] › tests/e2e/target-view-touch.spec.ts:166:5 › journeys frameTarget returns control after every contact order (7.5s)
+  ✓   89 [chromium] › tests/e2e/target-view-touch.spec.ts:166:5 › journeys maps returns control after every contact order (9.7s)
+  ✓   90 [chromium] › tests/e2e/target-view-touch.spec.ts:166:5 › journeys choose returns control after every contact order (9.9s)
+  ✓   91 [chromium] › tests/e2e/target-view-touch.spec.ts:166:5 › journeys flights returns control after every contact order (9.0s)
+  ✓   92 [chromium] › tests/e2e/target-view.spec.ts:17:1 › recentering keeps held flight keys and returns keyboard focus to the canvas (627ms)
+  ✓   86 [chromium] › tests/e2e/orbit-lesson.spec.ts:201:3 › direct Execute credits a first Add after changing T+65 s to T+60 s (54.4s)
+  ✓   93 [chromium] › tests/e2e/target-view.spec.ts:36:1 › Tab, Enter and Space frame once without firing flight bindings or changing the target (956ms)
+  ✓   95 [chromium] › tests/e2e/target-view.spec.ts:58:1 › picker cancellation, selection and framing are independent, including no target (982ms)
+  ✓   96 [chromium] › tests/e2e/target-view.spec.ts:91:1 › target choices follow shorter and reordered lists and updated discovery names (776ms)
+  ✓   97 [chromium] › tests/e2e/target-view.spec.ts:108:1 › a saved alias matching a neighbour keeps distinct visible and accessible targets (782ms)
+  ✓   98 [chromium] › tests/e2e/target-view.spec.ts:134:1 › a cancelled press does nothing and a mouse click releases held flight keys (856ms)
+  ✓   99 [chromium] › tests/e2e/target-view.spec.ts:159:3 › touch › recenter leaves a captured thrust control and burn guidance alone (1.0s)
+  ✓  100 [chromium] › tests/e2e/target-view.spec.ts:178:3 › touch › framing releases a captured control, preserves guidance and keeps Abort available (1.3s)
+  ✓  101 [chromium] › tests/e2e/touch-abort.spec.ts:22:3 › real flight · armed (2.0s)
+  ✓  102 [chromium] › tests/e2e/touch-abort.spec.ts:22:3 › real flight · burning (2.1s)
+  ✓  103 [chromium] › tests/e2e/touch-abort.spec.ts:22:3 › real flight · landscape (1.7s)
+  ✓  104 [chromium] › tests/e2e/touch-abort.spec.ts:22:3 › real flight · thrust (2.1s)
+  ✓  105 [chromium] › tests/e2e/touch-abort.spec.ts:105:3 › abort rejects cancelled presses, preserves input and commits once (4.9s)
+  ✓  106 [chromium] › tests/e2e/touch-abort.spec.ts:105:3 › scan rejects cancelled presses, preserves input and commits once (4.8s)
+  ✓  107 [chromium] › tests/e2e/touch-abort.spec.ts:207:1 › pending survey never follows a new target or collects a finished scan (1.7s)
+  ✓  108 [webkit] › tests/e2e/compact-flight.spec.ts:22:1 › critical warnings on a dry ship clear on release unless impact still threatens (14.8s)
+  ✓  109 [webkit] › tests/e2e/compact-flight.spec.ts:59:1 › survey rewards, sound and abort stay clear of the instruments through rotation (15.3s)
+  ✓  110 [webkit] › tests/e2e/compact-flight.spec.ts:141:1 › an armed coast leaves the cockpit view button and horizon clear with Controls open (7.1s)
+  ✓   94 [chromium] › tests/e2e/orbit-lesson.spec.ts:201:3 › direct Execute credits a first Add after coasting from T+65 s to T+57 s (1.3m)
+  ✓  111 [webkit] › tests/e2e/compact-flight.spec.ts:177:1 › mass remains legible beside live warnings, guidance and all held controls (15.1s)
+  ✓  113 [webkit] › tests/e2e/compact-flight.spec.ts:267:1 › the optional entry source can be absent (3.9s)
+  ✓  114 [webkit] › tests/e2e/compact-flight.spec.ts:272:1 › guidance and a framed Moon stay clear without the lesson (3.8s)
+  ✓  115 [webkit] › tests/e2e/compact-flight.spec.ts:280:1 › a real burn and the paused replacement show the correct mass immediately (2.4s)
+  ✓  116 [webkit] › tests/e2e/control-tray.spec.ts:51:1 › manual flight leaves the hull clear and shows full keys after a swap (11.8s)
+  ✓  117 [webkit] › tests/e2e/control-tray.spec.ts:106:1 › keyboard navigation skips an unavailable target and keeps Space local to focused buttons (2.3s)
+  ✓  118 [webkit] › tests/e2e/control-tray.spec.ts:154:3 › touch tray › paused chase keeps the timer and takeover notice clear of the steering summary (8.4s)
+  ✓  119 [webkit] › tests/e2e/control-tray.spec.ts:180:3 › touch tray › cockpit sound stays separate from Abort and steering takes over in place (13.5s)
+  ✓  120 [webkit] › tests/e2e/control-tray.spec.ts:266:3 › touch tray › stop rotation and change holds without losing the tray or the next flight key (11.9s)
+  ✓  121 [webkit] › tests/e2e/control-tray.spec.ts:319:3 › touch tray › guidance, warning and all axes stay reachable around the ship (3.8s)
+  ✓  122 [webkit] › tests/e2e/control-tray.spec.ts:371:1 › steering with the mouse leaves Cut, the view key, a held throttle and the pad working (9.5s)
+  ✓  123 [webkit] › tests/e2e/control-tray.spec.ts:432:1 › Cut on Escape stops an armed burn before it closes anything (15.3s)
+  ✓  124 [webkit] › tests/e2e/control-tray.spec.ts:475:3 › two contacts › Pause, view and warp each act once beside a held Thrust (3.4s)
+  -  125 [webkit] › tests/e2e/control-tray.spec.ts:525:3 › two contacts › a second finger pauses the real flight and leaves nothing running
+  ✓  112 [chromium] › tests/e2e/orbit-lesson.spec.ts:247:3 › direct Execute credits a corrected first Add after arming 20 m/s and choosing abort (1.6m)
+  ✓  126 [webkit] › tests/e2e/control-tray.spec.ts:576:3 › quick taps › a tap on Thrust burns briefly, and fast taps do not add up (7.6s)
+  ✓  128 [webkit] › tests/e2e/control-tray.spec.ts:610:3 › quick taps › a tap on Thrust in an assisted descent changes nothing and the ship still lands (32.7s)
+  ✓  129 [webkit] › tests/e2e/control-tray.spec.ts:652:5 › quick taps › Level outlasts a tap on Thrust and yields to a hold (11.5s)
+  ✓  130 [webkit] › tests/e2e/control-tray.spec.ts:652:5 › quick taps › Rate outlasts a tap on Thrust and yields to a hold (11.7s)
+  ✓  131 [webkit] › tests/e2e/control-tray.spec.ts:652:5 › quick taps › Approach outlasts a tap on Thrust and yields to a hold (12.9s)
+  ✓  132 [webkit] › tests/e2e/control-tray.spec.ts:652:5 › quick taps › To orbit outlasts a tap on Thrust and yields to a hold (11.9s)
+  ✓  133 [webkit] › tests/e2e/control-tray.spec.ts:652:5 › quick taps › Descend and hover outlasts a tap on Thrust and yields to a hold (10.1s)
+  ✓  127 [chromium] › tests/e2e/orbit-lesson.spec.ts:247:3 › direct Execute credits a corrected first Add after arming 20 m/s and choosing edit (1.7m)
+  ✓  134 [webkit] › tests/e2e/control-tray.spec.ts:719:3 › quick taps › advice on Thrust goes out as soon as someone else flies (7.5s)
+  ✓  136 [webkit] › tests/e2e/control-tray.spec.ts:754:3 › quick taps › nothing can take over after the press on Thrust has ended (10.9s)
+  ✓  137 [webkit] › tests/e2e/control-tray.spec.ts:799:3 › quick taps › everything that stops a held Thrust also stops its pulse (8.1s)
+  ✓  138 [webkit] › tests/e2e/control-tray.spec.ts:858:1 › steering is off with a reason on the ground and returns on liftoff (49.2s)
+  ✓  139 [webkit] › tests/e2e/cut-thrust.spec.ts:49:5 › above orbit, every Cut stops Space until a new press (13.5s)
+  ✓  140 [webkit] › tests/e2e/cut-thrust.spec.ts:49:5 › above orbit, every Cut stops trigger until a new press (14.2s)
+  ✓  135 [chromium] › tests/e2e/orbit-lesson.spec.ts:289:1 › Orbit credits a revised burn after coasting into the lesson window (1.8m)
+  ✓  141 [webkit] › tests/e2e/cut-thrust.spec.ts:49:5 › above the Moon, every Cut stops Space until a new press (21.8s)
+  ✓  143 [webkit] › tests/e2e/cut-thrust.spec.ts:49:5 › above the Moon, every Cut stops trigger until a new press (26.1s)
+  ✓  144 [webkit] › tests/e2e/cut-thrust.spec.ts:49:5 › above the Moon, every Cut stops finger until a new press (25.7s)
+  ✓  145 [webkit] › tests/e2e/cut-thrust.spec.ts:49:5 › above the Moon, every Cut stops Enter on Thrust until a new press (26.6s)
+  ✓  142 [chromium] › tests/e2e/orbit-lesson.spec.ts:321:3 › one lesson burn still counts after reading for 6 seconds in flight with warp (1.6m)
+  ✓  146 [webkit] › tests/e2e/cut-thrust.spec.ts:49:5 › above the Moon, every Cut stops Rate until a new press (23.6s)
+  ✓  148 [webkit] › tests/e2e/cut-thrust.spec.ts:49:5 › above the Moon, every Cut stops set throttle until a new press (28.3s)
+  ✓  149 [webkit] › tests/e2e/cut-thrust.spec.ts:150:1 › letting go of one of two holds leaves the other firing (7.3s)
+  ✓  150 [webkit] › tests/e2e/cut-thrust.spec.ts:183:1 › the primary button ends a mouse hold while the other is still down (7.3s)
+  ✓  151 [webkit] › tests/e2e/cut-thrust.spec.ts:209:1 › the pad cuts beside a landing slider, where its other buttons stay off (10.5s)
+  ✓  152 [webkit] › tests/e2e/cut-thrust.spec.ts:285:3 › a brief Space leaves the descent alone, and the ship lands (21.9s)
+  ✓  153 [webkit] › tests/e2e/cut-thrust.spec.ts:304:3 › Space outlasts a tap to take over, whatever else the pilot does (20.7s)
+  ✓  154 [webkit] › tests/e2e/cut-thrust.spec.ts:345:3 › a pending Space never takes over late (22.2s)
+  ✓  147 [chromium] › tests/e2e/orbit-lesson.spec.ts:321:3 › one lesson burn still counts after reading for 10 seconds in flight (2.5m)
+  ✓  155 [webkit] › tests/e2e/cut-thrust.spec.ts:285:3 › a brief trigger leaves the descent alone, and the ship lands (20.7s)
+  ✓  157 [webkit] › tests/e2e/cut-thrust.spec.ts:304:3 › trigger outlasts a tap to take over, whatever else the pilot does (16.7s)
+  ✓  158 [webkit] › tests/e2e/cut-thrust.spec.ts:345:3 › a pending trigger never takes over late (18.4s)
+  ✓  159 [webkit] › tests/e2e/cut-thrust.spec.ts:396:1 › a brief Space or trigger leaves an Autopilot descent alone (9.9s)
+  ✓  160 [webkit] › tests/e2e/gamepad.spec.ts:3:1 › a neutral standard pad dispatches once per press and keeps flight axes independent (1.8s)
+  ✓  161 [webkit] › tests/e2e/gamepad.spec.ts:80:1 › South scans Earth and Back collects orbital dust on a separate press (11.3s)
+  ✓  162 [webkit] › tests/e2e/gamepad.spec.ts:104:1 › flight requires fresh input after handover and focus interruptions (10.8s)
+  ✓  163 [webkit] › tests/e2e/landing-controls.spec.ts:84:1 › the sound choice clears the lunar lander with Landing or Controls open (11.2s)
+  ✓  156 [chromium] › tests/e2e/orbit-lesson.spec.ts:321:3 › one lesson burn still counts after reading for 20 seconds in flight (1.5m)
+  ✓  164 [webkit] › tests/e2e/landing-controls.spec.ts:143:3 › all landing commands stay reachable with sound at 320×568 (10.7s)
+  ✓  165 [chromium] › tests/e2e/orbit-lesson.spec.ts:393:3 › the Enter binding executes a ready plan in Orbit and only explains itself in flight (9.8s)
+  ✓  166 [webkit] › tests/e2e/landing-controls.spec.ts:143:3 › all landing commands stay reachable with sound at 390×844 (11.0s)
+  ✓  168 [webkit] › tests/e2e/landing-controls.spec.ts:143:3 › all landing commands stay reachable with sound at 844×390 (5.0s)
+  ✓  167 [chromium] › tests/e2e/orbit-lesson.spec.ts:393:3 › the F binding executes a ready plan in Orbit and only explains itself in flight (15.2s)
+  ✓  170 [chromium] › tests/e2e/orbit-lesson.spec.ts:508:3 › Enter on Add burn, the list and a slider never arms the burn (4.3s)
+  ✓  169 [webkit] › tests/e2e/landing-controls.spec.ts:143:3 › all landing commands stay reachable with sound at 1366×768 (5.2s)
+  -  172 [webkit] › tests/e2e/landing-controls.spec.ts:160:3 › sound taps leave the engine alone with safe insets in orbit
+  -  173 [webkit] › tests/e2e/landing-controls.spec.ts:160:3 › sound taps leave the engine alone with safe insets in moon
+  ✓  171 [chromium] › tests/e2e/orbit-lesson.spec.ts:508:3 › Digit0 on Add burn, the list and a slider never arms the burn (5.4s)
+  ✓  175 [chromium] › tests/e2e/orbit-lesson.spec.ts:508:3 › KeyN on Add burn, the list and a slider never arms the burn (5.2s)
+  ✓  174 [webkit] › tests/e2e/landing-holds.spec.ts:49:1 › Z restores Level after steering and keeps trim until direct thrust takes over (12.3s)
+  ✓  176 [chromium] › tests/e2e/orbit-lesson.spec.ts:508:3 › KeyB on Add burn, the list and a slider never arms the burn (4.4s)
+  ✓  178 [chromium] › tests/e2e/orbit-lesson.spec.ts:563:1 › Escape is never offered as Execute, and Settings says so (6.5s)
+  ✓  177 [webkit] › tests/e2e/landing-holds.spec.ts:82:1 › a held thrust key cannot set permanent power when switching to Level (11.8s)
+  ✓  179 [webkit] › tests/e2e/landing-holds.spec.ts:101:1 › pad holds and keyboard Damp leave a lunar Rate hover powered (17.0s)
+  ✓  180 [webkit] › tests/e2e/landing-holds.spec.ts:144:3 › touch landing controls › Level keeps thrust in a fast Approach and Rate stops the descent (12.8s)
+  ✓  181 [webkit] › tests/e2e/landing-holds.spec.ts:173:3 › touch landing controls › taking over while Approach is still slowing sets hover throttle (14.1s)
+  ✓  182 [webkit] › tests/e2e/landing-holds.spec.ts:198:3 › touch landing controls › the left trigger levels a trimmed ship after steering with L3 (6.1s)
+  ✓  183 [webkit] › tests/e2e/landing-holds.spec.ts:226:3 › touch landing controls › Stop rotation selects Level with the landing deck closed (6.7s)
+  ✓  184 [webkit] › tests/e2e/landing-holds.spec.ts:254:3 › touch landing controls › manual trim survives a heading change and paused Damp until the pilot cuts thrust (7.6s)
+  ✓  185 [webkit] › tests/e2e/landing-holds.spec.ts:289:1 › paused pad holds never carry into orbit and fresh presses still work (5.5s)
+  ✓  186 [webkit] › tests/e2e/orbit-lesson.spec.ts:30:1 › the first burn compares live altitudes and keeps arming separate from editing (8.2s)
+  ✓  187 [webkit] › tests/e2e/orbit-lesson.spec.ts:90:1 › Review saved burn allows a pilot to retime an aborted lesson and earn credit (20.8s)
+  ✓  188 [webkit] › tests/e2e/orbit-lesson.spec.ts:120:1 › editing a paused countdown cancels ignition and lets the pilot review the new time (20.6s)
+  ✓  189 [webkit] › tests/e2e/orbit-lesson.spec.ts:148:3 › correcting a committed custom edit after abort earns first burn credit (23.2s)
+  ✓  190 [webkit] › tests/e2e/orbit-lesson.spec.ts:148:3 › correcting a committed custom edit after pause earns first burn credit (24.5s)
+  ✓  191 [webkit] › tests/e2e/orbit-lesson.spec.ts:201:3 › direct Execute credits a first Add after correcting Prograde from 20 to 10 m/s (22.1s)
+  ✓  192 [webkit] › tests/e2e/orbit-lesson.spec.ts:201:3 › direct Execute credits a first Add after changing T+65 s to T+60 s (22.8s)
+  ✓  193 [webkit] › tests/e2e/orbit-lesson.spec.ts:201:3 › direct Execute credits a first Add after coasting from T+65 s to T+57 s (25.7s)
+  ✓  194 [webkit] › tests/e2e/orbit-lesson.spec.ts:247:3 › direct Execute credits a corrected first Add after arming 20 m/s and choosing abort (23.4s)
+  ✓  195 [webkit] › tests/e2e/orbit-lesson.spec.ts:247:3 › direct Execute credits a corrected first Add after arming 20 m/s and choosing edit (22.6s)
+  ✓  196 [webkit] › tests/e2e/orbit-lesson.spec.ts:289:1 › Orbit credits a revised burn after coasting into the lesson window (23.9s)
+  ✓  197 [webkit] › tests/e2e/orbit-lesson.spec.ts:321:3 › one lesson burn still counts after reading for 6 seconds in flight with warp (23.0s)
+  ✓  198 [webkit] › tests/e2e/orbit-lesson.spec.ts:321:3 › one lesson burn still counts after reading for 10 seconds in flight (33.5s)
+  ✓  199 [webkit] › tests/e2e/orbit-lesson.spec.ts:321:3 › one lesson burn still counts after reading for 20 seconds in flight (31.8s)
+  ✓  200 [webkit] › tests/e2e/orbit-lesson.spec.ts:393:3 › the Enter binding executes a ready plan in Orbit and only explains itself in flight (5.3s)
+  ✓  201 [webkit] › tests/e2e/orbit-lesson.spec.ts:393:3 › the F binding executes a ready plan in Orbit and only explains itself in flight (7.4s)
+  ✓  202 [webkit] › tests/e2e/orbit-lesson.spec.ts:508:3 › Enter on Add burn, the list and a slider never arms the burn (4.1s)
+  ✓  203 [webkit] › tests/e2e/orbit-lesson.spec.ts:508:3 › Digit0 on Add burn, the list and a slider never arms the burn (4.7s)
+  ✓  204 [webkit] › tests/e2e/orbit-lesson.spec.ts:508:3 › KeyN on Add burn, the list and a slider never arms the burn (3.9s)
+  ✓  205 [webkit] › tests/e2e/orbit-lesson.spec.ts:508:3 › KeyB on Add burn, the list and a slider never arms the burn (3.8s)
+  ✓  206 [webkit] › tests/e2e/orbit-lesson.spec.ts:563:1 › Escape is never offered as Execute, and Settings says so (4.6s)
+  ✓  207 [webkit] › tests/e2e/pause-credits.spec.ts:57:1 › the same tap pauses and resumes on desktop and across phone rotation (4.7s)
+  ✓  208 [webkit] › tests/e2e/pause-credits.spec.ts:67:1 › the same tap pauses and resumes with the phone controls and sound links in reach (5.7s)
+  ✓  209 [webkit] › tests/e2e/pause-credits.spec.ts:106:1 › the same tap pauses and resumes after silencing the phone and desktop speaker (6.0s)
+  ✓  210 [webkit] › tests/e2e/pause-credits.spec.ts:128:1 › on the shortest phone the paused objective and Resume stay readable after skipping (4.1s)
+  ✓  211 [webkit] › tests/e2e/pause-credits.spec.ts:153:1 › Resume stays readable for a pilot who paused with the keyboard (3.3s)
+  ✓  212 [webkit] › tests/e2e/pause-credits.spec.ts:164:1 › paused cockpit keeps the lesson clear of the canopy display and flight controls (3.6s)
+  ✓  213 [webkit] › tests/e2e/pause-credits.spec.ts:198:1 › credits, lesson, sight and touch tray stay separate across rotation (7.5s)
+  ✓  214 [webkit] › tests/e2e/pause-credits.spec.ts:273:1 › enlarged credits return after scrolling the paused tray and resuming (4.2s)
+  ✓  215 [webkit] › tests/e2e/pause-credits.spec.ts:297:1 › attribution order, dialogs and Escape preserve flight ownership (4.4s)
+  ✓  216 [webkit] › tests/e2e/pause-credits.spec.ts:356:1 › expanded credits across flight exchange and synthetic graphics interruption (11.5s)
+  ✓  217 [webkit] › tests/e2e/target-view-touch.spec.ts:16:3 › default HUD keeps flight controls independent of concurrent pointer actions (1.8s)
+  ✓  218 [webkit] › tests/e2e/target-view-touch.spec.ts:16:3 › journeys HUD keeps flight controls independent of concurrent pointer actions (1.8s)
+  ✓  219 [webkit] › tests/e2e/target-view-touch.spec.ts:166:5 › default frameTarget returns control after every contact order (1.4s)
+  ✓  220 [webkit] › tests/e2e/target-view-touch.spec.ts:166:5 › default maps returns control after every contact order (1.5s)
+  ✓  221 [webkit] › tests/e2e/target-view-touch.spec.ts:166:5 › default choose returns control after every contact order (1.4s)
+  ✓  222 [webkit] › tests/e2e/target-view-touch.spec.ts:166:5 › journeys frameTarget returns control after every contact order (1.4s)
+  ✓  223 [webkit] › tests/e2e/target-view-touch.spec.ts:166:5 › journeys maps returns control after every contact order (1.4s)
+  ✓  224 [webkit] › tests/e2e/target-view-touch.spec.ts:166:5 › journeys choose returns control after every contact order (1.5s)
+  ✓  225 [webkit] › tests/e2e/target-view-touch.spec.ts:166:5 › journeys flights returns control after every contact order (1.5s)
+  ✓  226 [webkit] › tests/e2e/target-view.spec.ts:17:1 › recentering keeps held flight keys and returns keyboard focus to the canvas (1.4s)
+  ✓  227 [webkit] › tests/e2e/target-view.spec.ts:36:1 › Tab, Enter and Space frame once without firing flight bindings or changing the target (1.5s)
+  ✓  228 [webkit] › tests/e2e/target-view.spec.ts:58:1 › picker cancellation, selection and framing are independent, including no target (1.7s)
+  ✓  229 [webkit] › tests/e2e/target-view.spec.ts:91:1 › target choices follow shorter and reordered lists and updated discovery names (1.5s)
+  ✓  230 [webkit] › tests/e2e/target-view.spec.ts:108:1 › a saved alias matching a neighbour keeps distinct visible and accessible targets (1.7s)
+  ✓  231 [webkit] › tests/e2e/target-view.spec.ts:134:1 › a cancelled press does nothing and a mouse click releases held flight keys (1.5s)
+  ✓  232 [webkit] › tests/e2e/target-view.spec.ts:159:3 › touch › recenter leaves a captured thrust control and burn guidance alone (1.6s)
+  ✓  233 [webkit] › tests/e2e/target-view.spec.ts:178:3 › touch › framing releases a captured control, preserves guidance and keeps Abort available (2.0s)
+  ✓  234 [webkit] › tests/e2e/touch-abort.spec.ts:22:3 › real flight · armed (2.6s)
+  ✓  235 [webkit] › tests/e2e/touch-abort.spec.ts:22:3 › real flight · burning (2.1s)
+  ✓  236 [webkit] › tests/e2e/touch-abort.spec.ts:22:3 › real flight · landscape (2.2s)
+  ✓  237 [webkit] › tests/e2e/touch-abort.spec.ts:22:3 › real flight · thrust (2.5s)
+  ✓  238 [webkit] › tests/e2e/touch-abort.spec.ts:105:3 › abort rejects cancelled presses, preserves input and commits once (2.5s)
+  ✓  239 [webkit] › tests/e2e/touch-abort.spec.ts:105:3 › scan rejects cancelled presses, preserves input and commits once (2.3s)
+  ✓  240 [webkit] › tests/e2e/touch-abort.spec.ts:207:1 › pending survey never follows a new target or collects a finished scan (2.2s)
+  3 skipped
+  237 passed (54.8m)
+
+=== field ===
+  ✓  1 [chromium] › tests/e2e/field-flight.spec.ts:10:1 › walk to an outcrop, restore the autosaved excursion on another device and board (3.2m)
+  ✓  2 [webkit] › tests/e2e/field-flight.spec.ts:10:1 › walk to an outcrop, restore the autosaved excursion on another device and board (1.4m)
+  2 passed (4.8m)
+
+=== coast ===
+  ✓  1 [chromium] › tests/e2e/manual-coast.spec.ts:242:1 › Rate above Approach range keeps the way back to Cut in view after Abort (3.2m)
+  ✓  2 [webkit] › tests/e2e/manual-coast.spec.ts:242:1 › Rate above Approach range keeps the way back to Cut in view after Abort (1.4m)
+  2 passed (4.6m)

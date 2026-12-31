@@ -102,6 +102,19 @@ The landing panel's Cut no longer releases held steering. V02 decides on the
 merge. It conflicts with R01, R04 and R06 in `actions.ts`, `play.ts`,
 `landing.ts`, `orbit.ts` and `index.ts`.
 
+### Recheck of 95c6e484
+
+Changes needed, one blocker. All nine earlier findings are fixed.
+
+| Finding | Decision |
+| --- | --- |
+| 10. "Cut first" costs a switch pilot the ship near the ground | Fix. Name who flies and Zero rates, never Cut. |
+| 13. A hold is thrown away when the computer lets go by itself | Fix, small. |
+| 11. A key held through touchdown fires on relaunch | Fix, small. |
+| 12. Letters typed in the burn list can still arm a burn | Fix, small. |
+| The panel's Cut acts on release, the tray's on contact | Fix. Both on contact. |
+| A set throttle survives pause and resume | Keep. |
+
 ## R09 review (V09, Neon)
 
 Neon reached its usage limit at 19:41 on 30 December, before a verdict. Its
