@@ -384,3 +384,76 @@ Failures on the way, all since passing:
 - The pad must be neutral once after focus moves before it can cut there.
 - Docking buttons still ignore quick taps.
 - Touch, pad and switch input were emulated. No physical device was used.
+
+# Fifth pass · Recheck of 95c6e484 (V02.10 to V02.13)
+
+Built on `95c6e484`. Tested on Boat `bx_4ncgwcry` with software graphics. This
+replaces the fourth pass's **Cut first** advice, its rule that a computer letting
+go drops a waiting press, its one-second letter buffer in the burn list, and Cut
+on finger lift in the landing panel.
+
+## What changed
+
+- **V02.10, advice for a switch.** A switch press on Thrust still changes nothing.
+  It never advises Cut. It says what stays on:
+
+  | Flying                        | Label                   |
+  | ----------------------------- | ----------------------- |
+  | Rate with a speed set         | Rate on, use Zero rates |
+  | Rate in a hover, or no button | Rate stays on           |
+  | Level                         | Level stays on          |
+  | Approach                      | Approach stays on       |
+  | To orbit                      | To orbit stays on       |
+  | Descend and hover             | Descend stays on        |
+  | Guided burn below 5 km        | Guidance stays on       |
+  | Other program below 5 km      | Autopilot stays on      |
+  | Manual with a set throttle    | Throttle stays set      |
+
+  In Rate the press also scrolls Zero rates into view. Advice uses a smaller font
+  so that every label fits the 44 px button.
+- **V02.13.** `helm().watch` now counts the pilot's own orders, a pause and a
+  touchdown. A computer that lets go or hands over by itself no longer drops a
+  held press.
+- **V02.11.** Contact with the ground retires a held key, trigger and button. So
+  does Launch, for a press made while already on the ground.
+- **V02.12.** The burn list keeps every letter in its items' names.
+- **Panel Cut.** `flightContact` in [touch.ts](../../../../src/ui/touch.ts) acts
+  on contact, once per press. A touch can no longer be cancelled by sliding off.
+
+## Tests
+
+New in [cut-thrust.spec.ts](../../../../tests/e2e/cut-thrust.spec.ts): a pilot
+with one switch flies seven modes at 320 × 568 with 1.5 s per selection, following
+the label four times. Rate, Level, Manual and Approach start 2 m above the Moon.
+Others cover panel Cut on contact, a hold across 5 km and a hold through
+touchdown. orbit-lesson adds U and R as Execute.
+
+On `95c6e484` all 15 new browser cases fail in Chromium and WebKit. Following
+**Cut first** from Level or from a set throttle ends the flight there.
+
+On the final source:
+
+- Eight flight groups (cut-thrust, control-tray, gamepad, landing-controls,
+  landing-holds, touch-abort, orbit-lesson, compact-flight): 108 of 108 in
+  Chromium. 105 passed and 3 skipped in WebKit.
+- landing-deck: 79 in each of Chromium, WebKit and Firefox.
+- m8-input: 28 passed, 2 skipped, in the same three engines.
+- Units: 3,471 passed, 3 skipped.
+- ESLint, types and Prettier pass.
+
+These counts include reruns. Both touchdown tests failed in the main runs, because
+their first version froze the browser clock in a way that WebKit undid and was too
+slow in Chromium. The final version passes in both engines and was rerun alone.
+`tests/m8-release/evidence.test.ts` failed once in the full unit run beside the
+browsers, and passed 4 of 4 alone. The cause was not traced.
+
+## Remaining risks
+
+- Descend and hover was flown only just after engaging, 40 km up. The guided burn
+  was flown while coasting at 1×. Neither ran to its end.
+- In Rate the ship keeps sinking until the pilot selects Zero rates. From about
+  1.8 m with a 1.5 s scan it stopped at 0.75 m.
+- Above 5 km a switch press still takes over from a guided burn at once.
+- A hold when a computer lets go within the first 100 ms fires at once.
+- A set throttle still survives pause and resume, as decided.
+- No physical switch, pad or phone was used.

@@ -438,3 +438,311 @@ test('a brief Space or trigger leaves an Autopilot descent alone', async ({ page
     await expect(gauge, source).toHaveText('0%')
   }
 })
+
+const lunarOrbit = () => {
+  const saved = readFileSync('tests/fixtures/archive/lunar-approach.txt', 'utf8')
+  const record = JSON.parse(saved) as FlightRecord
+  // A round orbit 40 km up, low enough for the autopilot to land from.
+  const { ship } = record.voyage.snapshot
+  ship.fuel = 18_000
+  ship.position.x = 1_777_400
+  Object.assign(ship.velocity, { x: 0, y: 1661 })
+  return record
+}
+
+/** Three kilometres above Enceladus and climbing, with a burn armed. */
+async function armedBurn(page: Page) {
+  const saved = readFileSync('tests/fixtures/archive/enceladus-bearing.txt', 'utf8')
+  await resume(page, JSON.parse(saved) as FlightRecord)
+  await advance(page, 24)
+  await page.keyboard.press('m')
+  const chart = page.getByRole('dialog', { name: 'Orbit planner' })
+  await chart.getByRole('button', { name: 'Survey course', exact: true }).click()
+  await chart.getByRole('button', { name: 'Fill draft', exact: true }).click()
+  await chart.getByRole('button', { name: 'Add burn', exact: true }).click()
+  await expect(chart.locator('.execute')).toBeEnabled()
+  await chart.locator('.execute').click()
+  await expect(page.locator('.guidance')).toContainText('Burn armed')
+}
+
+const advice = {
+  Rate: 'Rate on, use Zero rates',
+  Level: 'Level stays on',
+  Manual: 'Throttle stays set',
+  Approach: 'Approach stays on',
+  Ascent: 'To orbit stays on',
+  Descend: 'Descend stays on',
+  Guidance: 'Guidance stays on',
+}
+for (const [mode, label] of Object.entries(advice)) {
+  test(`a pilot with one switch can follow the advice in ${mode}`, async ({ page }, info) => {
+    test.setTimeout(240_000)
+    await page.setViewportSize({ width: 320, height: 568 })
+    await prepare(page)
+    const thrust = page.locator(jet)
+    const running = page.locator('.guidance')
+    const gap = page.locator('.ldMotion b').first()
+    /** One selection. The scan takes 1.5 s to come round again. */
+    async function select(selector: string) {
+      await click(page, selector)
+      await advance(page, 90)
+    }
+    if (mode === 'Descend') {
+      await page.addInitScript(() => {
+        const settings = { preset: 'low', scale: 0.5 }
+        localStorage.setItem('thegreatunknown.settings.v1', JSON.stringify(settings))
+      })
+      await resume(page, lunarOrbit())
+      await advance(page, 16)
+      await page.keyboard.press('y')
+      const dialog = page.getByRole('dialog', { name: 'Autopilot' })
+      await dialog.getByRole('radio', { name: 'Descend and hover' }).click()
+      await dialog.getByRole('spinbutton').fill('250')
+      await dialog.getByRole('button', { name: 'Engage' }).click()
+    } else if (mode === 'Guidance') {
+      await armedBurn(page)
+      for (let i = 0; i < 8; i++) await click(page, '[aria-label="Decrease time warp"]')
+    } else {
+      // Sink at the recommended rate until the pads are 2 m up.
+      await open(page, lunar)
+      await advance(page, 16)
+      await click(page, '.ldSettle')
+      await click(page, '.ldPace')
+      await advance(page, 900)
+      while (parseFloat((await gap.textContent())!) > 2.05) await advance(page, 8)
+      if (mode !== 'Rate') {
+        await select('.ldZero')
+        await select(`.ld${mode}`)
+      }
+    }
+    if (!(await thrust.isVisible())) await click(page, '.controls')
+    await advance(page, 8)
+    const flown = async () =>
+      (await running.isVisible())
+        ? 'guided'
+        : page.locator('.landingDeck:visible .ldModes [aria-pressed=true]').textContent()
+    for (let i = 0; i < 4; i++) {
+      await click(page, jet)
+      const text = (await thrust.evaluate((node) => node.firstChild!.textContent))!
+      if (!i) {
+        const fits = await thrust.evaluate((node) => {
+          const range = document.createRange()
+          range.selectNodeContents(node)
+          const text = range.getBoundingClientRect()
+          const box = node.getBoundingClientRect()
+          return text.width <= box.width - 2 && text.height <= box.height - 2
+        })
+        expect.soft(fits).toBe(true)
+        await page.screenshot({ path: info.outputPath('advice.png') })
+      }
+      const before = await flown()
+      await advance(page, 90)
+      // Do what it says.
+      if (text.includes('Cut')) await select(cutter)
+      else if (text.includes('Zero rates')) {
+        await expect(page.locator('.ldZero')).toBeInViewport({ ratio: 0.9 })
+        await select('.ldZero')
+      }
+      await expect(page.getByRole('dialog', { name: 'Flight ended' })).toBeHidden()
+      // A hover asks for nothing more.
+      expect.soft(text).toBe(i && mode === 'Rate' ? 'Rate stays on' : label)
+      expect(await flown()).toBe(before)
+      await expect(page.locator('.axes .held')).toHaveCount(0)
+    }
+    if (mode === 'Rate' || mode === 'Level' || mode === 'Manual')
+      expect(parseFloat((await gap.textContent())!)).toBeGreaterThan(0.3)
+  })
+}
+
+test('the panel cuts on contact, and once', async ({ page, browserName }) => {
+  test.setTimeout(180_000)
+  await prepare(page)
+  await open(page, lunar)
+  await advance(page, 16)
+  await click(page, '.controls')
+  const panel = page.locator('.landingDeck:visible .ldCut')
+  const status = page.locator('.landingDeck:visible .ldStatus')
+  const gauge = page.locator('.thrust')
+  const touch = browserName === 'chromium' ? await contacts(page) : undefined
+  const target = await point(panel, 1)
+  const first = await point(page.locator(jet), 2)
+  const ways: [string, () => Promise<unknown>, () => Promise<unknown>][] = [
+    [
+      'mouse',
+      async () => {
+        await page.mouse.move(target.x, target.y)
+        await page.mouse.down()
+      },
+      () => page.mouse.up(),
+    ],
+    ...['Enter', 'Space'].map((key): (typeof ways)[number] => [
+      key,
+      async () => {
+        await panel.focus()
+        await page.keyboard.down(key)
+        await page.keyboard.down(key)
+      },
+      () => page.keyboard.up(key),
+    ]),
+    ['switch', () => click(page, '.ldCut'), async () => {}],
+  ]
+  if (touch)
+    ways.push(
+      ['touch', () => touch('touchStart', target), () => touch('touchEnd')],
+      [
+        'second finger',
+        async () => {
+          await touch('touchStart', first)
+          await page.waitForTimeout(150)
+          await advance(page, 8)
+          await expect(gauge).toHaveText('100%')
+          await touch('touchStart', first, target)
+        },
+        () => touch('touchEnd'),
+      ],
+    )
+  for (const [name, down, up] of ways) {
+    await click(page, '.ldRate')
+    await advance(page, 8)
+    await expect(status, name).toHaveText('Rate assist')
+    await down()
+    await advance(page, 8)
+    await expect(gauge, name).toHaveText('0%')
+    await expect(status, name).toHaveText('Manual')
+    // The release must not cut what the other hand has started since.
+    await click(page, '.ldRate')
+    await advance(page, 8)
+    await up()
+    await advance(page, 16)
+    await expect(status, name).toHaveText('Rate assist')
+    await expect(gauge, name).not.toHaveText('0%')
+  }
+  // A whole tap, with everything that a browser sends after it.
+  await panel.evaluate((node) =>
+    node.addEventListener(
+      'pointerup',
+      () => document.querySelector<HTMLButtonElement>('.ldRate')!.click(),
+      { once: true },
+    ),
+  )
+  await panel.tap()
+  await advance(page, 16)
+  await expect(status).toHaveText('Rate assist')
+})
+
+/** Press one source in the same task as the ticks that it must live through. */
+async function pressFor(page: Page, source: string, ticks: number) {
+  await page.evaluate(
+    ([source, ticks, jet]) => {
+      const thrust = document.querySelector(jet)!
+      if (source === 'Space')
+        document.querySelector('#space')!.dispatchEvent(
+          new KeyboardEvent('keydown', {
+            code: 'Space',
+            key: ' ',
+            bubbles: true,
+            cancelable: true,
+          }),
+        )
+      else if (source === 'trigger')
+        Object.assign(navigator.getGamepads()[0]!.buttons[7]!, { value: 1, pressed: true })
+      else {
+        thrust.setPointerCapture = () => {}
+        thrust.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 7, bubbles: true }))
+      }
+      window.lunarClock.schedule(ticks, '', '')
+    },
+    [source, ticks, jet] as const,
+  )
+  await page.waitForFunction(() => !window.lunarClock.snapshot().remaining)
+}
+async function letGo(page: Page, source: string) {
+  if (source === 'Space')
+    await page.evaluate(() =>
+      window.dispatchEvent(new KeyboardEvent('keyup', { code: 'Space', key: ' ' })),
+    )
+  else if (source === 'trigger') await pad(page, 7, 0)
+  else await page.locator(jet).dispatchEvent('pointerup', { pointerId: 7, bubbles: true })
+}
+
+for (const source of ['Space', 'trigger', 'Thrust'])
+  test(`holding ${source} takes over as a guided burn climbs past 5 km`, async ({ page }) => {
+    test.setTimeout(180_000)
+    await prepare(page)
+    await armedBurn(page)
+    const height = page.locator('.alt')
+    const km = async () => parseFloat((await height.textContent())!)
+    if (!(await page.locator(jet).isVisible())) await click(page, '.controls')
+    await page.locator('#space').focus()
+    await advance(page, 1)
+    // The coast covers a few hundred metres in one tick.
+    let step = 0
+    for (let last = await km(); last + step < 5;) {
+      await advance(page, 1)
+      const now = await km()
+      step = now - last
+      last = now
+    }
+    expect(await km()).toBeLessThan(5)
+    await pressFor(page, source, 8)
+    await page.waitForTimeout(150)
+    await advance(page, 8)
+    await expect(page.locator('.thrust')).toHaveText('100%')
+    await expect(page.locator('.guidance')).toBeHidden()
+    await expect(page.locator('.factor')).toHaveText('1×')
+    await letGo(page, source)
+    await advance(page, 8)
+    await expect(page.locator('.thrust')).toHaveText('0%')
+  })
+
+for (const source of ['Space', 'trigger'])
+  test(`${source} held through a touchdown waits for a new press after launch`, async ({
+    page,
+  }) => {
+    // Two flights and a touchdown, on software graphics.
+    test.setTimeout(300_000)
+    await prepare(page)
+    const saved = readFileSync('tests/fixtures/archive/moon-valley.txt', 'utf8')
+    await resume(page, JSON.parse(saved) as FlightRecord)
+    await advance(page, 16)
+    const status = page.locator('.landingDeck:visible .ldStatus')
+    const gauge = page.locator('.thrust')
+    const gap = page.locator('.ldMotion b').first()
+    const launch = page.locator('.ldLaunch')
+    await expect(launch).toBeVisible()
+    await click(page, '.ldLaunch')
+    await advance(page, 40)
+    await click(page, '.ldSettle')
+    await advance(page, 60)
+    // One frame covers 7 cm, so this cannot step past the last 30.
+    await advance(page, 1200, '.ldMotion b', '0.2')
+    expect(parseFloat((await gap.textContent())!)).toBeLessThan(0.3)
+    await page.locator('#space').focus()
+    // Let the 100 ms pass only once the pads carry the ship, on any machine.
+    await page.evaluate(() =>
+      Object.defineProperty(document, 'timeline', {
+        configurable: true,
+        value: { currentTime: 0 },
+      }),
+    )
+    await pressFor(page, source, 4)
+    await advance(page, 120, '.ldStatus', 'Settling')
+    await expect(status).toHaveText('Settling')
+    await page.evaluate(() => Reflect.deleteProperty(document, 'timeline'))
+    await page.waitForTimeout(150)
+    for (let i = 0; i < 60 && !(await launch.isVisible()); i++) await advance(page, 60)
+    await expect(status).toHaveText('Landed')
+    await advance(page, 16)
+    await click(page, '.ldLaunch')
+    await advance(page, 40)
+    await expect(status).not.toHaveText('Landed')
+    await expect(status).not.toHaveText('Manual')
+    await expect(gauge).not.toHaveText('100%')
+    await letGo(page, source)
+    await advance(page, 16)
+    await pressFor(page, source, 8)
+    await page.waitForTimeout(150)
+    await advance(page, 8)
+    await expect(gauge).toHaveText('100%')
+    await letGo(page, source)
+  })

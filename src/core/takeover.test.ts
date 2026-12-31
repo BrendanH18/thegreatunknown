@@ -57,6 +57,16 @@ it('drops a press meant for another computer, and starts afresh on the next', ()
   expect(gate.check()).toBe('waiting')
 })
 
+it('keeps a press when one computer hands over to another by itself', () => {
+  const gate = createGate(() => helm)
+  gate.begin()
+  helm.who = 'approach'
+  vi.advanceTimersByTime(50)
+  expect(gate.check()).toBe('waiting')
+  vi.advanceTimersByTime(50)
+  expect(gate.check()).toBe('free')
+})
+
 it('is free at once when steering leaves nobody flying', () => {
   const gate = createGate(() => helm)
   gate.begin()

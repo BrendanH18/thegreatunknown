@@ -25,7 +25,7 @@ import {
 import { focusFlight } from './menus'
 import { modal } from './movementKeys'
 import { measure, writeReading } from './readings'
-import { flightPress } from './touch'
+import { flightContact } from './touch'
 import landingStyles from './landing.css?inline'
 import expeditionStyles from './expedition.css?inline'
 
@@ -509,13 +509,7 @@ export function createLandingPanel(
       revealChoice(choice)
       issue({ type: 'mode', mode: program })
     }
-  // The other hand may hold Thrust. A second finger sends no click.
-  flightPress(
-    cut,
-    lifetime.signal,
-    () => !cut.hidden,
-    () => issue({ type: 'cut' }),
-  )
+  flightContact(cut, lifetime.signal, () => issue({ type: 'cut' }))
   close.onclick = () => {
     issue({ type: 'close' })
     if (deck.contains(document.activeElement)) focusFlight()
@@ -1074,6 +1068,14 @@ export function createLandingPanel(
 
   return {
     update,
+    /** Bring Zero rates into view. Returns whether it would change anything. */
+    showZero() {
+      if (paused || mode !== 'rate' || (!demand.vertical && !demand.east && !demand.north))
+        return false
+      if (!zero.getClientRects().length) return false
+      zero.scrollIntoView({ block: 'nearest' })
+      return true
+    },
     stats: () => ({
       samples,
       commands,

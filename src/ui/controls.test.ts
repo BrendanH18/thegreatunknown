@@ -69,19 +69,22 @@ type Pressable = Record<Handler, (e: object) => void> & {
   hint: unknown
   ariaDescription: string | null
 }
-/** A flight under one computer after another. Each change is a new watch. */
+/** A flight under one computer after another. Each choice is a new watch. */
 function computers(who = 'rate') {
   const helm = { who, watch: 0 }
   let cuts = 0
+  let moving = false
   return {
     helm: () => helm,
+    zero: () => moving,
+    move: () => void (moving = true),
     cut: () => void cuts++,
     cuts: () => cuts,
     relieve(next: string) {
       helm.who = next
       helm.watch++
     },
-    /** The pilot takes over by steering. */
+    /** The pilot takes over by steering, or the computer lets go. */
     steer(next = '') {
       helm.who = next
     },
@@ -417,18 +420,37 @@ it('keeps a switch press from taking over, and answers it once nothing else flie
   const { tray, button, values } = panel(link)
   const jet = button('Thrust')
   jet.onclick({ detail: 0 })
-  expect(jet.hint).toBe('Cut first')
+  expect(jet.hint).toBe('Rate stays on')
   tray.refresh()
-  expect(jet.hint).toBe('Cut first')
+  expect(jet.hint).toBe('Rate stays on')
   link.steer('trim')
   tray.refresh()
   expect(jet.hint).toBe('Thrust')
   jet.onclick({ detail: 0 })
-  expect(jet.hint).toBe('Cut first')
+  expect(jet.hint).toBe('Throttle stays set')
   expect(values()).toEqual([])
   link.steer()
   jet.onclick({ detail: 0 })
   expect(jet.hint).toBe('Thrust')
   vi.advanceTimersByTime(100)
   expect(values()).toEqual(['throttle 1', 'throttle 0'])
+})
+
+it.each([
+  ['level', 'Level stays on'],
+  ['rate', 'Rate on, use Zero rates'],
+  ['approach', 'Approach stays on'],
+  ['ascent', 'To orbit stays on'],
+  ['descend', 'Descend stays on'],
+  ['guidance', 'Guidance stays on'],
+  ['trim', 'Throttle stays set'],
+  ['transfer', 'Autopilot stays on'],
+])('tells a switch pilot that %s keeps flying', (who, advice) => {
+  const link = computers(who)
+  link.move()
+  const { button, values } = panel(link)
+  const jet = button('Thrust')
+  jet.onclick({ detail: 0 })
+  expect(jet.hint).toBe(advice)
+  expect(values()).toEqual([])
 })

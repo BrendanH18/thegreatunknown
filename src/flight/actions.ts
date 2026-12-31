@@ -135,8 +135,6 @@ export function createActions(t: Ticks, io: IO) {
   // it, thrust answers at once.
   function carrier(): string {
     const { landing, autopilot } = t
-    if (t.nav.paused || t.endCause || t.ship.landed || t.ports?.active || landing?.field.display)
-      return ''
     if (landing?.helm) return landing.helm
     const program = autopilot?.engaged && autopilot.display.request?.program
     if (program === 'descend') return program
@@ -145,17 +143,24 @@ export function createActions(t: Ticks, io: IO) {
     if (!landing?.local && (clearance ?? altitude) >= localRange) return ''
     return program || 'guidance'
   }
-  const flying = { who: '', watch: 0 }
+  let orders = 0
+  let halted = false
   function helm(): Helm {
-    const who = carrier()
-    if (who !== flying.who) {
-      flying.who = who
-      flying.watch++
-    }
-    return flying
+    const { nav, ship, ports, landing } = t
+    const halt = !!(
+      nav.paused ||
+      t.endCause ||
+      ship.landed ||
+      ports?.active ||
+      landing?.field.display
+    )
+    if (halt !== halted) orders++
+    halted = halt
+    return { who: halt ? '' : carrier(), watch: orders + (landing?.orders ?? 0) }
   }
 
   function release() {
+    orders++
     t.landing?.field.release()
     t.ports?.release()
     for (const axis of axes) extra[axis] = keyboard[axis] = controls[axis] = 0
@@ -357,6 +362,7 @@ export function createActions(t: Ticks, io: IO) {
     }
     if (a.type === 'engage') return engage(a.request, a.target)
     if (a.type === 'abortBurn' || a.type === 'disengage') {
+      orders++
       // A deferred Approach has no control of the ship yet. Cancel it even
       // when X should leave paused trim alone or abort a separate countdown.
       const cancelled = t.landing?.cancelApproachCheck()
@@ -635,7 +641,6 @@ export function createActions(t: Ticks, io: IO) {
       if (extra[axis] || keyboard[axis]) override = true
       controls[axis] = Math.max(axis === 'throttle' ? 0 : -1, Math.min(1, value))
     }
-    if (override) helm()
     if (override && t.landing?.override(pressed === 'throttle')) landingStatus(trimNotice)
     pressed = null
     if (override && (t.autopilot?.engaged || t.planning.display.guidance)) {
@@ -644,12 +649,11 @@ export function createActions(t: Ticks, io: IO) {
       else t.planning.cancel('aborted by pilot')
       controls.throttle = throttle
     }
-    // Steering took the ship. A press on thrust under way still counts.
-    if (override) flying.who = carrier()
     const automatic = t.autopilot?.engaged
     const guiding = t.planning.display.guidance !== null
     const drops = t.stats().warpDrops
     const supported = t.ship.landed
+    const grounded = t.landing?.grounded
     if (!automatic && !guiding && t.nav.warp > 1) {
       const limit = checkSurveyCoast()
       if (limit === 'escape') {
@@ -671,6 +675,11 @@ export function createActions(t: Ticks, io: IO) {
     }
     t.tick(dt, game.journal.upgrades.engine, game.journal.upgrades.shield)
     if (guiding) lesson?.guidance()
+    // Thrust held through a touchdown was not meant for the next launch.
+    if (!grounded && t.landing?.grounded) {
+      input.cut?.()
+      extra.throttle = 0
+    }
     const message = t.planning.message()
     const report = t.autopilot?.message()
     const thermal = t.entry.read()

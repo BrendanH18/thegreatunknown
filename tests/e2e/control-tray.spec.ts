@@ -635,7 +635,7 @@ test.describe('quick taps', () => {
     await flying
     await expect(status).toHaveText('Rate assist')
     await thrust.evaluate((node: HTMLButtonElement) => node.click())
-    await expect(thrust).toContainText('Cut first')
+    await expect(thrust).toContainText('Rate on, use Zero rates')
     expect(await thrust.evaluate(fits)).toBe(true)
     await advance(page, 60)
     await expect(page.locator('.axes .held')).toHaveCount(0)
@@ -736,14 +736,18 @@ test.describe('quick taps', () => {
       found.push(button.innerText)
       return found
     })
-    expect(labels.map((label) => label.split('\n')[0])).toEqual(['Thrust', 'Cut first', 'Thrust'])
+    expect(labels.map((label) => label.split('\n')[0])).toEqual([
+      'Thrust',
+      'Rate stays on',
+      'Thrust',
+    ])
     await expect(deck.locator('.ldStatus')).toHaveText('Manual')
-    // Manual keeps the hover throttle, so a switch still has to cut first.
+    // Manual keeps the hover throttle, so a switch still changes nothing.
     await expect(deck.locator('.ldPower')).toHaveText(/1[56]\.\d%/)
     await thrust.evaluate((node: HTMLButtonElement) => node.click())
-    await expect(thrust).toContainText('Cut first')
+    await expect(thrust).toContainText('Throttle stays set')
     await page.locator('.axes [value=cut]').evaluate((node: HTMLButtonElement) => node.click())
-    await expect(thrust).not.toContainText('Cut first')
+    await expect(thrust).not.toContainText('Throttle')
     const lit = await thrust.evaluate((node: HTMLButtonElement) => {
       node.click()
       return node.classList.contains('held')

@@ -21,6 +21,16 @@ const axes: [keyof Controls, string, Binding, string, number][] = [
 ]
 
 const contacts: Partial<Record<string, number>> = { ' ': -1, Enter: -2 }
+/** What carries the ship, as the pilot knows it. */
+const carriers: Partial<Record<string, string>> = {
+  level: 'Level stays on',
+  rate: 'Rate stays on',
+  approach: 'Approach stays on',
+  ascent: 'To orbit stays on',
+  descend: 'Descend stays on',
+  guidance: 'Guidance stays on',
+  trim: 'Throttle stays set',
+}
 const alone: ThrustLink = { helm: () => ({ who: '', watch: 0 }), cut() {} }
 
 function shortcut(button: HTMLButtonElement, label: string) {
@@ -197,8 +207,13 @@ export function controls(
         return
       }
       // A switch cannot hold, so it never takes over from a computer or a
-      // set throttle. After Cut the same press gives its short burn.
-      if (action === 'thrust' && link.helm().who) return advise('Cut first')
+      // set throttle. Never advise Cut, which would drop the ship. Say what
+      // still carries it, and name the control that stops it if there is one.
+      if (action === 'thrust') {
+        const { who } = link.helm()
+        if (who === 'rate' && link.zero?.()) return advise('Rate on, use Zero rates')
+        if (who) return advise(carriers[who] ?? 'Autopilot stays on')
+      }
       stop(tap)
       start(tap)
       release(shortest)

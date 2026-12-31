@@ -552,6 +552,16 @@
       background: #0c2c3bf5;
       box-shadow: inset 0 0 0 1px #8ddfe3aa;
     }
+    /* Advice takes the place of the key. It has to fit a 44 px button. */
+    & button[value='thrust']:has(> kbd[hidden]) {
+      font-size: 10px;
+      line-height: 1.15;
+      letter-spacing: -0.03em;
+      padding-inline: 0;
+      @media (width > 760px) and (height > 510px) {
+        font-size: 12px;
+      }
+    }
     & button:is([value='holdDamp'], [value='holds']) {
       color: var(--signal);
       text-wrap: balance;

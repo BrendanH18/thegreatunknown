@@ -461,20 +461,12 @@ export function createOrbit(
     // A lesson note or another dialog holds focus to be read first.
     if (!dialog.contains(focus) || focus.closest('.lesson')) return true
     if (!focus.matches('button, summary, select, [type=range]')) return true
-    // Lists and sliders move on these, and a list finds its items by number.
-    return navigation.test(key) || (focus.matches('select') && /^\d$/.test(key))
-  }
-  // A list also finds its items by name, letter by letter until a pause.
-  let typed = ''
-  let typedAt = 0
-  function finds(list: Element | null, e: KeyboardEvent) {
-    if (!(list instanceof HTMLSelectElement) || e.key.length !== 1) return false
-    if (e.timeStamp - typedAt > 1000) typed = ''
-    const names = [...list.options].map(({ text }) => text.toLowerCase())
-    const letter = e.key.toLowerCase()
-    typed = [typed + letter, letter].find((t) => names.some((name) => name.startsWith(t))) ?? ''
-    typedAt = e.timeStamp
-    return !!typed
+    // Lists and sliders move on these. A list also finds its items by number,
+    // and by any letter of their names, however slowly the pilot types.
+    if (navigation.test(key)) return true
+    if (!(focus instanceof HTMLSelectElement)) return false
+    const letter = key.toLowerCase()
+    return /^\d$/.test(key) || [...focus.options].some((o) => o.text.toLowerCase().includes(letter))
   }
   let shortcut = 'Enter'
   const lifetime = new AbortController()
@@ -482,7 +474,6 @@ export function createOrbit(
     'keydown',
     (e) => {
       if (
-        finds(document.activeElement, e) ||
         e.code !== shortcut ||
         e.key === 'Escape' ||
         e.repeat ||

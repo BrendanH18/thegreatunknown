@@ -195,6 +195,9 @@ export function createPlay({
     rebind(bindings) {
       physical?.rebind(bindings)
     },
+    cut() {
+      physical?.cut()
+    },
     dispose() {
       physical?.dispose()
     },
@@ -390,8 +393,9 @@ export function createPlay({
     if (command.type === 'disembark' && surfaceReady && !surfaceReady())
       return actions.note('Waiting for the surface view · try again in a moment', 'alert')
     if (command.type === 'toggle') retryDeck = false
-    // One Cut for every button, key and pad. Steering carries on.
-    if (command.type === 'cut') {
+    // One Cut for every button, key and pad. Steering carries on. Thrust held
+    // on the ground was not meant for the launch either.
+    if (command.type === 'cut' || command.type === 'launch') {
       physical?.cut()
       human({ type: 'control', axis: 'throttle', value: 0 })
     }
@@ -466,7 +470,7 @@ export function createPlay({
     passage?.sound?.controls,
     t.landing?.instruments,
     occupied ? undefined : passage?.rejectedLocation,
-    { helm: actions.helm, cut: () => physical?.cut() },
+    { helm: actions.helm, cut: () => physical?.cut(), zero: () => !!deck?.showZero() },
   )
   const framing = isolated ? undefined : orbitFraming(root, canvas, events.signal)
   const atlas: ReturnType<typeof createAtlasRoute> | null = isolated

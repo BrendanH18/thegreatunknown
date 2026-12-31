@@ -6,7 +6,8 @@ export const shortestPress = 100
 export interface Helm {
   /** The computer or set throttle that carries the ship. Empty without one. */
   readonly who: string
-  /** Rises with every change of who flies, except a takeover by the pilot. */
+  /** Rises when the pilot chooses who flies, and when the flight stops or
+   * starts taking orders. A computer that lets go by itself leaves it. */
   readonly watch: number
 }
 
@@ -15,6 +16,8 @@ export interface ThrustLink {
   helm(): Helm
   /** Let go of a held key and trigger until each is pressed again. */
   cut(): void
+  /** Bring Zero rates into view. Returns whether it can stop the ship here. */
+  zero?(): boolean
 }
 
 /** Makes one source of thrust outlast a tap while a computer flies. */
@@ -35,7 +38,7 @@ export function createGate(helm: () => Helm) {
     check(): 'free' | 'waiting' | 'stale' {
       if (since === undefined) return 'free'
       const now = helm()
-      // The pilot meant another computer, or it has let go by itself.
+      // The pilot has asked for something else since.
       if (now.watch !== watch) return 'stale'
       // Compare with the start of this frame, not with the time now. Every
       // release before it has been heard by then, however slow the last one.

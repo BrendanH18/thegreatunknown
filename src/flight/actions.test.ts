@@ -1177,9 +1177,18 @@ it('says who a press on thrust would take the ship from, and whether that change
   // Thrust from one hand is a takeover too. Another hand may join it.
   keys.throttle = 1
   run()
-  expect(seen()).toEqual({ who: '', watch: rate.watch + 3 })
+  expect(seen()).toEqual({ who: '', watch: rate.watch + 2 })
+  // So is a computer that lets go by itself. Only a new order counts.
+  deck.command({ type: 'mode', mode: 'ascent' })
+  const climb = seen()
+  expect(climb).toEqual({ who: 'ascent', watch: rate.watch + 3 })
+  keys.throttle = 0
+  t.ship.fuel = 0
+  for (let i = 0; i < 600 && seen().who === 'ascent'; i++) run()
+  expect(seen()).toEqual({ who: '', watch: climb.watch })
   play.pause(true)
   expect(seen().who).toBe('')
+  expect(seen().watch).toBeGreaterThan(climb.watch)
   play.dispose()
 })
 

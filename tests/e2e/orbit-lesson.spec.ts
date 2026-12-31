@@ -503,6 +503,8 @@ const layouts = {
   Digit0: { execute: 'Digit0', recenter: 'Enter' },
   KeyN: { execute: 'KeyN', system: 'Enter' },
   KeyB: { execute: 'KeyB', capture: 'Enter' },
+  KeyU: { execute: 'KeyU', forward: 'Enter' },
+  KeyR: { execute: 'KeyR', holdRetrograde: 'Enter' },
 }
 for (const [code, bindings] of Object.entries(layouts)) {
   test(`${code} on Add burn, the list and a slider never arms the burn`, async ({ page }) => {
@@ -535,10 +537,20 @@ for (const [code, bindings] of Object.entries(layouts)) {
       await list.selectOption('0')
       await expect(execute).toBeEnabled()
       await list.focus()
-      // The rest of a name also belongs to the list, but only right after it.
       await page.keyboard.type('bun')
       await expect(chart).toBeVisible()
       await expect(guidance).toBeHidden()
+    }
+    if (code === 'KeyU' || code === 'KeyR') {
+      // Letters from the middle of a name, doubled or after a pause.
+      await list.focus()
+      await page.keyboard.type('buurr')
+      await page.waitForTimeout(1250)
+      await page.keyboard.press(code)
+      await expect(chart).toBeVisible()
+      await expect(guidance).toBeHidden()
+      await list.selectOption('0')
+      await expect(execute).toBeEnabled()
     }
     for (const key of ['ArrowDown', 'End']) {
       for (const focus of [list, chart.locator('[aria-label="Adjust prograde"]')]) {
