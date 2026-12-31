@@ -1,5 +1,6 @@
 import type { Binding, Bindings, Controls, Dispatch } from '../core/contracts'
-import { key } from './readings'
+import { focusFlight } from './menus'
+import { disable, key } from './readings'
 
 const axes: [keyof Controls, string, Binding, string, number][] = [
   ['pitch', 'Pitch ↑', 'pitchUp', 'W', 1],
@@ -57,7 +58,7 @@ export function controls(container: HTMLElement, dispatch: Dispatch, signal: Abo
       if (!value) {
         // Cut takes over from any computer. A released button sends 0 too.
         dispatch({ type: 'abortBurn' })
-        for (const [contact, i] of held) if (axes[i]![0] === axis) stop(contact)
+        cut()
       } else {
         held.set(id, index)
         button.classList.add('held')
@@ -65,8 +66,13 @@ export function controls(container: HTMLElement, dispatch: Dispatch, signal: Abo
       send()
     }
     button.oncontextmenu = (e) => e.preventDefault()
+    // A press must not take focus from the flight. That would release every
+    // held key and stop the pad, along with the keys that cut the engine.
+    button.onmousedown = (e) => e.preventDefault()
     button.onpointerdown = (e) => {
       if (e.button !== 0) return
+      // Bring keys back from another control, unless one is holding a jet.
+      if (!held.has(-1) && !held.has(-2)) focusFlight()
       button.setPointerCapture(e.pointerId)
       start(e.pointerId)
     }
@@ -87,7 +93,11 @@ export function controls(container: HTMLElement, dispatch: Dispatch, signal: Abo
     }
     // Assistive switches can send a click without a release. Bound the pulse.
     button.onclick = (e) => {
-      if (e.detail) return
+      if (e.detail) {
+        // The HUD would blur a jet that the keyboard is still holding.
+        e.stopPropagation()
+        return
+      }
       clearTimeout(pulse)
       stop(-3)
       start(-3)
@@ -114,6 +124,10 @@ export function controls(container: HTMLElement, dispatch: Dispatch, signal: Abo
     if (![...held.values()].includes(index)) button.classList.remove('held')
     send()
   }
+  /** The engine was cut. No contact may still show that it holds Thrust. */
+  function cut() {
+    for (const [contact, i] of held) if (axes[i]![0] === 'throttle') stop(contact)
+  }
   function clear() {
     clearTimeout(pulse)
     if (!held.size) return
@@ -133,14 +147,25 @@ export function controls(container: HTMLElement, dispatch: Dispatch, signal: Abo
   document.addEventListener('visibilitychange', clear, { signal })
   return {
     clear,
+    cut,
     damp,
     holds,
-    update(bindings: Bindings, paused: boolean) {
+    update(bindings: Bindings, paused: boolean, grounded = '') {
+      const off = paused || !!grounded
+      // A disabled button may never hear its own release, or give up focus.
+      if (off) {
+        clear()
+        if (buttons.some(({ button }) => button === document.activeElement)) focusFlight()
+      }
       shortcut(damp, key(bindings, 'holdDamp', 'Z'))
       buttons.forEach(({ button }, i) => {
         const [, , action, fallback] = axes[i]!
         shortcut(button, key(bindings, action, fallback))
-        if (button.disabled !== paused) button.disabled = paused
+        disable(button, off)
+        if (button.title !== grounded) {
+          button.title = grounded
+          button.ariaDescription = grounded || null
+        }
       })
     },
   }

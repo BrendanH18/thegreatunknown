@@ -357,8 +357,9 @@ export function createActions(t: Ticks, io: IO) {
     }
     if (a.type === 'panel') return panel(a.panel)
     if (a.type === 'execute' || a.type === 'burn') {
+      const chart = session.panel === 'orbit'
       if (
-        session.panel !== 'orbit' ||
+        (!chart && a.type === 'burn') ||
         t.contact ||
         t.destroyed ||
         t.ship.landed ||
@@ -366,6 +367,18 @@ export function createActions(t: Ticks, io: IO) {
       )
         return note('Use the orbit planner in free flight', 'alert')
       if (t.landing?.assisted) return note('Cut landing controls before planning a burn', 'alert')
+      // The key alone never arms a burn that the pilot has not just reviewed.
+      if (!chart)
+        return note(
+          t.autopilot?.engaged
+            ? 'The autopilot is flying · Disengage to fly your own burn'
+            : planning.display.guidance
+              ? 'Burn already armed'
+              : t.nav.nodes.length
+                ? 'Open Orbit to review and execute your burn'
+                : 'Plan a burn in Orbit first',
+          'alert',
+        )
       if (a.type === 'burn') {
         const plan = t.nav.nodes
         const issue = planning.edit(a.nodes, t.current().time)

@@ -287,6 +287,7 @@ export function createHud(
 ): Hud & {
   trayInstruments(paused: boolean): boolean
   dismissPanel(): void
+  releaseThrust(): void
   landingVisible(visible: boolean): void
   stationVisible(visible: boolean): void
 } {
@@ -388,6 +389,7 @@ export function createHud(
   let samples = 0
   let lastFuel = 0
   let paused = false
+  let cutOnEscape = false
   let displayedView: Session['view'] | undefined
   let firing = false
   let settings: ReturnType<typeof createSettings> | undefined
@@ -519,7 +521,8 @@ export function createHud(
       else event.target.blur()
     }
   }
-  // Own Escape only for this disclosure. W1 handles all flight bindings.
+  // Own Escape only for this disclosure. W1 handles all flight bindings,
+  // and a pilot who cuts the engine with Escape needs that every time.
   window.addEventListener(
     'keydown',
     (event) => {
@@ -529,7 +532,8 @@ export function createHud(
         pausedLanding() ||
         picker.dialog.open ||
         event.defaultPrevented ||
-        event.isComposing
+        event.isComposing ||
+        cutOnEscape
       )
         return
       if (
@@ -656,7 +660,7 @@ export function createHud(
     if (trigger)
       bindAction(trigger, () => {
         cancelAbort()
-        cancelRecenter()
+        cancelCommands()
         cancelSurvey()
         cancelDamp()
         placeWarp(false) // The picker borrows guidance, but not the warp controls.
@@ -665,12 +669,19 @@ export function createHud(
   }
   find('.settings').onclick = () => dispatch({ type: 'panel', panel: 'settings' })
   find('.openAutopilot').onclick = () => dispatch({ type: 'panel', panel: 'autopilot' })
-  const cancelRecenter = flightPress(
-    find<HTMLButtonElement>('.recenter'),
-    lifetime.signal,
-    () => !hud.hidden && !picker.dialog.open,
-    () => dispatch({ type: 'recenter' }),
+  // Each works beside a held jet, where a second finger sends no click.
+  const presses = (['recenter', 'slower', 'faster', 'pause', 'cycleView'] as const).map((type) =>
+    flightPress(
+      find<HTMLButtonElement>('.' + type),
+      lifetime.signal,
+      () => !hud.hidden && !picker.dialog.open,
+      () => dispatch({ type }),
+      type !== 'recenter',
+    ),
   )
+  function cancelCommands() {
+    for (const cancel of presses) cancel()
+  }
   const cancelAbort = flightPress(
     find<HTMLButtonElement>('.abort'),
     lifetime.signal,
@@ -683,9 +694,6 @@ export function createHud(
     () => !hud.hidden && !picker.dialog.open,
     () => dispatch({ type: survey }),
   )
-  for (const type of ['slower', 'faster', 'pause', 'cycleView'] as const)
-    find('.' + type).onclick = () => dispatch({ type })
-
   const alert = createFlightAlert()
   function sample(session: Session) {
     const {
@@ -701,7 +709,8 @@ export function createHud(
     // instruments relative to the ground while the ship is supported
     // or flying on surface trim, even on a rotating world.
     const deckOpen = hud.classList.contains('landingOpen')
-    const landing = deckOpen ? null : surface?.()
+    const gear = surface?.()
+    const landing = deckOpen ? null : gear
     const ground = landing?.reading
     // Input stays live at burnout. The instruments describe available
     // thrust, matching the cockpit, plume and engine sound.
@@ -937,7 +946,13 @@ export function createHud(
       if (button.title !== hint) button.title = hint
     }
     if (!tray.hidden) {
-      pilot.update(bindings, paused)
+      // The gear holds the ship still until Launch, whatever a jet asks for.
+      const grounded = ship.landed
+        ? 'Landed · Launch to steer'
+        : gear?.settling
+          ? 'Gear settling · Wait to launch'
+          : ''
+      pilot.update(bindings, paused, grounded)
       detail.classList.toggle('insetReadings', !!session.trayInstruments)
       if (session.trayInstruments) {
         instrument('.trayPe', measure(flight.orbit.periapsis - primary.body.radius))
@@ -954,6 +969,7 @@ export function createHud(
 
   return {
     dismissPanel,
+    releaseThrust: pilot.cut,
     trayInstruments(paused) {
       return (
         !tray.hidden &&
@@ -977,6 +993,7 @@ export function createHud(
     update(session) {
       const now = performance.now()
       if (lifetime.signal.aborted) return
+      cutOnEscape = session.settings.bindings.cut === 'Escape'
       if (
         notice?.isConnected &&
         (session.panel !== 'flight' ||
@@ -992,7 +1009,7 @@ export function createHud(
       if (session.panel !== 'flight') {
         if (!hud.hidden) {
           cancelAbort()
-          cancelRecenter()
+          cancelCommands()
           cancelSurvey()
           instruments?.hide()
           picker.close()

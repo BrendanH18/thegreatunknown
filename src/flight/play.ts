@@ -176,6 +176,8 @@ export function createPlay({
     if (a.type === 'capture' && photos) return photos.open()
     const plan = a.type === 'burn' ? t.nav.nodes : undefined
     actions.dispatch(a)
+    // A key or pad can cut the engine while a finger still holds Thrust.
+    if (a.type === 'control' && a.axis === 'throttle' && !a.value) hud.releaseThrust()
     // The page can close before the next frame marks this edit unsaved.
     journey?.observe()
     // An accepted edit replaces the list. Spend at most one bounded slice

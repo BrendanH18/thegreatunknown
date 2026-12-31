@@ -212,7 +212,13 @@ on cycleView and applies slower/faster through [1, 2, 5, 10, 100, 1000,
 and warp actions remain available to the HUD. Single letters denote codes
 KeyW etc. Use holdManual KeyH, execute Enter, collect KeyC and capture KeyB.
 Cut dispatches abortBurn, then control throttle 0, and releases momentary
-thrust, so it stops a planned burn and takes over from the autopilot. A steering key tapped between
+thrust, so it stops a planned burn and takes over from the autopilot. The Cut
+key works from any focused flight button and before any other use of the same
+key, including Escape. Text fields, lists and dialogs keep theirs, and a
+focused button keeps Space and Enter. On-screen steering never takes focus
+from the flight when pressed. Execute runs only in Orbit with nothing else
+focused, as a press of Execute next burn. In flight it names the next step.
+A steering key tapped between
 two reads still counts in the next one. A hold binding dispatches its named
 hold. In flight, look adjusts yaw and pitch in radians, independent of ship
 attitude. The Recenter camera button, its binding and a canvas double-click
@@ -225,7 +231,9 @@ left trigger for damping, the left stick click for Manual, D-pad right
 and left for Prograde and Retrograde, and the right stick click to face
 the target. Respect the active deck, pause and landing assist before
 applying an orbital hold. Frame releases held axes and leaves the tray
-open. Escape closes Holds first, then the tray and restores canvas focus.
+open. Escape closes Holds first, then the tray and restores canvas focus,
+unless the pilot has mapped Cut to it. The momentary keys are disabled, with
+the reason in their description, while the gear holds the ship down.
 In orbit South scans and Back / Select (button 8) collects dust. On
 foot, D-pad down samples or boards. The Collect binding requests the
 current field sample even with Shift held for brisk walking. Ignore

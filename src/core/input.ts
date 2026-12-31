@@ -93,6 +93,20 @@ export function createInput(
     return target === canvas || target === document.body || target === document.documentElement
   }
 
+  // Letters mean nothing to a button or a slider. Text and lists need them,
+  // and a focused button answers to Space and Enter itself.
+  function reserved(event: KeyboardEvent) {
+    const { target } = event
+    if (target === window || target === document || owns(target)) return false
+    return (
+      !!(target as Element).closest(
+        'textarea, select, input:not([type="range"], [type="checkbox"], [type="radio"])',
+      ) ||
+      event.key === 'Enter' ||
+      event.key === ' '
+    )
+  }
+
   function containsModal(nodes: NodeList) {
     for (let i = 0; i < nodes.length; i++) {
       const node = nodes[i]!
@@ -129,26 +143,27 @@ export function createInput(
     attributeFilter: ['open', 'aria-modal', 'hidden', 'aria-hidden'],
   })
 
-  function active(event?: Event) {
+  function available(event?: Event) {
     // Drain same-task changes before input can escape. An idle read with no
     // armed pad can only observe neutral, so skip allocating a record list.
     if (event || held.size || fresh.size || pads.stats.armed || modal) {
       const pending = observer.takeRecords()
       if (pending.length) mutations(pending)
     }
-    if (
-      listeners.signal.aborted ||
-      suspended ||
-      !focused ||
-      document.hidden ||
-      !owns(document.activeElement) ||
-      document.body.isContentEditable ||
-      modal
-    ) {
-      reset()
-      return false
-    }
-    return true
+    return (
+      !listeners.signal.aborted &&
+      !suspended &&
+      focused &&
+      !document.hidden &&
+      !document.body.isContentEditable &&
+      !modal
+    )
+  }
+
+  function active(event?: Event) {
+    if (available(event) && owns(document.activeElement)) return true
+    reset()
+    return false
   }
 
   function command(binding: Binding) {
@@ -168,6 +183,28 @@ export function createInput(
   // System shortcuts and native menus can swallow unrelated key releases.
   function interrupt(event: KeyboardEvent) {
     if (event.metaKey || event.key === 'Meta' || event.code.startsWith('Meta')) reset()
+  }
+
+  // The engine must stop from any flight control. Take Cut before a tray or
+  // sound choice can close on the same key, wherever the pilot has tabbed to.
+  function stop(event: KeyboardEvent) {
+    if (
+      keys.get(event.code) !== 'cut' ||
+      event.defaultPrevented ||
+      event.isComposing ||
+      event.metaKey ||
+      event.ctrlKey ||
+      event.altKey ||
+      reserved(event) ||
+      !available(event)
+    )
+      return
+    event.preventDefault()
+    if (event.repeat || held.has('cut')) return
+    held.add('cut')
+    command('cut')
+    // Escape otherwise returns a focused control to the flight.
+    if (event.key === 'Escape') canvas.focus({ preventScroll: true })
   }
 
   function down(event: KeyboardEvent) {
@@ -207,6 +244,7 @@ export function createInput(
 
   window.addEventListener('contextmenu', reset, capture)
   window.addEventListener('keydown', interrupt, capture)
+  window.addEventListener('keydown', stop, capture)
   window.addEventListener('keydown', down, options)
   window.addEventListener(
     'keyup',

@@ -7,6 +7,8 @@ export function flightPress(
   signal: AbortSignal,
   enabled: () => boolean,
   run: () => void,
+  /** Commands that can be repeated leave a keyboard pilot on the button. */
+  repeats = false,
 ) {
   let pointer: number | undefined
   let primary = false
@@ -18,11 +20,12 @@ export function flightPress(
   function inside(e: PointerEvent) {
     return button.contains(document.elementFromPoint(e.clientX, e.clientY))
   }
-  function activate() {
+  function activate(keyboard = false) {
     if (signal.aborted || button.disabled || !enabled()) return
     const focus = document.activeElement
     // WebKit may still have the mouse captured on a held touch-tray axis.
     if (
+      !(keyboard && repeats) &&
       !button.closest('dialog') &&
       (focus === button || focus === document.body || focus?.hasPointerCapture(mouse))
     )
@@ -85,7 +88,7 @@ export function flightPress(
       // Pointer releases already committed or were rejected. Keep keyboard
       // and assistive activation, and prevent the HUD's pointer blur.
       e.stopPropagation()
-      if (!e.detail) activate()
+      if (!e.detail) activate(true)
     },
     { signal },
   )

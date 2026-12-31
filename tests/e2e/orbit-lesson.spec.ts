@@ -385,3 +385,81 @@ for (const wait of [6, 10, 20]) {
     await stage('replay')
   })
 }
+
+for (const [code, label] of [
+  ['Enter', 'Enter'],
+  ['KeyF', 'F'],
+] as const) {
+  test(`the ${label} binding executes a ready plan in Orbit and only explains itself in flight`, async ({
+    page,
+  }) => {
+    test.setTimeout(120_000)
+    await page.addInitScript((code) => {
+      const bindings = code === 'Enter' ? {} : { execute: code, scan: 'Enter' }
+      const settings = { preset: 'low', scale: 0.5, bindings }
+      localStorage.setItem('thegreatunknown.settings.v1', JSON.stringify(settings))
+    }, code)
+    await page.goto('/play?mode=sol')
+    await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', { timeout: 60_000 })
+    const button = (name: string) => page.getByRole('button', { name, exact: true })
+    const chart = page.getByRole('dialog', { name: 'Orbit planner' })
+    const execute = chart.locator('.execute')
+    const guidance = page.locator('.guidance')
+    const log = page.locator('.objective')
+    // Leave any control by clicking the text beside it.
+    const elsewhere = () => chart.locator('.budget').click()
+    const press = () => page.keyboard.press(code)
+    await page.keyboard.press('m')
+    await expect(execute).toBeDisabled()
+    await elsewhere()
+    await press()
+    await expect(chart).toBeVisible()
+    await chart.locator('[name=time]').fill('600')
+    const prograde = chart.locator('[name=prograde]')
+    await prograde.fill('20')
+    await press()
+    await expect(chart).toBeVisible()
+    // WebKit accepts letters in a number field.
+    await prograde.fill('20')
+    await elsewhere()
+    await press()
+    await expect(execute).toBeDisabled()
+    await button('Add burn').click()
+    await expect(execute).toBeEnabled()
+    await expect(execute).toHaveAttribute('aria-keyshortcuts', label)
+    // The burn list and another button keep their own keys.
+    await expect(chart.locator('.pick select')).toBeFocused()
+    await press()
+    await chart.getByRole('button', { name: 'Close-up' }).focus()
+    await press()
+    await expect(chart).toBeVisible()
+    await expect(execute).toBeEnabled()
+    await button('Return to flight').click()
+    await press()
+    await expect(log).toContainText('Open Orbit to review and execute your burn')
+    await expect(guidance).toBeHidden()
+
+    await page.keyboard.press('m')
+    await expect(execute).toBeEnabled()
+    await elsewhere()
+    await page.keyboard.down(code)
+    await page.keyboard.down(code)
+    await page.keyboard.up(code)
+    await expect(chart).toBeHidden()
+    await expect(guidance).toBeVisible()
+    await expect(log).toContainText('Burn armed')
+    await press()
+    await expect(guidance).toBeVisible()
+    await expect(log).toContainText('Burn already armed')
+    await page.keyboard.press('x')
+    await expect(guidance).toBeHidden()
+
+    // The focused button itself answers once to its own key.
+    await page.keyboard.press('m')
+    await expect(execute).toBeEnabled()
+    await execute.focus()
+    await press()
+    await expect(chart).toBeHidden()
+    await expect(guidance).toBeVisible()
+  })
+}

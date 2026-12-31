@@ -823,6 +823,29 @@ it('replaces projected impulses on edit and retarget and never executes stale, l
   expect(t.current().nodes).toEqual([])
 })
 
+it('sends Execute in free flight to the planner without arming anything', () => {
+  const r = rig()
+  const { dispatch, t, play } = r
+  dispatch({ type: 'execute' })
+  expect(play.read().message).toBe('Plan a burn in Orbit first')
+  dispatch({ type: 'panel', panel: 'orbit' })
+  dispatch({ type: 'burn', nodes: [burn()] })
+  expect(settle(r).planner?.state).toBe('ready')
+  dispatch({ type: 'panel', panel: 'flight' })
+  dispatch({ type: 'execute' })
+  expect(play.read().message).toBe('Open Orbit to review and execute your burn')
+  expect(t.planning.display.guidance).toBeNull()
+  dispatch({ type: 'panel', panel: 'orbit' })
+  settle(r)
+  dispatch({ type: 'execute' })
+  const armed = t.planning.display.guidance
+  expect(armed).not.toBeNull()
+  dispatch({ type: 'execute' })
+  expect(play.read().message).toBe('Burn already armed')
+  expect(t.planning.display.guidance).toEqual(armed)
+  play.dispose()
+})
+
 it('brakes the real 100,000× coast before ignition and never fires an unarmed node', () => {
   const r = rig()
   const { dispatch, t, run, ship } = r

@@ -6,7 +6,7 @@ import { jumpReserve, reserveWarning } from './jumpReserve'
 import { courseDraft } from './lunarDraft'
 import { assess, burnName, cost, delay, edit, problem } from './orbitPlan'
 import { orbitPlot, timeAt, type Track } from './orbitPlot'
-import { disable, measure, write } from './readings'
+import { disable, key as keyName, measure, write } from './readings'
 import type { LessonEditor } from './lesson'
 import './system.css'
 import './orbit.css'
@@ -448,10 +448,43 @@ export function createOrbit(
   dialog.addEventListener('keydown', (e) => {
     if (e.repeat && e.key === 'Enter') e.preventDefault()
   })
+  // The flight's own keys are off while this chart is open. Answer Execute
+  // here as a press of its button. A field, another control or a lesson note
+  // that holds focus keeps the key, and Escape always closes the chart.
+  let shortcut = 'Enter'
+  const lifetime = new AbortController()
+  window.addEventListener(
+    'keydown',
+    (e) => {
+      const focus = document.activeElement
+      const native = e.key === 'Enter' || e.key === ' '
+      if (
+        e.code !== shortcut ||
+        e.key === 'Escape' ||
+        e.repeat ||
+        e.defaultPrevented ||
+        e.isComposing ||
+        e.altKey ||
+        e.ctrlKey ||
+        e.metaKey ||
+        e.shiftKey ||
+        !dialog.open ||
+        (focus !== document.body && focus !== dialog && (focus !== execute || native)) ||
+        !execute.getClientRects().length
+      )
+        return
+      e.preventDefault()
+      execute.click()
+    },
+    { signal: lifetime.signal },
+  )
   find('header button').focus()
 
   return {
-    dispose: chart.dispose,
+    dispose() {
+      lifetime.abort()
+      chart.dispose()
+    },
     lessonEditor(): LessonEditor {
       return (snapshot ??= Object.freeze({
         draft: dirty ? Object.freeze(draft()) : null,
@@ -463,6 +496,9 @@ export function createOrbit(
     update(session: Session, stamp: number) {
       const { flight, settings, message, planner } = session
       const { ship, trajectory, nodes, primary, orbit, controls: axes } = flight
+      shortcut = settings.bindings.execute ?? 'Enter'
+      const label = keyName(settings.bindings, 'execute', 'Enter')
+      if (execute.ariaKeyShortcuts !== label) execute.ariaKeyShortcuts = label
       const changed = !samePlan(nodes, plan) || !own !== !planner?.own
       const teaching = teachingSteps.has(tips[0]?.getAttribute('data-stage') ?? '')
       if (

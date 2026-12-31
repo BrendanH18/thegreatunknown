@@ -300,6 +300,9 @@
     border-radius: 5px;
     background: var(--signal);
     text-shadow: none;
+    &:focus-visible {
+      background: var(--signal);
+    }
     & svg {
       filter: none;
     }

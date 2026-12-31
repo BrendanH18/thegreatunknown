@@ -1,7 +1,9 @@
 import { expect, test, type Page } from '@playwright/test'
 import { layout } from '../../tools/compact-flight/layout'
+import { advance, installClock } from '../lunar/clock'
 import { open } from './lowDetail'
 import { returnToControls } from './flightFocus'
+import { contacts, point } from './touch'
 
 async function checkTray(page: Page, keyboard: boolean) {
   const tray = page.getByRole('region', { name: 'Flight controls' })
@@ -341,4 +343,245 @@ test.describe('touch tray', () => {
       expect((await page.evaluate(layout)).issues, String(width)).toEqual([])
     }
   })
+})
+
+// The flight starts on the pilot's own layout, with one idle standard pad.
+async function openWith(page: Page, bindings: Record<string, string>, url = '/play?mode=sol') {
+  await page.addInitScript((bindings) => {
+    const settings = { preset: 'low', scale: 0.5, bindings }
+    localStorage.setItem('thegreatunknown.settings.v1', JSON.stringify(settings))
+    const pad = {
+      id: 'simulated',
+      index: 0,
+      connected: true,
+      mapping: 'standard',
+      axes: [0, 0, 0, 0],
+      buttons: Array.from({ length: 17 }, () => ({ value: 0, pressed: false })),
+    }
+    Object.defineProperty(navigator, 'getGamepads', { value: () => [pad] })
+  }, bindings)
+  await page.goto(url)
+  await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', { timeout: 60_000 })
+}
+
+test('steering with the mouse leaves Cut, the view key, a held throttle and the pad working', async ({
+  page,
+}) => {
+  test.setTimeout(120_000)
+  await openWith(page, {})
+  const gauge = page.locator('.thrust')
+  const thrust = page.getByRole('button', { name: /^Thrust/ })
+  const pitch = page.getByRole('button', { name: /^Pitch ↑/ })
+  const lit = page.locator('.axes .held')
+  const keys = page.keyboard
+  await page.locator('.controls').click()
+  await thrust.hover()
+  await page.mouse.down()
+  await expect(gauge).toHaveText('100%')
+  await keys.press('v')
+  await expect(page.locator('.tgu')).toHaveClass(/cockpit/)
+  await expect(gauge).toHaveText('100%')
+  await keys.press('x')
+  await expect(gauge).toHaveText('0%')
+  await expect(lit).toHaveCount(0)
+  await page.mouse.up()
+  await expect(gauge).toHaveText('0%')
+
+  await keys.down('Space')
+  await expect(gauge).toHaveText('100%')
+  await pitch.hover()
+  await page.mouse.down()
+  await expect(pitch).toHaveClass(/held/)
+  await expect(gauge).toHaveText('100%')
+  await page.mouse.up()
+  await expect(lit).toHaveCount(0)
+  const fuel = await page.locator('.mass').innerText()
+  await expect(page.locator('.mass')).not.toHaveText(fuel)
+  await expect(gauge).toHaveText('100%')
+  await keys.up('Space')
+  await expect(gauge).toHaveText('0%')
+
+  // A keyboard pilot still works the focused button, and can still cut.
+  for (const key of ['Space', 'Enter']) {
+    await thrust.focus()
+    await keys.down(key)
+    await expect(thrust).toHaveClass(/held/)
+    await expect(gauge).toHaveText('100%')
+    await keys.press(key === 'Space' ? 'x' : 'Shift+X')
+    await expect(gauge).toHaveText('0%')
+    await expect(lit).toHaveCount(0)
+    await expect(thrust).toBeFocused()
+    await keys.up(key)
+  }
+
+  await thrust.hover()
+  await page.mouse.down()
+  await expect(gauge).toHaveText('100%')
+  await page.evaluate(() => {
+    Object.assign(navigator.getGamepads()[0]!.buttons[9]!, { value: 1, pressed: true })
+  })
+  await expect(page.locator('.factor')).toHaveText('Paused')
+  await expect(lit).toHaveCount(0)
+  await page.mouse.up()
+})
+
+test('Cut on Escape stops an armed burn before it closes anything', async ({ page }) => {
+  test.setTimeout(120_000)
+  // Hold the countdown still while the pilot moves between controls.
+  await page.addInitScript(installClock)
+  await openWith(page, { cut: 'Escape', pause: 'KeyX' })
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  const tray = page.getByRole('region', { name: 'Flight controls' })
+  const chart = page.getByRole('dialog', { name: 'Orbit planner' })
+  const guidance = page.locator('.guidance')
+  for (const from of ['canvas', 'steering', 'toggle', 'sound']) {
+    await page.locator('#space').focus()
+    await page.keyboard.press('m')
+    if (from === 'canvas') {
+      await chart.locator('[name=time]').fill('600')
+      await chart.locator('[name=prograde]').fill('20')
+      await button('Add burn').click()
+    }
+    await chart.locator('.execute').click()
+    await expect(guidance).toBeVisible()
+    await advance(page, 8)
+    await page.locator('.controls').click()
+    await expect(tray).toBeVisible()
+    await expect(page.locator('.axes [value=cut] kbd')).toHaveText('Escape')
+    if (from === 'steering') await page.locator('.axes [value=pitchUp]').focus()
+    if (from === 'toggle') await page.locator('.controls').focus()
+    if (from === 'sound') {
+      const speaker = page.getByRole('button', { name: /Sound options/ })
+      await speaker.click()
+      await expect(speaker).toHaveAttribute('aria-expanded', 'true')
+    }
+    await page.keyboard.press('Escape')
+    await expect(guidance, from).toBeHidden()
+    await expect(page.locator('.objective')).toContainText('Burn aborted')
+    await expect(tray).toBeVisible()
+    await page.locator('.controls').click()
+  }
+  await page.keyboard.press('x')
+  await expect(page.locator('.factor')).toHaveText('Paused')
+})
+
+test.describe('two contacts', () => {
+  test.use({ hasTouch: true, viewport: { width: 390, height: 844 } })
+
+  test('Pause, view and warp each act once beside a held Thrust', async ({ page, browserName }) => {
+    await page.goto('http://127.0.0.1:5173/tools/target-view/')
+    await expect(page.locator('#space')).toBeFocused()
+    await page.locator('.controls').tap()
+    const thrust = page.getByRole('button', { name: /^Thrust/ })
+    const first = await point(thrust, 1)
+    const touch = browserName === 'chromium' ? await contacts(page) : undefined
+    if (touch) await touch('touchStart', first)
+    else {
+      await page.mouse.move(first.x, first.y)
+      await page.mouse.down()
+    }
+    await expect(thrust).toHaveClass(/held/)
+    // The still scene stays at 1×, where Slower has nothing to do.
+    await page.locator('.slower').evaluate((node: HTMLButtonElement) => (node.disabled = false))
+    const names = ['pause', 'cycleView', 'slower', 'faster']
+    for (const type of names) {
+      const target = page.locator('.' + type)
+      if (touch) {
+        const second = await point(target, 2)
+        // Sliding off is a change of mind.
+        await touch('touchStart', first, second)
+        await touch('touchMove', first, { ...second, y: second.y + 200 })
+        await touch('touchEnd', { ...second, y: second.y + 200 })
+        await touch('touchStart', first, second)
+        await touch('touchEnd', second)
+      } else await target.tap()
+    }
+    await expect(thrust).toHaveClass(/held/)
+    if (touch) await touch('touchEnd', first)
+    else await page.mouse.up()
+    // A lone tap, a click and a key press are still one command each.
+    for (const type of names) {
+      const target = page.locator('.' + type)
+      await target.tap()
+      await target.click()
+      await target.press('Enter')
+      await expect(target).toBeFocused()
+      await target.press('Space')
+      await expect(target).toBeFocused()
+    }
+    const thrustTo = (value: number) => ({ type: 'control', axis: 'throttle', value })
+    expect(await page.evaluate(() => window.targetView.actions)).toEqual([
+      thrustTo(1),
+      ...names.map((type) => ({ type })),
+      thrustTo(0),
+      ...names.flatMap((type) => Array.from({ length: 4 }, () => ({ type }))),
+    ])
+  })
+
+  test('a second finger pauses the real flight and leaves nothing running', async ({
+    page,
+    browserName,
+  }) => {
+    test.skip(browserName !== 'chromium', 'Simultaneous contacts require Chromium CDP')
+    test.setTimeout(120_000)
+    await open(page)
+    await page.locator('.controls').tap()
+    const first = await point(page.getByRole('button', { name: /^Thrust/ }), 1)
+    const touch = await contacts(page)
+    const gauge = page.locator('.thrust')
+    await touch('touchStart', first)
+    await expect(gauge).toHaveText('100%')
+    const view = await point(page.locator('.cycleView'), 2)
+    await touch('touchStart', first, view)
+    await touch('touchEnd', view)
+    await expect(page.locator('.tgu')).toHaveClass(/cockpit/)
+    await expect(gauge).toHaveText('100%')
+    const pause = await point(page.locator('.tgu .pause'), 2)
+    await touch('touchStart', first, pause)
+    await touch('touchEnd', pause)
+    await expect(page.locator('.factor')).toHaveText('Paused')
+    await touch('touchEnd', first)
+    await page.locator('.tgu .pause').tap()
+    await expect(page.locator('.factor')).toHaveText('1×')
+    await expect(gauge).toHaveText('0%')
+    await expect(page.locator('.axes .held')).toHaveCount(0)
+  })
+})
+
+test('steering is off with a reason on the ground and returns on liftoff', async ({
+  page,
+}, info) => {
+  test.setTimeout(360_000)
+  await page.addInitScript(installClock)
+  await open(page, '/play?seed=1&body=moon&lat=15&lon=112')
+  const jets = page.locator('.axes button:not([value=holdDamp], [value=holds])')
+  const deck = page.locator('.landingDeck:visible')
+  await advance(page, 60)
+  await page.locator('.controls').click()
+  await advance(page, 16)
+  await expect(jets).toHaveCount(14)
+  await expect(page.locator('.axes button:disabled')).toHaveCount(0)
+  await deck.locator('.ldSettle').click()
+  await deck.locator('.ldPace').click()
+  await page.locator('.axes [value=thrust]').focus()
+  const launch = page.getByRole('button', { name: 'Launch', exact: true })
+  for (let i = 0; i < 60 && !(await launch.isVisible()); i++) await advance(page, 120)
+  await expect(launch).toBeVisible()
+  await advance(page, 16)
+  await expect(page.locator('#space')).toBeFocused()
+  for (let i = 0; i < 14; i++) {
+    await expect(jets.nth(i)).toBeDisabled()
+    await expect(jets.nth(i)).toHaveAccessibleDescription(/Launch/)
+  }
+  await page.screenshot({ path: info.outputPath('landed.png') })
+  await page.keyboard.down('Space')
+  await advance(page, 30)
+  await page.keyboard.up('Space')
+  await expect(launch).toBeVisible()
+  await expect(page.locator('.axes .held')).toHaveCount(0)
+  await launch.click()
+  await advance(page, 60)
+  await expect(launch).toBeHidden()
+  await expect(page.locator('.axes button:not([value=holds]):disabled')).toHaveCount(0)
+  await expect(jets.first()).toHaveAccessibleDescription('')
 })
