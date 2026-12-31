@@ -2,10 +2,12 @@ import { afterEach, expect, it, vi } from 'vitest'
 import type { Ship } from '../src/core/contracts'
 import { arrivalTime, arrive, circularStart } from '../src/flight/arrival'
 import { nearSurfaceStart } from '../src/flight/landingStart'
+import { flightWarning } from '../src/game/guide'
 import { planMeeting } from '../src/physics/meeting'
 import { makePort } from '../src/physics/ports'
 import { createFlightAlert } from '../src/ui'
 import { solarSystem } from '../src/universe'
+import { cockpit } from './autopilot/flight'
 import { openJourney } from './fixtures/journey'
 
 const system = solarSystem()
@@ -96,6 +98,24 @@ it('warns until the engine stops, not only until the tow is lost', () => {
   play.step(dt)
   expect(read()).toBeUndefined()
 }, 30_000)
+
+it('raises no false impact alarm on the Autopilot trip to the Moon', () => {
+  const c = cockpit()
+  const alert = createFlightAlert()
+  c.engage({ program: 'transfer', targetId: 'moon' })
+  let falling = 0
+  for (let i = 0; i < 90_000 && c.display().engaged; i++) {
+    if (i % 60 === 0) c.dispatch({ type: 'warp', factor: 100_000 })
+    c.step()
+    const session = c.play.read()
+    if (!c.display().engaged) break
+    // Close to the Moon the orbit around Earth alone would hit the ground.
+    if (flightWarning(session.flight)?.startsWith('Impact risk')) falling++
+    expect(alert(session, false, null).warning).toBeUndefined()
+  }
+  expect(falling).toBeGreaterThan(0)
+  expect(c.last()).toMatch(/^In orbit .* at Moon$/)
+}, 60_000)
 
 it('keeps low and empty fuel ahead of Scan Earth through a burn and release', () => {
   const start = arrive(earth, false)

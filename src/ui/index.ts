@@ -171,9 +171,14 @@ export function createFlightAlert() {
     const guided = descent && canBrake(flight, landing)
     // A coast through the primary is expected under active braking. Keep
     // independent forecasts for other bodies and failures of the controller.
+    // On a trip the pull of the destination bends the path long before it
+    // becomes the primary, so the orbit here can seem to meet the ground.
+    const { id } = flight.primary.body
+    const trip = auto?.request?.program === 'transfer' && auto.request.targetId !== id
     const hazard =
-      (guided || landing?.settling) &&
-      (forecast?.startsWith('Impact risk') || forecast?.startsWith('Terrain risk'))
+      ((guided || landing?.settling || trip) &&
+        (forecast?.startsWith('Impact risk') || forecast?.startsWith('Terrain risk'))) ||
+      (trip && forecast?.startsWith('Air entry risk'))
         ? undefined
         : forecast
     const controlled = !!landing && !descent && controlledLanding(landing)
@@ -192,7 +197,6 @@ export function createFlightAlert() {
       ship.integrity > 0 &&
       (landing ? landingRisk && inLandingRange(flight, landing) : unassistedRisk(flight))
     const collision = !!hazard && (hazard.startsWith('Impact ') || hazard.startsWith('Terrain '))
-    const { id } = flight.primary.body
     const fuel = deckOpen ? undefined : fuelWarning(session, delivered, leavingId === id)
     const escaping = !!fuel?.startsWith('Leaving ')
     if (!flight.paused) leavingId = escaping ? id : ''
