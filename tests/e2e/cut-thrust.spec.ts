@@ -733,7 +733,8 @@ for (const source of ['Space', 'trigger'])
     await click(page, '.ldLaunch')
     await advance(page, 40)
     await click(page, '.ldSettle')
-    await advance(page, 60)
+    // The hop peaks below 2 m. This leaves the last metre.
+    await advance(page, 220)
     // Eight ticks cover 7 cm. The panel writes every 100 ms, so let it catch up
     // after each step, or the ship can land between two readings.
     const metres = async () => parseFloat((await gap.textContent())!)
@@ -743,7 +744,8 @@ for (const source of ['Space', 'trigger'])
     }
     expect(await metres()).toBeLessThan(0.3)
     expect(await metres()).toBeGreaterThan(0)
-    await expect(status).toHaveText('Gear down')
+    // Still in the air, on a hop too low to end the liftoff.
+    await expect(status).toHaveText('Liftoff')
     await page.locator('#space').focus()
     // Let the 100 ms pass only once the pads carry the ship, on any machine.
     await page.evaluate(() =>

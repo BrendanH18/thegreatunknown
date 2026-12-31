@@ -609,9 +609,13 @@ tests, 50 database tests, the release checks and 21 of 24 groups passed.
 
 | Failure | Cause |
 | --- | --- |
-| WebKit `cut-thrust:719` | The ship landed as it should. The panel writes every 100 ms, and the test missed **Settling** on the way to **Landed**. It now moves in shorter steps. Five of five pass. |
+| WebKit `cut-thrust:719` | The test waited for a displayed gap of 0.2 m. The panel writes every 100 ms, so it can miss that reading and let the ship land before the press. The test now steps to the last 30 cm, lets the panel catch up each time and checks that the ship is still in the air. Ten of ten pass in each engine. |
 | Chromium `mode-start:341` | Earth saved once more on the way out of the page, after the test had read it. The test now reads it later. Five of five pass. |
 | WebKit `mission-panel:223` | WebKit stalls while the test sets up its blank page, before any game code. 3 of 60 repeats do it, then 0 of 48. `891ea1cc` does it too, 2 of 72. Left. |
 
 No source changed after the sign-off.
 
+Astra (V02) read the three corrected tests. It approved `mode-start` and
+`held-climb`, agreed with leaving `mission-panel`, and rejected the first
+correction of `cut-thrust` because it began too late. The row above describes
+the second one.
