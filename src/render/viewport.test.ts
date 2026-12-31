@@ -1,6 +1,11 @@
 import { expect, test, vi } from 'vitest'
-import { Group, Mesh, PerspectiveCamera, Quaternion, Scene, Vector3 } from 'three/webgpu'
+import { Group, Mesh, PerspectiveCamera, Quaternion, Raycaster, Scene, Vector3 } from 'three/webgpu'
 import type { Body, Vec3 } from '../core/contracts'
+import { createCamera } from '../flight/arrival'
+import { nearSurfaceStart } from '../flight/landingStart'
+import { createEphemeris } from '../physics'
+import { orbital } from '../planet/orbital'
+import { solarSystem } from '../universe'
 import { altitudes, radius, sample } from './precision/route'
 import { createReservations, type GraphicsTicket } from './reservations'
 import type { EarthStream } from './uploads/earth'
@@ -38,6 +43,94 @@ function setup(stream?: EarthStream, ticket?: GraphicsTicket) {
   }
   return { scene, camera, factory, view, draw }
 }
+
+test.each([
+  ['ariel', 'low', null],
+  ['ariel', 'medium', null],
+  ['europa', 'high', null],
+  ['enceladus', 'high', null],
+  ['io', 'low', null],
+  ['mars', 'low', { latitude: 15, longitude: 180 }],
+  ['tethys', 'medium', { latitude: 0, longitude: 90 }],
+  ['dione', 'low', { latitude: 0, longitude: 0 }], // Clear at hover, obscured when parked.
+] as const)(
+  'keeps the cold %s landing visible on %s without terrain workers',
+  async (bodyId, preset, site) => {
+    const system = solarSystem()
+    const { ship, time, map } = await nearSurfaceStart(
+      system,
+      1,
+      { bodyId, site },
+      undefined,
+      new AbortController().signal,
+    )
+    const tree = createEphemeris(system)
+    tree.sample(time)
+    const primary = tree.sources.find((s) => s.body.id === bodyId)!
+    const { radius } = primary.body
+    const sources = [tree.sources[0]!, primary]
+    const { session } = sample(33)
+    const scene = new Scene()
+    const camera = new PerspectiveCamera(51, 1.6)
+    const world = orbital(primary.body, preset !== 'high')
+    const globe = world.root
+    const sphere = globe.children[0] as Mesh
+    const view = createViewport(
+      scene,
+      camera,
+      (body) => (body === primary.body ? world : orbital(body, true)),
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      () => undefined,
+    )
+    const pose = createCamera(tree, ship)
+    const radial = new Vector3().copy(ship.position)
+    const ground = radial.length() - 33 // 25 m pad gap plus 8 m to the ship centre
+    radial.normalize()
+    try {
+      for (const clearance of [33, 8, 120, 400000]) {
+        const position = radial.clone().multiplyScalar(ground + clearance)
+        const craft = { ...ship, position, landed: clearance === 8 }
+        const altitude = position.length() - radius
+        const flight = {
+          ...session.flight,
+          primary,
+          sources,
+          time,
+          ship: craft,
+          altitude,
+          clearance: clearance < 400000 ? clearance : undefined,
+        }
+        const frame = {
+          ...session,
+          settings: { ...session.settings, preset },
+          flight,
+          view: 'chase' as const,
+        }
+        const eye = pose(craft, 'chase', 1.6, 51, 0, 0, undefined, true, flight)
+        expect(view.update(frame, eye, 800)).toBe(true)
+        view.submitted()
+        scene.updateMatrixWorld()
+        expect(globe.visible && sphere.visible).toBe(true)
+        expect(world.stats().altitude).toBeCloseTo(globe.position.length() - radius, 6)
+        const line = new Vector3().subVectors(position, eye.position)
+        const ray = new Raycaster(new Vector3(), line.clone().normalize(), 0, line.length())
+        expect(ray.intersectObject(sphere, false)).toHaveLength(0)
+        // An eye inside the sphere also misses the front faces. Require a closed floor.
+        ray.set(new Vector3(), globe.position.clone().normalize())
+        ray.far = Infinity
+        const floor = ray.intersectObject(sphere, false)[0]
+        expect(floor?.distance ?? 0).toBeGreaterThan(camera.near)
+        if (clearance === 400000) expect(sphere.scale.x).toBe(radius)
+      }
+    } finally {
+      view.dispose()
+      map.dispose()
+    }
+  },
+)
 
 test('a frozen view can upload the full Earth behind its compact globe until promotion', () => {
   const slot = createReservations().reserve('high')
