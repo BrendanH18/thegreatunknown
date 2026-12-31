@@ -516,7 +516,7 @@ it('never expects the ground later than an integration with every other body', (
     if (clearance(ship.position, time) < 60) continue
     tree.sample(time)
     const span = 1800
-    const guard = createGroundGuard(surface, tree.sources)
+    const guard = createGroundGuard(surface, tree)
     const { x, y, z } = ship.velocity
     const energy = (x * x + y * y + z * z) / 2 - body.mu / norm(ship.position)
     const full = 240_000 / 24_000

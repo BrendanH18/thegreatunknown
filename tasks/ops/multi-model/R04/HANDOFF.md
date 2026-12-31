@@ -5,8 +5,10 @@ Repairs M04.1, M04.2, M04.3, M05.5, M05.6, M12.1 and M02.2. Built on
 found ten more problems. They are repaired on top of it and tested in Boat
 `bx_x2kdw469`. See **After the review** below. The recheck of `a7ab3823`
 found one more fault in the guard. That repair was tested in Boat
-`bx_e5dqfxkx`. See **After the recheck**, which replaces the older figures for
-the guard's cost and its false stops.
+`bx_e5dqfxkx`. See **After the recheck**. The recheck of `3d688274` then found
+clear orbits that were told to thrust. That repair was tested in Boat
+`bx_tcqyxz2w`. See **After the second recheck**, which replaces the older
+figures for the guard's cost and its false stops.
 
 ## What changed
 
@@ -222,6 +224,65 @@ A 200 km orbit needs no reads.
   repeats, and in 7 of 20 on `a7ab3823`. Every case that opened passed.
 - Typecheck, ESLint, Prettier on the changed files and the bundle passed.
 
+## After the second recheck
+
+The guard no longer subtracts a worst case from the clearance. It follows the
+path that the ship will really take.
+
+| Item | Repair | Test that fails on `3d688274` |
+| --- | --- | --- |
+| F · A clear orbit is told to thrust | The search adds the pull of the other bodies to each conic step. The bound and its comment are gone. | `groundArrivals`: four arrivals flown down by Autopilot |
+| Kepler orbits meet ground that the real path clears | At 1,000× and above, a stretch whose Kepler orbit meets the ground is flown with every body's pull instead, and that path decides. | `groundArrivals`: ground that only a Kepler orbit meets |
+| A fall counted as confirmed without a word | When an approach stop came in the same tick as the slowdown, the pilot saw only **approach** and could warp into the ground. The warning now still follows. | `groundArrivals`: another stop came first |
+
+The Phobos case is left as it was. The guard only looks at the body whose frame
+the ship is in, and a second body needs more than a few lines.
+
+### Screens after the last source change
+
+Unpowered flights in the flight loop, warping on after every stop. A false stop
+is one with no contact in the next 20 minutes.
+
+| Screen | Flights | Contacts | Not slowed | False stops |
+| --- | --- | --- | --- | --- |
+| 93 normal arrivals, Autopilot to 30 km, three orbits at 100× | 93 | 9 | 0 | 0 |
+| Low orbits over 18 airless moons, 100× | 885 | 323 | 0 | 0 |
+| The same over Ariel, 100× | 244 | 158 | 0 | 1, gear cleared by 0.1 m |
+| The same over the moons, 1,000× to 100,000× | 1,103 | 10 | 0 | 1, gear cleared by 18 m |
+| Low orbits in eight compact systems, 100× to 100,000× | 558 | 132 | 0 | 0 |
+
+- The shortest notice for a ship already in warp was 66 s. Some starts were
+  closer than that. Their first request to warp was refused with the reason.
+- No flight was asked twice about one fall.
+- **Following the hint.** 15 s to notice, 25 s to turn and 5 s of full thrust
+  cleared the pass in all 169 flights that got the hint. Without a burn
+  168 of them hit and one cleared by 0.1 m. All 169 then met the ground on the next pass, with a new warning.
+  Five seconds only buys an orbit. With 20 s, 9 of 16 stayed clear.
+
+### Cost of a check
+
+| Orbit | 100,000× | 10,000× | 1,000× | 100×, average per tick |
+| --- | --- | --- | --- | --- |
+| Moon, 6 km | 155 reads, 0.49 ms | 28, 0.11 ms | 17, 0.08 ms | 0.4, 0.002 ms |
+| `gen/1/11,-2,2/0`, 32 km | none, 0.20 ms | none, 0.12 ms | none, 0.12 ms | none, 0.004 ms |
+| `gen/1/11,-1,0/0`, 54 km | none, 0.10 ms | none, 0.06 ms | none, 0.05 ms | none, 0.004 ms |
+| `gen/1/11,-1,1/0`, 56 km | none, 0.04 ms | none, 0.04 ms | none, 0.03 ms | none, 0.002 ms |
+| `gen/1/11,-2,2/0`, 12 km | 716 reads, 2.2 ms | 297, 1.0 ms | 254, 0.9 ms | 4, 0.02 ms |
+| The last one on `3d688274` | 1,874 reads, 4.8 ms | 1,500, 3.7 ms | 1,508, 4.5 ms | 1,330, 3.3 ms |
+
+A whole tick that skims a compact planet at 100,000× takes about 35 ms on the
+sandbox, as on `3d688274`. That is the orbit stepper's own terrain search.
+
+### Checks
+
+- On `3d688274` all six cases in `groundArrivals` fail. The Miranda, Mimas and
+  Rhea tests are unchanged and pass.
+- Unit: the 173 files from before and the new one, 2,638 passed and 1 skipped.
+- Browser: flight-warnings, impact-alerts, landing-controls, landing-flight,
+  manual-coast and all autopilot specs. Chromium passed 49 of 49. WebKit passed
+  45 and skipped the usual 4.
+- Typecheck, ESLint, Prettier on the changed files and the bundle passed.
+
 ## Results for `99605e22`
 
 - Before: 22 of 95 cases in the related unit files failed on the old source.
@@ -277,7 +338,10 @@ A 200 km orbit needs no reads.
   the ground works, and the slowdown now says so.
 - One confirmation covers any ground within about two minutes of the first, so
   two ridges on one descent ask once.
-- A pass that clears the ground by less than about 6 m can still be slowed.
+- A pass that clears the ground by a few metres can still be slowed.
+- A short burn away from the ground clears this pass, but often not the next.
+  The game warns again before that one.
+- A ship in the frame of Mars that starts beside Phobos can still warp into it.
 - The second burn of a pair can be refused on a nearly empty tank, because
   5 m/s must be left (C in the recheck). Left as it is.
 - On very low hops the whole flight is inside the 60 s, so each hop asks once

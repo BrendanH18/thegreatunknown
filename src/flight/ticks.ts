@@ -90,7 +90,7 @@ export function createTicks(
   const planning = createPlanning(ship, nav, dynamics, warpRates, canCoast, begin)
   const sim = telemetry(dynamics, nav, ship, surface)
   const entry = createEntry(ship, thermal)
-  const ground = surface && createGroundGuard(surface, dynamics.sources)
+  const ground = surface && createGroundGuard(surface, dynamics)
   const visual = telemetry(dynamics.presentation, nav, ship, surface)
   let time = epoch
   let rounding = 0
@@ -431,10 +431,17 @@ export function createTicks(
       // A selected rate must be safe before the first solver request.
       realTime = requiresRealTime()
       let rate = powered || trial || margin <= 0 || pointing() || realTime ? 1 : nav.warp
+      let rails = rate >= 1000
       if (rate === 1) ground?.reset()
       else if (ground && !computer) {
         const span = seconds * rate
-        const left = groundLeft(span + 1, rate >= 1000)
+        let left = groundLeft(span + 1, rails)
+        // The other bodies can lift a ship clear of the ground that its
+        // Kepler orbit meets. Fly this stretch with their pull and see.
+        if (rails && left <= span) {
+          rails = false
+          left = groundLeft(span + 1)
+        }
         if (left === Infinity) ground.accepted = false
         else if (left <= Math.min(span, margin) && !ground.accepted) {
           falling = ground.accepted = true
@@ -443,7 +450,7 @@ export function createTicks(
         }
       }
       if (rate === 1) ports?.guard(time)
-      const canUseRails = !powered && rate >= 1000
+      const canUseRails = rails && rate >= 1000
       braking = nav.warp > 1 && margin <= seconds * rate
       const interval = trial?.seconds ?? (rate > 1 ? Math.min(margin, seconds * rate) : seconds)
       const requested = realTime ? Math.min(interval, 1 / 60) : interval
@@ -514,6 +521,8 @@ export function createTicks(
     stats.reason = step.reason
     if (braking && step.reason === 'normal' && !computer)
       stats.reason = falling ? groundReason : 'approaching burn'
+    // Something else stopped the ship first, so the pilot hasn't seen it.
+    if (ground && falling && stats.reason !== groundReason) ground.accepted = false
     destroyed = ship.integrity <= 0
     if (destroyed) stats.reason = 'hull destroyed'
     if (
