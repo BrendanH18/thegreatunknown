@@ -202,6 +202,10 @@ Astra fixed all five at `6d355750`. Two limits stay: a third unresolved
 upload displaces the oldest marker, and one unreadable cloud file still delays
 retries. V05 does a narrow recheck before the merge.
 
+V05 approved `6d355750`. No path lost a flight in 188 mixtures of head, queue
+and reply compared with the previous build, 170 identical and 18 changed as
+intended. **Merged.**
+
 ## Integration notes
 
 - `leavingAction` in src/ui/index.ts (R03) says "Landing → To orbit". Use

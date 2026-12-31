@@ -300,3 +300,97 @@ focus now goes to **Back to flights** instead of the message.
 Live accounts, the hosted store, native Safari, real phones and a real screen
 reader. My probes use the real save, resume and panel modules in a bare page.
 The full game is covered by the browser specs.
+
+# Recheck of 6d355750
+
+**Verdict: approve.** No path I tried loses or overwrites a flight, and I
+found no new defect. R1 to R4 are fixed in the game. The unreliable
+test (R5) passed every run.
+
+The sandbox's source, tests, tools and public files have the same Git tree
+hashes as `6d355750`. "Old" below means `9680c694`, built from the same
+sandbox.
+
+| Finding | Result | What I saw |
+| --- | --- | --- |
+| R1. Second restore forgets the upload | Fixed | Ceres, Mars, Ceres while Moon was delayed: Continue opens Ceres, and the cloud holds Ceres, Moon, Ceres. Both engines. |
+| R2. One unreadable file stops every flight | Fixed | Sandbox uploads and Earth is flagged. After a reload the cloud list is shown, and Keep device save publishes the Earth flight. Both engines. |
+| R3. Refused marker checked on every pass | Fixed | Twenty passes made one download and one replay. Ten more edits made none. Both engines. |
+| R4. Failed retry not announced | Fixed | "Checking saves…" and then "Sync paused · Will retry online", once each, on two retries in a row. Focus stays on the message. Both engines. |
+| R5. Late-restore test | Fixed | 10 of 10 in Chromium and 10 of 10 in WebKit, plus once each in the full run. A very slow machine could still push Moon out of the three kept versions, which I did not see. |
+
+The limit stated in the handoff remains: three unanswered uploads on one
+parent still displace the oldest, and Continue then opens Moon. Ceres stays
+as the backup and the second cloud version.
+
+## The restructured sync loop
+
+I ran 188 mixtures through the old and new builds, two passes each, and
+compared every request, label and stored key. They cover the cloud head
+(none, or with the queued, the marker's or another digest), the base (none,
+the head or another version), a queued save or none, the marker (none, latest
+or previous), and the cloud's replies.
+
+- 170 are identical. They include a queued save with no cloud head, an equal
+  digest under a different ID, and every `available` or `conflict` label
+  after a normal reply. 401 and 429 also behave as before.
+- 18 differ, all as intended. In 6, a 409 removes just the refused attempt,
+  so the second pass only lists. In 12, a 503 on the check now leaves the
+  history visible and labels the flight `conflict` if a save is queued, or
+  `inspect` if not. The old code left both empty.
+- The device flight was unchanged in all 188.
+
+## Markers
+
+- **Refusals.** `refused` matches one request ID inside one transaction. The
+  other attempt was kept in both positions. In a two-tab run, tab 2 sent
+  Venus while tab 1 still waited for Moon's refusal. Venus's marker survived.
+- **A refused request that had been stored.** The server answers 409 only if
+  that version is no longer one of the three kept, so the current head cannot
+  be ours. Dropping the marker is safe. With trimmed history the cloud was
+  unchanged and A was offered the cloud save.
+- **Keeping the marker after a restore.** A marker alone never confirms
+  anything. It needs the same parent, the same digest, an older local
+  revision and a receipt whose ID is the current head. A successful upload,
+  a new parent or Keep device save removes or ignores it.
+
+## After one unreadable file
+
+- With Earth unreadable and a new Sandbox save every 4 seconds for 36
+  seconds, there were two passes and six requests. Sandbox uploaded in both.
+  Retries back off from 5 seconds to 2 minutes, far below the request limit.
+- The panel says "Sync paused · Will retry online". That is honest, since
+  sync is incomplete and will retry, and it never said "up to date". It does
+  not say that only Earth is affected.
+- Until the file is readable or the pilot chooses, Sandbox uploads wait for
+  each retry, so they can lag by up to 2 minutes. Device saves are immediate.
+- Continue now shows the choices with "Could not confirm your latest cloud
+  saves", and the device flight is offered. When the file became readable
+  both flights synced by themselves.
+
+I don't count any of these as defects.
+
+## Tests
+
+- **Unit files:** 406 passed, 1 skipped. **Type checks:** passed.
+- **PostgreSQL files:** 50 of 50, and my 15 rounds of concurrent replays.
+- **My two-device orders:** 19 of 19 in WebKit and 18 of 19 in Chromium. The
+  other stopped when the browser tab crashed during setup, before the steps
+  under test. It then passed 4 of 4.
+- **Random sequences:** 41 in Chromium, no faults.
+- **Replay, account, tab and 429 probes:** passed in both engines. Mixed
+  versions with `9680c694` and the live game passed in Chromium. My first run
+  of those four failed because I had not built the live copy yet.
+- **Browser specs, both engines:** `flight-cloud`, `browser-transfer` and
+  `save-safety`, with none of my probes alongside. 107 passed, 1 skipped by
+  design, none failed.
+
+## Not covered
+
+Live accounts, the hosted store, native Safari, real phones and a real screen
+reader. The two-device and mixture probes use the real save, resume and panel
+modules in a bare page. I did not rerun ESLint, `flight-sync`,
+`flight-resume`, `transfer-identity`, `autosave-race` or `flight-menu-backup`,
+and ran no random sequences in WebKit this time.
+
+Sandbox `bx_5jtsg7z7` is stopped.
