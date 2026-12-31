@@ -96,3 +96,18 @@ M02.1 partly. I checked the three must-fix findings in the source.
 | 5. Titan's throttle advice flips halfway up | Fix. It costs 1,900 kg. |
 | 6. To orbit is advised while climbing too fast | Fix. |
 | 7. The HUD drops the Survey course step | Fix. This is the known R03 gap. R02 has finished its own edits to `src/ui/index.ts`. |
+
+## R01 recheck (Astra, 727985f1)
+
+Changes needed again, all in the "More ↓" cue and the forced-colour chart.
+The tutorial result, landing header, Maps directions, resize and media query
+faults are fixed. Neon wrote the corrections but reached its usage limit, so
+Opus makes this last one. Astra stays the reviewer.
+
+| Finding | Decision |
+| --- | --- |
+| The landing cue is clipped, or takes space from the mode buttons | Fix. The cue must never change the layout. |
+| The Orbit cue causes a resize loop error in WebKit | Fix, same cause. |
+| The landing cue creates its own overflow | Fix, same cause. |
+| Chart ink in light forced colours, and after a theme switch | Fix. |
+| Journal confirmation shows raw Autopilot directions once R07 lands | At integration. |

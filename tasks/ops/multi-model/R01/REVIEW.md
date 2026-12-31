@@ -197,3 +197,121 @@ its intended hidden heading. The following two checks should also fail.
   cases failed first on the Maps lookup in Chromium. The isolated label
   check above distinguished what they actually protect. The separate
   existing finite-burn comparison failed on R01 in both engines.
+
+## Recheck of 727985f1
+
+**Verdict — changes needed.** Close and Cut are safe again and the lesson
+keeps its result. Two issues block approval. The landing cue disappears
+behind the deck edge on a short phone, and a resize error intermittently
+fails the existing WebKit burn test.
+
+Checked the changes since `b9e47b78` against the matching source and test
+trees in Boat `bx_xt3sksg5`. The earlier handoff describes the first repair.
+
+| Earlier finding | Recheck |
+| --- | --- |
+| 1. Close moves onto Cut | **Fixed.** At 568×320, Close stayed at (181,111) and Cut at (137,111) through scrolling. Tapping the former Close position closed the deck and left surface assist on in Chromium and WebKit. |
+| 2. Erased tutorial result | **Fixed.** Both engines retain the predicted and measured 35.4 km gain. I also kept [the completed lesson](V01-727985f1/lesson.jpg) open through seven chart sizes and seven HUD sizes. The number stayed put and the directions changed correctly. |
+| 3. Three missing Maps directions | **Fixed.** Ground truth offer, summary, active step and HUD, the recovered Mars solar coast and the Stormwatch high-orbit quote all include Maps at 390×844. |
+| 4. Per-frame media queries | **Fixed.** One list for the whole tutorial through 60 Replay frames, including all resizes. The chart uses one separate forced-colours query. |
+| 5. 1200–1319 px label mismatch | **Fixed.** The Moon path starts with Maps at 1200, 1280 and 1319 px. At 1320 px the direct label is visible. The height switch works at 510/511 px in both engines. |
+| 6. Stale open directions | **Fixed.** Mission, Survey guide and high-orbit quote switched both ways without closing or changing tabs. |
+| 7. False cues | **Fixed at 360×670** in four resizes across two engines. **Partly fixed at 320×480.** The cue now hides at Field log, but its text is also invisible at the top. A separate size still produces unnecessary scrolling. |
+| 8. Forced colours | **Speaker fixed. Scale partly fixed.** At 360×640 and 1366×768 the speaker now contrasts in both themes. A fresh plot has a readable scale, but it keeps the old ink when the theme changes. The light theme also loses a body label. |
+| 9. Ineffective tests | **Both fixed.** With only the Maps name and label restored in the browser against `891ea1cc`, Chromium failed the [actual text fit](../../../../tests/e2e/autopilot-hud.spec.ts#L288) and the [actual Moon instruction](../../../../tests/e2e/flight-menus.spec.ts#L148). Both tests pass on the repair in both engines. |
+| Existing finite-burn comparison | **Partly fixed.** The numerical and wording assertions now pass. Chromium passed once. WebKit failed once and passed two unchanged reruns. See B below. |
+
+### A. Must-fix — short phones lose the landing cue or part of the control row
+
+Open `/play?seed=1&body=moon&lat=15&lon=112` and let Rate assist settle.
+Keep the controls at the top, then open Auto. The pilot should see More
+whenever actions are below the fold and have a full row of touch targets.
+
+* At [320×480](V01-727985f1/landing-320x480.jpg) the deck ends at y=474.
+  The 21 px cue begins at y=470. Only its top edge fits, with none of its
+  lettering visible. Opening Auto clips the entire cue. The tools still
+  have 317 px of content in 46 px. Reproduced in 2/2 engines. The
+  [new test](../../../../tests/e2e/landing-controls.spec.ts#L227) passes
+  because a clipped element can have a visible CSS box. Check its actual
+  intersection with the deck and the controls' hit area.
+* At [320×568](V01-727985f1/landing-320x568.jpg) only 31 px of each
+  44 px mode button fit in both engines. Chromium also exposed only 27 px
+  at 360×550. The pre-repair game exposed all 44 px at both sizes. The
+  centres remained tappable. During ten held Rate and Auto presses over
+  five sizes I saw no cue transition or button movement before release.
+
+The [nonshrinking row](../../../../src/ui/landing.css#L178) takes space
+that the [short portrait height rules](../../../../src/ui/landing.css#L417)
+already reserve for readings and the minimum control row.
+
+### B. Must-fix — changing the Orbit cue inside its observer can fail WebKit
+
+At 880×540 start the lesson, scan, collect and open Orbit. Enter 11 for
+Prograde, use Show control, correct it to 10 and promptly tap Add burn.
+The comparison should appear without a page error. WebKit emitted
+“ResizeObserver loop completed with undelivered notifications.” The
+[existing error handler](../../../../tests/m6-onboarding/burn.pw.ts#L14)
+failed the test at the [preview capture](../../../../tests/m6-onboarding/burn.pw.ts#L99)
+in 1/3 regular runs. The lesson can continue in the game.
+
+In three quick instrumented reproductions the editor measured 435 px
+when the [observer](../../../../src/ui/readings.ts#L104) hid More.
+The [forecast row](../../../../src/ui/orbit.css#L15) then needed one
+less line, growing the [observed editor](../../../../src/ui/orbit.ts#L139)
+to 453 px. All three raised the error. Keeping the cue out of layout
+with a test-only CSS override gave 0/3 errors. Three extra runs without
+observer instrumentation and three with a short delay also gave 0/3 each.
+This is timing-sensitive. I saw no sustained flicker or lost burn.
+
+### C. Minor — the landing cue can create its own overflow
+
+In the same lunar hover, resize from 1024×540 to 1024×610 while at the
+top. All tools fit without a cue. Instead More leaves 299 px for 313 px
+of content. Scroll to the end once and the same content fits at 313/313,
+scroll position zero. The header moves down 7 px. Repeated 2/2 times in
+each engine. [The height subtraction](../../../../src/ui/readings.ts#L106)
+only applies to a descendant of the scroller. The landing cue is a
+[sibling of the tools](../../../../src/ui/landing.ts#L205).
+
+### D. Minor — light forced colours obscure Earth and chart ink goes stale
+
+In Chromium at 1366×768, enable light forced colours and open Maps →
+Orbit. [Earth is black on the dark core](V01-727985f1/orbit-light.jpg)
+in 2/2 fresh light openings. [The scale colour](../../../../src/ui/orbitPlot.ts#L175)
+also paints [the name over the fixed dark gradient](../../../../src/ui/orbitPlot.ts#L223).
+Keep contrasting ink for that surface. With Orbit still open, switch
+from light to dark or the reverse. The [scale disappears](V01-727985f1/orbit-theme-change.jpg)
+because the [cached drawing](../../../../src/ui/orbitPlot.ts#L115) keeps
+the prior colour. Reproduced in both directions with the ordinary game
+clock. Resizing or reopening restores contrast.
+
+### Other checks and integration notes
+
+* Six focused unit files passed 85/85. The corrected Moon and Disengage
+  tests and the landing header test passed 6/6 across Chromium and WebKit.
+  The [compact Maps label](V01-727985f1/maps.jpg) uses 12 px type inside
+  a 44×44 px button at 320×480, 320×568 and 360×600. Corners hit the
+  button and centre taps opened the picker in both engines.
+* I created and disposed six sets of the real mission, survey and port
+  panels. All 18 listeners used abort signals. Only the three live
+  panels received a width change and none received changes after disposal.
+  In 27 forced-colour plot draws I counted 27 computed-style reads
+  totalling 4.97 ms including colour resolution. No further reads in
+  steady 30-frame samples or in normal colours. These are Boat timings.
+* I checked the [adapter](../../../../src/ui/readings.ts#L85) against
+  61 literal or template occurrences and four phrases from the other
+  repairs. No doubled Maps or incorrect status substitutions appeared.
+  Keep the raw instruction and adapt it on display and breakpoint changes.
+  Use the exact form `Autopilot → …` for navigation. The other recognised
+  forms are `in Autopilot`, `Autopilot · Review…`, `Autopilot · Check…`
+  and `Autopilot for …`. Only the arrow form strips an existing Maps
+  prefix on desktop. Do not prefix engagement, warp or interruption status.
+* **R03** (`6950336a`) already uses the recognised Earth return arrow
+  path. **R06** (`07acde60`) should keep “Autopilot off · Re-engage …”
+  and “Disengage Autopilot” as status and direct action copy. **R07**
+  (`69955206`) needs attention on integration. Its engine warning uses
+  the recognised Moon path, but the [upgrade confirmation](../../../../src/ui/journal.ts#L128)
+  writes the detail directly into both the paragraph and its accessible
+  description. Adapt both together on open and resize, or use the
+  universally available Maps → Autopilot path there. This is a source
+  integration note. The three other repairs were outside the tested build.
