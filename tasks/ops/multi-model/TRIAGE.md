@@ -176,6 +176,11 @@ Changes needed at `07acde60`. All three original findings are fixed.
 | A "this flight only" setting reverts by itself | Fix. The repair caused this. |
 | Same-tab links lose rewards | Leave. Not new, and the flight view warns beforehand. |
 
+Astra corrected all five at `cfa1a622` and flew the new advice to a saved
+flight from 500 m and from 25 m over the Moon in both engines. The lead read
+the change and found nothing wrong. V06 rechecks it. The Sign out warning
+still has to be tried together with R05's `clerk.ts` after both are merged.
+
 The full browser runs on `727985f1` confirm the recheck. The 22 e2e specs
 passed in Chromium (135) and all but one in WebKit (130 passed, 4 skipped).
 The port panel passed (38). Five onboarding cases failed: four on the squeezed
