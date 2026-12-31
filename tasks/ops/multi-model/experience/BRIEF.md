@@ -68,3 +68,16 @@ judge it.
   3. What works and should be kept.
   4. What you can't tell without real people.
 - Your final message repeats points 1 and 2 in full.
+
+### Reading the captures
+
+- The evidence is not in Git. Read it at the absolute path in your task, and
+  don't write there. Name pictures as `O2/38-overshot.jpg`.
+- **Waits at 1× look longer than they are.** Software graphics run at two or
+  three frames a second, and the game clock falls behind the wall clock. A
+  countdown of 60 game seconds took about 170 real seconds. On an ordinary
+  computer it takes about 60. Judge 1× waits by the game clock on the screen,
+  and time spent in menus or reading by the wall clock. Slow frames say nothing
+  about how the game looks in motion.
+- Operators read and act faster than people do, and they take notes in between.
+  Their times are lower bounds for reading.
