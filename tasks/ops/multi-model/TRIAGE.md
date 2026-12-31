@@ -53,3 +53,4 @@ goes to a builder. IDs are the card and the finding number in its report.
 | M08.2 The Great Unknown runs out of Survey targets | Same as M07.4 | Found independently by two models. |
 | M11.1 Earth Return can never be prepared on a slow connection, and retries start over | Fix | Confirmed in source. A 20 second limit covers the whole download, even while data arrives. |
 | M11.2 The loading screen says "You can wait", then gives up | Fix | Confirmed in source. The same kind of limit on each Earth map. |
+| R03 gap: on small moons the flight view shows the impact warning in place of the Survey course step | Fix after R02 lands | Needs src/ui/index.ts, which R02 owns. Goes with M03.4 in R10. |
