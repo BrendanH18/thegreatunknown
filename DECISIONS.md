@@ -1394,8 +1394,13 @@ The [triage](tasks/ops/multi-model/TRIAGE.md) has every finding and reason.
   real loss or an unknown cause. Name only an event that the save follows.
 - Warn on the path to an escape, while the free tow can still reach the ship.
   With a moon of the same body as the target, wait until the path is well past
-  it, so that a hand-flown transfer isn't interrupted. Sandbox refuels
-  anywhere and doesn't warn.
+  it, so that a hand-flown transfer isn't interrupted. Once shown, keep it
+  until the engine stops or turns against the path. Sandbox refuels anywhere
+  and doesn't warn.
+- While Autopilot flies a transfer, ignore the periapsis around any body but the
+  destination. The next body bends the path before it becomes the primary.
+- Never offer a later time for the first burn of the Moon course. It would spend
+  most of the tank and miss the Moon.
 - Rehearse a turn before arming the pilot's own burn. Refuse only what guidance
   itself would miss.
 - Quote real minutes beside **Engage** as a range at the default coast speed.

@@ -2669,3 +2669,14 @@ and tested.
 | F5 Fuel warnings | `2c2913e7` | [V5](../tasks/ops/multi-model/fixes/F5/REVIEW.md) | No escape warning with the Moon as target |
 | F6 Trip minutes | `042251a3` | [V6](../tasks/ops/multi-model/fixes/F6/REVIEW.md) | Range too narrow between moons |
 | F7 Links with tags | `600b86cb` | [V7](../tasks/ops/multi-model/fixes/F7/REVIEW.md) | beehiiv's tag. The lead also dropped a needless length limit |
+
+The combined build, checked against `9280d61d` and then correction by correction:
+
+| Check | Source | Result |
+| --- | --- | --- |
+| [S1](../tasks/ops/multi-model/fixes/S1/REVIEW.md) Opus, whole build | `16a8e978` | Approve with small corrections, two sentences |
+| [S2](../tasks/ops/multi-model/fixes/S2/REVIEW.md) Opus, lost progress | `16a8e978` | Approve with small corrections. No stored save lost |
+| [P1](../tasks/ops/multi-model/fixes/P1/PLAY.md) Astra, new guest | `16a8e978` | One fault, a false impact warning |
+| [P2](../tasks/ops/multi-model/fixes/P2/PLAY.md) Astra, phone | `16a8e978` | Three faults, corrected |
+| [P3](../tasks/ops/multi-model/fixes/P3/PLAY.md) Astra, by hand | `16a8e978` | Two corrected, one older fault left open |
+| [S3](../tasks/ops/multi-model/fixes/S3/REVIEW.md) Opus, corrections | `6fc8d5c3` | Approve with small corrections, applied in `59fd9c12` and `5f1eaa16` |

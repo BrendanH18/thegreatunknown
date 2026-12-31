@@ -2136,5 +2136,29 @@ has the cards, with a handoff and a review beside it for each fix.
 - **Autopilot** shows **Time to fly** in real minutes, and **Burn left** counts down.
 - Shared locations open directly when a post adds campaign tags.
 
-The combined build still needs its full test run, a playthrough and a sign-off.
+Astra then played the combined build as a new guest, on a phone and by hand, and
+Opus reviewed it as a whole and for lost progress. Their
+[reports](tasks/ops/multi-model/fixes/PLAY.md) led to these corrections:
+
+- **Leaving Earth · Cut engine** lasts until the engine stops or turns against the
+  path. It used to end when the tow was lost, 2 s in with the Moon as target.
+- The Autopilot trip to the Moon no longer shows a false impact warning. The Moon
+  bends the path before it becomes the primary.
+- The flight saves as soon as a burn ends, and **Fly from Earth** waits for the
+  landing to be stored.
+- A late first burn of the Moon course is cleared, never moved later.
+- After a crash the save line says that autosave has stopped, and Saved flights
+  gives its station advice once.
+
+The full run on `5f1eaa16` passed 23 of 24 jobs. In the last, one Chromium test
+of a paused countdown ran out of time while its sandbox was starved: the tests
+around it took 4 to 6 times as long as usual. It then passed 10 of 10 repeats.
+
+Still open, and older than the fixes:
+
+- **Target Earth** shows during a Moon trip when Earth is unscanned.
+- Trimming the course from Pluto to Charon waits about 12 minutes at 1×.
+- A leftover plan silences the escape warning.
+- The touch camera test uses half of its 30 s limit.
+
 Nothing is pushed.
