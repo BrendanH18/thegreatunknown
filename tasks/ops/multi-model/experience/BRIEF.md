@@ -79,5 +79,8 @@ judge it.
   computer it takes about 60. Judge 1× waits by the game clock on the screen,
   and time spent in menus or reading by the wall clock. Slow frames say nothing
   about how the game looks in motion.
+- That applies to O2, whose clock ran at about a third of real time. P08 checked
+  O1 against its countdowns: it ran at real speed, so its waits stand. O3 ran
+  about 10% slow.
 - Operators read and act faster than people do, and they take notes in between.
   Their times are lower bounds for reading.
