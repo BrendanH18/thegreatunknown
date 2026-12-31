@@ -101,6 +101,12 @@ recovered.
 | 2. No test for that, or for a stalled forecast download | Fix with 1. |
 | Damaged bytes with status 200 can be reused from the browser's cache | Leave. Older behaviour, rare. |
 
+Opus fixed both at `a1f425f0`. **Merged**, pending Neon's look at the change.
+A server error on another part of the return view still locks it until a fresh
+orbit, as it always did. The first pass had added "Check your connection" to
+that message, which is wrong for a server error, so the lead restored the
+original words.
+
 ## R03 review (V03, Astra)
 
 Changes needed at `6950336a`. M07.1, M07.3 and M07.4 are fixed, M07.2 and
