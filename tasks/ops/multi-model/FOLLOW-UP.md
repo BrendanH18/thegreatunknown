@@ -1,6 +1,6 @@
 # Next phase: the game through a player's eyes
 
-**Status: queued.** Start only when the current pass is complete. Do it once.
+**Status: started 31 December 2026.** Do it once. Shared brief: [BRIEF.md](experience/BRIEF.md).
 
 The owner asked for this on 30 December 2026 in T3 thread
 `43c323cf-73c9-4023-8fc3-2a18ba771cfb`: run it here once the current pass is
