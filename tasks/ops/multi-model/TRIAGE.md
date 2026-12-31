@@ -117,6 +117,14 @@ finished. Anything closer gets a caution and keeps its instructions.
 | F. The HUD names Refuel and To orbit before either works | Fix. |
 | G. 70 of 82 newly hidden Sandbox orders can be finished | Fix. Sandbox shows them with a caution. Exploration may keep hiding offers its own ship is unlikely to finish, but never tells an accepted order to abandon on an estimate. |
 
+Opus corrected A to G at `e05cb7c4`. Every order Astra finished in Sandbox is
+offered again with a caution. Exploration still hides 367 of the 368 as new
+offers, 15 of which a scripted pilot finished. "Landing controls → Auto → To
+orbit" wraps on narrow phones after "Impact risk", so that strip keeps
+"Landing →". V03 rechecks, with two questions from the lead: whether the
+remembered climb estimate can go stale between seeds, and whether 21 more
+Sandbox worlds can be finished at all.
+
 ## R01 recheck (Astra, 727985f1)
 
 Changes needed again, all in the "More ↓" cue and the forced-colour chart.
