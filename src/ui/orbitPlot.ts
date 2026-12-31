@@ -150,6 +150,17 @@ export function orbitPlot(canvas: HTMLCanvasElement) {
   }
 }
 
+let forcedColorsMedia: MediaQueryList | null | undefined
+function forcedColorsActive() {
+  if (forcedColorsMedia === undefined) {
+    forcedColorsMedia =
+      typeof globalThis.matchMedia === 'function'
+        ? globalThis.matchMedia('(forced-colors: active)')
+        : null
+  }
+  return forcedColorsMedia?.matches ?? false
+}
+
 function plot(
   surface: ChartSurface,
   { flight, body, leg, detail, cursor, safe, automatic, lesson }: OrbitView,
@@ -161,7 +172,7 @@ function plot(
   g.clearRect(0, 0, w, h)
   const gold = safe ? '#ffeb80' : '#ffc477'
   const blue = safe ? '#9bedff' : '#84d7ff'
-  const ice = '#d6e9fc'
+  const ice = forcedColorsActive() ? getComputedStyle(canvas).color || '#d6e9fc' : '#d6e9fc'
   const points = flight.trajectory!.points
   const { first, last } = leg
   const { vertices: local, near } = unfold(points, leg, -Math.atan2(h * 0.68, w))

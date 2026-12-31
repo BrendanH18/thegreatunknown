@@ -58,16 +58,36 @@ export function writeReading(node: Element, value: string) {
   else node.textContent = value
 }
 
-export function autopilotNested() {
-  return globalThis.matchMedia?.('(max-width: 1199px), (max-height: 510px)').matches ?? false
+const autopilotLabelHiddenQuery = '(max-width: 1319px), (max-height: 510px)'
+let autopilotLabelHiddenMedia: MediaQueryList | null | undefined
+
+function autopilotMedia() {
+  if (autopilotLabelHiddenMedia === undefined) {
+    autopilotLabelHiddenMedia =
+      typeof globalThis.matchMedia === 'function'
+        ? globalThis.matchMedia(autopilotLabelHiddenQuery)
+        : null
+  }
+  return autopilotLabelHiddenMedia
 }
 
-/** Align Autopilot path instructions with whether the toolbar shows its own button. */
-export function adaptAutopilotPath(text: string, nested = autopilotNested()) {
+export function autopilotNested() {
+  return autopilotMedia()?.matches ?? false
+}
+
+export function onAutopilotPathChange(listener: () => void, signal?: AbortSignal) {
+  const media = autopilotMedia()
+  if (!media) return
+  media.addEventListener('change', listener, signal ? { signal } : undefined)
+}
+
+/** Align Autopilot path instructions with whether the toolbar shows a labelled Autopilot button. */
+export function adaptAutopilotPath(text: string, nested?: boolean) {
   if (!text.includes('Autopilot')) return text
-  if (nested) {
+  const useMaps = nested ?? autopilotNested()
+  if (useMaps) {
     return text
-      .replace(/(?<!Maps → )Autopilot →/g, 'Maps → Autopilot →')
+      .replace(/(?<!Maps → )Autopilot (?=→|· (?:Review|Check)|for )/g, 'Maps → Autopilot ')
       .replace(/(?<!Maps → )in Autopilot\b/g, 'in Maps → Autopilot')
   }
   return text.replace(/Maps → Autopilot →/g, 'Autopilot →')
@@ -83,8 +103,11 @@ export function attachScrollCue(
   const resolve = typeof getScroller === 'function' ? getScroller : () => getScroller
   const refresh = () => {
     const scroller = resolve()
+    const ownHeight = scroller.contains(cue) && !cue.hidden ? cue.offsetHeight : 0
+    const fitsWithoutCue = scroller.scrollHeight - ownHeight <= scroller.clientHeight + 1
     const hidden =
       scroller.clientHeight <= 0 ||
+      fitsWithoutCue ||
       scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 1
     if (cue.hidden !== hidden) cue.hidden = hidden
   }

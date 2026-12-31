@@ -1158,6 +1158,12 @@
         width: 44px;
         font-size: 12px;
       }
+      & .maps svg {
+        display: none;
+      }
+      & .maps span {
+        font-size: 12px;
+      }
     }
     @media (width < 360px) {
       &:has(.flights) > .guidance {

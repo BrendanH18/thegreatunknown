@@ -94,7 +94,6 @@ export function createLandingPanel(
         <span><b class="ldBody"></b><small class="ldStatus" role="status"></small></span>
         <svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14"><path d="m2 5 5 5 5-5"/></svg>
       </button>
-      <span class="scrollHint" aria-hidden="true" hidden>More ↓</span>
       <button class="ldMark" aria-label="Surface mark" title="Coordinates and surface mark">
         <svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20">
           <path d="M5 18V2m0 1c4-4 6 3 11 0v8c-5 3-7-4-11 0"/>
@@ -106,6 +105,7 @@ export function createLandingPanel(
       </button>
       <small class="ldPausedLabel">Paused</small>
     </div>
+    <div class="scrollHint" aria-hidden="true" hidden>More ↓</div>
     <div class="ldReadings">
       <div class="ldMotion" role="group" aria-label="Pad gap and speeds relative to the ground">
         <div><small>Pad gap</small><b></b> <span></span></div>
@@ -203,7 +203,10 @@ export function createLandingPanel(
     tools = find('.ldTools')
   const readings = find('.ldReadings')
   attachScrollCue(
-    () => (deck.scrollHeight > deck.clientHeight + 1 ? deck : tools),
+    () => {
+      const overflow = getComputedStyle(deck).overflowY
+      return overflow === 'auto' || overflow === 'scroll' ? deck : tools
+    },
     find('.scrollHint'),
     lifetime.signal,
     [deck, tools, find('.ldCommands'), find('.ldAdjust')],

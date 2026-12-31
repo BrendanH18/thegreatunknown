@@ -250,18 +250,32 @@ test.describe('phone', () => {
     await expect(page.locator('#space')).toBeFocused()
   })
 
-  test('Disengage stays inside its button border at 360x640 and Maps stays visibly labelled', async ({
+  test('Disengage stays inside its button border at 360x640 with entry and replay lesson active', async ({
     page,
   }) => {
     await page.setViewportSize({ width: 360, height: 640 })
-    await open(page)
+    await page.addInitScript(() => {
+      localStorage.setItem('thegreatunknown.settings.v1', JSON.stringify({ scale: 0.5 }))
+    })
+    await page.goto('/play?mode=sol')
+    await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', { timeout: 30_000 })
+    await page.locator('.lessonSkip').tap()
+    const silent = page.getByRole('button', { name: /Fly silent/i })
+    if (await silent.isVisible().catch(() => false)) await silent.tap()
     const maps = page.getByRole('button', { name: 'Maps', exact: true })
     await expect(maps).toBeVisible()
-    await expect(maps.locator('span')).toBeVisible()
     await expect(maps.locator('span')).toHaveText('Maps')
-    await page.evaluate(() => window.autopilotHud.engage('coasting', 'Capture at Moon', 5000))
+    await maps.tap()
+    await page.getByRole('button', { name: /^Autopilot/ }).tap()
+    const dialog = page.locator('.tgu-autopilot[open]')
+    await expect(dialog).toBeVisible()
+    await dialog.locator('.places .chip', { hasText: 'Moon' }).first().tap()
+    const engage = dialog.locator('.engage')
+    await expect(engage).toBeEnabled({ timeout: 20_000 })
+    await engage.tap()
     const command = page.locator('.guidance .abort')
     await expect(command).toBeVisible()
+    await expect(page.locator('.tgu.with-entry')).toBeVisible()
     const fits = await command.evaluate((el) => {
       const box = el.getBoundingClientRect()
       const range = document.createRange()

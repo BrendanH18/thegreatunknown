@@ -1623,6 +1623,8 @@
     color: ButtonText;
     border: 1px solid ButtonBorder;
     & svg {
+      background: transparent;
+      box-shadow: none;
       filter: none;
     }
   }

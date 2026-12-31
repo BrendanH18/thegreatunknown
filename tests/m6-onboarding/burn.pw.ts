@@ -185,7 +185,7 @@ test('finite burn compares its committed turning radius to the one-burn forecast
   expect(text).toContain('3/3 · Fly')
   expect(text).toContain('Lesson complete')
   expect(text).toContain('You raised your apoapsis by 35.4 km')
-  expect(text).toContain('preview a Moon trip in Autopilot')
+  expect(text).toContain('preview a Moon trip in Maps → Autopilot')
   const manual = orbit(page).locator('.manualMoon')
   const instructions = manual.locator('summary')
   await expect(instructions).toBeVisible()

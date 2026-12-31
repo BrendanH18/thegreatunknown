@@ -1,5 +1,5 @@
 import type { CampaignHint as SurveyHint } from '../../game/campaignHint'
-import { adaptAutopilotPath, write as text } from '../readings'
+import { adaptAutopilotPath, onAutopilotPathChange, write as text } from '../readings'
 import css from './guide.css?inline'
 
 // Read-only advice from the current flight. Never retain its journal.
@@ -41,6 +41,11 @@ export function createSurveyGuidance(host: HTMLElement, returnTo: HTMLElement) {
     target = get('target')
   let dismissed = false
   let disposed = false
+  let rawReason = ''
+  const lifetime = new AbortController()
+  onAutopilotPathChange(() => {
+    if (!disposed && !root.hidden && rawReason) text(reason, adaptAutopilotPath(rawReason))
+  }, lifetime.signal)
   function expand(open: boolean) {
     body.hidden = !open
     toggle.ariaExpanded = String(open)
@@ -72,7 +77,8 @@ export function createSurveyGuidance(host: HTMLElement, returnTo: HTMLElement) {
     visible(toggle, !!hint)
     toggle.ariaDescription = hint?.title ?? null
     text(title, hint?.title ?? '')
-    text(reason, adaptAutopilotPath(hint?.reason ?? ''))
+    rawReason = hint?.reason ?? ''
+    text(reason, adaptAutopilotPath(rawReason))
     text(note, pilotNote)
     visible(note, !!pilotNote)
     text(target, hint?.targetId ?? '')
@@ -109,6 +115,8 @@ export function createSurveyGuidance(host: HTMLElement, returnTo: HTMLElement) {
   }
   function dispose() {
     disposed = true
+    lifetime.abort()
+    rawReason = ''
     root.onkeydown = null
     toggle.onclick = dismiss.onclick = null
     clear()

@@ -1,7 +1,7 @@
 import type { MissionBoard, MissionBrief, MissionCommand, MissionPanel } from '../core/contracts'
 import { missionPlans, rankFor, ranks, reportLimit, sameMission } from '../core/missions'
 import { missionPatch, rankPatch } from './missionArt'
-import { adaptAutopilotPath, attachScrollCue } from './readings'
+import { adaptAutopilotPath, attachScrollCue, onAutopilotPathChange } from './readings'
 import { tabCycle } from './tabCycle'
 import styles from './missionPanel.css?inline'
 
@@ -119,7 +119,7 @@ function briefing(brief: MissionBrief, section: Section) {
   hero.append(missionPatch(kind, bodyId), title)
   body.append(hero)
   if (brief.filed !== undefined) body.append(node('p', 'Filed ' + filed(brief.filed)))
-  body.append(node('p', result || brief.description, 'summary'))
+  body.append(node('p', adaptAutopilotPath(result || brief.description), 'summary'))
   const list = node('ol')
   steps.forEach((step, index) => {
     const done = index < completed
@@ -158,7 +158,15 @@ export function createMissionPanel(
   const pager = aside.querySelector('footer')!
   const [prev, next] = pager.querySelectorAll('button')
   const article = modal.querySelector('article')!
-  const scrollCue = attachScrollCue(article, modal.querySelector<HTMLElement>('.scrollHint')!)
+  const lifetime = new AbortController()
+  const scrollCue = attachScrollCue(
+    article,
+    modal.querySelector<HTMLElement>('.scrollHint')!,
+    lifetime.signal,
+  )
+  onAutopilotPathChange(() => {
+    if (modal.open && !disposed && selected && section !== 'Rank') showBrief()
+  }, lifetime.signal)
   const empty: MissionBoard = {
     active: null,
     merit: 0,
@@ -473,6 +481,7 @@ export function createMissionPanel(
     stats: () => ({ open: modal.open, section, page, count: rows.length }),
     dispose() {
       disposed = true
+      lifetime.abort()
       scrollCue.dispose()
       clearTimeout(timer)
       modal.close()

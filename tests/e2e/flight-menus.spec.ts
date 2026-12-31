@@ -130,12 +130,22 @@ test.describe('touch menus', () => {
   test('phone Maps label and Moon objective match the nested Autopilot path', async ({ page }) => {
     const skip = page.locator('.lessonSkip')
     if (await skip.isVisible().catch(() => false)) await skip.tap()
+    const silent = page.getByRole('button', { name: /Fly silent/i })
+    if (await silent.isVisible().catch(() => false)) await silent.tap()
     const maps = page.getByRole('button', { name: 'Maps', exact: true })
     await expect(maps).toBeVisible()
     await expect(maps.locator('span')).toBeVisible()
+    // Survey Earth and collect orbital dust so the Moon transfer objective appears.
+    await page.locator('.scan').tap()
+    await expect(page.locator('.scan .surveyAction span')).toHaveText('Collect', {
+      timeout: 20_000,
+    })
+    await page.locator('.scan').tap()
     await page.getByRole('button', { name: 'Select target' }).tap()
     await page.getByRole('button', { name: 'Moon', exact: true }).tap()
+    const objective = page.locator('.objectiveText')
     await page.setViewportSize({ width: 360, height: 640 })
+    await expect(objective).toHaveText('Maps → Autopilot → Fly to… → Moon', { timeout: 15_000 })
     await expect(page.locator('.maps span')).toBeVisible()
     const navFits = await page.locator('.tgu header nav').evaluate((nav) => {
       const r = nav.getBoundingClientRect()
@@ -149,5 +159,11 @@ test.describe('touch menus', () => {
       return r.right <= window.innerWidth + 1 && r.left >= 0
     })
     expect(narrowFits).toBe(true)
+    // At 1280px the Autopilot button label is hidden, so the path still starts with Maps.
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await expect(objective).toHaveText('Maps → Autopilot → Fly to… → Moon')
+    // At 1366px Autopilot shows its own label, so the path starts directly with Autopilot.
+    await page.setViewportSize({ width: 1366, height: 768 })
+    await expect(objective).toHaveText('Autopilot → Fly to… → Moon')
   })
 })
