@@ -473,3 +473,34 @@ build (`Let held thrust climb away from a bounce`):
 | WebKit `notices:210` | `/play` without scripts took over 30 s to load, once. Six of six pass alone. Cause unknown. |
 
 The other groups passed. Each corrected test passes alone. The complete run is repeated on `e26ce923`.
+
+## Combined sign-off, first round (`e26ce923`)
+
+Astra (V02) on the controls: still one blocker. Opus S1 (flying): block on one
+line of advice. Opus S2 (saves, menus, phone): approve, one finding worth
+fixing. The lead (Opus) made these repairs, so Astra and Neon review them and
+S1 checks them again.
+
+| Finding | Decision |
+| --- | --- |
+| V02.14, tray. A finger or mouse that holds Thrust through a bounce is dropped, because settling gear switched the tray off. The ship was lost. | Fixed. Contacts already down stay live while the gear settles, with the opposite button. A lift, Cut, pause, lost focus or firm landing ends them. `tests/e2e/held-climb.spec.ts` flies the Deimos bounce and fails on the old build. |
+| V02, observation. New key bindings from another tab stop the engine but leave Thrust lit | Fixed. |
+| S1.1. Execute in a hover says "Cut landing controls before planning a burn". Doing so loses the ship. The autopilot says the same. | Fixed. Cut is only advised in a safe orbit. Otherwise "Landing controls are flying · Reach orbit before …". |
+| S1.2. "Press again to warp" outlasts a change to Rate | Fixed. |
+| S1.3. Under thrust near the ground each press asks for another one | Fixed. It says "No warp under thrust". |
+| S2.1. Above the Moon and Mars the guide sends a low tank to the ground, because it assumes that the station there has filled it | Fixed. The same estimate as on every other world. The Moon names Far Lantern. |
+| S2, minor 4. Two Autopilot directions keep "Maps →" when the toolbar widens | Fixed. |
+| S2, minor 1. On the pads without fuel to leave, the brief says Abandon and the HUD says Step outside | Left. Sampling still works. |
+| S2, minor 2. No retry button if the very first script fails | Left, as in the original. A reload works. |
+| S2, minor 3. Autopilot and System have no More tag | Left. Everything can be scrolled to and read. |
+
+## Second full run (`e26ce923`)
+
+| Failure | Cause |
+| --- | --- |
+| `planner`, twice | WebKit itself crashed while starting. All pass again on the same machine. |
+| WebKit `flight-warnings:87` | The press on Space was shorter than 100 ms on a fast machine, and so left the set throttle alone, by design. The test now holds longer. |
+| `landing-controls:295`, Chrome and Chromium | Its double tap took over half a second on a slow machine. The second tap met the empty panel. Both taps are now sent together. |
+| Chrome `landing-holds:49` | It looked for a notice after the four seconds that it stays. It now reads that first. |
+| Chrome `mode-start:722` | See below. |
+
