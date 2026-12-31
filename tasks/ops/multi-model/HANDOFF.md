@@ -109,7 +109,7 @@ software graphics on Boat.
 | Input, planner, release and device suites | Pass, but for one stall in WebKit |
 
 Two of the three failures were tests that looked at the wrong moment. They are
-corrected and pass five of five. The third is a stall in WebKit before any game
+corrected and pass in repeats. The third is a stall in WebKit before any game
 code runs. The original build has it too. Three other one-off failures in
 earlier runs have no known cause: two page loads that WebKit never finished,
 and one autosave from a second tab that took over a minute in Chrome. None came
