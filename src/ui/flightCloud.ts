@@ -199,9 +199,16 @@ function openPanel(
       }
     }
   }
-  function report(value: string) {
+  let showingSync = false
+  let announceRetry = false
+  function report(value: string, followSync = false) {
+    showingSync = followSync
+    // The header already announces sync changes. Keep other action
+    // results live, even after the message has mirrored the header.
+    if (followSync) message.removeAttribute('role')
+    else message.setAttribute('role', 'status')
     message.textContent = value
-    if (value) message.focus()
+    if (value && !followSync) message.focus()
   }
   function showBody() {
     direct = false
@@ -467,7 +474,9 @@ function openPanel(
               : 'The previous cloud copy is missing. Your local flight stays on this device.'
             : ['synced', 'available', 'conflict', 'inspect', 'missing'].includes(player.status())
               ? 'No cloud save yet.'
-              : 'Waiting for the cloud. Sync resumes automatically when connected.'
+              : player.status() === 'signIn'
+                ? 'Sign in again to check your cloud saves.'
+                : 'Waiting for the cloud. Sync resumes automatically when connected.'
         const current = card(
           choice
             ? 'Which flight should you keep?'
@@ -491,7 +500,7 @@ function openPanel(
               async () => {
                 await player.keepDevice(mode, state, null, signal)
                 showBody()
-                report(statusText[player.status()])
+                report(statusText[player.status()], true)
               },
             ),
           )
@@ -523,7 +532,7 @@ function openPanel(
                 async () => {
                   await player.keepDevice(mode, state, head, signal)
                   showBody()
-                  report(statusText[player.status()])
+                  report(statusText[player.status()], true)
                 },
               ),
             )
@@ -684,8 +693,11 @@ function openPanel(
     transfer.className = 'transfer-browser'
     retry = action(actions, 'Retry sync', () =>
       perform(async () => {
+        // A failed list request can return straight to the same offline
+        // status. Announce the first reply even if its text is unchanged.
+        announceRetry = true
         await player.refresh()
-        report(statusText[player.status()])
+        report(statusText[player.status()], true)
       }),
     )
   }
@@ -735,7 +747,10 @@ function openPanel(
     void showSaves()
   }
   function update() {
-    status.textContent = statusText[player.status()]
+    const text = statusText[player.status()]
+    if (announceRetry || status.textContent !== text) status.textContent = text
+    announceRetry = false
+    if (showingSync && message.textContent !== text) message.textContent = text
     if (retry) retry.hidden = player.status() !== 'offline'
     identity.textContent =
       player.email() ?? (player.status() === 'signIn' ? 'Sign in again to sync' : 'Pilot account')

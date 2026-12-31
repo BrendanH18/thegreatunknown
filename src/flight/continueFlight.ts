@@ -57,7 +57,14 @@ export function recentFlights(choices: OpeningChoice[], future = futureFlights(c
   const [first, second] = choices
   if (!first || choices.some((choice) => choice.review)) return
   if (!second) return first
-  if (future.length || choices.some((choice) => choice.savedAt === undefined)) return
+  // A local commit without a play date is a file import. Keep its Load
+  // action, but don't let it displace a dated flight. Unmarked legacy
+  // saves can still be newer, so they need the original chooser.
+  if (
+    future.length ||
+    choices.some((choice) => !choice.savedAt && !(choice.source === 'device' && choice.startCommit))
+  )
+    return
   if (first.savedAt !== second.savedAt) return first
 }
 
@@ -105,7 +112,9 @@ async function available(
     choices.push({
       mode,
       source: 'device',
-      ...(requested && header.seed === requested.seed && { startCommit: player.commitId(header) }),
+      ...((!requested || header.seed === requested.seed) && {
+        startCommit: player.commitId(header),
+      }),
       ...(mode === 'unknown' && header.seed !== null && { seed: header.seed }),
       ...player.details(header),
       load: async () => ({ kind: 'load', header }),

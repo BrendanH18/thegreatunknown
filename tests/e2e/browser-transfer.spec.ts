@@ -143,13 +143,22 @@ async function setup(page: Page) {
     game,
     account: guestDb + '/' + owner,
     history: () => storage.history(owner),
-    async publish(text: string) {
+    async publish(text: string, position?: 1 | 2) {
       const { mode, seed, time }: { mode: Mode; seed: number; time: number } =
         JSON.parse(text).header
-      const parent = (await storage.history(owner))[mode][0]?.id ?? null
+      const versions = (await storage.history(owner))[mode]
+      const parent = versions[0]?.id ?? null
+      const history = versions.map((v) => v.id).join(',')
       const result = await storage.save(
         owner,
-        { mode, seed, time, parent, request: randomUUID() },
+        {
+          mode,
+          seed,
+          time,
+          parent,
+          request: randomUUID(),
+          ...(position && { earlier: { history, position } }),
+        },
         await packFlight([Buffer.from(text)]),
       )
       expect(result).not.toBeNull()
@@ -734,7 +743,7 @@ test('skipping a backup keeps the full cloud history and leaves it eligible for 
     await page.goto(pilot.origin + '/account')
     await button(page, transfer).click()
     await expect(panel(page)).toContainText('Adds to earlier versions only')
-    await expect(panel(page)).toContainText('remove the oldest cloud version')
+    await expect(panel(page)).toContainText('remove 1 cloud version, the oldest')
     await expect(panel(page)).toContainText('Incoming · Landed on Moon')
     await button(page, 'Transfer selected').click()
     await expect(panel(page)).toContainText('1 flight uploaded. Skipped Sandbox.')
@@ -747,6 +756,60 @@ test('skipping a backup keeps the full cloud history and leaves it eligible for 
     expect(await pilot.files('sandbox')).toEqual([legacy(6), legacy(5), legacy(4)])
     expect((await flightStorage(page, 'sandbox', true))?.slot.digest).toBeUndefined()
     expect(await flightStorage(page, 'sandbox')).toEqual(guest)
+  } finally {
+    await pilot.close()
+  }
+})
+
+test('a partial transfer names both displaced versions and checks history again on retry', async ({
+  page,
+}) => {
+  const pilot = await setup(page)
+  try {
+    const commitId = randomUUID()
+    await seed(page, [
+      { text: legacy(4), kind: 'backup' },
+      { text: legacy(5), commitId },
+      { text: legacy(6), kind: 'recovery', baseRevision: 0, commitId },
+    ])
+    await pilot.publish(legacy(6).replace('17945.55', '17942.55'))
+    await pilot.publish(legacy(5).replace('"revision":1', '"revision":2'))
+    await page.goto(pilot.origin + '/account')
+    await page.route('**/api/saves/sandbox/earlier', (route) => route.fulfill({ status: 503 }), {
+      times: 1,
+    })
+    await button(page, transfer).click()
+    await button(page, 'Replace account flights').click()
+    await expect(panel(page)).toContainText('Could not finish Sandbox')
+    await button(page, 'Done').click()
+    const before = (await pilot.history()).sandbox
+    expect(before).toHaveLength(3)
+    await button(page, transfer).click()
+    await expect(panel(page)).toContainText('remove 2 cloud versions')
+    await expect(panel(page)).toContainText('Earlier cloud save 1 of 2 ·')
+    await expect(panel(page)).toContainText('Earlier cloud save 2 of 2 ·')
+    await capture(page, 'retry-two')
+    await button(page, 'Cancel').click()
+    expect((await pilot.history()).sandbox).toEqual(before)
+    await button(page, transfer).click()
+    await expect(button(page, 'Replace account flights')).toBeVisible()
+    // A second browser inserted a version behind the same head. The
+    // versions the pilot just agreed to remove are no longer the same.
+    await pilot.publish(legacy(6).replace('17945.55', '17941.55'), 1)
+    const changed = (await pilot.history()).sandbox
+    expect(changed[0]).toEqual(before[0])
+    expect(changed[1]).not.toEqual(before[1])
+    await button(page, 'Replace account flights').click()
+    await expect(panel(page)).toContainText('conflicts')
+    expect((await pilot.history()).sandbox).toEqual(changed)
+    expect(pilot.writes).toHaveLength(2)
+    await button(page, 'Done').click()
+    await button(page, transfer).click()
+    await expect(panel(page)).toContainText('remove 2 cloud versions')
+    await button(page, 'Replace account flights').click()
+    await expect(panel(page)).toContainText('2 flights uploaded.')
+    expect((await pilot.history()).sandbox[0]).toEqual(before[0])
+    expect(await pilot.files('sandbox')).toEqual([legacy(6), legacy(5), legacy(4)])
   } finally {
     await pilot.close()
   }
@@ -1127,7 +1190,15 @@ test('a pilot reviews replacement, cancels and cannot overwrite a changed cloud 
     expect(pilot.writes).toHaveLength(1)
     await button(page, transfer).click()
     await expect(button(page, 'Replace account flights')).toBeVisible()
-    await pilot.publish(legacy(5))
+    // Even after the last history check, the server must guard the head.
+    await page.route(
+      '**/api/saves/sandbox',
+      async (route) => {
+        await pilot.publish(legacy(5))
+        await route.continue()
+      },
+      { times: 1 },
+    )
     const refused = page.waitForResponse((r) => r.status() === 409)
     await button(page, 'Replace account flights').click()
     expect((await refused).request().headers()['if-match']).toBe('"' + head.id + '"')
@@ -1703,6 +1774,80 @@ test('a browser transfer replacing the open account flight requires a reviewed l
 function earthWithTarget(target: string) {
   return legacy(3).replace('"targetId":"earth"', '"targetId":"' + target + '"')
 }
+
+test('a failed upload cannot overwrite the same file imported on another device', async ({
+  page: a,
+  browser,
+}) => {
+  test.setTimeout(150_000)
+  const pilot = await setup(a)
+  const b = await browser.newPage()
+  const endpoint = pilot.origin + '/api/saves/sol'
+  const status = (page: Page) => page.locator('.flight-cloud header p')
+  const ready = { timeout: 60000 }
+  async function importMoon(page: Page) {
+    await page.locator('.flight-cloud input[type=file]').setInputFiles({
+      name: 'moon.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from(earthWithTarget('moon')),
+    })
+    await button(page, 'Replace local save').click()
+    await expect(page.locator('.transfer-message')).toContainText('Choose Saved flights')
+  }
+  try {
+    await pilot.publish(earthWithTarget('mars'))
+    await pilot.connect(b)
+    await b.goto(pilot.origin)
+    for (const page of [a, b]) {
+      await lowDetail(page)
+      await page.evaluate(({ selection, user }) => localStorage.setItem(selection, user), {
+        selection,
+        user: pilot.user,
+      })
+      await page.goto(pilot.origin + '/play')
+      await expect(button(page, 'Select target')).toHaveAccessibleDescription('Mars', ready)
+      await button(page, 'Account').click()
+      await expect(status(page)).toHaveText('Cloud up to date')
+    }
+
+    await a.route(endpoint, (route) => route.fulfill({ status: 503 }))
+    await importMoon(a)
+    await expect(status(a)).toContainText('Sync paused')
+    const moon = (await flightStorage(a, 'sol', true))!.slot
+    expect(moon.target).toBe('moon')
+    expect(moon.pending).toBe(moon.digest)
+    await button(a, 'Restore from cloud').click()
+    await button(a, 'Replace local save').click()
+    await expect.poll(async () => (await flightStorage(a, 'sol', true))?.slot.target).toBe('mars')
+    await a.unroute(endpoint)
+    await a.evaluate(() => window.dispatchEvent(new Event('online')))
+    await expect(status(a)).toHaveText('Cloud up to date')
+
+    // Both imports have the same parent, revision, bytes and unknown date.
+    // Only the original request ID distinguishes the two uploads.
+    await importMoon(b)
+    await expect(status(b)).toHaveText('Cloud up to date')
+    const imported = (await pilot.history()).sol
+    expect(imported[0]?.digest).toBe(moon.digest)
+    const checks: string[] = []
+    a.on('request', (request) => {
+      if (request.url().startsWith(endpoint)) checks.push(request.method())
+    })
+    for (let pass = 0; pass < 3; pass++) {
+      const listed = a.waitForResponse(pilot.origin + '/api/saves')
+      await a.evaluate(() => window.dispatchEvent(new Event('focus')))
+      await listed
+      await expect(status(a)).toHaveText('Cloud save available')
+    }
+    expect(checks).toEqual(['GET', 'PUT'])
+    expect((await pilot.history()).sol).toEqual(imported)
+    await b.reload()
+    await expect(button(b, 'Select target')).toHaveAccessibleDescription('Moon', ready)
+  } finally {
+    await b.close()
+    await pilot.close()
+  }
+})
 
 const interruptedEarth: Seed[] = [
   { text: legacy(3), kind: 'backup' },

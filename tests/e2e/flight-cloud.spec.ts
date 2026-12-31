@@ -66,6 +66,7 @@ const entry = (page: Page) => page.locator('.player-entry span')
 const local = (page: Page) => page.locator('.flight-menu .autosave')
 // The journey can cross midnight, when Saved today becomes a calendar date.
 const orbit = /Earth orbit .*Saved (today|[A-Z][a-z]{2,3}\.? \d{1,2}, \d{4}) at/
+const importedOrbit = /Earth orbit .*Save date unavailable/
 
 async function openFlights(page: Page) {
   await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', { timeout: 45000 })
@@ -94,6 +95,89 @@ async function evidence(page: Page, name: string) {
   if (path)
     await page.screenshot({ path: path + '/' + test.info().project.name + '-' + name + '.png' })
 }
+
+test('a confirmed cloud restore survives a late upload, another tab and a reload', async ({
+  page,
+}) => {
+  test.setTimeout(120_000)
+  const pilot = await pilotHost()
+  const { origin, user, storage } = pilot
+  const owner = issuer + '/' + user
+  const target = async (index: number) => {
+    const save = (await storage.history(owner)).sol[index]!
+    const file = await storage.read(owner, 'sol', save.id)
+    return JSON.parse(file!.data.toString('utf8')).record.voyage.snapshot.targetId
+  }
+  let held = false
+  let accepted = 0
+  let release!: () => void
+  const wait = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  try {
+    await lowDetail(page.context())
+    await page.context().route(issuer + '/**', async (route) => {
+      await route.fulfill({
+        contentType: 'text/javascript',
+        headers: { 'Access-Control-Allow-Origin': '*' },
+        body: `window.Clerk={user:{id:'${user}'},load:async()=>{},
+          session:{getToken:async()=>'${await pilot.token()}'}}`,
+      })
+    })
+    await page.goto(origin)
+    await page.evaluate((key) => localStorage.setItem(key.selection, key.user), {
+      selection: 'tgu-player.' + issuer,
+      user,
+    })
+    await page.goto(origin + '/play?mode=sol')
+    await aim(page, 'Mars')
+    await openFlights(page)
+    await expect(entry(page)).toHaveText('Cloud up to date')
+    expect(await target(0)).toBe('mars')
+    await page.route(
+      origin + '/api/saves/sol',
+      async (route) => {
+        held = true
+        await wait
+        accepted = (await route.fetch()).status()
+        // The page lost the reply after the server accepted the upload.
+        await route.abort()
+      },
+      { times: 1 },
+    )
+    await fly(page, 'Moon')
+    await expect.poll(() => held).toBe(true)
+    const moon = (await flightStorage(page, 'sol', true))!.slot
+    await button(page, 'Account & saves').click()
+    await button(page, 'Restore from cloud').click()
+    await button(page, 'Replace local save').click()
+    await expect(panel(page)).toContainText('Go back to Saved flights')
+    await button(page, 'Back to flights').click()
+    await button(page, 'Load restored flight').click()
+    await expect(button(page, 'Select target')).toHaveAccessibleDescription('Mars')
+    await button(page, 'Flights').click()
+    release()
+    await expect.poll(() => accepted).toBe(200)
+    const other = await page.context().newPage()
+    await other.goto(origin + '/play')
+    await expect(button(other, 'Select target')).toHaveAccessibleDescription('Mars', {
+      timeout: 30000,
+    })
+    await other.reload()
+    await expect(button(other, 'Select target')).toHaveAccessibleDescription('Mars', {
+      timeout: 30000,
+    })
+    expect((await flightStorage(other, 'sol', true))?.backup).toBe(moon.digest)
+    expect(await target(0)).toBe('mars')
+    // The second tab can autosave Mars again before we inspect history.
+    const earlier = (await storage.history(owner)).sol.slice(1)
+    expect(earlier.map((save) => save.digest)).toContain(moon.digest)
+    await evidence(other, 'restored-after-upload')
+  } finally {
+    release()
+    await pilot.close()
+  }
+})
 
 // A test-only Clerk script serves a locally signed token. The actual browser,
 // production build, HTTP authorization checks and IDB transactions all run.
@@ -203,8 +287,7 @@ test('a guest brings a flight to two devices, handles a conflict and restores an
     await expect(button(a, 'Load Exploration · Earth')).toBeEnabled()
     await button(a, 'Account & saves').click()
     const imported = (await flightStorage(a, 'sol'))!.slot
-    const originalDate = imported.stamp?.savedAt
-    expect(originalDate).toBeGreaterThan(0)
+    expect(imported.stamp?.savedAt).toBeUndefined()
     expect(scriptRequests).toBe(0)
     expect(requests).toEqual([])
     await evidence(a, 'guest')
@@ -228,11 +311,12 @@ test('a guest brings a flight to two devices, handles a conflict and restores an
     await expect(button(a, 'Load Exploration · Earth')).toBeEnabled()
     await expect(entry(a)).toHaveText('Cloud up to date')
     const accountCopy = (await flightStorage(a, 'sol', true))!.slot
-    expect(accountCopy.stamp?.savedAt).toBe(originalDate)
+    expect(accountCopy.stamp?.savedAt).toBeUndefined()
     expect(accountCopy.target).toBe('mars')
     expect(await a.evaluate(() => crossOriginIsolated)).toBe(true)
     expect(bucket.size).toBe(2)
     const first = (await history()).sol[0]!
+    expect(first.sourceSavedAt).toBeNull()
     const flight = await record(first.id)
     const copy = await storage.read(issuer + '/' + user, 'sol', first.id)
     expect(first.digest).toBe(imported.digest)
@@ -415,7 +499,7 @@ test('a guest brings a flight to two devices, handles a conflict and restores an
     await a.setViewportSize({ width: 1050, height: 790 })
     await openFlights(a)
     await expect(entry(a)).toHaveText('Playing as a guest')
-    await expect(a.locator('[data-slot=sol] .record')).toContainText(orbit)
+    await expect(a.locator('[data-slot=sol] .record')).toContainText(importedOrbit)
     const guest = (await flightStorage(a, 'sol'))!
     expect(guest.slot).toEqual(imported)
     expect(guest.backup).toBeTruthy()
@@ -436,7 +520,7 @@ test('a guest brings a flight to two devices, handles a conflict and restores an
     })
     await button(a, 'Replace local save').click()
     await expect(panel(a)).toContainText('Could not verify')
-    await expect(panel(a)).toContainText(orbit)
+    await expect(panel(a)).toContainText(importedOrbit)
     expect(await flightStorage(a, 'sol')).toEqual(guest)
     await file.setInputFiles({
       name: 'flight.json',
@@ -447,7 +531,7 @@ test('a guest brings a flight to two devices, handles a conflict and restores an
     await expect(panel(a)).toContainText('already saved on this device', { timeout: 20000 })
     await evidence(a, 'duplicate-import')
     await a.keyboard.press('Escape')
-    await expect(a.locator('[data-slot=sol] .record')).toContainText(orbit)
+    await expect(a.locator('[data-slot=sol] .record')).toContainText(importedOrbit)
     expect(await flightStorage(a, 'sol')).toEqual(guest)
     await a.goto(oldOrigin + '/play')
     await openFlights(a)

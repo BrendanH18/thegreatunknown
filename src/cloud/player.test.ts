@@ -69,6 +69,45 @@ test('a device flight opening during a retry stays offline until the server resp
   }
 })
 
+test('an older list response cannot bring back cloud history after a restore lost its session', async () => {
+  const { device } = signedInDevice()
+  const head = {
+    id: crypto.randomUUID(),
+    digest: 'a'.repeat(64),
+    size: 14,
+    seed: 1,
+    time: 0,
+    savedAt: Date.now(),
+  }
+  const state = { base: head.id, pending: null, revision: 1 }
+  vi.spyOn(device.transfer.log, 'state').mockImplementation(async (mode) =>
+    mode === 'sol' ? state : { base: null, pending: null, revision: 0 },
+  )
+  vi.spyOn(service, 'remoteSaves').mockReturnValue({
+    list: async () => {
+      await new Promise((resolve) => setTimeout(resolve, 100))
+      return { sol: [head], unknown: [], sandbox: [] }
+    },
+    upload: vi.fn(),
+    download: vi.fn().mockRejectedValue(new clerk.SessionChanged()),
+  })
+  const player = createPlayer(vi.fn())
+  try {
+    await vi.advanceTimersByTimeAsync(100)
+    expect(player.status()).toBe('synced')
+    const offer = player.fromCloud('sol', state, head)
+    const beforeExpiry = player.refresh()
+    await vi.advanceTimersByTimeAsync(50)
+    await expect(offer.apply(new AbortController().signal)).rejects.toThrow(clerk.SessionChanged)
+    await vi.advanceTimersByTimeAsync(50)
+    await beforeExpiry
+    expect(player.status()).toBe('signIn')
+    expect(player.history('sol')).toEqual([])
+  } finally {
+    player.dispose()
+  }
+})
+
 test.each(['routine', 'pause', 'milestone'])(
   'an edit during a slow cloud upload respects the next %s sync',
   async (reason) => {

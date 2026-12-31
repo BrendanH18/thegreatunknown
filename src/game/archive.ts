@@ -1236,9 +1236,9 @@ function archive(profile?: PlayerProfile) {
         check(saved.mode === mode && saved.seed === source.header.seed)
         const encoded = await serialize(saved, record, signal)
         const next = { bytes: encoded, digest: await checksum(encoded) }
-        // Only a new file import gets a device date. Restoring a local or
-        // cloud copy must retain its original date, including an unknown one.
-        const savedAt = origin ? origin.savedAt : Date.now()
+        // Portable files carry no play date. Give the import its own local
+        // commit ID so resume can distinguish it from an undated legacy slot.
+        const savedAt = origin?.savedAt
         const details = saveDetails(record, savedAt, approach)
         const keep = approach
           ? ((await earlierBackup(mode, digest, signal, history)) ?? next)
@@ -1252,6 +1252,7 @@ function archive(profile?: PlayerProfile) {
             mark: prior.mark,
             next,
             revision: saved.revision,
+            ...(!origin && { commitId: crypto.randomUUID() }),
             history: {
               ...(keep && { checkpoint: keep.digest }),
               ...(details.unchecked && { unchecked: true }),
