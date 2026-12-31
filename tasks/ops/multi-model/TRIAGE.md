@@ -45,3 +45,5 @@ goes to a builder. IDs are the card and the finding number in its report.
 | M09.3 Sign out fails after the session expires | Fix | Confirmed in source. It rejects an absent user before clearing the selection. |
 | M09.4 An expired restore still says Cloud up to date | Fix | Confirmed in source. The error skips the session handling ordinary sync uses. |
 | M09.5 Retry sync leaves an out-of-date message | Fix | Confirmed in source. The status is copied once and never refreshed. |
+| M12.1 A burn far in the future is accepted, blocks the earlier burn without a reason and prints "pointLimit" | Fix | Confirmed in source. The draft is checked with no end time. Added to R04, which owns this check. |
+| M12.2 After a practice landing crash, Try again describes a different restart | Fix | Confirmed in source. The note only knows the mode. |
