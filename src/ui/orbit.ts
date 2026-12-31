@@ -178,8 +178,6 @@ export function createOrbit(
   let missing = ''
   let danger = ''
   let ready = false,
-  /** An edit was sent, and the plan has yet to change. */
-  let submitted = false
     dirty = false,
     detail = false
   let forecast: ReturnType<typeof assess>['forecast'] = null
@@ -194,6 +192,8 @@ export function createOrbit(
   /** What comes back when the computer stops. Not a burn that it has started. */
   let behind: readonly Burn[] | null = null
   let follow = false
+  /** An edit was sent, and the plan has yet to change. */
+  let submitted = false
   let requested: { time: number; offset: number } | undefined
   let snapshot: LessonEditor | undefined
   const course = courseDraft(find('.lunar'), () => {
