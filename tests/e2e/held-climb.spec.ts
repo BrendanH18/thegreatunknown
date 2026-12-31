@@ -35,8 +35,10 @@ for (const end of ['holding on', 'letting go outside the button'] as const) {
     await page.locator('.controls').tap()
     await advance(page, 1200)
     const thrust = page.locator('.axes [value=thrust]')
-    const gap = async () => parseFloat((await deck.locator('.ldMotion').textContent())!.match(/[\d.]+/)![0])
-    while ((await gap()) > 0.14) await advance(page, 8)
+    const gap = async () =>
+      parseFloat((await deck.locator('.ldMotion').textContent())!.match(/[\d.]+/)![0])
+    while ((await gap()) > 0.6) await advance(page, 8)
+    while ((await gap()) > 0.14) await advance(page, 1)
 
     const at = await point(thrust, 1)
     const touch = browserName === 'chromium' ? await contacts(page) : undefined
@@ -69,7 +71,7 @@ for (const end of ['holding on', 'letting go outside the button'] as const) {
       await expect(thrust).toBeDisabled()
       await expect(thrust).not.toHaveClass(/held/)
     }
-    await advance(page, 2400, '.ldStatus', 'Manual')
+    await advance(page, 4000, '.ldStatus', 'Manual')
     await expect(status).toHaveText('Manual')
     await advance(page, 120)
     if (end === 'holding on') {

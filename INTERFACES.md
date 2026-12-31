@@ -93,18 +93,18 @@ apoapsis or period, or no target.
 
 ## Public entry points
 
-| Owner | Named exports |
-| --- | --- |
-| W1 | createLoop(callbacks: LoopCallbacks): Loop, relativeState(from: Frame, to: Frame, out: State): void giving from minus to, bodyRotation(body: Body, time: number, out: Quaternion): void, createRandom(seed: number): Random, createInput(canvas: HTMLCanvasElement, dispatch: Dispatch, settings: Settings): Input, createJobs(makeWorker: WorkerFactory): JobPool, serveJobs (worker only), defaultSettings, readSettings, writeSettings (A003) |
-| W2 | createRenderer(canvas: HTMLCanvasElement, worlds?: WorldFactory&lt;Object3D&gt;, debris?: { belt: Belt, random: Random }): Promise&lt;Renderer&gt;. Object3D is from three/webgpu. Omit factory for an empty scene. |
-| W3 | solarSystem(): StarSystem, createUniverse(random: Random, jobs: JobPool): Universe, starsJob: JobHandler (worker only) |
-| W4 | propagate(orbit: Elements, mu: number, time: number, out: State): void, describe(state: State, mu: number, out: Orbit): void, createEphemeris(system: StarSystem): Ephemeris, createOrbitStepper(system: StarSystem, surface: Surface): OrbitStepper, createDynamics(system: StarSystem, surface: Surface): Dynamics |
-| W5 | createWorldFactory: CreateWorldFactory&lt;Object3D&gt;, surface: Surface, terrainJob: JobHandler (worker only). W2 places and rotates the root. Camera and sun direction arrive in unscaled body axes. |
-| W6 | createPilot(): Pilot, createShip(frameId: string, initial: State): Ship |
-| W7 | createProgression(mode: Mode, seed: number, saved?: Journal): Progression, createSaveStore(): SaveStore |
-| W8 | createHud(root: HTMLElement, dispatch: Dispatch): Hud |
-| W9 | createAudio(random: Random): CockpitAudio |
-| W10 | mountDeviceTest: MountDeviceTest&lt;HTMLElement&gt;. Test public exports and browser controls. Only the opt-in self-test uses a lazy production diagnostics module. |
+| Owner | Named exports                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| W1    | createLoop(callbacks: LoopCallbacks): Loop, relativeState(from: Frame, to: Frame, out: State): void giving from minus to, bodyRotation(body: Body, time: number, out: Quaternion): void, createRandom(seed: number): Random, createInput(canvas: HTMLCanvasElement, dispatch: Dispatch, settings: Settings): Input, createJobs(makeWorker: WorkerFactory): JobPool, serveJobs (worker only), defaultSettings, readSettings, writeSettings (A003) |
+| W2    | createRenderer(canvas: HTMLCanvasElement, worlds?: WorldFactory&lt;Object3D&gt;, debris?: { belt: Belt, random: Random }): Promise&lt;Renderer&gt;. Object3D is from three/webgpu. Omit factory for an empty scene.                                                                                                                                                                                                                              |
+| W3    | solarSystem(): StarSystem, createUniverse(random: Random, jobs: JobPool): Universe, starsJob: JobHandler (worker only)                                                                                                                                                                                                                                                                                                                           |
+| W4    | propagate(orbit: Elements, mu: number, time: number, out: State): void, describe(state: State, mu: number, out: Orbit): void, createEphemeris(system: StarSystem): Ephemeris, createOrbitStepper(system: StarSystem, surface: Surface): OrbitStepper, createDynamics(system: StarSystem, surface: Surface): Dynamics                                                                                                                             |
+| W5    | createWorldFactory: CreateWorldFactory&lt;Object3D&gt;, surface: Surface, terrainJob: JobHandler (worker only). W2 places and rotates the root. Camera and sun direction arrive in unscaled body axes.                                                                                                                                                                                                                                           |
+| W6    | createPilot(): Pilot, createShip(frameId: string, initial: State): Ship                                                                                                                                                                                                                                                                                                                                                                          |
+| W7    | createProgression(mode: Mode, seed: number, saved?: Journal): Progression, createSaveStore(): SaveStore                                                                                                                                                                                                                                                                                                                                          |
+| W8    | createHud(root: HTMLElement, dispatch: Dispatch): Hud                                                                                                                                                                                                                                                                                                                                                                                            |
+| W9    | createAudio(random: Random): CockpitAudio                                                                                                                                                                                                                                                                                                                                                                                                        |
+| W10   | mountDeviceTest: MountDeviceTest&lt;HTMLElement&gt;. Test public exports and browser controls. Only the opt-in self-test uses a lazy production diagnostics module.                                                                                                                                                                                                                                                                              |
 
 ## Jobs, data and trust
 
@@ -1494,12 +1494,12 @@ below its centre. Axes are parallel inertial except at explicit conversions.
 Longitudes are east-positive degrees in [−180,180] and latitudes are
 planetocentric degrees in [−90,90]. Slopes and tilt are degrees.
 
-* `src/planet/landingMap.ts` exports `createLandingMap(surface): LandingMap`.
+- `src/planet/landingMap.ts` exports `createLandingMap(surface): LandingMap`.
   Use the same analytic flight surface for height, navigation, contact and
   rendering. Ordinary Earth uses the spherical datum and the real coast mask
   for dry land. The separate Earth Return terrain is unchanged. The map
   reports terrain safety independently of speed or attitude.
-* `src/ship/landingPilot.ts` exports `createLandingPilot(sources?): LandingPilot`.
+- `src/ship/landingPilot.ts` exports `createLandingPilot(sources?): LandingPilot`.
   Pass the live ephemeris sources for room above the ground and below
   the sphere of influence and any inner moons.
   A command returns a borrowed solution for the next tick. Manual uses
@@ -1523,7 +1523,7 @@ planetocentric degrees in [−90,90]. Slopes and tilt are degrees.
   In Manual the fixed trim no longer compensates for fuel burn or tilt.
   A held key or trigger supplies temporary power. Switching between
   Manual and Level retains only the trim set on the landing panel.
-* `src/physics/landingGear.ts` exports `createLandingGear(ship, surface): LandingGear`.
+- `src/physics/landingGear.ts` exports `createLandingGear(ship, surface): LandingGear`.
   The integrator calls enter once on safe approach at a nominal pad gap
   of 3 m or less, or to restore a supported save. Local contact owns ship
   state through support and powered separation. The orbital pilot never
@@ -1533,9 +1533,9 @@ planetocentric degrees in [−90,90]. Slopes and tilt are degrees.
   to orbital integration above 4 m of pad clearance on the way up.
   Before adopting a loaded ship use `restoreLandingGear` to prepare and
   check support, retaining the same gear and ship through activation.
-* `src/ui/landing.ts` exports `createLandingPanel(root: HTMLElement,
-  send: (command: LandingCommand) => void)` with `update(display: LandingDisplay,
-  visible: boolean, assignment?: string)`, `dispose()` and `stats()`. While
+- `src/ui/landing.ts` exports `createLandingPanel(root: HTMLElement,
+send: (command: LandingCommand) => void)` with `update(display: LandingDisplay,
+visible: boolean, assignment?: string)`, `dispose()` and `stats()`. While
   the main HUD objective is hidden, the active assignment appears beside
   the readings. Terrain and gear warnings remain separate. The panel
   owns its styles and touch/keyboard commands. The host owns its toggle,
@@ -1557,18 +1557,18 @@ planetocentric degrees in [−90,90]. Slopes and tilt are degrees.
   before full upright braking. This is an estimate for choosing Rate.
   It does not model terrain ahead, drag, fuel exhaustion or the time
   needed to turn upright.
-* In a fresh Sandbox, an optional `approach` on the `new` action chooses a
+- In a fresh Sandbox, an optional `approach` on the `new` action chooses a
   solid body and coordinates instead of a starting orbit. The UI owns the
   choice. The lead passes it through the journey to
   `src/flight/practiceApproach.ts`'s async
   `practiceApproach(system: StarSystem, request: PracticeApproach, map: LandingMap,
-  signal: AbortSignal): Promise<{ship: Ship; time: number}>`.
+signal: AbortSignal): Promise<{ship: Ship; time: number}>`.
   Start aligned over the chosen site, within 40 m of the ground at rest
   relative to it. The lead activates rate hold there. New Earth approaches
   start with 16,000 kg, Venus with 9,000 kg and the others with 18,000 kg.
   Only the Sandbox starting state is prescribed. Takeoff uses the remaining
   fuel. Existing flights retain the fuel stored in the record.
-* The normal view receives the physical ship and primary as before.
+- The normal view receives the physical ship and primary as before.
   `src/flight/arrival.ts` and the view are responsible for a ground-safe
   chase camera and a readable transition between terrain and orbit.
   The lead passes `surface` and a current time to the landing systems.
@@ -2222,7 +2222,7 @@ If the first drive's 500 kg fare is out of reach, include the upgrade to
 the 250 kg fare when comparing local rewards and the exchange. Keep the
 option of trading before a scan which would otherwise close it.
 
-In Sol, check the *two* fares for leaving the system and coming back.
+In Sol, check the _two_ fares for leaving the system and coming back.
 If the trade followed by the next survey and dust can fund both, show
 the ordering before the second scan. The guide, cockpit and refused
 Earth transfer share this advice even for an unpriced refusal. Never

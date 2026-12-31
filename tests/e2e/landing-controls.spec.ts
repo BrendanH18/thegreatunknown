@@ -319,8 +319,8 @@ for (const [width, height] of [
     const quiet = await watchPresses(page)
     const spot = await point(cue, 1)
     await tools.evaluate((el) => (el.scrollTop = el.scrollHeight - el.clientHeight - 6))
-    await page.touchscreen.tap(spot.x, spot.y)
-    await page.touchscreen.tap(spot.x, spot.y)
+    // Send both at once. A slow page answers one tap later than a double tap.
+    await Promise.all([1, 2].map(() => page.touchscreen.tap(spot.x, spot.y)))
     await quiet()
     await expect(targets).toHaveText(['0.0', '0.0', '0.0'])
     await expect(cue).toBeHidden()

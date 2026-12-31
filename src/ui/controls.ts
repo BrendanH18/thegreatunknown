@@ -303,9 +303,7 @@ export function controls(
       // A disabled button may never hear its own release, or give up focus.
       if (
         off &&
-        buttons.some(
-          ({ button }, i) => button === document.activeElement && !live(axes[i]![0]),
-        )
+        buttons.some(({ button }, i) => button === document.activeElement && !live(axes[i]![0]))
       )
         focusFlight()
       shortcut(damp, key(bindings, 'holdDamp', 'Z'))
