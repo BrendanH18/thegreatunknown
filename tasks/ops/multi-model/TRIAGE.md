@@ -435,3 +435,11 @@ Stormwatch advice, confirmed with `leastTransfer`:
 
 Neon approved the fix (`8ac111f7`): every Sol world, engines 0–3, both modes and
 heights from the station to high orbit, 541 unit tests passed. V10 is closed.
+
+### R02 last corrections (`33c6d465`, Opus)
+
+The Thrust label names what stays on, and Zero rates where that stops the
+ship. Holds outlast a computer that lets go by itself, contact retires them,
+the burn list keeps its letters and the panel's Cut acts on contact. My
+question for the recheck: contact now cuts a held thrust, which could hurt a
+pilot who climbs away while the pads bounce. Astra (V02) on `bx_6fee5n4p`.
