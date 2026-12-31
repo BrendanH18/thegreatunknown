@@ -197,7 +197,7 @@ test('earned purchases require current review, show actual costs and deficits', 
   ] as const) {
     await page.setViewportSize({ width, height: 720 })
     await expect(page.locator('dialog dialog')).toContainText(route)
-    await expect(page.locator('dialog dialog')).toHaveAccessibleDescription(route.replace('engine. ', '') new RegExp(route)new RegExp(route) new RegExp(route))
+    await expect(page.locator('dialog dialog')).toHaveAccessibleDescription(new RegExp(route))
   }
   await capture(page, 'review')
   await button(page, 'Buy upgrade').click()

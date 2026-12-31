@@ -131,8 +131,7 @@ export function createJournal(host: HTMLElement, dispatch: Dispatch) {
     if (!sample || !menu.open || pending || sample.busy || !menu.contains(source)) return
     pending = { action, source }
     review.ariaLabel = review.querySelector('h3')!.textContent = title
-    review.ariaDescription = review.querySelector('p')!.textContent =
-      adaptAutopilotPath(detail)
+    review.ariaDescription = review.querySelector('p')!.textContent = adaptAutopilotPath(detail)
     const editing = action.type === 'rename'
     find('label').hidden = !editing
     alias.value = editing ? action.name : ''
