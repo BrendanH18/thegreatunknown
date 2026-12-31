@@ -1,0 +1,416 @@
+2cb99ce1    Rendered game, tests/lunar/clock.ts. UI observations, not physics snapshots.
+Deimos 390 × 844, with turn resizing to 844 × 390. Moon valley 844 × 390.
+Accelerated runs selected 16× during settling to expose lost holds. At this pace a later Manual reading of 20.1 is a gap in Mm above Mars. See pace.txt.
+On the Moon the waiting-* variants freeze document.timeline.currentTime until the gear has loaded. All other flights use the real threshold clock.
+In the Moon runs relaunch = 36 ticks after Launch, lifted = after letting go, fresh = a new press with the mouse.
+In the two forced-capture cases the harness releases capture after a move (lost) or before the browser reports acquisition (pending).
+In WebKit mouse-pad and enter-pad the standard pad Cut button was passed to navigator.getGamepads(). Mouse-switch used a zero-detail tray Cut click. Mouse-hide dispatched visibilitychange. Mouse-pair and mouse-extra added Space or the right trigger respectively, then released only that source while the mouse stayed down. Mouse-view pressed V.
+Mouse-swap and mouse-volume used a second tab localStorage write. Blur was a window event. The two-finger probes use actual CDP contacts.
+Event | ticks | mode | gap (m unless specified) | power | fuel | held lamps | enabled axes | focus | motion
+
+Deimos 1× webkit mouse-hold 2026-12-31T13:23:44.225Z
+before | 1322 | GEAR DOWN | 0.13 | 0% | 18000 kg | - | all | space | DOWN 1.90 m/s DRIFT 0.00 m/s
+pads | 1362 | SETTLING | 0.19 | 0% | 17998 kg | thrust | thrust+cut | space | UP 0.17 m/s DRIFT 0.09 m/s
+mid | 1902 | SETTLING | 1.58 | 0% | 17998 kg | thrust | thrust+cut | space | UP 0.14 m/s DRIFT 0.09 m/s
+post | 1914 | SETTLING | 1.62 | 0% | 17998 kg | thrust | thrust+cut | space | UP 0.14 m/s DRIFT 0.09 m/s
+free | 4076 | MANUAL | 16.0 | 100% | 17923 kg | thrust | all | space | UP 13.9 m/s DRIFT NW 7.19 m/s
+1322 pointerdown thrust mouse 1
+end | 4092 | MANUAL | 22.8 | 0% | 17907 kg | - | all | space | UP 16.5 m/s DRIFT NW 8.59 m/s
+4076 gotpointercapture thrust mouse 1; 4076 pointerup thrust mouse 1; 4076 lostpointercapture thrust mouse 1
+
+Deimos 16× webkit mouse-out 2026-12-31T13:24:18.075Z
+pads | 1362 | SETTLING | 0.19 | 0% | 17998 kg | thrust | thrust+cut | space | UP 0.17 m/s DRIFT 0.09 m/s
+post | 1430 | SETTLING | 2.71 | 0% | 17998 kg | - | - | space | UP 0.12 m/s DRIFT 0.09 m/s
+free | 1640 | MANUAL | 5.79 | 0% | 17998 kg | - | all | space | DOWN 0.01 m/s DRIFT 0.09 m/s
+1322 pointerdown thrust mouse 1; 1418 gotpointercapture thrust mouse 1; 1418 pointerup thrust mouse 1; 1418 lostpointercapture thrust mouse 1
+end | 1656 | MANUAL | 5.70 | 0% | 17998 kg | - | all | space | DOWN 0.03 m/s DRIFT 0.09 m/s
+
+Deimos 16× webkit mouse-lift 2026-12-31T13:24:31.958Z
+pads | 1362 | SETTLING | 0.19 | 0% | 17998 kg | thrust | thrust+cut | space | UP 0.17 m/s DRIFT 0.09 m/s
+post | 1430 | SETTLING | 2.71 | 0% | 17998 kg | - | - | space | UP 0.12 m/s DRIFT 0.09 m/s
+free | 1640 | MANUAL | 5.81 | 0% | 17998 kg | - | all | space | DOWN 0.01 m/s DRIFT 0.09 m/s
+1322 pointerdown thrust mouse 1; 1418 gotpointercapture thrust mouse 1; 1418 pointerup thrust mouse 1; 1418 lostpointercapture thrust mouse 1
+end | 1656 | MANUAL | 5.79 | 0% | 17998 kg | - | all | space | DOWN 0.02 m/s DRIFT 0.09 m/s
+
+Deimos 1× webkit enter-hold 2026-12-31T13:24:45.564Z
+before | 1322 | GEAR DOWN | 0.13 | 0% | 18000 kg | - | all | space | DOWN 1.90 m/s DRIFT 0.00 m/s
+pads | 1362 | SETTLING | 0.19 | 0% | 17998 kg | thrust | thrust+cut | thrust | UP 0.17 m/s DRIFT 0.09 m/s
+mid | 1902 | SETTLING | 1.56 | 0% | 17998 kg | thrust | thrust+cut | thrust | UP 0.14 m/s DRIFT 0.09 m/s
+post | 1914 | SETTLING | 1.62 | 0% | 17998 kg | thrust | thrust+cut | thrust | UP 0.14 m/s DRIFT 0.09 m/s
+free | 4076 | MANUAL | 17.9 | 100% | 17916 kg | thrust | all | thrust | UP 15.0 m/s DRIFT NW 7.82 m/s
+1322 keydown thrust Enter None
+end | 4092 | MANUAL | 22.8 | 0% | 17907 kg | - | all | thrust | UP 16.5 m/s DRIFT NW 8.59 m/s
+4076 keyup thrust Enter None
+
+Deimos 16× webkit mouse-cut 2026-12-31T13:25:09.671Z
+pads | 1362 | SETTLING | 0.19 | 0% | 17998 kg | thrust | thrust+cut | space | UP 0.17 m/s DRIFT 0.09 m/s
+post | 1430 | SETTLING | 2.71 | 0% | 17998 kg | - | - | space | UP 0.12 m/s DRIFT 0.09 m/s
+free | 1640 | MANUAL | 5.79 | 0% | 17998 kg | - | all | space | DOWN 0.01 m/s DRIFT 0.09 m/s
+1322 pointerdown thrust mouse 1; 1418 keydown space KeyX None; 1418 keyup space KeyX None
+end | 1656 | MANUAL | 5.75 | 0% | 17998 kg | - | all | space | DOWN 0.02 m/s DRIFT 0.09 m/s
+1640 gotpointercapture thrust mouse 1; 1640 pointerup thrust mouse 1; 1640 lostpointercapture thrust mouse 1
+
+Deimos 1× chromium touch-hold 2026-12-31T13:25:25.535Z
+before | 1322 | GEAR DOWN | 0.13 | 0% | 18000 kg | - | all | space | DOWN 1.90 m/s DRIFT 0.00 m/s
+pads | 1362 | SETTLING | 0.19 | 0% | 17998 kg | thrust | thrust+cut | space | UP 0.17 m/s DRIFT 0.09 m/s
+mid | 1902 | SETTLING | 1.58 | 0% | 17998 kg | thrust | thrust+cut | space | UP 0.14 m/s DRIFT 0.09 m/s
+post | 1914 | SETTLING | 1.62 | 0% | 17998 kg | thrust | thrust+cut | space | UP 0.14 m/s DRIFT 0.09 m/s
+free | 4076 | MANUAL | 20.1 | 100% | 17909 kg | thrust | all | space | UP 16.2 m/s DRIFT NW 8.44 m/s
+1322 pointerdown thrust touch 2
+end | 4092 | MANUAL | 22.8 | 0% | 17907 kg | - | all | space | UP 16.5 m/s DRIFT NW 8.59 m/s
+4076 gotpointercapture thrust touch 2; 4076 pointerup thrust touch 2; 4076 lostpointercapture thrust touch 2
+
+Deimos 16× chromium touch-out 2026-12-31T13:26:15.663Z
+pads | 1362 | SETTLING | 0.19 | 0% | 17998 kg | thrust | thrust+cut | space | UP 0.17 m/s DRIFT 0.09 m/s
+post | 1430 | SETTLING | 2.71 | 0% | 17998 kg | - | - | space | UP 0.12 m/s DRIFT 0.09 m/s
+free | 1640 | MANUAL | 5.79 | 0% | 17998 kg | - | all | space | DOWN 0.01 m/s DRIFT 0.09 m/s
+1322 pointerdown thrust touch 2; 1418 gotpointercapture thrust touch 2; 1418 pointerup thrust touch 2; 1418 lostpointercapture thrust touch 2
+end | 1656 | MANUAL | 5.75 | 0% | 17998 kg | - | all | space | DOWN 0.02 m/s DRIFT 0.09 m/s
+
+Deimos 16× chromium touch-lift 2026-12-31T13:26:44.011Z
+pads | 1362 | SETTLING | 0.19 | 0% | 17998 kg | thrust | thrust+cut | space | UP 0.17 m/s DRIFT 0.09 m/s
+post | 1430 | SETTLING | 2.71 | 0% | 17998 kg | - | - | space | UP 0.12 m/s DRIFT 0.09 m/s
+free | 1640 | MANUAL | 5.79 | 0% | 17998 kg | - | all | space | DOWN 0.02 m/s DRIFT 0.09 m/s
+1322 pointerdown thrust touch 2; 1418 gotpointercapture thrust touch 2; 1418 pointerup thrust touch 2; 1418 lostpointercapture thrust touch 2
+end | 1656 | MANUAL | 5.70 | 0% | 17998 kg | - | all | space | DOWN 0.03 m/s DRIFT 0.09 m/s
+
+Deimos 16× chromium touch-tray 2026-12-31T13:27:12.419Z
+pads | 1362 | SETTLING | 0.19 | 0% | 17998 kg | thrust | thrust+cut | space | UP 0.17 m/s DRIFT 0.09 m/s
+second down | 1426 | SETTLING | 2.30 | 0% | 17998 kg | - | - | space | UP 0.13 m/s DRIFT 0.09 m/s
+post | 1438 | SETTLING | 2.97 | 0% | 17998 kg | - | - | space | UP 0.12 m/s DRIFT 0.09 m/s
+free | 1640 | MANUAL | 5.79 | 0% | 17998 kg | - | all | space | DOWN 0.02 m/s DRIFT 0.09 m/s
+1322 pointerdown thrust touch 2; 1418 pointerdown cut touch 3; 1426 gotpointercapture cut touch 3; 1426 pointerup cut touch 3; 1426 lostpointercapture cut touch 3
+end | 1656 | MANUAL | 5.75 | 0% | 17998 kg | - | all | space | DOWN 0.02 m/s DRIFT 0.09 m/s
+1640 gotpointercapture thrust touch 2; 1640 pointerup thrust touch 2; 1640 lostpointercapture thrust touch 2
+
+Deimos 16× chromium touch-cut 2026-12-31T13:27:42.512Z
+pads | 1362 | SETTLING | 0.19 | 0% | 17998 kg | thrust | thrust+cut | space | UP 0.17 m/s DRIFT 0.09 m/s
+post | 1430 | SETTLING | 2.71 | 0% | 17998 kg | - | - | space | UP 0.12 m/s DRIFT 0.09 m/s
+free | 1640 | MANUAL | 5.79 | 0% | 17998 kg | - | all | space | DOWN 0.01 m/s DRIFT 0.09 m/s
+1322 pointerdown thrust touch 2; 1418 keydown space KeyX None; 1418 keyup space KeyX None
+end | 1656 | MANUAL | 5.75 | 0% | 17998 kg | - | all | space | DOWN 0.02 m/s DRIFT 0.09 m/s
+1640 gotpointercapture thrust touch 2; 1640 pointerup thrust touch 2; 1640 lostpointercapture thrust touch 2
+
+Deimos 1× webkit mouse-out 2026-12-31T13:34:33.519Z
+pads | 1362 | SETTLING | 0.19 | 0% | 17998 kg | thrust | thrust+cut | space | UP 0.17 m/s DRIFT 0.09 m/s
+post | 1422 | SETTLING | 0.35 | 0% | 17998 kg | - | - | space | UP 0.16 m/s DRIFT 0.09 m/s
+free | 4072 | MANUAL | 5.16 | 0% | 17998 kg | - | all | space | UP 0.05 m/s DRIFT 0.09 m/s
+1322 pointerdown thrust mouse 1; 1410 gotpointercapture thrust mouse 1; 1410 pointerup thrust mouse 1; 1410 lostpointercapture thrust mouse 1
+end | 4088 | MANUAL | 5.18 | 0% | 17998 kg | - | all | space | UP 0.05 m/s DRIFT 0.09 m/s
+
+Deimos 1× webkit mouse-cut 2026-12-31T13:34:57.497Z
+pads | 1362 | SETTLING | 0.19 | 0% | 17998 kg | thrust | thrust+cut | space | UP 0.17 m/s DRIFT 0.09 m/s
+post | 1422 | SETTLING | 0.35 | 0% | 17998 kg | - | - | space | UP 0.16 m/s DRIFT 0.09 m/s
+free | 4072 | MANUAL | 5.18 | 0% | 17998 kg | - | all | space | UP 0.05 m/s DRIFT 0.09 m/s
+1322 pointerdown thrust mouse 1; 1410 keydown space KeyX None; 1410 keyup space KeyX None
+end | 4088 | MANUAL | 5.18 | 0% | 17998 kg | - | all | space | UP 0.05 m/s DRIFT 0.09 m/s
+4072 gotpointercapture thrust mouse 1; 4072 pointerup thrust mouse 1; 4072 lostpointercapture thrust mouse 1
+
+Deimos 16× webkit mouse-close 2026-12-31T13:26:02.093Z
+pads | 1362 | SETTLING | 0.19 | 0% | 17998 kg | thrust | thrust+cut | space | UP 0.17 m/s DRIFT 0.09 m/s
+post | 1446 | SETTLING | 3.21 | 0% | 17998 kg | - | - | space | UP 0.11 m/s DRIFT 0.09 m/s
+free | 1640 | MANUAL | 5.82 | 0% | 17998 kg | - | all | space | VERTICAL 0.00 m/s DRIFT 0.09 m/s
+1322 pointerdown thrust mouse 1
+end | 1656 | MANUAL | 5.75 | 0% | 17998 kg | - | all | space | DOWN 0.02 m/s DRIFT 0.09 m/s
+1640 pointerup thrust mouse 1
+
+Deimos 16× webkit mouse-pause 2026-12-31T13:26:16.520Z
+pads | 1362 | SETTLING | 0.19 | 0% | 17998 kg | thrust | thrust+cut | space | UP 0.17 m/s DRIFT 0.09 m/s
+pause | 1426 | SETTLING | 2.30 | 0% | 17998 kg | - | - | space | UP 0.13 m/s DRIFT 0.09 m/s
+post | 1438 | SETTLING | 2.71 | 0% | 17998 kg | - | - | space | UP 0.12 m/s DRIFT 0.09 m/s
+free | 1648 | MANUAL | 5.81 | 0% | 17998 kg | - | all | space | DOWN 0.01 m/s DRIFT 0.09 m/s
+1322 pointerdown thrust mouse 1
+end | 1664 | MANUAL | 5.75 | 0% | 17998 kg | - | all | space | DOWN 0.02 m/s DRIFT 0.09 m/s
+1648 pointerup thrust mouse 1
+
+Deimos 16× webkit mouse-blur 2026-12-31T13:26:31.339Z
+pads | 1362 | SETTLING | 0.19 | 0% | 17998 kg | thrust | thrust+cut | space | UP 0.17 m/s DRIFT 0.09 m/s
+post | 1430 | SETTLING | 2.71 | 0% | 17998 kg | - | - | space | UP 0.12 m/s DRIFT 0.09 m/s
+free | 1640 | MANUAL | 5.79 | 0% | 17998 kg | - | all | space | DOWN 0.01 m/s DRIFT 0.09 m/s
+1322 pointerdown thrust mouse 1
+end | 1656 | MANUAL | 5.70 | 0% | 17998 kg | - | all | space | DOWN 0.03 m/s DRIFT 0.09 m/s
+1640 pointerup thrust mouse 1
+
+Deimos 16× webkit mouse-turnout 2026-12-31T13:26:46.789Z
+pads | 1362 | SETTLING | 0.19 | 0% | 17998 kg | thrust | thrust+cut | space | UP 0.17 m/s DRIFT 0.09 m/s
+post | 1430 | SETTLING | 2.71 | 0% | 17998 kg | - | - | space | UP 0.12 m/s DRIFT 0.09 m/s
+free | 1640 | MANUAL | 5.81 | 0% | 17998 kg | - | all | space | DOWN 0.01 m/s DRIFT 0.09 m/s
+1322 pointerdown thrust mouse 1; 1418 gotpointercapture thrust mouse 1; 1418 pointerup thrust mouse 1; 1418 lostpointercapture thrust mouse 1
+end | 1656 | MANUAL | 5.70 | 0% | 17998 kg | - | all | space | DOWN 0.03 m/s DRIFT 0.09 m/s
+
+Deimos 16× webkit mouse-turn 2026-12-31T13:27:02.126Z
+pads | 1362 | SETTLING | 0.19 | 0% | 17998 kg | thrust | thrust+cut | space | UP 0.17 m/s DRIFT 0.09 m/s
+post | 1430 | SETTLING | 2.71 | 0% | 17998 kg | thrust | thrust+cut | space | UP 0.12 m/s DRIFT 0.09 m/s
+free | 1640 | MANUAL | 20.1 | 100% | 16545 kg | thrust | all | space | PAD GAP 20.1 Mm DOWN 221.8 m/s DRIFT NW 
+1322 pointerdown thrust mouse 1
+end | 1656 | MANUAL | 20.1 | 0% | 16518 kg | - | all | space | PAD GAP 20.1 Mm DOWN 225.4 m/s DRIFT NW 
+1640 gotpointercapture thrust mouse 1; 1640 pointerup thrust mouse 1; 1640 lostpointercapture thrust mouse 1
+
+Deimos 16× webkit mouse-swap 2026-12-31T13:27:18.127Z
+before | 1322 | GEAR DOWN | 0.13 | 0% | 18000 kg | - | all | space | DOWN 1.90 m/s DRIFT 0.00 m/s
+pads | 1362 | SETTLING | 0.19 | 0% | 17998 kg | thrust | thrust+cut | space | UP 0.17 m/s DRIFT 0.09 m/s
+mid | 1418 | SETTLING | 2.30 | 0% | 17998 kg | thrust | thrust+cut | space | UP 0.13 m/s DRIFT 0.09 m/s
+post | 1430 | SETTLING | 2.71 | 0% | 17998 kg | - | - | space | UP 0.12 m/s DRIFT 0.09 m/s
+free | 1640 | MANUAL | 5.79 | 0% | 17998 kg | - | all | space | DOWN 0.01 m/s DRIFT 0.09 m/s
+1322 pointerdown thrust mouse 1; 1418 storage None  None
+end | 1656 | MANUAL | 5.70 | 0% | 17998 kg | - | all | space | DOWN 0.03 m/s DRIFT 0.09 m/s
+1640 pointerup thrust mouse 1
+
+Deimos 16× webkit mouse-volume 2026-12-31T13:27:33.771Z
+before | 1322 | GEAR DOWN | 0.13 | 0% | 18000 kg | - | all | space | DOWN 1.90 m/s DRIFT 0.00 m/s
+pads | 1362 | SETTLING | 0.19 | 0% | 17998 kg | thrust | thrust+cut | space | UP 0.17 m/s DRIFT 0.09 m/s
+mid | 1418 | SETTLING | 2.30 | 0% | 17998 kg | thrust | thrust+cut | space | UP 0.13 m/s DRIFT 0.09 m/s
+post | 1430 | SETTLING | 2.71 | 0% | 17998 kg | thrust | thrust+cut | space | UP 0.12 m/s DRIFT 0.09 m/s
+free | 1640 | MANUAL | 20.1 | 100% | 16545 kg | thrust | all | space | PAD GAP 20.1 Mm DOWN 221.8 m/s DRIFT NW 
+1322 pointerdown thrust mouse 1; 1418 storage None  None
+end | 1656 | MANUAL | 20.1 | 0% | 16518 kg | - | all | space | PAD GAP 20.1 Mm DOWN 225.4 m/s DRIFT NW 
+1640 gotpointercapture thrust mouse 1; 1640 pointerup thrust mouse 1; 1640 lostpointercapture thrust mouse 1
+
+Deimos 16× chromium touch-cancel 2026-12-31T13:31:27.054Z
+pads | 1362 | SETTLING | 0.19 | 0% | 17998 kg | thrust | thrust+cut | space | UP 0.17 m/s DRIFT 0.09 m/s
+post | 1430 | SETTLING | 2.71 | 0% | 17998 kg | - | - | space | UP 0.12 m/s DRIFT 0.09 m/s
+free | 1640 | MANUAL | 5.79 | 0% | 17998 kg | - | all | space | DOWN 0.01 m/s DRIFT 0.09 m/s
+1322 pointerdown thrust touch 2; 1418 gotpointercapture thrust touch 2; 1418 pointercancel thrust touch 2; 1418 lostpointercapture thrust touch 2
+end | 1656 | MANUAL | 5.70 | 0% | 17998 kg | - | all | space | DOWN 0.03 m/s DRIFT 0.09 m/s
+
+Deimos 16× chromium touch-turnout 2026-12-31T13:31:47.257Z
+pads | 1362 | SETTLING | 0.19 | 0% | 17998 kg | thrust | thrust+cut | space | UP 0.17 m/s DRIFT 0.09 m/s
+post | 1430 | SETTLING | 2.71 | 0% | 17998 kg | - | - | BODY | UP 0.12 m/s DRIFT 0.09 m/s
+free | 1640 | MANUAL | 5.79 | 0% | 17998 kg | - | all | BODY | DOWN 0.02 m/s DRIFT 0.09 m/s
+1322 pointerdown thrust touch 2; 1418 gotpointercapture thrust touch 2; 1418 pointerup thrust touch 2; 1418 lostpointercapture thrust touch 2
+end | 1656 | MANUAL | 5.70 | 0% | 17998 kg | - | all | BODY | DOWN 0.03 m/s DRIFT 0.09 m/s
+
+Deimos 16× chromium touch-turn 2026-12-31T13:32:08.487Z
+pads | 1362 | SETTLING | 0.19 | 0% | 17998 kg | thrust | thrust+cut | space | UP 0.17 m/s DRIFT 0.09 m/s
+post | 1430 | SETTLING | 2.71 | 0% | 17998 kg | thrust | thrust+cut | space | UP 0.12 m/s DRIFT 0.09 m/s
+free | 1640 | MANUAL | 20.1 | 100% | 16519 kg | thrust | all | space | PAD GAP 20.1 Mm DOWN 221.8 m/s DRIFT NW 
+1322 pointerdown thrust touch 2
+end | 1656 | MANUAL | 20.1 | 0% | 16518 kg | - | all | BODY | PAD GAP 20.1 Mm DOWN 225.4 m/s DRIFT NW 
+1640 gotpointercapture thrust touch 2; 1640 pointerup thrust touch 2; 1640 lostpointercapture thrust touch 2
+
+Deimos 16× chromium disabled-touch 2026-12-31T13:32:36.795Z
+pads | 1362 | SETTLING | 0.19 | 0% | 17998 kg | - | - | space | UP 0.17 m/s DRIFT 0.09 m/s
+idle | 1434 | SETTLING | 2.84 | 0% | 17998 kg | - | - | space | UP 0.12 m/s DRIFT 0.09 m/s
+post | 1446 | SETTLING | 3.21 | 0% | 17998 kg | thrust | thrust+cut | space | UP 0.11 m/s DRIFT 0.09 m/s
+free | 1640 | MANUAL | 20.1 | 100% | 16545 kg | thrust | all | space | PAD GAP 20.1 Mm DOWN 221.8 m/s DRIFT NW 
+1322 keydown space Space None; 1418 keyup space Space None; 1434 pointerdown thrust touch 2
+end | 1656 | MANUAL | 20.1 | 0% | 16518 kg | - | all | space | PAD GAP 20.1 Mm DOWN 225.4 m/s DRIFT NW 
+1640 gotpointercapture thrust touch 2; 1640 pointerup thrust touch 2; 1640 lostpointercapture thrust touch 2
+
+Deimos 1× webkit disabled-mouse 2026-12-31T13:33:18.972Z
+pads | 1362 | SETTLING | 0.19 | 0% | 17998 kg | - | - | space | UP 0.17 m/s DRIFT 0.09 m/s
+idle | 1426 | SETTLING | 0.36 | 0% | 17998 kg | - | - | space | UP 0.16 m/s DRIFT 0.09 m/s
+disabled? true
+post | 1438 | SETTLING | 0.40 | 0% | 17998 kg | thrust | thrust+cut | BODY | UP 0.16 m/s DRIFT 0.09 m/s
+free | 4072 | MANUAL | 19.0 | 100% | 17913 kg | thrust | all | BODY | UP 15.6 m/s DRIFT NW 8.13 m/s
+1322 keydown space Space None; 1410 keyup space Space None; 1426 pointerdown thrust mouse 1
+end | 4088 | MANUAL | 21.6 | 0% | 17910 kg | - | all | BODY | UP 15.9 m/s DRIFT NW 8.28 m/s
+4072 gotpointercapture thrust mouse 1; 4072 pointerup thrust mouse 1; 4072 lostpointercapture thrust mouse 1
+
+Deimos 1× webkit disabled-short 2026-12-31T13:33:43.980Z
+pads | 1362 | SETTLING | 0.19 | 0% | 17998 kg | - | - | space | UP 0.17 m/s DRIFT 0.09 m/s
+idle | 1426 | SETTLING | 0.36 | 0% | 17998 kg | - | - | space | UP 0.16 m/s DRIFT 0.09 m/s
+disabled? true
+post | 1438 | SETTLING | 0.40 | 0% | 17998 kg | - | - | BODY | UP 0.16 m/s DRIFT 0.09 m/s
+free | 4072 | MANUAL | 5.18 | 0% | 17998 kg | - | all | BODY | UP 0.05 m/s DRIFT 0.09 m/s
+1322 keydown space Space None; 1410 keyup space Space None; 1426 pointerdown thrust mouse 1; 1426 gotpointercapture thrust mouse 1; 1426 pointerup thrust mouse 1; 1426 lostpointercapture thrust mouse 1
+end | 4088 | MANUAL | 5.19 | 0% | 17998 kg | - | all | BODY | UP 0.05 m/s DRIFT 0.09 m/s
+
+Deimos 1× chromium disabled-touch 2026-12-31T13:34:02.352Z
+pads | 1362 | SETTLING | 0.19 | 0% | 17998 kg | - | - | space | UP 0.17 m/s DRIFT 0.09 m/s
+idle | 1426 | SETTLING | 0.36 | 0% | 17998 kg | - | - | space | UP 0.16 m/s DRIFT 0.09 m/s
+disabled? true
+post | 1438 | SETTLING | 0.40 | 0% | 17998 kg | thrust | thrust+cut | space | UP 0.16 m/s DRIFT 0.09 m/s
+free | 4072 | MANUAL | 19.0 | 100% | 17913 kg | thrust | all | space | UP 15.6 m/s DRIFT NW 8.13 m/s
+1322 keydown space Space None; 1410 keyup space Space None; 1426 pointerdown thrust touch 2
+end | 4088 | MANUAL | 21.6 | 0% | 17910 kg | - | all | space | UP 15.9 m/s DRIFT NW 8.28 m/s
+4072 gotpointercapture thrust touch 2; 4072 pointerup thrust touch 2; 4072 lostpointercapture thrust touch 2
+
+Deimos 1× chromium touch-deck 2026-12-31T13:34:50.770Z
+pads | 1362 | SETTLING | 0.19 | 0% | 17998 kg | thrust | thrust+cut | space | UP 0.17 m/s DRIFT 0.09 m/s
+second down | 1418 | SETTLING | 0.32 | 0% | 17998 kg | - | - | space | UP 0.16 m/s DRIFT 0.09 m/s
+post | 1430 | SETTLING | 0.38 | 0% | 17998 kg | - | - | space | UP 0.16 m/s DRIFT 0.09 m/s
+free | 4072 | MANUAL | 5.18 | 0% | 17998 kg | - | all | space | UP 0.05 m/s DRIFT 0.09 m/s
+1322 pointerdown thrust touch 2; 1410 pointerdown ldCut touch 3; 1418 gotpointercapture ldCut touch 3; 1418 pointerup ldCut touch 3; 1418 lostpointercapture ldCut touch 3
+end | 4088 | MANUAL | 5.19 | 0% | 17998 kg | - | all | space | UP 0.05 m/s DRIFT 0.09 m/s
+4072 gotpointercapture thrust touch 2; 4072 pointerup thrust touch 2; 4072 lostpointercapture thrust touch 2
+
+Deimos 1× webkit disabled-mouse 2026-12-31T13:37:49.087Z
+pads | 1362 | SETTLING | 0.19 | 0% | 17998 kg | - | - | space | UP 0.17 m/s DRIFT 0.09 m/s
+idle | 1426 | SETTLING | 0.36 | 0% | 17998 kg | - | - | space | UP 0.16 m/s DRIFT 0.09 m/s
+disabled? true
+post | 1438 | SETTLING | 0.40 | 0% | 17998 kg | thrust | thrust+cut | BODY | UP 0.16 m/s DRIFT 0.09 m/s
+free | 4072 | MANUAL | 11.8 | 100% | 17939 kg | thrust | all | BODY | UP 10.9 m/s DRIFT NW 5.65 m/s
+1322 keydown space Space None; 1410 keyup space Space None; 1426 pointerdown thrust mouse 1
+end | 4088 | MANUAL | 21.6 | 0% | 17910 kg | - | all | BODY | UP 15.9 m/s DRIFT NW 8.28 m/s
+4072 gotpointercapture thrust mouse 1; 4072 pointerup thrust mouse 1; 4072 lostpointercapture thrust mouse 1
+
+Deimos 1× webkit mouse-lost 2026-12-31T13:29:55.802Z
+pads | 1362 | SETTLING | 0.19 | 0% | 17998 kg | thrust | thrust+cut | space | UP 0.17 m/s DRIFT 0.09 m/s
+capture released | 1374 | SETTLING | 0.22 | 0% | 17998 kg | - | - | space | UP 0.16 m/s DRIFT 0.09 m/s
+pilot | 1374 | SETTLING | 0.22 | 0% | 17998 kg | - | - | space | UP 0.16 m/s DRIFT 0.09 m/s
+clear | 3966 | MANUAL | 5.08 | 0% | 17998 kg | - | all | space | UP 0.06 m/s DRIFT 0.09 m/s
+lifted | 4034 | MANUAL | 5.14 | 0% | 17998 kg | - | all | space | UP 0.05 m/s DRIFT 0.09 m/s
+1322 pointerdown thrust mouse 1; 1362 gotpointercapture thrust mouse 1; 1362 lostpointercapture thrust mouse 1; 1362 pointerup space mouse 1
+
+Deimos 1× webkit mouse-pending 2026-12-31T13:30:17.914Z
+before | 1322 | GEAR DOWN | 0.13 | 0% | 18000 kg | - | all | space | DOWN 1.90 m/s DRIFT 0.00 m/s
+pads | 1362 | SETTLING | 0.19 | 0% | 17998 kg | thrust | thrust+cut | space | UP 0.17 m/s DRIFT 0.09 m/s
+pending lifted | 1374 | SETTLING | 0.19 | 0% | 17998 kg | thrust | thrust+cut | space | UP 0.17 m/s DRIFT 0.09 m/s
+pilot | 1374 | SETTLING | 0.22 | 0% | 17998 kg | thrust | thrust+cut | space | UP 0.16 m/s DRIFT 0.09 m/s
+clear | 3966 | MANUAL | 5.08 | 100% | 17998 kg | thrust | all | space | UP 0.21 m/s DRIFT NW 0.16 m/s
+plus16 | 3982 | MANUAL | 5.45 | 100% | 17985 kg | thrust | all | space | UP 2.58 m/s DRIFT NW 1.37 m/s
+plus60 | 4026 | MANUAL | 9.81 | 100% | 17949 kg | thrust | all | space | UP 9.12 m/s DRIFT NW 4.72 m/s
+lifted | 4034 | MANUAL | 11.1 | 100% | 17942 kg | thrust | all | space | UP 10.3 m/s DRIFT NW 5.34 m/s
+later | 4084 | MANUAL | 22.9 | 100% | 17901 kg | thrust | all | space | UP 17.7 m/s DRIFT NW 9.22 m/s
+1322 pointerdown thrust mouse 1; 1362 pointerup space mouse 1
+X | 4096 | MANUAL | 25.3 | 0% | 17900 kg | - | all | space | UP 17.7 m/s DRIFT NW 9.21 m/s
+
+Deimos 1× webkit mouse-pad 2026-12-31T13:38:06.350Z
+pads | 1362 | SETTLING | 0.19 | 0% | 17998 kg | thrust | thrust+cut | space | UP 0.17 m/s DRIFT 0.09 m/s
+pad cut | 1422 | SETTLING | 0.32 | 0% | 17998 kg | - | thrust+cut | space | UP 0.16 m/s DRIFT 0.09 m/s
+post | 1434 | SETTLING | 0.39 | 0% | 17998 kg | - | - | space | UP 0.16 m/s DRIFT 0.09 m/s
+free | 4076 | MANUAL | 5.16 | 0% | 17998 kg | - | all | space | UP 0.05 m/s DRIFT 0.09 m/s
+1322 pointerdown thrust mouse 1
+end | 4092 | MANUAL | 5.19 | 0% | 17998 kg | - | all | space | UP 0.05 m/s DRIFT 0.09 m/s
+4076 gotpointercapture thrust mouse 1; 4076 pointerup thrust mouse 1; 4076 lostpointercapture thrust mouse 1
+
+Deimos 1× webkit enter-pad 2026-12-31T13:38:21.718Z
+pads | 1362 | SETTLING | 0.19 | 0% | 17998 kg | thrust | thrust+cut | thrust | UP 0.17 m/s DRIFT 0.09 m/s
+pad cut | 1422 | SETTLING | 0.32 | 0% | 17998 kg | - | - | space | UP 0.16 m/s DRIFT 0.09 m/s
+post | 1434 | SETTLING | 0.39 | 0% | 17998 kg | - | - | space | UP 0.16 m/s DRIFT 0.09 m/s
+free | 4076 | MANUAL | 5.15 | 0% | 17998 kg | - | all | space | UP 0.05 m/s DRIFT 0.09 m/s
+1322 keydown thrust Enter None
+end | 4092 | MANUAL | 5.18 | 0% | 17998 kg | - | all | space | UP 0.05 m/s DRIFT 0.09 m/s
+4076 keyup space Enter None
+
+Deimos 1× webkit mouse-switch 2026-12-31T13:38:38.250Z
+pads | 1362 | SETTLING | 0.19 | 0% | 17998 kg | thrust | thrust+cut | space | UP 0.17 m/s DRIFT 0.09 m/s
+post | 1422 | SETTLING | 0.35 | 0% | 17998 kg | - | - | space | UP 0.16 m/s DRIFT 0.09 m/s
+free | 4072 | MANUAL | 5.16 | 0% | 17998 kg | - | all | space | UP 0.05 m/s DRIFT 0.09 m/s
+1322 pointerdown thrust mouse 1
+end | 4088 | MANUAL | 5.18 | 0% | 17998 kg | - | all | space | UP 0.05 m/s DRIFT 0.09 m/s
+4072 gotpointercapture thrust mouse 1; 4072 pointerup thrust mouse 1; 4072 lostpointercapture thrust mouse 1
+
+Deimos 1× webkit mouse-hide 2026-12-31T13:38:53.053Z
+pads | 1362 | SETTLING | 0.19 | 0% | 17998 kg | thrust | thrust+cut | space | UP 0.17 m/s DRIFT 0.09 m/s
+post | 1422 | SETTLING | 0.35 | 0% | 17998 kg | - | - | space | UP 0.16 m/s DRIFT 0.09 m/s
+free | 4072 | MANUAL | 5.17 | 0% | 17998 kg | - | all | space | UP 0.05 m/s DRIFT 0.09 m/s
+1322 pointerdown thrust mouse 1; 1410 visibilitychange #document  None
+end | 4088 | MANUAL | 5.17 | 0% | 17998 kg | - | all | space | UP 0.05 m/s DRIFT 0.09 m/s
+4072 pointerup thrust mouse 1
+
+Deimos 1× webkit mouse-pair 2026-12-31T13:39:08.074Z
+pads | 1362 | SETTLING | 0.19 | 0% | 17998 kg | thrust | thrust+cut | space | UP 0.17 m/s DRIFT 0.09 m/s
+both | 1426 | SETTLING | 0.34 | 0% | 17998 kg | thrust | thrust+cut | space | UP 0.16 m/s DRIFT 0.09 m/s
+post | 1438 | SETTLING | 0.40 | 0% | 17998 kg | thrust | thrust+cut | space | UP 0.16 m/s DRIFT 0.09 m/s
+free | 4072 | MANUAL | 13.4 | 100% | 17932 kg | thrust | all | space | UP 12.1 m/s DRIFT NW 6.27 m/s
+1322 pointerdown thrust mouse 1; 1410 keydown space Space None; 1426 keyup space Space None
+end | 4088 | MANUAL | 21.6 | 0% | 17910 kg | - | all | space | UP 15.9 m/s DRIFT NW 8.28 m/s
+4072 gotpointercapture thrust mouse 1; 4072 pointerup thrust mouse 1; 4072 lostpointercapture thrust mouse 1
+
+Deimos 1× webkit mouse-extra 2026-12-31T13:39:23.254Z
+pads | 1362 | SETTLING | 0.19 | 0% | 17998 kg | thrust | thrust+cut | space | UP 0.17 m/s DRIFT 0.09 m/s
+both | 1426 | SETTLING | 0.34 | 0% | 17998 kg | thrust | thrust+cut | space | UP 0.16 m/s DRIFT 0.09 m/s
+post | 1438 | SETTLING | 0.40 | 0% | 17998 kg | thrust | thrust+cut | space | UP 0.16 m/s DRIFT 0.09 m/s
+free | 4072 | MANUAL | 11.8 | 100% | 17939 kg | thrust | all | space | UP 10.9 m/s DRIFT NW 5.65 m/s
+1322 pointerdown thrust mouse 1
+end | 4088 | MANUAL | 21.6 | 0% | 17910 kg | - | all | space | UP 15.9 m/s DRIFT NW 8.28 m/s
+4072 gotpointercapture thrust mouse 1; 4072 pointerup thrust mouse 1; 4072 lostpointercapture thrust mouse 1
+
+Deimos 1× webkit mouse-view 2026-12-31T13:39:37.936Z
+pads | 1362 | SETTLING | 0.19 | 0% | 17998 kg | thrust | thrust+cut | space | UP 0.17 m/s DRIFT 0.09 m/s
+post | 1422 | SETTLING | 0.35 | 0% | 17998 kg | thrust | thrust+cut | space | UP 0.16 m/s DRIFT 0.09 m/s
+free | 4072 | MANUAL | 16.9 | 100% | 17919 kg | thrust | all | space | UP 14.4 m/s DRIFT NW 7.50 m/s
+1322 pointerdown thrust mouse 1; 1410 keydown space KeyV None; 1410 keyup space KeyV None
+end | 4088 | MANUAL | 21.6 | 0% | 17910 kg | - | all | space | UP 15.9 m/s DRIFT NW 8.28 m/s
+4072 gotpointercapture thrust mouse 1; 4072 pointerup thrust mouse 1; 4072 lostpointercapture thrust mouse 1
+
+Moon 1× webkit mouse 2026-12-31T13:27:53.269Z
+first load | 336 | SETTLING | 0.08 | 0% | 989 kg | thrust | thrust+cut | space | DOWN 0.13 m/s DRIFT NW 0.25 m/s
+landed | 726 | LANDED | 0.03 | 0% | 989 kg | - | - | space | VERTICAL 0.00 m/s DRIFT 0.00 m/s
+relaunch | 762 | LIFTOFF | 0.65 | 10% | 985 kg | - | all | space | UP 1.79 m/s DRIFT 0.03 m/s
+lifted | 778 | LIFTOFF | 1.19 | 8% | 984 kg | - | all | space | UP 2.20 m/s DRIFT 0.03 m/s
+304 pointerdown thrust mouse 1; 762 pointerup thrust mouse 1
+fresh | 810 | MANUAL | 5.05 | 100% | 969 kg | thrust | all | space | UP 15.5 m/s DRIFT 0.05 m/s
+end | 828 | MANUAL | 9.62 | 0% | 961 kg | - | all | space | UP 15.0 m/s DRIFT 0.05 m/s
+
+Moon 1× webkit enter 2026-12-31T13:28:04.014Z
+first load | 336 | SETTLING | 0.08 | 0% | 989 kg | thrust | thrust+cut | thrust | DOWN 0.13 m/s DRIFT NW 0.25 m/s
+landed | 726 | LANDED | 0.03 | 0% | 989 kg | - | - | space | VERTICAL 0.00 m/s DRIFT 0.00 m/s
+relaunch | 762 | LIFTOFF | 0.65 | 10% | 985 kg | - | all | space | UP 1.79 m/s DRIFT 0.03 m/s
+lifted | 778 | LIFTOFF | 0.65 | 10% | 985 kg | - | all | space | UP 1.79 m/s DRIFT 0.03 m/s
+304 keydown thrust Enter None; 762 keyup space Enter None
+fresh | 810 | MANUAL | 5.05 | 100% | 969 kg | thrust | all | space | UP 15.5 m/s DRIFT 0.05 m/s
+end | 828 | MANUAL | 7.10 | 0% | 961 kg | - | all | space | UP 15.2 m/s DRIFT 0.05 m/s
+
+Moon 1× webkit waiting-up 2026-12-31T13:28:13.155Z
+first load | 336 | SETTLING | 0.08 | 0% | 989 kg | thrust | thrust+cut | space | DOWN 0.13 m/s DRIFT NW 0.25 m/s
+after time | 352 | SETTLING | 0.03 | 0% | 989 kg | - | - | space | UP 0.02 m/s DRIFT 0.01 m/s
+landed | 742 | LANDED | 0.03 | 0% | 989 kg | - | - | space | VERTICAL 0.00 m/s DRIFT 0.00 m/s
+relaunch | 778 | LIFTOFF | 0.54 | 11% | 985 kg | - | all | space | UP 1.67 m/s DRIFT 0.03 m/s
+lifted | 794 | LIFTOFF | 1.19 | 8% | 984 kg | - | all | space | UP 2.20 m/s DRIFT 0.03 m/s
+304 pointerdown thrust mouse 1; 336 gotpointercapture thrust mouse 1; 336 pointerup thrust mouse 1; 336 lostpointercapture thrust mouse 1
+fresh | 826 | MANUAL | 5.05 | 100% | 969 kg | thrust | all | space | UP 15.5 m/s DRIFT 0.05 m/s
+end | 844 | MANUAL | 9.62 | 0% | 961 kg | - | all | space | UP 15.0 m/s DRIFT 0.05 m/s
+
+Moon 1× webkit waiting-hold 2026-12-31T13:28:21.958Z
+first load | 336 | SETTLING | 0.08 | 0% | 989 kg | thrust | thrust+cut | space | DOWN 0.13 m/s DRIFT NW 0.25 m/s
+after time | 352 | SETTLING | 0.03 | 0% | 989 kg | thrust | thrust+cut | space | UP 0.02 m/s DRIFT 0.01 m/s
+landed | 742 | LANDED | 0.03 | 0% | 989 kg | - | - | space | VERTICAL 0.00 m/s DRIFT 0.00 m/s
+relaunch | 778 | LIFTOFF | 0.65 | 10% | 985 kg | - | all | space | UP 1.79 m/s DRIFT 0.03 m/s
+lifted | 794 | LIFTOFF | 0.65 | 10% | 985 kg | - | all | space | UP 1.79 m/s DRIFT 0.03 m/s
+304 pointerdown thrust mouse 1; 778 pointerup thrust mouse 1
+fresh | 826 | MANUAL | 5.05 | 100% | 969 kg | thrust | all | space | UP 15.5 m/s DRIFT 0.05 m/s
+end | 844 | MANUAL | 7.10 | 0% | 961 kg | - | all | space | UP 15.2 m/s DRIFT 0.05 m/s
+
+Moon 1× webkit waiting-cut 2026-12-31T13:28:31.612Z
+first load | 336 | SETTLING | 0.08 | 0% | 989 kg | thrust | thrust+cut | space | DOWN 0.13 m/s DRIFT NW 0.25 m/s
+after time | 352 | SETTLING | 0.03 | 0% | 989 kg | - | - | space | UP 0.02 m/s DRIFT 0.01 m/s
+landed | 742 | LANDED | 0.03 | 0% | 989 kg | - | - | space | VERTICAL 0.00 m/s DRIFT 0.00 m/s
+relaunch | 778 | LIFTOFF | 0.65 | 10% | 985 kg | - | all | space | UP 1.79 m/s DRIFT 0.03 m/s
+lifted | 794 | LIFTOFF | 1.19 | 8% | 984 kg | - | all | space | UP 2.20 m/s DRIFT 0.03 m/s
+304 pointerdown thrust mouse 1; 336 keydown space KeyX None; 336 keyup space KeyX None; 778 gotpointercapture thrust mouse 1; 778 pointerup thrust mouse 1; 778 lostpointercapture thrust mouse 1
+fresh | 826 | MANUAL | 5.05 | 100% | 969 kg | thrust | all | space | UP 15.5 m/s DRIFT 0.05 m/s
+end | 844 | MANUAL | 9.62 | 0% | 961 kg | - | all | space | UP 15.0 m/s DRIFT 0.05 m/s
+
+Moon 1× chromium waiting-touch 2026-12-31T13:30:56.597Z
+first load | 341 | SETTLING | 0.07 | 0% | 989 kg | thrust | thrust+cut | space | DOWN 0.16 m/s DRIFT NW 0.30 m/s
+after time | 357 | SETTLING | 0.03 | 0% | 989 kg | thrust | thrust+cut | space | UP 0.01 m/s DRIFT 0.01 m/s
+landed | 747 | LANDED | 0.03 | 0% | 989 kg | - | - | space | VERTICAL 0.00 m/s DRIFT 0.00 m/s
+relaunch | 783 | LIFTOFF | 0.65 | 10% | 985 kg | - | all | space | UP 1.79 m/s DRIFT 0.03 m/s
+lifted | 799 | LIFTOFF | 0.91 | 9% | 984 kg | - | all | space | UP 2.02 m/s DRIFT 0.03 m/s
+309 pointerdown thrust touch 2; 783 pointerup thrust touch 2
+fresh | 831 | MANUAL | 5.05 | 100% | 962 kg | thrust | all | space | UP 15.5 m/s DRIFT 0.05 m/s
+end | 849 | MANUAL | 9.12 | 0% | 961 kg | - | all | space | UP 15.0 m/s DRIFT 0.05 m/s
+
+Moon 1× chromium touch 2026-12-31T13:31:14.922Z
+first load | 341 | SETTLING | 0.07 | 0% | 989 kg | thrust | thrust+cut | space | DOWN 0.16 m/s DRIFT NW 0.30 m/s
+landed | 731 | LANDED | 0.03 | 0% | 989 kg | - | - | space | VERTICAL 0.00 m/s DRIFT 0.00 m/s
+relaunch | 767 | LIFTOFF | 0.65 | 11% | 985 kg | - | all | space | UP 1.79 m/s DRIFT 0.03 m/s
+lifted | 783 | LIFTOFF | 0.91 | 10% | 985 kg | - | all | space | UP 2.02 m/s DRIFT 0.03 m/s
+309 pointerdown thrust touch 2; 767 pointerup thrust touch 2
+fresh | 815 | MANUAL | 5.05 | 100% | 962 kg | thrust | all | space | UP 15.5 m/s DRIFT 0.05 m/s
+end | 833 | MANUAL | 9.62 | 0% | 961 kg | - | all | space | UP 15.0 m/s DRIFT 0.05 m/s
+
+Moon 1× chromium opposite-up 2026-12-31T13:28:41.486Z
+first load | 336 | SETTLING | 0.08 | 0% | 989 kg | pitchUp | pitchUp+pitchDown | space | DOWN 0.13 m/s DRIFT NW 0.24 m/s
+both | 354 | SETTLING | 0.04 | 0% | 989 kg | pitchUp+pitchDown | pitchUp+pitchDown | space | DOWN 0.01 m/s DRIFT 0.01 m/s
+one | 370 | SETTLING | 0.03 | 0% | 989 kg | pitchDown | pitchUp+pitchDown | space | VERTICAL 0.00 m/s DRIFT 0.00 m/s
+neither | 386 | SETTLING | 0.03 | 0% | 989 kg | - | - | space | VERTICAL 0.00 m/s DRIFT 0.00 m/s
+landed | 776 | LANDED | 0.03 | 0% | 989 kg | - | - | space | VERTICAL 0.00 m/s DRIFT 0.00 m/s
+relaunch | 812 | LIFTOFF | 0.65 | 10% | 985 kg | - | all | space | UP 1.79 m/s DRIFT 0.03 m/s
+lifted | 828 | LIFTOFF | 1.19 | 8% | 983 kg | - | all | space | UP 2.20 m/s DRIFT 0.03 m/s
+304 pointerdown SPAN touch 2; 336 pointerdown SPAN touch 3; 354 gotpointercapture pitchUp touch 2; 354 pointerup pitchUp touch 2; 354 lostpointercapture pitchUp touch 2; 370 gotpointercapture pitchDown touch 3; 370 pointerup pitchDown touch 3; 370 lostpointercapture pitchDown touch 3
+clearance | 988 | RATE ASSIST | 8.67 | 5% | 975 kg | - | all | space | UP 2.99 m/s DRIFT 0.02 m/s
+
+Moon 1× chromium opposite-down 2026-12-31T13:29:01.910Z
+first load | 336 | SETTLING | 0.08 | 0% | 989 kg | pitchUp | pitchUp+pitchDown | space | DOWN 0.13 m/s DRIFT NW 0.24 m/s
+both | 354 | SETTLING | 0.03 | 0% | 989 kg | pitchUp+pitchDown | pitchUp+pitchDown | space | DOWN 0.02 m/s DRIFT 0.03 m/s
+one | 370 | SETTLING | 0.03 | 0% | 989 kg | pitchUp | pitchUp+pitchDown | space | VERTICAL 0.00 m/s DRIFT 0.00 m/s
+neither | 386 | SETTLING | 0.03 | 0% | 989 kg | - | - | space | VERTICAL 0.00 m/s DRIFT 0.00 m/s
+landed | 776 | LANDED | 0.03 | 0% | 989 kg | - | - | space | VERTICAL 0.00 m/s DRIFT 0.00 m/s
+relaunch | 812 | LIFTOFF | 0.65 | 10% | 985 kg | - | all | space | UP 1.79 m/s DRIFT 0.03 m/s
+lifted | 828 | LIFTOFF | 1.19 | 8% | 983 kg | - | all | space | UP 2.20 m/s DRIFT 0.03 m/s
+304 pointerdown SPAN touch 2; 336 pointerdown SPAN touch 3; 354 gotpointercapture pitchDown touch 3; 354 pointerup pitchDown touch 3; 354 lostpointercapture pitchDown touch 3; 370 gotpointercapture pitchUp touch 2; 370 pointerup pitchUp touch 2; 370 lostpointercapture pitchUp touch 2
+clearance | 988 | RATE ASSIST | 8.67 | 5% | 975 kg | - | all | space | UP 2.99 m/s DRIFT 0.02 m/s

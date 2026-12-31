@@ -225,6 +225,13 @@ it('never asks for a second press that it would refuse', async () => {
   step(8)
   warp(2)
   expect(says()).toBe('Ground ahead · Press again to warp')
+  play.dispatch({ type: 'control', axis: 'throttle', value: 0.2 })
+  step(1)
+  expect(says()).not.toContain('Press again')
+  play.dispatch({ type: 'control', axis: 'throttle', value: 0 })
+  step(3)
+  warp(2)
+  expect(says()).toBe('Ground ahead · Press again to warp')
   deck.command({ type: 'rate', vertical: 0, east: 0, north: 0 })
   expect(says()).not.toContain('Press again')
   warp(2)
@@ -264,6 +271,8 @@ it.each(['rate', 'level', 'manual'] as const)(
     const flying = 'Landing controls are flying · Reach orbit before '
     play.dispatch({ type: 'execute' })
     expect(play.read().message).toBe(flying + 'planning a burn')
+    // The open landing deck hides the flight log.
+    expect(play.landingHint()).toBe(flying + 'planning a burn')
     play.dispatch({ type: 'engage', request: { program: 'circularize', at: 'periapsis' } })
     expect(play.read().message).toBe(flying + 'starting the autopilot')
     expect(t.landing!.assisted).toBe(true)
@@ -278,6 +287,20 @@ it('asks for Cut before a burn once the ship stays up without its engine', () =>
   expect(t.landing!.assisted).toBe(true)
   play.dispatch({ type: 'execute' })
   expect(play.read().message).toBe('Cut landing controls before planning a burn')
+})
+
+it('takes back the advice to cut once the burn has spoiled the orbit', () => {
+  const { t, play, step } = fly(above('moon', 20_000))
+  play.dispatch({ type: 'hold', hold: 'retrograde' })
+  step(40 / dt)
+  t.landing!.command({ type: 'mode', mode: 'manual' })
+  t.landing!.command({ type: 'throttle', value: 1 })
+  play.dispatch({ type: 'execute' })
+  expect(play.present(1, 0).message).toBe('Cut landing controls before planning a burn')
+  step(1.5 / dt)
+  expect(play.present(1, 0).message).not.toContain('Cut')
+  play.dispatch({ type: 'execute' })
+  expect(play.read().message).toContain('Reach orbit before planning a burn')
 })
 
 it('names the step that a climb from a small moon or a low world still needs', () => {

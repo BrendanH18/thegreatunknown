@@ -1,0 +1,53 @@
+2cb99ce1    Checks from ~/tgu. Software rendering, prebuilt preview on port 4173.
+pnpm exec vitest run src/core src/ui src/flight tests/heldClimb.test.ts --maxWorkers=2
+pnpm exec vitest run tests/groundWarp.test.ts
+Test Files  62 passed (62)
+Tests  690 passed (690)
+Duration  16.97s (tests 79%, import 13%, transform 8%, worker 1%)
+Test Files  1 passed (1)
+Tests  40 passed (40)
+Duration  18.10s (tests 94%, transform 5%, import 2%)
+
+pnpm exec playwright test -c ../v02/group.config.ts --workers=1 --project=chromium --project=webkit held-climb.spec.ts
+The scratch config inherits the repository settings with an absolute test directory and reuses preview. One worker. No retries.
+
+Initial
+✓  1 [chromium] › tests/e2e/held-climb.spec.ts:14:3 › holding on during a bounce does what the pilot asks of Thrust (52.5s)
+✓  2 [chromium] › tests/e2e/held-climb.spec.ts:14:3 › letting go outside the button during a bounce does what the pilot asks of Thrust (59.6s)
+✓  3 [webkit] › tests/e2e/held-climb.spec.ts:14:3 › holding on during a bounce does what the pilot asks of Thrust (22.3s)
+✘  4 [webkit] › tests/e2e/held-climb.spec.ts:14:3 › letting go outside the button during a bounce does what the pilot asks of Thrust (33.5s)
+Error: expect(locator).toHaveText(expected) failed
+Expected: "Manual"
+Received: "Settling"
+at /home/user/tgu/tests/e2e/held-climb.spec.ts:75:26
+1 failed
+3 passed (2.8m)
+
+Isolated WebKit outside release
+✓  1 [webkit] › tests/e2e/held-climb.spec.ts:14:3 › letting go outside the button during a bounce does what the pilot asks of Thrust (18.3s)
+1 passed (18.8s)
+
+Isolated WebKit repeat-each=3
+✓  1 [webkit] › tests/e2e/held-climb.spec.ts:14:3 › holding on during a bounce does what the pilot asks of Thrust (16.9s)
+✓  2 [webkit] › tests/e2e/held-climb.spec.ts:14:3 › letting go outside the button during a bounce does what the pilot asks of Thrust (15.7s)
+✓  3 [webkit] › tests/e2e/held-climb.spec.ts:14:3 › holding on during a bounce does what the pilot asks of Thrust (16.8s)
+✓  4 [webkit] › tests/e2e/held-climb.spec.ts:14:3 › letting go outside the button during a bounce does what the pilot asks of Thrust (17.1s)
+✓  5 [webkit] › tests/e2e/held-climb.spec.ts:14:3 › holding on during a bounce does what the pilot asks of Thrust (16.2s)
+✓  6 [webkit] › tests/e2e/held-climb.spec.ts:14:3 › letting go outside the button during a bounce does what the pilot asks of Thrust (16.4s)
+6 passed (1.7m)
+
+pw-tests/held-climb-letting-go-outs-feed3-at-the-pilot-asks-of-Thrust-webkit/trace.zip
+Final readings and mouse-down from Playwright trace, times in ms.
+bbzm@608 146697.243 Pad gap0.26 m Down1.90 m/s Drift0.00 m/s
+bbzm@616 146827.617 Pad gap0.23 m Down1.90 m/s Drift0.00 m/s
+bbzm@624 146979.758 Pad gap0.20 m Down1.90 m/s Drift0.00 m/s
+bbzm@632 147087.499 Pad gap0.17 m Down1.90 m/s Drift0.00 m/s
+bbzm@640 147242.014 Pad gap0.17 m Down1.90 m/s Drift0.00 m/s
+bbzm@648 147358.431 Pad gap0.10 m Down1.90 m/s Drift0.00 m/s
+bbzm@656 147553.169 mouseDown
+
+Same Deimos save, different times of braking at 1×. Inputs as in pace.txt.
+First down tick | gap at press (m) | highest gap while settling (m) | first free tick or none | last tick | last phase
+1315 | 0.134 | 5.074 | 3957 | 4053 | free
+1316 | 0.102 | 2.041 | none | 5366 | contact
+1314 | 0.165 | 1.391 | none | 5364 | contact

@@ -221,6 +221,11 @@ it('keeps a hold on Thrust through a bounce, and lets go when the pilot or the g
     // Nothing is down any more. A new press waits until the ship flies again.
     settle()
     expect(thrust.disabled && cut.disabled, name).toBe(true)
+    // The browser reports a finger on a disabled button too.
+    thrust.onpointerdown(touch())
+    vi.advanceTimersByTime(200)
+    settle()
+    expect(thrust.lamp.has('held') || !thrust.disabled, name).toBe(false)
     tray.update({}, false, '', true)
     expect(values(), name).toEqual([])
   }

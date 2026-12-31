@@ -49,6 +49,7 @@ const escapePrompt = 'Leaving moon · Press again to warp'
 const groundPrompt = groundAhead + ' · Press again to warp'
 const grazingPrompt = groundAhead + ' · Thrust away from the surface'
 const thrustPrompt = groundAhead + ' · No warp under thrust'
+const cutFirst = 'Cut landing controls before '
 const assistLock = 'Landing controls · Warp locked at 1×'
 const steeringLock = 'Release flight controls to warp'
 
@@ -126,7 +127,7 @@ export function createActions(t: Ticks, io: IO) {
   let info = false
   let debugIn = 0
   let timeout = 0
-  let warpRefusal: string | null = null
+  let refusal: string | null = null
   let restorePause = false
   let escapeNoticeFor: OrbitReading | null = null
   let disposed = false
@@ -194,8 +195,8 @@ export function createActions(t: Ticks, io: IO) {
     session.messageIsStatus = false
     audio.cue(cue)
   }
-  function refuseWarp(reason: string) {
-    warpRefusal = reason
+  function refuse(reason: string) {
+    refusal = reason
     note(reason, 'alert')
   }
   /** Stopping dead on a nearly level pass drops the ship onto the ground
@@ -307,15 +308,17 @@ export function createActions(t: Ticks, io: IO) {
     t.autopilot?.quote(request, t.current().time, game.journal.upgrades.engine)
     if (request) idleEstimate()
   }
-  /** Cut is safe advice in orbit, or while the ship still rises above the
-   * terrain and air. There the plan may be what takes it into orbit. */
-  function assistRefusal(plan: string) {
-    const flight = t.current()
+  /** Whether the ship can do without its engine: in orbit, or while it still
+   * rises above the terrain and air. A plan may be what takes it to orbit. */
+  function coasts(flight: Flight) {
     const { altitude, primary, reliefBound } = flight
     const clear = altitude > Math.max(primary.body.atmosphere?.top ?? 0, reliefBound ?? 0)
     const rising = inner(t.ship.position, t.ship.velocity) > 0
-    if (inOrbit(flight) || (rising && clear))
-      return 'Cut landing controls before ' + plan
+    return inOrbit(flight) || (rising && clear)
+  }
+  function assistRefusal(plan: string) {
+    const flight = t.current()
+    if (coasts(flight)) return cutFirst + plan
     // Small moons have no room for To orbit.
     const goal = needsSurveyTurn(flight) ? 'Climb clear' : 'Reach orbit'
     return `Landing controls are flying · ${goal} before ${plan}`
@@ -437,11 +440,11 @@ export function createActions(t: Ticks, io: IO) {
         t.ship.landed ||
         t.landing?.local
       )
-        return note('Use the orbit planner in free flight', 'alert')
-      if (t.landing?.assisted) return note(assistRefusal('planning a burn'), 'alert')
+        return refuse('Use the orbit planner in free flight')
+      if (t.landing?.assisted) return refuse(assistRefusal('planning a burn'))
       // The key alone never arms a burn that the pilot has not just reviewed.
       if (!chart)
-        return note(
+        return refuse(
           t.autopilot?.engaged
             ? 'The autopilot is flying · Disengage to fly your own burn'
             : planning.display.guidance
@@ -449,7 +452,6 @@ export function createActions(t: Ticks, io: IO) {
               : t.nav.nodes.length
                 ? 'Open Orbit to review and execute your burn'
                 : 'Plan a burn in Orbit first',
-          'alert',
         )
       if (a.type === 'burn') {
         const plan = t.nav.nodes
@@ -573,7 +575,7 @@ export function createActions(t: Ticks, io: IO) {
           return note(cap > 1 ? 'Autopilot · warp up to ' + cap + '×' : 'Autopilot · stays at 1×')
         }
         if (rate === undefined) return
-        if (rate > 1 && t.inGas()) return refuseWarp('Atmosphere · time warp locked at 1×')
+        if (rate > 1 && t.inGas()) return refuse('Atmosphere · time warp locked at 1×')
         if (rate > 1 && planning.display.guidance && !planning.display.coasting) {
           const phase = planning.display.guidance.phase
           const status =
@@ -582,38 +584,38 @@ export function createActions(t: Ticks, io: IO) {
               : phase === 'waiting'
                 ? 'Waiting for ignition'
                 : 'Aligning'
-          return refuseWarp(status + ' · time warp locked at 1×')
+          return refuse(status + ' · time warp locked at 1×')
         }
         if (rate > 1 && planning.coastLeft(t.current().time) <= 0)
-          return refuseWarp('Approaching burn · execute or clear the plan')
+          return refuse('Approaching burn · execute or clear the plan')
         // An unavailable rate must not count as accepting the risk of escape.
-        if (t.nav.paused) return refuseWarp('Warp unavailable')
-        if (rate > 1 && t.landing?.assisted) return refuseWarp(assistLock)
+        if (t.nav.paused) return refuse('Warp unavailable')
+        if (rate > 1 && t.landing?.assisted) return refuse(assistLock)
         let surveying = false
         if (rate > 1 && !planning.display.guidance) {
           if (session.firstBearing && t.landing?.local)
-            return refuseWarp('Landing gear · Warp locked at 1×')
-          if (session.firstBearing && steering()) return refuseWarp(steeringLock)
+            return refuse('Landing gear · Warp locked at 1×')
+          if (session.firstBearing && steering()) return refuse(steeringLock)
           const limit = checkSurveyCoast()
-          if (limit === 'escape') return refuseWarp(escapePrompt)
-          if (rate > limit) return refuseWarp('Check survey path · Warp limit ' + limit + '×')
+          if (limit === 'escape') return refuse(escapePrompt)
+          if (rate > limit) return refuse('Check survey path · Warp limit ' + limit + '×')
           surveying = limit !== Infinity
         }
         // Slow once before solid ground. Then honour a deliberate fall.
         const ground = rate > 1 && !surveying && t.groundAhead()
         // Thrust starts a new fall on every tick, so another press can't confirm it.
         if (ground === 'warn')
-          return refuseWarp(t.nav.controls.throttle ? thrustPrompt : groundPrompt)
-        if (ground && rate > 100) return refuseWarp(groundAhead + ' · Warp limit 100×')
+          return refuse(t.nav.controls.throttle ? thrustPrompt : groundPrompt)
+        if (ground && rate > 100) return refuse(groundAhead + ' · Warp limit 100×')
         const hold = t.ship.hold
-        if (!t.warp(rate, true)) return refuseWarp('Warp unavailable')
+        if (!t.warp(rate, true)) return refuse('Warp unavailable')
         // The next press can succeed before the earlier alert expires.
         // Leave unrelated notices (e.g. survey progress) alone.
-        if (session.message === warpRefusal) {
+        if (session.message === refusal) {
           session.message = ''
           timeout = 0
         }
-        warpRefusal = null
+        refusal = null
         if (t.ship.hold !== hold)
           return note(
             'Attitude hold released · ' + (rate >= 1000 ? 'Kepler coast' : 'Manual control'),
@@ -765,7 +767,7 @@ export function createActions(t: Ticks, io: IO) {
       note(warning === 'Hull damage' ? warning : 'Heat shield · ' + warning, 'alert')
     } else if (t.stats().warpDrops !== drops && (!automatic || t.stats().reason === 'atmosphere')) {
       const text = 'Back to 1× · ' + t.stats().reason
-      if (t.stats().reason === groundReason) refuseWarp(grazing() ? grazingPrompt : text)
+      if (t.stats().reason === groundReason) refuse(grazing() ? grazingPrompt : text)
       else note(text)
     }
   }
@@ -787,7 +789,8 @@ export function createActions(t: Ticks, io: IO) {
       (!t.autopilot?.engaged && session.message.startsWith(engagementNotice)) ||
       (session.message === escapePrompt && (t.nav.warp > 1 || !escapeNoticeFor)) ||
       (session.message === assistLock && !t.landing?.assisted) ||
-      (session.message === groundPrompt && t.landing?.assisted) ||
+      (session.message === groundPrompt && (t.landing?.assisted || t.nav.controls.throttle)) ||
+      (session.message.startsWith(cutFirst) && !coasts(t.current())) ||
       (session.message === thrustPrompt && !t.nav.controls.throttle) ||
       (session.message === steeringLock && !steering()) ||
       (session.message === pausedHold && !t.nav.paused) ||
@@ -884,8 +887,8 @@ export function createActions(t: Ticks, io: IO) {
     helm,
     lesson: lesson?.render,
     note,
-    /** A refused warp, station, photograph or Observatory request. The landing deck shows these too. */
-    refuse: refuseWarp,
+    /** A refused warp, burn, station, photograph or Observatory request. The landing deck shows these too. */
+    refuse,
     pause,
     step,
     present,
@@ -911,7 +914,7 @@ export function createActions(t: Ticks, io: IO) {
     landingHint() {
       const { message } = session
       if (t.nav.paused) return message === pausedHold ? message : ''
-      if (message === warpRefusal) return message
+      if (message === refusal) return message
       if (message === trimmedHold || message === trimNotice)
         return t.landing?.trimmed ? message : ''
       return message === landingHold || message === levelNotice ? message : ''

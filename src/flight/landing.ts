@@ -572,6 +572,8 @@ export function createLanding(
 
   function step(dt: number, level: number, fallback: Readonly<Vec3>) {
     const wasLanded = ship.landed
+    const settling = () => gear.phase === 'contact' && gear.stats().settling
+    const wasSettling = settling()
     const accepted = gear.step(time, dt, level, nav.controls, aim ?? fallback, launching)
     if (gear.phase === 'crashed' || gear.phase === 'fault')
       failure = gear.message || 'Landing gear unavailable'
@@ -591,6 +593,9 @@ export function createLanding(
       visible = true
     }
     if (gear.phase === 'free') launching = false
+    // The wait for the gear may run fast. A ship that bounces clear of it is
+    // back in the pilot's hands, without a Pace button to show the speed.
+    if (wasSettling && !settling()) requestedPace = 1
     if (accepted && ship.landed && !failure) field.step(dt)
     return accepted
   }

@@ -164,7 +164,8 @@ export function controls(
     // held key and stop the pad, along with the keys that cut the engine.
     button.onmousedown = (e) => e.preventDefault()
     button.onpointerdown = (e) => {
-      if (e.button !== 0) return
+      // Browsers still send this to a disabled button.
+      if (e.button !== 0 || button.disabled) return
       // Bring keys back from another control, unless one is holding a jet.
       if (!held.has(-1) && !held.has(-2)) focusFlight()
       button.setPointerCapture(e.pointerId)
