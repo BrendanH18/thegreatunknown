@@ -234,6 +234,8 @@ well inside their limits. The overruns came from a busy sandbox.
 V01 found one must-fix early: a tap on More passes through to the control under
 it, and in Rate that set a climb of 9.5 m/s. The lead confirmed it. Opus makes
 the tag catch the press and scroll its panel.
+It also found that the sound button sits under the view button in short, wide
+windows (1280×480). Opus fixes that in the same round.
 
 ## R04 review (V04, Astra)
 
