@@ -672,10 +672,21 @@ export function connectJourney(
     close()
     panel = next
     if (panel === 'flight' && t.endCause) {
+      const primaryBody = t.current().primary.body
+      const landingRetry = passage.retry?.approach
+        ? passage.retry.approach.bodyId
+        : passage.retry?.spot?.site
+          ? passage.retry.spot.body
+          : undefined
+      const retryNote = landingRetry
+        ? primaryBody.id === landingRetry
+          ? `Restart this ${primaryBody.name} landing at the same site.`
+          : 'Restart this landing at the same site.'
+        : undefined
       ended = createFlightEnd(
         root,
         t.endCause,
-        t.current().primary.body.name,
+        primaryBody.name,
         t.ship.integrity,
         mode,
         {
@@ -687,6 +698,7 @@ export function connectJourney(
         },
         passage.player?.details,
         passage.player?.hasCheckpoint,
+        retryNote,
       )
       document.addEventListener('visibilitychange', visibility)
       void run()

@@ -106,7 +106,7 @@ function bearingAction({ assignment, flight, planner, firstBearing }: Session) {
 
 function landingStep(assignment: Session['assignment']) {
   if (assignment === bearingSteps.slow || assignment === bearingSteps.slowing) return assignment
-  if (assignment === bearingSteps.land) return 'Landing → Approach'
+  if (assignment === bearingSteps.land) return 'Landing controls → Approach'
 }
 
 function heldSurveyWarning(assignment: string, warning: string) {
@@ -916,7 +916,7 @@ export function createHud(
     for (const [selector, title, shortcut] of [
       ['.pause', paused ? 'Resume' : 'Pause', key(bindings, 'pause', 'Escape')],
       ['.cycleView', 'Change view · ' + view, key(bindings, 'view', 'V')],
-      ['.recenter', 'Recenter camera', key(bindings, 'recenter', '0')],
+      ['.recenter', 'Recentre camera', key(bindings, 'recenter', '0')],
       ['.openAutopilot', 'Autopilot', picker.shortcuts.autopilot],
       ['.settings', 'Settings', key(bindings, 'settings', 'Comma')],
       [

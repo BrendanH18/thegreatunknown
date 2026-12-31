@@ -5,14 +5,14 @@ body.accounts {
   background: radial-gradient(ellipse at top, #183753, #091522 55%, #040b13);
   color: #f4f9ff;
   font:
-    500 16px/1.55 'Avenir Next',
+    500 1rem/1.55 'Avenir Next',
     'Segoe UI',
     Lato,
     system-ui,
     sans-serif;
   padding: max(20px, env(safe-area-inset-top)) 14px max(36px, env(safe-area-inset-bottom));
   & > main {
-    max-width: 900px;
+    max-width: 56.25rem;
     margin: auto;
     text-align: center;
   }
@@ -30,19 +30,19 @@ body.accounts {
   }
   & > main > h1 {
     margin: 0.15em 0;
-    font-size: clamp(29px, 5vw, 46px);
+    font-size: clamp(1.8125rem, 5vw, 2.875rem);
     letter-spacing: -0.035em;
   }
   & > main > p,
   & > main > footer {
-    max-width: 460px;
+    max-width: 28.75rem;
     margin: 12px auto 22px;
     overflow-wrap: anywhere;
     color: #c0d6ea;
   }
   & > main > footer {
     margin-top: 26px;
-    font-size: 14px;
+    font-size: 0.875rem;
     & nav a {
       display: inline-block;
       padding: 12px 8px;
@@ -82,7 +82,7 @@ body.accounts {
     flex-wrap: wrap;
     gap: 10px;
     justify-content: center;
-    max-width: 420px;
+    max-width: 26.25rem;
     margin: auto;
   }
   & .options button {
@@ -107,7 +107,7 @@ body.accounts {
     color: #ffcf90;
   }
   & .options .guest-link {
-    font-size: 15px;
+    font-size: 0.9375rem;
     background: none;
     border: 0;
     color: #c3d3e6;
@@ -147,7 +147,7 @@ body.accounts {
       margin-bottom: 12px;
     }
     & > main > h1 {
-      font-size: 28px;
+      font-size: 1.75rem;
     }
     & > main > p {
       margin: 4px auto 14px;

@@ -17,7 +17,7 @@ for (const [name, width, height, touch] of [
       test.setTimeout(120_000)
       const button = (name: string) => page.getByRole('button', { name, exact: true })
       const press = (control: Locator) => (touch ? control.tap() : control.click())
-      const recenter = button('Recenter camera')
+      const recenter = button('Recentre camera')
       await page.addInitScript(() => {
         localStorage.setItem(
           'thegreatunknown.settings.v1',
@@ -28,7 +28,7 @@ for (const [name, width, height, touch] of [
       await expect(page.locator('#space')).toBeFocused({ timeout: 60_000 })
       await reachable(recenter)
       await expect(recenter).toHaveAttribute('aria-keyshortcuts', '0')
-      await expect(recenter).toHaveAttribute('title', 'Recenter camera (0)')
+      await expect(recenter).toHaveAttribute('title', 'Recentre camera (0)')
       // Sample the sunlit disc above the ship, clear of the HUD.
       const saturn = () =>
         litArea(page, {
@@ -77,12 +77,12 @@ for (const [name, width, height, touch] of [
       expect(await icon(heading)).toBe(hudIcon)
       await snap(page, 'settings')
       await press(button('Key bindings'))
-      await press(button('Recenter camera, 0'))
+      await press(button('Recentre camera, 0'))
       await page.keyboard.press('v')
       await press(button('Swap'))
       await press(button('Done'))
       await expect(recenter).toHaveAttribute('aria-keyshortcuts', 'V')
-      await expect(recenter).toHaveAttribute('title', 'Recenter camera (V)')
+      await expect(recenter).toHaveAttribute('title', 'Recentre camera (V)')
       await turn()
       await page.keyboard.press('v')
       await centered()

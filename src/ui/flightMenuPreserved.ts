@@ -36,6 +36,7 @@ export function preservedDialog(
   name: string,
   dispatch: (action: Action) => void,
   withdraw: () => void,
+  transferLabel = 'Import & restore',
 ) {
   const dialog = document.createElement('dialog')
   dialog.className = 'preserved'
@@ -45,12 +46,13 @@ export function preservedDialog(
     <button class="closePreserved" autofocus>Close</button>
   </header>
   <div class="copies">
-    <p>These copies keep older surveys, upgrades and mission progress separate from the previous local save. Export a flight, then use Import &amp; restore to open it.</p>
+    <p>These copies keep older surveys, upgrades and mission progress separate from the previous local save. Export a flight, then use <span class="transferName"></span> to open it.</p>
     <div role="status" aria-atomic="true"></div>
     <ol></ol>
   </div>
   <footer></footer>`
   dialog.querySelector('h3')!.textContent = name
+  dialog.querySelector('.transferName')!.textContent = transferLabel
   const close = dialog.querySelector('button')!
   const content = dialog.querySelector<HTMLElement>('.copies')!
   const status = dialog.querySelector<HTMLElement>('[role=status]')!

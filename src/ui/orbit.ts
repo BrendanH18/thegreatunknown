@@ -64,7 +64,7 @@ const markup = `
   <div class="apsides"></div>
   <details class="manualMoon">
     <summary>How to fly a manual Moon course</summary>
-    <p>Start a fresh Sol flight with the stock engine and a full tank. This device keeps your previous Sol flight. Select Moon, then Orbit → Moon course.</p>
+    <p>Start a fresh Exploration · Earth flight with the stock engine and a full tank. This device keeps your previous Exploration · Earth flight. Select Moon, then Orbit → Moon course.</p>
   </details>
   <div class="lunar" hidden></div>
   <div id="burnFields">

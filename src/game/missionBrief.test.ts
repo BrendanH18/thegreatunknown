@@ -626,7 +626,7 @@ it.each(['enceladus', 'mimas'])('brakes a partial survey turn relative to %s', (
   expect(norm(slow.ship.velocity)).toBeGreaterThan(80)
   const crew = exploration(job, fast)
   const first = currentStep(crew)
-  expect(first.detail).toBe('Landing → Rate → Zero rates')
+  expect(first.detail).toBe('Landing controls → Zero rates')
   expect(('Impact risk · ' + first.detail).length).toBeLessThanOrEqual(48)
   expect(first.hint).toMatch(/Rate → Zero rates.*75 m.s.*Auto → Approach.*first reading/)
   const open = { ...crew, landingOpen: true }
@@ -641,7 +641,7 @@ it.each(['enceladus', 'mimas'])('brakes a partial survey turn relative to %s', (
   const high = lifting(16000, 6560, 0.001, 0.005, bodyId, 0)
   const early = { ...open, flight: high, zeroRates: true }
   expect(currentStep(early).detail).toBe('Cut · Coast to 4.5 km')
-  expect(currentStep({ ...early, landingOpen: false }).detail).toContain('Landing → Cut')
+  expect(currentStep({ ...early, landingOpen: false }).detail).toContain('Landing controls → Cut')
   expect(currentStep({ ...early, flight: { ...high, clearance: 4500 } }).detail).toBe(
     'Auto → Approach',
   )

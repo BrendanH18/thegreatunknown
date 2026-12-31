@@ -616,14 +616,20 @@ afterEach(() => {
 })
 
 // Drive the real crash-card controller without waiting on a renderer or IndexedDB.
-function crashCard(read: FlightPlayer['autosave']['read']) {
+function crashCard(
+  read: FlightPlayer['autosave']['read'],
+  retry?: Passage['retry'],
+  body = { id: 'mars', name: 'Mars' },
+) {
   vi.stubGlobal('document', new EventTarget())
   vi.stubGlobal('window', globalThis)
   const update = vi.fn<ReturnType<typeof createFlightEnd>['update']>()
   let buttons!: Parameters<typeof createFlightEnd>[5]
+  let retryNote: string | undefined
   vi.mocked(createFlightEnd).mockImplementationOnce(
-    (_root, _cause, _body, _hull, _mode, actions) => {
+    (_root, _cause, _body, _hull, _mode, actions, _details, _hasCheckpoint, note) => {
       buttons = actions
+      retryNote = note
       return { update, dispose() {} }
     },
   )
@@ -633,11 +639,12 @@ function crashCard(read: FlightPlayer['autosave']['read']) {
     voyage: { authority: { mode: 'sandbox', seed: 7 } },
     archive: { inspect: async (mode: Mode) => ({ mode, revision: 0, seed: null, time: 0 }) },
     player: { autosave: { read, protectExisting } },
+    ...(retry && { retry }),
     exchange,
   }
   const ticks = {
     endCause: 'Hard landing',
-    current: () => ({ primary: { body: { name: 'Mars' } } }),
+    current: () => ({ primary: { body } }),
     ship: { integrity: 0 },
   }
   const journey = connectJourney(
@@ -651,8 +658,35 @@ function crashCard(read: FlightPlayer['autosave']['read']) {
   )
   disposeCard = journey.dispose
   journey.update('flight')
-  return { buttons, update, exchange, protectExisting }
+  return { buttons, update, exchange, protectExisting, retryNote }
 }
+
+test('crash retry note describes practice and shared landings while keeping ordinary restarts unchanged', () => {
+  const read = vi.fn<FlightPlayer['autosave']['read']>().mockResolvedValue(undefined)
+  const practice = crashCard(
+    read,
+    { kind: 'new', mode: 'sandbox', seed: 7, approach: { bodyId: 'earth', site: null } },
+    { id: 'earth', name: 'Earth' },
+  )
+  expect(practice.retryNote).toBe('Restart this Earth landing at the same site.')
+  disposeCard?.()
+
+  const shared = crashCard(
+    read,
+    {
+      kind: 'new',
+      mode: 'sandbox',
+      seed: 7,
+      spot: { seed: 7, body: 'moon', site: { latitude: 0, longitude: 0 } },
+    },
+    { id: 'moon', name: 'Moon' },
+  )
+  expect(shared.retryNote).toBe('Restart this Moon landing at the same site.')
+  disposeCard?.()
+
+  const ordinary = crashCard(read, { kind: 'new', mode: 'sol', seed: 1 })
+  expect(ordinary.retryNote).toBeUndefined()
+})
 
 test('immediate retry cancels inspection and protects storage before restarting', async () => {
   const read = vi.fn(

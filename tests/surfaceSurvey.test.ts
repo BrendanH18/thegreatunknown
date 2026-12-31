@@ -590,7 +590,7 @@ it('shows the recovery action in the live impact warning after a missed survey t
   expect(t.nav.warp).toBe(1)
   const slow = t.current().time
   await until(() => t.current().time > slow + 6, 7)
-  expect(instruments().warning).toBe('Impact risk · Landing → Approach')
+  expect(instruments().warning).toBe('Impact risk · Landing controls → Approach')
   deck.command({ type: 'toggle' })
   deck.command({ type: 'mode', mode: 'approach' })
   await until(() => deck.view()?.message === 'Hover · take control to land', 420)
@@ -624,7 +624,7 @@ it('keeps the survey route while Rate coasts through a climb with the deck close
     throttle: 0,
     critical: false,
     message: '',
-    warning: 'Impact risk · Landing → Approach',
+    warning: 'Impact risk · Landing controls → Approach',
   })
 }, 15000)
 
@@ -787,7 +787,7 @@ it('takes the second Mimas reading while Rate is still braking after a late abor
   play.dispatch({ type: 'warp', factor: 100 })
   await until(() => t.nav.warp === 1, 120)
   expect(separation(t.current(), first)).toBeGreaterThanOrEqual(45)
-  expect(hint()).toBe('Landing → Rate → Zero rates')
+  expect(hint()).toBe('Landing controls → Zero rates')
   deck.command({ type: 'toggle' })
   rate(0)
   await until(() => Math.abs(run.reading().vertical) < 0.1, 40)
@@ -859,7 +859,7 @@ it('shows a rejected hold, then the next survey action as the bearing opens in R
   const stable = t.current().time + 4
   await until(() => t.current().time >= stable, 5)
   deck.command({ type: 'close' })
-  const coast = 'Impact risk · Landing → Cut · Coast to 4.5 km'
+  const coast = 'Impact risk · Landing controls → Cut · 4.5 km'
   expect(strip()).toBe(coast)
   play.dispatch({ type: 'hold', hold: 'damp' })
   expect(strip()).toContain('Heading holds off')
@@ -918,7 +918,7 @@ it.each([
       expect(reading().gap).toBeGreaterThan(5000)
       expect(hint()).toBe('Cut · Coast to 4.5 km')
       deck.command({ type: 'close' })
-      const route = 'Landing → Cut · Coast to 4.5 km'
+      const route = 'Landing controls → Cut · 4.5 km'
       const closed = instruments()
       expect(closed.message || closed.warning).toBe('Impact risk · ' + route)
       expect(closed.critical).toBe(false)
@@ -950,7 +950,9 @@ it.each([
     await until(() => t.nav.warp === 1, 60)
     expect(t.current().clearance ?? t.current().altitude).toBeGreaterThan(4000)
     expect(instruments().warning).toBe(
-      needsRate ? 'Impact risk · Landing → Rate → Zero rates' : 'Impact risk · Landing → Approach',
+      needsRate
+        ? 'Impact risk · Landing controls → Zero rates'
+        : 'Impact risk · Landing controls → Approach',
     )
     await wait(3)
     deck.command({ type: 'toggle' })
