@@ -49,3 +49,5 @@ goes to a builder. IDs are the card and the finding number in its report.
 | M12.2 After a practice landing crash, Try again describes a different restart | Fix | Confirmed in source. The note only knows the mode. |
 | M02.1 A ship orbiting the Moon is told only to track Earth's range | Fix | Confirmed in source. The outbound trip names Autopilot and the return does not. Added to R03, which owns guide.ts. |
 | M02.2 The tutorial hides a forecast that ends at the surface and says "Forecast ready" | Fix first | Confirmed in source. The teaching layout hides the forecast line, and a surface contact counts as ready. Added to R04. |
+| M08.1 Practice landing on Ariel starts inside the distant view of the moon, hiding the ship | Fix | Seen in the captures on Low and Medium. The coarse sphere stays up until the ground loads, above the camera. |
+| M08.2 The Great Unknown runs out of Survey targets | Same as M07.4 | Found independently by two models. |
