@@ -502,7 +502,7 @@ S1 checks them again.
 | WebKit `flight-warnings:87` | The press on Space was shorter than 100 ms on a fast machine, and so left the set throttle alone, by design. The test now holds longer. |
 | `landing-controls:295`, Chrome and Chromium | Its double tap took over half a second on a slow machine. The second tap met the empty panel. Both taps are now sent together. |
 | Chrome `landing-holds:49` | It looked for a notice after the four seconds that it stays. It now reads that first. |
-| Chrome `mode-start:722` | See below. |
+| Chrome `mode-start:722` | A second tab's change of target was not saved within 60 s, once. It passed in the first run, in the other browsers and three times out of three alone. Cause unknown. |
 
 Neon (V10) approved the fuel advice in `2cb99ce1`: every Sol world with a
 station, engines and jump drives 0–3, 300 to 18,000 kg. No mission disappears,
