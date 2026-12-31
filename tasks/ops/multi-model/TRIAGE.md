@@ -256,6 +256,13 @@ Changes needed. All ten findings are fixed. Search and terrain bounds held in
 | E. Two browser tests enter a burn above the new allowance | Fix the tests. The new limit is intended. |
 | Grazing passes: say which way to thrust | Fix if the words fit the alert. |
 
+Opus answered A, B, D, E and the grazing advice at `3d688274`. Every check now
+starts from the real ship and allows for the pull of the other bodies. All 201
+contacts among 589 low orbits had a slowdown at least 67 s ahead, with 2 false
+stops. High warp was not repeated after the last change, so V04 does that. The
+planner component suite still crashes WebKit in about one run of five, as it
+did before the repair.
+
 ## R07 review (V07, Opus)
 
 Changes needed at `69955206`: two sentences, plus three minor wording points.
