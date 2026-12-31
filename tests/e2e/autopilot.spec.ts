@@ -113,7 +113,7 @@ test.describe('desktop', () => {
   test.use({ viewport: { width: 1366, height: 768 } })
 
   test('flight switches protect unsaved rewards during Autopilot alignment', async ({ page }) => {
-    test.setTimeout(150_000)
+    test.setTimeout(510_000)
     await start(page, [])
     const button = (name: string | RegExp) =>
       page.getByRole('button', { name, exact: typeof name === 'string' })
@@ -162,6 +162,13 @@ test.describe('desktop', () => {
     )
     await expect(button('Cancel')).toBeFocused()
     await button('Cancel').click()
+    // Earth Return deliberately leaves the orbit paused on cancellation.
+    await button('Resume').click()
+    // Follow the warning through ignition. Both rewards must be durable
+    // before the pilot takes over or requests a different flight.
+    await expect
+      .poll(async () => (await flightStorage(page, 'sol'))?.slot, { timeout: 360_000 })
+      .toMatchObject({ surveys: 1, samples: 1 })
     await disengage.click()
     await openFlights()
     await button('Load Exploration · Earth').click()
@@ -204,6 +211,14 @@ test.describe('desktop', () => {
     await page.getByRole('button', { name: 'New & saved flights' }).click()
     await expect(page.locator('.flight-menu .notice')).toContainText(/Autopilot off.*Moon/i)
     await page.getByRole('button', { name: 'Return to flight' }).click()
+    const click = (name: string) => page.getByRole('button', { name, exact: true }).click()
+    await click('Select target')
+    await click('Mars')
+    await click('Flights')
+    await click('New & saved flights')
+    await expect(page.getByRole('button', { name: 'New flight' })).toBeEnabled()
+    await expect(page.locator('.flight-menu .notice')).not.toContainText(/Autopilot off.*Moon/i)
+    await click('Return to flight')
     await page.reload()
     await ready()
     await expect(notice).not.toHaveText(/Autopilot off/i)

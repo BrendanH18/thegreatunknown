@@ -1,10 +1,93 @@
 # R06 · Switching flights, reload and shared preferences
 
+## Follow-up after independent review
+
+I checked the clean branch at `07acde60` before editing. Boat `bx_rr8nhb22`
+had a squashed copy (`b3b4d24`) with identical Git trees for `src`, `tests`
+and `tools`. Only synthetic profiles and local test accounts were used.
+
+### Reproduction on `07acde60`
+
+- [Powered hover](hover-before.png) advised Disengage. The [25 m landing
+  hover](settle-before.png) advised waiting for touchdown.
+- [Guest sign-in](account-before.png), Switch to guest, Sign out, Restore
+  from cloud and active-slot imports omitted the unsaved survey and dust.
+  Load after import showed a second confirmation for the ended flight.
+  A blocked save also went unmentioned at guest sign-in.
+- After retargeting Mars, Flights still suggested Fly to Moon. Blocking
+  the palette write, restoring storage and changing subtitles reset the
+  palette. Seven distinct Chromium regressions and all 12 focused unit
+  cases failed on this build. I repeated the expanded pilot test against
+  the archived source to confirm the failure for Restore from cloud.
+
+### Corrections
+
+The [flight-state table](SAVE-ADVICE.md) covers every Autopilot program,
+the landing controls, manual flight, stations, surface exploration and
+the different exits. The switch and reward status now share the same
+advice. No checkpoint safety checks changed.
+
+- [Powered hover](hover-after.png) keeps thrust under guidance and directs
+  the pilot to Climb to orbit. [Low hover](settle-after.png) gives the
+  Rate and Settle controls over clear ground.
+- [Account exits](account-after.png) and active-slot replacements read the
+  live risk when opened, on confirmation and after waiting up to five
+  seconds for a local write. A change requires fresh consent with Cancel
+  focused. Completed replacements retire the old flight's warning.
+- A new target, burn plan, fuel use, primary body or program clears the
+  Flights reminder. Other menu messages take priority.
+- An unsuccessful preference write keeps the earlier device values as
+  the basis for subsequent merges. Local edits, including key swaps,
+  survive other tabs' updates and the next successful save.
+
+### Follow-up verification
+
+Type checking, lint, Prettier and the production bundle passed. All 589
+unit tests passed in 26 files. The unit and browser groups ran in parallel.
+
+Both Chromium and WebKit flew the two [Moon approaches](SAVE-ADVICE.md)
+from the warning through a verified save. Both tested the guest and
+signed-in account exits and cloud restore during a burn, honoured Cancel,
+imported a save targeting the Moon over the active Earth slot and loaded
+it without a second warning. Both also tested restoring storage at guest
+sign-in. The retry saved the survey and returned focus to Cancel for a
+fresh decision.
+
+Playwright ran the 12 files listed below and `flight-cloud`,
+`autopilot-station` and `survey-save`. Counting distinct cases across
+the focused run, the wider suite and the corrected rerun, Chromium
+passed all 120. WebKit passed 109 and skipped 11 Chromium-only WebGPU
+and account fixture cases. The two runs shared one pilot test per
+browser, which the wider suite extended to cover Restore from cloud.
+
+The first Chromium orbital test waited for a burn while Earth Return
+had left the orbit paused. I corrected the test to press Resume after
+Cancel. The isolated Chromium rerun and the WebKit run both followed
+Change altitude through the burn, found the survey and sample saved
+before the pilot took over, then checked both after Load.
+
+The permanent reload test changes target to Mars. Two additional
+Chromium checks on Boat reloaded Fly to Moon, verified the reminder,
+then either added a 10 m/s prograde burn 120 seconds ahead or held
+thrust until the displayed mass changed. Both checks found the stale
+reminder on the original build. Both passed on the repair. They are
+separate from the suite counts.
+
+### Follow-up limits
+
+The successful landings used clear lunar ground and sufficient fuel.
+A ship that cannot brake, an unusable archive or a superseded slot
+cannot be guaranteed a new save. The table identifies which cases were
+flown. Account tests used this branch's local pilot fixture.
+Recheck Sign out with R05's expired-session path after integration.
+
+## Initial repair at `07acde60`
+
 Used Boat `bx_xxc2d3qq` and `bx_sfunf86p` with the installed game at
 `891ea1cc`. All browser profiles and account fixtures were synthetic.
 The Pi checkout includes the later review cards.
 
-## What failed on the original build
+### What failed on the original build
 
 - **M01.1** · In Chromium, the [Sandbox confirmation](switch-before.png)
   mentioned the separate saves after scanning Earth and collecting orbital
@@ -17,7 +100,7 @@ The Pi checkout includes the later review cards.
   reduced motion reverted to off, and Scan and Collect reverted to F and C.
   The Atlas control case already kept the survey and dust after a jump.
 
-## What changed
+### What changed
 
 - New flight, Practice landing, Load and Earlier checkpoint read the live
   save risk on opening and confirmation. A changed warning returns focus to
@@ -39,7 +122,7 @@ The Pi checkout includes the later review cards.
   affect only the corresponding assignments and keep keys unique. Other
   open flights receive storage changes without writing them back.
 
-## Verification
+### Verification
 
 Type checking, lint, Prettier and both production bundles passed. All 317
 unit tests in 17 files passed, including the new checks for interrupted

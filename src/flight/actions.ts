@@ -135,10 +135,18 @@ export function createActions(t: Ticks, io: IO) {
     pressed = null
     input.rebind(settings.bindings)
   }
-  function syncSettings(next: Settings) {
+  // Until storage works again, keep the local edits relative to the last
+  // device settings so another tab's unrelated changes can still come in.
+  let unsavedSince: Settings | undefined
+  function applySettings(next: Settings) {
     const rebind = keys.some((key) => settings.bindings[key] !== next.bindings[key])
     Object.assign(settings, next)
     if (rebind) release()
+  }
+  function syncSettings(next: Settings) {
+    if (!unsavedSince) return applySettings(next)
+    applySettings(mergeSettings(unsavedSince, settings, next))
+    unsavedSince = next
   }
   function note(text: string, cue: Parameters<CockpitAudio['cue']>[0] = 'select', seconds = 4) {
     timeout = seconds
@@ -407,11 +415,15 @@ export function createActions(t: Ticks, io: IO) {
     if (a.type === 'settings') {
       const updated = applyPatch(settings, a.patch)
       if (!updated) return note('Invalid flight settings', 'alert')
-      const next = isolated ? updated : mergeSettings(settings, updated)
+      const next = isolated ? updated : mergeSettings(unsavedSince ?? settings, updated)
       if (!isolated && !io.store(next)) {
-        syncSettings(updated)
+        unsavedSince ??= { ...settings }
+        applySettings(updated)
         note('Settings changed for this flight only', 'alert')
-      } else syncSettings(next)
+      } else {
+        unsavedSince = undefined
+        applySettings(next)
+      }
       return
     }
     if (

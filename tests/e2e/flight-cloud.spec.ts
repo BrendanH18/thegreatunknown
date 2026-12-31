@@ -2,9 +2,10 @@ import { readFile } from 'node:fs/promises'
 import { expect, test, type Page } from '@playwright/test'
 import { createHost } from '../../tools/host.ts'
 import { issuer, listen } from '../cloudFixture.ts'
+import { advance, installClock } from '../lunar/clock'
 import { flightStorage } from './flightStorage'
 import { lowDetail } from './lowDetail'
-import { pilotHost } from './testPilot.ts'
+import { pilotHost, testPilot } from './testPilot.ts'
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const panel = (page: Page) => page.getByRole('dialog', { name: 'Account & saves', exact: true })
@@ -66,6 +67,132 @@ const entry = (page: Page) => page.locator('.player-entry span')
 const local = (page: Page) => page.locator('.flight-menu .autosave')
 // The journey can cross midnight, when Saved today becomes a calendar date.
 const orbit = /Earth orbit .*Saved (today|[A-Z][a-z]{2,3}\.? \d{1,2}, \d{4}) at/
+
+for (const signedIn of [false, true]) {
+  test(
+    'account exits review unsaved rewards before leaving a ' +
+      (signedIn ? 'pilot' : 'guest') +
+      ' flight',
+    async ({ page }) => {
+      test.setTimeout(180_000)
+      const pilot = await testPilot()
+      const ready = { timeout: 60_000 }
+      const click = (name: string) => button(page, name).click(ready)
+      const cancel = button(page, 'Cancel')
+      const check = async () => {
+        await expect(cancel).toBeFocused()
+        await expect.soft(cancel).toHaveAccessibleDescription(/lose.*survey.*samples.*Autopilot/is)
+        await page.keyboard.press('Enter')
+        await expect(cancel).toBeHidden()
+      }
+      try {
+        await lowDetail(page)
+        await page.addInitScript(installClock)
+        if (signedIn) await pilot.signIn(page)
+        else await page.goto(pilot.origin + '/play?mode=sol')
+        await aim(page, 'Moon')
+        await openFlights(page)
+        if (signedIn) {
+          await expect(entry(page)).toHaveText('Cloud up to date', ready)
+          // Keep Moon in the cloud while the device commits the next target.
+          await page.route(pilot.origin + '/api/saves/sol', (route) => route.abort())
+        }
+        const download = page.waitForEvent('download')
+        await click('Export Exploration · Earth')
+        const file = {
+          name: 'moon.json',
+          mimeType: 'application/json',
+          buffer: await readFile(await (await download).path()),
+        }
+        await click('Return to flight')
+        await aim(page, 'Earth')
+        await openFlights(page)
+        await expect(local(page)).toContainText('Autosaved on this device', ready)
+        await click('Return to flight')
+        await page.locator('.openAutopilot').click()
+        const computer = page.getByRole('dialog', { name: 'Autopilot' })
+        await computer.getByText('Change altitude', { exact: true }).click()
+        await computer.locator('[name=altitude]').fill('600')
+        await click('Engage')
+        await advance(page, 120)
+        await expect(page.locator('.guidance')).toHaveAttribute('data-auto', 'burning', ready)
+        await page.getByRole('button', { name: /^Scan/ }).click()
+        await advance(page, 5 * 60)
+        await page.getByRole('button', { name: /^Collect/ }).click()
+        await click('Account')
+        if (signedIn) {
+          await click('Restore from cloud')
+          await expect(cancel).toBeVisible(ready)
+          await check()
+          await page.unroute(pilot.origin + '/api/saves/sol')
+        }
+        for (const label of signedIn
+          ? ['Switch to guest', 'Sign out']
+          : ['Sign in or create account']) {
+          await click(label)
+          await page.screenshot({ path: test.info().outputPath('account-exit.png') })
+          await check()
+        }
+        await click('Return to flight')
+        await openFlights(page)
+        await click('Account & saves')
+        const upload = panel(page).locator('input[type=file]')
+        await upload.setInputFiles(file)
+        await expect(cancel).toBeVisible(ready)
+        await check()
+        expect((await flightStorage(page, 'sol', signedIn))?.slot.target).toBe('earth')
+        await upload.setInputFiles(file)
+        await click('Replace local save')
+        await expect(panel(page)).toContainText('Go back to Saved flights', ready)
+        await click('Back to flights')
+        await click('Load restored flight')
+        await expect(page.getByRole('alertdialog')).toBeHidden()
+        await expect(button(page, 'Select target')).toHaveAccessibleDescription('Moon', ready)
+      } finally {
+        await pilot.close()
+      }
+    },
+  )
+}
+
+test('guest sign-in retries autosave and requires new consent if the risk clears', async ({
+  page,
+}) => {
+  test.setTimeout(120_000)
+  const pilot = await testPilot()
+  try {
+    await lowDetail(page)
+    await page.addInitScript(installClock)
+    await page.goto(pilot.origin + '/play?mode=sol')
+    await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', { timeout: 60_000 })
+    const free = await page.evaluateHandle(() => {
+      const put = IDBObjectStore.prototype.put
+      IDBObjectStore.prototype.put = function (value, key) {
+        if (key === 'sol') throw new DOMException('Full', 'QuotaExceededError')
+        return put.call(this, value, key)
+      }
+      return () => {
+        IDBObjectStore.prototype.put = put
+      }
+    })
+    await page.getByRole('button', { name: /^Scan/ }).click()
+    await advance(page, 5 * 60)
+    await expect(page.locator('.saveWait')).toContainText('Check storage')
+    await button(page, 'Account').click()
+    await button(page, 'Sign in or create account').click()
+    const cancel = button(page, 'Cancel')
+    await expect(cancel).toHaveAccessibleDescription(/lose.*survey.*storage/is)
+    await free.evaluate((unblock) => unblock())
+    await button(page, 'Continue').click()
+    await expect(cancel).toHaveAccessibleDescription(/^Open pilot account\? Opening your account/)
+    await expect(cancel).toBeFocused()
+    expect((await flightStorage(page, 'sol'))?.slot.surveys).toBe(1)
+    await button(page, 'Continue').click()
+    await expect(page).toHaveURL(pilot.origin + '/account')
+  } finally {
+    await pilot.close()
+  }
+})
 
 async function openFlights(page: Page) {
   await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', { timeout: 45000 })

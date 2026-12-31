@@ -3,6 +3,32 @@ import { open } from './lowDetail'
 
 const key = 'thegreatunknown.settings.v1'
 
+test('a flight-only setting survives the next edit when storage recovers', async ({ page }) => {
+  test.setTimeout(90_000)
+  await open(page)
+  await page.locator('.settings').click()
+  const release = await page.evaluateHandle((settings) => {
+    const set = Storage.prototype.setItem
+    Storage.prototype.setItem = function (key, value) {
+      if (key === settings) throw new DOMException('Blocked', 'SecurityError')
+      set.call(this, key, value)
+    }
+    return () => {
+      Storage.prototype.setItem = set
+    }
+  }, key)
+  const palette = page.getByRole('switch', { name: 'Colour-safe palette' })
+  await palette.click()
+  await expect(palette).toBeChecked()
+  await release.evaluate((unblock) => unblock())
+  await page.getByRole('switch', { name: /Speech subtitles/ }).click()
+  await expect(palette).toBeChecked()
+  expect(await page.evaluate((key) => JSON.parse(localStorage.getItem(key)!), key)).toMatchObject({
+    palette: 'colorblind',
+    subtitles: false,
+  })
+})
+
 test('compact flight uses Low maps while saving the preferred preset and explicit FOV', async ({
   page,
 }, info) => {

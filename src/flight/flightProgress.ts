@@ -85,7 +85,31 @@ export function flightProgress(
   // A hover may remain above the contact solver indefinitely. Waiting
   // alone will not create a safe checkpoint for its survey or sample.
   function landingInProgress() {
-    return !t.ship.landed && (t.landing?.assisted || t.landing?.local)
+    if (t.ship.landed) return false
+    if (t.landing?.assisted || t.landing?.local) return true
+    const flight = t.current()
+    return flight.altitude <= (flight.reliefBound ?? 0)
+  }
+
+  // The checkpoint refusal describes what blocked the writer. It is not
+  // necessarily a safe instruction for the pilot. Taking over from a
+  // powered descent cuts thrust, and a held hover never touches down.
+  function saveAdvice(reason: string) {
+    const auto = t.autopilot
+    if (auto?.busy) {
+      const { request, label } = auto.display
+      if (request?.program === 'descend' && label === 'Descent') {
+        if (t.landing?.assisted)
+          return 'Let Approach reach a low hover. Over clear ground, choose Landing controls → Rate → Settle −0.5'
+        return 'Keep Autopilot on. At hover, choose Autopilot → Climb to orbit → Engage instead'
+      }
+      return 'Keep Autopilot on until the manoeuvre finishes'
+    }
+    if (t.landing?.ascending) return 'Let the climb finish in orbit'
+    if (t.landing?.hovering || t.landing?.approaching)
+      return 'Land or reach open space. At low hover over clear ground, choose Landing controls → Rate → Settle −0.5'
+    if (landingInProgress()) return 'Land under control on clear ground or fly back to open space'
+    return reason
   }
 
   function edited() {
@@ -547,19 +571,30 @@ export function flightProgress(
       if (error) return loss + ' Cancel and check browser storage before leaving.'
       const reason = log.saveProblem()
       if (!reason) return ''
-      const advice = t.autopilot?.busy ? 'Disengage Autopilot' : reason
       return (
-        loss + ' Cancel and return to flight. ' + advice + '. Wait for autosave before leaving.'
+        loss +
+        ' Cancel and return to flight. ' +
+        saveAdvice(reason) +
+        '. Wait for autosave before leaving.'
       )
+    },
+    saveNotice() {
+      const reason = log.saveProblem()
+      if (!reason) return log.saveNotice()
+      // The status line already carries the advice for earned rewards.
+      return rewardGeneration || initialHover ? '' : saveAdvice(reason)
     },
     status() {
       if (!player.current()) return 'Pilot changed · reopen the game to continue'
       if (error) return error
       if (active) return 'Autosaving…'
-      if (rewardGeneration)
-        return landingInProgress() && log.saveProblem()
-          ? 'Rewards unsaved · Land or reach open space to save'
-          : 'Rewards unsaved · Wait for autosave before reloading'
+      if (rewardGeneration) {
+        const reason = log.saveProblem()
+        return (
+          'Rewards unsaved · ' +
+          (reason ? saveAdvice(reason) : 'Wait for autosave before reloading')
+        )
+      }
       if (dirty) return log.saveProblem() ? 'Autosave waiting for safe flight' : 'Autosave pending'
       if (slot.unreadable) return 'Autosave unavailable · check browser storage'
       if (initialHover && t.landing?.hovering && log.saveProblem())

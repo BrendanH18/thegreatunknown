@@ -129,18 +129,22 @@ export function readSettings(): Settings {
 // The editor submits the entire keyboard layout for a single swap. Apply
 // only the changed keys to the newest permutation, including swaps back to
 // defaults. A missed or delayed storage event must not undo another edit.
-export function mergeSettings(before: Settings, after: Settings): Settings {
-  const latest = storedSettings()
+export function mergeSettings(
+  before: Settings,
+  after: Settings,
+  latest = storedSettings(),
+): Settings {
   if (!latest) return after
+  const updated = { ...latest }
   for (const field of Object.keys(latest) as (keyof Settings)[]) {
     if (field !== 'bindings' && before[field] !== after[field])
-      Object.assign(latest, { [field]: after[field] })
+      Object.assign(updated, { [field]: after[field] })
   }
   const bindings = { ...layout, ...latest.bindings }
   for (const action of actions)
     if (before.bindings[action] !== after.bindings[action])
       assignKey(bindings, action, after.bindings[action])
-  return { ...latest, bindings }
+  return { ...updated, bindings }
 }
 
 export function watchSettings(apply: (settings: Settings) => void, signal: AbortSignal) {

@@ -8,6 +8,23 @@ const ready = { timeout: 60_000 }
 const button = (page: Page, name: string | RegExp) =>
   page.getByRole('button', { name, exact: typeof name === 'string' })
 
+async function reviewMoonFlight(page: Page, advice: RegExp) {
+  await button(page, 'Flights').tap()
+  await button(page, 'New & saved flights').tap()
+  await button(page, 'New flight').tap()
+  await page.getByRole('radio', { name: 'Sandbox' }).check()
+  await button(page, /^Sandbox · Earth/).tap()
+  const review = page.getByRole('alertdialog')
+  await expect(review).toBeVisible()
+  await page.screenshot({ path: test.info().outputPath('leave-moon.png') })
+  await expect(review).toHaveAccessibleDescription(advice)
+  await expect(review).not.toContainText(/Disengage|Wait for touchdown/i)
+  await expect(button(page, 'Cancel')).toBeFocused()
+  await button(page, 'Cancel').tap()
+  await expect(page.locator('.flight-menu .autosave')).toContainText(advice)
+  await button(page, 'Return to flight').tap()
+}
+
 async function target(page: Page, name: string) {
   await button(page, 'Select target').tap()
   await button(page, name).tap()
@@ -129,8 +146,10 @@ test('keyboard survey and dust during a lunar hover stay marked on the open deck
   await expect(warning).toBeInViewport({ ratio: 1 })
   expect((await flightStorage(page, 'sandbox'))?.slot.surveys).toBeUndefined()
 
+  await reviewMoonFlight(page, /Landing controls.*Rate.*Settle/)
   await button(page, 'Flights').tap()
   await button(page, 'Landing controls').tap()
+  await button(page, 'Rate').tap()
   await page.locator('.ldSettle').tap()
   await page.locator('.ldPace').tap()
   await advance(page, 4800, '.landingDeck .ldLaunch:not([hidden])', 'Launch')
@@ -145,4 +164,33 @@ test('keyboard survey and dust during a lunar hover stay marked on the open deck
   await button(page, 'Close surface flight').tap()
   await expect(page.locator('.scan')).toHaveAccessibleName(/^Inspect/)
   expect((await flightStorage(page, 'sandbox'))?.slot).toMatchObject(saved)
+})
+
+test('the switch advice takes a powered lunar hover to a safe save without cutting thrust', async ({
+  page,
+}) => {
+  test.setTimeout(720_000)
+  await page.setViewportSize({ width: 1366, height: 768 })
+  await page.addInitScript(installClock)
+  await open(page, '/play?seed=1&body=moon&lat=15&lon=112')
+  await button(page, 'Cut thrust').tap()
+  await button(page, 'Close surface flight').tap()
+  const dialog = page.getByRole('dialog', { name: 'Autopilot' })
+  await page.locator('.openAutopilot').tap()
+  await dialog.getByText('Descend and hover', { exact: true }).tap()
+  await dialog.getByRole('button', { name: 'Engage', exact: true }).tap(ready)
+  await advance(page, 120 * 60, '.guidance', 'Hover 500 m')
+  await expect(page.locator('.guidance')).toContainText('Hover 500 m')
+  await button(page, /^Scan/).tap()
+  await advance(page, 5 * 60)
+  await button(page, /^Collect/).tap()
+  await reviewMoonFlight(page, /Autopilot.*Climb to orbit.*Engage instead/)
+  await page.locator('.openAutopilot').tap()
+  await dialog.getByText('Climb to orbit', { exact: true }).tap()
+  await dialog.getByRole('button', { name: 'Engage instead' }).tap(ready)
+  await advance(page, 600 * 60, '.guidance[data-auto=coasting], .guidance[hidden]')
+  await expect
+    .poll(async () => (await flightStorage(page, 'sandbox'))?.slot, ready)
+    .toMatchObject({ frame: 'moon', landed: false, surveys: 1, samples: 1 })
+  await expect(page.getByRole('button', { name: 'Try again' })).toBeHidden()
 })

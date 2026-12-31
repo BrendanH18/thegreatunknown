@@ -878,6 +878,7 @@ test('survey warnings follow the last earned change through delayed commits, eve
 
 test('leaving warns only while progress cannot be saved and reports the way back to safety', async () => {
   const { progress, ticks, journal, snapshot, saveProblem, write } = setup()
+  ticks.landing.assisted = true
   saveProblem.mockReturnValue('Wait for touchdown or reach open space')
   snapshot.mockImplementation(() => {
     throw new Error(saveProblem())
@@ -887,7 +888,8 @@ test('leaving warns only while progress cannot be saved and reports the way back
   progress.observe()
   await progress.flush()
   expect(write).not.toHaveBeenCalled()
-  expect(progress.leaveWarning()).toMatch(/lose.*survey.*touchdown or reach open space.*autosave/)
+  expect(progress.leaveWarning()).toMatch(/lose.*survey.*Land under control.*open space.*autosave/)
+  ticks.landing.assisted = false
   saveProblem.mockReturnValue('Finish or abort the burn first')
   expect(progress.leaveWarning()).toMatch(/Finish or abort the burn first/)
   saveProblem.mockReturnValue('')
@@ -1354,6 +1356,9 @@ test('a survey during a hover needs a landing, then a verified write', async () 
   expect(write).not.toHaveBeenCalled()
   expect(progress.surveySave()).toBe('landingWithRewards')
   expect(progress.status()).toContain('Land or reach open space')
+  expect(progress.status()).toContain('Settle')
+  expect(progress.leaveWarning()).toContain('Settle')
+  expect(progress.leaveWarning()).not.toMatch(/wait for touchdown/i)
   ticks.ship.landed = true
   saveProblem.mockReturnValue('Wait for stable ground support')
   expect(progress.surveySave()).toBe('blockedWithRewards')
@@ -1362,6 +1367,36 @@ test('a survey during a hover needs a landing, then a verified write', async () 
   await progress.flush()
   expect(progress.surveySave()).toBe('ready')
 })
+
+test.each([
+  ['descend', 'steering', 'Descent', 'Climb to orbit'],
+  ['descend', 'steering', 'Climb to orbit', 'Keep Autopilot on'],
+  ['ascend', 'steering', 'Climb to orbit', 'Keep Autopilot on'],
+  ...['transfer', 'altitude', 'plane', 'circularize', 'plan', 'descend', 'ascend'].map(
+    (program) => [program, 'burning', 'Burn', 'Keep Autopilot on'] as const,
+  ),
+] as const)(
+  'the save status and switch agree during %s %s %s',
+  async (program, phase, label, instruction) => {
+    const { progress, ticks, journal, saveProblem, snapshot } = setup()
+    const display = { title: program, request: { program }, phase, label }
+    const pilot = { engaged: true, busy: true, display }
+    Object.assign(ticks, { autopilot: pilot })
+    saveProblem.mockReturnValue('Disengage the autopilot first')
+    snapshot.mockImplementation(() => {
+      throw new Error(saveProblem())
+    })
+    journal.discoveries = ['moon']
+    progress.observe()
+    await progress.flush()
+    expect(progress.leaveWarning()).toContain(instruction)
+    expect(progress.leaveWarning()).not.toMatch(/disengage|cut thrust/i)
+    expect(progress.status()).toContain(instruction)
+    pilot.busy = false
+    saveProblem.mockReturnValue('')
+    expect(progress.leaveWarning()).toBe('')
+  },
+)
 
 test('a walk, turn and boarding all reach the same per-mode archive', async () => {
   const { progress, ticks, write } = setup()
