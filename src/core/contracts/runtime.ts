@@ -242,7 +242,11 @@ export type SurveySave =
 
 /** An ordinary checkpoint delay, shared by the instruments and Saved flights. */
 export type SaveWhen =
-  '' | 'Saves after this burn' | 'Saves after landing' | 'Saves in open space' | 'Saves when docked'
+  | ''
+  | 'Saves after this burn'
+  | 'Saves after landing'
+  | 'Saves in open space'
+  | 'Dock or close to save'
 
 export interface Session {
   /** The short phone's steering tray carries the side readings of the cockpit. */

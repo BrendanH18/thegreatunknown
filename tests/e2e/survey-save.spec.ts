@@ -87,7 +87,7 @@ test('an interrupted docking keeps the last orbit until the ship is captured', a
     await button(page, 'Flights').tap()
     await button(page, 'Space stations').tap()
     await button(page, 'Guided approach').tap()
-    await expect(save).toHaveText('Saves when docked')
+    await expect(save).toHaveText('Dock or close to save')
     await expect(save).toBeInViewport({ ratio: 1 })
     await expect(save).toHaveCSS('color', 'rgb(211, 229, 243)')
     const orbit = await slot()

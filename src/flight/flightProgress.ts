@@ -102,7 +102,8 @@ export function flightProgress(
     const auto = t.autopilot
     switch (reason) {
       case 'Close station controls or dock to resume autosaving':
-        return t.ports?.display.port ? 'Saves when docked' : ''
+        // True on the way out too, when the pilot has no reason to dock.
+        return t.ports?.display.port ? 'Dock or close to save' : ''
       case 'Finish or abort the burn first':
         // An unexplained pilot hold isn't proof of a burn. Manual
         // alignment and countdown already save with ignition disarmed.
@@ -123,9 +124,14 @@ export function flightProgress(
       case 'Wait for touchdown or climb above high terrain':
       case 'Autosave resumes after landing or leaving the atmosphere': {
         const { landing, ship } = t
+        const { orbit, primary } = t.current()
+        // A low pass or a graze of the air comes out again without a landing.
+        const passing =
+          !landing?.assisted && !landing?.local && orbit.periapsis > primary.body.radius
         if (
-          reason === 'Autosave resumes after landing or leaving the atmosphere' &&
-          !practiceWorld(t.current().primary.body)
+          passing ||
+          (reason === 'Autosave resumes after landing or leaving the atmosphere' &&
+            !practiceWorld(primary.body))
         )
           return 'Saves in open space'
         // Launch starts in Rate, before the pilot chooses Climb to orbit.
@@ -673,9 +679,11 @@ export function flightProgress(
           (reason ? saveAdvice(reason) : 'Wait for autosave before reloading')
         )
       }
+      if (t.endCause) return 'Flight ended · Autosave stopped'
       const reason = log.saveProblem()
-      if (reason && !t.endCause) {
+      if (reason) {
         const when = saveWhen(reason)
+        if (when === 'Dock or close to save') return 'Dock or close station controls to save'
         if (when === 'Saves after this burn' && t.autopilot?.busy)
           return 'Saves after this burn. Let Autopilot finish. Reloading now can lose progress since your last save.'
         return when || 'Autosave waiting for safe flight'

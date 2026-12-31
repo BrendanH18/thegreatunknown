@@ -1421,11 +1421,16 @@ test('only a real firing phase or station can name a checkpoint', () => {
   saveProblem.mockReturnValue('Close station controls or dock to resume autosaving')
   expect(progress.saveWhen()).toBe('')
   ticks.ports.display.port = {}
-  expect(progress.status()).toBe('Saves when docked')
+  expect(progress.saveWhen()).toBe('Dock or close to save')
+  expect(progress.status()).toBe('Dock or close station controls to save')
   saveProblem.mockReturnValue('Flight has ended')
   ticks.endCause = 'Surface impact'
   expect(progress.surveySave()).toBe('ready')
   expect(progress.saveWhen()).toBe('')
+  // Nothing more will be written, even if the last ticks changed the flight.
+  ticks.ship.fuel--
+  progress.observe()
+  expect(progress.status()).toBe('Flight ended · Autosave stopped')
 })
 
 test('a snapshot failure after the checks pass stays amber until a verified retry', async () => {
@@ -1479,10 +1484,18 @@ test.each([
 ])('surface checkpoint follows the direction of flight for %s', (reason) => {
   const { ticks, progress, saveProblem, slot } = setup()
   saveProblem.mockReturnValue(reason)
-  ticks.current = () => ({ time: 12, primary: { body: { kind: 'rocky' } } })
+  const body = { kind: 'rocky', radius: 6.3e6 }
+  const orbit = { periapsis: 6.2e6 }
+  ticks.current = () => ({ time: 12, primary: { body }, orbit })
   expect(progress.saveWhen()).toBe('Saves after landing')
   ticks.ship.velocity.x = 3
   expect(progress.saveWhen()).toBe('Saves in open space')
+  // A low orbit or a pass through thin air never touches down by itself.
+  ticks.ship.velocity.x = 0
+  orbit.periapsis = 6.31e6
+  expect(progress.saveWhen()).toBe('Saves in open space')
+  Object.assign(ticks.landing, { assisted: true, approaching: true })
+  expect(progress.saveWhen()).toBe('Saves after landing')
   Object.assign(slot, { unreadable: true })
   expect(progress.surveySave()).toBe('storage')
   expect(progress.saveWhen()).toBe('')
@@ -1492,7 +1505,11 @@ test.each([
 test('entering a gas giant’s atmosphere never suggests landing to save', () => {
   const { ticks, progress, saveProblem } = setup()
   saveProblem.mockReturnValue('Autosave resumes after landing or leaving the atmosphere')
-  ticks.current = () => ({ time: 12, primary: { body: { kind: 'gas' } } })
+  ticks.current = () => ({
+    time: 12,
+    primary: { body: { kind: 'gas', radius: 6e7 } },
+    orbit: { periapsis: 5e7 },
+  })
   ticks.ship.velocity.x = -50
   expect(progress.saveWhen()).toBe('Saves in open space')
 })

@@ -266,7 +266,7 @@ const saveHelp: Record<Exclude<SaveWhen, ''>, string> = {
     'Reloading now can lose progress since your last save. Wait for autosave before reloading.',
   'Saves after landing': landingHelp,
   'Saves in open space': landingHelp,
-  'Saves when docked':
+  'Dock or close to save':
     'Reloading now can lose progress. Dock or close station controls, then wait for autosave.',
 }
 const saveWarnings: Record<SurveySave, readonly [string, string]> = {
@@ -1042,7 +1042,7 @@ export function createHud(
       next = 0
       // Station controls hide the entire footer, including the save line.
       if (visible) root.querySelector('.portPanel .dpHeader > div')?.append(saveWait)
-      else scan.after(saveWait)
+      else if (!hud.classList.contains('landingOpen')) scan.after(saveWait)
       hud.classList.toggle('stationOpen', visible)
     },
     landingVisible(visible) {
