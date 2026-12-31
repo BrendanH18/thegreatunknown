@@ -30,6 +30,7 @@ import { targetName } from '../game/targetName'
 import { frameBlocker } from './frameVisibility'
 import { flightLesson, type LessonCampaign } from './lesson'
 import { zeroControls } from './telemetry'
+import { inner, norm } from '../physics/vectors'
 import { groundReason, warpRates, type Ticks } from './ticks'
 
 const defaultKeys = defaultSettings().bindings
@@ -43,6 +44,7 @@ const levelNotice = 'Level on · Throttle unchanged'
 const trimNotice = 'Manual · Throttle set · Cut stops thrust'
 const escapePrompt = 'Leaving moon · Press again to warp'
 const groundPrompt = groundAhead + ' · Press again to warp'
+const grazingPrompt = groundAhead + ' · Thrust away from the surface'
 const assistLock = 'Landing controls · Warp locked at 1×'
 const steeringLock = 'Release flight controls to warp'
 
@@ -146,6 +148,12 @@ export function createActions(t: Ticks, io: IO) {
   function refuseWarp(reason: string) {
     warpRefusal = reason
     note(reason, 'alert')
+  }
+  /** Stopping dead on a nearly level pass drops the ship onto the ground
+   * before the burn is over. A little height clears it. */
+  function grazing() {
+    const { position, velocity } = t.ship
+    return inner(position, velocity) > (-norm(position) * norm(velocity)) / 10
   }
   function steering() {
     return pressed !== null || axes.some((axis) => extra[axis] || keyboard[axis])
@@ -664,7 +672,7 @@ export function createActions(t: Ticks, io: IO) {
       note(warning === 'Hull damage' ? warning : 'Heat shield · ' + warning, 'alert')
     } else if (t.stats().warpDrops !== drops && (!automatic || t.stats().reason === 'atmosphere')) {
       const text = 'Back to 1× · ' + t.stats().reason
-      if (t.stats().reason === groundReason) refuseWarp(text)
+      if (t.stats().reason === groundReason) refuseWarp(grazing() ? grazingPrompt : text)
       else note(text)
     }
   }

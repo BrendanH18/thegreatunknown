@@ -1,5 +1,5 @@
 import { afterEach, expect, it, onTestFinished, vi } from 'vitest'
-import { bodyRotation } from '../src/core'
+import { bodyRotation, relativeState } from '../src/core'
 import type { GravitySource, Ship, Vec3 } from '../src/core/contracts'
 import { createRandom } from '../src/core/random'
 import { arrivalTime, circularStart } from '../src/flight/arrival'
@@ -280,7 +280,8 @@ it('slows a straight fall after a vertical climb', () => {
   climbTo(1000)
   coast()
   expect(t.endCause).toBe('')
-  expect(said.at(-1)).toContain('ground ahead')
+  // Only a nearly level pass gets other advice than braking.
+  expect(said.at(-1)).toBe('Back to 1× · ground ahead')
   expect(inner(t.ship.position, t.ship.velocity)).toBeLessThan(0)
 })
 
@@ -422,6 +423,152 @@ it('finds the ground when a simple integration of the fall does', () => {
   }
   expect(falls).toBeGreaterThan(80)
 }, 30_000)
+
+/** Coast at 100×, warping on after every slowdown. */
+function coastOn({ t, play, warp, step }: ReturnType<typeof fly>, seconds: number) {
+  const from = t.current().time
+  const stops: number[] = []
+  while (!t.endCause && t.current().time < from + seconds) {
+    if (t.nav.warp === 1) {
+      if (/[Gg]round ahead/.test(play.read().message)) stops.push(t.current().time - from)
+      for (const rate of [2, 5, 10, 100]) warp(rate)
+      if (t.nav.warp === 1) {
+        // The first request was refused with a warning.
+        stops.push(t.current().time - from)
+        for (const rate of [2, 5, 10, 100]) warp(rate)
+      }
+    }
+    step()
+  }
+  return { stops, end: t.endCause ? t.current().time - from : Infinity }
+}
+
+// The planet pulls a low orbit around a small moon into the ground, or
+// lifts it clear, within one turn.
+const pulled = 21074220
+it.each([
+  ['miranda', 3000],
+  ['mimas', 2600],
+] as const)('slows once before %s when only the planet brings the ship down', (id, height) => {
+  const body = system.bodies.find((b) => b.id === id)!
+  const { stops, end } = coastOn(fly(circularStart(body, pulled, height, 0, 0, 90), pulled), 6000)
+  expect(end).toBeLessThan(6000)
+  expect(stops).toHaveLength(1)
+  expect(end - stops[0]!).toBeGreaterThan(60)
+  expect(end - stops[0]!).toBeLessThan(90)
+})
+
+it.each([90, -90])(
+  'does not slow a low pass over rhea at heading %i that stays clear',
+  (heading) => {
+    const body = system.bodies.find((b) => b.id === 'rhea')!
+    const run = fly(circularStart(body, pulled, 1200, 20, 40, heading), pulled)
+    expect(coastOn(run, 7000)).toEqual({ stops: [], end: Infinity })
+  },
+  30_000,
+)
+
+it('slows in time, once and only for real ground in low orbits of small moons', () => {
+  const surface = flightSurface(1)
+  const random = createRandom(4400)
+  const between = (a: number, b: number) => a + (b - a) * random.next()
+  const ids = ['miranda', 'mimas', 'enceladus', 'tethys', 'ariel', 'deimos', 'phobos']
+  let contacts = 0
+  for (let i = 0; i < 28; i++) {
+    const body = system.bodies.find((b) => b.id === ids[i % ids.length])!
+    const time = between(1e7, 4e8)
+    const height = surface.reliefBound(body) * between(0.12, 0.4)
+    const place = [between(-70, 70), between(-180, 180), between(-180, 180)] as const
+    const ship = circularStart(body, time, height, ...place)
+    const run = fly(ship, time)
+    if ((run.t.current().clearance ?? 0) < 60) continue
+    const period = 2 * Math.PI * Math.sqrt((body.radius + height) ** 3 / body.mu)
+    const { stops, end } = coastOn(run, period)
+    const name = `${body.id} ${i}`
+    if (end === Infinity) expect(stops, name).toEqual([])
+    else {
+      contacts++
+      expect(stops, name).toHaveLength(1)
+      // Less only when the coast starts closer than that.
+      if (stops[0]! > 5) expect(end - stops[0]!, name).toBeGreaterThan(45)
+    }
+  }
+  expect(contacts).toBeGreaterThan(5)
+}, 60_000)
+
+it('never expects the ground later than an integration with every other body', () => {
+  const surface = flightSurface(1)
+  const tree = createEphemeris(system)
+  const random = createRandom(77)
+  const between = (a: number, b: number) => a + (b - a) * random.next()
+  const zero = () => ({ x: 0, y: 0, z: 0 })
+  const offset = { position: zero(), velocity: zero() }
+  let contacts = 0
+  for (let i = 0; i < 60; i++) {
+    const id = ['miranda', 'mimas', 'enceladus', 'deimos', 'phobos'][i % 5]!
+    const source = tree.sources.find((s) => s.body.id === id)!
+    const { body } = source
+    const time = between(1e7, 4e8)
+    const height = surface.reliefBound(body) * between(0.15, 0.5)
+    const place = [between(-70, 70), between(-180, 180), between(-180, 180)] as const
+    const ship = circularStart(body, time, height, ...place)
+    const clearance = createClearance(surface, source)
+    if (clearance(ship.position, time) < 60) continue
+    tree.sample(time)
+    const span = 1800
+    const guard = createGroundGuard(surface, tree.sources)
+    const { x, y, z } = ship.velocity
+    const energy = (x * x + y * y + z * z) / 2 - body.mu / norm(ship.position)
+    const full = 240_000 / 24_000
+    const fast = Math.sqrt(2 * (energy + body.mu / body.radius))
+    const lead = 60 + fast / (2 * (full - body.mu / body.radius ** 2))
+    const found = guard.left(ship, source, time, span - lead) + lead
+    // Leapfrog with the pull of every body on the ship and on its moon.
+    const p = { ...ship.position }
+    const v = { ...ship.velocity }
+    const pull = zero()
+    const h = 0.5
+    const force = (at: number) => {
+      tree.sample(at)
+      const own = -body.mu / norm(p) ** 3
+      for (const axis of ['x', 'y', 'z'] as const) pull[axis] = own * p[axis]
+      for (const other of tree.sources) {
+        if (other === source) continue
+        relativeState(other.frame, source.frame, offset)
+        const { position: o } = offset
+        const near = other.body.mu / Math.hypot(o.x - p.x, o.y - p.y, o.z - p.z) ** 3
+        const far = other.body.mu / norm(o) ** 3
+        for (const axis of ['x', 'y', 'z'] as const)
+          pull[axis] += (o[axis] - p[axis]) * near - o[axis] * far
+      }
+    }
+    let truth = Infinity
+    force(time)
+    for (let t = 0; t < span; t += h) {
+      if (clearance(p, time + t) <= 8) {
+        truth = t
+        break
+      }
+      for (const axis of ['x', 'y', 'z'] as const) {
+        v[axis] += (pull[axis] * h) / 2
+        p[axis] += v[axis] * h
+      }
+      force(time + t + h)
+      for (const axis of ['x', 'y', 'z'] as const) v[axis] += (pull[axis] * h) / 2
+    }
+    if (truth === Infinity) continue
+    contacts++
+    expect(found, `${id} ${i}`).toBeLessThan(truth + h)
+  }
+  expect(contacts).toBeGreaterThan(10)
+}, 60_000)
+
+it('says which way to burn on a nearly level pass', () => {
+  const { said, climbTo, coast } = fly(above('rhea', 30_000, 0.97))
+  climbTo(1000)
+  coast()
+  expect(said.at(-1)).toBe('Ground ahead · Thrust away from the surface')
+})
 
 it('assumes ground that rises faster than any there is', () => {
   const surface = flightSurface(1)

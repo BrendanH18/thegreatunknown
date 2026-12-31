@@ -680,7 +680,12 @@ function turnsTooLate(landing: LandingDisplay, ship?: Flight['ship']) {
   for (let t = 0; t < 60 && gap > 0; t += dt) {
     const goal = -Math.min(turnRate, tilt)
     spin += Math.max(-maxAlpha * dt, Math.min(maxAlpha * dt, goal - spin))
-    tilt = Math.abs(tilt + spin * dt)
+    tilt += spin * dt
+    // Past upright or upside down, the same rotation tips the other way.
+    if (tilt < 0 || tilt > Math.PI) {
+      tilt = tilt < 0 ? -tilt : 2 * Math.PI - tilt
+      spin = -spin
+    }
     const lift = Math.cos(tilt)
     const before = speed
     const wanted = gravity + 1.5 * (rate - speed)

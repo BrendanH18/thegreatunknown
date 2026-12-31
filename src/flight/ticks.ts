@@ -90,7 +90,7 @@ export function createTicks(
   const planning = createPlanning(ship, nav, dynamics, warpRates, canCoast, begin)
   const sim = telemetry(dynamics, nav, ship, surface)
   const entry = createEntry(ship, thermal)
-  const ground = surface && createGroundGuard(surface)
+  const ground = surface && createGroundGuard(surface, dynamics.sources)
   const visual = telemetry(dynamics.presentation, nav, ship, surface)
   let time = epoch
   let rounding = 0
@@ -225,9 +225,9 @@ export function createTicks(
 
   /** Only an armed burn will change the path. The pilot may never execute
    * the others, so they must not hide the ground behind them. */
-  function groundLeft(span: number) {
+  function groundLeft(span: number, rails = false) {
     const burn = planning.display.guidance?.ignition
-    return ground ? ground.left(ship, sim.source(ship.frameId), time, span, burn) : Infinity
+    return ground ? ground.left(ship, sim.source(ship.frameId), time, span, rails, burn) : Infinity
   }
 
   /** A coast that needs braking for solid ground now. The first request to
@@ -237,11 +237,10 @@ export function createTicks(
     if (!ground || autopilot?.engaged) return ''
     ground.reset()
     // Just after a slowdown, rounding can put its time slightly ahead.
-    if (groundLeft(1) === Infinity) {
-      ground.accepted = false
-      return ''
-    }
+    const left = groundLeft(1)
+    if (left === Infinity) ground.accepted = false
     if (ground.accepted) return 'accepted'
+    if (left > 1) return ''
     ground.accepted = true
     return 'warn'
   }
@@ -435,7 +434,7 @@ export function createTicks(
       if (rate === 1) ground?.reset()
       else if (ground && !computer) {
         const span = seconds * rate
-        const left = groundLeft(span + 1)
+        const left = groundLeft(span + 1, rate >= 1000)
         if (left === Infinity) ground.accepted = false
         else if (left <= Math.min(span, margin) && !ground.accepted) {
           falling = ground.accepted = true

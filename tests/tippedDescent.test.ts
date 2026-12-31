@@ -9,12 +9,16 @@ afterEach(() => vi.unstubAllGlobals())
 
 /** Pitch by hand from the 25 m hover. Choose Rate after a delay, or as soon
  * as the deck asks for it. */
-async function tip(wait: number | 'cue', mode: 'rate' | 'approach' = 'rate') {
+async function tip(
+  wait: number | 'cue',
+  mode: 'rate' | 'approach' = 'rate',
+  { bodyId = 'moon', before = 2, push = 1.75, after = 0 } = {},
+) {
   const system = solarSystem()
   const start = await nearSurfaceStart(
     system,
     1,
-    { bodyId: 'moon', site: { latitude: 15, longitude: 112 } },
+    { bodyId, site: { latitude: 15, longitude: 112 } },
     undefined,
     new AbortController().signal,
   )
@@ -28,15 +32,16 @@ async function tip(wait: number | 'cue', mode: 'rate' | 'approach' = 'rate') {
   const step = (seconds: number) => {
     for (let i = 0; i < seconds / dt; i++) play.step(dt)
   }
-  step(2)
+  step(before)
   pitch = 1
-  step(1.75)
+  step(push)
   pitch = 0
   if (wait === 'cue') {
     for (let i = 0; i < 10 / dt; i++) {
       step(dt)
       if (panelDescentAdvice(deck.view()!, play.present(1, dt)) === brakeAdvice) break
     }
+    step(after)
   } else step(wait)
   if (mode === 'rate') deck.command({ type: 'rate', vertical: 0, east: 0, north: 0 })
   else deck.command({ type: 'mode', mode })
@@ -101,3 +106,23 @@ it('tells falls that end in a crash from those that Rate can still arrest', asyn
     expect(warned, `${wait.toFixed(1)} s · ${end || 'recovered'}`).toBe(fell)
   }
 }, 30_000)
+
+it.each([
+  ['rate', 180, 28],
+  ['approach', 180, 28],
+  ['rate', 160, 10],
+  ['approach', 160, 10],
+] as const)(
+  'stays quiet when %s turns a ship pitched for %i ticks on through upside down',
+  async (mode, push, after) => {
+    const { end, seen } = await tip('cue', mode, {
+      bodyId: 'rhea',
+      before: 30 * dt,
+      push: push * dt,
+      after: after * dt,
+    })
+    expect(end).toBe('')
+    expect(Math.min(...seen.map(({ gap }) => gap))).toBeGreaterThan(4)
+    expect(seen.filter(({ advice }) => advice === turnAdvice).length).toBe(0)
+  },
+)

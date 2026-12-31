@@ -3,7 +3,10 @@
 Repairs M04.1, M04.2, M04.3, M05.5, M05.6, M12.1 and M02.2. Built on
 `97677c54` and tested in Boat `bx_ncf2cupd`. The review of `99605e22` then
 found ten more problems. They are repaired on top of it and tested in Boat
-`bx_x2kdw469`. See **After the review** below.
+`bx_x2kdw469`. See **After the review** below. The recheck of `a7ab3823`
+found one more fault in the guard. That repair was tested in Boat
+`bx_e5dqfxkx`. See **After the recheck**, which replaces the older figures for
+the guard's cost and its false stops.
 
 ## What changed
 
@@ -12,7 +15,8 @@ found ten more problems. They are repaired on top of it and tested in Boat
 - `src/flight/groundGuard.ts` is new. While warping over a body without air it
   coasts a copy of the ship ahead over the real terrain and returns to 1×
   about 60 s plus half a full stop before contact, 15 minutes at most. The log
-  says **Back to 1× · ground ahead**.
+  says **Back to 1× · ground ahead**, or **Ground ahead · Thrust away from the
+  surface** on a nearly level pass.
 - Orbits and flybys that clear the ground are not slowed, including low
   orbits below the highest peaks.
 - The next warp request goes ahead. A first request made when the ground is
@@ -148,6 +152,76 @@ turn of 25 s and full throttle. No flight hit the ground during warp.
   last one needed the fuller stand-in ship described below and then passed.
 - Typecheck, ESLint, Prettier on the changed files and the bundle passed.
 
+## After the recheck
+
+| Item | Repair | Test that fails on `a7ab3823` |
+| --- | --- | --- |
+| A · Predicted path goes stale | Every check starts from the ship's real state. Its clearance is reduced by the most that the other bodies can pull the ship away before the ground. | `groundWarp`: Miranda and Mimas circles, random low orbits, comparison with a separate integration |
+| B · Stops on a clear pass | The same. | `groundWarp`: Rhea at 90° and −90° |
+| D · Red warning near inverted | The estimate carries the rotation through upside down, as the ship does. | `tippedDescent`: four inverted starts |
+| E · Burns over the new limit | The two specs enter 6,092 m/s instead of 6,117. Their assertions are unchanged. | both specs, in both engines |
+| Grazing passes | When the ship falls less steeply than about 6°, the slowdown says **Ground ahead · Thrust away from the surface**. [It fits at 320 px](level-pass.png). | `groundWarp`: grazing hint |
+
+In the flight loop at 100×, unpowered:
+
+| Orbit | `a7ab3823` | Now |
+| --- | --- | --- |
+| Miranda, 3,000 m | hit the ground with no slowdown | slowed 68 s before contact |
+| Mimas, 2,600 m | hit the ground with no slowdown | slowed 67 s before contact |
+| Rhea, 1,200 m, 90° | stopped twice | no stop, clears by 79.6 m |
+| Rhea, 1,200 m, −90° | stopped once | no stop, clears by 284.0 m |
+
+### Random low orbits
+
+589 unpowered orbits over 18 airless moons in the flight loop at 100×, one and
+a half turns each, against a separate Runge-Kutta integration with every body.
+
+- 201 reached the ground. All 201 were slowed first, 67 to 162 s before
+  contact, 76 s in the middle. None asked twice.
+- Two stops were false, both on one Ariel orbit whose gear cleared the ground
+  by a few metres.
+- On 38 such orbits `a7ab3823` gave no slowdown for 5 of 10 contacts, a late one
+  for 1, and 4 false stops.
+- 132 more orbits over Ariel, the roughest case: 83 contacts, all slowed at
+  least 80 s ahead, and 5 false stops, all clearing by less than 6 m.
+- At up to 100,000×, before the look-ahead grew from 30 s to 120 s: 662 orbits,
+  4 contacts, all slowed, none false.
+
+Braking after the slowdown, away from the ground when the hint says so and
+retrograde otherwise, saved all 79 ships that the guard slowed. With the
+shorter look-ahead it saved all 161. Eight more starts were too close to warp at
+all, and six of those crashed.
+
+### Cost of a check
+
+| 6 km orbit | Reads | Time |
+| --- | --- | --- |
+| 100,000× | 154 | 0.69 ms |
+| 10,000× | 28 | 0.12 ms |
+| 1,000× | 16, was 1.7 | 0.07 ms |
+| 100×, average per tick | 0.4 | 0.002 ms |
+
+A 200 km orbit needs no reads.
+
+### Checks
+
+- On `a7ab3823`, 7 cases in `groundWarp` and 4 in `tippedDescent` fail, and so
+  does the new browser case for the hint in Chromium.
+- Unit: the same 173 files, 2,632 passed and 1 skipped.
+- Browser: flight-recovery, jump-readiness, last-jump, flight-warnings,
+  impact-alerts, landing-controls, landing-flight, landing-holds, manual-coast,
+  all autopilot specs, orbit-lesson, orbit-colour, chart-reuse and
+  countdown-save. Chromium passed 95 of 95. WebKit passed 91 and skipped the
+  usual 4.
+- `tests/landing-deck`: Chromium passed 78 of 78. WebKit needed three runs. The
+  first missed one text after a resize, the second lost the browser to a
+  segmentation fault and the third passed 78 of 78. Repeated alone, the first
+  test passed 30 of 30 and the second 20 of 20, here and on `a7ab3823`.
+- `tests/m8-planner/editor.pw.ts`: Chromium passed 4 of 4. WebKit never passed
+  all four in one run. It crashed or hung while opening the page in 4 of 20
+  repeats, and in 7 of 20 on `a7ab3823`. Every case that opened passed.
+- Typecheck, ESLint, Prettier on the changed files and the bundle passed.
+
 ## Results for `99605e22`
 
 - Before: 22 of 95 cases in the related unit files failed on the old source.
@@ -200,7 +274,12 @@ turn of 25 s and full throttle. No flight hit the ground during warp.
 - **A full retrograde stop from a grazing, near-circular orbit can still
   crash.** The ship loses its orbital speed long before the burn ends and drops
   further than its height. No earlier slowdown changes that. Burning away from
-  the ground works. The game does not say which way to burn.
+  the ground works, and the slowdown now says so.
+- One confirmation covers any ground within about two minutes of the first, so
+  two ridges on one descent ask once.
+- A pass that clears the ground by less than about 6 m can still be slowed.
+- The second burn of a pair can be refused on a nearly empty tank, because
+  5 m/s must be left (C in the recheck). Left as it is.
 - On very low hops the whole flight is inside the 60 s, so each hop asks once
   before it warps, and warp stays at 100× or less.
 - Bodies with air rely on the existing slowdown at the atmosphere.
