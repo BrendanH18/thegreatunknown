@@ -123,10 +123,18 @@ No slowdown in 65 minutes. In ten jumps with memory cleaned up after each, page
 elements and listeners returned to the same count every time, and memory grew by
 about 0.3 MB a jump. See [the readings](jumps/result.txt).
 
+## Other browsers
+
+Desktop Firefox and WebKit played the lesson, the high point and a Moon landing
+with the same wording, rewards and forecast as Chromium. The half-white page
+after turning a phone in WebKit is almost certainly the emulator: a plain test
+page failed in the same way, 10 turns out of 10. One turn of a real iPhone
+settles it. (O17)
+
 ## Coverage
 
 - **Play:** 22 recorded journeys and checks by Codex GPT-6.3 Astra, on desktop,
-  laptop, tablet and phone sizes, mostly in Chromium. One pilot's first evening
+  laptop, tablet and phone sizes, mostly in Chromium, with 17 agents. One pilot's first evening
   carries much of what this report says about the first hour.
 - **Reading:** 26 reviews of those journeys, 12 plans, 3 experiments and a panel
   of 5, all by Claude Opus 5.6. The first 14 reviewers worked without a draft.

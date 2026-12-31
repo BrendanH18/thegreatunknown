@@ -2645,3 +2645,11 @@ The combined build brought out faults that no single repair had shown.
 Advice to cut or disengage near the ground was the most serious, and took
 four rounds between S1 and V02. The [triage](../tasks/ops/multi-model/TRIAGE.md)
 has every finding, decision and test failure.
+
+## 2026-12-31 · Player-experience review
+
+Recommendations only, on combined build `1a58800e`. Claude Opus 5.6 High wrote
+every review. A panel of five challenged the draft and changed its verdict,
+order and several overstated claims. The
+[report](../tasks/ops/multi-model/experience/REPORT.md) links each one. This is
+not a sign-off of a build.
