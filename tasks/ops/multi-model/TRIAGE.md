@@ -297,6 +297,18 @@ stops. High warp was not repeated after the last change, so V04 does that. The
 planner component suite still crashes WebKit in about one run of five, as it
 did before the repair.
 
+### Recheck of 3d688274
+
+Changes needed, one must-fix. No contact was missed at any rate, and all the
+earlier cases are fixed.
+
+| Finding | Decision |
+| --- | --- |
+| F. In close-in systems a clear orbit is told to thrust, 15 of 84 flights, and doing so can crash it | Fix. The worst-case drift only decides when to look closely. Warn on the path the ship will really take. |
+| The drift bound fails beside a neighbouring moon | Fix with F. |
+| A Mars save beside Phobos can warp into it | Older and staged. Fix only if small. |
+| One confirmation can cover a second ridge | Keep. The standing alert stayed on in all 13 cases. |
+
 ## R07 review (V07, Opus)
 
 Changes needed at `69955206`: two sentences, plus three minor wording points.

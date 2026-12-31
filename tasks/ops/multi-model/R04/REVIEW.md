@@ -597,3 +597,320 @@ deliberately low and tipped samples are specific to those selections.
 
 Boat confirmed `bx_umqrzrgf` **stopped** at 2026-12-31 06:37:57 UTC.
 This review is my only checkout change. No commit or push.
+
+## Recheck of 3d688274
+
+**Changes needed.** The original A, B, D and E reproductions are
+fixed. One new must-fix remains. A pilot can follow the normal jump and
+Autopilot controls into a clear orbit and then be told repeatedly to
+thrust away from a surface the ship will miss by kilometres. Following
+that advice can create a real impact trajectory. I also found two
+minor limitations and confirmed the previously accepted C.
+
+I compared `a7ab3823` with `3d688274`. I checked the imported source
+and test trees against the checkout. All flights, calculations and
+project tests for this pass ran in Boat `bx_tad8hzv7`.
+
+### F · Must-fix · The guard tells a pilot in a safe orbit to thrust
+
+1. Use The Great Unknown, seed 0, at the normal insertion time
+   21074220 s. Resolve `gen/1/11,-2,2/0` and use the normal jump
+   insertion over its first planet. For a fixture use
+   `insertion(system, destination, arrivalTime)` and
+   `openJourney(system, 0, 'unknown', {ship, time: arrivalTime})`.
+   No ship edits, custom manoeuvres or short fuel load are needed.
+2. In Autopilot select **Change altitude**, enter **30 km**, get the
+   quote and engage. Let it finish. It reports **Circular orbit at 32 km**.
+   Coast at 100×, with no nodes or thrust. Use 60 ticks/s.
+3. Expect a coast without a ground warning. About 1,218 s after the
+   program ends, with over 38 km clear, warp drops to 1× and the HUD
+   says **Ground ahead · Thrust away from the surface**. Resume 100×.
+   The next two stops were at +6,312 and +11,435 s.
+
+Without any burn the ship's minimum clearance was 18.55 km in
+15 nominal orbital periods. My independent integration gave 18.52 km.
+There were nine ground stops. Repeating the journey with the previous
+guard, ticks and actions from `a7ab3823` gave zero. On
+`gen/1/11,-1,0/0` after **Change altitude** to 50 km the count rose
+from zero to 22 in 15 periods with 18.96 km to spare. On
+`gen/1/11,-1,1/0` at 50 km it went from five to 20, minimum gap 8.86 km.
+
+**Consequence.** I repeated the first journey continuously from
+arrival using four faster commands with a tick between them. On the
+first stop at +1,218.63 s I waited 15 s, selected Landing → Level,
+allowed 25 s to turn, applied 100% throttle for 5 s, then used Cut
+and closed the deck. This spent about 275 kg including the turn.
+The new coast hit the planet 3,139.78 s later. Doing the same turn
+with no throttle left a clear path. A second unedited arrival,
+`gen/1/12,-1,1/0` at 30 km, gave the same result, with impact
+3,016.09 s after the burn. The guard **did** slow again for the
+new danger in both cases. I deliberately resumed to measure the
+contact. The bad advice creates a hazard that was absent before the
+pilot acted. It does not make the subsequent crash unavoidable.
+
+**Frequency.** For catalogue seed 0 I resolved `gen/1/x,y,z/i` for
+x from 11 to 16, y from −2 to 1, z from 0 to 2 and i of 0 or 1.
+All 93 available
+destinations had an airless insertion and accepted the 30 km request.
+I flew the program, then coasted for three nominal orbital periods at
+100×, resuming after every stop. Nine reached the ground and all nine
+warned. **15 of 84 clear flights warned, 13 of them repeatedly.**
+Fourteen of the 15 stayed more than 11 km clear. This sample describes
+low orbits in one part of the catalogue. It is not an estimate of the
+percentage of all players affected.
+
+The separate RK4 screen from ideal 30 km circles flagged 49 of
+1,392 clear orbits in those systems, 47 repeatedly. Eight other orbits
+hit terrain and all warned. This screen sampled the guard at intervals
+of up to 35 s over two periods or 24,000 s, whichever came first.
+At 200 and 400 km I found no such alerts in 932 and 816 completed
+comparisons respectively. I skipped weak-tide controls at those two
+higher altitudes. In a separate continuous 100× replay of a 30 km
+retrograde circle over `gen/1/11,-1,1/0/disk/p0`, all 25 false stops
+also refused 1,000× with a 100× limit. Resuming 100× always worked.
+
+**Cause.** At `src/flight/groundGuard.ts:85–107,114–128,143–155` the
+allowance for other bodies can subtract tens of kilometres of clearance
+from a near-star planet's predicted path. A possible loss under that
+estimate becomes a definite impact instruction at
+`src/flight/actions.ts:152–157,673–676`. When periapsis rises clear
+of the cutoff, `src/flight/ticks.ts:435–443` rearms the slowdown.
+A shorter numerical check of the real forces would let the game
+distinguish a close call from a confirmed impact before directing
+thrust. Retain the real Miranda and Mimas safeguards.
+
+### Other findings
+
+**Minor · A Mars save close to Phobos can still warp into the moon.**
+This is an existing exception outside the primary-ground repair. It
+requires a close Mars-frame encounter, not a normal start at Phobos.
+At epoch 21074220 in seed 1 Sandbox, take the position and velocity of
+Phobos relative to Mars. Keep the ship in the Mars frame, add 12,080 m
+to position.z and subtract 12 m/s from velocity.z. It passes
+`checkOrbit`. Take a flight record, reopen it and select 100,000×.
+
+Expect a warning or approach stop before contact. The request succeeded
+and the next tick ended in **Surface impact** at +81.31 s. Direct
+starts did this at all five tested relative speeds of 12, 100, 500,
+1,500 and 3,500 m/s. I also repeated the 12 and 500 m/s cases across
+a save and reload. From 25 km above Phobos the approach did stop the ship
+2,770 m above the reference radius, leaving 5.53 s at 500 m/s and
+0.79 s at 3,500 m/s if the pilot resumed. Phobos has a 7,235 m SOI
+inside an 11,080 m radius and can never become primary. Mars has air,
+so `src/flight/groundGuard.ts:75–77` skips it. In
+`src/physics/stepper.ts:93,151,499,517–520` a start inside the
+approach sphere selects numerical motion and disarms its entry event.
+
+**Minor · The stated drift bound fails near a neighbouring moon.**
+The comment at `src/flight/groundGuard.ts:111–128` promises an upper
+bound. The half-separation floor at line 123 stops the allowance
+growing when the ship is close to a third body. For a reproducible
+counterexample, open catalogue seed 0, `gen/1/12,-2,1/0/disk/p5` at
+277660174.2114872 s. Let P and V be its m0 moon's state relative to
+p5. Start at P × (1 + 1.1 × SOI(m0) / |P|) with velocity V/4.
+Integrate both the primary conic and the differential gravity of all
+bodies, sampling their ephemerides at each RK4 substep.
+
+At 75 s the measured clearance loss was 5.82 m against 0.0154 m
+allowed. At the actual 588.97 s search end it was 307.49 m against
+1.18 m. The 75 s estimate was exceeded in 457 of 483 deliberately
+near-moon comparisons at 1.1, 1.55 or 3.6 moon SOI radii. This
+start did not encounter an inbound approach event. It stayed
+over 51,200 km above the primary through the search at 100×, 1,000×
+and 100,000×. I found no resulting ground miss. Qualify the comment
+or prove the relevant near-ground condition separately before relying
+on this estimate in other contexts.
+
+### Independent flight screen
+
+I integrated Cartesian position and velocity using RK4, the ephemeris
+at each substep and the differential attraction of every other body
+off rails. On rails I used primary gravity alone. I rotated the
+terrain into the body frame and tested 8 m below the centre. I compared
+that crossing with the live journey, stepper, pilot, controls and gear
+at 60 ticks/s, deliberately reselecting 100× after the warning. I did
+not use the guard's coast routine to calculate the reference crossing.
+
+| Screen | Starts | Reference crossings | Missing slowdown or prompt | Shortest lead in s |
+| --- | ---: | ---: | ---: | ---: |
+| Numerical 100× | 170 | 109 | 0 | 66.15 |
+| 1,000× | 124 | 89 | 0 | 60.51 |
+| 10,000× | 124 | 89 | 0 | 60.04 |
+| 100,000× | 124 | 89 | 0 | 60.04 |
+| Rate changes | 124 | 86 | 0 | 59.75 |
+
+The high-rate rows reused the same 124 initial states. The switching
+case alternated 1,000×, 100,000×, 10,000×, 100×, 10×, 1,000×, 100×
+and 10,000×. There were 1,915 warp dispatches including re-entries.
+The numerical row took 615,417 live ticks over as much as 1.25 periods.
+No repeated ground stop in these 666 runs. One Mercury skim in each of
+the four high-rate rows reached the reference gear threshold briefly
+but missed contact in the live stepper. Counting these as false gives
+four stops in 666 runs, all on the same path. The other 458 reference
+crossings ended in contact. No other clear pass stopped for ground.
+Some high-rate attempts hit the existing terrain-probe **approach**
+limit first. I counted the actual stop and subsequent confirmation or
+100× limit in those cases. Eight runs ended their observation early
+on other events. I did not count those as evidence of safe complete orbits.
+
+I also aimed at every Sol body. Of 64 direct runs on 32 primaries,
+22 stopped at air. All 42 airless contacts prompted or slowed, three
+on the first request. The shortest moving lead was 60.12 s. Another
+44 directed airless flights all warned, with 60.17 s or more for the
+41 already coasting. Phobos requires the separate Mars-frame check
+above. Four generated binary systems contributed 48 mixed-rate runs,
+32 contacts, no missed stop and a minimum moving lead of 77.23 s.
+Eight alerts went 1,230 s without contact. Extending the independent
+coast by up to a period found five later crossings. The separate long
+runs above establish that some warnings really are false.
+
+The drift estimate covered 340 near-surface comparisons and 340 more
+at 98.7% of the primary's SOI, using 20, 61, 95, 145 and 185 s. The
+largest inward losses were 34.0% and 34.9% of the allowance. Each
+group included 105 binary cases. The closest companion in 17 generated
+binaries was 64.64 AU away. Playable stellar pairs are deliberately
+wide, at least 64 AU and 20 disk radii at periapsis
+(`src/universe/flightBinary.ts:55–64`). I did not invent an unsupported
+close stellar orbit. The neighbouring moon comparison above gives a
+counterexample to the unrestricted mathematical claim.
+
+### Two ridges and the direction hint
+
+**One confirmation can cover a second ridge.** I would keep this
+behaviour for these cases. I tuned the height to skim a crest and hit
+another 24–116 s later. Ten passes met the spacing and clearance
+criteria. All ten asked once and all ten kept a terrain or impact alert
+on screen after resuming 100×. In a separate untuned screen of 5,492
+eligible low passes, 773 had a reference contact. Of 19 possible
+two-crest cases I reproduced three
+with one confirmation and a distinct later hit in the live loop. All
+three retained the standing alert. This selection looked for a gap
+under 12 m, a rise of over 12 m, and a hit 22–120 s later. It is a
+sample of unusually low passes, not an exhaustive count.
+
+To replay one, use seed 1, Tethys at 52229742.833878845 s,
+`circularStart` with height 131.93471395 m, latitude 41.59122411°,
+longitude 132.02646579°, heading 17.89698165°. Multiply the velocity
+by 1.001123072945 and add −0.183169198 m/s radially. Select 100×, then
+confirm 100× at the +19.76 s slowdown. The gear cleared the first ridge
+by 0.29 m at +101.43 s. Clearance opened to 31.94 m and the ship
+hit the second ridge at +146.14 s. **Terrain risk · Check predicted
+path** remained visible. This is only 0.45 real seconds between
+ridges. The usable decision is at the first slowdown. See
+`src/flight/groundGuard.ts:12–15,98–108` and `src/flight/ticks.ts:435–443`.
+
+The grazing rule in `src/flight/actions.ts:152–157` uses radial sink
+as a fraction of inertial speed. At 9.9% the full HUD said **Ground
+ahead · Thrust away from the surface** and at 10.1% it gave the
+ordinary slowdown on the Moon, Mercury, Rhea, Mimas, Deimos and Europa.
+I waited 15 s, flew the Level turn for 25 s and applied full throttle.
+All twelve climbed clear. The minimum was 7.96 m on Deimos. The
+separate periapsis alert agreed. The hint can also appear while still
+climbing, as it did after Cut at 3,017 m over the Moon. The ship was
+falling back and outward thrust worked. Four other hops slowed on the
+descent and a shorter Europa flight asked at the initial request. A
+terrain-probe **approach** interrupt or an already imminent first
+request can give the ordinary warp prompt or cap instead of the
+direction hint. Those paths still required an explicit decision.
+
+### Flight replays
+
+* **A fixed.** At 100× the original Miranda circle slowed at +3661.36 s
+  and Mimas at +3647.40 s. I deliberately resumed 100× and reached
+  contact 68.33 and 66.66 s later. The same 12 failures selected by the
+  earlier seeded screen on Miranda, Enceladus, Mimas and Deimos each
+  slowed once, 61.66–73.33 s before contact.
+* **B fixed on the reported orbits.** After three orbits in each
+  direction the two 1,200 m Rhea starts had zero interruptions and
+  minimum clearances of 79.58 and 284.13 m. The retrograde Enceladus
+  control stopped for a real impact. The 5 km Miranda control stayed clear.
+* **D fixed.** I flew 48 Rhea and 48 lunar recoveries, including the
+  160/10 and 180/28 tick sequences, both pitch directions, Rate and
+  Approach. No false turning cue with over 4 m in hand, no flicker and
+  all 36 crashes warned. Two Rhea Rate recoveries came within 1.2 m.
+  The 3 m caution in those cases is reasonable.
+* **E fixed in both engines.** The revised 6,092 m/s setup and 17,850 kg
+  threshold let both tests exercise the over-budget assertions. I kept
+  the shipped setup and timeouts for both engines.
+
+* Seven first warp requests at 2× through 100,000× on the 2,531 m
+  lunar Cut all prompted. The 5,031 m case slowed at 4,920 m
+  clearance. Mercury prompted. With the unarmed T+912 and T+583
+  burns, the Moon and Mercury slowed at +773.41 and +327.25 s.
+  Flying retrograde to 15 m/s left 25.2 and 70.9 km respectively.
+* The powered hover recoveries required fresh confirmation on the Moon,
+  Mercury, Europa and Rhea. The −250 m/s burn and a fresh journey at
+  that state both prompted. The six directed SOI entries all interrupted
+  warp before ground. The two fast Deimos entries required a confirmation
+  at the next request. Cancelling ignition at +100, +740, +775, +835
+  and +873 s stopped the coast and warned or kept warp locked. Five
+  ticks of throttle, surge or strafe required a fresh confirmation.
+  Pitch, yaw and roll broke warp and retained confirmation for the same
+  fall. At 1× the calculation resets, translation forgets acceptance,
+  and selecting another warp rate rechecks the ship.
+  Reopening actual records from the Moon, Europa and Mercury also
+  produced a new prompt on the first request.
+  Below the terrain envelope on Rhea, Miranda and Mimas, the checkpoint
+  correctly refused to save. I found no stuck warp or skipped danger
+  due to `checked`.
+* The +6092, +18, +4 sequences in all four directions refused the
+  final burn before alignment. Of 64 low-fuel trials in four directions,
+  24 were refused at 1–6 kg and all 40 accepted at 8–18,000 kg
+  completed. The +665/+1 and +650/+8/+9 plans flew. The computer
+  refused +677/+1. **C remains minor** as
+  documented above. A restored 1,000 kg ship with +673/+1 completed
+  +673, then could not re-arm +1 with 5.392 m/s left. The 5 m/s
+  steering reserve and reason were shown.
+* The isolated guard on a shared machine at 100,000× averaged 0.52 ms
+  of CPU and 154 terrain reads at 6 km. At 11.5 km it took 0.33 ms
+  and 68 reads. At 2.5 km it took 3.51 ms and 1,116 reads. At 200 km
+  there were no terrain reads. These measure CPU time only.
+* The two Rhea, two lunar and two Miranda outbound ridge crossings
+  kept a critical warning through all 6,752 sampled outbound ticks.
+  The original Rhea case accounted for 718 of those ticks.
+* The desktop and phone deck refusal cases, both closed-deck cap
+  messages, the 320 × 480 grazing case and the lesson's Earth-impact
+  message are covered by the browser checks below. I relied on the
+  last pass for the five individual restored-plan edits and allocation
+  sampling. This time I exercised the restored-plan cases in the
+  shipped manual-coast tests and measured CPU time and terrain reads.
+
+### Verification and limits
+
+* The 174 related unit files covered flight, game, UI, physics,
+  Autopilot, ship, core, the Autopilot journeys, top-level test files
+  and the lunar plan. **2,638 passed and one was skipped** after
+  retries. The first run had 2,635 passes and three timeouts on the
+  shared four-core machine. The two interplanetary correction cases
+  passed in 38.4 and 40.7 s with the original 60 s limits. The lunar
+  3,500 m Rate case passed in 2.43 s with its original 5 s limit.
+* The main Playwright run passed 87 in Chromium and 83 in WebKit on
+  the first attempt. The four existing WebKit skips were two
+  sound-inset cases and two landing-engine availability cases.
+  Coverage was flight-recovery, jump-readiness, flight-warnings,
+  impact-alerts, landing-controls, landing-flight, landing-holds,
+  manual-coast, all four Autopilot specs, orbit-lesson and orbit-colour.
+* The planner editor and elapsed suites passed seven in each engine.
+  WebKit then passed 16 extra editor cases. I saw **0 crashes or hangs
+  in 20 WebKit editor runs** here. The builder saw 4/20 on this revision
+  and 7/20 on the previous one. I did not repeat the entire previous
+  matrix. The previous recheck had four clean editor cases. My sample
+  gives no evidence of a new WebKit regression.
+* The chart-reuse, countdown-save and last-jump group added eight
+  passes in each engine. The onboarding burn suite added four more in
+  each engine. Under load the first Chromium countdown, last-jump
+  and late-abort runs timed out. All three passed at their original
+  limits. I stopped redundant or overloaded runs, kept the completed
+  cases and ran the outstanding checks separately. I reused the
+  existing Vite servers when the second preview was locked. No game
+  code, shipped tests or timeouts were edited.
+* I ran independent groups together. The main browser run alone
+  took about an hour, exceeding the 25-minute review target. I used
+  the simulation and HUD fixtures for the new generated-world
+  reproductions. Browser coverage used the shipped Playwright cases.
+  I did not run unrelated unit suites, every landing-deck component,
+  native devices or a new full production build. Sampling generated
+  systems cannot prove the guard safe for every seed.
+
+Boat confirmed `bx_tad8hzv7` **stopped** at 2026-12-31 09:31:38 UTC.
+Only this review changed in the checkout. No source edits, commits or pushes.
