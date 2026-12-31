@@ -413,3 +413,12 @@ the toolbar shows, and follow a resize (`followAutopilotPath` in
 `src/ui/readings.ts`). A model other than Opus still has to check this and the
 Stormwatch change `94576f83`. Both specs plus `flight-menus` pass in Chromium
 and WebKit (30 each). Neon (V10) reviews on `bx_xsz65xs9`.
+
+### R04 ground warning repair (`86a91c15`, Opus)
+
+The guard now follows the real path instead of a worst case. Builder's screens:
+no false stop on 93 arrivals, none missed of 632 contacts, two false stops in
+2,883 flights where the gear cleared by 0.1 m and 18 m. It also fixes a
+confirmation that a slowdown could hide. Phobos stays as it is. I read the
+source changes and asked Astra (V04) to look at the switch off rails, the
+ephemeris sampling, repeatability and cost, on `bx_xn3a5ev2`.
