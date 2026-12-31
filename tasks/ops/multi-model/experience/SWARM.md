@@ -79,3 +79,16 @@ and the source. Write `PLAN.md`, at most 1,000 words:
 | P17 | Do the twelve plans fit together? Conflicts, order of work, and what to cut |
 | P18 | Read every report as the owner with one week. What goes in, what stays out? |
 | P19 | What did both rounds miss? Look for journeys, players and promises nobody covered |
+
+## Experimenters (Claude Opus 5.6 High)
+
+The plans leave facts open that a throwaway experiment can settle. These cards
+may write and run scripts and prototypes **inside their Boat sandbox only**.
+Nothing they build goes into the game or into Git. They hand over the numbers,
+the script as text, and what a builder should do differently.
+
+| Card | Question |
+| --- | --- |
+| E1 | D02 and D03: can the Moon course start from the lesson's orbit, for lesson burns at different times and after some turning? What does the station offer after coasting to the high point? |
+| E2 | D07, D08 and D09: over several hundred systems, what kind of world does a pilot arrive at, which looks would the new rule give, what else could be chosen, and which quotes would each engine cover? |
+| E3 | D05 and D04: what do 4× and 16× Pace cost through a whole Autopilot trip, is the flight identical, and how long do "Rewards unsaved" and "Autosave paused" stay up at normal speed? |
