@@ -348,3 +348,252 @@ in finding 5.
   Supplying only the reserve formula in the test harness still gave
   seven behavioural failures in eight reserve cases. The two-burn
   control passed on both versions.
+
+## Recheck of a7ab3823
+
+**Changes needed.** All ten original reproductions improved as intended.
+The automatic slowdown still misses real ground contacts at 100× on
+several moons. Two existing browser tests also cannot enter their setup
+burn. The flight and test details below are for `a7ab3823` in Boat
+`bx_umqrzrgf`. I checked the source and test trees against the checkout.
+
+### 1. Replay of the ten findings
+
+| # | Verdict on the original case | Result |
+| --- | --- | --- |
+| 1 | Fixed | All seven fresh Moon falls from 2,531 m pad gap asked on the first request. The 5,031 m fall slowed at 4,920 m clearance. Mercury also prompted. See A for a separate loss on a perturbed orbit. |
+| 2 | Fixed | With the unarmed +1 m/s burns at T+912 on the Moon and T+583 on Mercury the guard slowed at +773.41 s and +327.26 s. Actual retrograde braking to 15 m/s left 25.2 km and 70.9 km respectively. |
+| 3 | Fixed | Immediate Rate and Approach at the lunar fast-descent cue showed the red turning warning from the first tick at 24.53 m, 61.2° of tilt. It lasted 319 ticks. The early takeover recovered with 20.6 m left. |
+| 4 | Fixed | All four +6092, +18, +4 sequences now refuse the last burn before alignment. Across four directions, 24 near-empty cases at 1–6 kg were refused and 40 allowed burns at 8–18,000 kg completed. See C for a different problem between burns. |
+| 5 | Fixed | The Rhea ridge in the report warned on all 717 outbound ticks. Both Rhea, both lunar and two additional Miranda ridge crossings warned through contact. |
+| 6 | Fixed | The first press after a powered recovery prompted on the Moon, Mercury, Europa and Rhea. The −250 m/s burn and a fresh journey at the same state both required another confirmation. |
+| 7 | Fixed | At the original cue and again when the pilot reported little braking room, the deck kept the red warning and showed the 1× refusal separately. |
+| 8 | Fixed | Delete and Clear worked on five restored plans in Chromium, including +665/+1, +677/+1, +650/+8/+9 and a late second burn. Removing +1 left the +665 executable and the +677 blocked with a reason. |
+| 9 | Fixed | Both mobile sizes in Chromium and WebKit showed **Impact risk · Press again to warp** and **Impact risk · Warp limit 100×** with the deck shut. |
+| 10 | Fixed for sustained warp | At 6 km and 100,000×, 55 uninterrupted ticks averaged 4.64 ms CPU versus 4.31 ms on the pre-repair build. V8 sampling including collected objects estimated 0.30 MB per guard check, previously 1.92 MB. At 11.5 km the estimate was 0.23 MB. At 2.5 km it still reached 2.10 MB when forcing 100,000× back on every tick. Both versions dropped warp on all 40 of those steps, so this was not a sustained rate. CPU times are from a shared Boat run. |
+
+The isolated guard at 100,000× averaged 154 terrain reads and 0.58 ms
+CPU at 6 km, 68 reads and 0.34 ms at 11.5 km, and 1,116 reads and 4.07 ms
+at 2.5 km. At 200 km it took 1.16 µs with no terrain reads. At 11.5 km
+and 1,000× it cost 29 µs.
+
+### 2. Can warp still lose the ship?
+
+**A · Must-fix · A 100× coast can reach the surface without slowing.**
+I saw the general terrain and impact warnings. I did not see a completely
+silent loss. The automatic return to 1× and its ground message never came.
+
+1. In Sol, seed 1, make a Sandbox flight with
+   `circularStart(miranda, 21074220, 3000, 0, 0, 90)`. It passes
+   `checkOrbit`. Leave the stock ship unpowered, without nodes or assists.
+2. Press `]` through 2×, 5×, 10× and 100×, allowing five 1/60 s ticks
+   at each rate. Coast without further input. Repeat on Mimas at 2,600 m.
+3. Expect one automatic slowdown with time to act. Instead, in the full
+   flight loop Miranda ended in a hard landing at +3729.75 s and Mimas
+   in surface impact at +3714.60 s. On those same trajectories a new
+   guard queried every 20 ticks had already found the danger by +3674.75 s
+   at 200 m and 314 m clearance respectively.
+
+I saved each starting orbit through the game and resumed it in WebKit.
+Both went from 100× to hull 0% without a slowdown, at 135.3 and 109.1 m/s.
+The HUD said **Terrain risk** and then **Impact risk · Check periapsis**.
+The Flight log never said **Back to 1× · ground ahead**. This happened
+on 6 of 10 deliberately low circular starts on Miranda, Enceladus, Mimas
+and Deimos. Three slowed and one was still clear at the end of the run.
+Of 210 additional low-orbit starts, a coarse screen flagged 39. I replayed
+the first three flagged on each of the four affected moons in the real
+flight loop and confirmed all 12. That selected sample is not a population
+failure rate.
+
+`src/flight/groundGuard.ts:81–89,119–125` reuses an unperturbed conic
+for up to `r * sqrt(r / mu)` seconds. At 100× the ship takes the numerical
+path with other bodies' gravity (`src/flight/ticks.ts:435–451`,
+`src/physics/integration.ts:180–196`). At Miranda that cache can live
+about half an hour of simulated time. A safe stride along the cached
+path gives no bound on the ship's displacement from it. Recheck close
+passes from the live state when the numerical path can diverge. Keep
+both circles as integrated regressions.
+
+**Independent controls.** I integrated 4,158 two-body starts over spinning
+terrain by fourth-order Runge–Kutta, allowing for the 8 m gear offset.
+There were 2,882 detections and 1,276 clear results, no misses or timing
+errors over five seconds late. This covered elliptic, hyperbolic, radial,
+near-radial, grazing, slow and rising starts, safe orbits and flybys in
+both directions, including a generated binary. It tests the search on a
+fresh path. The numerical flights above test reusing it.
+
+I independently sampled 700,900 terrain pairs and searched locally for
+steep rises on 530 airless terrain bodies, 21 in Sol and 509 generated,
+in 66 systems including 12 binaries. The largest short grade was 0.559.
+The largest rise relative to the longer-distance bound was 0.486.
+No measured terrain height changed after map preparation. Airless
+flight uses analytic terrain (`src/planet/flightGround.ts:6–35`).
+This samples actual worlds and seeds and cannot prove every possible
+seed meets the bounds.
+
+The 0.5 kg lunar fall slowed at 32.95 km at every rate from 2× through
+100,000×. All six directed SOI entries interrupted warp before ground,
+including two very fast approaches to Deimos. Cancelling an armed burn
+at +100, +740, +775, +835 and +873 s returned control at 1×. Five ticks
+of main thrust, surge or strafe required a fresh warning. Pitch, yaw
+and roll alone kept the answer for the same fall.
+
+### 3. Unnecessary slowdowns and warnings
+
+**B · Minor · The same stale prediction can stop a safe pass.**
+Start a seed 1 Sandbox ship with
+`circularStart(rhea, 21074220, 1200, 20, 40, 90)`, set 100× and
+resume 100× after each interruption for three orbits. Expect an
+uninterrupted coast. The ship dropped to 1× for **ground ahead** at
++3218 s and +32082 s. The whole three-orbit minimum clearance was
+79.6 m. With heading −90° the same run stopped once at +6661 s and
+never came within 283.6 m of the surface. A fresh guard returned no
+imminent contact at all three stops. One press resumed the coast in
+each case. See the same source lines as A in
+`src/flight/groundGuard.ts:81–89,119–125`.
+
+I saw no repeated refusal for a single uninterrupted fall and no stuck
+warp. Four orbits each way at 3.5, 6 and 11.5 km over the Moon and 3
+and 7.8 km over Rhea ran at 100× without interruption. The 7 km lunar
+coast also stayed clear for more than 15 orbits apiece at 1,000×,
+10,000× and 100,000×. The new outbound rule did not add a terrain
+warning during the ordinary Rate climbs or Approach runs on the Moon,
+Deimos, Miranda, Enceladus, Rhea, Mimas and Europa. I also landed and
+launched on all seven. I saw no new outbound alert on those climbs.
+To orbit completed on the Moon and Europa. I stopped the Rhea run
+during its coast to apoapsis. On the smaller moons I observed departure
+or a continuing Rate climb. The bearing tests also flew and filed the
+surveys on Deimos, Miranda, Enceladus and Mimas.
+
+### 4. Plans and older saves
+
+**C · Minor · A second manoeuvre can become unavailable even though
+both burns fit and the ship can fly them.** In a fresh Earth Exploration
+flight execute +6092 prograde at T+600. Reopen Orbit and execute +16
+normal at T+600. Now enter two +1 prograde burns together at T+600
+and T+1400. The ship has 7.342 m/s remaining. The pair fits the
+2.342 m/s editing allowance. Execute the first and reopen Orbit.
+
+Expected a warning up front if the second burn is likely to be refused.
+The first completed with 3.976 m/s remaining. The second could no longer
+be armed because it had to leave 5 m/s again. Both burns flew on
+`891ea1cc`, finishing with 2.703 m/s. This also happened with +15
+normal instead of +16, and in six of six deliberately tight two-burn
+cases at 8–25 kg. In less constrained cases the whole sequence flew.
+No failed ignition or lost save was needed to reproduce this. Delete
+and Clear remain available.
+
+`src/core/burns.ts:11–14` and `src/flight/planning.ts:223–229,261–267`
+budget for one turn and then require the full minimum at each new arm.
+The chart checks the same total at `src/ui/orbit.ts:279–293`. Keep the
+ignition safeguard. A warning that later burns may need more steering
+fuel would explain the trade-off. On the earlier save with +665 and +1,
+both burns completed. The oversized plans could be reduced or cleared.
+
+### 5. Tipped lander
+
+In 240 recoveries across the Moon, Mercury, Europa, Rhea and Mars I
+tested both pitch directions and both Rate and Approach. All 156
+crashes had an impact warning. No run switched the turning warning on
+twice. Measuring the advice call 32,000 times on tipped lunar states
+gave 5.5 µs CPU on average. Ten ordinary Rate and Approach controls
+showed no false turning warning.
+
+**D · Minor · A turn through upside down can briefly predict the wrong
+recovery.** From the seed 1 Rhea practice hover at 15°, 112°, wait 30
+ticks, pitch for 180 ticks, release, then select Rate with zero targets
+28 ticks after the first fast-descent cue. At 60 Hz, a 165.5° tilt and
+23.9 m gap, the panel said **Impact risk · Turning upright** for 22
+ticks. It cleared as the ship rotated through 180°, and the pilot
+recovered with 8 m to spare. I expected a quiet recovery given the
+3 m threshold. The 160-tick hold with a 10-tick delay also warned
+in both directions, for about 70 ticks, and recovered with 4.5 m left.
+Twelve of 48 Rhea trials showed the alert with over 4 m remaining at
+the lowest point. I repeated both timings with Rate and Approach in
+both directions and reproduced it in all eight runs. These were extreme
+attitudes. I saw none in normal use. The estimate at
+`src/ui/landingRisk.ts:680–689` takes the absolute
+angle and continues steering back the long way if the rotation carries
+the ship past π.
+
+### 6. Messages on phones
+
+I inspected the open deck and closed strip in Chromium and WebKit at
+320 × 480 and 390 × 844. The red turning warning and the refusal beside
+the gauge were both readable without scrolling or overlap. The lower
+pilot note itself can be below the fold. The danger was still visible
+at 3.21 m and 7.75 m/s down. With the deck shut the alert explained
+both the first refusal and the cap. I paused the simulation clock for
+the 390 px cap capture because a 100× coast from a 25 m hover can end
+before a second viewport is captured.
+
+### 7. Full retrograde on a grazing orbit
+
+I found no worsening from `891ea1cc`. In 12 deliberately grazing starts
+at 10,000×, 11 triggered the new ground slowdown. One hit the existing
+approach stop on both builds. From each of the 11 identical slowdown
+states I waited 15 s, selected Retrograde, allowed 25 s to turn and
+held full throttle to 15 m/s or contact. Ten crashed on both builds.
+The remaining Miranda ship stopped on both. Matching outcomes included
+time, clearance and speed. With Level and outward thrust instead,
+all 11 were climbing with positive clearance after 65 s of thrust.
+Starting the old build back at the original orbits gave ten late
+approach interruptions and two direct impacts.
+
+The HUD said **Back to 1× · ground ahead** and **Terrain risk · Check
+predicted path**. Neither directed the pilot to brake retrograde.
+One short hint for a grazing pass would be **Ground ahead · Thrust away
+from the surface**.
+
+### 8. Test regressions and verification
+
+**E · Must-fix · Two tests cannot add their setup burn.** Run
+`tests/e2e/flight-recovery.spec.ts:183` and
+`tests/e2e/jump-readiness.spec.ts:226` in Chromium and WebKit.
+Both enter 6117 prograde and click Add burn. The expected journey
+adds a valid plan, spends fuel under manual thrust and checks recovery
+or the jump refusal. All four engine/case pairs timed out on the
+disabled button. The chart showed **Δv 6117.0 / 6092.7 m/s** and
+**Plan exceeds available Δv · keeps 25 m/s for steering**.
+The stale assumptions are at `tests/e2e/flight-recovery.spec.ts:191–201`
+and `tests/e2e/jump-readiness.spec.ts:233–241`. Reducing the burn
+alone would let the old 15 kg thrust threshold leave too much fuel
+to test an over-budget plan.
+
+In disposable copies outside the project I entered 6092, changed the
+fuel threshold to 17,800 kg, allowed 60 s for the fuel poll and checked
+the same threshold on reload. Both tests reached their original
+assertions and passed in both engines, 4/4. No project tests were edited.
+
+**Verification.** I ran the related unit groups and browser suites in
+parallel in the supplied sandbox. I reused the running Vite servers for
+the extra browser suites after Vite declined a second server for the
+same project. The test sources and engine settings stayed the same.
+
+* All 174 unit files passed, 2,627 tests passed and one cloud test was
+  skipped. This included the flight, game, UI, physics, autopilot, ship,
+  core, autopilot journeys, top-level tests and lunar course.
+* All 156 landing-deck component runs passed, 78 in each engine.
+* All 14 planner editor and elapsed-time runs passed, seven in each
+  engine. All eight onboarding burn runs passed, four in each engine.
+* The main browser run took 48 minutes. Chromium had 86 passes and one
+  failure. WebKit had 82 passes, one failure and four existing skips.
+  Both failures were the jump case in E. The run covered all Autopilot
+  specs, flight-warnings, impact-alerts, landing-controls, landing-flight,
+  landing-holds, manual-coast, orbit-lesson, orbit-colour, chart-reuse,
+  countdown-save and jump-readiness. All 15 lesson cases and all eight
+  Autopilot cases passed per engine.
+* I also ran the two over-budget cases in E together against each engine
+  with a 12.5 s action timeout. The separate recovery failure is outside
+  the 174 main browser runs. Every failed setup was visibly blocked at
+  Add burn. The repeated jump failures agreed with the 180 s suite runs.
+
+**Limits.** I used Boat browsers and emulated viewport sizes. I did not
+run native phones, GPU benchmarks or a production flight, enumerate
+all generator seeds, replay the builder's exact 47 grazing states, or
+rerun unrelated suites. I sampled the two-body search separately from
+the actual perturbed trajectories. The relative frequencies in the
+deliberately low and tipped samples are specific to those selections.
+
+Boat confirmed `bx_umqrzrgf` **stopped** at 2026-12-31 06:37:57 UTC.
+This review is my only checkout change. No commit or push.

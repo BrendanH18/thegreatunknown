@@ -205,6 +205,20 @@ present speed. V04 rechecks. Known limit: stopping dead from a grazing orbit
 can still crash after the slowdown, 20 of 47 flown. Burning away from the
 ground saved all 279. The merge conflicts with R03 in `src/ui/index.ts` only.
 
+### Recheck of a7ab3823
+
+Changes needed. All ten findings are fixed. Search and terrain bounds held in
+4,158 falls and 700,900 terrain pairs, but the predicted path itself goes stale.
+
+| Finding | Decision |
+| --- | --- |
+| A. Low coasts over small moons reach the ground at 100× | Fix. The path is reused for up to half an hour while the planet's pull moves the ship off it. |
+| B. The same stale path stops a safe coast | Fix with A. |
+| C. The 5 m/s reserve can block the second of two burns on an empty tank | Leave. It needs a plan that spends the whole tank. |
+| D. A false turning warning past 180° for a third of a second | Fix if small. |
+| E. Two browser tests enter a burn above the new allowance | Fix the tests. The new limit is intended. |
+| Grazing passes: say which way to thrust | Fix if the words fit the alert. |
+
 ## R07 review (V07, Opus)
 
 Changes needed at `69955206`: two sentences, plus three minor wording points.
