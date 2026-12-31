@@ -31,6 +31,7 @@ describe('shared location links', () => {
     'mc_eid',
     '_hsenc',
     '_hsmi',
+    '_bhlid',
     'mibextid',
   ])('opens a clean orbit only for a unique, exact %s tag', (tag) => {
     const orbit = '?seed=42&body=saturn'
@@ -98,20 +99,28 @@ describe('shared location links', () => {
     expect(untaggedSpot('/play', tagged)?.url).toBe('/play' + clean)
     expect(untaggedSpot('/play', tagged + '&other=x')).toBeUndefined()
     expect(untaggedSpot('/play', tagged + '&mc_eid=extra')).toBeUndefined()
-    expect(untaggedSpot('/play', tagged + 'b'.repeat(100))).toBeUndefined()
+    expect(untaggedSpot('/play', tagged + 'b'.repeat(300))).toBeUndefined()
   })
 
-  it('keeps the 256-character tag and location budgets separate', () => {
+  it('opens a campaign post whose tags are longer than the location may be', () => {
+    const clean = '?seed=1&body=moon&lat=15&lon=112'
+    const campaign =
+      '&utm_source=facebook&utm_medium=paid_social&utm_campaign=moon_landing_launch&utm_content=video'
+    const tagged = clean + campaign + '&fbclid=' + 'x'.repeat(180)
+    expect(tagged.length - clean.length).toBeGreaterThan(256)
+    expect(untaggedSpot('/play', tagged)?.url).toBe('/play' + clean)
+  })
+
+  it('limits the whole query to 512 characters and the location to 256', () => {
     const clean = '?seed=1&body=moon'
-    const full = clean + '&ref=' + 'x'.repeat(252)
+    const full = clean + '&ref='.padEnd(512 - clean.length, 'x')
     expect(untaggedSpot('/play', full)?.url).toBe('/play' + clean)
     expect(untaggedSpot('/play', full + 'x')).toBeUndefined()
-    expect(untaggedSpot('/play', clean + '&new=' + 'x'.repeat(253), 'retry')).toBeUndefined()
+    expect(untaggedSpot('/play', full.replace('ref', 'new') + 'x', 'retry')).toBeUndefined()
     const site = '?seed=1&body=' + 'a'.repeat(42) + '&lat=11.111111111111&lon=111.111111111111'
     const long = site.replace(/[a-z0-9.]/g, (char) => '%' + char.charCodeAt(0).toString(16))
     expect(long.length).toBeGreaterThan(256)
     expect(untaggedSpot('/play', long + '&ref=post')).toBeUndefined()
-    expect(untaggedSpot('/play', clean + '&ref=' + '%61'.repeat(170))).toBeUndefined()
   })
 
   it('keeps game options separate from both automatic opening and retry', () => {
@@ -137,7 +146,7 @@ describe('shared location links', () => {
       '&manage',
       '&welcome=1',
       '&&',
-      'a'.repeat(256),
+      'a'.repeat(512),
     ]) {
       expect(untaggedSpot('/play', tagged + extra)).toBeUndefined()
       expect(untaggedSpot('/play', tagged + '&other=x' + extra, 'retry')).toBeUndefined()

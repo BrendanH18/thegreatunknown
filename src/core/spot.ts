@@ -83,6 +83,7 @@ const tags = new Set([
   'mc_eid',
   '_hsenc',
   '_hsmi',
+  '_bhlid',
   'mibextid',
 ])
 const options = new Set([
@@ -104,19 +105,17 @@ export function untaggedSpot(path: string, search: string, action: 'open' | 'ret
   const fields = search.slice(1).split('&')
   const keys = [...query.keys()]
   if (query.size !== fields.length || new Set(keys).size !== query.size) return
-  const removed = new URLSearchParams()
+  let known = false
   let unknown = false
-  for (const [key, value] of query) {
+  for (const key of keys) {
     if (locationKeys.has(key)) continue
     if (!key || options.has(key)) return
-    if (!tags.has(key)) {
-      if (action === 'open') return
-      unknown = true
-    }
-    removed.set(key, value)
+    if (tags.has(key)) known = true
+    else unknown = true
   }
-  if (action === 'retry' && !unknown) return
-  if (!removed.size || removed.toString().length > 256) return
+  // Tags are discarded, so only the whole query and the location have a limit.
+  // A click ID and a few campaign names can pass 256 characters together.
+  if (action === 'retry' ? !unknown : unknown || !known) return
   // Preserve the original encoding so a long location cannot shrink below
   // the parser's limit simply by adding a tag.
   const clean = '?' + fields.filter((_, i) => locationKeys.has(keys[i]!)).join('&')
