@@ -28,8 +28,17 @@ import {
 } from '../core/missions'
 import { highOrbitAltitude, highOrbitFeeKg, pilotRange, portNames } from '../core/ports'
 import { apsisSpeed } from '../physics/kepler'
-import { launchAdvice } from './missionLaunch'
-import { canCoastForReading, separation } from './missionOrbit'
+import { inner, norm } from '../physics/vectors'
+import { needsSurveyTurn, orbitStep } from './missionBearing'
+import {
+  canAffordAscent,
+  gentleClimb,
+  gentleLabel,
+  launchAdvice,
+  returnRoute,
+  returnWarning,
+} from './missionLaunch'
+import { canCoastForReading, inOrbit, separation } from './missionOrbit'
 import { canScanAboveAir, missionOffers, needsReturnPlan } from './missionOffers'
 import { dustRange, relayDiscountPercent, scanRange, spectrometerBonusPercent } from './payload'
 
@@ -116,7 +125,7 @@ function instruction(
       return kind === 'voyage'
         ? {
             label: 'Scan a new world in another system',
-            hint: 'Galaxy → Browse stars → Survey targets. Check fuel for both jumps. After arrival, target an unscanned planet or moon and choose Scan.',
+            hint: 'Galaxy → Browse stars → Survey targets, or Regions once that list is empty. Check fuel for both jumps. After arrival, target an unscanned planet or moon and choose Scan.',
           }
         : {
             label: 'Make the first scan',
@@ -390,16 +399,8 @@ export function buildMissionBoard(
       bodyId === flight.primary.body.id &&
       plan.steps[0] === 'sample'
     ) {
-      if (needsReturnPlan(flight))
-        warning =
-          ' The ship cannot return to orbit on one tank. Export a backup in Flights before descent. ' +
-          (bodyId === 'earth'
-            ? 'After launch, select Level and use full throttle. Cut thrust above 120 km. '
-            : 'Climb clear of the atmosphere. ') +
-          (journal.mode === 'sandbox'
-            ? 'Use Sandbox refuelling if needed, then jump away and back.'
-            : 'Reserve enough fuel to jump away and back.')
-      else if (bodyId === 'moon' && !completed)
+      warning = returnWarning(scene)
+      if (!warning && bodyId === 'moon' && !completed)
         warning =
           ' For a lunar round trip, refuel at Far Lantern, move clear and use Autopilot → Change altitude to reach a 104 km orbit.'
     }
@@ -442,7 +443,8 @@ export function buildMissionBoard(
   }
 }
 
-function fieldHint({ flight, samples, landingOpen }: MissionScene, m: Mission) {
+function fieldHint(scene: MissionScene, m: Mission) {
+  const { flight, samples, landingOpen } = scene
   if (samples.length >= sampleLimit) return 'Field log full · Check Missions'
   const walk = flight.excursion
   const camp = m.reference !== null ? samples[m.reference] : undefined
@@ -452,6 +454,13 @@ function fieldHint({ flight, samples, landingOpen }: MissionScene, m: Mission) {
       return flight.ship.fuel < 14_000
         ? 'Refuel at Far Lantern before descent'
         : 'Autopilot → Change altitude to 104 km'
+    // Say so again before the pilot leaves orbit.
+    if (inOrbit(flight)) {
+      const { via, refuel } = returnRoute(scene)
+      if (via === 'none') return 'Don’t land · No way back to orbit'
+      if (refuel) return 'No return to orbit on this fuel · See Missions'
+      if (via === 'jump') return 'No return to orbit on one tank · See Missions'
+    }
     if (camp) return `Land at least ${transectDegrees}° from camp`
     if (landingOpen) return 'Land on clear ground to collect a sample'
     return 'Land via Flights → Landing controls'
@@ -565,7 +574,7 @@ export function missionHint(scene: MissionScene): string {
   }
   if (m.kind === 'voyage' && next === 'discover')
     return homeSystem
-      ? 'Galaxy → Browse stars → Survey targets'
+      ? 'Browse stars → Survey targets or Regions'
       : 'Target a new planet or moon · Scan'
   if (!(m.kind === 'voyage' && next === 'dust') && !homeSystem) {
     if (scene.journal.cooldown > 0)
@@ -598,11 +607,20 @@ export function missionHint(scene: MissionScene): string {
       const { apoapsis } = flight.orbit
       const top = primary.body.atmosphere?.top
       if (id !== 'earth') {
+        if (needsSurveyTurn(flight)) return orbitStep(flight)
         if (apoapsis === null || apoapsis >= primary.soi) return 'Orbit · Plan a bound path'
-        if (!top) return 'Auto → To orbit · Clear the terrain'
+        if (!top) {
+          const up = inner(ship.position, ship.velocity) / norm(ship.position)
+          return canAffordAscent(flight, up)
+            ? 'Auto → To orbit · Clear the terrain'
+            : 'Raise the low point above the terrain'
+        }
         if (!needsReturnPlan(flight)) return 'Raise the low point above air and terrain'
       }
       if (flight.altitude <= (top ?? 0) || flight.density > 0) {
+        const gentle = gentleClimb(flight)
+        if (ship.fuel > 0 && gentle && flight.altitude < gentle.height)
+          return 'Level · ' + gentleLabel(gentle)
         const clear = id === 'earth' ? 120 : Math.ceil(top! / 1000)
         return ship.fuel > 0
           ? `Level · Full throttle past ${clear} km`

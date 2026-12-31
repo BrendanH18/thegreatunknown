@@ -729,6 +729,100 @@ it('uses the host offers, shared plan and current search state without issuing c
   ).toContain('one tank')
 })
 
+function fieldAt(bodyId: string, flight: Flight, mode: 'sol' | 'sandbox', jump = 1) {
+  const point = { ...sample, bodyId }
+  const s = scene(
+    { ...mission('field', { ...point, index: 0 }, point), bodyId, fromId: bodyId },
+    flight,
+  )
+  const engine = mode === 'sandbox' ? 3 : 0
+  return {
+    ...s,
+    journal: {
+      ...s.journal,
+      mode,
+      visited: [bodyId],
+      discoveries: [{ bodyId, name: bodyId, first: true, time: -110 }],
+      upgrades: { engine, scanner: 0, shield: 0, jump },
+    },
+  }
+}
+
+it('offers Titan fieldwork only with a climb that can leave its air', () => {
+  const offered = (s: MissionScene) =>
+    board({ ...s, ledger: { active: null, reports: [] } }).offers.find((o) => o.kind === 'field')
+  const sandbox = fieldAt('titan', orbit('titan', 400_000), 'sandbox', 3)
+  expect(offered(sandbox)?.description).toContain('cannot return to orbit on one tank')
+  expect(offered(sandbox)?.description).toContain('Throttle 20% to 120 km, then full')
+  const flight = orbit('titan', 400_000)
+  const arrived = { ...flight, ship: { ...flight.ship, fuel: 8000 } }
+  const crew = fieldAt('titan', arrived, 'sol')
+  expect(offered(crew)).toBeUndefined()
+  // An old save can already hold the mission. It stays readable and can
+  // be abandoned, but warns the pilot before the descent.
+  const active = { ...crew.ledger.active!, proofs: [] }
+  const held = { ...crew, ledger: { active, reports: [] } }
+  expect(board(held).active?.description).toContain('Don’t land')
+  expect(missionHint(held)).toBe('Don’t land · No way back to orbit')
+  expect(board(held).offers.map((o) => o.kind)).toContain('baseline')
+  expect(currentStep({ ...crew, flight: landed(8000, 8, 'titan') })).toMatchObject({
+    detail: 'No way back to orbit from here',
+    hint: expect.stringContaining('merit stay'),
+  })
+  const serviced = { ...sandbox, flight: landed(18_000, 8, 'titan', 3) }
+  expect(currentStep(serviced).detail).toBe('Launch → Level · Throttle 20% to 120 km')
+})
+
+it('prices the landing as well as the launch before offering fieldwork', () => {
+  const describeField = (bodyId: string, mode: 'sol' | 'sandbox') => {
+    const s = fieldAt(bodyId, orbit(bodyId, 300_000), mode, mode === 'sol' ? 0 : 3)
+    return board({ ...s, ledger: { active: null, reports: [] } }).offers.find(
+      (o) => o.kind === 'field',
+    )?.description
+  }
+  for (const id of ['mars', 'io', 'europa', 'ganymede', 'callisto', 'triton', 'pluto', 'rhea'])
+    for (const mode of ['sol', 'sandbox'] as const) {
+      expect(describeField(id, mode), id).toBeTruthy()
+      expect(describeField(id, mode), id).not.toContain('cannot return')
+    }
+  expect(describeField('moon', 'sol')).not.toContain('cannot return')
+  // The landing leaves a stock tank short of the climb back to orbit.
+  expect(describeField('mercury', 'sol')).toContain('Fit Jump drive 1')
+  expect(describeField('mercury', 'sandbox')).not.toContain('cannot return')
+  // A station elsewhere in Sol can fill a low tank before the descent.
+  const low = orbit('ganymede', 300_000)
+  const crew = fieldAt('ganymede', { ...low, ship: { ...low.ship, fuel: 9000 } }, 'sol', 1)
+  expect(
+    board({ ...crew, ledger: { active: null, reports: [] } }).offers.find((o) => o.kind === 'field')
+      ?.description,
+  ).toContain('Refuel at a station first')
+  // No engine lifts a full ship out of this air.
+  expect(describeField('venus', 'sandbox')).toBeUndefined()
+})
+
+it.each(['deimos', 'mimas', 'enceladus', 'miranda'])(
+  'plans the orbit by hand on %s, where To orbit has no room',
+  (bodyId) => {
+    const pads = fieldAt(bodyId, landed(18_000, 8, bodyId), 'sol', 0)
+    const step = currentStep(pads)
+    expect(step.detail).toMatch(/^Launch .*→ Orbit$/)
+    expect(step.hint).toContain('Survey course')
+    const flight = orbit(bodyId, 1000)
+    const { position } = flight.ship
+    const up = times(unit(position), 3)
+    const rising = {
+      ...flight,
+      reliefBound: 100,
+      ship: { ...flight.ship, velocity: up },
+      orbit: { ...flight.orbit, periapsis: 1 },
+    }
+    for (const landingOpen of [true, false])
+      expect(missionHint({ ...fieldAt(bodyId, rising, 'sol', 0), landingOpen })).not.toContain(
+        'To orbit',
+      )
+  },
+)
+
 it('names the next field action when landing controls are already open', () => {
   const low = orbit('moon', 35)
   const field = mission('field')

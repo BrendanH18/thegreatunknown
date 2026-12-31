@@ -2,6 +2,7 @@ import { floorRadius, strays } from '../autopilot/orbits'
 import type { Flight, Journal, PortId, Session } from '../core/contracts'
 import { portIds } from '../core/ports'
 import { engineExhaust } from '../ship/burn'
+import { surveyList } from './journalCapacity'
 import { fuelLabel } from './jump'
 import { needsStormwatchLift } from './missionBrief'
 import { baseJumpFuelKg, dustRange, jumpCost, scanRange, stationApproachFuelKg } from './payload'
@@ -27,7 +28,7 @@ export function milestone(j: Journal) {
   if (j.mode === 'sandbox') return 'Sandbox · Choose a survey target'
   if (j.mode === 'unknown') {
     if (!j.discoveries.length) return 'Scan your starting world'
-    if (j.upgrades.jump) return 'Maps → Galaxy → Browse stars → Survey targets'
+    if (j.upgrades.jump) return 'Maps → Galaxy → Browse stars → ' + surveyList(j)
     const trade = driveTrade(j)
     if (trade) return `Flights → Upgrades · Trade ${trade.item} for jump drive`
     if (!j.resources && j.sampled.length < j.discoveries.length) return 'Collect orbital dust'
@@ -694,6 +695,12 @@ export function instruction(
     lunarOrbit &&
     orbit.apoapsis < lunarOrbit.periapsis - target.soi
   if (!forecast && !f.nodes.length && hasFuel && belowMoon) return 'Autopilot → Fly to… → Moon'
+  // Nothing brings a ship parked at the Moon home by itself. Quotes from
+  // there fit in half a tank, below which fuelStation suggests service.
+  if (!forecast && !f.nodes.length && destination === 'earth' && captured)
+    return ship.fuel < 9000
+      ? 'Check fuel · Flights → Space stations'
+      : 'Autopilot → Fly to… → Earth'
   if (!forecast)
     return destination === 'earth' ? 'Track Earth range for return' : 'Track range to the Moon'
   const closest = approachOf(f, forecast)

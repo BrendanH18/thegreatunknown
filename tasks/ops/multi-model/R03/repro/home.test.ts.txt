@@ -1,0 +1,15 @@
+import { it } from 'vitest'
+import { arrivalTime } from '../src/flight/arrival'
+import { cockpit } from '../tests/autopilot/flight'
+import { parked } from '../tests/autopilot/transferFlight'
+it('home', () => {
+  const end = Date.now() + 60000, S = +process.env.S!, out: any[] = []
+  for (const height of [1e5, 1e6, 4.378e6, 1.5e7, 3e7]) for (const d of [0, 7, 14, 21]) for (const over of [undefined, [40, 100, 30], [90, 0, 200], [170, 60, 0]] as any[]) {
+    if ((out.length % 4) !== S) { out.push(null); continue }
+    if (Date.now() > end) { console.log('>> timeout at', out.length); return finish() }
+    const c = cockpit(parked('moon', arrivalTime + d * 86400 + S * 9000, { height, over } as any)), q = c.quote({ program: 'transfer', targetId: 'earth' } as any) as any
+    out.push({ height, d, over: over?.[0] ?? '-', dv: q.quote?.deltaV | 0, state: q.state, reason: q.reason })
+  }
+  finish()
+  function finish() { const r = out.filter(Boolean); for (const h of [1e5, 1e6, 4.378e6, 1.5e7, 3e7]) { const x = r.filter((o) => o.height === h), ok = x.filter((o) => o.state !== 'refused').map((o) => o.dv); console.log('>>', h, 'n', x.length, 'max dv', Math.max(...ok), 'min', Math.min(...ok), 'refused', x.filter((o) => o.state === 'refused').map((o) => o.d + '/' + o.over + ' ' + o.reason).join(' ; ')) } }
+}, 100000)

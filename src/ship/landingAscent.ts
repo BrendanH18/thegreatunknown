@@ -13,6 +13,9 @@ import { describe } from '../physics/conics'
 import { inner, norm } from '../physics/vectors'
 import { engineExhaust } from './burn'
 
+/** To orbit flies through air no denser than this at the ground, in kg/m³. */
+export const assistedAir = 0.02
+
 export function ascentGoal(body: Body, floor: number, ceiling: number) {
   return Math.min(floor + (body.atmosphere ? 40_000 : 20_000), ceiling - 5_000)
 }
@@ -98,7 +101,7 @@ export function createLandingAscent(
     // to match the energy of a circle at the lowest admissible radius.
     const ideal = Math.sqrt(body.mu * (2 / r - 1 / floor)) - norm(ship.velocity)
     if (have < ideal) return `Orbit needs ≥${Math.ceil(ideal)} m/s Δv · ${Math.floor(have)} left`
-    if (body.atmosphere && body.atmosphere.density > 0.02)
+    if (body.atmosphere && body.atmosphere.density > assistedAir)
       return 'Air too dense for assisted ascent'
     const estimate = ascentEstimate(body, r, goal, gravity, vertical, forward, full)
     climb = estimate.climb

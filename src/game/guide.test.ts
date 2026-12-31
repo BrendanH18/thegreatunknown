@@ -191,6 +191,24 @@ it('offers a lunar fuel stop after sampling and preserves the durable return mar
   expect(restored.journal.objective).toBe(complete)
 })
 
+it('names the way home while the ship is still parked at the Moon', () => {
+  const p = departure()
+  const near = arrival(moon, 17_950)
+  scan(p, near)
+  expect(p.act({ type: 'collect' }, near).accepted).toBe(true)
+  const parked = { ...near, target: near.sources.find((s) => s.body.id === 'earth')! }
+  const at = (fuel: number, change: Partial<Flight> = {}) =>
+    hint(p, { ...parked, ...change, ship: { ...parked.ship, fuel } })
+  expect(at(17_950)).toBe('Autopilot → Fly to… → Earth')
+  expect(at(9000)).toBe('Autopilot → Fly to… → Earth')
+  expect(at(8999)).toBe('Check fuel · Flights → Space stations')
+  expect(at(0)).toBe('Check fuel · Flights → Space stations')
+  // A ship that has really left coasts home. Keep the range in view.
+  const { ship, orbit } = passage(moon, true)
+  const leaving = { ...parked, ship: { ...ship, fuel: 12_000 }, orbit }
+  expect(hint(p, leaving)).toBe('Track Earth range for return')
+})
+
 it('keeps the Mars fuel stop ahead of an Earth quote until the ship is serviced', () => {
   const p = departure()
   const mars = source('mars', 577e6, null, 0)
@@ -498,7 +516,7 @@ it('distinguishes a predicted encounter, escape, lunar capture, sampling and a b
   expect(p.act({ type: 'collect' }, captured).accepted).toBe(true)
   expect(p.journal.objective).toBe('Target Earth')
   const returning = createProgression('sol', 5, p.journal)
-  expect(hint(returning, { ...captured, target: earth })).toContain('return')
+  expect(hint(returning, { ...captured, target: earth })).toBe('Autopilot → Fly to… → Earth')
   const low = predict(captured, earth, earth.body.radius + 500)
   expect(hint(returning, { ...captured, target: earth, trajectory: low })).toContain('Air entry')
   expect(hint(returning, passage(earth))).toContain('Unbound')

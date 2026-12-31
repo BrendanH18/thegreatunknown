@@ -1,0 +1,50 @@
+import { it, vi } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { openVoyage } from '../tests/fixtures/voyage'
+import { fieldWorld } from '../src/core/missions'
+import { missionOffers } from '../src/game/missionOffers'
+import { returnRoute, returnWarning } from '../src/game/missionLaunch'
+import { flightReliefBound } from '../src/planet/flightGround'
+import { arrivalTime } from '../src/flight/arrival'
+import { createEphemeris } from '../src/physics'
+import { solarSystem } from '../src/universe'
+import { insertion } from '../src/flight/journeyOrbit'
+import { surveyDestinations } from '../src/flight/surveyDestinations'
+import { engineExhaust } from '../src/ship/burn'
+import { numeric } from './cls.test'
+const oldFlag = (b: any, relief: number) => (b.atmosphere?.density ?? 0) > 9e9 || Math.sqrt(b.mu / (b.radius + relief)) - Math.abs(b.spinRate) * (b.radius + relief) > engineExhaust(3) * Math.log1p(3)
+const scene = (sys: any, tree: any, b: any, mode: string, up: any, fuel = 18000): any => {
+  const primary = tree.sources.find((s: any) => s.body.id === b.id), r = b.radius + 60000
+  return { flight: { sources: tree.sources, primary, altitude: 60000, density: 0, reliefBound: flightReliefBound(b), ship: { frameId: b.id, position: { x: r, y: 0, z: 0 }, velocity: { x: 0, y: 0, z: 0 }, fuel, dryMass: 6000, integrity: 1, heat: 0, landed: false, deltaV: engineExhaust(up.engine) * Math.log1p(fuel / 6000) }, orbit: {}, controls: {}, nodes: [] },
+    journal: { mode, upgrades: up, discoveries: [{ bodyId: b.id }], sampled: [], visited: [b.id], data: 0, resources: 0 }, shipLog: { outfit: { payload: 'standard' }, berth: null, visits: [] }, samples: [], ledger: { active: null, reports: [], revision: 0 }, merit: 40 }
+}
+const kinds = (s: any) => missionOffers(s, []).local.map((o: any) => o.kind).filter((k: string) => ['field', 'delivery', 'transect'].includes(k)).length
+it('routes', async () => {
+  vi.stubGlobal('fetch', async () => new Response(readFileSync('public/catalogue/hyg-4.4.bin')))
+  const stock = { engine: 0, scanner: 0, shield: 0, jump: 0 }, drive = { ...stock, jump: 1 }, full = { engine: 3, scanner: 3, shield: 3, jump: 3 }
+  if (process.env.SOL2) { const sol = solarSystem(), tree = createEphemeris(sol); tree.sample(21074500)
+    for (const b of sol.bodies.filter(fieldWorld) as any[]) console.log('>>', b.id, 'old', oldFlag(b, flightReliefBound(b) ?? 16000), ...(['stock', 'drive', 'sandbox', 'half'] as const).map((k) => { const s = scene(sol, tree, b, k === 'sandbox' ? 'sandbox' : 'sol', k === 'stock' || k === 'half' ? stock : k === 'drive' ? drive : full, k === 'half' ? 9000 : 18000); const r = returnRoute(s); return `| ${k}: ${kinds(s)} ${r.via}${r.refuel ? ' refuel' : ''} e${r.engine} d${r.drive}` }))
+  }
+  const c: any = {}, end = Date.now() + 50000; let seed = +process.env.LO!
+  const add = (k: string) => (c[k] = (c[k] ?? 0) + 1)
+  for (; seed < +process.env.HI! && Date.now() < end; seed++) {
+    const v = await openVoyage('unknown', seed, new AbortController().signal)
+    const each = (sys: any, b: any, tree: any, tag: string) => {
+      const relief = flightReliefBound(b) ?? 16000, old = oldFlag(b, relief), d = b.atmosphere?.density ?? 0
+      for (const [n, up] of [['stock', stock], ['drive', drive], ['full', full]] as const) {
+        const s = scene(sys, tree, b, 'unknown', up), was = up.jump || !old ? (old ? 'warned' : 'plain') : 'hidden'
+        const now = kinds(s) ? (returnWarning(s) ? 'warned' : 'plain') : 'hidden'
+        const x = d ? 'air' : numeric(b, relief, 3).up > 2 * 500 / 3 ? 'possible' : 'impossible'
+        if (now === 'hidden' && x === 'possible' && n === 'full') console.log('>> edge', b.id, 'ideal left', numeric(b, relief, 3).up | 0, 'g', (b.mu / b.radius ** 2).toFixed(1)); add(`${tag}${n}: ${was} -> ${now} (${x})`)
+      }
+    }
+    if (process.env.TOUR) {
+      const gen: any[] = []
+      for (let i = 10; i < 13; i++) { const f = -1 - i; for (const [x, y, z] of [[i, 0, 0], [0, i, 0], [0, 0, i], [f, 0, 0], [0, f, 0], [0, 0, f]] as const) gen.push(...(await v.cell(x, y, z))) }
+      const rows = await surveyDestinations(v, gen, 'x', { visited: ['x'], discoveries: [], sampled: [], upgrades: { scanner: 0 } } as any, arrivalTime, new AbortController().signal)
+      for (const star of rows) { const dest = (await v.resolve(star.id))!, sys = v.system(dest.star), ship = insertion(sys, dest, arrivalTime), b = sys.bodies.find((x) => x.id === ship.frameId)!; if (!fieldWorld(b)) { add('not a field world'); continue } const tree = createEphemeris(sys); tree.sample(arrivalTime); each(sys, b, tree, 'arrival ') }
+    } else { const sys = v.system(v.home), tree = createEphemeris(sys); tree.sample(arrivalTime); for (const b of sys.bodies.filter(fieldWorld)) each(sys, b, tree, '') }
+    v.dispose()
+  }
+  console.log('>>', seed, JSON.stringify(c, Object.keys(c).sort(), 1))
+}, 100000)

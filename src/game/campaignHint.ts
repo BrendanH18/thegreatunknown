@@ -21,6 +21,7 @@ import {
   type GuideSession,
 } from './guide'
 import { fuelLabel, quoteJump, stationJumpBlock } from './jump'
+import { surveyList } from './journalCapacity'
 import { dustRange, jumpCost, scanRange, stationApproachFuelKg } from './payload'
 import { targetName } from './targetName'
 import { driveTrade, price } from './upgradeCosts'
@@ -301,7 +302,7 @@ function travel(f: Flight, j: Journal, o: Observations, atHome: boolean) {
   }
   return hint(
     destination ? 'Recheck the jump quote' : 'Browse stars',
-    cost + 'Galaxy atlas → Browse stars → Survey targets. ' + note,
+    cost + `Galaxy atlas → Browse stars → ${surveyList(j)}. ` + note,
     destination ? [] : ['Choose a destination'],
   )
 }

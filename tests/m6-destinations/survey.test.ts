@@ -1,13 +1,19 @@
 import { readFileSync } from 'node:fs'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import type { Job, Voyage } from '../../src/core/contracts'
+import type { Job, MissionScene, Voyage } from '../../src/core/contracts'
+import { emptyShipLog } from '../../src/core/ports'
 import { createRandom } from '../../src/core/random'
 import { arrivalTime } from '../../src/flight/arrival'
 import { survey } from '../../src/flight/atlasRouteStars'
 import { insertion } from '../../src/flight/journeyOrbit'
 import { surveyDestinations } from '../../src/flight/surveyDestinations'
 import { createProgression, quoteJump } from '../../src/game'
+import { milestone } from '../../src/game/guide'
+import { returnWarning } from '../../src/game/missionLaunch'
+import { missionOffers } from '../../src/game/missionOffers'
 import { dustRange, scanRange } from '../../src/game/payload'
+import { createEphemeris } from '../../src/physics'
+import { flightReliefBound } from '../../src/planet/flightGround'
 import { starsJob } from '../../src/universe/stars.worker'
 import { reading } from '../fixtures/telemetry'
 
@@ -18,6 +24,9 @@ const time = arrivalTime + 901.25
 
 beforeEach(() => vi.stubGlobal('fetch', async () => new Response(catalogue)))
 afterEach(() => vi.unstubAllGlobals())
+
+const discovery = { bodyId: 'gen/1/0,10,0/0/disk/p0', name: 'World 1', first: true, time: 0 }
+const drive = { engine: 0, scanner: 0, shield: 0, jump: 1 }
 
 async function park(voyage: Voyage, id: string) {
   const destination = (await voyage.resolve(id, signal))!
@@ -89,6 +98,80 @@ it.each(voyages)('%s offers reachable, unpaid survey leads', async (mode, seed, 
     expect((await chart.surveys(time, signal)).stars).not.toContainEqual(star)
   } finally {
     chart.dispose()
+    voyage.dispose()
+    game.dispose()
+  }
+})
+
+it('reads on past the first 32 stars once a pilot has used them', async () => {
+  const game = createProgression('unknown', 42)
+  const journal = { ...game.journal, visited: [] as string[] }
+  const { voyage, open, stars } = await survey(journal, createRandom(42), jobs, signal)
+  const chart = open(voyage.home.id, [])
+  try {
+    const modelled = stars.filter((s) => s.id.startsWith('gen/')).map((s) => s.id)
+    const order: string[] = []
+    let page = await chart.surveys(time, signal)
+    for (; page.stars.length && order.length < 100; page = await chart.surveys(time, signal)) {
+      for (const { id } of page.stars) order.push(id)
+      journal.visited = [...order]
+    }
+    const places = order.map((id) => modelled.indexOf(id))
+    expect(places).toEqual(places.toSorted((a, b) => a - b))
+    expect(places.some((i) => i >= 32)).toBe(true)
+    expect(page.description).toBe('No new targets left · Try Regions')
+    // The objective names Regions well before the list can run out.
+    expect(milestone({ ...journal, discoveries: [discovery], upgrades: drive })).toBe(
+      'Maps → Galaxy → Browse stars → Survey targets or Regions',
+    )
+  } finally {
+    chart.dispose()
+    voyage.dispose()
+    game.dispose()
+  }
+})
+
+it('leaves out fieldwork where no ship could land and take off again', async () => {
+  const game = createProgression('unknown', 42)
+  const { voyage } = await survey(game.journal, createRandom(42), jobs, signal)
+  try {
+    const flight = await park(voyage, voyage.home.id)
+    const system = voyage.system(voyage.home)
+    const tree = createEphemeris(system)
+    tree.sample(time)
+    const offers = (name: string, mode: 'unknown' | 'sandbox', jump: number) => {
+      const primary = tree.sources.find((s) => s.body.name === name)!
+      const { id } = primary.body
+      const ship = { ...flight.ship, frameId: id, fuel: 18_000 }
+      const scene: MissionScene = {
+        flight: {
+          ...flight,
+          sources: tree.sources,
+          primary,
+          ship,
+          reliefBound: flightReliefBound(primary.body),
+        },
+        journal: {
+          ...game.journal,
+          mode,
+          visited: [id],
+          discoveries: [{ ...discovery, bodyId: id }],
+          upgrades: { ...drive, jump },
+        },
+        shipLog: emptyShipLog(),
+        samples: [],
+        merit: 0,
+        ledger: { active: null, reports: [] },
+      }
+      const { local } = missionOffers(scene, [])
+      return local.some((o) => o.kind === 'field') && (returnWarning(scene) || 'offered')
+    }
+    // To orbit can manage neither world. Upgrades and two short jumps get
+    // a ship off the lighter one. Say so before the pilot accepts.
+    expect(offers('World 2', 'unknown', 0)).toContain('Fit Engine 2 and Jump drive 3')
+    expect(offers('World 6', 'unknown', 0)).toBe(false)
+    expect(offers('World 6', 'unknown', 3)).toBe(false)
+  } finally {
     voyage.dispose()
     game.dispose()
   }

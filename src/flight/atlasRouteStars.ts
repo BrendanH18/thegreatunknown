@@ -42,7 +42,8 @@ export async function survey(journal: Journal, random: Random, jobs: JobPool, si
           ...chart,
           async surveys(time: number, caller: AbortSignal) {
             // Re-read the live journal on each request, even on a cached atlas reopen.
-            const pool = stars.slice(observed, observed + 32)
+            // The first 32 keep their order. Read on past them once they are used.
+            const pool = stars.slice(observed)
             const rows = await chart.survey(
               (s) => surveyDestinations(voyage, pool, current, journal, time, s),
               caller,
@@ -53,7 +54,7 @@ export async function survey(journal: Journal, random: Random, jobs: JobPool, si
               pages: 1,
               description: focusId
                 ? 'Unscanned planet in scan and dust range on arrival'
-                : 'No new targets in this sample',
+                : 'No new targets left · Try Regions',
               ...(focusId && { focusId }),
             }
           },

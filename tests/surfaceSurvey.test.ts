@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { afterEach, expect, it, onTestFinished, vi } from 'vitest'
 import { defaultSettings } from '../src/core'
 import { readingAngle } from '../src/core/missions'
-import type { FlightRecord } from '../src/core/contracts'
+import type { FlightRecord, MissionScene } from '../src/core/contracts'
 import { createActions } from '../src/flight/actions'
 import { openGame, type Passage } from '../src/flight/journey'
 import { flightSurface, restoredShip } from '../src/flight/journeyOrbit'
@@ -18,9 +18,10 @@ import { currentRecord, verifyFlight } from '../src/game/flightRecord'
 import { quoteJump } from '../src/game/jump'
 import { surveyCourse } from '../src/game/missionBearing'
 import { buildMissionBoard, missionHint } from '../src/game/missionBrief'
-import { canCoastForReading, separation } from '../src/game/missionOrbit'
+import { canCoastForReading, inOrbit, separation } from '../src/game/missionOrbit'
 import { createMissionTracker } from '../src/game/missionTracker'
 import { createForecast, createOrbitStepper } from '../src/physics'
+import { bearingPlan } from '../src/physics/bearingPlan'
 import { createPilot } from '../src/ship'
 import { createFlightAlert } from '../src/ui'
 import { apsisIssue } from '../src/ui/autopilotPrograms'
@@ -530,6 +531,84 @@ it.each([
   },
   60000,
 )
+
+const twoSamples = (bodyId: string, scene: MissionScene): MissionScene => {
+  const point = { type: 'sample', bodyId, time: 1 } as const
+  const active = {
+    kind: 'field',
+    bodyId,
+    systemId: 'sun',
+    started: 0,
+    fromId: bodyId,
+    reference: null,
+    proofs: [
+      { ...point, index: 0 },
+      { ...point, index: 1 },
+    ],
+  } as const
+  return { ...scene, ledger: { active, reports: [] } }
+}
+
+it.each([
+  ['deimos', 3],
+  ['mimas', 100],
+  ['enceladus', 100],
+  ['miranda', 100],
+] as const)(
+  'reaches orbit from %s by following the field mission',
+  async (bodyId, limit) => {
+    const { t, deck, play, ship, until, launch, reading, missionScene } = await land(
+      bodyId,
+      'sol',
+      18_000,
+    )
+    const advice = () => missionHint(twoSamples(bodyId, missionScene()))
+    expect(advice()).toMatch(/^Launch .*→ Orbit$/)
+    expect(await launch()).toBe('No room for a safe orbit')
+    if (limit > 3) {
+      const speed = Number(/Up (\d+) m/.exec(advice())?.[1])
+      expect(speed).toBeGreaterThan(10)
+      deck.command({ type: 'mode', mode: 'level' })
+      deck.command({ type: 'throttle', value: 1 })
+      await until(() => reading().vertical >= speed, 60)
+    } else await until(() => t.current().altitude > t.current().reliefBound!, 3000)
+    deck.command({ type: 'cut' })
+    await until(() => t.current().altitude > t.current().reliefBound!, 3000)
+    deck.command({ type: 'close' })
+    expect(advice()).toBe('Maps → Orbit → Survey course')
+    play.dispatch({ type: 'panel', panel: 'orbit' })
+    play.dispatch({ type: 'burn', nodes: [bearingPlan(t.current())!] })
+    for (let i = 0; i < 1000 && play.read().planner?.state === 'computing'; i++) play.present(1, 0)
+    expect(advice()).toBe('Orbit → Review planned burn')
+    play.dispatch({ type: 'execute' })
+    expect(play.read().planner?.guidance, play.read().message).toBeTruthy()
+    await until(() => !play.read().planner?.guidance, 3600)
+    expect(play.read().message).toContain('Burn complete')
+    expect(inOrbit(t.current())).toBe(true)
+    expect(ship.fuel).toBeGreaterThan(15_000)
+  },
+  60_000,
+)
+
+it('climbs out of Titan in Sandbox at the throttle the mission gives', async () => {
+  const { t, deck, ship, until, launch, missionScene } = await land('titan', 'sandbox', 18_000)
+  const advice = () => missionHint(twoSamples('titan', missionScene()))
+  expect(advice()).toBe('Launch → Level · Throttle 20% to 120 km')
+  expect(await launch()).toBe('Air too dense for assisted ascent')
+  deck.command({ type: 'mode', mode: 'level' })
+  deck.command({ type: 'throttle', value: 0.2 })
+  await until(() => t.current().altitude >= 60_000, 1500)
+  expect(advice()).toMatch(/^Level · /)
+  await until(() => t.current().altitude >= 120_000, 1500)
+  deck.command({ type: 'throttle', value: 1 })
+  await until(() => advice().startsWith('Cut thrust'), 120)
+  deck.command({ type: 'cut' })
+  // What is left of the air takes little more. Service opens above it.
+  const { orbit, primary } = t.current()
+  expect(orbit.apoapsis).toBeGreaterThan(primary.body.radius + 310_000)
+  expect(ship).toMatchObject({ integrity: 1 })
+  expect(ship.fuel).toBeGreaterThan(500)
+}, 60_000)
 
 it('lets a pilot leave Enceladus after turning for the first bearing', async () => {
   const run = await openFlight(

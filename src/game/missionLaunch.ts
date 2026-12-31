@@ -1,12 +1,13 @@
-import { farSide, floorRadius } from '../autopilot/orbits'
-import { accelerationOf } from '../autopilot/surfaceThrust'
+import { farSide, floorRadius, parkingRadius } from '../autopilot/orbits'
+import { accelerationOf, visitCost } from '../autopilot/surfaceThrust'
 import type { Flight, Mission, MissionProof, MissionScene } from '../core/contracts'
 import { baselineDegrees } from '../core/missions'
-import { airSample, evaluateAir } from '../physics/air'
+import { portIds } from '../core/ports'
+import { airSample, dragFactor, evaluateAir } from '../physics/air'
 import { bearingSite } from '../physics/bearingPlan'
 import { cross, inner, norm } from '../physics/vectors'
 import { engineExhaust, thrust } from '../ship/burn'
-import { ascentEstimate, ascentGoal } from '../ship/landingAscent'
+import { ascentEstimate, ascentGoal, assistedAir } from '../ship/landingAscent'
 import { remainingEvents } from './journalCapacity'
 import { needsSurveyTurn, turnAdvice } from './missionBearing'
 import { groundDrift, separation } from './missionOrbit'
@@ -14,9 +15,12 @@ import { jumpCost } from './payload'
 import { driveTrade, price, upgradeNames } from './upgradeCosts'
 import { journalLimit } from './validation'
 
+const tankKg = 18_000
+const bestLevel = 3
+
 // Match To orbit's fuel check. Total speed counts towards the energy
 // minimum, but only motion along the launch heading buys orbital speed.
-function canAffordAscent(flight: Flight, up = 0) {
+export function canAffordAscent(flight: Flight, up = 0) {
   const { primary, ship } = flight
   const { body } = primary
   const floor = floorRadius(body, null)
@@ -26,7 +30,7 @@ function canAffordAscent(flight: Flight, up = 0) {
   const gravity = body.mu / (r * r)
   const full = accelerationOf(ship)
   const speed = norm(ship.velocity)
-  if (full <= gravity || (body.atmosphere?.density ?? 0) > 0.02) return false
+  if (full <= gravity || (body.atmosphere?.density ?? 0) > assistedAir) return false
   if (ship.deltaV + speed < Math.sqrt(body.mu * (2 / r - 1 / floor))) return false
   const goal = ascentGoal(body, floor, farSide(flight, primary))
   const east = cross(body.pole, ship.position)
@@ -81,13 +85,13 @@ function openHeight({ primary, reliefBound }: Flight) {
   return Math.max(primary.body.atmosphere?.top ?? 0, reliefBound ?? 0)
 }
 
-function cutSpeed(flight: Flight) {
+function cutSpeed(flight: Flight, step = 100) {
   const { body } = flight.primary
   // Earth reaches this speed only after climbing through most of the air.
   if (body.id === 'earth') return 1200
   const g = body.mu / body.radius ** 2
   const rise = openHeight(flight) + 1000 - Math.min(flight.altitude, 0)
-  return 100 * Math.ceil(Math.sqrt(2 * g * rise) / 100)
+  return step * Math.ceil(Math.sqrt(2 * g * rise) / step)
 }
 
 function upLabel(speed: number) {
@@ -96,6 +100,37 @@ function upLabel(speed: number) {
 
 // Three seconds to react plus one display refresh and input latency.
 const cutDelay = 3.25
+
+// Drag in thick air can empty the tank at full throttle. Stay near half as
+// much thrust again as a full ship weighs until the air is thin enough.
+export function gentleClimb({ primary, ship }: Flight) {
+  const { atmosphere, mu, radius } = primary.body
+  if (!atmosphere || atmosphere.density <= assistedAir) return
+  const weight = ((ship.dryMass + tankKg) * mu) / (radius * radius)
+  const throttle = Math.round((150 * weight) / thrust) / 100
+  if (throttle >= 1) return
+  const thin = atmosphere.scaleHeight * Math.log(atmosphere.density / assistedAir)
+  return { throttle, height: Math.ceil(thin / 10_000) * 10_000 }
+}
+
+export function gentleLabel({ throttle, height }: NonNullable<ReturnType<typeof gentleClimb>>) {
+  return `Throttle ${Math.round(throttle * 100)}% to ${height / 1000} km`
+}
+
+/** Fuel left above the air after the cheaper Level climb. Negative if neither gets there. */
+function levelClimb(
+  scene: MissionScene,
+  speed: number,
+  up: number,
+  paid: boolean,
+  engine = scene.journal.upgrades.engine,
+) {
+  const left = boostFuel(scene, speed, up, paid, engine)
+  const gentle = left < 0 ? gentleClimb(scene.flight) : undefined
+  return gentle
+    ? { left: boostFuel(scene, speed, up, paid, engine, gentle), gentle }
+    : { left, gentle }
+}
 
 // Estimate a vertical Level burn at full throttle, then coast. Sample along
 // the pole for zero wind and no help from rotation. One-second steps only
@@ -108,6 +143,7 @@ function boostFuel(
   up = 3,
   paid = false,
   engine = journal.upgrades.engine,
+  gentle?: ReturnType<typeof gentleClimb>,
 ) {
   const { ship, primary, altitude } = flight
   const { body } = primary
@@ -124,10 +160,11 @@ function boostFuel(
   const trial = { position: { ...pole }, velocity: { ...pole } }
   let cut = false
   const goal = ship.landed ? r + gapKm(flight) * 1000 : radius + openHeight(flight)
-  for (let second = 0; second < 600 && up > 0; second++) {
+  for (let second = 0; second < (gentle ? 3000 : 600) && up > 0; second++) {
     if (up >= speed) cut = true
     if (cut && r >= goal) return mass - ship.dryMass - allowance
-    const burn = cut ? 0 : rate
+    const share = cut ? 0 : gentle && r - radius < gentle.height ? gentle.throttle : 1
+    const burn = rate * share
     if (body.atmosphere) {
       const { position: p, velocity: v } = trial
       p.x = pole.x * r
@@ -141,7 +178,7 @@ function boostFuel(
     // Price only the fraction of the last second needed to reach the
     // cue. Rounding up a whole second on every update makes a marginal
     // reserve appear and disappear while the engine burns continuously.
-    const change = (cut ? 0 : thrust / mass) - mu / (r * r) - air.dragRate * up
+    const change = (share * thrust) / mass - mu / (r * r) - air.dragRate * up
     const dt = paid && !cut && up + change >= speed ? (speed - up) / change : 1
     r += dt * (up + (change * dt) / 2)
     up += change * dt
@@ -149,6 +186,105 @@ function boostFuel(
     if (mass < ship.dryMass + allowance) return -1
   }
   return -1
+}
+
+interface ReturnRoute {
+  /** `none` when no ship could take off and leave again. */
+  via: 'orbit' | 'jump' | 'none'
+  /** Lowest engine and drive levels that fit. */
+  engine: number
+  drive: number
+  /** A full tank would do. The fuel aboard won't. */
+  refuel?: boolean
+  gentle?: ReturnType<typeof gentleClimb>
+}
+
+/** Land and leave with this fuel. Descend prices the same visit. A jump
+ * needs only a vertical climb and both fares. */
+function routeWith(scene: MissionScene, fuel: number): ReturnRoute | undefined {
+  const { flight, journal } = scene
+  const { primary, ship } = flight
+  const { body } = primary
+  const { mu, radius, atmosphere } = body
+  const { dryMass } = ship
+  const dense = (atmosphere?.density ?? 0) > assistedAir
+  const g = mu / (radius * radius)
+  const parking = parkingRadius(primary, null) ?? floorRadius(body, null)
+  // Air slows an unpowered descent to its terminal speed.
+  const drag = atmosphere ? dragFactor(atmosphere.density, 1) : 0
+  const terminal = drag ? Math.sqrt(((dryMass + fuel) * g) / drag) : Infinity
+  const speed = Math.min(terminal, Math.sqrt(mu * (2 / radius - 1 / parking)))
+  const need = visitCost(mu, radius, parking, speed, thrust / dryMass)
+  const { engine: fitted, jump } = journal.upgrades
+  if (!dense && need <= engineExhaust(fitted) * Math.log1p(fuel / dryMass))
+    return { via: 'orbit', engine: fitted, drive: jump }
+
+  // Rule a landing out only on its ideal cost, helped by the world's spin.
+  const top = radius + openHeight(flight)
+  const ideal = Math.max(0, Math.sqrt(mu / top) - Math.abs(body.spinRate) * top)
+  const brake = Math.min(terminal, ideal)
+  const sandbox = journal.mode === 'sandbox'
+  for (let engine = fitted; engine <= bestLevel; engine++) {
+    const landed = (dryMass + fuel) * Math.exp(-brake / engineExhaust(engine)) - dryMass
+    if (landed <= 0) continue
+    const pad = { ...ship, landed: true, fuel: landed }
+    const start = { ...scene, flight: { ...flight, ship: pad, altitude: 0 } }
+    const { left, gentle } = levelClimb(start, cutSpeed(start.flight, 1), 3, false, engine)
+    for (let drive = jump || 1; left >= 0 && drive <= bestLevel; drive++)
+      if (sandbox || left >= 2 * jumpCost(drive, scene.shipLog.outfit, scene.merit).fuelKg)
+        return { via: 'jump', engine, drive, gentle }
+  }
+}
+
+/** How a ship can come back from the ground here. Price the landing as well
+ * as the launch. Nothing on the ground refills the tank in between. */
+export function returnRoute(scene: MissionScene): ReturnRoute {
+  const { flight, journal } = scene
+  const { body } = flight.primary
+  const sol = flight.sources[0]?.body.id === 'sun'
+  const service = journal.mode === 'sandbox' || (sol && portIds.some((id) => id === body.id))
+  const aboard = service ? tankKg : Math.min(tankKg, flight.ship.fuel)
+  const route = routeWith(scene, aboard)
+  if (route?.via === 'orbit') return route
+  // Elsewhere in Sol the pilot can refuel and come back. A ship cannot reach
+  // thick air away from a station with enough left to climb out again.
+  if (sol && aboard < tankKg && (body.atmosphere?.density ?? 0) <= assistedAir) {
+    const full = routeWith(scene, tankKg)
+    if (full && (full.via === 'orbit' || !route)) return { ...full, refuel: true }
+  }
+  return route ?? { via: 'none', engine: 0, drive: 0 }
+}
+
+/** The warning to read before accepting and again before the descent. */
+export function returnWarning(scene: MissionScene) {
+  const route = returnRoute(scene)
+  const { journal, flight } = scene
+  const { upgrades } = journal
+  const { body } = flight.primary
+  if (route.via === 'none')
+    return ' Don’t land. The ship would not have enough fuel to climb back out. Choose Abandon mission to take another.'
+  if (route.via === 'orbit' && !route.refuel) return ''
+  const fit = [
+    route.engine > upgrades.engine && 'Engine ' + route.engine,
+    route.drive > upgrades.jump && 'Jump drive ' + route.drive,
+  ].filter(Boolean)
+  return (
+    (route.refuel
+      ? ' The ship cannot return to orbit on the fuel aboard. Refuel at a station first. '
+      : ' The ship cannot return to orbit on one tank. ') +
+    'Export a backup in Flights before descent. ' +
+    (fit.length ? `Fit ${fit.join(' and ')} in Flights → Upgrades before landing. ` : '') +
+    (route.via === 'orbit'
+      ? ''
+      : (body.id === 'earth'
+          ? 'After launch, select Level and use full throttle. Cut thrust above 120 km. '
+          : route.gentle
+            ? `After launch, select Level. ${gentleLabel(route.gentle)}, then full. `
+            : `Climb clear of the ${body.atmosphere ? 'atmosphere' : 'terrain'}. `) +
+        (journal.mode === 'sandbox'
+          ? 'Use Sandbox refuelling if needed, then jump away and back.'
+          : 'Reserve enough fuel to jump away and back.'))
+  ).trimEnd()
 }
 
 function driveAdvice(
@@ -202,7 +338,7 @@ function surveyReserve(flight: Flight, lateSpeed: number) {
 
 // Some small moons have no room for assisted insertion. A vertical climb
 // still permits the first bearing. Leave time to scan inside the same SOI.
-function bearingClimb(scene: MissionScene, up: number, repeat: boolean) {
+function bearingClimb(scene: MissionScene, up: number, repeat: boolean, orbiting: boolean) {
   const { flight, landingOpen } = scene
   const { primary, ship, altitude, controls, orbit } = flight
   const { body, soi } = primary
@@ -222,9 +358,13 @@ function bearingClimb(scene: MissionScene, up: number, repeat: boolean) {
   const reserve = surveyReserve(flight, slow ? 3 : speed + (cutDelay * thrust) / ship.dryMass)
   const action = repeat ? 'Orbit' : 'Scan at 1×'
   const site = bearingSite(flight)
-  const scan = repeat
-    ? 'First bearing recorded. Close the panel and open Maps → Orbit for a survey turn while rising.'
-    : 'Close the panel, target this moon and Scan at 1× for the first bearing. Open Maps → Orbit while rising.'
+  const scan = orbiting
+    ? site
+      ? 'To orbit has no room here. Close the panel and open Maps → Orbit → Survey course while rising.'
+      : `To orbit has no room here. Close the panel, open Maps → Orbit while rising and plan about ${Math.round(Math.sqrt(body.mu / (body.radius + top + room / 3)))} m/s Normal at Ap.`
+    : repeat
+      ? 'First bearing recorded. Close the panel and open Maps → Orbit for a survey turn while rising.'
+      : 'Close the panel, target this moon and Scan at 1× for the first bearing. Open Maps → Orbit while rising.'
   const available = soi - body.radius - Math.max(top, altitude)
   if (available < 15 * Math.max(up, slow ? 3 : speed) + (slow ? 50 : 2000)) return
   if (ship.landed) {
@@ -233,8 +373,8 @@ function bearingClimb(scene: MissionScene, up: number, repeat: boolean) {
       ? (ship.dryMass + ship.fuel) * Math.exp(-(3 + g * (gap / 3 + 15)) / engineExhaust(0)) -
         ship.dryMass
       : boostFuel(scene, speed, 3, true)
-    if (!site || left < reserve) {
-      if (slow || !canHop(flight, gap)) return
+    if ((!site && !orbiting) || left < reserve) {
+      if (orbiting || slow || !canHop(flight, gap)) return
       if (repeat)
         return {
           detail: 'First bearing recorded · No survey course',
@@ -376,7 +516,8 @@ function climbAdvice(
       hint: 'Keep thrust off. Once clear at 1×, use ' + route + '.',
     }
   if (!landingOpen && (sandbox || !controls.throttle)) return
-  if (up < speed && boostFuel(scene, speed, up, !sandbox) < (sandbox ? 0 : reserve)) {
+  const { left, gentle } = up < speed ? levelClimb(scene, speed, up, !sandbox) : { left: reserve }
+  if (left < (sandbox ? 0 : reserve)) {
     if (sandbox) return
     return {
       detail: `Low fuel · Keep ${Math.ceil(reserve)} kg for fares`,
@@ -384,7 +525,11 @@ function climbAdvice(
     }
   }
   const detail =
-    up >= speed ? 'Cut thrust · Coast clear' : 'Level · Full throttle to Up ' + upLabel(speed)
+    up >= speed
+      ? 'Cut thrust · Coast clear'
+      : gentle && altitude < gentle.height
+        ? 'Level · ' + gentleLabel(gentle)
+        : 'Level · Full throttle to Up ' + upLabel(speed)
   return { detail, hint: 'Cut at Up ' + upLabel(speed) + '. Once clear at 1×, use ' + route + '.' }
 }
 
@@ -427,10 +572,11 @@ export function launchAdvice(
   if (up === undefined) return
   const reading = next === 'reading' && here && localReading(flight, mission)
   // Owning a drive does not move a local survey to another system.
-  if (baseline && !reading && needsSurveyTurn(flight)) {
-    const bearing = bearingClimb(scene, up, !!first)
+  const orbiting = here && next === 'orbit'
+  if ((orbiting || (baseline && !reading)) && needsSurveyTurn(flight)) {
+    const bearing = bearingClimb(scene, up, orbiting || !!first, orbiting)
     if (bearing || !ship.landed) return bearing
-    if (journal.mode !== 'sandbox')
+    if (!orbiting && journal.mode !== 'sandbox')
       return {
         detail: (!ship.fuel ? 'Out of fuel' : 'No survey course') + ' · Check saved flights',
         hint: 'Check Flights → New & saved flights for an earlier checkpoint. A vertical launch alone won’t put the ship in orbit.',
@@ -476,7 +622,7 @@ export function launchAdvice(
   if (sandbox || remainingEvents(journal) >= jumps) {
     const trade = driveTrade(journal)
     const engine = trade?.item === 'engine' ? 0 : journal.upgrades.engine
-    const left = boostFuel(scene, speed, 3, !sandbox, engine)
+    const { left, gentle } = levelClimb(scene, speed, 3, !sandbox, engine)
     if (!sandbox && (!reserve || left < reserve)) {
       const purchase = driveAdvice(scene, jumps, left, trade)
       if (purchase) return purchase
@@ -488,11 +634,24 @@ export function launchAdvice(
           ? 'Galaxy to check both fares before jumping away and back'
           : 'Galaxy to review the return jump'
       return {
-        detail: 'Launch → Level → Full throttle · ' + (sandbox ? 'Service' : 'Jump'),
-        hint: `At Pad gap 6 m choose Level and full throttle. Cut at Up ${upLabel(speed)}. Coast to Pad gap ${km} km, close the panel at 1× and use ${route}.`,
+        detail: gentle
+          ? 'Launch → Level · ' + gentleLabel(gentle)
+          : 'Launch → Level → Full throttle · ' + (sandbox ? 'Service' : 'Jump'),
+        hint: `At Pad gap 6 m choose Level and ${gentle ? gentleLabel(gentle).toLowerCase() + ', then full' : 'full throttle'}. Cut at Up ${upLabel(speed)}. Coast to Pad gap ${km} km, close the panel at 1× and use ${route}.`,
       }
     }
   }
+  // Where nothing could take off and leave again, an upgrade or a careful
+  // climb won't help either.
+  const best = sandbox ? 0 : jumps * jumpCost(bestLevel, scene.shipLog.outfit, scene.merit).fuelKg
+  if (
+    levelClimb(scene, speed, 3, !sandbox, bestLevel).left < best &&
+    returnRoute(scene).via === 'none'
+  )
+    return {
+      detail: 'No way back to orbit from here',
+      hint: 'The ship cannot climb out on the fuel aboard and there is no fuel service on the ground. Import a backup from before the landing or start another flight. Filed reports and merit stay in this save.',
+    }
   return {
     detail: fuel + 'Check saved flights',
     hint: 'Check Flights → New & saved flights for an earlier checkpoint. There is no fuel service on the ground.',
