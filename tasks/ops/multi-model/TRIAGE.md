@@ -159,6 +159,12 @@ guard before the review and missed the first one.
 | 9. The confirmation and the 100x cap can be invisible | Fix. |
 | 10. Cost near the ground at high warp | Reduce. 1.9 MB per check breaks the rule on object churn. |
 
+Opus corrected all ten at `a7ab3823`. The ground search now steps by the most
+the ship could fall and the ground could rise, so it no longer trusts the
+present speed. V04 rechecks. Known limit: stopping dead from a grazing orbit
+can still crash after the slowdown, 20 of 47 flown. Burning away from the
+ground saved all 279. The merge conflicts with R03 in `src/ui/index.ts` only.
+
 ## R07 review (V07, Opus)
 
 Changes needed at `69955206`: two sentences, plus three minor wording points.
