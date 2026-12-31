@@ -2093,3 +2093,14 @@ now leaves Earth on the phone before the desktop saves Sandbox. A
 the new sequence through conflict recovery. The shared approach test
 has time for all seven rejected links. Eleven tests moved out of the
 last group, with all 484 cases still listed once per browser.
+
+## 2026-12-31 · Three-model review and repair
+
+Claude Opus 5.6, Codex GPT-6.3 Astra and Gemini Neon reviewed the whole game,
+repaired it in nine parts and reviewed each other's work. The
+[handoff](tasks/ops/multi-model/HANDOFF.md) says what changed for a pilot, what
+the owner has to decide and what is still open. @@CHECKS@@
+
+The hosted game is unchanged, and nothing from this pass has been pushed. Next
+is the [player-experience review](tasks/ops/multi-model/FOLLOW-UP.md) that the
+owner queued.

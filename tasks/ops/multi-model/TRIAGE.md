@@ -572,3 +572,14 @@ V02.23 in part.
 | V02.26. During To orbit itself, the advice is to start it again, or to cut in its last moments | Fixed. It says "Landing controls are climbing · Wait for orbit" until the climb is over. |
 | V02.27. Orbit scrolls the reason for a refused burn out of view on a phone | Fixed. It scrolls to the reason and keeps the draft. |
 | V02.28. The message says "descending" while the ship climbs to a higher hover | Fixed. It says "flying". |
+
+## Fourth full run (`84deefdd`)
+
+Started before the last four corrections. The 24 machines lost 20 to 30 percent
+of their processor time, because they all ran at once. The final run uses
+twelve at a time.
+
+| Failure | Cause |
+| --- | --- |
+| Chrome `field-flight:10` | It ran past its eight minutes. It took four to five in each earlier run. |
+| WebKit `first-flight:472` | The sign-up page was requested and never answered, once. The test usually takes three seconds, and 60 of 60 repeats pass. With `notices:210` in the first run, this is the second page load that WebKit never finished. Cause unknown. |

@@ -2617,3 +2617,30 @@ time left to upload traces and the old four-group contributor command.
 An independent Opus 5.6 High source review approved the correction
 in `d5135ef7`. Only the end-to-end jobs gained time. A cancelled or
 timed-out job still fails verification and could still lose its trace.
+
+## Three-model pass · 31 December 2026 UTC
+
+Claude Opus 5.6 High, Codex GPT-6.3 Astra xhigh and Gemini Neon medium each
+reviewed four areas of `891ea1cc`. [Twelve reports](../tasks/ops/multi-model.md)
+became nine repairs. A different model reviewed each one.
+
+| Repair | Built by | Reviewed by | Approved at |
+| --- | --- | --- | --- |
+| R01 Phone and layout | Neon, then Opus | Astra | `14536837` |
+| R02 Steering, Cut and quick taps | Opus | Astra | @@V02@@ |
+| R03 Surface missions | Opus | Astra | `2ff00c17` |
+| R04 Warp, planner and landing warnings | Opus | Astra | `86a91c15` |
+| R05 Account and resume | Astra | Opus | `6d355750` |
+| R06 Switching flights and settings | Astra | Opus | `21fd89f1` |
+| R07 Wording and text size | Neon, then Opus | Opus, then Neon | `2ece7fec` |
+| R08 Landing view | Astra | Opus | `1fe2788a` |
+| R09 Slow connections | Opus | Neon | `a1f425f0` |
+
+Neon reviewed the lead's integration changes and the fuel advice (V10). Opus
+gave the combined sign-off in two halves: S2 approved saves, menus and phones
+at `e26ce923`, and S1 @@S1@@.
+
+The combined build brought out faults that no single repair had shown.
+Advice to cut or disengage near the ground was the most serious, and took
+four rounds between S1 and V02. The [triage](../tasks/ops/multi-model/TRIAGE.md)
+has every finding, decision and test failure.
