@@ -4,7 +4,7 @@ import { flightWarning } from '../game/guide'
 import { dragFactor } from '../physics/air'
 import { inner } from '../physics/vectors'
 import { rotate } from '../ship/attitude'
-import { thrust } from '../ship/burn'
+import { maxAlpha, thrust } from '../ship/burn'
 
 const localRange = 5000
 const handoverGap = 4500
@@ -17,6 +17,8 @@ const descentGap = gearGap + 0.5
 const settleSpeed = 0.5
 const minimumLift = 0.7
 const turnRate = 0.3
+// Beyond the 0.5 rad that the pilot itself uses to slow drift.
+const pilotTilt = 0.55
 const switchSeconds = 5
 const settleSeconds = 3
 const roughStopSeconds = 4
@@ -650,19 +652,43 @@ export function lowFuelCue(
   return rate ? 'Low fuel · Settle −0.5 now' : 'Low fuel · Rate → Settle −0.5'
 }
 
-// The pilot holds thrust off below this vertical projection. Even the
-// fastest turn and full thrust afterwards can leave too little room.
-function turnsTooLate({ mode, reading, throttle, hover }: LandingDisplay) {
-  const { tilt, vertical, gravity, gap } = reading
-  const turn = (tilt * Math.PI) / 180 - Math.acos(minimumLift)
-  if ((mode !== 'rate' && mode !== 'approach') || throttle || !(turn > 0) || !(hover > 0))
-    return false
-  const seconds = turn / turnRate
-  const down = seconds * gravity - vertical
-  const brake = gravity / hover - gravity
-  const room = gap - (seconds * (down - vertical)) / 2
-  // The gear takes up to 2 m/s.
-  return down > 2 && (brake <= 0 || room < (down * down - 2 * 2) / (2 * brake))
+/** The local vertical in the ship's axes, with the nose along -Z. */
+const seen = { x: 0, y: 0, z: 0 }
+
+/** Radians per second. Positive while the ship tips further over. */
+function tipping({ attitude, angularVelocity: w }: Flight['ship'], up: LandingReading['up']) {
+  rotate(attitude, up, seen, -1)
+  const { x, y } = seen
+  const sine = Math.hypot(x, y)
+  return sine > 1e-6 ? (w.y * x - w.x * y) / sine : 0
+}
+
+// The pilot holds thrust off below a minimum vertical projection. Fly the
+// best recovery from the present rotation: turn upright as fast as the jets
+// allow, then brake the way the pilot does. That can still leave more than
+// the 2 m/s that the gear takes at the ground.
+function turnsTooLate(landing: LandingDisplay, ship?: Flight['ship']) {
+  const { mode, reading, hover, vertical: rate } = landing
+  const { gravity, vertical } = reading
+  // Stopping with less than the gear's own height to spare is a risk too.
+  let gap = reading.gap - gearGap
+  let tilt = (reading.tilt * Math.PI) / 180
+  if ((mode !== 'rate' && mode !== 'approach') || !(hover > 0) || tilt < pilotTilt) return false
+  let spin = ship ? tipping(ship, reading.up) : 0
+  const dt = 0.02
+  let speed = vertical
+  for (let t = 0; t < 60 && gap > 0; t += dt) {
+    const goal = -Math.min(turnRate, tilt)
+    spin += Math.max(-maxAlpha * dt, Math.min(maxAlpha * dt, goal - spin))
+    tilt = Math.abs(tilt + spin * dt)
+    const lift = Math.cos(tilt)
+    const before = speed
+    const wanted = gravity + 1.5 * (rate - speed)
+    speed += ((lift < minimumLift ? 0 : Math.min((gravity / hover) * lift, wanted)) - gravity) * dt
+    gap += ((before + speed) * dt) / 2
+    if (lift >= minimumLift && speed > -2) return false
+  }
+  return speed < -2
 }
 
 export function panelDescentAdvice(
@@ -678,7 +704,7 @@ export function panelDescentAdvice(
   const auto = session?.autopilot
   if (session && auto?.engaged && auto.request?.program === 'descend')
     return fast && !canBrake(session.flight, landing) ? thrustAdvice : ''
-  if (fuel > 0 && turnsTooLate(landing)) return turnAdvice
+  if (fuel > 0 && turnsTooLate(landing, session?.flight.ship)) return turnAdvice
   const urgent = hover < 1 ? brakeAdvice : thrustAdvice
   // An imminent fall on trim needs braking before a fuel decision.
   if (manual && vertical <= 0 && gap <= localRange && fuel > 0 && hover > 0) {
@@ -704,7 +730,11 @@ export function panelDescentAdvice(
     return fuelAdvice
   if (vertical > 0) return ''
   if (mode === 'approach' && !landing.message.startsWith('Impact ')) return ''
-  if (!manual || !(fuel > 0 && hover > 0)) return fast && gap < 40 ? 'Slow descent to 0.5 m/s' : ''
+  if (!manual || !(fuel > 0 && hover > 0)) {
+    if (!fast || gap >= 40) return ''
+    // Never ask for a speed that the pilot in control can no longer reach.
+    return landing.message.startsWith('Impact ') ? landing.message : 'Slow descent to 0.5 m/s'
+  }
   if (!session || gap <= localRange) return ''
   const { flight } = session
   // A deorbit can cross terrain while the ship is still nearly horizontal.

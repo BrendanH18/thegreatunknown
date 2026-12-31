@@ -6,13 +6,17 @@ export const missedBurn = 'Burn time passed · replan'
 /** Seconds. No forecast looks further ahead, however long the orbit is. */
 export const forecastRange = 730 * 86400
 
-/** Kept out of a plan for correcting the aim, as the autopilot does. Without
- * it the engine cannot finish the burn. Small tanks keep a share instead. */
-export const steeringReserve = (deltaV: number) => Math.min(25, deltaV / 4)
-/** Earlier burns may have spent most of it by the time the next one starts. */
-export const armingReserve = (deltaV: number) => Math.min(5, deltaV / 4)
+/** Turning the ship for a burn takes up to 4 kg, about 3 m/s with a nearly
+ * empty tank, and comes first. Without this much left the engine never lights. */
+export const armingReserve = 5
+/** Kept out of a plan for turning and correcting the aim, as the autopilot
+ * does. Small tanks keep a share instead, but always enough for one turn. */
+export const steeringReserve = (deltaV: number) => Math.max(armingReserve, Math.min(25, deltaV / 4))
 export const keepsReserve = (reserve: number) =>
   ` · keeps ${Number(reserve.toFixed(1))} m/s for steering`
+
+export const planCost = (nodes: readonly Burn[]) =>
+  nodes.reduce((sum, n) => sum + Math.hypot(n.prograde, n.normal, n.radial), 0)
 
 /** The pilot's plan after an edit of the burns on the chart. While the flight
  * computer flies a burn of its own, that one stands in for the pilot's next

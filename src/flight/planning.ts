@@ -11,7 +11,14 @@ import type {
   Ship,
   State,
 } from '../core/contracts'
-import { armingReserve, keepsReserve, missedBurn, pilotPlan, steeringReserve } from '../core/burns'
+import {
+  armingReserve,
+  keepsReserve,
+  missedBurn,
+  pilotPlan,
+  planCost,
+  steeringReserve,
+} from '../core/burns'
 import { createBurnGuidance } from '../ship'
 import type { Navigation } from './telemetry'
 
@@ -217,7 +224,9 @@ export function createPlanning(
     const delivered = spent
     // A burn that has started leaves the plan. What the pilot put behind it stays.
     const nodes = pilotPlan(list, nav.nodes, delivered ? [] : display.own, now)
-    const invalid = planProblem(nodes, now, ship.deltaV, reserve)
+    // Always let the pilot trim a plan that is over the limit.
+    const trims = planCost(nodes) < planCost(display.own ?? nav.nodes)
+    const invalid = planProblem(nodes, now, trims ? Infinity : ship.deltaV, trims ? 0 : reserve)
     if (invalid) return invalid
     // Without it the editor changed that burn, which still holds the original
     // impulse. Discard it before allowing the pilot to enter a replacement.
@@ -253,7 +262,7 @@ export function createPlanning(
     // Name the reserve that an edit has to restore.
     const { deltaV } = ship
     const invalid =
-      planProblem(planned, now, deltaV, armingReserve(deltaV)) &&
+      planProblem(planned, now, deltaV, armingReserve) &&
       planProblem(planned, now, deltaV, steeringReserve(deltaV))
     if (invalid) return invalid
     const initial = before()

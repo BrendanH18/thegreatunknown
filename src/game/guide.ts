@@ -135,6 +135,15 @@ function hazard(f: Flight, height: number, inbound: boolean, surface?: SurfacePo
       return surface === 'powered'
         ? 'Air entry risk without thrust'
         : 'Air entry risk · Check periapsis'
+  } else if (orbit && f.altitude < (f.reliefBound ?? 0)) {
+    // On the way out a ridge can still rise faster than the ship climbs.
+    // No ground is steeper than 45°, so a steeper climb is clear of it.
+    const { position: p, velocity: v } = ship
+    const climb = (p.x * v.x + p.y * v.y + p.z * v.z) / Math.hypot(p.x, p.y, p.z)
+    if (climb < Math.hypot(v.x, v.y, v.z) * Math.SQRT1_2)
+      return surface === 'powered'
+        ? 'Terrain risk without thrust'
+        : 'Terrain risk · Check predicted path'
   }
   if (f.target && f.trajectory) {
     const closest = approachOf(f, forecastEnd(f))

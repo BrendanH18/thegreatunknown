@@ -22,6 +22,7 @@ import type {
 } from '../core/contracts'
 import { engagementNotice } from './autopilot'
 import { deviceAllowed } from './deviceAllowed'
+import { groundAhead } from '../core/landing'
 import { missionPlans } from '../core/missions'
 import { burnArmed, flightWarning } from '../game/guide'
 import { surveyWarpLimit } from '../game/missionBearing'
@@ -41,7 +42,7 @@ const trimmedHold = 'Heading holds off · Try Stop rotation'
 const levelNotice = 'Level on · Throttle unchanged'
 const trimNotice = 'Manual · Throttle set · Cut stops thrust'
 const escapePrompt = 'Leaving moon · Press again to warp'
-const groundPrompt = 'Ground ahead · Press again to warp'
+const groundPrompt = groundAhead + ' · Press again to warp'
 const assistLock = 'Landing controls · Warp locked at 1×'
 const steeringLock = 'Release flight controls to warp'
 
@@ -508,7 +509,7 @@ export function createActions(t: Ticks, io: IO) {
         // Slow once before solid ground. Then honour a deliberate fall.
         const ground = rate > 1 && !surveying && t.groundAhead()
         if (ground === 'warn') return refuseWarp(groundPrompt)
-        if (ground && rate > 100) return refuseWarp('Ground ahead · Warp limit 100×')
+        if (ground && rate > 100) return refuseWarp(groundAhead + ' · Warp limit 100×')
         const hold = t.ship.hold
         if (!t.warp(rate, true)) return refuseWarp('Warp unavailable')
         // The next press can succeed before the earlier alert expires.

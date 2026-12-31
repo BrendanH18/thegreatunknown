@@ -27,6 +27,7 @@ import {
   type Terrain,
   telemetry,
   translation,
+  vector,
   zeroControls,
 } from './telemetry'
 
@@ -99,6 +100,7 @@ export function createTicks(
   let destroyed = ship.integrity <= 0
   nav.paused = destroyed
   const next = translation()
+  const push = vector()
   const step = result()
   const part = result()
   const stats = { ticks: 0, accepted: 0, reason: 'normal', warpDrops: 0 }
@@ -221,15 +223,21 @@ export function createTicks(
     return true
   }
 
+  /** Only an armed burn will change the path. The pilot may never execute
+   * the others, so they must not hide the ground behind them. */
+  function groundLeft(span: number) {
+    const burn = planning.display.guidance?.ignition
+    return ground ? ground.left(ship, sim.source(ship.frameId), time, span, burn) : Infinity
+  }
+
   /** A coast that needs braking for solid ground now. The first request to
    * warp is refused, or an automatic slowdown comes first. Then the pilot
    * may go on, as after the warning before leaving a moon. */
   function groundAhead() {
     if (!ground || autopilot?.engaged) return ''
     ground.reset()
-    const burn = planning.coastLeft(time)
     // Just after a slowdown, rounding can put its time slightly ahead.
-    if (ground.left(ship, sim.source(ship.frameId), time, 1, burn) === Infinity) {
+    if (groundLeft(1) === Infinity) {
       ground.accepted = false
       return ''
     }
@@ -290,6 +298,7 @@ export function createTicks(
     time += corrected
     rounding = time - before - corrected
     ports!.carry(time)
+    ground?.forget()
     dynamics.sample(time)
     landing?.updateClock(time)
     stats.ticks++
@@ -344,7 +353,7 @@ export function createTicks(
   function localStep(seconds: number, level: number, shield: number) {
     if (!landing) return
     const dt = Math.min(seconds, 1 / 60)
-    if (ground) ground.accepted = false
+    ground?.forget()
     nav.warp = 1
     nav.rails = false
     const body = landing.body
@@ -414,6 +423,11 @@ export function createTicks(
       )
       // W6 reuses this profile. Its active flag is cleared at commit.
       powered = profile.active
+      if (powered) {
+        // Turning alone leaves the ship on the same fall.
+        profile.accelerationAt(0, push)
+        if (push.x || push.y || push.z) ground?.forget()
+      }
       let margin = computer?.engaged ? computer.coastLeft(time) : planning.coastLeft(time)
       // A selected rate must be safe before the first solver request.
       realTime = requiresRealTime()
@@ -421,9 +435,9 @@ export function createTicks(
       if (rate === 1) ground?.reset()
       else if (ground && !computer) {
         const span = seconds * rate
-        const left = ground.left(ship, sim.source(ship.frameId), time, span + 1, margin)
+        const left = groundLeft(span + 1)
         if (left === Infinity) ground.accepted = false
-        else if (left <= span && !ground.accepted) {
+        else if (left <= Math.min(span, margin) && !ground.accepted) {
           falling = ground.accepted = true
           margin = left
           if (left <= 0) rate = 1
@@ -527,6 +541,7 @@ export function createTicks(
       // computer's correction target. Do not spend fuel pushing against
       // the fender. Leave the pilot on the deflected path with control.
       stats.reason = 'station contact'
+      ground?.forget()
       computer?.disengage('')
       planning.cancel('stopped at station')
       if (landing?.assisted) landing.command({ type: 'cut' })

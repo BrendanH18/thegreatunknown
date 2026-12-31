@@ -241,6 +241,8 @@ function surfaceSample(page: Page, paused = true) {
             primary: { body },
             orbit: { energy: -1, periapsis: 0 },
             ship: {
+              attitude: { x: 0, y: 0, z: 0, w: 1 },
+              angularVelocity: { x: 0, y: 0, z: 0 },
               frameId: body.id,
               position: { x: radius, y: 0, z: 0 },
               velocity: { x: vertical, y: east, z: north },

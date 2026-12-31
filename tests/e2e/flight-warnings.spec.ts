@@ -128,6 +128,45 @@ for (const takeover of ['Cut', 'Space']) {
   })
 }
 
+test('a closed deck says why warp was refused without hiding the impact risk', async ({ page }) => {
+  await lunarHover(page)
+  await trim(page)
+  await page.keyboard.press('x')
+  await advance(page, 30)
+  await warning(page, 'Impact risk · Thrust off', 'falling')
+  await page.keyboard.press(']')
+  await advance(page, 8)
+  await expect(page.locator('.factor')).toHaveText('1×')
+  await warning(page, 'Impact risk · Press again to warp', 'refused')
+  await page.keyboard.press(']')
+  await advance(page, 8)
+  await expect(page.locator('.factor')).not.toHaveText('1×')
+  await expect(log(page)).toContainText('Impact risk')
+})
+
+test('a refused warp leaves the impact warning on the landing deck', async ({ page }) => {
+  await lunarHover(page)
+  const deck = page.locator('.landingDeck:visible')
+  await page.keyboard.down('w')
+  await advance(page, 105)
+  await page.keyboard.up('w')
+  // The deck asks for braking about now, while the ship still tips over.
+  await advance(page, 88)
+  await deck.getByRole('button', { name: 'Rate', exact: true }).click()
+  await advance(page, 8)
+  await expect(deck.locator('.ldWarn')).toHaveText('Impact risk · Turning upright')
+  for (const shot of ['turning', 'braking']) {
+    await page.keyboard.press(']')
+    await advance(page, 8)
+    await expect(deck.locator('.ldWarn')).toHaveText(/^Impact risk/)
+    const pilot = deck.locator('.ldPilot')
+    await expect(pilot).toHaveText('Landing controls · Warp locked at 1×')
+    await expect(pilot).toBeInViewport({ ratio: 0.99 })
+    await page.screenshot({ path: test.info().outputPath(shot + '.png') })
+    if (shot === 'turning') await advance(page, 200)
+  }
+})
+
 test('a climb at less than hover trim leaves the survey receipt visible', async ({ page }) => {
   await lunarHover(page)
   await button(page, 'Manual').click()

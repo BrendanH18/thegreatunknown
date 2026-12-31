@@ -265,21 +265,26 @@ export function createOrbit(
     // depends on the current projection's horizon.
     // Only the burn being edited has to fit the range. An older save can hold
     // a later one that the pilot has yet to change.
+    // Trimming a plan that is over the limit always helps.
+    const current = cost(own ?? plan)
+    const refused = (nodes: readonly Burn[]) =>
+      cost(nodes) < current
+        ? problem(nodes, now, Infinity, Infinity)
+        : problem(nodes, now, Infinity, budget, steeringReserve(budget))
     const error =
-      problem(kept, now, Infinity, budget, steeringReserve(budget)) ||
-      (node.time - now > forecastRange ? 'Choose a time within two years.' : '')
+      refused(kept) || (node.time - now > forecastRange ? 'Choose a time within two years.' : '')
     write(reset, dirty ? 'Reset' : '+ New')
     const which = selected === 0 ? 'this' : 'the first'
     const computer = own ? `The autopilot is flying ${which} burn · any change takes over` : ''
     // A plan from an older save can use the whole tank. Say why it won't start.
     const blocked =
-      problem(plan, now, Infinity, budget, armingReserve(budget)) &&
+      problem(plan, now, Infinity, budget, armingReserve) &&
       problem(plan, now, Infinity, budget, steeringReserve(budget))
     write(status, dirty ? error || 'Draft burn' : computer || blocked || missing)
     const sum = cost(dirty ? kept : plan)
     const short = sum <= budget ? reserveWarning(reserve, sum) : ''
     write(warning, (!dirty && danger) || short)
-    const limit = budget - steeringReserve(budget)
+    const limit = Math.max(0, budget - steeringReserve(budget))
     // The burns still to come may dip into what is kept for steering.
     const dips = !dirty && !blocked && sum > limit ? ' · using steering reserve' : ''
     write(
@@ -299,12 +304,7 @@ export function createOrbit(
     if (timeline.ariaValueText !== reading) timeline.ariaValueText = reading
     disable(apply, !editable || !!error || !dirty || samePlan(edited, plan))
     const rest = pilotPlan(edit(plan, selected), plan, behind, now)
-    disable(
-      remove,
-      !editable ||
-        !plan[selected] ||
-        !!problem(rest, now, Infinity, budget, steeringReserve(budget)),
-    )
+    disable(remove, !editable || !plan[selected] || !!refused(rest))
     const hideClear = !state || !plan.length
     if (clear.hidden !== hideClear) clear.hidden = hideClear
     disable(reset, !editable)
@@ -634,7 +634,7 @@ export function createOrbit(
           }),
         )
       }
-      const most = Math.floor(budget - steeringReserve(budget))
+      const most = Math.max(0, Math.floor(budget - steeringReserve(budget)))
       for (const { slider, key, number } of controls) {
         const min = String(key === 'time' ? 1 : -most)
         const max = String(key === 'time' ? duration : most)

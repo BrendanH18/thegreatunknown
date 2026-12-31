@@ -12,7 +12,7 @@ import type {
 } from '../core/contracts'
 import { missedBurn } from '../core/burns'
 import { wholeReading } from '../core/labels'
-import { surfaceReminder } from '../core/landing'
+import { groundAhead, surfaceReminder } from '../core/landing'
 import { bearingSteps } from '../core/missions'
 import { burnArmed, complete, flightWarning, returnHint, stationHint } from '../game/guide'
 import { targetName } from '../game/targetName'
@@ -191,6 +191,9 @@ export function createFlightAlert() {
           : undefined
     const action = !deckOpen && !landing && !auto && coastRisk ? bearingAction(session) : undefined
     if (action) warning = coastRisk + ' · ' + action
+    // Say why warp was refused in the same line as the danger behind it.
+    if (unsafeDescent && session.message.startsWith(groundAhead))
+      warning = session.message.replace(groundAhead, 'Impact risk')
     // A closed deck leaves Rate in control. Show the next survey step
     // in place of its standing reminder, even if the orbit is now clear.
     const heldAssignment =

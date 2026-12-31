@@ -1,4 +1,4 @@
-import { keepsReserve } from '../core/burns'
+import { keepsReserve, planCost as cost } from '../core/burns'
 import type { Body, Burn, GravitySource, PathPoint, PlanningDisplay, Vec3 } from '../core/contracts'
 
 export type Leg = { first: number; last: number; id: string }
@@ -51,9 +51,7 @@ export function edit(nodes: readonly Burn[], index: number, replacement?: Burn) 
   return result.sort((a, b) => a.time - b.time)
 }
 
-export function cost(nodes: readonly Burn[]) {
-  return nodes.reduce((sum, n) => sum + Math.hypot(n.prograde, n.normal, n.radial), 0)
-}
+export { cost }
 
 export function problem(
   nodes: readonly Burn[],
@@ -69,7 +67,7 @@ export function problem(
     if (!(Math.hypot(n.prograde, n.normal, n.radial) > 0)) return 'Enter a nonzero impulse.'
     now = n.time
   }
-  if (nodes.length && !(Number.isFinite(deltaV) && cost(nodes) <= deltaV - reserve))
+  if (nodes.length && !(cost(nodes) <= deltaV - reserve))
     return 'Plan exceeds available Δv' + (reserve ? keepsReserve(reserve) : '')
   return ''
 }

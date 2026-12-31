@@ -71,14 +71,54 @@ test('Orbit keeps a steering reserve and explains an older plan for the whole ta
   await expect(note).toHaveText('Plan exceeds available Δv · keeps 25 m/s for steering')
   await expect(chart.locator('.budget')).toHaveText('Δv  679.0 / 655.3 m/s')
   await page.screenshot({ path: test.info().outputPath('older-plan.png') })
-  await speed.fill('656')
+  await speed.fill('680')
   await expect(note).toHaveText('Plan exceeds available Δv · keeps 25 m/s for steering')
   await expect(button('Update burn')).toBeDisabled()
+  // Any cheaper plan is allowed, even one that still uses some of the reserve.
+  await speed.fill('656')
+  await expect(note).toHaveText('Draft burn')
+  await expect(button('Update burn')).toBeEnabled()
   await speed.fill('655')
   await expect(note).toHaveText('Draft burn')
   await button('Update burn').click()
   await expect(chart.locator('.execute')).toBeEnabled({ timeout: 60_000 })
   await expect(note).toBeEmpty()
+})
+
+test('Orbit deletes a burn from a plan that is over the limit', async ({ page }) => {
+  test.setTimeout(120_000)
+  const record = JSON.parse(
+    readFileSync('tests/fixtures/archive/lunar-approach.txt', 'utf8'),
+  ) as FlightRecord
+  const { ship, time } = record.voyage.snapshot
+  // 1,000 kg carries 680.3 m/s, of which 655 m/s can be planned.
+  Object.assign(ship.velocity, { x: 0, y: 1595 })
+  ship.fuel = 1000
+  const burn = (after: number, prograde: number) => ({
+    time: time + after,
+    prograde,
+    normal: 0,
+    radial: 0,
+  })
+  Object.assign(record.voyage.snapshot, { nodes: [burn(900, 665), burn(1800, 1)] })
+  await lowDetail(page)
+  await resume(page, record)
+  await page.keyboard.press('m')
+  const chart = page.getByRole('dialog', { name: 'Orbit planner' })
+  const speed = chart.locator('[name=prograde]')
+  const budget = chart.locator('.budget')
+  const remove = chart.locator('.remove')
+  await expect(budget).toContainText('666.0 / 655.3 m/s')
+  await chart.getByRole('combobox', { name: 'Planned burn' }).selectOption({ index: 1 })
+  await expect(speed).toHaveValue('1')
+  await expect(remove).toBeEnabled()
+  await page.screenshot({ path: test.info().outputPath('over-limit.png') })
+  await remove.click()
+  // What is left is still over the limit, and can go too.
+  await expect(budget).toContainText('665.0 / 655.3 m/s')
+  await expect(speed).toHaveValue('665')
+  await remove.click()
+  await expect(budget).toContainText('0.0 / 655.3 m/s')
 })
 
 test('Orbit executes a covered burn and explains a later one beyond the forecast', async ({
