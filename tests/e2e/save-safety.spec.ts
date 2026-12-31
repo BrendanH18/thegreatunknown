@@ -89,6 +89,85 @@ test('a failed upload still offers other cloud saves, and an expired session wit
   await player.evaluate((p) => p.dispose())
 })
 
+for (const next of ['edit', 'repeat restore']) {
+  test(`one unreadable cloud file leaves Sandbox syncing after an Earth ${next}`, async ({
+    page,
+  }) => {
+    const parent = save(1)
+    const { moon, sandbox } = await page.evaluate(
+      async ({ next, parent }) => {
+        const path = '/src/game/'
+        const storage: typeof Storage = await import(path + 'archiveStorage.ts')
+        const { syncLog, baseKey, acceptRemote, queueSave }: typeof Ledger = await import(
+          path + 'archiveSync.ts'
+        )
+        const { checksum }: typeof Archive = await import(path + 'archive.ts')
+        const open = storage.connections('https://clerk.example/user_A')
+        const signal = new AbortController().signal
+        const log = syncLog(open)
+        async function write(mode: 'sol' | 'sandbox', label: string, restore?: 'head' | 'earlier') {
+          const { value, mark } = await storage.observe(open, mode, signal)
+          if (value !== storage.absent && !storage.isRow(value)) throw Error('Invalid slot')
+          const state = await log.state(mode, signal)
+          const revision = mark + 1
+          const bytes = new TextEncoder().encode(label)
+          const row = { bytes, digest: await checksum(bytes) }
+          await storage.access(
+            open,
+            mode,
+            signal,
+            { previous: value, mark, next: row, revision },
+            {
+              key: baseKey(mode),
+              apply(store, _, base) {
+                if (restore) acceptRemote(store, mode, base, state, parent)
+                if (restore !== 'head')
+                  queueSave(store, row, { mode, revision, seed: 42, time: 100 })
+              },
+            },
+          )
+          return { digest: row.digest, size: bytes.length }
+        }
+        await write('sol', 'Ceres', 'head')
+        const moon = await write('sol', 'Moon')
+        await log.sending('sol', await log.state('sol', signal), signal)
+        if (next === 'edit') await write('sol', 'Mars')
+        else {
+          // Both replies are lost. The first upload lands after the pilot
+          // chooses Ceres again, still on the very same cloud parent.
+          await write('sol', 'Ceres', 'head')
+          await write('sol', 'Mars', 'earlier')
+          await log.sending('sol', await log.state('sol', signal), signal)
+          await write('sol', 'Ceres', 'head')
+        }
+        return { moon, sandbox: await write('sandbox', 'Earth') }
+      },
+      { next, parent: parent.id },
+    )
+    const head = { ...save(2), ...moon }
+    const uploaded = { ...save(3), ...sandbox }
+    let reads = 0
+    await page.route('**/api/saves', (route) =>
+      route.fulfill({ json: { sol: [head, parent], unknown: [], sandbox: [] } }),
+    )
+    await page.route('**/api/saves/sol/*', (route) => {
+      reads++
+      return route.fulfill({ status: 503 })
+    })
+    await page.route('**/api/saves/sandbox', (route) => route.fulfill({ json: uploaded }))
+    const player = await pilot(page)
+    await player.evaluate((p) => p.initialSync())
+    expect(reads).toBe(1)
+    expect(await player.evaluate((p) => p.history('sol'))).toEqual([head, parent])
+    expect(await player.evaluate((p) => p.history('sandbox'))).toEqual([uploaded])
+    expect(await player.evaluate((p) => p.attention('sol'))).toBe(
+      next === 'edit' ? 'conflict' : 'inspect',
+    )
+    expect(await player.evaluate((p) => p.status())).toBe('offline')
+    await player.evaluate((p) => p.dispose())
+  })
+}
+
 async function openAccount(page: Page) {
   const player = await pilot(page)
   await player.evaluate(async (player) => {
@@ -160,8 +239,20 @@ test('the Retry sync result follows automatic recovery and a later outage', asyn
   const player = await openAccount(page)
   const message = page.locator('.transfer-message')
   const announcements = page.locator('.flight-cloud').getByRole('status')
+  await expect(page.locator('.flight-cloud header p')).toHaveText('Sync paused · Will retry online')
+  const spoken = await page.locator('.flight-cloud').evaluateHandle((panel) => {
+    const changes: string[] = []
+    new MutationObserver((records) => {
+      for (const { target } of records) {
+        if (target instanceof HTMLElement && target.role === 'status')
+          changes.push(target.textContent!)
+      }
+    }).observe(panel, { childList: true, subtree: true })
+    return changes
+  })
   await page.getByRole('button', { name: 'Retry sync' }).click()
   await expect(message).toHaveText('Sync paused · Will retry online')
+  expect(await spoken.jsonValue()).toEqual(['Checking saves…', 'Sync paused · Will retry online'])
   full = false
   await page.evaluate(() => window.dispatchEvent(new Event('online')))
   await expect(page.locator('.flight-cloud header p')).toHaveText('Cloud up to date')

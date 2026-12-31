@@ -199,6 +199,7 @@ export function createPlayer(openWorld: OpenTransferWorld) {
         if (receipt.id === head.id) return sent
       } catch (error) {
         if (!(error instanceof StaleSave)) throw error
+        await log.refused(mode, sent.pending.request, signal)
       }
     }
 
@@ -222,6 +223,7 @@ export function createPlayer(openWorld: OpenTransferWorld) {
       if (again === 'routine') again = undefined
       const issues = new Map<Mode, Attention>()
       let failure: Error | undefined
+      let checkFailure: Error | undefined
       for (const mode of saveModes) {
         const head = list[mode][0]
         let state: SyncState
@@ -238,28 +240,30 @@ export function createPlayer(openWorld: OpenTransferWorld) {
           issues.set(mode, 'missing')
           continue
         }
-        if (!state.pending) {
-          if (!head || head.id === state.base) continue
-          if (!state.base || !(await confirmedUpload(mode, state, head))) {
-            issues.set(mode, 'available')
+        if (head && head.id !== state.base && head.digest !== state.pending?.digest) {
+          let previous: SyncState | undefined
+          try {
+            if (state.base || state.pending) previous = await confirmedUpload(mode, state, head)
+          } catch (error) {
+            signal.throwIfAborted()
+            if (error instanceof SessionChanged || error instanceof RateLimit) throw error
+            // A single unreadable file must not block uploads for other
+            // flights. Preserve the restore and retry after publishing the list.
+            issues.set(mode, state.pending ? 'conflict' : 'inspect')
+            checkFailure ??= error as Error
             continue
           }
-          state = await requeueRestore(mode, state, head)
-          if (!state.pending) continue
-        }
-        if (head?.digest !== state.pending.digest && (head?.id ?? null) !== state.base) {
-          const previous = head && (await confirmedUpload(mode, state, head))
           if (!previous) {
-            issues.set(mode, 'conflict')
+            issues.set(mode, state.pending ? 'conflict' : 'available')
             continue
           }
-          // A newer local autosave superseded an upload whose response
-          // was lost. Advance its parent and keep the newest row queued.
-          state = await log.acknowledge(mode, previous, head.id, signal)
-          if (!state.pending) continue
+          // Keep a newer autosave queued or republish the verified restore.
+          state = state.pending
+            ? await log.acknowledge(mode, previous, head.id, signal)
+            : await requeueRestore(mode, state, head)
         }
         // Still compare the remaining modes after one upload fails.
-        if (failure) continue
+        if (!state.pending || failure) continue
         const row = await player.transfer
           .queued(mode, state, signal)
           .catch(async (error: unknown) => {
@@ -311,6 +315,7 @@ export function createPlayer(openWorld: OpenTransferWorld) {
       history = list
       attention = issues
       if (failure) throw failure
+      if (checkFailure) throw checkFailure
       retryMs = 5000
       const priority = (['conflict', 'inspect', 'missing', 'available'] as const).find((kind) =>
         saveModes.some((mode) => issues.get(mode) === kind),

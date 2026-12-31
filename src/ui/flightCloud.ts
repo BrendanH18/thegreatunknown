@@ -200,6 +200,7 @@ function openPanel(
     }
   }
   let showingSync = false
+  let announceRetry = false
   function report(value: string, followSync = false) {
     showingSync = followSync
     // The header already announces sync changes. Keep other action
@@ -692,6 +693,9 @@ function openPanel(
     transfer.className = 'transfer-browser'
     retry = action(actions, 'Retry sync', () =>
       perform(async () => {
+        // A failed list request can return straight to the same offline
+        // status. Announce the first reply even if its text is unchanged.
+        announceRetry = true
         await player.refresh()
         report(statusText[player.status()], true)
       }),
@@ -744,7 +748,8 @@ function openPanel(
   }
   function update() {
     const text = statusText[player.status()]
-    if (status.textContent !== text) status.textContent = text
+    if (announceRetry || status.textContent !== text) status.textContent = text
+    announceRetry = false
     if (showingSync && message.textContent !== text) message.textContent = text
     if (retry) retry.hidden = player.status() !== 'offline'
     identity.textContent =

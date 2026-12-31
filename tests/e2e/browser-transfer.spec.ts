@@ -1829,8 +1829,17 @@ test('a failed upload cannot overwrite the same file imported on another device'
     await expect(status(b)).toHaveText('Cloud up to date')
     const imported = (await pilot.history()).sol
     expect(imported[0]?.digest).toBe(moon.digest)
-    await a.evaluate(() => window.dispatchEvent(new Event('focus')))
-    await expect(status(a)).toHaveText('Cloud save available')
+    const checks: string[] = []
+    a.on('request', (request) => {
+      if (request.url().startsWith(endpoint)) checks.push(request.method())
+    })
+    for (let pass = 0; pass < 3; pass++) {
+      const listed = a.waitForResponse(pilot.origin + '/api/saves')
+      await a.evaluate(() => window.dispatchEvent(new Event('focus')))
+      await listed
+      await expect(status(a)).toHaveText('Cloud save available')
+    }
+    expect(checks).toEqual(['GET', 'PUT'])
     expect((await pilot.history()).sol).toEqual(imported)
     await b.reload()
     await expect(button(b, 'Select target')).toHaveAccessibleDescription('Moon', ready)

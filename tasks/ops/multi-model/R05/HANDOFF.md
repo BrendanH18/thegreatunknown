@@ -143,3 +143,65 @@ unresolved request matches a different cloud version. An unavailable
 service can delay reconciliation. Three or more distinct attempts without
 a receipt can still displace the oldest marker. Accessibility checks used
 the browser's exposed roles and text. No physical screen reader was used.
+
+## Recheck fixes on `9680c694`
+
+Boat `bx_h32wfrvb` used isolated test profiles and storage. Its source,
+tests, assets and build configuration matched the local parent commit.
+
+- **R2** · The Chromium regression gave the Earth upload a lost reply
+  and returned 503 when sync tried to verify the file. The original build
+  left Earth's cloud history empty and stopped before the Sandbox upload.
+  Sync now flags Earth, processes the remaining flights and publishes the
+  list before reporting the failure and scheduling a retry. The regression
+  checks both a newer edit and a restored flight. An unresolved restore
+  stays on the device. Session expiry and rate limits still stop requests.
+- **R3** · Before the change, three focus events made three downloads and
+  three replay attempts for the same refused request. The server's 409 now
+  retires that exact request ID in one transaction. A second attempt or
+  a newer write from another tab keeps its marker. The regression requires
+  one download and one replay across all three passes.
+- **R4** · Before the change, a failed Retry sync announced only “Checking
+  saves…”. The header now announces the first result of a manual retry
+  even when the text is unchanged. The test observes mutations in the live
+  regions and checks for exactly one “Sync paused · Will retry online”.
+- **R1** · An earlier-version restore used to discard the pending receipt
+  after a first restore cleared the queue. The regression saw zero attempts
+  to check Moon. Restores now retain the marker while the parent is unchanged.
+- **R5** · The test still checks that both loads open Mars, that Mars is
+  current in the cloud and that the local backup matches Moon. It now checks
+  the exact Moon digest across earlier cloud versions. An extra Mars
+  autosave from the second tab can move Moon to third place.
+
+### Recheck verification
+
+- The four new or extended checks for R1–R4 failed on `9680c694` in
+  Chromium. All eight focused runs passed after the fix across both engines.
+- R5 passed ten consecutive runs in Chromium and ten consecutive runs
+  in WebKit. During an earlier WebKit batch, one game run and one separate
+  probe lost their browser contexts while running at the same time.
+  The game was navigating and the probe was opening a page. I reran both
+  complete WebKit batches separately.
+- Each browser passed the reviewer's 19 upload sequences and three
+  additional probes. Continue opened Ceres after restoring Ceres, Mars
+  and Ceres while Moon was delayed. Twenty checks and a reload made just
+  one replay of a rejected request. When a late 409 arrived after another
+  tab sent Venus, the new marker survived and the restored Moon stayed
+  current after Venus landed.
+- The production bundle, all three TypeScript targets, ESLint and Prettier
+  passed. Across 22 unit files, 437 tests passed and one database-only
+  test was skipped. All 50 cloud, retirement and transfer cases passed on
+  a disposable PostgreSQL 16 cluster, including that case.
+- The full browser run passed 147 Chromium cases and 135 WebKit cases
+  across `first-flight`, `flight-cloud`, `flight-sync`, `browser-transfer`,
+  `transfer-identity`, `flight-resume`, `flight-menu-backup`, `save-safety`,
+  `autosave-race` and the three signed-in `mode-start` cases. WebKit skipped
+  the 12 Chromium-only cases. There were no failures in this run.
+
+### Remaining limits
+
+Three distinct unacknowledged uploads on one parent can still displace
+the oldest of the two retained markers. A file the service cannot read
+still triggers the normal retry delay. Tests used isolated services
+and browser live-region changes. Live accounts, native Safari and physical
+screen readers were outside this run.

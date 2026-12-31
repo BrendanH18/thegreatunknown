@@ -23,6 +23,8 @@ export interface SyncState {
   pending: Pending | null
 }
 
+type UploadMarker = SyncState & { previous?: SyncState }
+
 function base(value: unknown) {
   if (value === absent) return null
   if (typeof value !== 'string' || !uuid.test(value)) conflict()
@@ -60,8 +62,8 @@ export function acceptRemote(
   store.put(id, baseKey(mode))
   store.delete(pendingKey(mode))
   // Restoring the current parent can race an already dispatched PUT.
-  // Keep its request ID until we can check the server receipt.
-  if (!observed.pending || observed.base !== id) store.delete(sendingKey(mode))
+  // Even a second restore can precede its receipt on the same parent.
+  if (observed.base !== id) store.delete(sendingKey(mode))
 }
 
 function decode(previous: unknown, mark: number, head: unknown): SyncState {
@@ -143,7 +145,7 @@ export function syncLog(open: ReturnType<typeof connections>) {
     },
     async sent(mode: Mode, current: SyncState, digest: string, signal: AbortSignal) {
       const sent = await transact(open, sendingKey(mode), signal, {}, (entry) => {
-        const latest = entry as SyncState & { previous?: SyncState }
+        const latest = entry as UploadMarker
         return latest?.pending?.digest === digest ? latest : latest?.previous
       })
       // Matching bytes identify a candidate. Only the server can confirm
@@ -159,6 +161,21 @@ export function syncLog(open: ReturnType<typeof connections>) {
         sent.revision < current.revision
       )
         return sent
+    },
+    async refused(mode: Mode, request: string, signal: AbortSignal) {
+      // Another tab can start a new PUT during the check. Discard only
+      // the exact attempt the server refused, preserving its neighbour.
+      const key = sendingKey(mode)
+      await transact(open, key, signal, { write: true }, (entry, store) => {
+        const marker = entry as UploadMarker
+        if (marker?.pending?.request === request) {
+          if (marker.previous) store.put(marker.previous, key)
+          else store.delete(key)
+        } else if (marker?.previous?.pending?.request === request) {
+          delete marker.previous
+          store.put(marker, key)
+        }
+      })
     },
     async acknowledge(mode: Mode, observed: SyncState, id: string, signal: AbortSignal) {
       const result = await transact(
