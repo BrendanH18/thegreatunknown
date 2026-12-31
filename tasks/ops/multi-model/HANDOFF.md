@@ -1,12 +1,16 @@
 # Three-model review and repair · 30–31 December 2026
 
 Claude Opus 5.6 (high), Codex GPT-6.3 Astra (xhigh) and Gemini Neon (medium)
-each reviewed the whole game from `891ea1cc`, repaired part of what was found
-and reviewed another model's repairs. Twelve reviews led to nine repairs.
+reviewed the whole game from `891ea1cc` in twelve parts, and made nine repairs.
+A different model reviewed each repair.
 Every finding and the reason for each decision is in [TRIAGE.md](TRIAGE.md).
 The evidence is in the folder of each card.
 
-@@STATUS@@
+Opus signed off the combined pass at `1a58800e` (S1). A second Opus reviewer
+had approved saves, menus and phones at `e26ce923` (S2). Since then
+those parts got the mission fuel advice, which Neon approved, new wording in
+some refusals and Orbit's scrolling. The work is on `t3/multi-model-gameplay-review-pass`.
+Nothing is pushed or published, and the hosted game is unchanged.
 
 ## What changed for a pilot
 
@@ -91,4 +95,22 @@ contrast and screen readers. Live sign-in. Hours of sleep. Everything ran on
 Boat with software graphics and simulated input. Before promotion, watch a few
 people play and use the [playtest sheet](../flight-polish/PLAYTEST.md).
 
-@@CHECKS@@
+## Checks
+
+The final run covered everything that CI runs, on the approved source, with
+software graphics on Boat.
+
+| Check | Result |
+| --- | --- |
+| Types, lint, formatting, notices and asset checks | Pass |
+| Unit tests | 3,671 pass, 1 skipped |
+| World survey and database tests | 86 pass |
+| Main browser suite in Chromium, Chrome and WebKit | 1,767 of 1,769 pass, 31 skipped |
+| Input, planner, release and device suites | Pass, but for one stall in WebKit |
+
+Two of the three failures were tests that looked at the wrong moment. They are
+corrected and pass five of five. The third is a stall in WebKit before any game
+code runs. The original build has it too. Three other one-off failures in
+earlier runs have no known cause: two page loads that WebKit never finished,
+and one autosave from a second tab that took over a minute in Chrome. None came
+back in repeats. See [TRIAGE.md](TRIAGE.md#final-run-7c484534).

@@ -605,7 +605,7 @@ on the approved build.
 
 The source is that of the approved `1a58800e`. 3,671 unit tests, 36 survey
 tests, 50 database tests, the release checks and 21 of 24 groups passed.
-1,776 of 1,778 browser cases in the main suite passed. Three tests failed:
+1,767 of 1,769 browser cases in the main suite passed and 31 were skipped. Three tests failed:
 
 | Failure | Cause |
 | --- | --- |

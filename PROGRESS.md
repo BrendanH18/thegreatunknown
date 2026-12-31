@@ -2099,7 +2099,9 @@ last group, with all 484 cases still listed once per browser.
 Claude Opus 5.6, Codex GPT-6.3 Astra and Gemini Neon reviewed the whole game,
 repaired it in nine parts and reviewed each other's work. The
 [handoff](tasks/ops/multi-model/HANDOFF.md) says what changed for a pilot, what
-the owner has to decide and what is still open. @@CHECKS@@
+the owner has to decide and what is still open. Opus approved the combined build, and
+the [final run](tasks/ops/multi-model/HANDOFF.md#checks) of every suite is
+settled.
 
 The hosted game is unchanged, and nothing from this pass has been pushed. Next
 is the [player-experience review](tasks/ops/multi-model/FOLLOW-UP.md) that the
