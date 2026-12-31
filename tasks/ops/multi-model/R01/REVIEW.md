@@ -315,3 +315,152 @@ clock. Resizing or reopening restores contrast.
   description. Adapt both together on open and resize, or use the
   universally available Maps → Autopilot path there. This is a source
   integration note. The three other repairs were outside the tested build.
+
+## Recheck of a7f9c0f7
+
+**Verdict — changes needed.** The landing cue now fits. A tap on its
+lettering can command a climb at nearly the maximum vertical speed.
+
+I reviewed `727985f1..a7f9c0f7` and the updated handoff. The source and
+tests in Boat `bx_f9q7v6yk` matched the candidate. I used fresh local
+profiles, the production build, and the repository's flight clock for
+repeatable holds and burns.
+
+### Must-fix — tapping More can change the ship's flight
+
+1. On a 390×844 touch viewport, open
+   `/play?seed=1&body=moon&lat=15&lon=112`. Allow Rate assist to hold the
+   ship 25 m above the pad. Keep the landing tools at the top.
+2. The [lower right corner](V01-a7f9c0f7/rate.jpg) reads **More ↓**.
+   Tap its centre (354,830), as a pilot trying to find the remaining tools
+   might. A scroll hint should never control the engine.
+3. The deck stays at the top. The vertical target changes from 0.0 to
+   **+9.4 m/s in Chromium and +9.5 m/s in WebKit**, twice in each engine.
+   The first tap raised the pad gap from 25.0 to 27.6 m in 48 ticks in
+   both. Zero rates stopped the demand. A [second tap](V01-a7f9c0f7/climb.jpg)
+   commanded the climb again. At 844×390 the same tap at (274,371) set
+   +8.9 and +9.1 m/s respectively, once per engine. At 320×480 it opened
+   Auto instead, once per engine.
+
+The [cue](../../../../src/ui/scrollCue.css#L20) passes taps through to the
+control underneath. The vertical slider's hit area begins above its visible
+track. The [input handler](../../../../src/ui/landing.ts#L432) sends a real
+rate command. The [test](../../../../tests/e2e/scrollCue.ts#L71) only checks
+that the cue itself did not take the press. Check a real tap at the text,
+including the ship's target, scroll position and focus. Keep the tag out of
+layout and prevent activation of controls underneath it in all five panels.
+
+### Earlier findings
+
+* **A — fixed.** At the same lunar hover I checked Rate and then Auto at
+  320×480, 320×568 and 360×550. Both engines expose all 44 px of the
+  mode buttons and all of the tag. At 320×480 [Auto](V01-a7f9c0f7/auto.jpg)
+  keeps Approach, To orbit and Modes in view. More disappears at Field log.
+* **B — fixed in the reproductions.** At 880×540 in WebKit, start the
+  tutorial, scan, collect, open Orbit, enter 11 for Prograde, choose
+  Show control, enter 10 and immediately add the burn. All three quick
+  observer-instrumented runs reached the 35.4 km preview without a page
+  error. In the two observed cue changes the editor kept its 459 px height.
+  The unchanged WebKit finite-burn test also passed.
+* **C — fixed.** Twice per engine I changed the lunar hover from 1024×768
+  to 1024×540 at the top of Rate, then grew it to 1024×610. The tools
+  immediately fit 313/313 px, scroll offset zero. No tag or header jump.
+* **D — fixed.** At 1366×768 in Chromium with the ordinary clock, open
+  Maps → Orbit in a light forced theme. Keep it open through
+  [dark](V01-a7f9c0f7/dark.jpg), [light](V01-a7f9c0f7/light.jpg), ordinary,
+  dark and light. The 2000 km scale changed to white on black and black
+  on white without a resize. Earth stayed light on its dark plate. The
+  orbit line is still pale in the light theme, as the handoff notes.
+
+### Scroll and layout checks
+
+* In both engines I checked 320×480, 320×568, 360×550, 390×844, 844×390,
+  1024×610 and 1366×768, plus 683×384 for the available space at 200%
+  page zoom on 1366×768. I used the top, halfway point and end wherever
+  scrolling was possible. I also repeated the panel checks with a 200%
+  root font. The root changed from 16 to 32 px. The tag stayed 12 px and
+  fixed-size HUD text did not double, a known limitation under M06.2.
+* **Minor.** In the same Rate hover, at [683×384](V01-a7f9c0f7/north.jpg)
+  leave the tools at the top. In both engines the tag covers the lower
+  7 px of the North target on the last partly visible row. Scrolling down
+  20 px reveals the whole number. At the seven requested sizes the tag
+  missed every mode label at the top. In Auto at 320×480, scroll halfway
+  (61 px). It crosses “guides” in the help text until the next scroll.
+  The separate speed, fuel and warning readings stay clear.
+* **Minor.** Finish the lesson, open Orbit, set Prograde to 10 at T+60
+  and add the burn. Scroll the editor to the top at
+  [320×568](V01-a7f9c0f7/orbit.jpg). The tag covers the value in the
+  partly exposed T+ input in both engines. The burn picker and From now
+  still show 0:01:00 above it. The number is easy to reach by scrolling.
+  At 1024×610 the tag meets the last letter of a partly visible Update
+  burn row. These cases share the [14 px sticky overlay](../../../../src/ui/scrollCue.css#L3).
+* In the tutorial, Review burn → Show control kept the fuel note and the
+  whole 44–50 px Execute button in view at all seven sizes in both engines.
+  The tag crossed the last 4 px of the button's right edge on the three
+  short portrait phones, clear of the wording. Halfway through the manual
+  plan at 390×844 and 1024×610 it overlapped 13–14 px of Execute. I did
+  not test firing through the tag. I saw no covered fuel warning or
+  Δv refusal with a 50,000 m/s draft. Executing the tutorial closes Orbit.
+  During ignition, neither engine showed a tag, a HUD overlap or a touch
+  target smaller than 44 px. Both reported the predicted and measured
+  gains of 35.4 km after the burn.
+* **Minor.** Open Flights → Upgrades at 390×844. At the top the tag
+  crosses the end of “thermal model” on the Heat shield card. Halfway
+  down (184 px) it obscures the end of the Jump drive level. In Flights
+  → New & saved flights → Landing at 320×480 halfway down (114 px),
+  it covers the end of “touchdown” but leaves −0.5 m/s readable.
+  Reproduced once in each engine. Scrolling on reveals each line.
+  In Missions → First light, the tag missed all complete instructions
+  at the seven requested sizes. All three menus had 14–15 px button
+  labels at 390×844 and at least 44 px control boxes at the sampled sizes.
+* In 354 observations per engine across the five panels, the tag
+  matched the presence of content below and disappeared at the end.
+  No tag covered a whole button's label. The arrow suggests scrolling,
+  but the high-contrast rectangle over Auto or a slider looks tappable.
+  I did not run a usability study with new pilots.
+
+### Flight controls and directions
+
+* **Minor — a wide, short window can put the camera button over the
+  speaker.** Start Earth, Fly silent, skip the lesson and resize to
+  1280×480. Tap the speaker centre (934,30). It switched Chase to cockpit
+  and left sound options closed, once in each engine. At
+  [1320×510](V01-a7f9c0f7/wide.jpg) both engines again hit the camera
+  at the speaker centre. The 44 px boxes overlap by 23 px. They were
+  separate at 844×390, 1024×480 and 1320×511. At short heights the
+  [speaker inset](../../../../src/audio/flightSound.css#L286) stays
+  324 px while [tighter navigation spacing](../../../../src/ui/hud.css#L1097)
+  ends above 1080 px. These rules predate this repair. I did not run an
+  older build for this observation.
+* Start Earth, skip the lesson, scan, collect and target the Moon.
+  Both engines showed Maps → Autopilot → Fly to… → Moon on every
+  requested size except 1366×768, where the direct Autopilot label
+  appears. Rotating 390×844 to 844×390 and back kept the path usable.
+  It also switched correctly at 1320×510 and 1320×511. I followed
+  the directions through Moon, engaged at 360×640, changed sizes with
+  guidance active and disengaged at 360×550 in both engines.
+* With the Moon selected, the phone Maps label was 11–12 px on a
+  44×44 px target. Flights was 12–14 px, objectives 12–13 px, fuel 16 px
+  and Maps menu choices 16 px. Disengage had a 70×44 px target on the
+  short portraits. At the seven requested sizes no measured HUD targets
+  were below 44 px, blocked at the tested corners or overlapping.
+* **The solar-resume expectation is fair.** At 1280×800 I measured a
+  44×44 px Autopilot icon with a zero-width label and a 92×44 px labelled
+  Maps button in both engines. The [test](../../../../tests/m6-onboarding/solar-resume.pw.ts#L17)
+  still requires the restored Mars target, hidden guidance and exact
+  review instruction. The added Maps prefix names the usable route.
+
+### Tests and limits
+
+* UI units passed 157/157. Port deck passed 19/19 per engine.
+* The five end-to-end specs were landing-controls, orbit-lesson,
+  flight-menus, compact-flight and autopilot-hud. Chromium passed 45/45.
+* I selected burn, guided-view, lesson-active, lesson-view except line 321,
+  portrait-guide, solar-resume and venus-return. Campaign, Stormwatch
+  and the four line 321 profiles were left to the lead. Both engines
+  passed all four burn cases. WebKit passed both Mars resume cases.
+* I ran independent groups in parallel, with one worker per group.
+  Sandbox configurations reused the servers on ports 4173 and 5173
+  and disabled end-to-end traces. I kept the committed time limits and
+  test assertions. No native device, Windows contrast theme, production
+  pilot or real account was used.
