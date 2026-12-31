@@ -202,7 +202,7 @@ Astra on the merged code, where Sign out can be tried with R05's `clerk.ts`:
 | --- | --- |
 | 1. A failed edit later overwrites a newer choice from another tab | Fix. New with the repair. |
 | 2. One touch of steering clears the Autopilot reminder | Fix. |
-| 3. On phones the advice names a button that is not on screen | Fix. `adaptAutopilotPath` already does this elsewhere. |
+| 3. On phones the advice names a button that is not on screen | Fix at integration with `adaptAutopilotPath` from the R01 branch. |
 | 4. Autopilot's coast to braking gets manual landing advice | Fix. |
 | 5. A save that never finishes blocks signing out | Fix. After the wait, warn and let the pilot choose. |
 
