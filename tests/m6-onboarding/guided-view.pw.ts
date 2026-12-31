@@ -44,7 +44,7 @@ async function departure(page: Page, offered: boolean) {
     expect((await page.evaluate(layout)).issues).toEqual([])
   }
   await opening(page, offered ? 'offer' : 'own', true)
-  await button('Open map').tap()
+  await button('Maps').tap()
   await page
     .locator('dialog.picker')
     .getByRole('button', { name: /^Autopilot/ })

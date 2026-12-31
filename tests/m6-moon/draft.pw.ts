@@ -21,7 +21,7 @@ test('Moon course respects manual edits, cancelled drafts and existing burns', a
   const ref = async () =>
     Number(/T₀ ([\d.]+) s/.exec((await panel.locator('.epochNote').textContent())!)?.[1])
   async function chart() {
-    await use('Open map')
+    await use('Maps')
     await press(page.getByRole('button', { name: /^Orbit/ }))
     await expect(panel.locator('.live')).toHaveText('Earth · Paused · Manual thrust 0%')
     await expect(forecast).toContainText('Forecast ready')

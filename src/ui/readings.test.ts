@@ -1,5 +1,5 @@
-import { expect, it } from 'vitest'
-import { countdown, key, measure } from './readings'
+import { expect, it, vi } from 'vitest'
+import { adaptAutopilotPath, countdown, key, measure } from './readings'
 
 it('uses SI units across ground, orbital and interplanetary regimes', () => {
   expect(measure(-3.25)).toBe('-3.25 m')
@@ -40,4 +40,67 @@ it('counts whole seconds to zero and drops to hours beyond a hundred days', () =
   expect(countdown(11178 * 86400 + 7.9 * 3600)).toBe('T− 11178 d 07 h')
   expect(countdown(NaN)).toBe('—')
   expect(countdown(Infinity)).toBe('—')
+})
+
+it('adapts Autopilot menu paths for nested and desktop toolbars without doubling Maps', () => {
+  expect(adaptAutopilotPath('Autopilot → Fly to… → Moon', true)).toBe(
+    'Maps → Autopilot → Fly to… → Moon',
+  )
+  expect(adaptAutopilotPath('Check Autopilot → Fly to… → Earth', true)).toBe(
+    'Check Maps → Autopilot → Fly to… → Earth',
+  )
+  expect(adaptAutopilotPath('Autopilot · Review course in Fly to…', true)).toBe(
+    'Maps → Autopilot · Review course in Fly to…',
+  )
+  expect(adaptAutopilotPath('Autopilot · Check a stop at Jupiter', true)).toBe(
+    'Maps → Autopilot · Check a stop at Jupiter',
+  )
+  expect(adaptAutopilotPath('Check Autopilot for Pe near 150 km', true)).toBe(
+    'Check Maps → Autopilot for Pe near 150 km',
+  )
+  expect(
+    adaptAutopilotPath('Two-body tug · Skip the coast, then use Autopilot → Fly to…', true),
+  ).toBe('Two-body tug · Skip the coast, then use Maps → Autopilot → Fly to…')
+  expect(adaptAutopilotPath('Maps → Autopilot → Coast to → Apoapsis.', true)).toBe(
+    'Maps → Autopilot → Coast to → Apoapsis.',
+  )
+  expect(adaptAutopilotPath('Preview in Autopilot. Engage to depart.', true)).toBe(
+    'Preview in Maps → Autopilot. Engage to depart.',
+  )
+  expect(adaptAutopilotPath('Autopilot engaged · steer to take over', true)).toBe(
+    'Autopilot engaged · steer to take over',
+  )
+  expect(adaptAutopilotPath('Autopilot · warp up to 10000×', true)).toBe(
+    'Autopilot · warp up to 10000×',
+  )
+  expect(adaptAutopilotPath('Autopilot → Fly to… → Moon', false)).toBe('Autopilot → Fly to… → Moon')
+  expect(adaptAutopilotPath('Maps → Autopilot → Coast to → Apoapsis.', false)).toBe(
+    'Autopilot → Coast to → Apoapsis.',
+  )
+})
+
+it('reuses a single MediaQueryList and skips matchMedia when text has no Autopilot', () => {
+  const original = globalThis.matchMedia
+  const mql = {
+    matches: true,
+    media: '(max-width: 1319px), (max-height: 510px)',
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  } as unknown as MediaQueryList
+  const spy = vi.fn(() => mql)
+  globalThis.matchMedia = spy
+  try {
+    for (let i = 0; i < 60; i++) {
+      expect(adaptAutopilotPath('Scan Earth')).toBe('Scan Earth')
+    }
+    expect(spy).toHaveBeenCalledTimes(0)
+    for (let i = 0; i < 60; i++) {
+      expect(adaptAutopilotPath('Autopilot → Fly to… → Moon')).toBe(
+        'Maps → Autopilot → Fly to… → Moon',
+      )
+    }
+    expect(spy).toHaveBeenCalledTimes(1)
+  } finally {
+    globalThis.matchMedia = original
+  }
 })

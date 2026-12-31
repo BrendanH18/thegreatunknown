@@ -45,6 +45,32 @@ test('load checks unsaved progress again on confirmation without waiting for a m
   expect(await actions(page)).toEqual([{ type: 'resumeVoyage', mode: 'sandbox' }])
 })
 
+test('save advice names the Autopilot button that the toolbar shows', async ({ page }) => {
+  const advice = 'At hover, choose Autopilot → Climb to orbit → Engage instead'
+  const nested = advice.replace('Autopilot', 'Maps → Autopilot')
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await page.goto(url)
+  const review = page.getByRole('alertdialog')
+  const menu = page.getByRole('dialog', { name: 'Flight menu' })
+  await update(page, { autosave: advice, notice: advice })
+  await page.evaluate((text) => window.flightMenu.setRisk(text), advice)
+  await button(page, 'Load Sandbox').click()
+  for (const [width, text] of [
+    [1280, nested],
+    [1440, advice],
+    [1280, nested],
+  ] as const) {
+    await page.setViewportSize({ width, height: 720 })
+    await expect(menu.locator('.autosave')).toHaveText(text)
+    await expect(menu.locator('.notice')).toHaveText(text)
+    await expect(review.locator('.risk')).toHaveText(text)
+    await expect(review).toHaveAccessibleDescription(new RegExp('(^| )' + text))
+  }
+  // The new wording is not a new risk, so one more press still loads.
+  await button(page, 'Load flight').click()
+  expect(await actions(page)).toEqual([{ type: 'resumeVoyage', mode: 'sandbox' }])
+})
+
 test('autosave status stays separate from work, errors and load controls', async ({ page }) => {
   await page.goto(url)
   const menu = page.getByRole('dialog', { name: 'Flight menu' })

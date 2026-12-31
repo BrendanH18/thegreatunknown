@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { expectCue, pressCue } from './scrollCue'
 import { touchViewport } from './touch'
 
 // The mouse and touch sequences can each pass 100 s on a slow CI runner.
@@ -42,7 +43,7 @@ test.describe('flight menus', () => {
     page,
   }) => {
     const target = page.getByRole('button', { name: 'Select target' })
-    const maps = page.getByRole('button', { name: 'Open map' })
+    const maps = page.getByRole('button', { name: 'Maps' })
     for (const trigger of [target, maps]) {
       await trigger.click()
       await page.keyboard.press('Escape')
@@ -80,7 +81,7 @@ test.describe('flight menus', () => {
     await page.keyboard.press('Home')
     await page.keyboard.press('Space')
     await fly(page, 'Select', 'chase')
-    await page.getByRole('button', { name: 'Open map' }).press('Enter')
+    await page.getByRole('button', { name: 'Maps' }).press('Enter')
     await page.keyboard.press('s')
     await expect(dialog.getByRole('button', { name: /^System/ })).toBeFocused()
     await page.keyboard.press('Enter')
@@ -97,7 +98,7 @@ test.describe('touch menus', () => {
   test('phone choices and landscape cancellation restore flight', async ({ page }, info) => {
     const picker = page.locator('dialog.picker')
     const target = page.getByRole('button', { name: 'Select target' })
-    const maps = page.getByRole('button', { name: 'Open map' })
+    const maps = page.getByRole('button', { name: 'Maps' })
     await target.tap()
     await expect(picker).toBeInViewport({ ratio: 1 })
     await page.screenshot({ path: info.outputPath('targets-phone.png') })
@@ -125,5 +126,91 @@ test.describe('touch menus', () => {
     await picker.getByRole('button', { name: /^System/ }).tap()
     await page.getByText('Return to flight', { exact: true }).tap()
     await fly(page, 'Moon', 'chase')
+  })
+
+  test('phone Maps label and Moon objective match the nested Autopilot path', async ({ page }) => {
+    const skip = page.locator('.lessonSkip')
+    if (await skip.isVisible().catch(() => false)) await skip.tap()
+    const silent = page.getByRole('button', { name: /Fly silent/i })
+    if (await silent.isVisible().catch(() => false)) await silent.tap()
+    const maps = page.getByRole('button', { name: 'Maps', exact: true })
+    await expect(maps).toBeVisible()
+    await expect(maps.locator('span')).toBeVisible()
+    // Survey Earth and collect orbital dust so the Moon transfer objective appears.
+    await page.locator('.scan').tap()
+    await expect(page.locator('.scan .surveyAction span')).toHaveText('Collect', {
+      timeout: 20_000,
+    })
+    await page.locator('.scan').tap()
+    await page.getByRole('button', { name: 'Select target' }).tap()
+    await page.getByRole('button', { name: 'Moon', exact: true }).tap()
+    const objective = page.locator('.objectiveText')
+    await page.setViewportSize({ width: 360, height: 640 })
+    await expect(objective).toHaveText('Maps → Autopilot → Fly to… → Moon', { timeout: 15_000 })
+    await expect(page.locator('.maps span')).toBeVisible()
+    const navFits = await page.locator('.tgu header nav').evaluate((nav) => {
+      const r = nav.getBoundingClientRect()
+      return r.right <= window.innerWidth + 1 && r.left >= 0
+    })
+    expect(navFits).toBe(true)
+    await page.setViewportSize({ width: 320, height: 568 })
+    await expect(page.locator('.maps span')).toBeVisible()
+    const narrowFits = await page.locator('.tgu header nav').evaluate((nav) => {
+      const r = nav.getBoundingClientRect()
+      return r.right <= window.innerWidth + 1 && r.left >= 0
+    })
+    expect(narrowFits).toBe(true)
+    // At 1280px the Autopilot button label is hidden, so the path still starts with Maps.
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await expect(objective).toHaveText('Maps → Autopilot → Fly to… → Moon')
+    // At 1366px Autopilot shows its own label, so the path starts directly with Autopilot.
+    await page.setViewportSize({ width: 1366, height: 768 })
+    await expect(objective).toHaveText('Autopilot → Fly to… → Moon')
+  })
+
+  test('the More cue floats over the landing tab, missions and upgrades', async ({
+    page,
+    browserName,
+  }) => {
+    const tap = (name: string) => page.getByRole('button', { name, exact: true }).tap()
+    const skip = page.locator('.lessonSkip')
+    if (await skip.isVisible().catch(() => false)) await skip.tap()
+    let shown = 0
+    for (const [item, dialog, scroller] of [
+      ['New & saved flights', '.flight-menu', '.flight-menu'],
+      ['Missions', '.mission-office', 'article'],
+      ['Upgrades', '.flight-journal', '.store'],
+    ] as const) {
+      await page.setViewportSize({ width: 390, height: 844 })
+      await tap('Flights')
+      await tap(item)
+      const panel = page.locator(dialog + '[open]')
+      await expect(panel).toBeVisible()
+      if (item === 'New & saved flights') await tap('Landing')
+      if (item === 'Missions') await panel.locator('.choices button').first().tap()
+      const list = item === 'New & saved flights' ? panel : panel.locator(scroller)
+      await expect(list).toBeVisible()
+      for (const [width, height] of [
+        [320, 480],
+        [360, 640],
+        [360, 670],
+        [844, 390],
+        [880, 540],
+        [1280, 800],
+      ] as const) {
+        const name = `${item} ${width}×${height}`
+        await page.setViewportSize({ width, height })
+        await list.evaluate((el) => el.scrollTo(0, 0))
+        const top = await expectCue(panel, scroller, name)
+        if (top.shown) shown++
+        if (width === 320)
+          await pressCue(page, list, panel.locator('.scrollCue'), browserName === 'chromium')
+        await list.evaluate((el) => el.scrollTo(0, el.scrollHeight))
+        expect((await expectCue(panel, scroller, name + ' end')).shown).toBe(false)
+      }
+      await page.keyboard.press('Escape')
+      await expect(panel).toHaveCount(0)
+    }
+    expect(shown).toBeGreaterThan(6)
   })
 })

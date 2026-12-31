@@ -6,10 +6,11 @@ import { jumpReserve, reserveWarning } from './jumpReserve'
 import { courseDraft } from './lunarDraft'
 import { assess, burnName, cost, delay, edit, problem } from './orbitPlan'
 import { orbitPlot, timeAt, type Track } from './orbitPlot'
-import { disable, measure, write } from './readings'
+import { attachScrollCue, disable, measure, write } from './readings'
 import type { LessonEditor } from './lesson'
 import './system.css'
 import './orbit.css'
+import './scrollCue.css'
 
 // The chart is recreated when reopened. Remember which delays have actually
 // elapsed in this flight. A restored plan with no history gets full precision.
@@ -97,6 +98,7 @@ const markup = `
     <p><span class="epochNote"></span> T+ is measured from the paused flight time. Velocity components in m/s. Forecast uses instantaneous burns, without atmospheric drag or manual thrust. Pe and Ap mark sampled periapsis and apoapsis. All radii from centre. Each patched conic is shown face-on in the direction of travel. The chart preserves sample radii and swept angles, omitting tilt between planes. Drag a square along the existing forecast or use the time field or slider. Ticks mark planned burns. The ring shows the draft until you apply it. ≈ marks a rounded delay or interpolation between samples.</p>
   </details>
   </div>
+  <div class="scrollCue" aria-hidden="true" hidden>More ↓</div>
 </aside>`
 
 function samePlan(nodes: readonly Burn[], plan: Burn[]) {
@@ -136,6 +138,7 @@ export function createOrbit(
   const warning = find('.jumpReserve')
   let reserve: ReturnType<typeof jumpReserve> = null
   const editor = find<HTMLElement>('.editor')
+  const scrollCue = attachScrollCue(editor, find<HTMLElement>('.scrollCue'))
   const tips = dialog.getElementsByClassName('lesson')
   const chartData = find<HTMLElement>('.chartData')
   const readings = dialog.querySelectorAll(
@@ -451,7 +454,10 @@ export function createOrbit(
   find('header button').focus()
 
   return {
-    dispose: chart.dispose,
+    dispose() {
+      scrollCue.dispose()
+      chart.dispose()
+    },
     lessonEditor(): LessonEditor {
       return (snapshot ??= Object.freeze({
         draft: dirty ? Object.freeze(draft()) : null,
@@ -675,6 +681,7 @@ export function createOrbit(
         )
       next = stamp + 200
       this.samples++
+      scrollCue.refresh()
     },
   }
 }

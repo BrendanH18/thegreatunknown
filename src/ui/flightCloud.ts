@@ -13,6 +13,7 @@ import {
   matchingPreviews,
   saveDescription as describe,
 } from './saveDescription'
+import { adaptAutopilotPath, followAutopilotPath } from './readings'
 import { tabCycle } from './tabCycle'
 
 export interface TransferMenu {
@@ -199,6 +200,7 @@ function openPanel(
   const cards = element('div')
   const body = element('div')
   const review = element('div', '', 'transfer-review')
+  followAutopilotPath(() => review.querySelectorAll('p, button'), signal)
   review.hidden = true
   const file = element('input')
   file.type = 'file'
@@ -343,7 +345,7 @@ function openPanel(
     const choices = element('div', '', 'transfer-buttons')
     const leaving = exit && !guard?.replacement ? guard?.leaving : undefined
     const risk = leaving?.warning(stalled) ?? ''
-    const description = risk ? risk + '\n\n' + detail : detail
+    const description = adaptAutopilotPath(risk ? risk + '\n\n' + detail : detail)
     review.replaceChildren(element('strong', heading), element('p', description), choices)
     const cancel = action(choices, 'Cancel', direct ? end : showBody)
     cancel.ariaDescription = heading + ' ' + description

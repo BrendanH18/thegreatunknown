@@ -24,7 +24,10 @@ test('a restored solar coast points back to the selected destination', async ({ 
   await expect(page.getByRole('button', { name: 'Select target' })).toHaveAccessibleDescription(
     'Mars',
   )
-  await expect(page.locator('.objectiveText')).toHaveText('Autopilot · Review course in Fly to…')
+  // At this width the Autopilot button is an unlabelled icon.
+  await expect(page.locator('.objectiveText')).toHaveText(
+    'Maps → Autopilot · Review course in Fly to…',
+  )
   await snap(page, 'solar-course')
 })
 

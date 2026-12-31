@@ -13,9 +13,10 @@ import type { SaveDetails } from '../game/saveDetails'
 import type { Service } from '../game/sandbox'
 import { solarSystem } from '../universe'
 import styles from './flightMenu.css?inline'
+import cueStyles from './scrollCue.css?inline'
 import { attachSpotCopy } from './copySpot'
 import { attachTransfers, checkExit, type TransferMenu } from './flightCloud'
-import { write } from './readings'
+import { adaptAutopilotPath, attachScrollCue, followAutopilotPath, write } from './readings'
 import {
   choiceDescription,
   flightNames as names,
@@ -176,6 +177,7 @@ const template = `
   <p class="tip"></p>
   <button class="primary practiceStart">Practice landing</button>
 </section>
+<div class="scrollCue" aria-hidden="true" hidden>More ↓</div>
 <dialog class="review" role="alertdialog">
   <h3></h3><p></p><p class="risk" hidden></p>
   <div class="line"><button autofocus>Cancel</button><button class="primary accept"></button></div>
@@ -350,7 +352,7 @@ export function createFlightMenu(
   menu.ariaLabel = 'Flight menu'
   menu.innerHTML = template
   const style = document.createElement('style')
-  style.textContent = styles
+  style.textContent = styles + cueStyles
   menu.prepend(style)
   const find = (selector: string) => menu.querySelector<HTMLElement>(selector)!
   const button = (selector: string) => menu.querySelector<HTMLButtonElement>(selector)!
@@ -425,6 +427,13 @@ export function createFlightMenu(
   }))
   const lifetime = new AbortController()
   const { signal } = lifetime
+  attachScrollCue(menu, find('.scrollCue'), signal, [
+    menu,
+    find('section'),
+    find('.newFlight'),
+    find('.practice'),
+  ])
+  followAutopilotPath(() => [autosave, notice, review, find('.review .risk')], signal)
   let sample: MenuSample
   const guard = transfers?.guard
   const entry = transfers && attachTransfers(root, find('section'), transfers, signal)
@@ -566,7 +575,7 @@ export function createFlightMenu(
   }
   function describeRisk(risk: string, loss: string) {
     const warning = find('.review .risk')
-    warning.textContent = [loss, risk].filter(Boolean).join('\n\n')
+    warning.textContent = adaptAutopilotPath([loss, risk].filter(Boolean).join('\n\n'))
     warning.hidden = !warning.textContent
     review.ariaDescription = [review.querySelector('p')!.textContent, warning.textContent]
       .filter(Boolean)
@@ -991,7 +1000,7 @@ export function createFlightMenu(
           ? names[value.mode] + ' restored. Load it or choose another flight.'
           : replaced
             ? 'Your open flight can no longer save. Check Saved flights or start a new flight.'
-            : (value.autosave ?? ''),
+            : adaptAutopilotPath(value.autosave ?? ''),
       )
       const busy = value.busy
       seed.disabled = busy
@@ -1065,13 +1074,11 @@ export function createFlightMenu(
         back.textContent = servicing ? 'Cancel service' : 'Return to flight'
       }
       validate()
-      notice.textContent = [
-        busy && 'Working…',
-        stale && 'Flight or save changed. Review again.',
-        value.notice,
-      ]
-        .filter(Boolean)
-        .join(' ')
+      notice.textContent = adaptAutopilotPath(
+        [busy && 'Working…', stale && 'Flight or save changed. Review again.', value.notice]
+          .filter(Boolean)
+          .join(' '),
+      )
       if (!menu.open) menu.showModal()
       if (collection) return
       // The restored file is not the running flight. Reinspect it before
@@ -1082,13 +1089,15 @@ export function createFlightMenu(
         const source = rows.find((item) => item.mode === header.mode)!.load
         if (!source.disabled && !detailsChanged(header, slotFor(value, header.mode))) {
           const message = `${names[header.mode]} restored. Choose Load to play it.`
-          notice.textContent = [
-            header !== restoredSlot && message,
-            separate && 'Your backup is unchanged. Your previous flight is in Preserved copies.',
-            value.notice,
-          ]
-            .filter(Boolean)
-            .join(' ')
+          notice.textContent = adaptAutopilotPath(
+            [
+              header !== restoredSlot && message,
+              separate && 'Your backup is unchanged. Your previous flight is in Preserved copies.',
+              value.notice,
+            ]
+              .filter(Boolean)
+              .join(' '),
+          )
           if (header === restoredSlot) back.focus()
           else source.focus()
           return

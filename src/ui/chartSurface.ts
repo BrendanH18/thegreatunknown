@@ -11,9 +11,14 @@ export function chartSurface(canvas: HTMLCanvasElement) {
   canvas.addEventListener('contextrestored', invalidate, options)
   document.fonts.addEventListener('loadingdone', invalidate, options)
   document.fonts.addEventListener('loadingerror', invalidate, options)
+  // Ink taken from the page changes with the system's contrast theme.
+  const forced = matchMedia('(forced-colors: active)')
+  for (const theme of [forced, matchMedia('(prefers-color-scheme: dark)')])
+    theme.addEventListener('change', invalidate, options)
 
   return {
     canvas,
+    forced,
     width: 0,
     height: 0,
     dpr: 0,

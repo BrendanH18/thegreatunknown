@@ -38,6 +38,21 @@
     width: min(460px, 100vw - var(--side) - max(env(safe-area-inset-right), var(--edge)));
     --available: calc(37dvh - var(--base));
   }
+  /* On a small screen a whole row of controls can end at the fold. Keep a
+     narrow foot under it for the More cue, mostly from the empty margin
+     below the deck, so that every key keeps its full target. */
+  @media (width < 760px) and (orientation: portrait), (width < 540px), (height < 450px) {
+    &:not(.ldPaused, .onFoot) {
+      --foot: 11px;
+      bottom: calc(var(--base) - 6px);
+      max-height: calc(var(--available) + var(--foot));
+      padding-bottom: var(--foot);
+      & .scrollCue {
+        bottom: calc(0px - var(--foot));
+        margin-block: calc(var(--foot) - 14px) calc(0px - var(--foot));
+      }
+    }
+  }
   &[hidden],
   & [hidden] {
     display: none !important;

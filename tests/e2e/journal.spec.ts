@@ -189,9 +189,16 @@ test('earned purchases require current review, show actual costs and deficits', 
   expect(await actions(page)).toEqual([])
   await engine.click()
   await expect(page.locator('dialog dialog')).toContainText('Remaining · 1 data · 2 resources')
-  await expect(page.locator('dialog dialog')).toContainText(
-    'The manual Orbit → Moon course assumes the stock engine. Autopilot → Fly to… → Moon still works.',
-  )
+  // Name the button that the toolbar shows, also when the window changes.
+  for (const [width, route] of [
+    [1280, 'engine. Maps → Autopilot → Fly to… → Moon still works.'],
+    [1440, 'engine. Autopilot → Fly to… → Moon still works.'],
+    [1280, 'engine. Maps → Autopilot → Fly to… → Moon still works.'],
+  ] as const) {
+    await page.setViewportSize({ width, height: 720 })
+    await expect(page.locator('dialog dialog')).toContainText(route)
+    await expect(page.locator('dialog dialog')).toHaveAccessibleDescription(route.replace('engine. ', '') new RegExp(route)new RegExp(route) new RegExp(route))
+  }
   await capture(page, 'review')
   await button(page, 'Buy upgrade').click()
   await expect(page.locator('.notice')).toHaveText('Main engine 1 · Spent 3 data and 1 resource')

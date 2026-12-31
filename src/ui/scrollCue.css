@@ -1,0 +1,26 @@
+/* Float over the last line in view. The margin cancels the height, so
+   showing or hiding the cue never moves or squeezes anything else. */
+.scrollCue {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  box-sizing: border-box;
+  flex: none;
+  width: fit-content;
+  height: 14px;
+  margin: -14px 0 0 auto;
+  padding: 0 8px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 14px;
+  white-space: nowrap;
+  /* The font's own box is taller than the tag and would catch presses. */
+  overflow: hidden;
+  color: var(--ice);
+  background: #0a1524;
+  border-radius: 6px 0 0;
+  pointer-events: auto;
+  touch-action: none;
+  user-select: none;
+  cursor: pointer;
+}

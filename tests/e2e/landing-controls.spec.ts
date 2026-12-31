@@ -1,6 +1,8 @@
 import { expect, test, type Page } from '@playwright/test'
 import { reachable } from '../m6-onboarding/view'
 import { open } from './lowDetail'
+import { expectCue, pressCue, watchPresses } from './scrollCue'
+import { contacts, point } from './touch'
 
 test.use({ hasTouch: true })
 
@@ -187,3 +189,187 @@ for (const landing of [false, true]) {
     }
   })
 }
+
+for (const sizes of [
+  [
+    [320, 480],
+    [320, 568],
+    [360, 550],
+  ],
+  [
+    [360, 670],
+    [390, 844],
+    [568, 320],
+  ],
+  [
+    [844, 390],
+    [880, 540],
+    [1024, 540],
+  ],
+  [
+    [1024, 610],
+    [1280, 800],
+  ],
+] as const)
+  test(`the landing cue takes no space at ${sizes.map((size) => size.join('×')).join(', ')}`, async ({
+    page,
+  }) => {
+    test.setTimeout(180_000)
+    await page.setViewportSize({ width: sizes[0][0], height: sizes[0][1] })
+    await open(page, '/play?seed=1&body=moon&lat=15&lon=112')
+    const deck = page.locator('.landingDeck:visible')
+    await expect(deck.locator('.ldBody')).toHaveText('Moon')
+    const auto = deck.locator('.ldAuto')
+    const header = () =>
+      deck.evaluate((el) =>
+        ['.ldFold', '.ldMark', '.ldCut', '.ldClose'].map((key) => {
+          const { x, y, width, height } = el.querySelector(key)!.getBoundingClientRect()
+          return [x, y, width, height].map((n) => Math.round(n))
+        }),
+      )
+    const scroll = (end: boolean) =>
+      deck.evaluate((el, end) => {
+        for (const node of [el, el.querySelector('.ldTools')!])
+          node.scrollTop = end ? node.scrollHeight : 0
+      }, end)
+    for (const [width, height] of sizes) {
+      await page.setViewportSize({ width, height })
+      for (const panel of ['Rate', 'Auto']) {
+        const name = `${width}×${height} ${panel}`
+        if (panel === 'Auto') await auto.tap()
+        await expect(auto).toHaveAttribute('aria-expanded', String(panel === 'Auto'))
+        await scroll(false)
+        const scroller = await deck.evaluate((el) =>
+          getComputedStyle(el).overflowY === 'auto' ? '.landingDeck' : '.ldTools',
+        )
+        const top = await expectCue(deck, scroller, name)
+        expect(top.covered, name).toEqual([])
+        expect.soft(top.cramped, name).toEqual([])
+        // The row of mode buttons keeps its whole height above the fold.
+        if (scroller === '.ldTools')
+          expect.soft(Math.min(...top.modes), name + ' mode buttons').toBeGreaterThan(43)
+        if (width < 540) await reachable(auto)
+        const place = await header()
+        await scroll(true)
+        const end = await expectCue(deck, scroller, name + ' end')
+        expect(end.shown, name + ' end').toBe(false)
+        expect(await header(), name).toEqual(place)
+        await scroll(false)
+        if (panel === 'Auto') await auto.tap()
+      }
+    }
+  })
+
+for (const [width, height] of [
+  [390, 844],
+  [844, 390],
+] as const)
+  test(`the landing cue turns the page without steering the ship at ${width}×${height}`, async ({
+    page,
+    browserName,
+  }) => {
+    test.setTimeout(180_000)
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.setViewportSize({ width, height })
+    await open(page, '/play?seed=1&body=moon&lat=15&lon=112')
+    const deck = page.locator('.landingDeck:visible')
+    const cue = deck.locator('.scrollCue')
+    const tools = deck.locator('.ldTools')
+    const power = deck.locator('.ldPower')
+    const targets = deck.locator('.ldAxes b')
+    const chromium = browserName === 'chromium'
+    const turn = () => tools.evaluate((el) => el.scrollTop)
+    await expect(power).toHaveText(/1[56]\.\d%/, { timeout: 60_000 })
+    await deck.locator('.ldRate').tap()
+    await expect(deck.locator('.ldStatus')).toHaveText('Rate assist')
+    await pressCue(page, tools, cue, chromium)
+    await expect(targets).toHaveText(['0.0', '0.0', '0.0'])
+    await expect(deck.locator('.ldStatus')).toHaveText('Rate assist')
+    await expect(power).toHaveText(/1[56]\.\d%/)
+
+    // A double tap that reaches the end must not press what it uncovers.
+    const quiet = await watchPresses(page)
+    const spot = await point(cue, 1)
+    await tools.evaluate((el) => (el.scrollTop = el.scrollHeight - el.clientHeight - 6))
+    await page.touchscreen.tap(spot.x, spot.y)
+    await page.touchscreen.tap(spot.x, spot.y)
+    await quiet()
+    await expect(targets).toHaveText(['0.0', '0.0', '0.0'])
+    await expect(cue).toBeHidden()
+
+    await deck.locator('.ldLevel').tap()
+    await expect(deck.locator('.ldStatus')).toHaveText('Level assist')
+    const trim = await power.innerText()
+    await pressCue(page, tools, cue, chromium)
+    await expect(power).toHaveText(trim)
+
+    // Hold Thrust on the keyboard, then with a pointer in the steering tray.
+    await page.locator('#space').focus()
+    await page.keyboard.down('Space')
+    await expect(power).toHaveText('100.0%')
+    await expect(cue).toBeVisible()
+    await page.touchscreen.tap(spot.x, spot.y)
+    await expect.poll(turn).toBeGreaterThan(20)
+    await expect(page.locator('#space')).toBeFocused()
+    await expect(power).toHaveText('100.0%')
+    await page.keyboard.up('Space')
+    await expect(power).toHaveText('0.0%')
+
+    await page.locator('.controls').tap()
+    const thrust = page.locator('.axes button[value=thrust]:visible')
+    async function heldTurn(press: (at: { x: number; y: number }) => Promise<unknown>) {
+      await tools.evaluate((el) => (el.scrollTop = 0))
+      await page.waitForTimeout(550)
+      await expect(cue).toBeVisible()
+      await expect(power).toHaveText('100.0%')
+      await press(await point(cue, 2))
+      await expect.poll(turn).toBeGreaterThan(20)
+      await expect(thrust).toHaveClass(/held/)
+      await expect(power).toHaveText('100.0%')
+    }
+    const { x, y } = await point(thrust, 1)
+    await page.mouse.move(x, y)
+    await page.mouse.down()
+    await heldTurn((at) => page.touchscreen.tap(at.x, at.y))
+    await page.mouse.up()
+    await expect(power).toHaveText('0.0%')
+    if (!chromium) return
+    const touch = await contacts(page)
+    const finger = await point(thrust, 1)
+    await touch('touchStart', finger)
+    await heldTurn(async (at) => {
+      const second = { ...at, id: 2 }
+      await touch('touchStart', finger, second)
+      await touch('touchEnd', second)
+    })
+    await touch('touchEnd', finger)
+    await expect(power).toHaveText('0.0%')
+  })
+
+test('the speaker and view buttons keep separate targets in short wide windows', async ({
+  page,
+}) => {
+  test.setTimeout(90_000)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await open(page)
+  await page.getByRole('button', { name: 'Fly silent' }).tap()
+  const speaker = page.getByRole('button', { name: /Sound options/ })
+  const view = page.locator('.cycleView:visible')
+  for (const [width, height] of [
+    [844, 390],
+    [1024, 480],
+    [1280, 480],
+    [1320, 510],
+    [1320, 511],
+  ] as const) {
+    await page.setViewportSize({ width, height })
+    await reachable(speaker)
+    await reachable(view)
+    const camera = await view.innerText()
+    await speaker.tap()
+    await expect(speaker).toHaveAttribute('aria-expanded', 'true')
+    await speaker.tap()
+    await expect(speaker).toHaveAttribute('aria-expanded', 'false')
+    expect(await view.innerText()).toBe(camera)
+  }
+})

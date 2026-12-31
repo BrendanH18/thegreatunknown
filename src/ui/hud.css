@@ -921,7 +921,7 @@
 }
 @media (max-width: 1080px), (max-height: 510px) {
   .tgu {
-    & nav span {
+    & nav :not(.maps) > span {
       display: none;
     }
     & .flight {
@@ -930,9 +930,22 @@
     & .state {
       grid-column: 1/-1;
     }
-    & .cycleView,
-    & .maps {
+    & .cycleView {
       padding: 0;
+    }
+    & .maps {
+      flex-direction: column;
+      gap: 0;
+      padding: 0 2px;
+      & svg {
+        width: 20px;
+        height: 20px;
+      }
+      & span {
+        font-size: 11px;
+        font-weight: 600;
+        line-height: 1.1;
+      }
     }
   }
 }
@@ -1081,7 +1094,7 @@
 }
 
 /* Keep the Flights label even when the other tools collapse to icons. */
-@media (max-width: 1080px) {
+@media (max-width: 1080px), (max-height: 510px) {
   .tgu:has(.flights) {
     & nav {
       gap: 2px;
@@ -1143,6 +1156,12 @@
       }
       &:has(.flights) .flights {
         width: 44px;
+        font-size: 12px;
+      }
+      & .maps svg {
+        display: none;
+      }
+      & .maps span {
         font-size: 12px;
       }
     }

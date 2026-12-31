@@ -2,7 +2,7 @@ import type { Binding, Bindings } from '../core/contracts'
 import type { createTutorial, LessonSignals } from '../game/tutorial'
 import { focusFlight } from './menus'
 import { altitudePlot } from './orbitAltitude'
-import { key } from './readings'
+import { adaptAutopilotPath, autopilotNested, key } from './readings'
 import { flightPress } from './touch'
 
 export type LessonEditor = Readonly<Pick<LessonSignals, 'draft' | 'canExecute' | 'newBurn'>>
@@ -234,10 +234,12 @@ export function lessonView(
   let changes = 0
   let coarse: boolean | undefined
   let short = false
+  let nested = autopilotNested()
   // Rebuild the measured result on rotation too. A change of viewport
   // must not replace the gain with the generic completion cue.
   function briefing(name: string, hint: Hint | null, text: string, note: string, compact: boolean) {
     short = compact
+    nested = autopilotNested()
     if (compact) box.dataset.tip = name
     else delete box.dataset.tip
     const part = hint && phase[hint.stage]
@@ -256,7 +258,7 @@ export function lessonView(
       else if (!compact) note += ' ' + completed[1]
     }
     title.textContent = text
-    reason.textContent = note
+    reason.textContent = adaptAutopilotPath(note, nested)
   }
   function instruct(hint: Hint | null) {
     coarse = pointer?.matches
@@ -329,8 +331,8 @@ export function lessonView(
       actual === (values?.actual ?? 0)
     ) {
       // A new tip or pointer must not cancel a held Skip or move keyboard focus.
-      if (short !== !!tip) briefing(tipName, hint, headline, note, !!tip)
-      else if (note !== lastExplanation) reason.textContent = lastExplanation = note
+      if (short !== !!tip || nested !== autopilotNested() || note !== lastExplanation)
+        briefing(tipName, hint, headline, note, !!tip)
       if (coarse !== pointer?.matches) instruct(hint)
       return
     }

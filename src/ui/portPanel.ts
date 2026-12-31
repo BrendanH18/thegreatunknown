@@ -20,7 +20,7 @@ import {
 } from '../core/ports'
 import { relayDiscountPercent, spectrometerBonusPercent } from '../game/payload'
 import { portInput } from './portInput'
-import { measure, writeReading } from './readings'
+import { adaptAutopilotPath, measure, onAutopilotPathChange, writeReading } from './readings'
 import styles from './portPanel.css?inline'
 
 const effects: Record<Payload, string> = {
@@ -373,6 +373,10 @@ export function createPortPanel(
   for (const element of [body, tools, bay, limit, tip, message, hint, gamepad, find('Period')])
     overflow.observe(element)
   body.addEventListener('scroll', scrollHint, { passive: true, signal: lifetime.signal })
+  onAutopilotPathChange(() => {
+    if (!deck.hidden && deck.classList.contains('highOrbit'))
+      writeReading(route, adaptAutopilotPath(highHint))
+  }, lifetime.signal)
   function send(c: PortCommand) {
     commands++
     if (c.type !== 'move') next = 0
@@ -577,7 +581,10 @@ export function createPortPanel(
         if (trip) guardConfirmation()
         writeReading(cancel, high ? 'Cancel' : trip?.tow ? 'Cancel tow' : 'Cancel transfer')
         writeReading(tripTitle, high ? highTitle : trip?.tow ? 'Station tow' : 'Two-burn transfer')
-        writeReading(route, high ? highHint : trip?.tow ? towHint : transferHint)
+        writeReading(
+          route,
+          high ? adaptAutopilotPath(highHint) : trip?.tow ? towHint : transferHint,
+        )
         writeReading(deltaLabel, high || trip?.tow ? 'Tug Δv' : 'Δv')
         period.hidden = !port || berth || !!trip
         if (port)

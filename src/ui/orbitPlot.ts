@@ -162,6 +162,10 @@ function plot(
   const gold = safe ? '#ffeb80' : '#ffc477'
   const blue = safe ? '#9bedff' : '#84d7ff'
   const ice = '#d6e9fc'
+  // The page behind the chart follows a forced theme. The body's core and
+  // the callouts keep their own dark backing, so ink on those stays ice.
+  const forced = surface.forced.matches
+  const ink = forced ? getComputedStyle(canvas).color : ice
   const points = flight.trajectory!.points
   const { first, last } = leg
   const { vertices: local, near } = unfold(points, leg, -Math.atan2(h * 0.68, w))
@@ -215,12 +219,19 @@ function plot(
   limb.addColorStop(1, tint + 'ab')
   g.fillStyle = limb
   g.fill()
-  g.strokeStyle = ice
+  g.strokeStyle = ink
   g.stroke()
-  g.fillStyle = ice
   g.textAlign = 'center'
   g.font = '500 15px system-ui'
-  if (g.measureText(body.name).width < r * 1.5) g.fillText(body.name, cx, cy + 5)
+  const span = g.measureText(body.name).width
+  if (span < r * 1.5) {
+    if (forced) {
+      g.fillStyle = '#071628'
+      g.fillRect(cx - span / 2 - 6, cy - 11, span + 12, 22)
+    }
+    g.fillStyle = ice
+    g.fillText(body.name, cx, cy + 5)
+  }
 
   const labels: { x: number; y: number; text: string; color: string }[] = []
   function mark(i: number, text: string, color: string) {
@@ -345,7 +356,7 @@ function plot(
     }
   }
   g.lineWidth = 1
-  g.strokeStyle = g.fillStyle = ice
+  g.strokeStyle = g.fillStyle = ink
   g.textAlign = 'right'
   const value = measure(metres).replace(/\.0+ /, ' ')
   g.fillText(value, w - 16, h - 21)

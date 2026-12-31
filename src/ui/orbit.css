@@ -194,25 +194,27 @@
     cursor: pointer;
     margin: 0;
     padding: 0;
-    border: none;
     width: 100%;
     display: block;
-    appearance: none;
-    background: linear-gradient(var(--ice), var(--ice)) center/100% 2px no-repeat;
     touch-action: pan-y;
-  }
-  & input[type='range']::-webkit-slider-thumb {
-    appearance: none;
-    width: 18px;
-    height: 18px;
-    border-radius: 50%;
-    background: var(--accent);
-  }
-  & input[type='range']::-moz-range-thumb {
-    background: var(--accent);
-    border: 0;
-    width: 18px;
-    height: 18px;
+    @media (forced-colors: none) {
+      border: none;
+      appearance: none;
+      background: linear-gradient(var(--ice), var(--ice)) center/100% 2px no-repeat;
+      &::-webkit-slider-thumb {
+        appearance: none;
+        width: 18px;
+        height: 18px;
+        border-radius: 50%;
+        background: var(--accent);
+      }
+      &::-moz-range-thumb {
+        background: var(--accent);
+        border: 0;
+        width: 18px;
+        height: 18px;
+      }
+    }
   }
   & :is(input, select, button):disabled {
     opacity: 1;
@@ -643,7 +645,21 @@
     }
   }
 }
-.tgu-system.tgu-orbit:has(.lesson) {
+.tgu-system.tgu-orbit:has(.lesson[data-stage='replay']) {
+  & header {
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  & .lesson {
+    order: 1;
+    margin-left: auto;
+  }
+  & header > button {
+    order: 2;
+    flex: none;
+  }
+}
+.tgu-system.tgu-orbit:has(.lesson:not([data-stage='replay'])) {
   --gold: #ffc477;
   & header {
     gap: 10px;

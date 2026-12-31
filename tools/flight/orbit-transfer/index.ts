@@ -13,6 +13,7 @@ import { same } from '../earth-support/rig'
 import * as receiver from '../flying-return'
 import type { Live, Publication } from '../flying-return'
 import { installReturn } from '../../../src/ui/menuReturn'
+import { adaptAutopilotPath, followAutopilotPath } from '../../../src/ui/readings'
 import { flightNames } from '../../../src/ui/saveDescription'
 import { flightPath, recovery, restart } from './recovery'
 
@@ -163,6 +164,7 @@ function install(stop: (() => void) | undefined, signal: AbortSignal) {
   document.body.append(panel)
   const events = new AbortController()
   const options = { signal: events.signal }
+  followAutopilotPath(() => [info], events.signal)
   let pending: Offer | undefined
   let requested: 'prepare' | 'claim' | undefined
   let shown: Stamp | undefined, bound: Source | undefined
@@ -207,7 +209,7 @@ function install(stop: (() => void) | undefined, signal: AbortSignal) {
     if (key === 'off') panel.close()
     description = message
     reviewed = key === 'restart' || key === 'prepared' ? (bound?.leaving?.warning() ?? '') : ''
-    info.textContent = reviewed ? reviewed + ' ' + message : message
+    info.textContent = adaptAutopilotPath(reviewed ? reviewed + ' ' + message : message)
     // Withdraw the old element. A delayed activation must not become the
     // next command, even when the panel is in the same place.
     const next = document.createElement('button')
@@ -228,7 +230,7 @@ function install(stop: (() => void) | undefined, signal: AbortSignal) {
     const loss = bound?.leaving?.warning() ?? ''
     if (loss === reviewed) return false
     reviewed = loss
-    info.textContent = loss ? loss + ' ' + description : description
+    info.textContent = adaptAutopilotPath(loss ? loss + ' ' + description : description)
     cancel.textContent = loss || stage === 'prepared' ? 'Cancel' : 'Back'
     cancel.focus()
     return true
@@ -241,13 +243,15 @@ function install(stop: (() => void) | undefined, signal: AbortSignal) {
       await bound?.leaving?.wait(AbortSignal.timeout(5000))
     } catch {
       if (command === button) {
-        info.textContent = [
-          reviewed,
-          description,
-          'Autosave is taking longer than expected. Try again or cancel to stay in orbit.',
-        ]
-          .filter(Boolean)
-          .join(' ')
+        info.textContent = adaptAutopilotPath(
+          [
+            reviewed,
+            description,
+            'Autosave is taking longer than expected. Try again or cancel to stay in orbit.',
+          ]
+            .filter(Boolean)
+            .join(' '),
+        )
         cancel.focus()
       }
       return
