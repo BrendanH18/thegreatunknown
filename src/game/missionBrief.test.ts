@@ -822,6 +822,31 @@ it('prices the landing as well as the launch before offering fieldwork', () => {
   expect(describeField('venus', 'sandbox')).toBeUndefined()
 })
 
+it.each([
+  ['moon', 'Refuel at Far Lantern before descent', 'refuel at Far Lantern'],
+  ['mars', 'No return to orbit on this fuel · See Missions', 'Refuel at a station first'],
+] as const)('sends a low tank above %s to its station before the landing', (id, hud, brief) => {
+  const at = (fuel: number, altitude: number) => {
+    const flight = orbit(id, altitude)
+    const crew = fieldAt(id, { ...flight, ship: { ...flight.ship, fuel } }, 'sol', 0)
+    const active = { ...mission('field'), bodyId: id, fromId: id }
+    return { ...crew, samples: [], landingOpen: false, ledger: { active, reports: [] } }
+  }
+  for (const altitude of [200_000, 250_000]) {
+    for (const fuel of [600, 2500]) {
+      const crew = at(fuel, altitude)
+      expect(missionHint(crew)).toBe(hud)
+      expect(board(crew).active!.description).toContain('cannot return to orbit on the fuel aboard')
+      expect(board(crew).active!.description).toContain(brief)
+    }
+    expect(missionHint(at(18_000, altitude))).toMatch(/^Land /)
+    expect(board(at(18_000, altitude)).active!.description).not.toContain('cannot return')
+    // The station is here, so the work stays on offer.
+    const offers = board({ ...at(600, altitude), ledger: { active: null, reports: [] } }).offers
+    expect(offers.some((o) => o.kind === 'field')).toBe(true)
+  }
+})
+
 it('prices only what is left once the ship is down or close to it', () => {
   const field = (flight: Flight, mode: 'sol' | 'sandbox') => {
     const s = fieldAt(flight.primary.body.id, flight, mode, 3)

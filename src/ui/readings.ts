@@ -91,7 +91,7 @@ export function adaptAutopilotPath(text: string, nested?: boolean) {
       .replace(/(?<!Maps → )Autopilot (?=→|· (?:Review|Check)|for )/g, 'Maps → Autopilot ')
       .replace(/(?<!Maps → )in Autopilot\b/g, 'in Maps → Autopilot')
   }
-  return text.replace(/Maps → Autopilot →/g, 'Autopilot →')
+  return text.replace(/Maps → Autopilot\b/g, 'Autopilot')
 }
 
 /** Keep Autopilot directions already on screen in step with the toolbar. */

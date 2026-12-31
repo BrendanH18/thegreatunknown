@@ -422,8 +422,13 @@ export function buildMissionBoard(
     // Warn about a landing only while there is still a sample to land for.
     if (here && next === 'sample') {
       warning = returnWarning(scene)
-      if (!warning && bodyId === 'moon' && !completed && !flight.ship.landed)
-        warning =
+      if (
+        bodyId === 'moon' &&
+        !completed &&
+        !flight.ship.landed &&
+        (!warning || returnRoute(scene).refuel)
+      )
+        warning +=
           ' For a lunar round trip, refuel at Far Lantern, move clear and use Autopilot → Change altitude to reach a 104 km orbit.'
     }
     if (m && next === 'orbit') warning = wayBack(scene, m, destination, system)
@@ -481,7 +486,10 @@ function fieldHint(scene: MissionScene, m: Mission) {
     if (inOrbit(flight)) {
       const { via, refuel, engine, tight } = returnRoute(scene)
       if (via === 'none') return 'Don’t land · No way back to orbit'
-      if (refuel) return 'No return to orbit on this fuel · See Missions'
+      if (refuel)
+        return m.bodyId === 'moon'
+          ? 'Refuel at Far Lantern before descent'
+          : 'No return to orbit on this fuel · See Missions'
       if (via !== 'orbit' || engine > scene.journal.upgrades.engine)
         return 'No return to orbit on one tank · See Missions'
       if (tight) return 'Tight fuel for the return · See Missions'

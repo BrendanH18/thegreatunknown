@@ -605,12 +605,12 @@ function bestTank({ sources, primary, ship }: Flight) {
 export function returnRoute(scene: MissionScene): ReturnRoute {
   const { flight, journal } = scene
   const { ship } = flight
-  const { body } = flight.primary
   const none: ReturnRoute = { via: 'none', engine: 0, drive: 0 }
   const sandbox = journal.mode === 'sandbox'
   const sol = flight.sources[0]?.body.id === 'sun'
   const clear = aboveGround(flight)
-  const service = clear && (sandbox || (sol && portIds.some((id) => id === body.id)))
+  // Sandbox refuels anywhere up here. A station fills only a ship that docks.
+  const service = clear && sandbox
   const aboard = service ? tankKg : Math.min(tankKg, ship.fuel)
   const route = routeWith(scene, aboard, service && ship.fuel < tankKg)
   // Another tank is easier to come by than another engine.

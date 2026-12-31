@@ -74,6 +74,13 @@ it('adapts Autopilot menu paths for nested and desktop toolbars without doubling
     'Autopilot · warp up to 10000×',
   )
   expect(adaptAutopilotPath('Autopilot → Fly to… → Moon', false)).toBe('Autopilot → Fly to… → Moon')
+  // Whatever a narrow toolbar rewrites, a wide one gets back.
+  for (const text of [
+    'Preview in Autopilot. Engage to depart.',
+    'Autopilot · Review course in Fly to…',
+    'Check Autopilot for Pe near 150 km',
+  ])
+    expect(adaptAutopilotPath(adaptAutopilotPath(text, true), false)).toBe(text)
   expect(adaptAutopilotPath('Maps → Autopilot → Coast to → Apoapsis.', false)).toBe(
     'Autopilot → Coast to → Apoapsis.',
   )
