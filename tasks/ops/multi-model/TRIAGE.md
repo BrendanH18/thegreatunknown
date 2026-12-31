@@ -217,6 +217,11 @@ Opus makes this last one. Astra stays the reviewer.
 | Chart ink in light forced colours, and after a theme switch | Fix. |
 | Journal confirmation shows raw Autopilot directions once R07 lands | At integration. |
 
+Opus answered all four at `a7f9c0f7`. More is now a floating tag that takes no
+space, and the chart follows a forced theme. V01 (Astra) decides on the merge.
+Three long onboarding flights ran past their limits in the builder's sandbox.
+The lead times them on this build and on `891ea1cc`, each alone.
+
 ## R04 review (V04, Astra)
 
 Changes needed at `99605e22`. M04.3, M05.6, M12.1 and M02.2 are fixed, M04.1,
