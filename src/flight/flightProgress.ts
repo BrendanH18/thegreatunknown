@@ -96,14 +96,14 @@ export function flightProgress(
   // powered descent cuts thrust, and a held hover never touches down.
   function saveAdvice(reason: string) {
     const auto = t.autopilot
-    if (auto?.busy) {
+    if (auto?.engaged) {
       const { request, label } = auto.display
-      if (request?.program === 'descend' && label === 'Descent') {
+      if (request?.program === 'descend' && (label === 'Descent' || label === 'Coast to braking')) {
         if (t.landing?.assisted)
           return 'Let Approach reach a low hover. Over clear ground, choose Landing controls → Rate → Settle −0.5'
         return 'Keep Autopilot on. At hover, choose Autopilot → Climb to orbit → Engage instead'
       }
-      return 'Keep Autopilot on until the manoeuvre finishes'
+      if (auto.busy) return 'Keep Autopilot on until the manoeuvre finishes'
     }
     if (t.landing?.ascending) return 'Let the climb finish in orbit'
     if (t.landing?.hovering || t.landing?.approaching)
@@ -560,11 +560,17 @@ export function flightProgress(
     inspected(header: SlotHeader) {
       if (header.revision !== slot.revision) stopStaleFlight()
     },
-    leaveWarning() {
+    leaveWarning(stalled = false) {
       if (!dirty || t.endCause) return ''
       const loss = rewardGeneration
         ? 'You’ll lose any unsaved survey data and samples.'
         : 'You’ll lose flight progress since the last autosave.'
+      if (stalled && active)
+        return (
+          'Autosave has not finished. ' +
+          loss +
+          ' Cancel to keep waiting or confirm again to leave.'
+        )
       if (!player.current())
         return loss + ' Cancel and switch back to this pilot to resume autosaving.'
       if (conflict) return loss + ' This tab can no longer save. Cancel to stay here.'

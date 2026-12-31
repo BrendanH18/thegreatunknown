@@ -127,18 +127,25 @@ export function connectJourney(
   function observe() {
     log.observe()
     progress?.observe()
-    if (
-      interruptedTrip &&
-      (t.autopilot?.engaged ||
+    if (interruptedTrip) {
+      // Attitude control also consumes fuel. Only thrust that moves
+      // the ship changes the trajectory of the remembered trip.
+      const { throttle, strafe, lift, surge } = t.nav.controls
+      const burn = t.ship.fuel < interruptedTrip.fuel && (throttle || strafe || lift || surge)
+      if (
+        t.autopilot?.engaged ||
         t.nav.target !== interruptedTrip.target ||
         t.nav.nodes !== interruptedTrip.nodes ||
-        t.ship.fuel !== interruptedTrip.fuel ||
-        t.ship.frameId !== interruptedTrip.frame)
-    )
-      interruptedTrip = undefined
+        burn ||
+        t.ship.frameId !== interruptedTrip.frame
+      )
+        interruptedTrip = undefined
+      else interruptedTrip.fuel = t.ship.fuel
+    }
   }
   const leaving = {
-    warning: () => (guard.replacement ? '' : (progress?.leaveWarning() ?? '')),
+    warning: (stalled = false) =>
+      guard.replacement ? '' : (progress?.leaveWarning(stalled) ?? ''),
     wait: (signal: AbortSignal) => (guard.replacement ? undefined : progress?.wait(signal)),
   }
   const office = missionOffice(
@@ -411,7 +418,6 @@ export function connectJourney(
 
   async function settle(owner: AbortController, previous?: Promise<void>, a?: Request) {
     const switching = a?.type === 'new' || a?.type === 'resumeVoyage'
-    const reviewed = switching && leaving.warning()
     // The archive releases its per-mode lock in a finally block. A list
     // can be closed and reopened in the very same browser event.
     if (previous) await previous
@@ -425,17 +431,13 @@ export function connectJourney(
     )
     const signal = AbortSignal.any([owner.signal, deadline.signal])
     try {
-      // Let the last verified write release the per-mode archive before
-      // inspecting it or exchanging scenes. Never wait for the network.
-      if (progress) {
-        await leaving.wait(signal)
+      // Live switches already waited in their cancellable confirmation.
+      // Keep New flight reachable if the active slot never releases.
+      if (progress && !switching) {
+        if (!a)
+          await leaving.wait(AbortSignal.any([signal, AbortSignal.timeout(5000)]))?.catch(() => {})
+        else await leaving.wait(signal)
         signal.throwIfAborted()
-        // A failed final write must not turn a safe confirmation into consent
-        // to discard progress. Ask for a fresh review in the still-open menu.
-        if (switching && reviewed !== leaving.warning()) {
-          if (a.type === 'new') await inspect(signal)
-          throw new SceneRefusal('Autosave changed · review the flight again')
-        }
       }
       let text: string
       // Try again can cancel the initial inspection. Protect the copy even

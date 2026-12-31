@@ -110,7 +110,7 @@ function prefersReducedMotion() {
   return globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
 }
 
-function storedSettings() {
+export function storedSettings() {
   try {
     const raw = localStorage.getItem(storageKey)
     if (raw && raw.length <= 4096) {

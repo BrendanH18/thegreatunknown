@@ -26,10 +26,34 @@ export interface TransferMenu {
 export interface RestoreGuard {
   readonly mode: Mode
   readonly revision: number | undefined
-  readonly leaving?: { warning(): string; wait(signal: AbortSignal): Promise<void> | undefined }
+  readonly leaving?: {
+    warning(stalled?: boolean): string
+    wait(signal: AbortSignal): Promise<void> | undefined
+  }
   writing: boolean
   /** A batch transfer or a conflict can change the slot without returning a header. */
   replacement?: SlotHeader | 'check'
+}
+
+// The second decision belongs to this confirmation alone. A late receipt
+// can change the warning again, including while the pilot reads it.
+export async function checkExit(
+  leaving: NonNullable<RestoreGuard['leaving']>,
+  reviewed: string,
+  stalled: boolean,
+  signal: AbortSignal,
+) {
+  if (leaving.warning(stalled) !== reviewed) return { loss: leaving.warning(), stalled: false }
+  if (stalled) return
+  const deadline = AbortSignal.timeout(5000)
+  try {
+    await leaving.wait(AbortSignal.any([signal, deadline]))
+  } catch {
+    if (!deadline.aborted || signal.aborted) return { loss: leaving.warning(), stalled: false }
+    return { loss: leaving.warning(true), stalled: true }
+  }
+  const loss = leaving.warning()
+  if (loss !== reviewed) return { loss, stalled: false }
 }
 
 type LocalCopy = { type: 'backup' } | { type: 'retry'; digest: string }
@@ -310,39 +334,32 @@ function openPanel(
     label: string,
     apply: () => Promise<void>,
     exit?: 'account' | 'replace',
-    notice = '',
+    stalled = false,
   ) {
     if (signal.aborted) return
-    report(notice)
+    report('')
     body.hidden = true
     review.hidden = false
     const choices = element('div', '', 'transfer-buttons')
     const leaving = exit && !guard?.replacement ? guard?.leaving : undefined
-    const risk = leaving?.warning() ?? ''
+    const risk = leaving?.warning(stalled) ?? ''
     const description = risk ? risk + '\n\n' + detail : detail
     review.replaceChildren(element('strong', heading), element('p', description), choices)
     const cancel = action(choices, 'Cancel', direct ? end : showBody)
     cancel.ariaDescription = heading + ' ' + description
-    function reviewAgain(message = '') {
-      confirm(heading, detail, label, apply, exit, message)
+    async function accept() {
+      if (leaving) {
+        if (proceed.disabled) return
+        proceed.disabled = true
+        cancel.focus()
+        const changed = await checkExit(leaving, risk, stalled, signal)
+        if (signal.aborted || !review.contains(proceed)) return
+        if (changed) return confirm(heading, detail, label, apply, exit, changed.stalled)
+      }
+      return perform(apply, exit === 'account')
     }
-    function accept() {
-      if (leaving && leaving.warning() !== risk) return reviewAgain()
-      return perform(async () => {
-        if (leaving) {
-          const until = AbortSignal.any([signal, AbortSignal.timeout(5000)])
-          try {
-            await leaving.wait(until)
-            until.throwIfAborted()
-          } catch {
-            return reviewAgain('Autosave has not finished. Try again or cancel to keep flying.')
-          }
-          if (leaving.warning() !== risk) return reviewAgain()
-        }
-        await apply()
-      }, exit === 'account')
-    }
-    action(choices, label, accept, true).ariaDescription = description
+    const proceed = action(choices, label, accept, true)
+    proceed.ariaDescription = description
     dialog.scrollTop = 0
     cancel.focus()
   }

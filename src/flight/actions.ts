@@ -1,6 +1,6 @@
 import { retiring } from '../../tools/flight/orbit-transfer/index'
 import { defaultSettings } from '../core'
-import { mergeSettings, resolveBindings } from '../core/settings'
+import { mergeSettings, resolveBindings, storedSettings } from '../core/settings'
 import type {
   Action,
   AutopilotRequest,
@@ -145,7 +145,9 @@ export function createActions(t: Ticks, io: IO) {
   }
   function syncSettings(next: Settings) {
     if (!unsavedSince) return applySettings(next)
-    applySettings(mergeSettings(unsavedSince, settings, next))
+    // The other tab's newer edits take precedence, including both ends
+    // of a key swap. Keep our failed edits to everything else.
+    applySettings(mergeSettings(unsavedSince, next, settings))
     unsavedSince = next
   }
   function note(text: string, cue: Parameters<CockpitAudio['cue']>[0] = 'select', seconds = 4) {
@@ -415,10 +417,14 @@ export function createActions(t: Ticks, io: IO) {
     if (a.type === 'settings') {
       const updated = applyPatch(settings, a.patch)
       if (!updated) return note('Invalid flight settings', 'alert')
-      const next = isolated ? updated : mergeSettings(unsavedSince ?? settings, updated)
+      // A storage event may still be queued. Resolve the older changes
+      // first, then apply only what the pilot has just edited.
+      const device = !isolated && storedSettings()
+      const base = device && unsavedSince ? mergeSettings(unsavedSince, device, settings) : device
+      const next = base ? mergeSettings(settings, updated, base) : updated
       if (!isolated && !io.store(next)) {
-        unsavedSince ??= { ...settings }
-        applySettings(updated)
+        unsavedSince = device || unsavedSince || { ...settings }
+        applySettings(next)
         note('Settings changed for this flight only', 'alert')
       } else {
         unsavedSince = undefined

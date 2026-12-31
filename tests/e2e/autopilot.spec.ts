@@ -207,6 +207,16 @@ test.describe('desktop', () => {
     await expect(notice).toBeInViewport({ ratio: 1 })
     await page.screenshot({ path: test.info().outputPath('resume-phone.png') })
     await expect(notice).not.toHaveText(/Autopilot off/i, { timeout: 20_000 })
+    // Manoeuvring jets use fuel even while turning in place.
+    const mass = page.locator('.mass')
+    const before = await mass.innerText()
+    await page.keyboard.down('a')
+    try {
+      await expect(mass).not.toHaveText(before)
+    } finally {
+      await page.keyboard.up('a')
+    }
+    await page.keyboard.press('p')
     await page.getByRole('button', { name: 'Flights', exact: true }).click()
     await page.getByRole('button', { name: 'New & saved flights' }).click()
     await expect(page.locator('.flight-menu .notice')).toContainText(/Autopilot off.*Moon/i)
