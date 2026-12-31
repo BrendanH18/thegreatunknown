@@ -40,6 +40,8 @@ import { readDock } from './ports'
 import { add, cross, inner, norm, sub, times, unit } from './vectors'
 
 const turn = Math.PI * 2
+export const tooFastForTug = 'Too fast for the tug'
+export const tooLowForTug = 'Too low for the tug'
 // Enclose the station's 55 m radius, 42 m deep hull and the approaching ship.
 const keepOut = Math.hypot(55, 42) + 12
 const refuse = (message: string) => ({ ok: false as const, message })
@@ -416,12 +418,14 @@ export const planMeeting: PlanMeeting = (system, port, ship, time, level, depart
     if (departure === 'highOrbit') return highOrbit(ship, time, port, now, primary, moons)
     const range = norm(sub(ship.position, now.position))
     if (range <= pilotRange) return refuse('Within 1 km · use approach controls')
-    if (radial(ship)) return refuse('Establish an orbit before transfer')
+    if (radial(ship)) {
+      // No orbital plane. A radial coast either escapes or falls straight back.
+      const energy = inner(ship.velocity, ship.velocity) / 2 - mu / norm(ship.position)
+      return refuse(energy >= -mu / primary.soi ? tooFastForTug : tooLowForTug)
+    }
     const orbit = conic(ship, mu)
-    if (orbit.apoapsis === null || !(orbit.apoapsis < primary.soi))
-      return refuse('Escape path · enter a bound orbit first')
-    if (!(orbit.periapsis > floor))
-      return refuse('Raise periapsis above the atmosphere and terrain first')
+    if (orbit.apoapsis === null || !(orbit.apoapsis < primary.soi)) return refuse(tooFastForTug)
+    if (!(orbit.periapsis > floor)) return refuse(tooLowForTug)
     tree.sample(time)
     for (const moon of moons)
       if (norm(sub(ship.position, moon.frame.position)) <= moonGuard(moon))

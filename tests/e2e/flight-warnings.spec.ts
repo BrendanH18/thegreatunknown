@@ -48,7 +48,7 @@ async function burnLastFuel(page: Page, orbit: boolean) {
   await advance(page, 48)
   await expect(page.locator('.thrust')).toHaveText('3%')
   await expect(page.locator('.mass')).toHaveText('<1 kg')
-  if (orbit) await expect(log(page)).toContainText('Throttle set')
+  if (orbit) await expect(log(page)).toContainText('Low fuel')
   else await warning(page, 'Impact risk · Check thrust', 'low')
   await advance(page, 48)
   await expect(page.locator('.thrust')).toHaveText('0%')
@@ -63,16 +63,17 @@ test('a closed deck warns about insufficient manual trim and actual burnout', as
   await warning(page, 'Impact risk · Thrust off', 'dry-refusal')
 })
 
-test('a closed deck reports dry trim in safe orbit until Cut', async ({ page }) => {
+test('a closed deck reports dry trim in safe orbit even after Cut', async ({ page }) => {
   await burnLastFuel(page, true)
-  await warning(page, 'Fuel empty · No thrust', 'orbit')
+  await warning(page, 'Fuel empty · Flights → Space stations', 'orbit')
   await page.keyboard.press('x')
   await advance(page, 8)
-  await expect(log(page)).toContainText('Landing controls released')
-  await expect(log(page)).not.toHaveClass(/warning/)
+  await warning(page, 'Fuel empty · Flights → Space stations', 'after-cut')
   await page.keyboard.press('z')
   await advance(page, 8)
   await expect(log(page)).toContainText('Attitude · damp')
+  await advance(page, 252)
+  await warning(page, 'Fuel empty · Flights → Space stations', 'after-damp')
 })
 
 async function lunarHover(page: Page) {
@@ -235,9 +236,7 @@ test('safe trim keeps its reminder but levelling cannot mask an impact warning',
   await warning(page, 'Impact risk · Check thrust', 'level')
 })
 
-test('dry thrust outranks drag and cooling but releasing it restores the readout', async ({
-  page,
-}) => {
+test('empty fuel stays ahead of drag and cooling even after releasing thrust', async ({ page }) => {
   const { record } = JSON.parse(readFileSync('tests/fixtures/archive/flight-v3.txt', 'utf8')) as {
     record: FlightRecord
   }
@@ -253,13 +252,16 @@ test('dry thrust outranks drag and cooling but releasing it restores the readout
     }
     await resume(page, record)
     await advance(page, 252)
-    await expect(log(page)).toContainText(status, ready)
+    const empty =
+      status === 'Drag'
+        ? 'Fuel empty · New & saved flights'
+        : 'Fuel empty · Flights → Space stations'
+    await expect(log(page)).toContainText(empty, ready)
     await page.keyboard.down('Space')
     await advance(page, 8)
-    await warning(page, 'Fuel empty · No thrust', status)
+    await warning(page, empty, status)
     await page.keyboard.up('Space')
     await advance(page, 8)
-    await expect(log(page)).toContainText(status)
-    await expect(log(page)).not.toHaveClass(/critical/)
+    await warning(page, empty, status + '-released')
   }
 })

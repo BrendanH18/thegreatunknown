@@ -173,7 +173,7 @@ export function connectJourney(
   let menu: ReturnType<typeof createFlightMenu> | undefined
   let ended: ReturnType<typeof createFlightEnd> | undefined
   let account: AbortController | undefined
-  let opening: { reading: ReturnType<typeof readSurvey> } | undefined
+  let opening: { reading: ReturnType<typeof readSurvey>; rewind?: SlotHeader } | undefined
   let request: ReturnType<typeof readSurvey>
   let guide: ReturnType<typeof mountSurvey>
   let book: ReturnType<typeof createJournal> | undefined
@@ -780,6 +780,7 @@ export function connectJourney(
         t.endCause ? undefined : spot,
         !!t.endCause,
         leaving.warning,
+        incoming?.rewind,
       )
       document.addEventListener('visibilitychange', visibility)
       void run()
@@ -792,6 +793,25 @@ export function connectJourney(
   return {
     handle,
     update,
+    stationCheckpoint: {
+      available() {
+        const slot = passage.progress
+        return !!(
+          slot?.header?.revision &&
+          !slot.replacing &&
+          !slot.unreadable &&
+          passage.player?.hasCheckpoint(slot.header) &&
+          passage.player.current() &&
+          progress?.surveySave() !== 'stale'
+        )
+      },
+      review() {
+        const header = passage.progress?.header
+        if (!header || !active() || !t.ports?.active || t.nav.paused) return
+        dispatch({ type: 'panel', panel: 'menu' })
+        if (opening) opening.rewind = header
+      },
+    },
     adopt() {
       const checkpoint = !!(
         passage.departure ||

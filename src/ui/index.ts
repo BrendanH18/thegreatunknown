@@ -15,7 +15,14 @@ import { wholeReading } from '../core/labels'
 import { groundAhead, surfaceReminder } from '../core/landing'
 import { bearingSteps, climbSteps } from '../core/missions'
 import type { ThrustLink } from '../core/takeover'
-import { burnArmed, complete, flightWarning, returnHint, stationHint } from '../game/guide'
+import {
+  burnArmed,
+  complete,
+  flightWarning,
+  fuelWarning,
+  returnHint,
+  stationHint,
+} from '../game/guide'
 import { targetName } from '../game/targetName'
 import { controls } from './controls'
 import { entryInstruments, type EntrySource } from './entry'
@@ -59,7 +66,6 @@ const charts = {
   autopilot: ['Autopilot', 'Autopilot'],
 } as const
 const cancelReminder = ' · scan again to cancel'
-const emptyFuel = 'Fuel empty · No thrust'
 
 // Periapsis assumes a coast. A surface controller can coast deliberately
 // before braking, while Manual and Level leave the throttle to the pilot.
@@ -151,7 +157,6 @@ export function createFlightAlert() {
     const { flight } = session
     const { ship, controls } = flight
     const delivered = landing?.throttle ?? controls.throttle
-    const demand = landing?.throttleDemand ?? delivered
     const dry = ship.fuel === 0
     const throttle = dry ? 0 : 100 * delivered
     const forecast = flightWarning(
@@ -184,9 +189,11 @@ export function createFlightAlert() {
       ship.integrity > 0 &&
       (landing ? landingRisk && inLandingRange(flight, landing) : unassistedRisk(flight))
     const collision = !!hazard && (hazard.startsWith('Impact ') || hazard.startsWith('Terrain '))
-    const emptyTank = dry && demand > 0 && !flight.excursion
+    const fuel = deckOpen ? undefined : fuelWarning(session, delivered)
+    const leaving = !hazard && fuel?.startsWith('Leaving ')
     const critical =
-      emptyTank ||
+      !!leaving ||
+      (!!fuel && dry) ||
       unsafeDescent ||
       (collision && (!landing || hazard.startsWith('Impact forecast') || landingRisk))
     // During the last metres of a manual descent the trim itself can
@@ -197,7 +204,7 @@ export function createFlightAlert() {
       delivered > 0 &&
       !dry &&
       hazard?.startsWith('Impact risk')
-    let warning = emptyTank && !collision ? emptyFuel : hazard
+    let warning = dry && fuel && !collision ? fuel : (hazard ?? fuel)
     if (unsafeDescent && fastRate) warning = 'Slow descent to 0.5 m/s'
     else if (unsafeDescent || lowTrim)
       warning = delivered > 0 && !dry ? 'Impact risk · Check thrust' : 'Impact risk · Thrust off'
@@ -209,6 +216,8 @@ export function createFlightAlert() {
           : undefined
     const action = !deckOpen && !landing && !auto && coastRisk ? bearingAction(session) : undefined
     if (action) warning = coastRisk + ' · ' + action
+    else if (coastRisk && fuel)
+      warning = coastRisk + (dry ? ' · Fuel empty · Saved flights' : ' · Low fuel')
     // Say why warp was refused in the same line as the danger behind it.
     if (unsafeDescent && session.message.startsWith(groundAhead))
       warning = session.message.replace(groundAhead, 'Impact risk')
@@ -229,8 +238,9 @@ export function createFlightAlert() {
     // A heading refusal is also a status. Keep it visible during a safe
     // hold, then resume the survey cue when the standing reminder returns.
     const message =
+      leaving ||
       unsafeDescent ||
-      (critical && session.messageIsStatus) ||
+      ((critical || fuel) && session.messageIsStatus) ||
       (heldAssignment && (!warning || surveyWarning) && session.message === surfaceReminder)
         ? ''
         : session.message

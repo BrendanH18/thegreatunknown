@@ -1,18 +1,85 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import type { Ship } from '../src/core/contracts'
-import { arrivalTime, circularStart } from '../src/flight/arrival'
+import { arrivalTime, arrive, circularStart } from '../src/flight/arrival'
 import { nearSurfaceStart } from '../src/flight/landingStart'
+import { planMeeting } from '../src/physics/meeting'
+import { makePort } from '../src/physics/ports'
 import { createFlightAlert } from '../src/ui'
 import { solarSystem } from '../src/universe'
 import { openJourney } from './fixtures/journey'
 
 const system = solarSystem()
+const earth = system.bodies.find((b) => b.id === 'earth')!
 const moon = system.bodies.find((b) => b.id === 'moon')!
 const dt = 1 / 60
 const cleanup: (() => void)[] = []
 afterEach(() => {
   for (const close of cleanup.splice(0)) close()
   vi.unstubAllGlobals()
+})
+
+it.each([
+  { body: earth, fuel: 18000, tow: true },
+  { body: moon, fuel: 4178, tow: false },
+  { body: moon, fuel: 1600, tow: true },
+])(
+  'gives a manual pilot at $body.name with $fuel kg time to cut thrust and get a station quote',
+  ({ body, fuel, tow }) => {
+    const start =
+      body === earth
+        ? arrive(body, false)
+        : { ship: circularStart(body, arrivalTime, 108_000, 0, 0, 90), time: arrivalTime }
+    start.ship.fuel = fuel
+    const { t, play, ship, close } = openJourney(system, 1, 'sol', start)
+    cleanup.push(close)
+    const alert = createFlightAlert()
+    play.dispatch({ type: 'hold', hold: 'prograde' })
+    for (let i = 0; i < 16 / dt; i++) play.step(dt)
+    play.dispatch({ type: 'control', axis: 'throttle', value: 1 })
+    let warned = 0
+    for (let i = 1; i <= 250 / dt; i++) {
+      play.step(dt)
+      const hud = alert(play.present(1, dt), false, null)
+      const f = t.current()
+      if (f.orbit.apoapsis === null || f.orbit.apoapsis >= f.primary.soi) break
+      if (!warned && hud.warning === `Leaving ${body.name} · Cut engine`) {
+        // A routine orbit raise (including the lesson's first 10 m/s) is safe.
+        expect(i * dt).toBeGreaterThan(body === earth ? 200 : 10)
+        expect(hud.message).toBe('')
+        expect(hud.critical).toBe(true)
+        warned = i
+      }
+      if (warned && i === warned + 2 / dt) {
+        play.dispatch({ type: 'control', axis: 'throttle', value: 0 })
+        play.step(dt)
+        expect(alert(play.present(1, dt), false, null).warning).toBeUndefined()
+        const port = makePort(system, body.id)!
+        const quote = planMeeting(system, port, ship, t.current().time, 0)
+        if (!quote.ok) throw Error(quote.message)
+        expect(!!quote.trip.tow).toBe(tow)
+        return
+      }
+    }
+    throw Error('Left tow range without two seconds to react')
+  },
+  30_000,
+)
+
+it('keeps low and empty fuel ahead of Scan Earth through a burn and release', () => {
+  const start = arrive(earth, false)
+  start.ship.fuel = 55
+  const { play, close } = openJourney(system, 1, 'sol', start)
+  cleanup.push(close)
+  const alert = createFlightAlert()
+  const read = () => alert(play.present(1, dt), false, null)
+  play.dispatch({ type: 'control', axis: 'throttle', value: 1 })
+  play.step(dt)
+  expect(read().warning).toContain('Low fuel')
+  for (let i = 0; i < 2 / dt; i++) play.step(dt)
+  expect(read().warning).toContain('Fuel empty')
+  play.dispatch({ type: 'control', axis: 'throttle', value: 0 })
+  play.step(dt)
+  expect(read().warning).toBe('Fuel empty · Flights → Space stations')
 })
 
 function fly(start: { ship: Ship; time: number }) {

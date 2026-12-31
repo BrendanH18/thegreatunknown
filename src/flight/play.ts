@@ -325,7 +325,13 @@ export function createPlay({
     portPanel.update(t.ports.display, visible, t.ports.attached && !!active && missionDone(active))
   }
   function installPort(tools: PortTools) {
-    portPanel ??= tools.createPortPanel(root, portInput, focus, settings)
+    portPanel ??= tools.createPortPanel(
+      root,
+      portInput,
+      focus,
+      settings,
+      journey?.stationCheckpoint,
+    )
     portCamera ??= tools.createPortCamera()
     const issue = t.openPort(tools)
     if (issue) return actions.refuse(issue)

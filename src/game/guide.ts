@@ -1,7 +1,7 @@
 import { departureProblem, floorRadius, strays } from '../autopilot/orbits'
 import type { Flight, Journal, PortId, Session } from '../core/contracts'
-import { portIds } from '../core/ports'
-import { engineExhaust } from '../ship/burn'
+import { pilotRange, portIds } from '../core/ports'
+import { engineExhaust, thrust } from '../ship/burn'
 import { surveyList } from './journalCapacity'
 import { fuelLabel } from './jump'
 import { needsStormwatchLift } from './missionBrief'
@@ -44,14 +44,17 @@ export function milestone(j: Journal) {
   return j.objective === complete ? complete : home
 }
 
-function thrustHint({ ship }: Flight) {
-  // Hold may still be slewing. Project local -Z onto primary-relative
-  // velocity, reserving direction labels for a 10° cone.
+// Hold may still be slewing. Project local -Z onto primary-relative velocity.
+function alongEngine(ship: Flight['ship']) {
   const { x, y, z, w } = ship.attitude
   const v = ship.velocity
+  return -2 * (x * z + w * y) * v.x - 2 * (y * z - w * x) * v.y + (2 * (x * x + y * y) - 1) * v.z
+}
+
+function thrustHint({ ship }: Flight) {
+  const v = ship.velocity
   const speed = Math.sqrt(v.x * v.x + v.y * v.y + v.z * v.z)
-  const along =
-    -2 * (x * z + w * y) * v.x - 2 * (y * z - w * x) * v.y + (2 * (x * x + y * y) - 1) * v.z
+  const along = alongEngine(ship)
   if (along > 0.984808 * speed) return 'Prograde · Monitor orbital speed'
   if (along < -0.984808 * speed) return 'Retrograde · Monitor orbital speed'
   return 'Check thrust direction against velocity'
@@ -167,6 +170,53 @@ export type GuideSession = Pick<
   Session,
   'flight' | 'journal' | 'panel' | 'assignment' | 'planner' | 'autopilot' | 'scanProgress'
 >
+
+function inTugOrbit({ orbit, primary }: Flight) {
+  return (
+    orbit.apoapsis !== null &&
+    orbit.apoapsis < primary.soi &&
+    orbit.periapsis > floorRadius(primary.body, null)
+  )
+}
+
+// The tug requires apoapsis inside the sphere of influence, even for a
+// negative-energy orbit. Estimate five more seconds at the current heading
+// and throttle as one impulse, keeping the present periapsis for the limit.
+function leavingOrbit({ flight: f, journal, planner, autopilot }: GuideSession, throttle: number) {
+  const { primary, ship, orbit, target } = f
+  if (
+    (target && target.body.id !== primary.body.id) ||
+    planner?.guidance ||
+    autopilot?.engaged ||
+    ship.hold === 'pilot' ||
+    f.nodes.length ||
+    !inTugOrbit(f)
+  )
+    return false
+  const along = alongEngine(ship)
+  if (along <= 0) return false
+  const exhaust = engineExhaust(journal.upgrades.engine)
+  const burn = Math.min(ship.fuel, (5 * thrust * throttle) / exhaust)
+  const dv = -exhaust * Math.log1p(-burn / (ship.dryMass + ship.fuel))
+  return orbit.energy + dv * (along + dv / 2) >= -primary.body.mu / (primary.soi + orbit.periapsis)
+}
+
+export function fuelWarning(s: GuideSession, throttle: number) {
+  const { flight: f, journal } = s
+  if (f.excursion || f.station?.docked || f.station?.selected || f.ship.integrity <= 0) return
+  const station = f.sources[0]?.body.id === 'sun' && portIds.includes(f.primary.body.id as PortId)
+  if (f.ship.fuel === 0) {
+    if (f.ship.landed || f.density > 0) return 'Fuel empty · New & saved flights'
+    if (journal.mode === 'sandbox') return 'Fuel empty · New & saved flights → Service'
+    const local = f.station && f.station.range <= pilotRange
+    return station && (local || inTugOrbit(f))
+      ? 'Fuel empty · Flights → Space stations'
+      : 'Fuel empty · Flights → New & saved flights'
+  }
+  if (throttle <= 0 || f.paused || f.ship.landed) return
+  if (station && leavingOrbit(s, throttle)) return `Leaving ${f.primary.body.name} · Cut engine`
+  if (f.ship.fuel < 1800) return 'Low fuel · Under 10% left'
+}
 
 function idleOrbit(s: GuideSession) {
   const { flight: f, planner, autopilot } = s
@@ -440,7 +490,7 @@ export function twoFareUpgrade(f: Flight, j: Journal) {
     return {
       via: 'short' as const,
       reason:
-        'No station here. This orbit cannot fund both jumps. Check Flights → New & saved flights for an earlier checkpoint.',
+        'No station here. This orbit cannot fund both jumps. Check Flights → New & saved flights.',
     }
   const fare = fuelLabel(jumpCost(level, f.outfit, f.merit).fuelKg)
   const route = `Reach Jump drive ${level} for two jumps at ${fare} each, out and back to Sol.`

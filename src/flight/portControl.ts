@@ -207,7 +207,9 @@ export function createPortControl(
     nav.rails = false
     update(time)
     d.message = !d.port
-      ? 'No station here · visit Earth, the Moon, Mars, Jupiter or Saturn in Sol'
+      ? ship.fuel === 0
+        ? 'No station here · Check Flights → New & saved flights'
+        : 'No station here · visit Earth, the Moon, Mars, Jupiter or Saturn in Sol'
       : d.canPilot
         ? 'Choose guided approach or fly the last kilometre by hand'
         : 'Get a transfer quote. Low fuel? Check for a free tow.'
