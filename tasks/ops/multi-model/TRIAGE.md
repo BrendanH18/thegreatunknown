@@ -543,6 +543,14 @@ Opus S1, third round (`99c63a6c`): approve. S1.4 and S1.5 are fixed.
 
 | Finding | Decision |
 | --- | --- |
-| S1.6. A high hover in Rate drifts up slightly, and so still gets the advice to cut | Fixed. Outside an orbit, Cut needs ten seconds of climb left. |
+| S1.6. A high hover in Rate drifts up slightly, and so still gets the advice to cut | Fixed. Outside an orbit, Cut needs half a minute of climb left. |
 | S1.7. On a phone, Add burn answers below its buttons | Left, as in the original. |
 | S1.8. Autopilot's Climb to orbit answers a hover with "Reach orbit before starting the autopilot" | Fixed. It says "Choose To orbit there". |
+
+Astra (V02), third round, on the advice in `99c63a6c` alone:
+
+| Finding | Decision |
+| --- | --- |
+| V02.22. During an Autopilot hover or climb, Execute says to disengage. The ship then falls. | Fixed. It gives the same advice as the other panels. A burn added in Orbit is refused there too, as under the landing controls. |
+| V02.23. Cut is advised in a hover that drifts up, and during To orbit, which can't start again at speed | Fixed. Cut needs half a minute of climb left, and To orbit is left to finish. |
+| V02.24. "Wait for the hover" in the hover and on the way back | Fixed, as above. |

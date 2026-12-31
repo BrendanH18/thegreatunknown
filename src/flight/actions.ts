@@ -20,7 +20,7 @@ import type {
   Stats,
   View,
 } from '../core/contracts'
-import { engagementNotice } from './autopilot'
+import { autopilotFirst, engagementNotice } from './autopilot'
 import { deviceAllowed } from './deviceAllowed'
 import { groundAhead } from '../core/landing'
 import { missionPlans } from '../core/missions'
@@ -313,10 +313,11 @@ export function createActions(t: Ticks, io: IO) {
   function coasts(flight: Flight) {
     const { altitude, primary, reliefBound } = flight
     const clear = altitude > Math.max(primary.body.atmosphere?.top ?? 0, reliefBound ?? 0)
-    // A hover drifts up a little too. Ask for ten seconds before the ship falls.
+    // A hover drifts up a little too. Ask for half a minute before the ship
+    // falls. To orbit finishes by itself, and can't start again at speed.
     const pull = primary.body.mu / norm(t.ship.position)
-    const rising = inner(t.ship.position, t.ship.velocity) > 10 * pull
-    return inOrbit(flight) || (rising && clear)
+    const rising = inner(t.ship.position, t.ship.velocity) > 30 * pull
+    return inOrbit(flight) || (rising && clear && !t.landing?.ascending)
   }
   function assistRefusal(plan: string, climb = false) {
     const flight = t.current()
@@ -446,11 +447,16 @@ export function createActions(t: Ticks, io: IO) {
       )
         return refuse('Use the orbit planner in free flight')
       if (t.landing?.assisted) return refuse(assistRefusal('planning a burn'))
+      // Only the engine holds the ship up in a descent, a hover or a climb.
+      const auto = t.autopilot?.display
+      const program = auto?.phase === 'steering' && auto.request?.program
+      if (auto && (program === 'descend' || program === 'ascend'))
+        return refuse(autopilotFirst(auto))
       // The key alone never arms a burn that the pilot has not just reviewed.
       if (!chart)
         return refuse(
-          t.autopilot?.engaged
-            ? 'The autopilot is flying · Disengage to fly your own burn'
+          auto?.engaged
+            ? autopilotFirst(auto, 'to fly your own burn')
             : planning.display.guidance
               ? 'Burn already armed'
               : t.nav.nodes.length
@@ -472,8 +478,8 @@ export function createActions(t: Ticks, io: IO) {
         return note(a.nodes.length ? 'Plan updated · no burn armed' : 'Plan cleared')
       }
       // The chart shows the computer's own burn while it flies it.
-      if (t.autopilot?.busy && planning.display.guidance)
-        return note('The autopilot is flying this burn · Disengage to plan your own', 'alert')
+      if (auto && t.autopilot?.busy && planning.display.guidance)
+        return refuse(autopilotFirst(auto, 'to plan your own burn'))
       const coast = planning.display.coastRate
       const issue = planning.arm(t.current().time, game.journal.upgrades.engine)
       if (issue) return note(issue, 'alert')

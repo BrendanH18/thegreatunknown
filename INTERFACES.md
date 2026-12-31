@@ -258,8 +258,10 @@ send recenter. Clear the offsets and Frame target bearing, retaining the
 current view, target, flight controls and pause state.
 
 Advice to cut the engine or disengage must be safe where it shows. Execute and
-Engage say **Cut landing controls before …** only in orbit, or with ten seconds
-of climb left above the terrain and air. Otherwise they name the way up. While
+Engage say **Cut landing controls before …** only in orbit, or with half a minute
+of climb left above the terrain and air, and never during To orbit. Otherwise
+they name the way up. Autopilot refuses a burn while it steers a
+descent, hover or climb. Any other accepted edit still takes the ship back. While
 an Autopilot descent or climb flies, `autopilotFirst` names the wait or the
 choice that keeps the engine on. The open landing panel shows refusals sent
 through `actions.refuse`. Pace returns to 1× on the tick that ends settling.

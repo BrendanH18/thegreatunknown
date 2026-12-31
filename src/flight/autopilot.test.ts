@@ -1308,7 +1308,7 @@ it('never offers its own burn on the map as the pilot plan', () => {
   // The orbit chart shows that burn. Execute explains whose it is.
   r.dispatch({ type: 'panel', panel: 'orbit' })
   r.dispatch({ type: 'execute' })
-  expect(r.message()).toBe('The autopilot is flying this burn · Disengage to plan your own')
+  expect(r.message()).toBe('Disengage the autopilot to plan your own burn')
   r.dispatch({ type: 'panel', panel: 'flight' })
   expect(r.display()).toMatchObject({ engaged: true, phase: 'burning' })
   r.until(() => !r.display().engaged)

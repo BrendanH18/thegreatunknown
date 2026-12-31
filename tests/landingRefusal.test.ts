@@ -212,7 +212,19 @@ it('says what a pilot can do in the hover and on the way back to orbit', async (
   until(() => display.phase === 'steering')
   expect(autopilotFirst(display)).toBe('Autopilot is descending · Wait for the hover')
   until(() => display.steering!.phase.startsWith('Hover'))
-  expect(autopilotFirst(display)).toBe('Autopilot is hovering · Land or climb to orbit first')
+  const hovering = 'Autopilot is hovering · Land or climb to orbit first'
+  expect(autopilotFirst(display)).toBe(hovering)
+  // Execute and a burn planned in Orbit would take the engine away as well.
+  play.dispatch({ type: 'execute' })
+  expect(play.read().message).toBe(hovering)
+  play.dispatch({ type: 'panel', panel: 'orbit' })
+  play.dispatch({
+    type: 'burn',
+    nodes: [{ time: t.current().time + 600, prograde: 100, normal: 0, radial: 0 }],
+  })
+  expect(play.read().message).toBe(hovering)
+  expect(t.autopilot!.engaged).toBe(true)
+  play.dispatch({ type: 'panel', panel: 'flight' })
   until(() => {
     ship.fuel *= 0.9999
     return display.label !== 'Descent' && display.phase === 'steering'

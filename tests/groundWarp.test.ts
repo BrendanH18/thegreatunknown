@@ -291,6 +291,26 @@ it('asks for Cut before a burn once the ship stays up without its engine', () =>
   expect(play.read().message).toBe('Cut landing controls before planning a burn')
 })
 
+it('lets To orbit finish, although the ship already rises fast', async () => {
+  const start = await nearSurfaceStart(
+    system,
+    1,
+    { bodyId: 'moon', site: { latitude: 15, longitude: 112 } },
+    undefined,
+    new AbortController().signal,
+  )
+  const { t, play, step } = fly(start.ship, start.time)
+  step(30)
+  t.landing!.command({ type: 'mode', mode: 'ascent' })
+  for (let i = 0; i < 40_000 && t.current().altitude < 15_000; i++) play.step(dt)
+  expect(t.landing!.ascending).toBe(true)
+  expect(inner(t.ship.position, t.ship.velocity) / norm(t.ship.position)).toBeGreaterThan(60)
+  play.dispatch({ type: 'execute' })
+  expect(play.read().message).toBe(
+    'Landing controls are flying · Reach orbit before planning a burn',
+  )
+}, 30_000)
+
 it('takes back the advice to cut once the burn has spoiled the orbit', () => {
   const { t, play, step } = fly(above('moon', 20_000))
   play.dispatch({ type: 'hold', hold: 'retrograde' })
