@@ -162,3 +162,15 @@ The full browser runs on `727985f1` confirm the recheck. The 22 e2e specs
 passed in Chromium (135) and all but one in WebKit (130 passed, 4 skipped).
 The port panel passed (38). Five onboarding cases failed: four on the squeezed
 mode buttons in both engines, one on the resize loop in WebKit.
+
+## R05 recheck (V05, Opus, 9680c694)
+
+Approved, no lost flights and no must-fix findings. One more small round:
+
+| Finding | Decision |
+| --- | --- |
+| R1. A second restore forgets the unresolved upload | Fix if keeping the marker while the parent is unchanged is enough. |
+| R2. One unreadable cloud file stops sync for every flight | Fix. New with the repair. |
+| R3. A refused marker is checked again on every pass | Fix. New, up to half the request limit. |
+| R4. A retry that fails again is not announced | Fix. New. |
+| R5. The main late-restore test sometimes fails | Fix. It would make CI unreliable. |

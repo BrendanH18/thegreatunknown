@@ -122,3 +122,181 @@ not a real screen reader.
 Live accounts, the hosted store, native Safari, real phones and a real screen
 reader. The restore orders used the real save and resume modules in a bare
 page, not the full flight view.
+
+# Recheck of 9680c694
+
+**Verdict: approve.** The replayed request never added or changed a cloud
+version while its parent was stale, including against PostgreSQL. I found no
+order that loses a flight. Finding 1 is fixed. Findings 2 and 3 are partly
+fixed. Four minor problems remain in the game, none of them must-fix. R1 is
+the narrow remainder of finding 2. R2 to R4 are new with this correction. R5
+is a browser test that sometimes fails while the game is behaving correctly.
+
+| First review | Result | What I saw |
+| --- | --- | --- |
+| 1. Import on another device overwritten | Fixed | Moon stays current with equal and different revisions, in both engines. A says a cloud save is available and B opens Moon. |
+| 2. Only the latest attempt remembered | Partly fixed | Correct after a second edit, or an earlier version restored while Moon was still queued. One restore order still opens Moon (R1). |
+| 3. Status announced twice | Partly fixed | Each change is announced once, by the header. A retry that fails again is now silent (R4). |
+
+## Remaining findings
+
+### R1. A second restore forgets the unresolved upload (minor, remainder of finding 2)
+
+1. Sync Ceres over Mars. Select Moon and lose the reply while the server is
+   still storing it.
+2. Restore the Ceres cloud save.
+3. Restore the earlier Mars version. Its upload fails.
+4. Restore Ceres again. The Moon upload then completes. Choose Continue.
+
+**Expected:** Ceres, or a choice.
+**Actual:** Moon opens without asking. Ceres is the backup and the second
+cloud version.
+**Frequency:** every run of that order: Chromium, WebKit and PostgreSQL. It
+needs three restores during one unresolved upload, so I expect it to be very
+rare. Without step 4 the game asks, which is safe. Three failed edits before
+the restore give the same result, which the handoff already states.
+**Source:** `src/game/archiveSync.ts:64`. The `!observed.pending` test drops
+the marker in step 3, because nothing was queued after step 2.
+**Suggestion:** keep the marker whenever the parent is unchanged. The receipt
+check now makes an old marker safe to keep. I have not tested that change.
+
+### R2. One unreadable cloud file stops sync for every flight (minor, new)
+
+1. Lose the reply to an Earth upload that did reach the cloud, then restore
+   or keep flying.
+2. Make the cloud return an error for that file each time it is downloaded.
+3. Change a Sandbox flight as well. Wait, or reload.
+
+**Expected:** Sandbox uploads. Earth is reported as needing attention.
+**Actual:** each pass stops at the Earth download. Nothing uploads for any
+flight, and the panel says "Sync paused". After a reload the cloud list is
+empty, so neither **Keep device save** nor a restore is offered. Device saves
+are kept and play continues.
+**Frequency:** 3 of 3, in Chromium and WebKit, for as long as the file stays
+unreadable. `13118140` uploaded both flights in the same test. It needs a
+damaged or missing stored file, which should be rare. A temporary error
+clears by itself.
+**Source:** `src/cloud/player.ts:243` and `:251` call `confirmedUpload`
+outside the per-flight error handling.
+**Suggestion:** treat a failed check like a failed upload. Record it, carry
+on with the other flights, and still publish the list.
+
+### R3. A refused marker is checked again on every pass (minor, new)
+
+1. Follow finding 1, so A holds a marker the server has refused.
+2. Leave A's choice unresolved and keep flying, or return to the tab often.
+
+**Expected:** one check settles it.
+**Actual:** every pass downloads the file and sends it back. Twenty passes
+made twenty downloads and twenty uploads that `13118140` did not.
+**Frequency:** every pass, but only after the same file is imported on
+another device. An idle tab sends nothing.
+**Traffic in an hour:** a burn saves at most every 4 seconds, giving up to
+900 passes, or 45 requests a minute against the limit of 90. Coasting saves
+every 10 seconds, giving 360 passes. Each pass moves twice the file size,
+about 3 MB an hour at most for the 1.6 KB test flight. I calculated the
+hourly figures from the measured passes and the save intervals. I did not
+measure a long real flight.
+**Source:** `src/cloud/player.ts:201`. The 409 is ignored and the marker stays.
+**Suggestion:** delete that attempt after a 409. Its parent is stale, so it
+can no longer land.
+
+### R4. A retry that fails again is not announced (minor, new)
+
+1. Lose the connection and open **Account & saves**.
+2. Choose **Retry sync** while still offline.
+
+**Expected:** "Sync paused · Will retry online" is announced.
+**Actual:** only "Checking saves…" is announced. The header text has not
+changed, and the message has lost its status role by the time it updates.
+Focus stays on the message, but a change of text there is not a live update.
+**Frequency:** every time, both engines. `13118140` announced it. I recorded
+page changes and roles, not a real screen reader.
+**Source:** `src/ui/flightCloud.ts:207`, with the unchanged-text test in
+`update()`.
+**Suggestion:** when the result of Retry equals the header's current text,
+report it as an ordinary message.
+
+### R5. The main late-restore test sometimes fails (minor, test only)
+
+1. Run "a confirmed cloud restore survives a late upload, another tab and a
+   reload" in Chromium on a four-core sandbox.
+
+**Expected:** it passes whenever the restore survives.
+**Actual:** it expected Moon as the second cloud version and found Mars. The
+network trace shows the correct result: Moon arrived, the replay returned its
+receipt, and the restored Mars was published on top. The second tab then
+autosaved more Mars progress before the check, which moved Moon to third.
+**Frequency:** 2 of 6 Chromium runs, none of them beside my probes. It passed
+in its one WebKit run. A slower machine makes it more likely.
+**Source:** `tests/e2e/flight-cloud.spec.ts:172`.
+**Suggestion:** check that Moon is anywhere in the history, or stop the
+second tab saving first. Fix this before relying on the test in CI.
+
+## The replayed request
+
+- **Receipts.** A receipt is the stored version itself, so it lasts while
+  that version is one of the three kept. After that the server sees an
+  unknown request with a stale parent and answers 409. The client then
+  offers the cloud save or asks. It never treats the version as its own.
+- **Never arrived, trimmed, or behind a second copy.** All three left the
+  cloud history unchanged, on the memory store and PostgreSQL.
+- **Concurrent writers.** 15 rounds on PostgreSQL, each with the original,
+  ten replays and four other writes at once. One version won each time.
+  Later replays changed nothing. A closed account refused the request.
+- **Parent current again.** Version IDs are random, so only a database
+  restore between the list and the replay could do this. I forced it. The
+  replay stored the same Moon file again, and the next pass put the restored
+  Mars on top. No flight was lost.
+- **Another device writing during the check.** Its flight stayed current
+  and A was asked. A head trimmed before the download gave a short "Sync
+  paused", then the correct choice.
+- **Sign-out or another pilot between download and upload.** Nothing was
+  sent and the panel showed signed out. On return the first pilot's
+  restored flight was published correctly.
+- **Two tabs with the late upload landing.** One Moon version, one restore.
+
+## Failures during the extra requests
+
+I failed the download and the replay with a dropped connection, 401, 404,
+429 and 503, with a Sandbox flight queued. After each, both flights uploaded
+and the restored flight stayed. 401 showed signed out at once. 429 waited a
+minute and then recovered without help. Retries backed off and none looped.
+A download that never answers does not trap the pilot: Continue offers
+device saves after 4 seconds. The previous version opened at once.
+
+## Markers from other versions
+
+Markers from `13118140` and the live game are read correctly, and a missing
+`previous` is harmless. Old code ignores `previous`. It asks the pilot to
+choose in that case, and the new code then settles it. Old and new tabs open
+together kept the newest flight on the device and also asked. A restore made
+by the live game still has the original M09.2 fault, because that version
+deletes the marker.
+
+## Messages
+
+Import errors, **Keep device save** and an expired session are announced, and
+focus always stayed on a control or the message. After **Keep device save**,
+focus now goes to **Back to flights** instead of the message.
+
+## Tests
+
+- **My two-device orders:** 19 of 19 in each engine.
+- **Random sequences:** 77, 51 in Chromium and 26 in WebKit, with no faults.
+- **New probes:** the 401 and 503 failures ran in both engines, the other
+  failures in Chromium only. Two WebKit probes stopped when my own parallel
+  runs exhausted the sandbox memory. Both passed four times in a row alone.
+- **Unit files:** 406 passed, 1 skipped. **PostgreSQL files:** 50 of 50.
+- **Type checks and ESLint** on the changed areas passed.
+- **Browser specs, both engines:** `flight-cloud`, `flight-sync`,
+  `browser-transfer`, `transfer-identity`, `flight-resume`, `save-safety`,
+  `autosave-race` and `flight-menu-backup`, with no probes alongside. 231
+  passed, 12 skipped by design and 1 failed. The failure is R5. Repeating
+  that test five times gave four passes and the same failure once.
+
+## Not covered
+
+Live accounts, the hosted store, native Safari, real phones and a real screen
+reader. My probes use the real save, resume and panel modules in a bare page.
+The full game is covered by the browser specs.
