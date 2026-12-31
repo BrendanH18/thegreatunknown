@@ -504,3 +504,7 @@ S1 checks them again.
 | Chrome `landing-holds:49` | It looked for a notice after the four seconds that it stays. It now reads that first. |
 | Chrome `mode-start:722` | See below. |
 
+Neon (V10) approved the fuel advice in `2cb99ce1`: every Sol world with a
+station, engines and jump drives 0–3, 300 to 18,000 kg. No mission disappears,
+Sandbox is unchanged and 730 unit tests pass. Left: above 300 km over the Moon
+with one sample aboard, the guide says to refuel and the brief leaves out how.
