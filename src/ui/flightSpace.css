@@ -143,7 +143,7 @@
     pointer-events: none;
     &.quiet {
       color: var(--ice);
-      background: #0a2135;
+      background: none;
     }
   }
   /* Share the entry instrument's touch area on the surface deck. Its
