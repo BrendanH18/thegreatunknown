@@ -74,6 +74,13 @@ Approved at `13118140`. All six findings are fixed. Three minor problems:
   files. Astra reviews both together. The R03 gap goes with R03's corrections
   or the integration, so R10 is no longer needed.
 
+Opus finished the last change at `a450fae7`: under a landing assist or an
+Autopilot descent, Thrust takes over after a 100 ms hold, so a tap no longer
+drops the ship. Its pass before had broken three older tests that lift Thrust
+sooner than the new pulse. The tests were corrected and pass 40 of 40. A tap
+on the Space key or the pad still ends an assist, as it always did. V02 (Astra)
+now reviews all three passes and is asked about that.
+
 ## R09 review (V09, Neon)
 
 Neon reached its usage limit at 19:41 on 30 December, before a verdict. Its
