@@ -193,18 +193,17 @@ test.describe('desktop', () => {
       expect(page.locator('body')).toHaveAttribute('data-flight', 'active', { timeout: 60_000 })
     await ready()
     const notice = page.locator('.mission .objectiveText')
-    await page.screenshot({ path: test.info().outputPath('resume-desktop.png') })
     await expect(notice).toHaveText(/Autopilot off.*Moon/i)
     await expect(box).toBeHidden()
     await expect(factor).toHaveText('1×')
     await page.setViewportSize({ width: 390, height: 844 })
-    // Count from the game's first playable frame. Capturing a desktop
-    // frame and resizing can themselves take several seconds on CI.
+    // Count from the game's first playable frame. Resizing can itself take
+    // several seconds on CI.
     await page.waitForFunction(
       () => performance.now() - performance.getEntriesByName('flight-ready')[0]!.startTime >= 5000,
     )
-    await expect(notice).toHaveText(/Autopilot off.*Moon/i)
-    await expect(notice).toBeInViewport({ ratio: 1 })
+    // Check both at once. The notice has a few seconds left.
+    await expect(notice.filter({ hasText: /Autopilot off.*Moon/i })).toBeInViewport({ ratio: 1 })
     await page.screenshot({ path: test.info().outputPath('resume-phone.png') })
     await expect(notice).not.toHaveText(/Autopilot off/i, { timeout: 20_000 })
     // Manoeuvring jets use fuel even while turning in place.

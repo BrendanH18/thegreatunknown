@@ -430,6 +430,8 @@ test('skipping the lesson keeps the Orbit title, primary return button and scrol
   page,
   browserName,
 }) => {
+  // Eight screen sizes on software graphics.
+  test.setTimeout(90_000)
   await lowDetail(page)
   await page.goto('/play?mode=sol')
   await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', { timeout: 30_000 })

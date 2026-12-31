@@ -554,3 +554,11 @@ Astra (V02), third round, on the advice in `99c63a6c` alone:
 | V02.22. During an Autopilot hover or climb, Execute says to disengage. The ship then falls. | Fixed. It gives the same advice as the other panels. A burn added in Orbit is refused there too, as under the landing controls. |
 | V02.23. Cut is advised in a hover that drifts up, and during To orbit, which can't start again at speed | Fixed. Cut needs half a minute of climb left, and To orbit is left to finish. |
 | V02.24. "Wait for the hover" in the hover and on the way back | Fixed, as above. |
+
+## Third full run (`2cb99ce1`)
+
+| Failure | Cause |
+| --- | --- |
+| Chromium `port-flight:67` | The test signs in with a token that the server takes for five minutes. On a busy machine the flight took 6.6. The test now renews it, as Clerk does. |
+| Chromium `autopilot:181` | The notice stays for ten seconds. It ran out between two checks. They are now one, without a screenshot before them. |
+| Chromium `orbit-lesson:429` | Eight screen sizes in the default 30 s on a busy machine. It now has 90 s. |
