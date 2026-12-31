@@ -218,7 +218,8 @@ key, including Escape. Text fields, lists and dialogs keep theirs, and a
 focused button keeps Space and Enter. On-screen steering never takes focus
 from the flight when pressed. Execute runs only in Orbit, as a press of
 Execute next burn. Buttons, lists, sliders and summaries there pass the key
-on, except Enter, Space and the keys that they use to move or pick by number.
+on, except Enter, Space and the keys that they use to move or to pick by number
+or name. Escape always closes Orbit. Execute on Escape works by its button only.
 Number fields, lesson notes and other dialogs keep every key. In flight it
 names the next step.
 A quick tap on a steering or Thrust button lasts at least 100 ms, and a
@@ -228,12 +229,21 @@ end it at once. Under surface controls or within 5 km of the ground a tap gets
 no such pulse, because a kick upward can return faster than the gear's 2 m/s
 limit. Thrust then reads **Hold to thrust** for a moment.
 While Level, Rate, Approach, To orbit or an Autopilot descent flies the ship,
-the Thrust button takes over only after 100 ms, with the assist still on. Near
-the ground the same holds for any other autopilot program or guided burn. A
-shorter tap changes nothing. Any other press or key, Cut, pause, a dialog,
-touchdown or a lost pointer cancels the wait. A switch press then changes
-nothing and reads **Manual first**. In Manual, Thrust starts at once. Cut never
-waits. The Space key and the pad trigger still take over at once.
+or Manual carries it on a set throttle, a press on thrust takes over only
+after 100 ms. The Thrust button, the bound key and the right trigger share
+this rule (`createGate` in core/takeover). Near the ground it also covers any
+other autopilot program or guided burn. A shorter tap changes nothing. Cut, a
+release, lost focus, pause, touchdown and a change of mode drop a press that
+still waits. Looking around and steering do not. With nothing to protect,
+thrust starts at once. Cut never waits. A switch press on Thrust changes
+nothing under the rule and reads **Cut first** until control changes.
+`createActions.helm()` says who flies, and counts every change that is not a
+takeover by the pilot.
+Every Cut (tray, landing panel, key, pad, switch or second finger) also calls
+`cut()` of createInput. A held key, trigger or button then stays off until it
+is released and pressed again. Letting go of one of two holds leaves the other
+firing. Beside a focused flight button or slider the pad still cuts, and its
+other buttons stay off.
 A steering key tapped between
 two reads still counts in the next one. A hold binding dispatches its named
 hold. In flight, look adjusts yaw and pitch in radians, independent of ship

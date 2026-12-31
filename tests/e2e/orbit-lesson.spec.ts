@@ -497,34 +497,93 @@ for (const [code, label] of [
   })
 }
 
-for (const code of ['Enter', 'Digit1', 'ArrowDown', 'End'] as const) {
+// Each layout swaps two keys that exist, or it would silently fall back.
+const layouts = {
+  Enter: {},
+  Digit0: { execute: 'Digit0', recenter: 'Enter' },
+  KeyN: { execute: 'KeyN', system: 'Enter' },
+  KeyB: { execute: 'KeyB', capture: 'Enter' },
+}
+for (const [code, bindings] of Object.entries(layouts)) {
   test(`${code} on Add burn, the list and a slider never arms the burn`, async ({ page }) => {
     test.setTimeout(120_000)
-    await page.addInitScript((code) => {
-      const bindings = code === 'Enter' ? {} : { execute: code, scan: 'Enter' }
+    await page.addInitScript((bindings) => {
       const settings = { preset: 'low', scale: 0.5, bindings }
       localStorage.setItem('thegreatunknown.settings.v1', JSON.stringify(settings))
-    }, code)
+    }, bindings)
     await page.goto('/play?mode=sol')
     await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', { timeout: 60_000 })
     const chart = page.getByRole('dialog', { name: 'Orbit planner' })
     const execute = chart.locator('.execute')
     const list = chart.locator('.pick select')
+    const guidance = page.locator('.guidance')
     await page.keyboard.press('m')
+    await expect(execute).toHaveAttribute('aria-keyshortcuts', code.replace(/^(Key|Digit)/, ''))
     await chart.locator('[name=time]').fill('600')
     await chart.locator('[name=prograde]').fill('20')
     await page.getByRole('button', { name: 'Add burn', exact: true }).focus()
     await page.keyboard.press('Enter')
-    await page.keyboard.press('Enter')
+    // A second Enter lands on the list. In Chromium that opens it.
+    if (code === 'Enter') await page.keyboard.press('Enter')
     await expect(execute).toBeEnabled()
     await expect(list).toBeFocused()
-    await page.keyboard.press(code)
+    if (code !== 'Enter') await page.keyboard.press(code)
     await expect(chart).toBeVisible()
-    await expect(page.locator('.guidance')).toBeHidden()
-    if (code === 'Enter' || code === 'Digit1') return
-    await chart.locator('[aria-label="Adjust prograde"]').focus()
+    await expect(guidance).toBeHidden()
+    if (code === 'KeyN') {
+      await expect(list.locator('option:checked')).toHaveText('New burn')
+      await list.selectOption('0')
+      await expect(execute).toBeEnabled()
+      await list.focus()
+      // The rest of a name also belongs to the list, but only right after it.
+      await page.keyboard.type('bun')
+      await expect(chart).toBeVisible()
+      await expect(guidance).toBeHidden()
+    }
+    for (const key of ['ArrowDown', 'End']) {
+      for (const focus of [list, chart.locator('[aria-label="Adjust prograde"]')]) {
+        await focus.focus()
+        await page.keyboard.press(key)
+        await expect(chart).toBeVisible()
+        await expect(guidance).toBeHidden()
+      }
+    }
+    if (code !== 'Digit0') return
+    // The same key works where it has no other use.
+    await chart.getByRole('button', { name: 'Reset', exact: true }).click()
+    await list.selectOption('0')
+    await expect(execute).toBeEnabled()
+    await chart.locator('.flightModel summary').focus()
     await page.keyboard.press(code)
-    await expect(chart).toBeVisible()
-    await expect(page.locator('.guidance')).toBeHidden()
+    await expect(chart).toBeHidden()
+    await expect(guidance).toBeVisible()
   })
 }
+
+test('Escape is never offered as Execute, and Settings says so', async ({ page }) => {
+  test.setTimeout(120_000)
+  await lowDetail(page)
+  await page.goto('/play?mode=sol')
+  await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', { timeout: 60_000 })
+  const settings = page.getByRole('dialog', { name: 'Settings' })
+  const button = (name: string | RegExp) => settings.getByRole('button', { name })
+  await page.keyboard.press(',')
+  await button('Key bindings').click()
+  await button(/^Execute burn/).click()
+  await button(/^Pause/).click()
+  await expect(settings).toContainText('Escape closes Orbit. Use its Execute button.')
+  await button('Swap').click()
+  await button('Done').click()
+  const chart = page.getByRole('dialog', { name: 'Orbit planner' })
+  const execute = chart.locator('.execute')
+  await page.keyboard.press('m')
+  await chart.locator('[name=time]').fill('600')
+  await chart.locator('[name=prograde]').fill('20')
+  await page.getByRole('button', { name: 'Add burn', exact: true }).click()
+  await expect(execute).toBeEnabled()
+  await expect(execute).not.toHaveAttribute('aria-keyshortcuts')
+  await chart.locator('.flightModel summary').focus()
+  await page.keyboard.press('Escape')
+  await expect(chart).toBeHidden()
+  await expect(page.locator('.guidance')).toBeHidden()
+})

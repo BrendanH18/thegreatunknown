@@ -1,4 +1,5 @@
 import type { Binding, Bindings, Controls, Dispatch } from '../core/contracts'
+import { createGate, shortestPress as shortest, type ThrustLink } from '../core/takeover'
 import { focusFlight } from './menus'
 import { disable, key } from './readings'
 
@@ -20,8 +21,7 @@ const axes: [keyof Controls, string, Binding, string, number][] = [
 ]
 
 const contacts: Partial<Record<string, number>> = { ' ': -1, Enter: -2 }
-/** The shortest burn a tap or an assistive switch can ask for, in ms. */
-const shortest = 100
+const alone: ThrustLink = { helm: () => ({ who: '', watch: 0 }), cut() {} }
 
 function shortcut(button: HTMLButtonElement, label: string) {
   const cap = button.lastElementChild!
@@ -46,9 +46,7 @@ export function controls(
   container: HTMLElement,
   dispatch: Dispatch,
   signal: AbortSignal,
-  /** Whether a computer flies the ship at this moment, so that Thrust must
-   * outlast a tap before it takes over. */
-  assisted: () => boolean = () => false,
+  link = alone,
 ) {
   // Each contact owns exactly one command. Opposing contacts cancel.
   const held = new Map<number, number>()
@@ -56,9 +54,13 @@ export function controls(
   let hint = 0
   /** A press on Thrust that has not yet earned the ship from its computer. */
   let waiting: { id: number; frame: number } | undefined
+  const gate = createGate(link.helm)
+  /** Who flew when the button last gave advice. */
+  let advised: string | undefined
   const thrust = () => buttons.find(({ button }) => button.value === 'thrust')!.button
   function label(text: string) {
     const button = thrust()
+    advised = undefined
     button.firstChild!.replaceWith(text)
     // Advice takes two lines. The key gives up its place meanwhile.
     ;(button.lastElementChild as HTMLElement).hidden = text !== 'Thrust'
@@ -66,24 +68,27 @@ export function controls(
   function advise(text: string) {
     clearTimeout(hint)
     label(text)
+    advised = link.helm().who
     hint = window.setTimeout(label, 2500, 'Thrust')
+  }
+  /** Advice for one computer must not stay on for another, or in Manual. */
+  function refresh() {
+    if (advised !== undefined && link.helm().who !== advised) label('Thrust')
   }
   function wait(id: number, takeOver: () => void) {
     forget()
+    gate.begin()
     // Light up at once. The pilot is heard, even if the computer still flies.
     thrust().classList.add('held')
-    const since = performance.now()
-    // Count by frames. Timers can run late behind a busy flight. Every lift
-    // before a frame started has been heard by then, however slow the last
-    // one was, so compare with that start and not with the time now.
+    // Count by frames. Timers can run late behind a busy flight.
     function look() {
-      const frame = Number(document.timeline.currentTime)
-      if (frame - since < shortest) {
+      const press = gate.check()
+      if (press === 'waiting') {
         waiting = { id, frame: window.requestAnimationFrame(look) }
         return
       }
       forget()
-      if (assisted()) takeOver()
+      if (press === 'free') takeOver()
     }
     waiting = { id, frame: window.requestAnimationFrame(look) }
   }
@@ -92,6 +97,7 @@ export function controls(
     if (!waiting || waiting.id !== id) return false
     window.cancelAnimationFrame(waiting.frame)
     waiting = undefined
+    gate.end()
     if (![...held.values()].some((i) => axes[i]![2] === 'thrust')) thrust().classList.remove('held')
     return true
   }
@@ -117,15 +123,17 @@ export function controls(
       if (!value) {
         // Cut takes over from any computer. A released button sends 0 too.
         dispatch({ type: 'abortBurn' })
+        link.cut()
         cut()
       } else {
+        if (axis === 'throttle' && advised !== undefined) label('Thrust')
         held.set(id, index)
         button.classList.add('held')
       }
       send()
     }
     function press(id: number) {
-      if (action === 'thrust' && assisted()) wait(id, () => start(id))
+      if (action === 'thrust' && link.helm().who) wait(id, () => start(id))
       else start(id)
     }
     button.oncontextmenu = (e) => e.preventDefault()
@@ -144,7 +152,7 @@ export function controls(
       forget(e.pointerId)
       stop(e.pointerId)
     }
-    button.onpointerup = (e) => {
+    const lift = (e: PointerEvent) => {
       if (forget(e.pointerId)) return advise('Hold to thrust')
       // A quick tap can fall between two ticks of the flight. Let it finish
       // the shortest burn. A longer hold ends with the finger. Close to the
@@ -160,6 +168,11 @@ export function controls(
         if (axis === 'throttle') advise('Hold to thrust')
       }
       stop(e.pointerId)
+    }
+    button.onpointerup = lift
+    // With another mouse button down the pointer only comes up with the last.
+    button.onpointermove = (e) => {
+      if (!(e.buttons & 1) && (held.has(e.pointerId) || waiting?.id === e.pointerId)) lift(e)
     }
     button.onkeydown = button.onkeyup = (e) => {
       const id = contacts[e.key]
@@ -183,9 +196,9 @@ export function controls(
         e.stopPropagation()
         return
       }
-      // A switch cannot hold, so it never takes over from a computer. In
-      // Manual the same press gives its short burn.
-      if (action === 'thrust' && assisted()) return advise('Manual first')
+      // A switch cannot hold, so it never takes over from a computer or a
+      // set throttle. After Cut the same press gives its short burn.
+      if (action === 'thrust' && link.helm().who) return advise('Cut first')
       stop(tap)
       start(tap)
       release(shortest)
@@ -231,10 +244,6 @@ export function controls(
       send()
     }
   }
-  // Any other press while Thrust waits may be Cut, Stop rotation or Pause.
-  // Drop the wait before that command runs, so nothing can take over after it.
-  window.addEventListener('pointerdown', () => forget(), { signal, capture: true })
-  window.addEventListener('keydown', (e) => !e.repeat && forget(), { signal, capture: true })
   window.addEventListener('blur', clear, { signal })
   document.addEventListener('visibilitychange', clear, { signal })
   return {
@@ -242,6 +251,7 @@ export function controls(
     cut,
     damp,
     holds,
+    refresh,
     update(bindings: Bindings, paused: boolean, grounded = '', nearGround = false) {
       low = nearGround
       const off = paused || !!grounded

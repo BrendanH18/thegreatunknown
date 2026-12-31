@@ -1149,3 +1149,52 @@ it('shows drag, warp refusal and the surface stop even after the notification ex
   expect(end.flight.paused).toBe(true)
   play.dispose()
 })
+
+it('says who a press on thrust would take the ship from, and whether that changed', async () => {
+  const { t, play, run, keys } = await lunarHover()
+  const deck = t.landing!
+  const seen = () => ({ ...play.helm() })
+  run()
+  deck.command({ type: 'mode', mode: 'rate' })
+  const rate = seen()
+  expect(rate.who).toBe('rate')
+  deck.command({ type: 'rate', vertical: -0.5, east: 0, north: 0 })
+  expect(seen()).toEqual(rate)
+  // Steering out of Rate keeps the hover throttle. The pilot chose no computer.
+  run()
+  keys.pitch = 1
+  run()
+  expect(deck.trimmed).toBe(true)
+  expect(seen()).toEqual({ who: 'trim', watch: rate.watch })
+  keys.pitch = 0
+  run()
+  deck.command({ type: 'mode', mode: 'level' })
+  expect(seen()).toEqual({ who: 'level', watch: rate.watch + 1 })
+  deck.command({ type: 'cut' })
+  expect(seen()).toEqual({ who: '', watch: rate.watch + 2 })
+  deck.command({ type: 'throttle', value: 0.15 })
+  expect(seen().who).toBe('trim')
+  // Thrust from one hand is a takeover too. Another hand may join it.
+  keys.throttle = 1
+  run()
+  expect(seen()).toEqual({ who: '', watch: rate.watch + 3 })
+  play.pause(true)
+  expect(seen().who).toBe('')
+  play.dispose()
+})
+
+it('protects a guided burn only near the ground', () => {
+  const { t, play, dispatch, run } = rig()
+  run()
+  dispatch({ type: 'panel', panel: 'orbit' })
+  dispatch({
+    type: 'burn',
+    nodes: [{ time: t.current().time + 60, prograde: 20, normal: 0, radial: 0 }],
+  })
+  for (let i = 0; i < 2000 && t.planning.display.state === 'computing'; i++) play.present(1, 0)
+  dispatch({ type: 'execute' })
+  expect(t.planning.display.guidance).not.toBeNull()
+  run()
+  expect(play.helm().who).toBe('')
+  play.dispose()
+})

@@ -73,10 +73,11 @@ function approach(vertical: number, fuel = 203.04412061637, site = steepIo) {
   onTestFinished(close)
   const deck = t.landing!
   const section = new Control()
-  vi.stubGlobal('document', {
+  const page = {
     hidden: false,
     createElement: (tag: string) => (tag === 'section' ? section : new Control()),
-  })
+  }
+  vi.stubGlobal('document', Object.assign(new EventTarget(), page))
   vi.stubGlobal('window', Object.assign(new EventTarget(), { performance }))
   vi.stubGlobal('Text', class {})
   const panel = createLandingPanel(document.createElement('main'), (command) =>

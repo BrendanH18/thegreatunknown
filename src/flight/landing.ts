@@ -698,6 +698,11 @@ export function createLanding(
     get assisted() {
       return !!controlled()
     },
+    /** What carries the ship here: an assist, a set throttle or nothing. */
+    get helm() {
+      const mode = controlled() ? display!.mode : ''
+      return mode !== 'manual' ? mode : manual > 0 && ship.fuel > 0 ? 'trim' : ''
+    },
     get ascending() {
       return display?.mode === 'ascent'
     },

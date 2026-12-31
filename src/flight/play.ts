@@ -164,7 +164,7 @@ export function createPlay({
     live: false,
     ...(passage.player && { firstOrbit: passage.player.firstOrbit }),
   }
-  let physical: Input | undefined
+  let physical: ReturnType<typeof createInput> | undefined
   function refreshChart(panel: 'orbit' | 'system' | 'autopilot') {
     if (!t.nav.paused || covered() || (campaign && !campaign.live)) return
     const session = actions.read()
@@ -390,7 +390,11 @@ export function createPlay({
     if (command.type === 'disembark' && surfaceReady && !surfaceReady())
       return actions.note('Waiting for the surface view · try again in a moment', 'alert')
     if (command.type === 'toggle') retryDeck = false
-    if (command.type === 'cut') actions.release()
+    // One Cut for every button, key and pad. Steering carries on.
+    if (command.type === 'cut') {
+      physical?.cut()
+      human({ type: 'control', axis: 'throttle', value: 0 })
+    }
     t.landing.command(command)
     if (command.type === 'sample') journey?.observe()
     if (outside !== !!t.landing.field.display) {
@@ -462,6 +466,7 @@ export function createPlay({
     passage?.sound?.controls,
     t.landing?.instruments,
     occupied ? undefined : passage?.rejectedLocation,
+    { helm: actions.helm, cut: () => physical?.cut() },
   )
   const framing = isolated ? undefined : orbitFraming(root, canvas, events.signal)
   const atlas: ReturnType<typeof createAtlasRoute> | null = isolated
@@ -493,7 +498,7 @@ export function createPlay({
   let displayed: ReturnType<typeof diagnostics> | null = null
   function activate() {
     if (automated) return
-    physical = createInput(canvas, human, settings, () => !!t.landing?.field.display)
+    physical = createInput(canvas, human, settings, () => !!t.landing?.field.display, actions.helm)
     journey?.adopt()
     if (campaign) {
       campaign.live = true

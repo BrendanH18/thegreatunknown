@@ -12,6 +12,7 @@ import type {
 } from '../core/contracts'
 import { missedBurn } from '../core/burns'
 import { wholeReading } from '../core/labels'
+import type { ThrustLink } from '../core/takeover'
 import { surfaceReminder } from '../core/landing'
 import { bearingSteps } from '../core/missions'
 import { burnArmed, complete, flightWarning, returnHint, stationHint } from '../game/guide'
@@ -284,6 +285,7 @@ export function createHud(
   sound?: FlightSoundControls,
   surface?: () => LandingDisplay | null,
   rejectedLocation?: Mode,
+  throttle?: ThrustLink,
 ): Hud & {
   trayInstruments(paused: boolean): boolean
   dismissPanel(): void
@@ -325,20 +327,10 @@ export function createHud(
   let coastSpeed: AutopilotDisplay['fastCoast']
   let leg: string | undefined
   let command: 'abortBurn' | 'disengage' | undefined
-  let latest: Session | undefined
   function nearGround({ clearance, altitude }: Session['flight']) {
     return !!surface?.() || (clearance ?? altitude) < localRange
   }
-  // Read this at the press and again before a takeover. A tap that would not
-  // burn must not leave the ship falling without its computer.
-  function computerFlies() {
-    if (!latest || latest.flight.paused || document.querySelector('dialog[open]')) return false
-    const mode = surface?.()?.mode ?? 'manual'
-    const auto = engaged(latest.autopilot)
-    if (mode !== 'manual' || auto?.request?.program === 'descend') return true
-    return !!(auto || latest.planner?.guidance) && nearGround(latest.flight)
-  }
-  const pilot = controls(find('.axes'), dispatch, lifetime.signal, computerFlies)
+  const pilot = controls(find('.axes'), dispatch, lifetime.signal, throttle)
   const { damp, holds } = pilot
   let attitude: Hold = 'manual'
   const choose = find<HTMLButtonElement>('.choose')
@@ -1006,7 +998,6 @@ export function createHud(
     update(session) {
       const now = performance.now()
       if (lifetime.signal.aborted) return
-      latest = session
       cutOnEscape = session.settings.bindings.cut === 'Escape'
       if (
         notice?.isConnected &&
@@ -1051,6 +1042,7 @@ export function createHud(
         return
       }
       transferDestination = undefined
+      pilot.refresh()
       if (!notice?.isConnected) guide?.display(session.settings.bindings, hud)
       instruments?.update(now)
       if (

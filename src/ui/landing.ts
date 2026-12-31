@@ -25,6 +25,7 @@ import {
 import { focusFlight } from './menus'
 import { modal } from './movementKeys'
 import { measure, writeReading } from './readings'
+import { flightPress } from './touch'
 import landingStyles from './landing.css?inline'
 import expeditionStyles from './expedition.css?inline'
 
@@ -508,7 +509,13 @@ export function createLandingPanel(
       revealChoice(choice)
       issue({ type: 'mode', mode: program })
     }
-  cut.onclick = () => issue({ type: 'cut' })
+  // The other hand may hold Thrust. A second finger sends no click.
+  flightPress(
+    cut,
+    lifetime.signal,
+    () => !cut.hidden,
+    () => issue({ type: 'cut' }),
+  )
   close.onclick = () => {
     issue({ type: 'close' })
     if (deck.contains(document.activeElement)) focusFlight()

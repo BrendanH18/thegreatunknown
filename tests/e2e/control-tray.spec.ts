@@ -635,7 +635,7 @@ test.describe('quick taps', () => {
     await flying
     await expect(status).toHaveText('Rate assist')
     await thrust.evaluate((node: HTMLButtonElement) => node.click())
-    await expect(thrust).toContainText('Manual first')
+    await expect(thrust).toContainText('Cut first')
     expect(await thrust.evaluate(fits)).toBe(true)
     await advance(page, 60)
     await expect(page.locator('.axes .held')).toHaveCount(0)
@@ -716,6 +716,41 @@ test.describe('quick taps', () => {
     })
   }
 
+  test('advice on Thrust goes out as soon as someone else flies', async ({ page }) => {
+    test.setTimeout(120_000)
+    await page.addInitScript(installClock)
+    await open(page, lunar)
+    const deck = page.locator('.landingDeck:visible')
+    const thrust = page.locator('.axes [value=thrust]')
+    await advance(page, 60)
+    await page.locator('.controls').tap()
+    await advance(page, 16)
+    // Send every step in one go, well within the 2.5 s the advice may stay.
+    const labels = await page.evaluate(async () => {
+      const button = document.querySelector<HTMLButtonElement>('.axes [value=thrust]')!
+      const found = [button.innerText]
+      button.click()
+      found.push(button.innerText)
+      document.querySelector<HTMLButtonElement>('.ldManual')!.click()
+      await new Promise((done) => setTimeout(done, 200))
+      found.push(button.innerText)
+      return found
+    })
+    expect(labels.map((label) => label.split('\n')[0])).toEqual(['Thrust', 'Cut first', 'Thrust'])
+    await expect(deck.locator('.ldStatus')).toHaveText('Manual')
+    // Manual keeps the hover throttle, so a switch still has to cut first.
+    await expect(deck.locator('.ldPower')).toHaveText(/1[56]\.\d%/)
+    await thrust.evaluate((node: HTMLButtonElement) => node.click())
+    await expect(thrust).toContainText('Cut first')
+    await page.locator('.axes [value=cut]').evaluate((node: HTMLButtonElement) => node.click())
+    await expect(thrust).not.toContainText('Cut first')
+    const lit = await thrust.evaluate((node: HTMLButtonElement) => {
+      node.click()
+      return node.classList.contains('held')
+    })
+    expect(lit).toBe(true)
+  })
+
   test('nothing can take over after the press on Thrust has ended', async ({ page }) => {
     test.setTimeout(120_000)
     await open(page, lunar)
@@ -727,9 +762,7 @@ test.describe('quick taps', () => {
       'pointercancel',
       'lostpointercapture',
       'blur',
-      'second finger',
       'holds',
-      'holdDamp',
       'pause',
     ]) {
       await page.locator('.axes [value=thrust]').evaluate(async (node, end) => {
@@ -748,9 +781,8 @@ test.describe('quick taps', () => {
           while (performance.now() - start < 300);
           send(node, 'pointerup')
         } else if (end === 'blur') window.dispatchEvent(new Event('blur'))
-        else if (end === 'second finger') send(document.querySelector('#space')!, 'pointerdown', 8)
         else if (end === 'pause') click('.tgu .pause')
-        else if (end.startsWith('hold')) click(`.axes [value=${end}]`)
+        else if (end === 'holds') click('.axes [value=holds]')
         else send(node, end)
         await new Promise((done) => setTimeout(done, 300))
         send(node, 'pointerup')

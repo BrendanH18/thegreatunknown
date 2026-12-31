@@ -58,6 +58,7 @@ type Handler =
   | 'onclick'
   | 'onpointerdown'
   | 'onpointerup'
+  | 'onpointermove'
   | 'onpointercancel'
   | 'onlostpointercapture'
 type Pressable = Record<Handler, (e: object) => void> & {
@@ -68,13 +69,31 @@ type Pressable = Record<Handler, (e: object) => void> & {
   hint: unknown
   ariaDescription: string | null
 }
-function panel(assisted?: () => boolean) {
+/** A flight under one computer after another. Each change is a new watch. */
+function computers(who = 'rate') {
+  const helm = { who, watch: 0 }
+  let cuts = 0
+  return {
+    helm: () => helm,
+    cut: () => void cuts++,
+    cuts: () => cuts,
+    relieve(next: string) {
+      helm.who = next
+      helm.watch++
+    },
+    /** The pilot takes over by steering. */
+    steer(next = '') {
+      helm.who = next
+    },
+  }
+}
+function panel(link?: ReturnType<typeof computers>) {
   const sent: Action[] = []
   const tray = controls(
     { append() {} } as unknown as HTMLElement,
     (a) => sent.push(a),
     new AbortController().signal,
-    assisted,
+    link,
   )
   const button = (label: string) => made.find((el) => el.label === label) as unknown as Pressable
   const values = () =>
@@ -112,10 +131,36 @@ it('turns a click without a press into one bounded pulse', () => {
   expect(values().at(-1)).toMatch(/ 0$/)
 })
 
-it('cuts any computer, including an armed burn', () => {
-  const { button, values } = panel()
-  button('Cut').onkeydown(press('Enter'))
+it('cuts any computer, including an armed burn, and any other source of thrust', () => {
+  const link = computers('')
+  const { button, values } = panel(link)
+  const cut = button('Cut')
+  cut.onkeydown(press('Enter'))
   expect(values()).toEqual(['abortBurn', 'throttle 0'])
+  cut.onpointerdown(touch())
+  cut.onpointerup(touch())
+  cut.onclick({ detail: 0 })
+  expect(link.cuts()).toBe(3)
+  // Letting go of Thrust is no Cut. Another hand may still hold it.
+  button('Thrust').onkeydown(press(' '))
+  button('Thrust').onkeyup(press(' ', 'keyup'))
+  expect(link.cuts()).toBe(3)
+})
+
+it('ends a mouse hold with its own button, even while another is down', () => {
+  const { button, values } = panel()
+  const jet = button('Thrust')
+  jet.onpointerdown(touch())
+  vi.advanceTimersByTime(200)
+  jet.onpointermove({ ...touch(), buttons: 3 })
+  expect(values()).toEqual(['throttle 1'])
+  jet.onpointermove({ ...touch(), buttons: 2 })
+  expect(values()).toEqual(['throttle 0'])
+  expect(jet.lamp.has('held')).toBe(false)
+  jet.onpointermove({ ...touch(), buttons: 2 })
+  jet.onpointerup(touch())
+  vi.runAllTimers()
+  expect(values()).toEqual([])
 })
 
 it('releases a jet held through touchdown and explains why it is off until liftoff', () => {
@@ -261,7 +306,7 @@ it('asks for a hold instead of kicking the ship near the ground', () => {
 })
 
 it('takes over from a computer only once Thrust outlasts a tap', () => {
-  const { button, values } = panel(() => true)
+  const { button, values } = panel(computers())
   const jet = button('Thrust')
   jet.onpointerdown(touch())
   expect(jet.lamp.has('held')).toBe(true)
@@ -300,7 +345,7 @@ it('takes over from a computer only once Thrust outlasts a tap', () => {
 })
 
 it('lets a lift that waits behind a slow frame go before the takeover', () => {
-  const { button, values } = panel(() => true)
+  const { button, values } = panel(computers())
   const jet = button('Thrust')
   jet.onpointerdown(touch())
   // This frame started 60 ms after the press. A lift may have come since.
@@ -313,24 +358,24 @@ it('lets a lift that waits behind a slow frame go before the takeover', () => {
 })
 
 it('never takes over late once anything else has ended the press', () => {
-  let computer = true
-  const { tray, button, values } = panel(() => computer)
+  const link = computers()
+  const { tray, button, values } = panel(link)
   const jet = button('Thrust')
   const ends: [string, () => void][] = [
     ['cancelled', () => jet.onpointercancel(touch())],
     ['lost', () => jet.onlostpointercapture(touch())],
-    ['second finger, Cut or Stop rotation', () => window.dispatchEvent(new Event('pointerdown'))],
-    ['a key', () => window.dispatchEvent(new Event('keydown'))],
     ['a cut from the pad', () => tray.cut()],
     ['menu', () => tray.clear()],
     ['pause', () => tray.update({}, true)],
     ['touchdown', () => tray.update({}, false, 'Landed')],
     ['blur', () => window.dispatchEvent(new Event('blur'))],
     ['hidden page', () => document.dispatchEvent(new Event('visibilitychange'))],
-    ['the computer letting go', () => (computer = false)],
+    ['the computer letting go', () => link.relieve('')],
+    ['another mode', () => link.relieve('approach')],
+    ['its own mode chosen again', () => (link.relieve('level'), link.relieve('rate'))],
   ]
   for (const [name, end] of ends) {
-    computer = true
+    link.relieve('rate')
     jet.onpointerdown(touch())
     vi.advanceTimersByTime(60)
     end()
@@ -342,16 +387,48 @@ it('never takes over late once anything else has ended the press', () => {
   }
 })
 
-it('keeps a switch press from taking over, and answers it in Manual', () => {
-  let computer = true
-  const { button, values } = panel(() => computer)
+it('still takes over when the pilot looks around, steers or presses another key', () => {
+  const link = computers()
+  const { button, values } = panel(link)
+  const jet = button('Thrust')
+  jet.onpointerdown(touch())
+  vi.advanceTimersByTime(40)
+  window.dispatchEvent(new Event('pointerdown'))
+  window.dispatchEvent(new Event('keydown'))
+  // Steering out of Rate leaves its throttle set, which still needs a hold.
+  link.steer('trim')
+  vi.advanceTimersByTime(40)
+  expect(values()).toEqual([])
+  vi.advanceTimersByTime(40)
+  expect(values()).toEqual(['throttle 1'])
+  jet.onpointerup(touch())
+  values()
+  // Steering out of Approach leaves nothing on, so nothing is left to protect.
+  link.relieve('approach')
+  jet.onpointerdown(touch())
+  vi.advanceTimersByTime(20)
+  link.steer()
+  vi.advanceTimersByTime(10)
+  expect(values()).toEqual(['throttle 1'])
+})
+
+it('keeps a switch press from taking over, and answers it once nothing else flies', () => {
+  const link = computers()
+  const { tray, button, values } = panel(link)
   const jet = button('Thrust')
   jet.onclick({ detail: 0 })
-  expect(jet.hint).toBe('Manual first')
-  vi.runAllTimers()
-  expect(values()).toEqual([])
-  computer = false
+  expect(jet.hint).toBe('Cut first')
+  tray.refresh()
+  expect(jet.hint).toBe('Cut first')
+  link.steer('trim')
+  tray.refresh()
+  expect(jet.hint).toBe('Thrust')
   jet.onclick({ detail: 0 })
+  expect(jet.hint).toBe('Cut first')
+  expect(values()).toEqual([])
+  link.steer()
+  jet.onclick({ detail: 0 })
+  expect(jet.hint).toBe('Thrust')
   vi.advanceTimersByTime(100)
   expect(values()).toEqual(['throttle 1', 'throttle 0'])
 })

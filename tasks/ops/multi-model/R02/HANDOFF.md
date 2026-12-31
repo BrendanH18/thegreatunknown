@@ -284,3 +284,103 @@ too. Only this limit changed, to 6 min.
 - Stop rotation from the pad does not cancel the wait when an assist refuses it.
 - Touch was emulated. No physical phone or pad was used.
 - Docking buttons still ignore quick taps.
+
+# Fourth pass · Astra's review (V02)
+
+Built on `a450fae7`. Tested on Boat `bx_9drdhpwv` with software graphics. This
+replaces the third pass's notes on Space, the pad, "Manual first" and cancelling
+a wait with any other key or finger.
+
+## What changed
+
+- **V02.1, one Cut.** Every Cut now also goes through `cut()` in
+  [input.ts](../../../../src/core/input.ts), which lets go of a held key and
+  trigger until each is released and pressed again. The tray calls it, and so
+  does the landing panel, which no longer drops held steering. Letting go of one
+  of two holds is not a Cut and leaves the other firing.
+- **V02.2, pad Cut beside a focused control.** The pad is still read there, for
+  Cut only. Text fields, lists and dialogs keep it out, as for the key. The pad
+  must be neutral once before it cuts, and again before it flies.
+- **V02.3, one 100 ms rule.** Thrust button, bound key and trigger share
+  `createGate` in [takeover.ts](../../../../src/core/takeover.ts). `helm()` in
+  [actions.ts](../../../../src/flight/actions.ts) says who flies. The trigger
+  keeps its dead zone and level.
+- **Set throttle.** Manual with a throttle set is protected by the same rule. A
+  tap leaves it running, a hold takes over.
+- **V02.4.** Cut on the landing panel uses the shared second-finger handling.
+- **V02.5.** The burn list keeps the letters of its items' names, typed one after
+  another within a second. F after Add burn still arms the burn.
+- **V02.6.** Orbit no longer offers Escape as Execute, and Settings says why when
+  the swap is made.
+- **V02.7.** The advice for a switch is now **Cut first**. "Manual first" no
+  longer helps, because Manual can keep a protected throttle. Cut is beside
+  Thrust in every mode. The advice goes out as soon as someone else flies.
+- **V02.8.** A mouse hold ends with the primary button.
+- **V02.9.** The Orbit tests use swaps that take effect and check the shortcut.
+  Arrows and End cannot be bound, so they are plain navigation checks.
+- **What cancels a waiting press.** Release, Cut, lost focus, pause, a dialog,
+  touchdown and a change of mode. Looking around, steering and other keys do not.
+  If steering leaves nothing to protect, thrust starts at once.
+
+## Tests
+
+[cut-thrust.spec.ts](../../../../tests/e2e/cut-thrust.spec.ts) flies every Cut
+against every source of thrust, reads the fuel with the source still held, and
+checks that a new press fires. Above the Moon that is six Cuts (tray tap, tray
+switch, X, pad, panel tap, panel switch) by six sources (Space, trigger, finger,
+Enter on Thrust, Rate, set throttle). In orbit it is four Cuts by Space and
+trigger. The finger and the tap are two real contacts in Chromium, and a mouse
+hold with a touch tap in WebKit.
+
+### Before and after
+
+All of these pass now. On `a450fae7`:
+
+- cut-thrust in WebKit: 16 of 18 fail.
+- cut-thrust in Chromium: every finished matrix row but one fails, and so do the
+  pad beside the slider and the short Space and trigger presses.
+- Burn list with N or B as Execute, and Escape as Execute: fail in both engines.
+- Mouse hold with a second button: fails in WebKit, passes in Chromium.
+- Burn list with Enter or 0 as Execute: pass, now also proving the swap took effect.
+
+The two that pass in WebKit on the old build are guards: the set throttle row and
+letting go of one of two holds. The old Chromium run used the first version of
+the matrix and was not completed.
+
+### Counts on the final source
+
+- Chromium: 94 passed across control-tray, cut-thrust, gamepad, landing-controls,
+  landing-holds, touch-abort, target-view, target-view-touch, compact-flight and
+  autopilot-hud. orbit-lesson, manual-coast and pause-credits had 33 passes and
+  three failures, explained below.
+- WebKit: 126 passed, 3 skipped and one failure, explained below, across all of
+  those files.
+- landing-deck: 79 passed in each engine. field-flight: 1 in each.
+- `tests/m8-input` in both engines: 19 passed, 1 skipped.
+- Units: 3,462 passed, 3 skipped, in 310 files.
+- ESLint, types, Prettier and the input probe pass.
+
+Failures on the way, all since passing:
+
+- Two new Orbit tests, KeyN and Escape, had mistakes of their own in the first
+  Chromium run, and Escape in the WebKit run. Corrected, the affected group passed
+  14 of 14 across both engines.
+- One pause-credits test lost its trace file in Chromium because another run was
+  started in the same directory. It passed 4 of 4 alone.
+- 20 unit tests with a hand-made `document` failed because the panel's Cut now
+  listens on the document. Their stand-ins gained event methods. No assertion
+  changed.
+- 13 `install-browsers` tests failed only inside the network namespace used to
+  separate runs. They pass outside it.
+
+## Remaining risks
+
+- A slow tap of 100 to 200 ms still drops the assist, and the ship then falls
+  without power. The wait follows frames, so slow devices take over late.
+- Only the Thrust button says "Hold to thrust". A tap of Space or the trigger that
+  is held back shows nothing.
+- **Cut first** makes a switch pilot give up the assist before pressing Thrust.
+- The landing panel's Cut now leaves held steering alone and acts on finger lift.
+- The pad must be neutral once after focus moves before it can cut there.
+- Docking buttons still ignore quick taps.
+- Touch, pad and switch input were emulated. No physical device was used.

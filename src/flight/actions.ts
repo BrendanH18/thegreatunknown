@@ -24,10 +24,12 @@ import { engagementNotice } from './autopilot'
 import { deviceAllowed } from './deviceAllowed'
 import { missionPlans } from '../core/missions'
 import { burnArmed } from '../game/guide'
+import type { Helm } from '../core/takeover'
 import { surveyWarpLimit } from '../game/missionBearing'
 import { targetName } from '../game/targetName'
 import { frameBlocker } from './frameVisibility'
 import { flightLesson, type LessonCampaign } from './lesson'
+import { localRange } from '../ui/landingRisk'
 import { zeroControls } from './telemetry'
 import { warpRates, type Ticks } from './ticks'
 
@@ -127,6 +129,31 @@ export function createActions(t: Ticks, io: IO) {
   let warning = ''
   /** Remember even a brief touch. A thrust tap must also release trim. */
   let pressed: keyof Controls | null = null
+
+  // A tap on thrust must not take a landing, a descent or a set throttle
+  // from the pilot. Near the ground that holds for any computer. Away from
+  // it, thrust answers at once.
+  function carrier(): string {
+    const { landing, autopilot } = t
+    if (t.nav.paused || t.endCause || t.ship.landed || t.ports?.active || landing?.field.display)
+      return ''
+    if (landing?.helm) return landing.helm
+    const program = autopilot?.engaged && autopilot.display.request?.program
+    if (program === 'descend') return program
+    if (!program && !t.planning.display.guidance) return ''
+    const { clearance, altitude } = session.flight
+    if (!landing?.local && (clearance ?? altitude) >= localRange) return ''
+    return program || 'guidance'
+  }
+  const flying = { who: '', watch: 0 }
+  function helm(): Helm {
+    const who = carrier()
+    if (who !== flying.who) {
+      flying.who = who
+      flying.watch++
+    }
+    return flying
+  }
 
   function release() {
     t.landing?.field.release()
@@ -608,6 +635,7 @@ export function createActions(t: Ticks, io: IO) {
       if (extra[axis] || keyboard[axis]) override = true
       controls[axis] = Math.max(axis === 'throttle' ? 0 : -1, Math.min(1, value))
     }
+    if (override) helm()
     if (override && t.landing?.override(pressed === 'throttle')) landingStatus(trimNotice)
     pressed = null
     if (override && (t.autopilot?.engaged || t.planning.display.guidance)) {
@@ -616,6 +644,8 @@ export function createActions(t: Ticks, io: IO) {
       else t.planning.cancel('aborted by pilot')
       controls.throttle = throttle
     }
+    // Steering took the ship. A press on thrust under way still counts.
+    if (override) flying.who = carrier()
     const automatic = t.autopilot?.engaged
     const guiding = t.planning.display.guidance !== null
     const drops = t.stats().warpDrops
@@ -776,6 +806,7 @@ export function createActions(t: Ticks, io: IO) {
 
   return {
     dispatch,
+    helm,
     lesson: lesson?.render,
     note,
     pause,

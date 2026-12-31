@@ -1,6 +1,7 @@
 import type { Action, Binding, Controls, Dispatch, Input, Settings } from './contracts'
 import { axis, createPads } from './input-pads'
 import { keyMap, resolveBindings } from './settings'
+import { createGate, type Helm } from './takeover'
 
 const commands: Partial<Record<Binding, Action>> = {
   holdManual: { type: 'hold', hold: 'manual' },
@@ -39,6 +40,9 @@ const padCommands: [number, Binding][] = [
   [14, 'holdRetrograde'],
   [15, 'holdPrograde'],
 ]
+const cutButton = 1 << 1
+
+const nobody: Helm = { who: '', watch: 0 }
 
 function button(pad: Gamepad, index: number) {
   return Number(!!pad.buttons[index]?.pressed)
@@ -53,7 +57,9 @@ export function createInput(
   dispatch: Dispatch,
   settings: Settings,
   onFoot?: () => boolean,
-): Input {
+  /** Who flies. A press on thrust must outlast a tap to take over from them. */
+  helm: () => Helm = () => nobody,
+): Input & { cut(): void } {
   let keys = keyMap(resolveBindings(settings.bindings))
   const held = new Set<Binding>()
   /** Pressed since the last read, so that a tap between two ticks still counts. */
@@ -64,6 +70,12 @@ export function createInput(
   const pads = createPads(padCommands.reduce((mask, [index]) => mask | (1 << index), 0))
   const stats = Object.assign(pads.stats, { keys: 0, dragging: false })
   let cut = false
+  const key = createGate(helm)
+  const trigger = createGate(helm)
+  /** The trigger was already in on the last poll. */
+  let pulled = false
+  /** Another control has focus. Of the pad's buttons only Cut works there. */
+  let away = false
   let pointer = -1
   let x = 0
   let y = 0
@@ -80,13 +92,23 @@ export function createInput(
     if (canvas.hasPointerCapture(id)) canvas.releasePointerCapture(id)
   }
 
-  function reset() {
+  function resetPads() {
+    pads.reset()
+    trigger.end()
+    cut = pulled = false
+  }
+
+  function letGo() {
     held.clear()
     fresh.clear()
+    key.end()
     endDrag()
-    pads.reset()
     stats.keys = 0
-    cut = false
+  }
+
+  function reset() {
+    letGo()
+    resetPads()
   }
 
   function owns(target: EventTarget | null) {
@@ -95,16 +117,16 @@ export function createInput(
 
   // Letters mean nothing to a button or a slider. Text and lists need them,
   // and a focused button answers to Space and Enter itself.
+  function edits(target: Element) {
+    return !!target.closest(
+      'textarea, select, input:not([type="range"], [type="checkbox"], [type="radio"])',
+    )
+  }
+
   function reserved(event: KeyboardEvent) {
     const { target } = event
     if (target === window || target === document || owns(target)) return false
-    return (
-      !!(target as Element).closest(
-        'textarea, select, input:not([type="range"], [type="checkbox"], [type="radio"])',
-      ) ||
-      event.key === 'Enter' ||
-      event.key === ' '
-    )
+    return edits(target as Element) || event.key === 'Enter' || event.key === ' '
   }
 
   function containsModal(nodes: NodeList) {
@@ -161,18 +183,36 @@ export function createInput(
   }
 
   function active(event?: Event) {
-    if (available(event) && owns(document.activeElement)) return true
-    reset()
+    if (!available(event)) reset()
+    else if (owns(document.activeElement)) {
+      // A trigger or stick pushed in the meantime was not meant to fly.
+      if (away) resetPads()
+      away = false
+      return true
+    } else {
+      letGo()
+      // Moving to another control ends whatever the pad was doing.
+      if (!away) resetPads()
+      away = true
+    }
     return false
+  }
+
+  /** Every Cut ends here. What is held now must be let go before it can
+   * fire again. */
+  function cutThrust() {
+    held.delete('thrust')
+    fresh.delete('thrust')
+    key.end()
+    trigger.end()
+    cut = true
   }
 
   function command(binding: Binding) {
     const action = commands[binding]
     if (!action) return
     if (binding === 'cut') {
-      held.delete('thrust')
-      fresh.delete('thrust')
-      cut = true
+      cutThrust()
       // Throttle 0 alone looks like a released key. Cut is a takeover.
       dispatch({ type: 'abortBurn' })
     }
@@ -224,7 +264,8 @@ export function createInput(
     event.preventDefault()
     if (event.repeat || held.has(binding)) return
     held.add(binding)
-    fresh.add(binding)
+    // A tap must not end an assist, not even for one tick.
+    if (binding !== 'thrust' || !key.begin()) fresh.add(binding)
     command(binding)
   }
 
@@ -252,6 +293,7 @@ export function createInput(
       interrupt(event)
       const binding = keys.get(event.code)
       if (binding) held.delete(binding)
+      if (binding === 'thrust') key.end()
     },
     capture,
   )
@@ -313,7 +355,13 @@ export function createInput(
   function poll(out: Controls) {
     const pad = pads.poll()
     const { pressed, throttle } = pads.state
-    if (!throttle) cut = false
+    if (!throttle) {
+      cut = pulled = false
+      trigger.end()
+    } else if (!pulled) {
+      pulled = true
+      trigger.begin()
+    }
     if (!pad) return
     const yaw = -axis(pad.axes[0])
     const pitch = -axis(pad.axes[1])
@@ -331,13 +379,24 @@ export function createInput(
         if (pads.state.index < 0) return
       }
     }
-    if (!cut) out.throttle = Math.max(out.throttle, throttle)
+    if (throttle && !cut) {
+      const press = trigger.check()
+      if (press === 'free') out.throttle = Math.max(out.throttle, throttle)
+      else if (press === 'stale') cut = true
+    }
     out.yaw = clamp(out.yaw + yaw)
     out.pitch = clamp(out.pitch + pitch)
     out.strafe = clamp(out.strafe + strafe)
     out.lift = clamp(out.lift + lift)
     out.roll = clamp(out.roll + button(pad, 4) - button(pad, 5))
     out.surge = clamp(out.surge + button(pad, 12) - button(pad, 13))
+  }
+
+  // The engine must stop from any flight control, by pad as by key.
+  function pollCut() {
+    pads.poll()
+    const focus = document.activeElement
+    if (pads.state.pressed & cutButton && !onFoot?.() && focus && !edits(focus)) command('cut')
   }
 
   function on(binding: Binding) {
@@ -356,6 +415,10 @@ export function createInput(
     out.lift = pair('liftUp', 'liftDown')
     out.surge = pair('forward', 'backward')
     out.throttle = on('thrust')
+    if (!out.throttle) return
+    const press = key.check()
+    if (press !== 'free') out.throttle = 0
+    if (press === 'stale') held.delete('thrust')
   }
 
   return {
@@ -363,8 +426,10 @@ export function createInput(
       const enabled = active()
       keyboard(out)
       if (enabled) poll(out)
+      else if (away && available()) pollCut()
       fresh.clear()
     },
+    cut: cutThrust,
     rebind(bindings) {
       reset()
       keys = keyMap(resolveBindings(bindings))
