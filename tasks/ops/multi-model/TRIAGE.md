@@ -600,3 +600,18 @@ twelve at a time.
 
 18 groups passed. The other six were stopped to free the machines, and run again
 on the approved build.
+
+## Final run (`7c484534`)
+
+The source is that of the approved `1a58800e`. 3,671 unit tests, 36 survey
+tests, 50 database tests, the release checks and 21 of 24 groups passed.
+1,776 of 1,778 browser cases in the main suite passed. Three tests failed:
+
+| Failure | Cause |
+| --- | --- |
+| WebKit `cut-thrust:719` | The ship landed as it should. The panel writes every 100 ms, and the test missed **Settling** on the way to **Landed**. It now moves in shorter steps. Five of five pass. |
+| Chromium `mode-start:341` | Earth saved once more on the way out of the page, after the test had read it. The test now reads it later. Five of five pass. |
+| WebKit `mission-panel:223` | WebKit stalls while the test sets up its blank page, before any game code. 3 of 60 repeats do it, then 0 of 48. `891ea1cc` does it too, 2 of 72. Left. |
+
+No source changed after the sign-off.
+

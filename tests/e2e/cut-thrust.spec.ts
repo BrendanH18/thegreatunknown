@@ -746,7 +746,11 @@ for (const source of ['Space', 'trigger'])
       }),
     )
     await pressFor(page, source, 4)
-    await advance(page, 120, '.ldStatus', 'Settling')
+    // The panel writes every 100 ms, and the gear can settle within that.
+    for (let i = 0; i < 30 && (await status.textContent()) !== 'Settling'; i++) {
+      await advance(page, 4)
+      await page.waitForTimeout(120)
+    }
     await expect(status).toHaveText('Settling')
     await page.evaluate(() => Reflect.deleteProperty(document, 'timeline'))
     await page.waitForTimeout(150)
