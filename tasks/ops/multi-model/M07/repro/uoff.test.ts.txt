@@ -1,0 +1,34 @@
+import { it, vi } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { openVoyage } from '../tests/fixtures/voyage'
+import { createEphemeris } from '../src/physics'
+import { circularOrbit } from '../src/game/sol.fixture'
+import { telemetry } from '../src/flight/telemetry'
+import { flightSurface } from '../src/flight/journeyOrbit'
+import { createProgression } from '../src/game'
+import { buildMissionBoard, missionHint } from '../src/game/missionBrief'
+import { emptyMissions, fieldWorld } from '../src/core/missions'
+import { emptyShipLog } from '../src/core/ports'
+const from = +process.env.FROM!, to = +process.env.TO!
+it('u', async () => {
+  vi.stubGlobal('fetch', async () => new Response(readFileSync('public/catalogue/hyg-4.4.bin')))
+  const end = Date.now() + 50000; let seed = from, offered = 0, field = 0, err = 0; const hints: any = {}, ex: any[] = [], seeds = new Set()
+  for (; seed < to && Date.now() < end; seed++) {
+    const v = await openVoyage('unknown', seed, new AbortController().signal), sys = v.system(v.home)
+    for (const b of sys.bodies.filter(fieldWorld) as any[]) { field++; try {
+      const tree = createEphemeris(sys); tree.sample(1e8)
+      const { ship, nav } = circularOrbit(tree, b.id), g = createProgression('unknown', seed)
+      const rd = (s: any, t: number): any => telemetry(tree, nav as any, s, flightSurface(seed)).read(s, t)
+      const f = rd(ship, 1e8); g.advance(f, 0)
+      const scene: any = { flight: f, journal: g.journal, shipLog: emptyShipLog(), samples: [], ledger: emptyMissions(), merit: 5 }
+      const o = buildMissionBoard(scene, [], '', false).offers.find((o) => o.kind === 'field'); if (!o) continue
+      offered++
+      const s2: any = { ...ship, landed: true, position: { x: b.radius + 5, y: 0, z: 0 }, velocity: { x: 0, y: 0, z: 0 }, deltaV: 4413 * Math.log(4) }
+      const p = (i: number) => ({ type: 'sample', bodyId: b.id, time: 1e8, index: i }), s = (i: number) => ({ bodyId: b.id, latitude: 0, longitude: i, altitude: 0, kind: 'core', time: 1e8 })
+      const h = missionHint({ ...scene, flight: rd(s2, 1e8 + 10), samples: [s(0), s(1)], ledger: { active: { kind: 'field', bodyId: b.id, systemId: v.home.id, fromId: b.id, reference: null, started: 1e8, proofs: [p(0), p(1)] }, reports: [] } })
+      hints[h] = (hints[h] ?? 0) + 1; if (/saved/.test(h)) { seeds.add(seed); if (ex.length < 6) ex.push([seed, b.id.split('/').pop(), b.name, (b.radius / 1000) | 0]) }
+    } catch (e: any) { err++; if (err < 2) console.log('>> err', e.message) } }
+    v.dispose()
+  }
+  console.log('>>', JSON.stringify({ from, to: seed, field, offered, err, hints, seeds: seeds.size, ex }))
+}, 80000)

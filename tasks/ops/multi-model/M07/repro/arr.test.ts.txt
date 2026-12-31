@@ -1,0 +1,37 @@
+import { it, vi } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { createRandom } from '../src/core/random'
+import { starsJob } from '../src/universe/stars.worker'
+import { survey } from '../src/flight/atlasRouteStars'
+import { insertion } from '../src/flight/journeyOrbit'
+import { arrivalTime } from '../src/flight/arrival'
+import { fieldWorld } from '../src/core/missions'
+import { needsReturnPlan } from '../src/game/missionOffers'
+import { flightReliefBound } from '../src/planet/flightGround'
+import { engineExhaust } from '../src/ship/burn'
+it('arr', async () => {
+  vi.stubGlobal('fetch', async () => new Response(readFileSync('public/catalogue/hyg-4.4.bin')))
+  const jobs: any = { submit: async (j: any) => starsJob(j), stats: () => ({}), dispose() {} }
+  const c: any = { arrivals: 0, field: 0, warned: 0, unwarned: 0, impossibleFull: 0, impossible14t: 0, heavyHover: 0 }, per: any = {}
+  const end = Date.now() + 50000; let seeds = 0
+  for (let seed = 0; seed < 40 && Date.now() < end; seed++) {
+    seeds++
+    const j: any = { mode: 'unknown', seed, visited: ['start'], discoveries: [], sampled: [], upgrades: { engine: 3, scanner: 3, shield: 3, jump: 3 }, cooldown: 0, data: 0, resources: 0 }
+    const s = await survey(j, createRandom(seed), jobs, new AbortController().signal)
+    const list = (await s.open(s.voyage.home.id, []).surveys(arrivalTime, new AbortController().signal)).stars
+    let n = 0
+    for (const star of list) {
+      const d = (await s.voyage.resolve(star.id))!; if (!d.available) continue
+      const sys = s.voyage.system(d.star), ship = insertion(sys, d, arrivalTime), b = sys.bodies.find((x: any) => x.id === ship.frameId)! as any
+      c.arrivals++; if (!fieldWorld(b)) continue; c.field++
+      const rb = flightReliefBound(b), r = b.radius + (rb ?? 16000)
+      if (needsReturnPlan({ primary: { body: b }, reliefBound: rb, ship: { dryMass: 6000 } } as any)) { c.warned++; continue }
+      c.unwarned++; const ideal = Math.sqrt(b.mu / r) - Math.abs(b.spinRate) * r, x = engineExhaust(3)
+      if (!b.atmosphere && 2 * ideal > x * Math.log(4)) { c.impossibleFull++; n++ }
+      if (!b.atmosphere && 2 * ideal > x * Math.log(20000 / 6000)) c.impossible14t++
+      if (240000 / 24000 < 1.8 * b.mu / b.radius ** 2) c.heavyHover++
+    }
+    per[seed] = n; s.voyage.dispose()
+  }
+  console.log('>>', JSON.stringify({ seeds, ...c, per }))
+}, 80000)

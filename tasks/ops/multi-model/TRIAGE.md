@@ -31,3 +31,8 @@ goes to a builder. IDs are the card and the finding number in its report.
 | M05.5 A tipped lander is told a target speed while it cannot brake | Fix | Two crashes while following the cue. The risk check should allow for the turn back upright. |
 | M05.6 Landing controls hide the reason for a refused warp or station | Fix | Confirmed in source. The flight log is hidden while the deck is open. |
 | M05.7 Steering buttons look live after touchdown | Fix | Disable them and keep the liftoff protection. |
+| M07.1 Ground truth on Titan strands every ship without a warning | Fix first | Confirmed in source. The return check ignores drag. |
+| M07.2 Ground truth offered unwarned where landing and launch need more than one tank | Fix | Same check. It prices a launch from a full tank and leaves out the landing. |
+| M07.3 Small moons point to To orbit, which refuses | Fix | The advice needs the same limit as the control. |
+| M07.4 The Great Unknown runs out of Survey targets with the objective unchanged | Fix | Confirmed in source. The list always samples the same 32 stars. |
+| M07 suspicions and preferences | Hold | Not shown to be reachable, or a design choice. Report to the owner. |
