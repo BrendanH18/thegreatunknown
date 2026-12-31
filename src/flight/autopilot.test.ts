@@ -383,11 +383,21 @@ it('retires transfer estimates on edits to the ship, retargeting, closure and ev
 })
 
 it('never asks a pilot to disengage a landing or a climb', () => {
-  const says = (request: AutopilotRequest) =>
-    autopilotFirst({ request } as AutopilotDisplay, 'before upgrading')
-  expect(says({ program: 'descend', clearance: 250 })).toBe(
-    'Autopilot is landing · Wait for the hover',
+  const says = (request: AutopilotRequest, label = '', phase = '') =>
+    autopilotFirst(
+      { request, label, steering: phase ? { phase } : null } as AutopilotDisplay,
+      'before upgrading',
+    )
+  const down = { program: 'descend', clearance: 250 } as const
+  const descending = 'Autopilot is descending · Wait for the hover'
+  expect(says(down, 'Lower periapsis')).toBe(descending)
+  expect(says(down, 'Descent', 'Braking')).toBe(descending)
+  // Waiting would not end the hover for minutes.
+  expect(says(down, 'Descent', 'Hover 250 m')).toBe(
+    'Autopilot is hovering · Land or climb to orbit first',
   )
+  for (const label of ['Climb to orbit', 'Circularize', 'Raise periapsis', 'Trim orbit'])
+    expect(says(down, label, 'Rise')).toBe('Autopilot is climbing · Wait for orbit')
   expect(says({ program: 'ascend', altitude: 1e5 })).toBe('Autopilot is climbing · Wait for orbit')
   expect(says({ program: 'transfer', targetId: 'moon' })).toBe(
     'Disengage the autopilot before upgrading',

@@ -257,6 +257,13 @@ attitude. The Recenter camera button, its binding and a canvas double-click
 send recenter. Clear the offsets and Frame target bearing, retaining the
 current view, target, flight controls and pause state.
 
+Advice to cut the engine or disengage must be safe where it shows. Execute and
+Engage say **Cut landing controls before …** only in orbit, or with ten seconds
+of climb left above the terrain and air. Otherwise they name the way up. While
+an Autopilot descent or climb flies, `autopilotFirst` names the wait or the
+choice that keeps the engine on. The open landing panel shows refusals sent
+through `actions.refuse`. Pace returns to 1× on the tick that ends settling.
+
 **Controls → Stop rotation** requests damping. **Holds** also offers
 Manual, Prograde, Retrograde and Face target. On a standard pad use the
 left trigger for damping, the left stick click for Manual, D-pad right

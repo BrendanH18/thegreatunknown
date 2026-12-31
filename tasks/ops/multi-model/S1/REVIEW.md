@@ -230,3 +230,62 @@ Probes added: `small.mjs`, `bounce2.mjs`, `advice.mjs`, `mission.mjs`,
 `s2.unit.ts` and `unit2.sh`.
 
 `bx_v982yny7` was stopped at the end of this round. No source file was changed.
+
+# Third round (99c63a6c)
+
+**Verdict: approve** the combined build, for the flying half.
+
+Checked on `bx_v982yny7`. Its `src`, `tests`, `public` and `tools` hash the same
+as `99c63a6c`. I read the diff, and the two changed test files pass (96 tests).
+No page errors in this build.
+
+## The two repairs
+
+| Case | What it says now |
+| --- | --- |
+| Moon, 25 m, in Rate, Level, Approach and Manual with a set throttle | **Reach orbit before …**. The ship flies on. Headless. |
+| Deimos, climbing in Rate | **Cut landing controls before …** for Add burn and Engage. After Cut, Engage works at once. Chromium desktop. |
+| Enceladus and Mimas, low climb | **Climb clear before planning a burn**. Higher up: **Cut …**, and Add burn then works. Headless, with the low Enceladus case also in WebKit 390×844. |
+| Moon, 50 km, rising at 299 m/s, engine off | **Cut …**. The ground is 521 s away. Falling at 299 m/s: **Reach orbit …**. Headless. |
+| Moon, 6 and 12 km, rising at 2 to 100 m/s | **Reach orbit …**, below the terrain bound. Headless. |
+| Autopilot descent: Photograph, Observatory, Upgrades | **Autopilot is landing · Wait for the hover**, with the landing panel open and closed. |
+| Autopilot climb: the same three, landing panel closed | **Autopilot is climbing · Wait for orbit**. |
+
+S1.4 and S1.5 are fixed. Headless, the Autopilot descent reached its hover, and
+To orbit then reached orbit.
+
+**Fit.** The landing message fits on one line at 960×600 and 844×390 (Chromium),
+and at 390×844 and 320×568 (WebKit). The climb message fits at 960×600 and
+390×844. In flight, **Landing controls are flying · Climb clear before planning
+a burn** takes two lines at 320×568 and is fully visible. So does the longer
+Engage message at 390×844. The Add burn refusal is covered in S1.7.
+
+## Not blocking
+
+- **S1.6 · High hover.** In Rate, a hover above the terrain bound still says
+  **Cut landing controls before …**, because the ship drifts up by less than
+  0.05 m/s. At 30 km over the Moon the ground is 190 s away after Cut, and at
+  20 km over Enceladus 633 s. `891ea1cc` always says Cut, so this is no
+  regression. Suggested: ask for a climb of at least a few m/s.
+- **S1.7 · Add burn's answer is below the fold on a phone.** At 390×844 and
+  320×568 the planner shows the refusal under the buttons, out of view until the
+  pilot scrolls. `891ea1cc` puts it in the same place (checked at 390×844).
+- **S1.8 · Climb to orbit from a low hover.** At 25 m over the Moon, Autopilot
+  offers **Climb to orbit**, then says **Reach orbit before starting the
+  autopilot**. It is safe, but it doesn't name the way up. Suggested for that
+  program: **Choose To orbit in the landing controls**.
+
+## Not tested
+
+- The save and Galaxy versions of the new messages, on screen. I read the code.
+  New & saved flights showed neither message during a descent or a climb.
+- Engage on Enceladus. The button stayed disabled for the 30 s I waited, and I
+  did not look into why.
+- The climb message at 320×568 and 844×390.
+- The full test suites, and real phones, gamepads and frame rates. The gaps
+  listed in round 2 remain, except that S1.5 is now also seen at 2 to 3 km.
+
+Probes added: `firstmsg.mjs`, `longmsg.mjs`, `addmsg.mjs`, `s3.unit.ts` and
+`unit3.sh`. Screenshots: `r3-landing-photo-320.jpg`, `r3-engage-hover-390.jpg`.
+
+`bx_v982yny7` was stopped at the end of this round. No source file was changed.

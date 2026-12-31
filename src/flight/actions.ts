@@ -309,25 +309,29 @@ export function createActions(t: Ticks, io: IO) {
     if (request) idleEstimate()
   }
   /** Whether the ship can do without its engine: in orbit, or while it still
-   * rises above the terrain and air. A plan may be what takes it to orbit. */
+   * climbs above the terrain and air. A plan may be what takes it to orbit. */
   function coasts(flight: Flight) {
     const { altitude, primary, reliefBound } = flight
     const clear = altitude > Math.max(primary.body.atmosphere?.top ?? 0, reliefBound ?? 0)
-    const rising = inner(t.ship.position, t.ship.velocity) > 0
+    // A hover drifts up a little too. Ask for ten seconds before the ship falls.
+    const pull = primary.body.mu / norm(t.ship.position)
+    const rising = inner(t.ship.position, t.ship.velocity) > 10 * pull
     return inOrbit(flight) || (rising && clear)
   }
-  function assistRefusal(plan: string) {
+  function assistRefusal(plan: string, climb = false) {
     const flight = t.current()
     if (coasts(flight)) return cutFirst + plan
     // Small moons have no room for To orbit.
-    const goal = needsSurveyTurn(flight) ? 'Climb clear' : 'Reach orbit'
-    return `Landing controls are flying · ${goal} before ${plan}`
+    const small = needsSurveyTurn(flight)
+    if (climb && !small) return 'Landing controls are flying · Choose To orbit there'
+    return `Landing controls are flying · ${small ? 'Climb clear' : 'Reach orbit'} before ${plan}`
   }
   function engage(request: AutopilotRequest, target?: string) {
     const { autopilot } = t
     if (!autopilot || (session.panel !== 'flight' && session.panel !== 'autopilot'))
       return note('Use the autopilot panel in free flight', 'alert')
-    if (t.landing?.assisted) return note(assistRefusal('starting the autopilot'), 'alert')
+    if (t.landing?.assisted)
+      return note(assistRefusal('starting the autopilot', request.program === 'ascend'), 'alert')
     const issue = autopilot.engage(request, t.current().time)
     if (issue) return note(issue, 'alert')
     if (

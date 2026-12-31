@@ -1,5 +1,6 @@
 import { afterEach, expect, it, onTestFinished, vi } from 'vitest'
 import type { Ship } from '../src/core/contracts'
+import { autopilotFirst } from '../src/flight/autopilot'
 import { arrivalTime, circularStart } from '../src/flight/arrival'
 import { nearSurfaceStart } from '../src/flight/landingStart'
 import { solarSystem } from '../src/universe'
@@ -196,6 +197,30 @@ it.each([
   expect(ship.hold).toBe('manual')
   expect(step()).toMatchObject({ mode: 'manual', throttle: 0, throttleDemand: 0 })
 })
+
+it('says what a pilot can do in the hover and on the way back to orbit', async () => {
+  const { deck, t, play, ship, step } = fly(await practice('moon'))
+  step(8)
+  deck.command({ type: 'cut' })
+  deck.command({ type: 'close' })
+  play.dispatch({ type: 'engage', request: { program: 'descend', clearance: 500 } })
+  const { display } = t.autopilot!
+  const until = (ready: () => boolean) => {
+    for (let i = 0; i < 20_000 && !ready(); i++) play.step(dt)
+    expect(ready()).toBe(true)
+  }
+  until(() => display.phase === 'steering')
+  expect(autopilotFirst(display)).toBe('Autopilot is descending · Wait for the hover')
+  until(() => display.steering!.phase.startsWith('Hover'))
+  expect(autopilotFirst(display)).toBe('Autopilot is hovering · Land or climb to orbit first')
+  until(() => {
+    ship.fuel *= 0.9999
+    return display.label !== 'Descent' && display.phase === 'steering'
+  })
+  expect(display.request!.program).toBe('descend')
+  expect(autopilotFirst(display)).toBe('Autopilot is climbing · Wait for orbit')
+  expect(deck.assisted).toBe(false)
+}, 30_000)
 
 it('retires Cut as soon as the pilot restores thrust', async () => {
   const { deck, play, step } = fly(await practice('moon'))

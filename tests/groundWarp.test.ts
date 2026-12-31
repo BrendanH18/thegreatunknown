@@ -275,6 +275,8 @@ it.each(['rate', 'level', 'manual'] as const)(
     expect(play.landingHint()).toBe(flying + 'planning a burn')
     play.dispatch({ type: 'engage', request: { program: 'circularize', at: 'periapsis' } })
     expect(play.read().message).toBe(flying + 'starting the autopilot')
+    play.dispatch({ type: 'engage', request: { program: 'ascend', altitude: 100_000 } })
+    expect(play.read().message).toBe('Landing controls are flying · Choose To orbit there')
     expect(t.landing!.assisted).toBe(true)
   },
 )
@@ -319,6 +321,8 @@ it('names the step that a climb from a small moon or a low world still needs', (
   expect(says('moon', 40_000, 300)).toBe(cut)
   expect(says('enceladus', 60_000, 30)).toBe(cut)
   expect(says('deimos', 500, 1)).toBe(cut)
+  // A hover drifts up slightly. Without its engine it falls at once.
+  expect(says('moon', 30_000, 1)).toBe(flying + 'Reach orbit before planning a burn')
   expect(says('moon', 40_000, -300)).toBe(flying + 'Reach orbit before planning a burn')
   expect(says('moon', 6000, 100)).toBe(flying + 'Reach orbit before planning a burn')
   // To orbit has no room at these two.

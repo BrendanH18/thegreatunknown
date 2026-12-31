@@ -520,3 +520,29 @@ during a guided burn and a lunar mission with a low tank all work.
 Chrome group 5 of the second full run took 58 minutes instead of 25, on a
 machine that lost a tenth of its processor time to other work. Seven tests ran
 into their time limits. The third run covers them again.
+
+Astra (V02), second round (`2cb99ce1`): the held climb and the rebinding are
+fixed. Six points remain.
+
+| Finding | Decision |
+| --- | --- |
+| V02.16. Pace chosen while the gear settles goes on after a bounce. The ship flies at up to 16×, the display says 1× and the Pace button is gone. The original does the same. | Fixed. Pace returns to 1× on the tick that ends settling, before the next powered one. |
+| V02.17. Browsers report a press on a disabled button too, so a new press on a grey Thrust counted and fired after the bounce | Fixed. The press is ignored. The release still counts. |
+| V02.18. "Cut landing controls before …" stays up to four seconds after a burn has spoiled the orbit | Fixed. It goes as soon as the ship can no longer coast. |
+| V02.19. "Press again to warp" outlasts thrust by hand | Fixed. |
+| V02.20. The open landing panel hides why Execute was refused | Fixed. It shows the reason. |
+| V02.21. `held-climb` sometimes pressed one tick late, so the ship did not bounce high enough | Fixed. The test waits for a fresh reading after each tick and checks the height. It now also presses the grey button. |
+
+Astra, on the wording in `99c63a6c`: Descend holds its hover for minutes, so
+"Wait for the hover" leads nowhere once it is there, and the climb back on the
+fuel reserve still said "landing". Fixed. It now says "Autopilot is descending
+· Wait for the hover", then "Autopilot is hovering · Land or climb to orbit
+first", then "Autopilot is climbing · Wait for orbit".
+
+Opus S1, third round (`99c63a6c`): approve. S1.4 and S1.5 are fixed.
+
+| Finding | Decision |
+| --- | --- |
+| S1.6. A high hover in Rate drifts up slightly, and so still gets the advice to cut | Fixed. Outside an orbit, Cut needs ten seconds of climb left. |
+| S1.7. On a phone, Add burn answers below its buttons | Left, as in the original. |
+| S1.8. Autopilot's Climb to orbit answers a hover with "Reach orbit before starting the autopilot" | Fixed. It says "Choose To orbit there". |
