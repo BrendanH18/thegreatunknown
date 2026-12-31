@@ -6,9 +6,18 @@ let flightStyles
 // below, which still decides whether the library is usable.
 async function download(signal, progress) {
   const response = await fetch(__CONTACT__.url, { signal })
+  // A failed import is final for this page. Refuse a server error before it.
+  if (!response.ok || !response.body) {
+    void response.body?.cancel().catch(() => {})
+    throw Error('Landing library unavailable')
+  }
   progress()
-  const reader = response.body?.getReader()
-  if (reader) while (!(await reader.read()).done) progress()
+  const reader = response.body.getReader()
+  try {
+    while (!(await reader.read()).done) progress()
+  } finally {
+    reader.releaseLock()
+  }
 }
 
 const view = visualEntry(async () => {

@@ -116,3 +116,38 @@ showed "Descent checks could not finish."
 - `src/planet/earthBake.ts` keeps a 12 s total limit on optional detail. A
   slow link starts without that detail. R08 owns that folder.
 - The WebKit here is Playwright's Linux build, not Safari.
+
+## Correction after V09
+
+Neon found that an error page (404, 500 or 503) for the landing library was read
+as if it were the library. The import then failed and locked Earth Return until
+a page reload. `download()` in `tools/flight/orbital-descent/receiver.mjs` now
+refuses such a response before anything is imported, cancels its body and
+releases the reader on every path. The panel says "Descent checks could not
+finish. Your orbit is paused. Retry or go back." with **Try again**. It does not
+mention the connection.
+
+Run in Boat sandbox `bx_euqdkyeg`, on the corrected code:
+
+| Check                                                               | Result                             |
+| ------------------------------------------------------------------- | ---------------------------------- |
+| Type checks, eslint, Prettier on changed files, build               | pass                               |
+| Related unit tests                                                  | 207 of 207 (29 files)              |
+| `earth-return-lesson`, `return-flight`, `m4-flight`, `first-flight` | Chromium 37 of 37, WebKit 37 of 37 |
+| Slow map, silent library and failing server, five times each        | Chromium 15 of 15, WebKit 15 of 15 |
+
+- `tests/landingLibrary.test.ts` runs the real download, entry and import. All
+  four tests fail on `30787fca`.
+- The new 503 browser test fails on `30787fca` in both engines, with the locked
+  panel.
+- `tests/returnForecast.test.ts` now covers a slow and a stalled forecast
+  download. Both fail on the forecast code from `d657ac08`. They pass on
+  `30787fca`, where that code was already right.
+
+**Still open:** the other files of the return view are plain imports. A 503 on
+`main-*.js` still ends in "Descent view unavailable. Check your connection, and
+your autosave in Flights, before restarting." with **Fresh orbit** only (1 of 1
+in Chromium). The lock is older than this work. The words "your connection" came
+from R09 and are wrong for a server error.
+
+The full unit suite, `flight` as a whole and `crash` were not run again.

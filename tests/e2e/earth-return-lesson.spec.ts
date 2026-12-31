@@ -94,3 +94,19 @@ test('a silent Earth Return download blames the connection and the retry works',
   await panel.getByRole('button', { name: 'Prepare return' }).click()
   await expect(panel).toHaveAttribute('data-phase', 'prepared', { timeout: 60_000 })
 })
+
+test('Earth Return can be retried once a failing server recovers', async ({ page }) => {
+  test.setTimeout(150_000)
+  await lowDetail(page)
+  await page.goto('/play?mode=sol')
+  const panel = await openReturn(page, false)
+  const library = '**/assets/contact-*.js'
+  await page.route(library, (route) => route.fulfill({ status: 503, body: 'Unavailable' }))
+  await panel.getByRole('button', { name: 'Prepare return' }).click()
+  await expect(panel).toHaveAttribute('data-phase', /refused|unavailable/, { timeout: 40_000 })
+  await expect(panel).toContainText('Descent checks could not finish. Your orbit is paused.')
+  await expect(panel).not.toContainText('connection')
+  await page.unroute(library)
+  await panel.getByRole('button', { name: 'Try again' }).click()
+  await expect(panel).toHaveAttribute('data-phase', 'prepared', { timeout: 60_000 })
+})
