@@ -189,6 +189,8 @@ test('the switch advice takes a powered lunar hover to a safe save without cutti
   await dialog.getByText('Climb to orbit', { exact: true }).tap()
   await dialog.getByRole('button', { name: 'Engage instead' }).tap(ready)
   await advance(page, 600 * 60, '.guidance[data-auto=coasting], .guidance[hidden]')
+  // The climb can start to coast just below the highest terrain, too low to save.
+  await advance(page, 30)
   await expect
     .poll(async () => (await flightStorage(page, 'sandbox'))?.slot, ready)
     .toMatchObject({ frame: 'moon', landed: false, surveys: 1, samples: 1 })
