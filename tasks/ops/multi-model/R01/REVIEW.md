@@ -470,3 +470,122 @@ layout and prevent activation of controls underneath it in all five panels.
   pilot or real account was used.
 * I stopped Boat `bx_f9q7v6yk` after the final Venus return. `boat info`
   confirmed `stopped` at 09:23:54 UTC on 31 December 2026.
+
+## Recheck of 14536837
+
+**Approve.** At both former failure points the tag scrolled the landing
+panel and left the ship in its 25.0 m hover. Neither engine passed a tag
+press to a flight control or armed a burn. I found no blocker in
+`a7f9c0f7..14536837`. Two minor input issues remain.
+
+### Flight and input checks
+
+* I opened the Moon approach with seed 1 at 15° N, 112° E, chose
+  Fly silent and let Rate settle. I tapped (354,830) at
+  [390×844](V01-14536837/chromium-hover390.jpg) and (274,371) at
+  [844×390](V01-14536837/webkit-hover844.jpg). A tap scrolled 121–122 px
+  in a 152 px panel and 116–117 px in a 146 px panel. Single and double
+  taps, an 880 ms hold, horizontal and vertical drags, two contacts and rotation
+  during a press left vertical speed and drift at 0.00 m/s, the three
+  targets at 0.0 m/s and throttle at 16.2%. A 60 px upward drag moved
+  the list 60 px. Sliding sideways left it still.
+* I switched to Level, opened Controls and held Thrust. Turning the
+  panel with [another contact](V01-14536837/chromium-held.jpg) kept
+  power at 100%. Releasing Thrust returned it to 0%. Chromium used two
+  touch contacts. WebKit used a mouse hold plus a touch tap, and mouse
+  input for the long press and drags.
+* In the landing panel fixture, the tag took both taps at the end of
+  the list, even when transparent. I checked 320×480, 390×844 and
+  844×390 with reduced motion in each engine. After 565 ms it no longer
+  caught presses. Field log opened beside it during the holdoff and at
+  the end after it cleared. I repeated the Field log check at 320×568
+  and 360×740. Hiding the deck during a press, then reopening it,
+  rotating the viewport or cancelling a drag (Chromium) left the tag
+  usable. A 55 px wheel step moved the panel 55 px in both engines.
+* At 320×480, 320×568, 360×740 and 390×844, touch and Enter opened
+  Auto, returned to Modes, incremented vertical speed by 0.1 m/s and
+  issued Launch in both engines. I used the real deck with controlled
+  airborne and supported states and inspected the commands. All four
+  buttons were 44 px high. Auto, Modes and Launch were fully clear.
+* In Maps → Orbit at 390×844, I set T+ to 600 s and prograde to
+  10 m/s, added the burn and scrolled Execute to 2 px above the edge.
+  [The tag covered](V01-14536837/chromium-burn-overlap.jpg) the last
+  56.5 px of the 366 px width and 12–13 px of the 44 px height. This
+  exceeds 3 px at that deliberate scroll position. The label and 309 px
+  of the full-height button stayed clear. A tag tap scrolled to the end
+  without arming a burn. Escape while holding the tag closed the panel.
+  After reopening it, [Tab](V01-14536837/webkit-execute-tab.jpg)
+  exposed the entire button in both engines. Enter armed a burn, as did
+  tapping the same row beside the tag after aborting and reopening.
+  This matches the overlap disclosed in the handoff.
+* On Earth I tapped the speaker twice, toggled the view and opened
+  Flights at 1280×480, [1320×510](V01-14536837/webkit-hud1320-510.jpg),
+  1320×511, 1024×480 and 844×390. All three controls worked in each
+  engine. The speaker left Chase selected. Only the view button changed
+  it to cockpit. At both former overlap sizes the 44 px speaker and
+  view targets now have a 5 px gap. All nine points tested on each
+  control reached that control.
+* At 1280×720 I compared both builds on the same Moon approach and
+  simulation tick. The [landing view](V01-14536837/webkit-new-deck720.jpg)
+  matched byte for byte within each engine. The 328×502 px deck showed
+  the full 313 px control list. The Landing tab, Missions, Upgrades and
+  Orbit opened and closed on both builds, with matching dimensions and
+  scroll ranges and no unnecessary More tag.
+
+### Minor points
+
+* **A touch just inside + can scroll instead.** At
+  [320×480](V01-14536837/chromium-plus.jpg), align the bottom of the
+  Rate adjustment row with the bottom of the list. The [11 px
+  foot](../../../../src/ui/landing.css#L44) leaves a 3 px overlap across
+  the bottom of +. I expected (302,464), 5 px from the right and 4 px
+  from the bottom, to increment vertical speed. Chromium reported +
+  under that point but delivered the touch to the tag in all three
+  runs. WebKit incremented the target. Chromium also incremented it at
+  (285,464) and at the centre. The 3 px limit holds geometrically, with
+  this exception for actual touch. All 21 Chromium taps inside the tag
+  over the + or slider rows went to the tag, with no flight commands.
+* **A zoom gesture starting on More can scroll the deck.** In the
+  390×844 Chromium fixture, spreading two contacts over the readings
+  zoomed the page on both builds. Keeping one finger on the tag and
+  moving the other away scrolled 88 px twice at scale 1, with no
+  flight command. The [tag claims touch gestures](../../../../src/ui/scrollCue.css#L23).
+  On `a7f9c0f7` the same gesture at the old tag issued a 9.4 m/s climb
+  command. Starting directly on the slider at three quarters of its
+  width issued a 5.3 m/s command on both builds. Control-wheel scrolled
+  the panel 40 px on both builds. I tested browser page zoom separately
+  in Chromium at 150%, 200% and 250%. At each setting the tag turned
+  the page without a flight command.
+
+### Regression coverage and limits
+
+* **257 passed, three expected skips, no failures.** I ran
+  landing-controls, landing-holds, orbit-lesson, flight-menus and
+  compact-flight on the production build. Chromium passed 52/52.
+  WebKit passed 49 with the two safe-area overrides and forced colours
+  skipped. All three ran in Chromium. The landing-deck suite passed
+  78/78 in each engine.
+* I ran all 20 new or changed cases against the previous build.
+  All eight entirely new cases failed on that build.
+  The source tree matched `a7f9c0f7` and the tests matched `14536837`.
+  In total, **18 failed as expected.** Each engine rejected three small-screen
+  layout groups, both landing press cases, the speaker overlap, the
+  menus case and both Orbit cases. The old panel scrolled 0 px on
+  either phone orientation. Tapping the old Orbit tag brought up
+  Abort burn in both engines. Only the 1024×610 and 1280×800 layout
+  group passed in each engine. Those decks already fit without the tag.
+* One Chromium double tap at 390×844 reached blank deck on the second
+  touch and focus left the canvas. No flight control reacted. I asked
+  for 95 ms between taps but did not record delivery times on that run.
+  I could not establish that it fell inside the 500 ms guard. On the
+  timed deck repeat at that size, both taps reached the tag within
+  121 ms and focus stayed on the canvas. The full game double-tap and
+  focus assertions passed.
+* I ran independent groups with one worker each. Sandbox configs reused
+  the running servers and disabled end-to-end traces. I kept the test
+  time limits and assertions. I used the project clock for controlled
+  flight probes. No native device or production account was used. I
+  did not test true two-finger input, pinch, native cancellation or
+  browser zoom in WebKit. I used desktop WebKit for wheel input.
+* I stopped Boat `bx_ggjsgjrq` after the Chromium run. `boat info`
+  confirmed `stopped` at 10:27:38 UTC on 31 December 2026.
