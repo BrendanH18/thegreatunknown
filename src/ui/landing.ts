@@ -1085,12 +1085,12 @@ export function createLandingPanel(
 
   return {
     update,
-    /** Bring Zero rates into view. Returns whether it would change anything. */
-    showZero() {
+    /** Whether Zero rates is on the deck and would change anything. */
+    zeroReady(reveal: boolean) {
       if (paused || mode !== 'rate' || (!demand.vertical && !demand.east && !demand.north))
         return false
       if (!zero.getClientRects().length) return false
-      zero.scrollIntoView({ block: 'nearest' })
+      if (reveal) zero.scrollIntoView({ block: 'nearest' })
       return true
     },
     stats: () => ({

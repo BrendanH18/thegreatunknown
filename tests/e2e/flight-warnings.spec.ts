@@ -110,7 +110,7 @@ for (const takeover of ['Cut', 'Space']) {
     await warning(page, alert, takeover + '-1')
     await advance(page, 112)
     await expect(page.locator('.scan')).toHaveAccessibleName(/^Collect/)
-    await expect(page.locator('.saveWait')).toHaveText('Reload loses rewards')
+    await expect(page.locator('.saveWait')).toHaveText('Land to save rewards')
     await expect(page.locator('.saveWait')).toBeInViewport({ ratio: 1 })
     await warning(page, alert, takeover + '-survey')
     await page.keyboard.press('z')

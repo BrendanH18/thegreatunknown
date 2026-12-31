@@ -472,7 +472,7 @@ export function createPlay({
     passage?.sound?.controls,
     t.landing?.instruments,
     occupied ? undefined : passage?.rejectedLocation,
-    { helm: actions.helm, cut: () => physical?.cut(), zero: () => !!deck?.showZero() },
+    { helm: actions.helm, cut: () => physical?.cut(), zero: (reveal) => !!deck?.zeroReady(reveal) },
   )
   const framing = isolated ? undefined : orbitFraming(root, canvas, events.signal)
   const atlas: ReturnType<typeof createAtlasRoute> | null = isolated

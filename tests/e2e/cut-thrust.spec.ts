@@ -679,6 +679,8 @@ for (const source of ['Space', 'trigger', 'Thrust'])
     let step = 0
     for (let last = await km(); last + step < 5;) {
       await advance(page, 1)
+      // The readings can lag by 100 ms.
+      await page.waitForTimeout(120)
       const now = await km()
       step = now - last
       last = now

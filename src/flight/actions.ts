@@ -696,7 +696,6 @@ export function createActions(t: Ticks, io: IO) {
     const guiding = t.planning.display.guidance !== null
     const drops = t.stats().warpDrops
     const supported = t.ship.landed
-    const grounded = t.landing?.grounded
     if (!automatic && !guiding && t.nav.warp > 1) {
       const limit = checkSurveyCoast()
       if (limit !== Infinity) t.acceptGround()
@@ -719,8 +718,9 @@ export function createActions(t: Ticks, io: IO) {
     }
     t.tick(dt, game.journal.upgrades.engine, game.journal.upgrades.shield)
     if (guiding) lesson?.guidance()
-    // Thrust held through a touchdown was not meant for the next launch.
-    if (!grounded && t.landing?.grounded) {
+    // Thrust held through a touchdown was not meant for the next launch. Wait
+    // for firm support. A ship that bounces still needs it to climb away.
+    if (!supported && t.ship.landed) {
       input.cut?.()
       extra.throttle = 0
     }

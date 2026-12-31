@@ -31,6 +31,7 @@ const carriers: Partial<Record<string, string>> = {
   guidance: 'Guidance stays on',
   trim: 'Throttle stays set',
 }
+const useZero = 'Rate on, use Zero rates'
 const alone: ThrustLink = { helm: () => ({ who: '', watch: 0 }), cut() {} }
 
 function shortcut(button: HTMLButtonElement, label: string) {
@@ -81,9 +82,15 @@ export function controls(
     advised = link.helm().who
     hint = window.setTimeout(label, 2500, 'Thrust')
   }
-  /** Advice for one computer must not stay on for another, or in Manual. */
+  /** Advice for one computer must not stay on for another, or in Manual, nor
+   * name a button that the pilot has just put away. */
   function refresh() {
-    if (advised !== undefined && link.helm().who !== advised) label('Thrust')
+    if (advised === undefined) return
+    if (link.helm().who !== advised) label('Thrust')
+    else if (thrust().firstChild!.textContent === useZero && !link.zero?.(false)) {
+      label(carriers.rate!)
+      advised = 'rate'
+    }
   }
   function wait(id: number, takeOver: () => void) {
     forget()
@@ -211,7 +218,7 @@ export function controls(
       // still carries it, and name the control that stops it if there is one.
       if (action === 'thrust') {
         const { who } = link.helm()
-        if (who === 'rate' && link.zero?.()) return advise('Rate on, use Zero rates')
+        if (who === 'rate' && link.zero?.(true)) return advise(useZero)
         if (who) return advise(carriers[who] ?? 'Autopilot stays on')
       }
       stop(tap)

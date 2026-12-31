@@ -713,10 +713,6 @@ export function createLanding(
     get orders() {
       return orders
     },
-    /** The pads carry the ship, before or after stable support. */
-    get grounded() {
-      return ship.landed || (gear.phase === 'contact' && !!gear.stats().settling)
-    },
     get ascending() {
       return display?.mode === 'ascent'
     },

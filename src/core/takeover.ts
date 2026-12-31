@@ -16,8 +16,9 @@ export interface ThrustLink {
   helm(): Helm
   /** Let go of a held key and trigger until each is pressed again. */
   cut(): void
-  /** Bring Zero rates into view. Returns whether it can stop the ship here. */
-  zero?(): boolean
+  /** Whether the pilot can stop the ship with Zero rates here. Scrolls it into
+   * view on request. */
+  zero?(reveal: boolean): boolean
 }
 
 /** Makes one source of thrust outlast a tap while a computer flies. */

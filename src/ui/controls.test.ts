@@ -77,7 +77,7 @@ function computers(who = 'rate') {
   return {
     helm: () => helm,
     zero: () => moving,
-    move: () => void (moving = true),
+    move: (on = true) => void (moving = on),
     cut: () => void cuts++,
     cuts: () => cuts,
     relieve(next: string) {
@@ -453,4 +453,19 @@ it.each([
   jet.onclick({ detail: 0 })
   expect(jet.hint).toBe(advice)
   expect(values()).toEqual([])
+})
+
+it('stops naming Zero rates once the deck has put it away', () => {
+  const link = computers('rate')
+  link.move()
+  const { tray, button } = panel(link)
+  const jet = button('Thrust')
+  jet.onclick({ detail: 0 })
+  tray.refresh()
+  expect(jet.hint).toBe('Rate on, use Zero rates')
+  link.move(false)
+  tray.refresh()
+  expect(jet.hint).toBe('Rate stays on')
+  vi.advanceTimersByTime(2500)
+  expect(jet.hint).toBe('Thrust')
 })

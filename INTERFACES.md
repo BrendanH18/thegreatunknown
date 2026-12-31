@@ -238,12 +238,13 @@ press that still waits. Looking around, steering and a computer that lets go or
 hands over by itself do not. With nothing to protect, thrust starts at once.
 Cut never waits. A switch press on Thrust changes nothing under the rule and
 says what still flies, as in **Level stays on**. In Rate with a speed set it
-reads **Rate on, use Zero rates** and brings that button into view. It never
-advises Cut. `createActions.helm()` says who flies, and counts the pilot's own
+reads **Rate on, use Zero rates** and brings that button into view, for as long
+as the button is there. It never advises Cut. `createActions.helm()` says who flies, and counts the pilot's own
 orders.
 Every Cut (tray, landing panel, key, pad, switch or second finger) also calls
 `cut()` of createInput. A held key, trigger or button then stays off until it is
-released and pressed again. Contact with the ground and Launch do the same. Cut
+released and pressed again. A firm landing and Launch do the same. A bounce does
+not, because a pilot who holds thrust through it wants to climb away. Cut
 on the tray and on the landing panel act on contact, once per press. Letting go
 of one of two holds leaves the other firing. Beside a focused flight button or
 slider the pad still cuts, and its other buttons stay off.
