@@ -13,6 +13,7 @@ import type {
   ReturnTarget,
   Ship,
 } from '../core/contracts'
+import { visit } from '../autopilot/surfaceThrust'
 import { missionKinds, missionPlans, nextPort, reportLimit } from '../core/missions'
 import {
   emptyShipLog,
@@ -136,6 +137,9 @@ function board(s: MissionScene, targets: readonly ReturnTarget[] = places) {
   return buildMissionBoard(s, targets, '', false)
 }
 
+// Hull up on the equator at longitude zero.
+const upright = { x: 0, y: -Math.SQRT1_2, z: 0, w: Math.SQRT1_2 }
+
 function landed(fuel: number, altitude = 8, bodyId = 'moon', engine = 0): Flight {
   const tree = createEphemeris(system)
   const { body } = tree.sources.find((s) => s.body.id === bodyId)!
@@ -144,6 +148,7 @@ function landed(fuel: number, altitude = 8, bodyId = 'moon', engine = 0): Flight
     position,
     velocity: cross(times(body.pole, body.spinRate), position),
   })
+  ship.attitude = { ...upright }
   ship.landed = true
   ship.fuel = fuel
   const pilot = createPilot()
@@ -241,14 +246,15 @@ function currentStep(crew: MissionScene) {
 }
 
 it.each([
-  ['mars', 1500],
-  ['mars', 5000],
-  ['mars', 10000],
-  ['io', 3000],
-  ['io', 3300],
+  // Not even a perfect burn lifts these two into orbit.
+  ['mars', 1500, 'No way back to orbit from here'],
+  ['mars', 5000, 'No way back to orbit from here'],
+  ['mars', 10000, 'Tight fuel · Launch → Level → Fly by hand'],
+  ['io', 3000, 'Tight fuel · Launch → Level → Fly by hand'],
+  ['io', 3300, 'Tight fuel · Launch → Level → Fly by hand'],
 ] as const)(
   'keeps a stock %s crew on the pads with %i kg when To orbit refuses',
-  (bodyId, fuel) => {
+  (bodyId, fuel, leave) => {
     const flight = landed(fuel, 8, bodyId)
     const job = { ...mission('survey'), bodyId, fromId: bodyId }
     const scan = exploration(job, flight)
@@ -260,7 +266,7 @@ it.each([
       hint: expect.stringMatching(/Collect.*ground/),
     })
     const field = { ...mission('transect', { ...sample, bodyId }), bodyId, fromId: bodyId }
-    expect(currentStep(exploration(field, flight)).detail).toBe('Low fuel · Check saved flights')
+    expect(currentStep(exploration(field, flight)).detail).toBe(leave)
     if (bodyId === 'mars') {
       const dock = exploration({ ...job, kind: 'shakedown' }, flight)
       expect(currentStep(dock).detail).toBe('Low fuel · Check saved flights')
@@ -352,7 +358,8 @@ it('guides the next control while the landing panel still covers Scan and Servic
 it('keeps the Second camp coast to Service when the pilot closes the panel early', () => {
   const job = mission('transect', sample)
   const start = scene(job, landed(600, 490, 'moon', 3))
-  expect(currentStep(start).hint).toContain('Up 300 m/s')
+  // Low enough for To orbit to take over once the tank is full.
+  expect(currentStep(start).hint).toContain('Up 230 m/s')
   const coast = scene(job, lifting(181, 4000, 285, 0))
   for (const landingOpen of [true, false])
     expect(currentStep({ ...coast, landingOpen })).toMatchObject({
@@ -684,9 +691,16 @@ it('keeps two fitted jump fares after the Mars climb and rejects an unaffordable
   )
   expect(currentStep(scene(job, landed(4000, 821, 'mars', 3))).detail).toContain('Service')
   const io = { ...mission('transect', { ...sample, bodyId: 'io' }), bodyId: 'io', fromId: 'io' }
-  expect(currentStep(exploration(io, landed(3000, 152, 'io'), 1)).hint).toContain('Up 600 m/s')
-  expect(currentStep(exploration(io, landed(2000, 152, 'io'), 1)).detail).toContain(
-    'Check saved flights',
+  expect(currentStep(exploration(io, landed(3000, 152, 'io'), 1)).detail).toBe(
+    'Tight fuel · Launch → Level → Fly by hand',
+  )
+  // A return jump arrives at Earth. No tank covers the flight back to Io.
+  expect(currentStep(exploration(io, landed(2700, 152, 'io'), 1))).toMatchObject({
+    detail: 'Can’t reach orbit here · Abandon mission',
+    hint: expect.stringContaining('arrives at Earth'),
+  })
+  expect(currentStep(exploration(io, landed(1200, 152, 'io'), 1)).detail).toBe(
+    'No way back to orbit from here',
   )
   const earth = { ...job, bodyId: 'earth', fromId: 'earth' }
   expect(currentStep(scene(earth, landed(12000, 8, 'earth', 3))).hint).toContain('Up 1.200 km/s')
@@ -695,8 +709,10 @@ it('keeps two fitted jump fares after the Mars climb and rejects an unaffordable
 it('budgets the assisted climb, including the steering reserve and installed engine', () => {
   const job = mission('transect', sample)
   const marginal = exploration(job, landed(3000))
-  expect(missionHint(marginal)).toBe('Low fuel · Check saved flights')
-  expect(board(marginal).active?.steps[1]?.hint).not.toContain('Launch')
+  // To orbit refuses, but a pilot flying by hand might still make it.
+  expect(missionHint(marginal)).toBe('Tight fuel · Launch → Level → Fly by hand')
+  expect(board(marginal).active?.steps[1]?.hint).toContain('Export a backup')
+  expect(missionHint(exploration(job, landed(1500)))).toBe('No way back to orbit from here')
   expect(missionHint(scene(job, landed(3300)))).toBe('Launch · Auto → To orbit')
   expect(missionHint(scene(job, landed(3000, 8, 'moon', 3)))).toBe('Launch · Auto → To orbit')
 })
@@ -728,6 +744,176 @@ it('uses the host offers, shared plan and current search state without issuing c
     board(scene(null, orbit('earth'))).offers.find((j) => j.kind === 'field')?.description,
   ).toContain('one tank')
 })
+
+function fieldAt(bodyId: string, flight: Flight, mode: 'sol' | 'sandbox', jump = 1) {
+  const point = { ...sample, bodyId }
+  const s = scene(
+    { ...mission('field', { ...point, index: 0 }, point), bodyId, fromId: bodyId },
+    flight,
+  )
+  const engine = mode === 'sandbox' ? 3 : 0
+  return {
+    ...s,
+    journal: {
+      ...s.journal,
+      mode,
+      visited: [bodyId],
+      discoveries: [{ bodyId, name: bodyId, first: true, time: -110 }],
+      upgrades: { engine, scanner: 0, shield: 0, jump },
+    },
+  }
+}
+
+it('offers Titan fieldwork only with a climb that can leave its air', () => {
+  const offered = (s: MissionScene) =>
+    board({ ...s, ledger: { active: null, reports: [] } }).offers.find((o) => o.kind === 'field')
+  const sandbox = fieldAt('titan', orbit('titan', 400_000), 'sandbox', 3)
+  expect(offered(sandbox)?.description).toContain('cannot return to orbit on one tank')
+  expect(offered(sandbox)?.description).toContain('Throttle 20% to 120 km, then full')
+  const flight = orbit('titan', 400_000)
+  const arrived = { ...flight, ship: { ...flight.ship, fuel: 8000 } }
+  const crew = fieldAt('titan', arrived, 'sol')
+  expect(offered(crew)).toBeUndefined()
+  // An old save can already hold the mission. It stays readable and can
+  // be abandoned, but warns the pilot before the descent.
+  const active = { ...crew.ledger.active!, proofs: [] }
+  const held = { ...crew, ledger: { active, reports: [] } }
+  expect(board(held).active?.description).toContain('Don’t land')
+  expect(missionHint(held)).toBe('Don’t land · No way back to orbit')
+  expect(board(held).offers.map((o) => o.kind)).toContain('baseline')
+  expect(currentStep({ ...crew, flight: landed(8000, 8, 'titan') })).toMatchObject({
+    detail: 'No way back to orbit from here',
+    hint: expect.stringContaining('merit stay'),
+  })
+  // The return jump arrives at Earth, a long way from Titan. A serviced
+  // ship can burn into orbit from the top of its climb instead.
+  expect(offered(sandbox)?.description).toContain('burn sideways at Ap')
+  expect(offered(sandbox)?.description).not.toContain('jump away')
+  const serviced = { ...sandbox, flight: landed(18_000, 8, 'titan', 3) }
+  expect(currentStep(serviced).detail).toBe('Launch → Level · Throttle 20% to 120 km')
+})
+
+it('prices the landing as well as the launch before offering fieldwork', () => {
+  const describeField = (bodyId: string, mode: 'sol' | 'sandbox') => {
+    const s = fieldAt(bodyId, orbit(bodyId, 300_000), mode, mode === 'sol' ? 0 : 3)
+    return board({ ...s, ledger: { active: null, reports: [] } }).offers.find(
+      (o) => o.kind === 'field',
+    )?.description
+  }
+  for (const id of ['mars', 'io', 'europa', 'ganymede', 'callisto', 'triton', 'pluto', 'rhea'])
+    for (const mode of ['sol', 'sandbox'] as const) {
+      expect(describeField(id, mode), id).toBeTruthy()
+      expect(describeField(id, mode), id).not.toContain('cannot return')
+    }
+  expect(describeField('moon', 'sol')).not.toContain('cannot return')
+  // The landing leaves a stock tank short of the climb back to orbit.
+  expect(describeField('mercury', 'sol')).toContain('Fit Engine 2')
+  expect(describeField('mercury', 'sol')).not.toContain('jump')
+  expect(describeField('mercury', 'sandbox')).not.toContain('cannot return')
+  // A station elsewhere in Sol can fill a low tank before the descent.
+  const low = orbit('ganymede', 300_000)
+  const crew = fieldAt('ganymede', { ...low, ship: { ...low.ship, fuel: 9000 } }, 'sol', 1)
+  expect(
+    board({ ...crew, ledger: { active: null, reports: [] } }).offers.find((o) => o.kind === 'field')
+      ?.description,
+  ).toContain('Refuel at a station first')
+  // No engine lifts a full ship out of this air.
+  expect(describeField('venus', 'sandbox')).toBeUndefined()
+})
+
+it('prices only what is left once the ship is down or close to it', () => {
+  const field = (flight: Flight, mode: 'sol' | 'sandbox') => {
+    const s = fieldAt(flight.primary.body.id, flight, mode, 3)
+    return board({ ...s, ledger: { active: null, reports: [] } }).offers.some(
+      (o) => o.kind === 'field',
+    )
+  }
+  // Nothing serves a ship on the ground. These can't even leave it.
+  expect(field(landed(500, 8, 'titan', 3), 'sandbox')).toBe(false)
+  expect(field(landed(110, 8, 'moon', 3), 'sandbox')).toBe(false)
+  expect(field(landed(110), 'sol')).toBe(false)
+  // The landing is paid for. To orbit and the climb take these home.
+  expect(field(landed(3300, 8, 'moon', 3), 'sandbox')).toBe(true)
+  expect(field(landed(3300, 8, 'moon'), 'sol')).toBe(true)
+  expect(field(landed(17_500, 8, 'titan', 3), 'sandbox')).toBe(true)
+  // Close to the ground there is no descent from orbit left to brake.
+  const low = (fuel: number) => lifting(fuel, 500, -5, 0.2, 'moon', 0)
+  expect(field(low(4500), 'sol')).toBe(true)
+  expect(field(low(600), 'sol')).toBe(false)
+  expect(field(lifting(18_000, 25, 0, 0, 'earth', 3), 'sandbox')).toBe(true)
+  expect(field(landed(16_245, 8, 'earth', 3), 'sandbox')).toBe(true)
+})
+
+it.each(['moon', 'callisto'])('keeps a plain offer after settling on %s', (bodyId) => {
+  // Descend prices a simpler climb than To orbit. An offer from a low hover
+  // must not vanish on the pads once To orbit prices the launch.
+  const offered = (flight: Flight) => {
+    const s = fieldAt(bodyId, flight, 'sol', 0)
+    const { offers } = board({ ...s, ledger: { active: null, reports: [] } })
+    return offers.find((o) => o.kind === 'field')
+  }
+  let plain = 0
+  for (let fuel = 2500; fuel <= 6500; fuel += 100) {
+    const flight = lifting(fuel, 25, 0, 0.2, bodyId, 0)
+    const offer = offered(flight)
+    if (!offer || /cannot return|Refuel/.test(offer.description)) continue
+    plain++
+    const { mu, radius } = flight.primary.body
+    const left = (6000 + fuel) * Math.exp((-visit * mu) / radius ** 2 / 4413) - 6000
+    expect(offered(landed(left, 0, bodyId)), String(fuel)).toBeTruthy()
+  }
+  expect(plain).toBeGreaterThan(5)
+})
+
+it('names To orbit only at a speed it accepts', () => {
+  const s = (flight: Flight) => fieldAt(flight.primary.body.id, flight, 'sandbox', 3)
+  for (const bodyId of ['moon', 'callisto', 'europa']) {
+    const at = (up: number) => missionHint(s(lifting(17_500, 3000, up, 0, bodyId)))
+    expect(at(88), bodyId).toBe('Slow to 60 m/s, then Auto → To orbit')
+    expect(at(60.5), bodyId).toBe('Slow to 60 m/s, then Auto → To orbit')
+    expect(at(59.5), bodyId).toBe('Auto → To orbit · Clear the terrain')
+    // To orbit also refuses a tipped or turning ship.
+    const slow = lifting(17_500, 3000, 53, 0, bodyId)
+    for (const patch of [
+      { attitude: { x: 0, y: 0, z: 0, w: 1 } },
+      { angularVelocity: { x: 0.4, y: 0, z: 0 } },
+    ])
+      expect(missionHint(s({ ...slow, ship: { ...slow.ship, ...patch } })), bodyId).toBe(
+        'Landing controls → Level, then Auto → To orbit',
+      )
+  }
+})
+
+it('keeps the gentle climb out of Titan until the air is thin', () => {
+  for (const altitude of [20_000, 50_087, 80_000, 110_000]) {
+    const flight = lifting(9000 - altitude / 25, altitude, 100, 0.2, 'titan')
+    const s = { ...fieldAt('titan', flight, 'sandbox', 3), landingOpen: true }
+    expect(missionHint(s), String(altitude)).toBe('Level · Throttle 20% to 120 km')
+  }
+})
+
+it.each(['deimos', 'mimas', 'enceladus', 'miranda'])(
+  'plans the orbit by hand on %s, where To orbit has no room',
+  (bodyId) => {
+    const pads = fieldAt(bodyId, landed(18_000, 8, bodyId), 'sol', 0)
+    const step = currentStep(pads)
+    expect(step.detail).toMatch(/^Launch .*→ Orbit$/)
+    expect(step.hint).toContain('Survey course')
+    const flight = orbit(bodyId, 1000)
+    const { position } = flight.ship
+    const up = times(unit(position), 3)
+    const rising = {
+      ...flight,
+      reliefBound: 100,
+      ship: { ...flight.ship, velocity: up },
+      orbit: { ...flight.orbit, periapsis: 1 },
+    }
+    for (const landingOpen of [true, false])
+      expect(missionHint({ ...fieldAt(bodyId, rising, 'sol', 0), landingOpen })).not.toContain(
+        'To orbit',
+      )
+  },
+)
 
 it('names the next field action when landing controls are already open', () => {
   const low = orbit('moon', 35)
@@ -768,7 +954,8 @@ it('sends a crew leaving Venus above the air to jump, but leaves Mars to its cli
     const field = { ...mission('field', { ...point, index: 0 }, point), bodyId, fromId: bodyId }
     const { top } = orbit(bodyId).primary.body.atmosphere!
     const flight = orbit(bodyId, top + height)
-    return scene(field, { ...flight, orbit: { ...flight.orbit, periapsis: 1 }, ...patch })
+    const ship = { ...flight.ship, attitude: upright }
+    return scene(field, { ...flight, ship, orbit: { ...flight.orbit, periapsis: 1 }, ...patch })
   }
   const clear = ascent('venus', 10_000)
   expect(clear.flight.density).toBe(0)
@@ -1118,6 +1305,28 @@ it.each(['sol', 'sandbox'] as const)(
     game.dispose()
   },
 )
+
+it.each(['callisto', 'ganymede'])('sends the samples from %s back with the station tug', (moon) => {
+  const bodyId = 'jupiter'
+  const port = makePort(system, bodyId)!
+  const low = orbit(bodyId, port.radius - system.bodies.find((b) => b.id === bodyId)!.radius)
+  const samples = [0, 1].map((index) => ({ ...sample, bodyId: moon, index }))
+  const active = { ...mission('field', ...samples), bodyId: moon, fromId: moon }
+  const crew = { ...scene(active, low), landingOpen: false }
+  const plan = board(crew).active!.description
+  expect(plan).toContain('Dock at Stormwatch')
+  expect(plan).toContain('Quote high orbit → Confirm departure')
+  expect(plan + missionHint(crew)).not.toContain('Abandon')
+  expect(missionHint(crew)).toBe('Space stations · Dock at Stormwatch')
+  const berth = { bodyId, time: sample.time } as const
+  expect(missionHint({ ...crew, shipLog: { ...crew.shipLog, berth } })).toBe(
+    'Quote high orbit → Confirm departure',
+  )
+  // The tug leaves the rest of the way to an ordinary transfer.
+  const high = { ...crew, flight: orbit(bodyId, highOrbitAltitude) }
+  expect(board(high).active!.description).toContain('Autopilot → Fly to…')
+  expect(board(high).active!.description).not.toContain('Stormwatch')
+})
 
 function onFoot(longitude: number, patch: Partial<ExcursionDisplay> = {}): Flight {
   const f = orbit()

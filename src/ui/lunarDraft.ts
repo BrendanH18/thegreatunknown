@@ -1,5 +1,7 @@
 import type { Burn, Session } from '../core/contracts'
+import { bearingSteps } from '../core/missions'
 import { surveyCourse } from '../game/missionBearing'
+import { bearingPlan } from '../physics/bearingPlan'
 import { lunarPlan } from '../physics/lunarPlan'
 
 // A disclosure inside the existing editor. The only output is an editable
@@ -60,18 +62,26 @@ export function courseDraft(host: HTMLElement, refresh: () => void) {
     },
     update(session: Session, ready: boolean) {
       const { flight, firstBearing } = session
-      if (!ready || !flight.paused || (!firstBearing && flight.target?.body.id !== 'moon')) {
+      const lowOrbit = !firstBearing && session.assignment === bearingSteps.plan
+      if (
+        !ready ||
+        !flight.paused ||
+        (!firstBearing && !lowOrbit && flight.target?.body.id !== 'moon')
+      ) {
         if (sampled) invalidate()
         return
       }
       if (sampled && !pending) return
-      const turn = firstBearing && surveyCourse(flight, firstBearing)
+      const turn = firstBearing
+        ? surveyCourse(flight, firstBearing)
+        : lowOrbit && bearingPlan(flight)
       survey = !!turn
       const advice = turn
         ? {
-            title: 'Second bearing',
-            detail:
-              'This burn adds sideways speed for a short survey pass. Watch for terrain and changes in your path as you fly. Return to 1× and Scan at 45°.',
+            title: lowOrbit ? 'Low orbit' : 'Second bearing',
+            detail: lowOrbit
+              ? 'This burn adds sideways speed to bring the path clear of the ground. Watch for terrain and changes in your path as you fly.'
+              : 'This burn adds sideways speed for a short survey pass. Watch for terrain and changes in your path as you fly. Return to 1× and Scan at 45°.',
             burn: turn,
           }
         : lunarPlan(session)

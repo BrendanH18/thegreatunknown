@@ -19,7 +19,7 @@ import {
 import { clearBefore } from './departureClearance'
 import { flyBurn } from './finiteBurn'
 import { engineOf, type Engine } from './legs'
-import { escaping, floorRadius, hazardRadius, parkingRadius } from './orbits'
+import { departureProblem, floorRadius, hazardRadius, parkingRadius } from './orbits'
 import { firstHop, hopBetween, type Hop } from './route'
 
 const year = 365.25 * 86_400
@@ -121,10 +121,10 @@ export function plot(situation: Situation, targetId: string): Course | string {
   } catch {
     return 'Enter orbit first'
   }
-  if (!orbit || orbit.apoapsis >= from.soi) return escaping(from, floorRadius(from.body, terrain))
-  // It may wait here for weeks of passes.
-  if (orbit.periapsis < hazardRadius(from.body, terrain)) return 'Raise the orbit first'
-  if (orbit.eccentricity > 0.9 || orbit.apoapsis > 0.9 * from.soi) return 'Circularize first'
+  const hazard = hazardRadius(from.body, terrain)
+  const lowest = floorRadius(from.body, terrain)
+  const problem = departureProblem(from, orbit, hazard, lowest)
+  if (!orbit || problem) return problem
 
   const rest = empty
   const origin = hop === 'child' ? rest : track(from, home)
@@ -145,8 +145,7 @@ export function plot(situation: Situation, targetId: string): Course | string {
   }
   span = Math.max(Math.min(1.05 * span, patience), 1.05 * orbit.period)
 
-  const hazard = hazardRadius(from.body, terrain)
-  const floor = Math.min(floorRadius(from.body, terrain), orbit.periapsis)
+  const floor = Math.min(lowest, orbit.periapsis)
 
   // Moons usually share one plane. Arrive in it, so the next hop is cheap.
   const moons = sources.filter((source) => source.body.parentId === to.body.id)

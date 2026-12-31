@@ -46,6 +46,22 @@ export function escaping(source: GravitySource, floor: number) {
   return `Path leaves ${body.name} · use Fly to ${body.name} first`
 }
 
+/** Why Fly to won't leave from this orbit yet, or an empty string. The
+ * mission hints use the same test before naming a transfer. */
+export function departureProblem(
+  source: GravitySource,
+  orbit: Pick<Orbit, 'periapsis' | 'apoapsis' | 'eccentricity'> | null,
+  hazard: number,
+  floor: number,
+) {
+  if (!orbit || orbit.apoapsis === null || orbit.apoapsis >= source.soi)
+    return escaping(source, floor)
+  // It may wait here for weeks of passes.
+  if (orbit.periapsis < hazard) return 'Raise the orbit first'
+  if (orbit.eccentricity > 0.9 || orbit.apoapsis > 0.9 * source.soi) return 'Circularize first'
+  return ''
+}
+
 /** Highest radius that stays comfortably bound to this body. Rings are drawn
  * only. Their particles have no mass and never collide, so orbits may cross them. */
 export function ceilingRadius(source: GravitySource) {
@@ -64,8 +80,8 @@ export function descentRadius(source: GravitySource, parking: number) {
 export function farSide({ sources }: Pick<Ephemeris, 'sources'>, source: GravitySource) {
   let radius = ceilingRadius(source)
   for (const { body, soi } of sources) {
-    if (body.parentId !== source.body.id) continue
-    const near = body.orbit!.periapsis
+    if (body.parentId !== source.body.id || !body.orbit) continue
+    const near = body.orbit.periapsis
     if (soi > 0.1 * near) radius = Math.min(radius, 0.95 * (near - soi))
   }
   return radius
@@ -93,6 +109,28 @@ export function parkingRadius(source: GravitySource, terrain: Situation['terrain
   )
   const r = radius + clear
   return r <= ceilingRadius(source) ? r : null
+}
+
+/** Height of the orbit a jump arrives in. */
+export function arrivalHeight({ atmosphere }: Body) {
+  return Math.max(400_000, (atmosphere?.top ?? 0) + 100_000)
+}
+
+/** The planet a jump into this system arrives at, or undefined where only the
+ * star has room. The first world out is also the start of a starter system. */
+export function jumpArrival(sources: readonly GravitySource[], startId?: string | null) {
+  const star = sources[0]?.body.id
+  const wanted = star === 'sun' ? 'earth' : startId
+  return sources.find(({ body, soi }) => {
+    if (body.kind === 'star') return false
+    if (wanted ? body.id !== wanted : body.parentId !== star) return false
+    const r = body.radius + arrivalHeight(body)
+    if (r >= 0.3 * soi || (body.rings && r >= body.rings[0])) return false
+    return !sources.some(
+      ({ body: moon, soi: extent }) =>
+        moon.parentId === body.id && moon.orbit && moon.orbit.periapsis - extent <= r,
+    )
+  })
 }
 
 /** A transfer down from a moon can already be bound before it brakes.

@@ -1,0 +1,21 @@
+import collections,os
+def load(t):
+    d={}
+    for i in (0,1):
+        for l in open(os.path.expanduser(f'~/off-{t}-{i}.txt')):
+            p=l.split()
+            if p[0]=='sol': k=('sol',p[1],p[2],p[3]); v=p[4:]
+            else: k=(p[0]+p[1],p[2],p[3],p[4]); v=p[5:]
+            d[k]=v
+    return d
+a,b=load('old'),load('tgu'); c=collections.Counter(); sol=[]
+for k in a:
+    o,n=a[k],b[k]
+    if k[0]=='sol':
+        if o!=n: sol.append((k[1:],' '.join(o),'=>',' '.join(n)))
+        continue
+    where='home' if k[0].endswith('home') else 'away'
+    c[(k[2],where,k[3],o[0]+'/'+o[1],n[0]+'/'+n[1])]+=1
+for k,v in sorted(c.items()): print(v,*k[:3],k[3],'->',k[4]) if k[3]!=k[4] else print(v,*k[:3],'same',k[3])
+print('SOL'); 
+for s in sol: print(*s)

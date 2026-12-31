@@ -1,0 +1,26 @@
+import csv,os,collections
+H=os.path.expanduser
+def load(t):
+    d={}
+    for i in (0,1):
+        for l in open(H(f'~/off-{t}-{i}.txt')):
+            p=l.split()
+            if p[0]=='sol': d[('sol',p[1],p[2],p[3])]=p[4:]
+            else: d[(p[0][1:]+':'+p[2].split('/')[-1],p[1],p[3],p[4])]=p[5:]
+    return d
+a,b=load('old'),load('new'); c=collections.Counter()
+for k in a:
+    if k[0]=='sol': continue
+    c[(k[2],k[1],k[3],'/'.join(a[k][:2]),'/'.join(b[k][:2]))]+=1
+for k,v in sorted(c.items()):
+    if k[0] in('drive','sandbox') and k[3]!=k[4]: print(v,*k[:3],k[3],'->',k[4])
+print('SOL')
+for k in a:
+    if k[0]=='sol' and a[k]!=b[k] and k[2]!='full': print(k[1:],*a[k],'=>',*b[k])
+print('INVENTORY')
+n=collections.Counter(); 
+for r in csv.DictReader(open(H('~/tgu/tasks/ops/multi-model/R03/revisit/checks/hidden.csv'))):
+    k=(r['world'],'away','drive' if r['mode']=='Exploration' else 'sandbox','orbit18000')
+    f='filed' if r['filed_kg'] else ('tried' if r['flight'] not in('untested','') else '-')
+    n[(r['mode'],b[k][0],b[k][1],f)]+=1
+for k,v in sorted(n.items()): print(v,*k)

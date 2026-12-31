@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest'
-import type { Flight, GravitySource, Progression, Trajectory } from '../core/contracts'
+import { plot } from '../autopilot/departureCourse'
+import type { Flight, GravitySource, Progression, Situation, Trajectory } from '../core/contracts'
 import { telemetry } from '../flight/telemetry'
 import { describe, propagate } from '../physics'
 import { createEphemeris } from '../physics/ephemeris'
@@ -189,6 +190,70 @@ it('offers a lunar fuel stop after sampling and preserves the durable return mar
   expect(stationHint({ ...loaded, flight: arrival(earth, 1800) })).toBeUndefined()
   expect(stationHint({ ...loaded, flight })).toBeUndefined()
   expect(restored.journal.objective).toBe(complete)
+})
+
+it('names the way home while the ship is still parked at the Moon', () => {
+  const p = departure()
+  const near = arrival(moon, 17_950)
+  scan(p, near)
+  expect(p.act({ type: 'collect' }, near).accepted).toBe(true)
+  const parked = { ...near, target: near.sources.find((s) => s.body.id === 'earth')! }
+  const at = (fuel: number, change: Partial<Flight> = {}) =>
+    hint(p, { ...parked, ...change, ship: { ...parked.ship, fuel } })
+  expect(at(17_950)).toBe('Autopilot → Fly to… → Earth')
+  expect(at(9000)).toBe('Autopilot → Fly to… → Earth')
+  expect(at(8999)).toBe('Check fuel · Flights → Space stations')
+  expect(at(0)).toBe('Check fuel · Flights → Space stations')
+  // A ship that has really left coasts home. Keep the range in view.
+  const { ship, orbit } = passage(moon, true)
+  const leaving = { ...parked, ship: { ...ship, fuel: 12_000 }, orbit }
+  expect(hint(p, leaving)).toBe('Track Earth range for return')
+})
+
+it('rounds out an orbit that Fly to refuses before naming the transfer', () => {
+  const p = departure()
+  const near = arrival(moon, 17_950)
+  scan(p, near)
+  expect(p.act({ type: 'collect' }, near).accepted).toBe(true)
+  // The first is the reviewer's saved lunar orbit. Ask Fly to as well.
+  const from = (
+    crew: Progression,
+    primary: GravitySource,
+    to: string,
+    low: number,
+    high: number,
+  ) => {
+    const { mu, radius } = primary.body
+    const position = vec(radius + low)
+    const speed = Math.sqrt((2 * mu * (radius + high)) / (position.x * (2 * radius + low + high)))
+    const ship = { ...near.ship, frameId: primary.body.id, position, velocity: vec(0, 0, -speed) }
+    const flight = circular(primary, low)
+    const { orbit } = flight
+    describe(ship, mu, orbit)
+    const target = near.sources.find((s) => s.body.id === to)!
+    const tree = { sources: near.sources }
+    const course = plot(
+      { ship, tree, terrain: null, time: 100, level: 0 } as unknown as Situation,
+      to,
+    )
+    return [hint(crew, { ...flight, ship, target }), typeof course === 'string' ? course : 'quoted']
+  }
+  for (const [low, high] of [
+    [104e3, 37_782e3],
+    [104e3, 50_000e3],
+    [60_000e3, 60_000e3],
+  ] as const)
+    expect(from(p, moon, 'earth', low, high)).toEqual([
+      'Autopilot → Change altitude, then Earth',
+      'Circularize first',
+    ])
+  expect(from(p, moon, 'earth', 104e3, 1000e3)).toEqual(['Autopilot → Fly to… → Earth', 'quoted'])
+  const outbound = departure()
+  expect(from(outbound, earth, 'moon', 200e3, 200_000e3)).toEqual([
+    'Autopilot → Change altitude, then Moon',
+    'Circularize first',
+  ])
+  expect(from(outbound, earth, 'moon', 400e3, 5000e3)[0]).toBe('Autopilot → Fly to… → Moon')
 })
 
 it('keeps the Mars fuel stop ahead of an Earth quote until the ship is serviced', () => {
@@ -498,7 +563,7 @@ it('distinguishes a predicted encounter, escape, lunar capture, sampling and a b
   expect(p.act({ type: 'collect' }, captured).accepted).toBe(true)
   expect(p.journal.objective).toBe('Target Earth')
   const returning = createProgression('sol', 5, p.journal)
-  expect(hint(returning, { ...captured, target: earth })).toContain('return')
+  expect(hint(returning, { ...captured, target: earth })).toBe('Autopilot → Fly to… → Earth')
   const low = predict(captured, earth, earth.body.radius + 500)
   expect(hint(returning, { ...captured, target: earth, trajectory: low })).toContain('Air entry')
   expect(hint(returning, passage(earth))).toContain('Unbound')

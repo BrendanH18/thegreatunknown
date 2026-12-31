@@ -263,6 +263,37 @@ describe('landing pilot', () => {
     expect(f.plan(ascent).outcome).toBe('abort')
   })
 
+  it.each([
+    [0, 'orbit', 'Orbit low but clear · thrust off'],
+    [-60, 'abort', 'Orbit not safe · check periapsis'],
+  ])(
+    'judges an orbit below the planned height by its low point (%d m/s)',
+    (fall, outcome, message) => {
+      const f = flight('moon', 100)
+      const ascent = demand('ascent')
+      expect(f.plan(ascent).outcome).toBe('flying')
+      const { mu, radius } = bodyOf('moon')
+      const r = radius + 34_000
+      const { up, eastAxis } = f.read()
+      const u = up.clone()
+      const e = eastAxis.clone()
+      const move = (vertical: number, along: number) => {
+        Object.assign(f.ship.position, times(u, r))
+        f.ship.velocity = {
+          x: vertical * u.x + along * e.x,
+          y: vertical * u.y + along * e.y,
+          z: vertical * u.z + along * e.z,
+        }
+      }
+      // Past the vertical part of the climb and coasting, then level at the top.
+      move(300, 1500)
+      f.plan(ascent)
+      f.plan(ascent)
+      move(fall, Math.sqrt(mu / r) + 2)
+      expect(f.plan(ascent)).toMatchObject({ outcome, message, aim: null })
+    },
+  )
+
   it.each(['earth', 'titan', 'phobos'])('declines an unsupported launch from %s', (id) => {
     const f = flight(id, 0)
     const before = structuredClone(f.ship)

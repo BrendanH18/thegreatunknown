@@ -38,6 +38,21 @@ export function budget({ dryMass, fuel }: Borrowed<Ship>, level: number) {
   return engineExhaust(level) * Math.log1p(fuel / dryMass)
 }
 
+/** Time in the hover that a descent has to leave fuel for. */
+export const visit = 60
+
+/** Delta-v to brake from `speed` at the ground, hover and climb back to a
+ * parking orbit. Shared by Descend and the mission office. */
+export function visitCost(
+  mu: number,
+  radius: number,
+  parking: number,
+  speed: number,
+  full: number,
+) {
+  return speed + visit * (mu / radius ** 2) + climbCost(mu, radius, parking, 0, 0, full)
+}
+
 export function accelerationOf({ dryMass, fuel }: Borrowed<Ship>) {
   return thrust / (dryMass + fuel)
 }

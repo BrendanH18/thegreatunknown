@@ -4,7 +4,9 @@ import { sampleLimit } from '../core/field'
 import { fieldWorld, missionPlans, reportLimit, surveyWorld } from '../core/missions'
 import { portIds } from '../core/ports'
 import { engineExhaust } from '../ship/burn'
+import { assistedAir } from '../ship/landingAscent'
 import { remainingEvents } from './journalCapacity'
+import { returnRoute } from './missionLaunch'
 import { scanRange } from './payload'
 import { journalLimit } from './validation'
 
@@ -19,12 +21,21 @@ export function canScanAboveAir({ flight, journal, shipLog, merit }: MissionScen
 
 /** Even a launch from the highest terrain on the equator must reach
  * orbital speed. Give the ship the benefit of its best engine and a
- * full tank. This can rule out a climb, never promise one. */
+ * full tank. To orbit also refuses thick air. This can rule out a
+ * climb, never promise one. */
 export function needsReturnPlan({ primary, reliefBound, ship }: MissionScene['flight']) {
   const { body } = primary
   const radius = body.radius + (reliefBound ?? 16_000)
   const ideal = Math.sqrt(body.mu / radius) - Math.abs(body.spinRate) * radius
+  if ((body.atmosphere?.density ?? 0) > assistedAir) return true
   return ideal > engineExhaust(3) * Math.log1p(18_000 / ship.dryMass)
+}
+
+/** Sandbox shows a doubtful trip with a caution, since fuel and backups are
+ * free. Exploration waits until the usual estimate finds a way back. */
+function worthOffering(scene: MissionScene) {
+  const { via, tight, far } = returnRoute(scene)
+  return via !== 'none' && !far && (scene.journal.mode === 'sandbox' || !tight)
 }
 
 /** Rebuild on the paused board and again when accepting. Only the current
@@ -62,9 +73,11 @@ export function missionOffers(scene: MissionScene, targets: readonly ReturnTarge
     // A campaign pilot can return via a jump from above the air.
     // Sandbox can also request service there. Never strand a new pilot
     // by advertising a surface round trip that needs either capability.
+    // Leave out worlds where nothing could take off and leave again.
     if (
       fieldWorld(body) &&
-      (journal.mode === 'sandbox' || journal.upgrades.jump > 0 || !needsReturnPlan(flight))
+      (journal.mode === 'sandbox' || journal.upgrades.jump > 0 || !needsReturnPlan(flight)) &&
+      worthOffering(scene)
     ) {
       if (samples.length <= sampleLimit - 2) offer('field')
       if (samples.length < sampleLimit) {

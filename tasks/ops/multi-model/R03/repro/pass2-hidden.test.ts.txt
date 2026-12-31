@@ -1,0 +1,24 @@
+import { it, vi } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { nearSurfaceStart } from '../src/flight/landingStart'
+import { pacedSteps } from '../src/flight/pace'
+import { openVoyage } from '../tests/fixtures/voyage'
+import { openJourney } from './journey3'
+import { returnRoute } from '../src/game/missionLaunch'
+const dt = 1 / 60, signal = new AbortController().signal
+it.each(process.env.W!.split(',').map((w) => w.split(':')))('%s %s', async (seed, tail) => {
+  vi.stubGlobal('fetch', async () => new Response(readFileSync('public/catalogue/hyg-4.4.bin')))
+  const v = await openVoyage('unknown', +seed!, signal), sys: any = v.system(v.home), b = sys.bodies.find((x: any) => x.id.endsWith('/' + tail))!
+  const start = await nearSurfaceStart(sys, +seed!, { bodyId: b.id, site: { latitude: 0, longitude: 0 } } as any, undefined, signal)
+  const { t, ship, play, log, game } = openJourney(sys, +seed!, 'unknown', start) as any, deck = t.landing!
+  const scene: any = { flight: t.current(), journal: { ...game.journal, mode: 'sandbox', upgrades: { engine: 3, scanner: 3, shield: 3, jump: 3 }, visited: [b.id], discoveries: [{ bodyId: b.id }] }, shipLog: t.ports!.log, samples: [], ledger: { active: null, reports: [] }, merit: 0 }
+  const via = returnRoute(scene).via
+  const p = ship.position, r = Math.hypot(p.x, p.y, p.z), k = (b.radius + 19000) / r
+  p.x *= k; p.y *= k; p.z *= k; ship.velocity.x *= k; ship.velocity.y *= k; ship.velocity.z *= k; ship.fuel = 18000; t.refresh(0)
+  deck.command({ type: 'mode', mode: 'ascent' })
+  const say = (...a: any[]) => console.log('>>', seed, tail, 'vc', Math.sqrt(b.mu / b.radius) | 0, 'board', via, ...a)
+  say('at', t.current().altitude | 0, 'fuel', ship.fuel | 0, deck.view()?.mode, deck.view()?.message)
+  const T0 = Date.now(); let w = 0
+  while (deck.view()?.mode === 'ascent' && Date.now() - T0 < 40000) { pacedSteps(t, play.step, log.switched, dt); if (!t.stats().accepted && w++ < 4000) { await new Promise((q) => setTimeout(q, 1)); continue } play.present(1, dt) }
+  const o = t.current().orbit; say('END', deck.view()?.mode, deck.view()?.message, 'pe', (o.periapsis - b.radius) / 1000 | 0, 'fuel', ship.fuel | 0); v.dispose()
+}, 60000)
