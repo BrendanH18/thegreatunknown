@@ -36,3 +36,7 @@ goes to a builder. IDs are the card and the finding number in its report.
 | M07.3 Small moons point to To orbit, which refuses | Fix | The advice needs the same limit as the control. |
 | M07.4 The Great Unknown runs out of Survey targets with the objective unchanged | Fix | Confirmed in source. The list always samples the same 32 stars. |
 | M07 suspicions and preferences | Hold | Not shown to be reachable, or a design choice. Report to the owner. |
+| M04.1 Time warp flies into airless ground without slowing | Fix first | Confirmed in source. Air, spheres of influence and burns slow the ship. Bare ground does not. The message also covers the impact warning. |
+| M04.2 A burn for the whole budget is accepted, then dropped before ignition | Fix | Confirmed in source. Turning uses the same tank. Autopilot already keeps 25 m/s for it. |
+| M04.3 Autopilot's height ignores the ground and the landed state | Fix | Confirmed in source. It measures from the mean radius. |
+| M04 suspicion: impact warning on a bound orbit that leaves the sphere of influence | Check with M04.1 | Same code path. |

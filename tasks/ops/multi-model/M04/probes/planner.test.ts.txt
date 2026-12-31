@@ -1,0 +1,83 @@
+// Orbit planner: forecast against flown burns on every axis, several nodes, warp and messages.
+import { it } from 'vitest'
+import { cockpit, system } from '../../tests/autopilot/flight'
+import { conic, kepler } from '../../src/physics/kepler'
+import { sourceOf, parkingRadius } from '../../src/autopilot/orbits'
+import { circularStart, arrive } from '../../src/flight/arrival'
+import { createEphemeris } from '../../src/physics'
+import { flightSurface } from '../../src/flight/journeyOrbit'
+import { relativeState } from '../../src/core/frames'
+
+const tree = createEphemeris(system)
+const terrain = flightSurface(1)
+const t0 = arrive(system.bodies.find((b) => b.id === 'earth')!, false).time
+const len = (v: any) => Math.hypot(v.x, v.y, v.z)
+type N = { time: number; prograde: number; normal: number; radial: number }
+const cases: [string, string, number, (T: number) => N[]][] = []
+const b = (time: number, prograde = 0, normal = 0, radial = 0) => ({ time, prograde, normal, radial })
+for (const id of ['earth', 'moon', 'mars', 'jupiter', 'saturn', 'io', 'titan', 'neptune']) {
+  cases.push([id, 'pro+20', 1, () => [b(120, 20)]])
+  cases.push([id, 'retro-20', 1, () => [b(120, -20)]])
+  cases.push([id, 'normal50', 1, () => [b(300, 0, 50)]])
+  cases.push([id, 'radial50', 1, () => [b(700, 0, 0, 50)]])
+  cases.push([id, 'mix', 1.2, (T) => [b(0.4 * T, 60, -40, 30)]])
+  cases.push([id, 'two', 1, (T) => [b(200, 60), b(200 + 0.5 * T, 58)]])
+  cases.push([id, 'three', 1, (T) => [b(200, 60), b(200 + 0.5 * T, 20, 10), b(200 + T, -30, 0, 15)]])
+  cases.push([id, 'big800', 1, () => [b(900, 800)]])
+}
+for (const [id, name, stretch, plan] of cases)
+  it.concurrent(id + ' ' + name, async () => {
+    const body = system.bodies.find((x) => x.id === id)!
+    const src = sourceOf(tree, id)
+    const park = parkingRadius(src, terrain)!
+    const ship = circularStart(body, t0, park - body.radius, 20, 40, 70)
+    const k = Math.sqrt((2 * stretch) / (1 + stretch))
+    for (const a of ['x', 'y', 'z'] as const) ship.velocity[a] *= k
+    const T = 2 * Math.PI * Math.sqrt((park * (1 + stretch) / 2) ** 3 / body.mu)
+    const c = cockpit({ time: t0, ship })
+    const nodes = plan(T).map((n) => ({ ...n, time: n.time + t0 }))
+    const out: string[] = []
+    try {
+      c.dispatch({ type: 'panel', panel: 'orbit' })
+      c.dispatch({ type: 'burn', nodes } as any)
+      const settle = () => { for (let i = 0; i < 4000 && c.play.read().planner!.state === 'computing'; i++) c.play.present(1, 1 / 60) }
+      settle()
+      const p = c.play.read().planner!
+      out.push(`state ${p.state} ${p.reason} coast ${p.coastRate}`)
+      const path = c.play.read().flight.trajectory!
+      const last = path.points.at(-1)!
+      const mu = (f: string) => sourceOf(tree, f).body.mu
+      const want = conic(last, mu(last.frameId))
+      const R = (f: string) => sourceOf(tree, f).body.radius
+      for (let i = 0; i < nodes.length; i++) {
+        if (i) { c.dispatch({ type: 'panel', panel: 'orbit' }); settle() }
+        const pl = c.play.read().planner!
+        c.dispatch({ type: 'execute' })
+        const msg = c.play.read().message
+        let ticks = 0
+        if (!c.play.read().planner!.guidance) { out.push(`exec${i} refused: ${msg} (${pl.state} ${pl.reason})`); break }
+        // fly
+        while (c.play.read().planner!.guidance && ticks++ < 60000) c.step()
+        out.push(`b${i}: ${c.log.filter((l) => /Burn/.test(l.text)).at(-1)?.text}`)
+        // A pilot warps on towards the next burn.
+        if (nodes[i + 1]) {
+          let guard = 0
+          while (c.now() < nodes[i + 1]!.time - 90 && guard++ < 60000) {
+            const left = nodes[i + 1]!.time - c.now()
+            if (c.t.nav.warp === 1 && left > 500) c.dispatch({ type: 'warp', factor: left > 3000 ? 100 : 10 } as any)
+            c.step()
+            if (c.t.nav.warp === 1 && left <= 410) break
+          }
+          out.push(`arrive ${(nodes[i + 1]!.time - c.now()).toFixed(0)}s before: ${c.last()}`)
+        }
+      }
+      // Compare at the same epoch.
+      const at = kepler(last, mu(last.frameId), c.now() - last.time)
+      const got = conic(c.ship, mu(c.ship.frameId))
+      const h = (o: any, f: string) => `${((o.periapsis - R(f)) / 1e3).toFixed(2)}x${(((o.apoapsis ?? Infinity) - R(f)) / 1e3).toFixed(2)}`
+      const tilt = Math.acos(Math.min(1, want.normal.x * got.normal.x + want.normal.y * got.normal.y + want.normal.z * got.normal.z)) * 180 / Math.PI
+      out.push(`forecast ${last.frameId} ${h(want, last.frameId)} flown ${c.ship.frameId} ${h(got, c.ship.frameId)} tilt ${tilt.toFixed(4)} gap ${last.frameId === c.ship.frameId ? (len({ x: at.position.x - c.ship.position.x, y: at.position.y - c.ship.position.y, z: at.position.z - c.ship.position.z }) / 1e3).toFixed(2) + 'km' : 'n/a'}`)
+    } catch (e) { out.push('ERR ' + String(e).slice(0, 300)) }
+    console.log('CASE', id, name, '|', out.join(' | '))
+    c.play.dispose()
+  }, 600000)
