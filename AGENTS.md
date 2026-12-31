@@ -53,6 +53,10 @@ settings or store knowledge in agent memory.
   `gemini-4-neon` with `thought_level=medium`. All three review and
   repair in this pass. A different model reviews each repair, and Opus
   gives the combined sign-off. Follow tasks/ops/multi-model.md.
+* For the player-experience review of 31 December, the owner asked for many
+  more agents and more load. Run it as a large swarm, beyond seven reviewers
+  at once and the usual load limit. Keep the memory, swap and disk checks.
+  Follow tasks/ops/multi-model/experience/SWARM.md.
 * Except for the GPU work below, every project command runs on Boat, including
   installs, linters, builds, tests, servers, browsers, profiling, data generation
   and CI. Use ops/BOAT.md and ops/SANDBOXES.md. Start each fork with an

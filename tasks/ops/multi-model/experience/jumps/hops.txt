@@ -1,0 +1,49 @@
+import { readFileSync } from 'node:fs'
+import { expect, test } from '@playwright/test'
+import type { FlightRecord } from '../../src/core/contracts'
+import { advance, installClock } from '../lunar/clock'
+import { flightStorage } from './flightStorage'
+import { lowDetail } from './lowDetail'
+import { resume } from './resumeGuest'
+
+test.use({ hasTouch: true, viewport: { width: 1280, height: 800 } })
+test('hops', async ({ page }) => {
+  test.setTimeout(2_400_000)
+  const ready = { timeout: 90_000 }
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  const atlas = page.getByRole('dialog', { name: 'Galaxy atlas', exact: true })
+  const { record } = JSON.parse(readFileSync('tests/fixtures/archive/flight-v3.txt', 'utf8')) as { record: FlightRecord }
+  record.voyage.snapshot.ship.fuel = 18000
+  await page.addInitScript(installClock)
+  await lowDetail(page)
+  await resume(page, record)
+  const cdp = await page.context().newCDPSession(page)
+  await cdp.send('Performance.enable')
+  const read = async (label: string) => {
+    await advance(page, 60)
+    for (let i = 0; i < 3; i++) { await cdp.send('HeapProfiler.collectGarbage'); await page.waitForTimeout(700) }
+    const m = Object.fromEntries((await cdp.send('Performance.getMetrics')).metrics.map((x) => [x.name, x.value]))
+    const live = await page.evaluate(() => document.querySelectorAll('*').length)
+    console.log('HOP', label, 'nodes', m.Nodes, 'listeners', m.JSEventListeners, 'heapMB', (m.JSHeapUsedSize! / 1e6).toFixed(1), 'elements', live, 'docs', m.Documents)
+  }
+  await read('0 sol')
+  for (let i = 1; i <= 10; i++) {
+    const out = i % 2 === 1
+    await page.keyboard.press('g')
+    await expect(atlas).toBeVisible(ready)
+    if (out) {
+      if (await atlas.locator('.browse').isVisible()) await button('Filter list').click()
+      await atlas.getByRole('searchbox').fill('hyg/53879')
+      await atlas.locator('.results button[data-id="hyg/53879"]').click(ready)
+    } else await button('Sol').click(ready)
+    await expect(button('Review jump')).toBeEnabled(ready)
+    await button('Review jump').click()
+    await button('Confirm jump').click(ready)
+    await expect(atlas).toBeHidden(ready)
+    await expect.poll(async () => ((await flightStorage(page, 'sol'))?.slot as { system?: string })?.system, ready).toBe(out ? 'hyg/53879' : 'sun')
+    await page.setViewportSize({ width: 320, height: 480 })
+    await advance(page, 61 * 60)
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await read(i + (out ? ' star' : ' sol'))
+  }
+})

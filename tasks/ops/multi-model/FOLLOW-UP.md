@@ -76,6 +76,9 @@ Reviewers judge from the evidence on their own before seeing each other's
 conclusions. P15 and P16 see the draft report. If a limit prevents twenty,
 report the actual number, the coverage and the gaps. Don't switch models.
 
+On 31 December 2026 the owner asked in the lead's thread for "more agents, more
+load. Mega swarm". The second round is in [SWARM.md](experience/SWARM.md).
+
 ## What to find out
 
 Would a player keep going, and recommend the game to someone else?
