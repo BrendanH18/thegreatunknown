@@ -1,13 +1,27 @@
 import { expect, test, vi } from 'vitest'
-import { Group, Mesh, PerspectiveCamera, Quaternion, Raycaster, Scene, Vector3 } from 'three/webgpu'
-import type { Body, Vec3 } from '../core/contracts'
+import {
+  Group,
+  Mesh,
+  PerspectiveCamera,
+  Quaternion,
+  Raycaster,
+  Scene,
+  Vector3,
+  type WebGPURenderer,
+} from 'three/webgpu'
+import { createRandom } from '../core'
+import type { Body, JobPool, Vec3 } from '../core/contracts'
+import { createTerrainQueue } from '../core/terrainQueue'
 import { createCamera } from '../flight/arrival'
 import { nearSurfaceStart } from '../flight/landingStart'
 import { createEphemeris } from '../physics'
+import { createFlightTerrain } from '../planet/flightTerrain'
 import { orbital } from '../planet/orbital'
+import { terrainJob } from '../planet/terrain.worker'
 import { solarSystem } from '../universe'
 import { altitudes, radius, sample } from './precision/route'
 import { createReservations, type GraphicsTicket } from './reservations'
+import type { SurfacePass } from './surfacePass'
 import type { EarthStream } from './uploads/earth'
 import { createViewport } from './viewport'
 
@@ -131,6 +145,81 @@ test.each([
     }
   },
 )
+
+test('keeps the Ariel globe below the landing site until the first terrain cut covers it', async () => {
+  const system = solarSystem()
+  const { ship, time, map } = await nearSurfaceStart(
+    system,
+    1,
+    { bodyId: 'ariel', site: null },
+    undefined,
+    new AbortController().signal,
+  )
+  const tree = createEphemeris(system)
+  tree.sample(time)
+  const primary = tree.sources.find((s) => s.body.id === ship.frameId)!
+  const { body } = primary
+  const { session } = sample(33)
+  const altitude = new Vector3().copy(ship.position).length() - body.radius
+  const sources = [tree.sources[0]!, primary]
+  const flight = { ...session.flight, primary, sources, time, ship, altitude, clearance: 33 }
+  const settings = { ...session.settings, preset: 'low' as const }
+  const pose = createCamera(tree, ship)(ship, 'chase', 1.6, 51, 0, 0, undefined, true, flight)
+  const scene = new Scene()
+  const world = orbital(body, true)
+  const sphere = world.root.children[0] as Mesh
+  const owner = createFlightTerrain(1, createRandom(1).fork('terrain'), true)
+  // Run the real tile handler locally. Deliver its replies between frames.
+  const pool: JobPool = { submit: async (job) => terrainJob(job), stats: () => ({}), dispose() {} }
+  const queue = createTerrainQueue([pool])
+  let pass: SurfacePass | undefined
+  const view = createViewport(
+    scene,
+    new PerspectiveCamera(51, 1.6),
+    (b) => (b === body ? world : orbital(b, true)),
+    undefined,
+    undefined,
+    { initTexture() {} } as unknown as WebGPURenderer,
+    undefined,
+    () => pass,
+  )
+  function draw() {
+    expect(view.update({ ...session, settings, flight, view: 'chase' }, pose, 800)).toBe(true)
+    scene.traverseVisible((node) => Reflect.apply(node.onAfterRender, node, []))
+    view.submitted()
+    return view.stats()
+  }
+  try {
+    draw()
+    const preview = sphere.scale.x
+    expect(preview).toBeLessThan(body.radius + altitude - flight.clearance)
+    pass = { ...owner.pass(body)!, pool, queue }
+    let stats = draw()
+    expect(stats).toMatchObject({
+      surfaceVisits: 1,
+      surfaceTerrain: false,
+      surfaceReliefHold: true,
+    })
+    expect(stats.surfacePending).toBeGreaterThan(0)
+    for (let i = 0; !stats.surfaceTerrain && i < 100; i++) {
+      expect(world.root.visible && sphere.visible).toBe(true)
+      expect(sphere.scale.x).toBe(preview)
+      while (queue.stats().running) await Promise.resolve()
+      stats = draw()
+    }
+    expect(stats).toMatchObject({ surfaceTerrain: true, surfaceCurrent: true, surfaceHandoffs: 1 })
+    expect(stats.surfacePainted).toBeGreaterThan(0)
+    expect(sphere.visible).toBe(false)
+    // The last upload publishes the cut at the end of a frame. The next
+    // viewport update can now restore the hidden sphere at the same altitude.
+    expect(draw().surfaceTerrain).toBe(true)
+    expect(sphere.scale.x).toBe(body.radius)
+  } finally {
+    view.dispose()
+    owner.dispose()
+    map.dispose()
+  }
+})
 
 test('a frozen view can upload the full Earth behind its compact globe until promotion', () => {
   const slot = createReservations().reserve('high')
