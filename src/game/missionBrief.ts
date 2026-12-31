@@ -553,14 +553,27 @@ function reach({ flight, journal }: MissionScene, id: string) {
   const stop = direct ? to : firstHop(sources, from, to)
   const parking = stop && parkingRadius(stop, null)
   if (!parking) return
-  const cost = leastTransfer(sources, from, stop, norm(ship.position), parking)
-  const tank = (engine: number) => engineExhaust(engine) * Math.log1p(18_000 / ship.dryMass)
-  // Stormwatch's tug starts long transfers far above Jupiter.
-  if (primary.body.id === 'jupiter' && cost > tank(journal.upgrades.engine)) return 'lift'
+  const r = norm(ship.position)
+  const cost = leastTransfer(sources, from, stop, r, parking)
+  const tank = (engine: number, fuel = 18_000) =>
+    engineExhaust(engine) * Math.log1p(fuel / ship.dryMass)
+  const engine = journal.upgrades.engine
   // Sandbox can refuel between burns. Nothing is out of reach for good.
   const sandbox = journal.mode === 'sandbox'
+  if (primary.body.id === 'jupiter' && cost > tank(engine)) {
+    // Stormwatch's tug starts long transfers far above Jupiter. That helps
+    // towards the outer moons and other planets, not towards the inner moons.
+    const high = primary.body.radius + highOrbitAltitude
+    const lifted = leastTransfer(sources, from, stop, high, parking)
+    const fits = transferMargin * lifted <= tank(engine, 18_000 - highOrbitFeeKg)
+    if (fits || hopBetween(from, stop) !== 'child') return 'lift'
+    // A moon close to Jupiter costs less from the station than from up here.
+    if (r > high / 2) return 'far'
+    // Fresh from the station with the best engine, nothing is left to add.
+    if (!sandbox && engine === 3 && ship.fuel >= 17_900) return 'never'
+  }
   if (!sandbox && idealMargin * cost > tank(3)) return 'never'
-  if (cost > (sandbox ? tank(journal.upgrades.engine) : ship.deltaV)) return 'far'
+  if (cost > (sandbox ? tank(engine) : ship.deltaV)) return 'far'
   if (transferMargin * cost > ship.deltaV && ship.fuel < 17_900) return 'refuel'
 }
 

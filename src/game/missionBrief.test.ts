@@ -1328,6 +1328,32 @@ it.each(['callisto', 'ganymede'])('sends the samples from %s back with the stati
   expect(board(high).active!.description).not.toContain('Stormwatch')
 })
 
+it.each(['io', 'europa'])(
+  'never sends the samples from %s up with a tug that cannot help',
+  (moon) => {
+    const samples = [0, 1].map((index) => ({ ...sample, bodyId: moon, index }))
+    const active = { ...mission('field', ...samples), bodyId: moon, fromId: moon }
+    const jupiter = system.bodies.find((b) => b.id === 'jupiter')!
+    const at = (altitude: number) => {
+      const crew = scene(active, orbit('jupiter', altitude))
+      const upgrades = { ...crew.journal.upgrades, engine: 3 }
+      const journal = { ...crew.journal, upgrades, mode: 'sol' as const }
+      return { ...crew, journal, landingOpen: false }
+    }
+    const low = at(makePort(system, 'jupiter')!.radius - jupiter.radius)
+    const high = at(highOrbitAltitude)
+    for (const crew of [low, high]) {
+      expect(board(crew).active!.description).not.toContain('high orbit')
+      expect(missionHint(crew)).not.toContain('Stormwatch')
+    }
+    // Io is within reach of the station's own orbit, so refuel there first.
+    expect(board(high).active!.description).not.toContain('Abandon')
+    expect(board(low).active!.description).toContain(
+      moon === 'io' ? 'Autopilot → Fly to…' : 'out of range on one tank',
+    )
+  },
+)
+
 function onFoot(longitude: number, patch: Partial<ExcursionDisplay> = {}): Flight {
   const f = orbit()
   return {

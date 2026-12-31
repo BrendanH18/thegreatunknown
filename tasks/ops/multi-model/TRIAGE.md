@@ -125,6 +125,12 @@ original words.
 Neon approved the correction and the lead's wording edits from R07
 (`20667f6b`, `2ece7fec`). **R09 and R07 are closed.**
 
+## R06 last round (Astra, 21fd89f1)
+
+Findings 1, 2, 4 and 5 are answered. V06 (Opus) rechecks them, mainly the new
+wait inside the exit confirmation, and a test that once saw four uploads
+instead of three.
+
 ## R03 review (V03, Astra)
 
 Changes needed at `6950336a`. M07.1, M07.3 and M07.4 are fixed, M07.2 and
@@ -188,6 +194,13 @@ burnt. The hand climb has its own steps, and a pilot that reads Up once a
 second and reacts a second late finished all 133 climbs with them. From orbit,
 Sandbox offers 68 of the 82 and none of the 21, because the rest need a second
 tank while braking. Accepted orders keep their steps. V03 decides on the merge.
+
+Astra approved `2ff00c17`. **Merged.** One minor finding was left. The brief
+sent samples from Io and Europa up with the Stormwatch tug, which cannot help
+them. The lead fixed that: the lift is offered only where it brings the moon
+within a tank. Io is cheap from the station's own orbit. Europa stays out of
+range (ideal 7,226 m/s from the station, 5,925 from the lift orbit, 6,729 in a
+full tank). A model other than Opus still has to check this change.
 
 ## R01 recheck (Astra, 727985f1)
 
