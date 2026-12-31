@@ -536,8 +536,12 @@ test('flight ended retry note describes a landing retry when provided and keeps 
     end.dispose()
     return { withoutSave, withSave }
   })
-  expect(notes.withoutSave).toBe('Restart above the same Earth landing site with a fresh ship and journal.')
-  expect(notes.withSave).toContain('Restart above the same Earth landing site with a fresh ship and journal.')
+  expect(notes.withoutSave).toBe(
+    'Restart above the same Earth landing site with a fresh ship and journal.',
+  )
+  expect(notes.withSave).toContain(
+    'Restart above the same Earth landing site with a fresh ship and journal.',
+  )
   expect(notes.withSave).toContain(
     'Restore previous local save keeps the flight before your first retry.',
   )

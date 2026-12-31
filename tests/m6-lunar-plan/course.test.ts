@@ -235,7 +235,7 @@ it('keeps the paid impulse after a partial burn and refuses to reuse the stock d
     const after = chart()
     expect(after.flight.nodes).toHaveLength(0)
     expect(lunarPlan(after)?.title).toBe('Plan manually')
-    expect(lunarPlan(after)?.detail).toContain('no longer matches this course')
+    expect(lunarPlan(after)?.detail).toContain('400 km starting orbit and a full tank')
     expect(lunarPlan(after)?.detail).not.toContain('Sol ')
     expect(lunarPlan(after)?.burn).toBeUndefined()
     expect(ship.fuel).toBe(fuel)

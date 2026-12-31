@@ -644,7 +644,10 @@ function crashCard(
   }
   const ticks = {
     endCause: 'Hard landing',
-    current: () => ({ primary: { body } }),
+    current: () => ({
+      primary: { body },
+      sources: [{ body }, { body: { id: 'mars', name: 'Mars' } }],
+    }),
     ship: { integrity: 0 },
   }
   const journey = connectJourney(
@@ -668,7 +671,9 @@ test('crash retry note describes practice and shared landings while keeping ordi
     { kind: 'new', mode: 'sandbox', seed: 7, approach: { bodyId: 'earth', site: null } },
     { id: 'earth', name: 'Earth' },
   )
-  expect(practice.retryNote).toBe('Restart above the same Earth landing site with a fresh ship and journal.')
+  expect(practice.retryNote).toBe(
+    'Restart above the same Earth landing site with a fresh ship and journal.',
+  )
   disposeCard?.()
 
   const shared = crashCard(
@@ -681,7 +686,17 @@ test('crash retry note describes practice and shared landings while keeping ordi
     },
     { id: 'moon', name: 'Moon' },
   )
-  expect(shared.retryNote).toBe('Restart above the same Moon landing site with a fresh ship and journal.')
+  expect(shared.retryNote).toBe(
+    'Restart above the same Moon landing site with a fresh ship and journal.',
+  )
+  disposeCard?.()
+
+  const elsewhere = crashCard(
+    read,
+    { kind: 'new', mode: 'sandbox', seed: 7, approach: { bodyId: 'mars', site: null } },
+    { id: 'moon', name: 'Moon' },
+  )
+  expect(elsewhere.retryNote).toContain('above the same Mars landing site')
   disposeCard?.()
 
   const ordinary = crashCard(read, { kind: 'new', mode: 'sol', seed: 1 })
