@@ -1,0 +1,41 @@
+import { chromium } from "@playwright/test";
+import { startProxy } from "./proxy.mjs";
+
+const upstreamPort = Number(process.env.UPSTREAM_PORT || 4173);
+const label = process.argv[2] || "current";
+const proxy = await startProxy({ upstreamPort, addCacheHeaders: true });
+const browser = await chromium.launch();
+try {
+  const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  const page = await context.newPage();
+  proxy.clearLogs();
+  const t0 = Date.now();
+  await page.goto(`${proxy.url}/play?mode=sol`, { waitUntil: "domcontentloaded", timeout: 30_000 });
+  await page.locator("body[data-flight=active]").waitFor({ timeout: 30_000 });
+  const startMs = Date.now() - t0;
+  const startLogs = proxy.getLogs();
+  const startBytes = startLogs.reduce((a, b) => a + b.wireBytes, 0);
+
+  await page.getByRole("button", { name: "Flights" }).click();
+  await page.getByRole("button", { name: "Earth Return" }).click();
+  const panel = page.getByRole("dialog", { name: "Earth Return" });
+  await panel.waitFor({ state: "visible", timeout: 10_000 });
+  proxy.clearLogs();
+  const t1 = Date.now();
+  await panel.getByRole("button", { name: "Prepare return" }).click();
+  await page.waitForFunction(
+    () => document.querySelector("dialog[data-phase]")?.getAttribute("data-phase") === "prepared",
+    null,
+    { timeout: 60_000 },
+  );
+  const returnMs = Date.now() - t1;
+  const returnLogs = proxy.getLogs();
+  const returnBytes = returnLogs.reduce((a, b) => a + b.wireBytes, 0);
+
+  console.log(`FAST | ${label} | start=${startMs}ms reqs=${startLogs.length} bytes=${startBytes} | return=${returnMs}ms reqs=${returnLogs.length} bytes=${returnBytes}`);
+  console.log("  return urls:", returnLogs.map((l) => `${l.url.replace(/-[a-f0-9]{8,}\./, "-HASH.")}(${l.wireBytes})`).join(", "));
+  await context.close();
+} finally {
+  await browser.close();
+  proxy.close();
+}

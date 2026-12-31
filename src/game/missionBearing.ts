@@ -100,7 +100,7 @@ export function turnAdvice(scene: MissionScene, first: OrbitReading) {
   // the deck leaves it free to brake again and spoil a clear orbit.
   if (zeroRates && !nodes.length && inOrbit(flight) && needsSurveyTurn(flight))
     return {
-      detail: landingOpen ? bearingSteps.coastFree : 'Landing → ' + bearingSteps.coastFree,
+      detail: landingOpen ? bearingSteps.coastFree : 'Landing controls → ' + bearingSteps.coastFree,
       hint: 'In Landing controls, choose Cut to stop Rate. Close the panel and coast to the next reading.',
     }
   if (canCoastForReading(flight)) return

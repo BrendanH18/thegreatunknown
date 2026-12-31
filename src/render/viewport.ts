@@ -24,6 +24,7 @@ import { createStation } from './station'
 import { createVehicle } from './vehicle'
 import type { createLandingView } from './landingView'
 import { hasFlightGround } from '../planet/flightGround'
+import { OrbitalSurface } from '../planet/orbitalDetail'
 import { createSurfacePass, type SurfaceSource, type SurfaceVisit } from './surfacePass'
 import type {
   Belt,
@@ -717,6 +718,21 @@ export function createViewport(
         if (entry.point) entry.point.mesh.visible = blend > 0
         if (blend < 1 && entry.detail) {
           details++
+          const { root } = entry.detail.visual
+          // A cold flight can show the globe before either the landing
+          // datum or the terrain queue exists. Keep its closed, opaque
+          // sphere below both measured ground points and the actual eye.
+          // Leave the atmosphere, rings and eventual terrain cut alone.
+          if (select && root instanceof OrbitalSurface) {
+            let radius = body.radius
+            const { primary, altitude, clearance, excursion } = session.flight
+            if (body === primary.body && clearance !== undefined && !visit?.terrain) {
+              const floor = Math.min(altitude - clearance, excursion?.walker.altitude ?? Infinity)
+              const padding = Math.max(camera.near, radius * 2 ** -21)
+              radius = Math.min(radius, Math.min(radius + floor, distance) - padding)
+            }
+            if (root.sphere.scale.x !== radius) root.sphere.scale.setScalar(radius)
+          }
           if (
             visit &&
             !entry.detail.tail &&
@@ -728,7 +744,6 @@ export function createViewport(
             visit.prepare(eye, frame, sources[0]!.frame, time, height)
             continue
           }
-          const { root } = entry.detail.visual
           root.position.copy(offset)
           bodyRotation(body, time, spin)
           root.quaternion.copy(spin)

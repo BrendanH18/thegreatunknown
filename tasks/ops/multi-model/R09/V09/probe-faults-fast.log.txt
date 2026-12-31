@@ -1,0 +1,60 @@
+start | day-4096.webp | status:404 | ?s | TIMEOUT_OR_ERR | retry=n/a | errs=0 | page.goto: Timeout 30000ms exceeded.
+Call log:
+  - navigating to "http://127.0.0.1:43389/play?mode=sol", waiting until " <<<< CHECK
+start | day-4096.webp | status:500 | ?s | TIMEOUT_OR_ERR | retry=n/a | errs=0 | page.goto: Timeout 30000ms exceeded.
+Call log:
+  - navigating to "http://127.0.0.1:37057/play?mode=sol", waiting until " <<<< CHECK
+start | day-4096.webp | reset | ?s | TIMEOUT_OR_ERR | retry=n/a | errs=0 | page.goto: Timeout 30000ms exceeded.
+Call log:
+  - navigating to "http://127.0.0.1:33103/play?mode=sol", waiting until " <<<< CHECK
+start | day-4096.webp | status:503 | ?s | TIMEOUT_OR_ERR | retry=n/a | errs=0 | page.goto: Timeout 30000ms exceeded.
+Call log:
+  - navigating to "http://127.0.0.1:36211/play?mode=sol", waiting until " <<<< CHECK
+start | day-4096.webp | corrupt | ?s | TIMEOUT_OR_ERR | retry=n/a | errs=0 | page.goto: Timeout 30000ms exceeded.
+Call log:
+  - navigating to "http://127.0.0.1:43857/play?mode=sol", waiting until " <<<< CHECK
+start | day-4096.webp | truncated | ?s | TIMEOUT_OR_ERR | retry=n/a | errs=0 | page.goto: Timeout 30000ms exceeded.
+Call log:
+  - navigating to "http://127.0.0.1:39479/play?mode=sol", waiting until " <<<< CHECK
+start | lights-4096.bin | status:404 | ?s | TIMEOUT_OR_ERR | retry=n/a | errs=0 | page.goto: Timeout 30000ms exceeded.
+Call log:
+  - navigating to "http://127.0.0.1:44713/play?mode=sol", waiting until " <<<< CHECK
+start | lights-4096.bin | reset | ?s | TIMEOUT_OR_ERR | retry=n/a | errs=0 | page.goto: Timeout 30000ms exceeded.
+Call log:
+  - navigating to "http://127.0.0.1:33149/play?mode=sol", waiting until " <<<< CHECK
+start | lights-4096.bin | status:500 | ?s | TIMEOUT_OR_ERR | retry=n/a | errs=0 | page.goto: Timeout 30000ms exceeded.
+Call log:
+  - navigating to "http://127.0.0.1:35187/play?mode=sol", waiting until " <<<< CHECK
+start | lights-4096.bin | status:503 | ?s | TIMEOUT_OR_ERR | retry=n/a | errs=0 | page.goto: Timeout 30000ms exceeded.
+Call log:
+  - navigating to "http://127.0.0.1:32787/play?mode=sol", waiting until " <<<< CHECK
+start | lights-4096.bin | truncated | ?s | TIMEOUT_OR_ERR | retry=n/a | errs=0 | page.goto: Timeout 30000ms exceeded.
+Call log:
+  - navigating to "http://127.0.0.1:44937/play?mode=sol", waiting until " <<<< CHECK
+start | lights-4096.bin | corrupt | ?s | TIMEOUT_OR_ERR | retry=n/a | errs=0 | page.goto: Timeout 30000ms exceeded.
+Call log:
+  - navigating to "http://127.0.0.1:42313/play?mode=sol", waiting until " <<<< CHECK
+start | cloud.webp | reset | ?s | TIMEOUT_OR_ERR | retry=n/a | errs=0 | page.goto: Timeout 30000ms exceeded.
+Call log:
+  - navigating to "http://127.0.0.1:45891/play?mode=sol", waiting until " <<<< CHECK
+start | cloud.webp | status:404 | ?s | TIMEOUT_OR_ERR | retry=n/a | errs=0 | page.goto: Timeout 30000ms exceeded.
+Call log:
+  - navigating to "http://127.0.0.1:46251/play?mode=sol", waiting until " <<<< CHECK
+start | cloud.webp | status:500 | ?s | TIMEOUT_OR_ERR | retry=n/a | errs=0 | page.goto: Timeout 30000ms exceeded.
+Call log:
+  - navigating to "http://127.0.0.1:35891/play?mode=sol", waiting until " <<<< CHECK
+start | cloud.webp | status:503 | ?s | TIMEOUT_OR_ERR | retry=n/a | errs=0 | page.goto: Timeout 30000ms exceeded.
+Call log:
+  - navigating to "http://127.0.0.1:41657/play?mode=sol", waiting until " <<<< CHECK
+start | cloud.webp | truncated | ?s | TIMEOUT_OR_ERR | retry=n/a | errs=0 | page.goto: Timeout 30000ms exceeded.
+Call log:
+  - navigating to "http://127.0.0.1:38011/play?mode=sol", waiting until " <<<< CHECK
+start | cloud.webp | corrupt | ?s | TIMEOUT_OR_ERR | retry=n/a | errs=0 | page.goto: Timeout 30000ms exceeded.
+Call log:
+  - navigating to "http://127.0.0.1:40829/play?mode=sol", waiting until " <<<< CHECK
+return | /approach.bin | reset | ?s | TIMEOUT_OR_ERR | retry=n/a | errs=0 | page.goto: Timeout 30000ms exceeded.
+Call log:
+  - navigating to "http://127.0.0.1:34033/play?mode=sol", waiting until " <<<< CHECK
+return | /approach.bin | status:404 | ?s | TIMEOUT_OR_ERR | retry=n/a | errs=0 | page.goto: Timeout 30000ms exceeded.
+Call log:
+  - navigating to "http://127.0.0.1:33717/play?mode=sol", waiting until " <<<< CHECK

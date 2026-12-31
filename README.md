@@ -349,7 +349,7 @@ If a tab closed with a different flight in progress, compare the interruption an
 
 After a crash, **Try again** keeps the original flight on this device. If you earn a survey or upgrade on a retry, the game keeps that attempt too when you try again. In **New &amp; saved flights → Saved flights**, choose **Restore previous local save** or **Restore saved retry** under the relevant slot. Check the location, progress and date, confirm the restore, then choose **Load**.
 
-The previous local save changes when a new flight first saves. If another restart, import or cloud restore would displace an older backup with progress, look in **Preserved copies** on that device. Export the copy and use **Import &amp; restore** to open it. A practice flight with no earned progress can be replaced. Export any particular flight you want to keep before starting over.
+The previous local save changes when a new flight first saves. If another restart, import or cloud restore would displace an older backup with progress, look in **Preserved copies** on that device. Export the copy, then use **Account &amp; saves → Import file** to open it. A practice flight with no earned progress can be replaced. Export any particular flight you want to keep before starting over.
 
 **Playing across devices**
 Guest flights stay in this browser. Sign in with **Google**, **GitHub** or an **email code** to sync automatically. If you’re offline, progress stays on this device until the game is open and connected again. Check **Account &amp; saves** for cloud status and up to three versions per slot. If two devices changed the same flight offline, choose which one to continue.

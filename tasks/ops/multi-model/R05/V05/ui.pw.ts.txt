@@ -1,0 +1,111 @@
+import { readFileSync } from 'node:fs'
+import { expect, test, type BrowserContext, type Page } from '@playwright/test'
+import { issuer } from '../cloudFixture.ts'
+import { flightStorage } from '../e2e/flightStorage'
+import { lowDetail } from '../e2e/lowDetail'
+import { pilotHost } from '../e2e/testPilot.ts'
+const T = { timeout: 60000 }
+const button = (p: Page, n: string | RegExp) => p.getByRole('button', { name: n, exact: typeof n === 'string' })
+const panel = (p: Page) => p.getByRole('dialog', { name: /Account & saves|Import & restore/ })
+const entry = (p: Page) => p.locator('.player-entry span')
+const message = (p: Page) => p.locator('.transfer-message')
+const head = (p: Page) => p.locator('.flight-cloud header p')
+const opened = (p: Page) => expect(p.locator('body')).toHaveAttribute('data-flight', 'active', T)
+const target = (p: Page) => button(p, 'Select target')
+const shot = (p: Page, n: string) => p.screenshot({ path: process.env.HOME + '/shots/' + test.info().project.name + '-' + n + '.jpg', type: 'jpeg', quality: 60 })
+async function aim(p: Page, t: string) { await opened(p); await target(p).click(); await button(p, t).click() }
+async function menu(p: Page) { await button(p, 'Flights').click(); await button(p, 'New & saved flights').click(); await expect(button(p, 'New flight')).toBeEnabled(T) }
+async function fly(p: Page, t: string) { await button(p, 'Return to flight').click(); await aim(p, t); await menu(p); await expect.poll(async () => (await flightStorage(p, 'sol', true))?.slot.target, T).toBe(t.toLowerCase()) }
+type Host = Awaited<ReturnType<typeof pilotHost>>
+async function sign(h: Host, c: BrowserContext) {
+  await lowDetail(c)
+  await c.route(issuer + '/**', async (r) => r.fulfill({ contentType: 'text/javascript', headers: { 'Access-Control-Allow-Origin': '*' },
+    body: `window.Clerk=(localStorage.getItem('expired')?{user:null,session:null}:{user:{id:'${h.user}',primaryEmailAddress:{emailAddress:'pilot@example.com'}},session:{id:'s',getToken:async()=>'${await h.token()}'}});Clerk.load=async()=>{};Clerk.addListener=()=>{};Clerk.signOut=async()=>{localStorage.setItem('provider','out')}` }))
+}
+const key = 'tgu-player.' + issuer
+async function select(h: Host, p: Page) { await p.goto(h.origin); await p.evaluate(([k, u]) => localStorage.setItem(k!, u!), [key, h.user]) }
+const names = async (h: Host) => { const o = issuer + '/' + h.user; return Promise.all((await h.storage.history(o)).sol.map(async (v) => JSON.parse((await h.storage.read(o, 'sol', v.id))!.data.toString()).record.voyage.snapshot.targetId)) }
+
+test('M09.2 original journey, then a second device', async ({ page, browser }) => {
+  const h = await pilotHost(); let release!: () => void; const gate = new Promise<void>((r) => (release = r)); let held = false
+  try {
+    await sign(h, page.context()); await select(h, page); await page.goto(h.origin + '/play?mode=sol')
+    await aim(page, 'Mars'); await menu(page); await expect(entry(page)).toHaveText('Cloud up to date', T)
+    await page.route(h.origin + '/api/saves/sol', async (r) => { held = true; await gate; await r.continue() }, { times: 1 })
+    await fly(page, 'Moon'); await expect.poll(() => held, T).toBe(true)
+    await button(page, 'Account & saves').click(); await button(page, 'Restore from cloud').click(); await button(page, 'Replace local save').click()
+    await expect(message(page)).toContainText('saved.', T); release(); await page.waitForTimeout(3000)
+    await shot(page, 'raceReleased'); console.log('panel:', (await panel(page).innerText()).replace(/\n+/g, ' | '))
+    await button(page, 'Back to flights').click(); await button(page, 'Load restored flight').click()
+    await expect(target(page)).toHaveAccessibleDescription('Mars', T)
+    await page.goto(h.origin); await page.getByRole('link', { name: 'Continue playing' }).first().click(); await opened(page)
+    await expect(target(page)).toHaveAccessibleDescription('Mars', T); console.log('cloud', await names(h))
+    const c2 = await browser.newContext(); await sign(h, c2); const p2 = await c2.newPage(); await select(h, p2)
+    await p2.goto(h.origin + '/play'); await opened(p2); await expect(target(p2)).toHaveAccessibleDescription('Mars', T)
+    expect(await names(h)).toEqual(['mars', 'moon', 'mars'])
+  } finally { release(); await h.close() }
+})
+test('M09.3 sign out after expiry', async ({ page }) => {
+  const h = await pilotHost()
+  try {
+    await sign(h, page.context()); await select(h, page); await page.goto(h.origin + '/play?mode=sol'); await opened(page)
+    await page.waitForTimeout(1500)
+    await page.evaluate(() => { localStorage.setItem('expired', '1'); Object.assign((window as any).Clerk, { user: null, session: null }) })
+    await aim(page, 'Mars'); await menu(page); await expect(entry(page)).toHaveText('Sync paused · Sign in again', T)
+    await button(page, 'Account & saves').click(); await button(page, 'Sign out').click(); await button(page, 'Sign out').click()
+    await expect(page).toHaveURL(h.origin + '/', T); await shot(page, 'signedOut')
+    console.log('selection', await page.evaluate((k) => localStorage.getItem(k), key), 'links', await page.locator('.actions a').allInnerTexts(), 'header', await page.locator('header [data-account]').innerText())
+    const acct = await flightStorage(page, 'sol', true); console.log('account copy kept', acct?.slot.target, 'pending', !!acct?.slot.pending)
+    await page.goto(h.origin + '/play?mode=sol'); await opened(page); await expect(target(page)).not.toHaveAccessibleDescription('Mars')
+    // The same pilot returns and the queued flight still goes up.
+    await page.evaluate(() => localStorage.removeItem('expired')); await select(h, page); await page.goto(h.origin + '/play'); await opened(page)
+    await expect(target(page)).toHaveAccessibleDescription('Mars', T); await expect.poll(async () => (await names(h))[0], T).toBe('mars')
+  } finally { await h.close() }
+})
+test('M09.4 expired restore', async ({ page }) => {
+  const h = await pilotHost()
+  try {
+    await sign(h, page.context()); await select(h, page); await page.goto(h.origin + '/play?mode=sol'); await aim(page, 'Mars'); await menu(page)
+    await expect(entry(page)).toHaveText('Cloud up to date', T); await fly(page, 'Moon'); await expect(entry(page)).toHaveText('Cloud up to date', T)
+    await button(page, 'Account & saves').click(); await panel(page).locator('summary').click(); await button(page, 'Restore this version').click()
+    await page.route(h.origin + '/api/saves/sol/*', (r) => r.fulfill({ status: 401 })); const before = await flightStorage(page, 'sol', true)
+    await button(page, 'Replace local save').click(); await expect(message(page)).toContainText('Your session changed', T); await shot(page, 'restore401')
+    console.log('panel:', (await panel(page).innerText()).replace(/\n+/g, ' | ')); await expect(head(page)).toHaveText('Sync paused · Sign in again')
+    await button(page, 'Back to flights').click(); console.log('menu', await entry(page).innerText()); expect(await flightStorage(page, 'sol', true)).toEqual(before)
+  } finally { await h.close() }
+})
+test('M09.5 recovery and outage messages', async ({ page, context }) => {
+  const h = await pilotHost()
+  try {
+    await sign(h, context); await select(h, page); await page.goto(h.origin + '/play?mode=sol'); await opened(page); await aim(page, 'Mars'); await menu(page)
+    await expect(entry(page)).toHaveText('Cloud up to date', T); let full = true
+    await page.route(h.origin + '/api/saves/sol', (r) => (full && r.request().method() === 'PUT' ? r.fulfill({ status: 503 }) : r.fallback()))
+    await fly(page, 'Moon'); await button(page, 'Account & saves').click()
+    await page.evaluate(() => { const log: string[] = ((window as any).said = []); for (const el of document.querySelectorAll('.flight-cloud [role=status]')) new MutationObserver(() => log.push((el.className || 'header') + ': ' + el.textContent)).observe(el, { childList: true, characterData: true, subtree: true }) })
+    await button(page, 'Retry sync').click(); await expect(message(page)).toHaveText('Sync paused · Will retry online', T); full = false
+    await expect(message(page)).toHaveText('Cloud up to date', T); await expect(head(page)).toHaveText('Cloud up to date'); await shot(page, 'autoRetry')
+    await context.setOffline(true); await page.evaluate(() => window.dispatchEvent(new Event('offline'))); await expect(message(page)).toHaveText('Sync paused · Will retry online', T)
+    await context.setOffline(false); await page.evaluate(() => window.dispatchEvent(new Event('online'))); await expect(message(page)).toHaveText('Cloud up to date', T)
+    console.log('spoken', JSON.stringify(await page.evaluate(() => (window as any).said), null, 1))
+  } finally { await h.close() }
+})
+async function importEarth(p: Page, file: string, label = 'Import save') {
+  await button(p, /^(Import & restore|Account & saves)$/).click(); await p.locator('.flight-cloud input[type=file]').setInputFiles({ name: 'e.json', mimeType: 'application/json', buffer: readFileSync('tests/fixtures/archive/' + file) })
+  await button(p, label).click(); await expect(message(p)).toContainText('saved.', T); await button(p, 'Back to flights').click()
+}
+test('M01.3 import, continue, then load, leave and continue', async ({ page }) => {
+  test.setTimeout(170000); page.setDefaultTimeout(25000)
+  const h = await pilotHost()
+  try {
+    await lowDetail(page); const go = async () => { await page.goto(h.origin); await page.getByRole('link', { name: 'Continue playing' }).first().click(); await opened(page) }
+    await page.goto(h.origin + '/play?mode=sandbox'); await aim(page, 'Mars'); await menu(page); await expect.poll(async () => (await flightStorage(page, 'sandbox'))?.slot.target, T).toBe('mars')
+    await importEarth(page, 'flight-v3.txt'); console.log('row', await page.locator('[data-slot=sol] .record').innerText()); await shot(page, 'importedDate')
+    await go(); await menu(page); console.log('1 continue opened', await page.locator('.flight-menu').innerText().then((t) => t.slice(0, 200).replace(/\n+/g, ' | ')))
+    await button(page, 'Load Exploration · Earth').click(); await button(page, 'Load flight').click(); await expect(button(page, /^Inspect/)).toBeEnabled(T); await page.waitForTimeout(3000)
+    await page.reload(); await opened(page); await expect(button(page, /^Inspect/)).toBeEnabled(T); console.log('2 reload keeps the import, stamp', JSON.stringify((await flightStorage(page, 'sol'))?.slot.stamp))
+    await go(); console.log('3 load, look, leave, continue →', (await target(page).getAttribute('aria-describedby')) && (await page.evaluate(() => document.body.innerText)).includes('SANDBOX') , await page.evaluate(() => location.search), JSON.stringify(await flightStorage(page, 'sol').then((s) => s?.slot.stamp)))
+    await menu(page); console.log('3 menu', await page.locator('.flight-menu').innerText().then((t) => t.slice(0, 400).replace(/\n+/g, ' | '))); await shot(page, 'afterLoadLeave')
+    await button(page, 'Load Exploration · Earth').click(); await button(page, 'Load flight').click(); await expect(button(page, /^Inspect/)).toBeEnabled(T); await aim(page, 'Moon')
+    await expect.poll(async () => (await flightStorage(page, 'sol'))?.slot.target, T).toBe('moon'); await go(); await expect(target(page)).toHaveAccessibleDescription('Moon', T); console.log('4 flown import wins', JSON.stringify((await flightStorage(page, 'sol'))?.slot.stamp))
+  } finally { await h.close() }
+})

@@ -628,7 +628,7 @@ it.each(['enceladus', 'mimas'])('brakes a partial survey turn relative to %s', (
   expect(norm(slow.ship.velocity)).toBeGreaterThan(80)
   const crew = exploration(job, fast)
   const first = currentStep(crew)
-  expect(first.detail).toBe('Landing → Rate → Zero rates')
+  expect(first.detail).toBe('Landing controls → Zero rates')
   expect(('Impact risk · ' + first.detail).length).toBeLessThanOrEqual(48)
   expect(first.hint).toMatch(/Rate → Zero rates.*75 m.s.*Auto → Approach.*first reading/)
   const open = { ...crew, landingOpen: true }
@@ -643,7 +643,7 @@ it.each(['enceladus', 'mimas'])('brakes a partial survey turn relative to %s', (
   const high = lifting(16000, 6560, 0.001, 0.005, bodyId, 0)
   const early = { ...open, flight: high, zeroRates: true }
   expect(currentStep(early).detail).toBe('Cut · Coast to 4.5 km')
-  expect(currentStep({ ...early, landingOpen: false }).detail).toContain('Landing → Cut')
+  expect(currentStep({ ...early, landingOpen: false }).detail).toContain('Landing controls → Cut')
   expect(currentStep({ ...early, flight: { ...high, clearance: 4500 } }).detail).toBe(
     'Auto → Approach',
   )
@@ -651,7 +651,7 @@ it.each(['enceladus', 'mimas'])('brakes a partial survey turn relative to %s', (
   // Rate can also reach a clear orbit while braking an almost complete
   // turn. Closing the panel alone would leave the assist running.
   const safe = orbit(bodyId, 4200, 60)
-  expect(currentStep({ ...early, flight: safe }).detail).toBe('Cut · Keep this orbit')
+  expect(currentStep({ ...early, flight: safe }).detail).toBe('Cut · Keep orbit')
   expect(currentStep({ ...open, flight: safe }).detail).toContain('Close panel → Scan')
   expect(currentStep({ ...open, flight: { ...safe, target: null } }).detail).toContain(
     'Close panel → Target',

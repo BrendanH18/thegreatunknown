@@ -36,3 +36,165 @@ goes to a builder. IDs are the card and the finding number in its report.
 | M07.3 Small moons point to To orbit, which refuses | Fix | The advice needs the same limit as the control. |
 | M07.4 The Great Unknown runs out of Survey targets with the objective unchanged | Fix | Confirmed in source. The list always samples the same 32 stars. |
 | M07 suspicions and preferences | Hold | Not shown to be reachable, or a design choice. Report to the owner. |
+| M04.1 Time warp flies into airless ground without slowing | Fix first | Confirmed in source. Air, spheres of influence and burns slow the ship. Bare ground does not. The message also covers the impact warning. |
+| M04.2 A burn for the whole budget is accepted, then dropped before ignition | Fix | Confirmed in source. Turning uses the same tank. Autopilot already keeps 25 m/s for it. |
+| M04.3 Autopilot's height ignores the ground and the landed state | Fix | Confirmed in source. It measures from the mean radius. |
+| M04 suspicion: impact warning on a bound orbit that leaves the sphere of influence | Check with M04.1 | Same code path. |
+| M09.1 A transfer retry warns about one cloud version and removes two | Fix first | Confirmed in source. The retry text is always singular. |
+| M09.2 A late upload undoes a confirmed restore | Fix first | Confirmed in source. The restore clears the upload markers while the request is still live. Both flights stay recoverable. |
+| M09.3 Sign out fails after the session expires | Fix | Confirmed in source. It rejects an absent user before clearing the selection. |
+| M09.4 An expired restore still says Cloud up to date | Fix | Confirmed in source. The error skips the session handling ordinary sync uses. |
+| M09.5 Retry sync leaves an out-of-date message | Fix | Confirmed in source. The status is copied once and never refreshed. |
+| M12.1 A burn far in the future is accepted, blocks the earlier burn without a reason and prints "pointLimit" | Fix | Confirmed in source. The draft is checked with no end time. Added to R04, which owns this check. |
+| M12.2 After a practice landing crash, Try again describes a different restart | Fix | Confirmed in source. The note only knows the mode. |
+| M02.1 A ship orbiting the Moon is told only to track Earth's range | Fix | Confirmed in source. The outbound trip names Autopilot and the return does not. Added to R03, which owns guide.ts. |
+| M02.2 The tutorial hides a forecast that ends at the surface and says "Forecast ready" | Fix first | Confirmed in source. The teaching layout hides the forecast line, and a surface contact counts as ready. Added to R04. |
+| M08.1 Practice landing on Ariel starts inside the distant view of the moon, hiding the ship | Fix | Seen in the captures on Low and Medium. The coarse sphere stays up until the ground loads, above the camera. |
+| M08.2 The Great Unknown runs out of Survey targets | Same as M07.4 | Found independently by two models. |
+| M11.1 Earth Return can never be prepared on a slow connection, and retries start over | Fix | Confirmed in source. A 20 second limit covers the whole download, even while data arrives. |
+| M11.2 The loading screen says "You can wait", then gives up | Fix | Confirmed in source. The same kind of limit on each Earth map. |
+| R03 gap: on small moons the flight view shows the impact warning in place of the Survey course step | Fix after R02 lands | Needs src/ui/index.ts, which R02 owns. Goes with M03.4 in R10. |
+
+## R05 review (V05, Opus)
+
+Approved at `13118140`. All six findings are fixed. Three minor problems:
+
+| Finding | Decision |
+| --- | --- |
+| An old upload marker can publish over a flight imported on another device | Back to the builder. It is new with the repair, and it is the kind of loss the repair was meant to end. |
+| Only the latest upload attempt is remembered | Only if the first correction covers it cheaply. It is older than the repair and needs two unresolved uploads. |
+| Sync status is announced twice | Back to the builder. It is new with the repair. |
+
+## R02 follow-up
+
+- In Orbit, the Execute key also works from the burn list, tabs, buttons and
+  sliders. Enter, Space and keys the focused control uses itself stay with
+  that control, so a double press cannot arm a burn.
+- M03.4 moved from R10 to the R02 builder, because it sits in the same input
+  files. Astra reviews both together. The R03 gap goes with R03's corrections
+  or the integration, so R10 is no longer needed.
+
+## R09 review (V09, Neon), interrupted
+
+Neon reached its usage limit at 19:41 on 30 December, before a verdict. Its
+70 related browser tests passed in both engines. Its fault probes timed out
+on opening the first page in every case, including plain 404s, which points
+to its proxy, not the game. They count as no result. Scripts are in R09/V09.
+The review starts again on Neon when the limit resets, about 22:30.
+
+## R03 review (V03, Astra)
+
+Changes needed at `6950336a`. M07.1, M07.3 and M07.4 are fixed, M07.2 and
+M02.1 partly. I checked the three must-fix findings in the source.
+
+| Finding | Decision |
+| --- | --- |
+| 1. Earth return names a transfer Autopilot refuses | Fix. `guide.ts` checks capture only, `departureCourse.ts` also refuses eccentricity over 0.9 or an apoapsis over 0.9 of the SOI. |
+| 2. The board charges for a landing already made | Fix. `routeWith` adds the descent whatever the ship's state. |
+| 3. The jump route can end at the wrong planet | Fix. `insertion` always picks Earth or the system's start world, and the route never compares it with the mission body. |
+| 4. Low-fuel Sandbox pads offer impossible missions | Fix with 2. It is the same estimate. |
+| 5. Titan's throttle advice flips halfway up | Fix. It costs 1,900 kg. |
+| 6. To orbit is advised while climbing too fast | Fix. |
+| 7. The HUD drops the Survey course step | Fix. This is the known R03 gap. R02 has finished its own edits to `src/ui/index.ts`. |
+
+## R03 recheck (V03, Astra, edc7f5bd)
+
+Changes needed. Six of the seven original reproductions are fixed and the
+jump route partly. The lead checked A to D, F and G in the source. They share
+one cause: a rough fuel estimate ends in a flat "Abandon mission". The rule
+from here is that only a bound no pilot can beat may say a mission cannot be
+finished. Anything closer gets a caution and keeps its instructions.
+
+| Finding | Decision |
+| --- | --- |
+| A. After sampling and refuelling, 12 of 12 new jump routes say Abandon | Fix. The landing warning still shows once both samples are aboard. |
+| B. A hover or an affordable engine turns a good order into Abandon | Fix. A fresh minute of hovering is charged at every reading. |
+| C. Four of five service routes send the pilot to old saves | Fix. The offer and the pads aim at different cut speeds. |
+| D. `tests/mission-routes/returns.test.ts` throws on a null orbit | Fix. |
+| E. The return transfer can exceed a full tank on some dates | Fix with a line about the transfer window. |
+| F. The HUD names Refuel and To orbit before either works | Fix. |
+| G. 70 of 82 newly hidden Sandbox orders can be finished | Fix. Sandbox shows them with a caution. Exploration may keep hiding offers its own ship is unlikely to finish, but never tells an accepted order to abandon on an estimate. |
+
+## R01 recheck (Astra, 727985f1)
+
+Changes needed again, all in the "More ↓" cue and the forced-colour chart.
+The tutorial result, landing header, Maps directions, resize and media query
+faults are fixed. Neon wrote the corrections but reached its usage limit, so
+Opus makes this last one. Astra stays the reviewer.
+
+| Finding | Decision |
+| --- | --- |
+| The landing cue is clipped, or takes space from the mode buttons | Fix. The cue must never change the layout. |
+| The Orbit cue causes a resize loop error in WebKit | Fix, same cause. |
+| The landing cue creates its own overflow | Fix, same cause. |
+| Chart ink in light forced colours, and after a theme switch | Fix. |
+| Journal confirmation shows raw Autopilot directions once R07 lands | At integration. |
+
+## R04 review (V04, Astra)
+
+Changes needed at `99605e22`. M04.3, M05.6, M12.1 and M02.2 are fixed, M04.1,
+M04.2 and M05.5 partly. All ten findings are accepted. The lead read the
+guard before the review and missed the first one.
+
+| Finding | Decision |
+| --- | --- |
+| 1. Warp still crashes a ship falling from a hover | Fix. The next sample ignores gravity, so a slow ship skips the ground. |
+| 2. An unexecuted burn hides the slowdown | Fix. Only an armed burn may end the search. |
+| 3. The original tipped lander still gets the wrong words | Fix. The estimate assumes the ship is already turning back. |
+| 4. Very small tanks still arm burns that never light | Fix. Refuse them. |
+| 5. The warning vanishes while climbing into a ridge | Fix. The repair caused this. |
+| 6. One confirmation covers a later, different fall | Fix. |
+| 7. A warp refusal hides the braking warning | Fix. The repair caused this. |
+| 8. Deleting a burn from a tight plan is refused | Fix. A deletion that lowers the cost is always allowed. |
+| 9. The confirmation and the 100x cap can be invisible | Fix. |
+| 10. Cost near the ground at high warp | Reduce. 1.9 MB per check breaks the rule on object churn. |
+
+## R07 review (V07, Opus)
+
+Changes needed at `69955206`: two sentences, plus three minor wording points.
+All five are accepted. Neon had no usage left, so the lead merged R07 and made
+the changes in the reviewer's words. The retry note leaves out "25 m above",
+which is not confirmed for shared landing links. Opus wrote and reviewed these
+lines, so another model checks them with the combined build.
+
+## R08 review (V08, Opus)
+
+Approved at `1fe2788a` and merged. One minor point: no test covers the wait
+between starting a terrain view and its first complete cut. The builder adds
+that case, since a one-word edit there would bring M08.1 back unnoticed.
+
+## R06 review (V06, Opus)
+
+Changes needed at `07acde60`. All three original findings are fixed.
+
+| Finding | Decision |
+| --- | --- |
+| "Disengage Autopilot" near the ground drops the ship | Fix. The repair caused this. |
+| "Wait for touchdown" from a hover never ends | Fix. |
+| Account & saves ends a flight without naming the rewards at risk | Fix. It is M01.1 by another door. |
+| The Autopilot reminder outlives its use | Fix. |
+| A "this flight only" setting reverts by itself | Fix. The repair caused this. |
+| Same-tab links lose rewards | Leave. Not new, and the flight view warns beforehand. |
+
+The full browser runs on `727985f1` confirm the recheck. The 22 e2e specs
+passed in Chromium (135) and all but one in WebKit (130 passed, 4 skipped).
+The port panel passed (38). Five onboarding cases failed: four on the squeezed
+mode buttons in both engines, one on the resize loop in WebKit.
+
+## R05 recheck (V05, Opus, 9680c694)
+
+Approved, no lost flights and no must-fix findings. One more small round:
+
+| Finding | Decision |
+| --- | --- |
+| R1. A second restore forgets the unresolved upload | Fix if keeping the marker while the parent is unchanged is enough. |
+| R2. One unreadable cloud file stops sync for every flight | Fix. New with the repair. |
+| R3. A refused marker is checked again on every pass | Fix. New, up to half the request limit. |
+| R4. A retry that fails again is not announced | Fix. New. |
+| R5. The main late-restore test sometimes fails | Fix. It would make CI unreliable. |
+
+## Integration notes
+
+- `leavingAction` in src/ui/index.ts (R03) says "Landing → To orbit". Use
+  "Landing controls →" as in R07 if it still fits on one line.
+- The journal confirmation needs `adaptAutopilotPath` for R07's engine warning.

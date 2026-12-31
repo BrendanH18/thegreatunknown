@@ -1,0 +1,27 @@
+import { expect, test } from '@playwright/test'
+import { origin } from './device.ts'
+const cases: Record<string, string> = {
+  'active session': `{user:{id:'user_A'},session:{id:'s'},load:async()=>{},signOut:async()=>sessionStorage.setItem('provider','called')}`,
+  'slow start, then active': `(()=>{const c={user:undefined,session:undefined,load:()=>new Promise(r=>setTimeout(()=>{c.user={id:'user_A'};c.session={id:'s'};r()},1500)),signOut:async()=>sessionStorage.setItem('provider','called')};return c})()`,
+  'load fails': `{user:null,session:null,load:async()=>{throw new Error('network')},signOut:async()=>{}}`,
+  'other user, active': `{user:{id:'user_B'},session:{id:'s'},load:async()=>{},signOut:async()=>sessionStorage.setItem('provider','called')}`,
+  'other user, no session': `{user:{id:'user_B'},session:null,load:async()=>{},signOut:async()=>sessionStorage.setItem('provider','called')}`,
+  'really expired': `{user:null,session:null,load:async()=>{},signOut:async()=>sessionStorage.setItem('provider','called')}`,
+  'provider sign-out fails': `{user:{id:'user_A'},session:{id:'s'},load:async()=>{},signOut:async()=>{throw new Error('offline')}}`,
+}
+for (const [name, clerk] of [...Object.entries(cases), ['script blocked', ''] as const]) test(name, async ({ page }) => {
+  await page.route(origin + '/__sync', (r) => r.fulfill({ contentType: 'text/html', body: '<main></main>' }))
+  await page.route(origin + '/', (r) => r.fulfill({ contentType: 'text/html', body: 'home' }))
+  await page.route(origin + '/__v05.js', (r) => r.fulfill({ path: 'v05lib/v05.js', contentType: 'text/javascript' }))
+  await page.route('https://clerk.example/**', (r) => (clerk ? r.fulfill({ contentType: 'text/javascript', headers: { 'Access-Control-Allow-Origin': '*' }, body: 'window.Clerk=' + clerk }) : r.abort()))
+  await page.goto(origin + '/__sync')
+  const result = await page.evaluate(async () => {
+    const k = document.createElement('meta'); k.name = 'flight-account'; k.content = 'pk_test_' + btoa('clerk.example$'); document.head.append(k)
+    localStorage.setItem('tgu-player.https://clerk.example', 'user_A')
+    const { playerSession, configuration } = await import(String('/__v05.js'))
+    return playerSession(configuration(), 'user_A').signOut(new AbortController().signal).then(() => 'done', (e: Error) => e.constructor.name + ' ' + e.message)
+  }).catch(() => 'navigated')
+  await page.waitForTimeout(400)
+  const after = await page.evaluate(() => [localStorage.getItem('tgu-player.https://clerk.example'), sessionStorage.getItem('provider'), location.pathname])
+  console.log(name + ' → ' + result + ' ' + JSON.stringify(after)); expect(1).toBe(1)
+})

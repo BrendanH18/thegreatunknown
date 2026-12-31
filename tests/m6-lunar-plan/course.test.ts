@@ -189,6 +189,8 @@ it('checks the active forecast, the engine and the actual target', () => {
     dispatch(target)
     expect(chart().journal.upgrades.engine).toBe(1)
     expect(lunarPlan(play.read())?.title).toBe('Check propulsion')
+    expect(lunarPlan(play.read())?.detail).toContain('stock engine and fuel budget')
+    expect(lunarPlan(play.read())?.detail).not.toContain('Sol ')
     expect(lunarPlan(play.read())?.burn).toBeUndefined()
   } finally {
     play.dispose()
@@ -207,6 +209,8 @@ it('allows a real rails coast but expires before finite ignition and after a mis
     const closing = chart()
     expect(closing.flight.time).toBeLessThan(departure.time)
     expect(lunarPlan(closing)?.title).toBe('Window passed')
+    expect(lunarPlan(closing)?.detail).toContain('Exploration · Earth')
+    expect(lunarPlan(closing)?.detail).not.toContain('Sol ')
     expect(lunarPlan(closing)?.burn).toBeUndefined()
     leave()
     step(20)
@@ -231,6 +235,8 @@ it('keeps the paid impulse after a partial burn and refuses to reuse the stock d
     const after = chart()
     expect(after.flight.nodes).toHaveLength(0)
     expect(lunarPlan(after)?.title).toBe('Plan manually')
+    expect(lunarPlan(after)?.detail).toContain('400 km starting orbit and a full tank')
+    expect(lunarPlan(after)?.detail).not.toContain('Sol ')
     expect(lunarPlan(after)?.burn).toBeUndefined()
     expect(ship.fuel).toBe(fuel)
   } finally {

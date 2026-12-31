@@ -1,0 +1,95 @@
+import { chromium, webkit } from "@playwright/test";
+import { startProxy } from "./proxy.mjs";
+
+const upstreamPort = Number(process.env.UPSTREAM_PORT || 4173);
+
+async function openReturn(page) {
+  await page.locator("body[data-flight=active]").waitFor({ timeout: 240_000 });
+  await page.getByRole("button", { name: "Flights" }).click();
+  await page.getByRole("button", { name: "Earth Return" }).click();
+  const panel = page.getByRole("dialog", { name: "Earth Return" });
+  await panel.waitFor({ state: "visible", timeout: 10_000 });
+  return panel;
+}
+
+async function testStart(engineName, browserType, kbps, proxy) {
+  const browser = await browserType.launch();
+  const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  const page = await context.newPage();
+  proxy.clearRules();
+  proxy.clearLogs();
+  proxy.setThrottle(kbps, 150);
+  const t0 = Date.now();
+  let status = "unknown";
+  let retryText = "";
+  try {
+    await page.goto(`${proxy.url}/play?mode=sol`, { waitUntil: "domcontentloaded", timeout: 120_000 });
+    const outcome = page.locator("body[data-flight=active], #retry:visible").first();
+    await outcome.waitFor({ timeout: 240_000 });
+    const active = await page.locator("body[data-flight=active]").count();
+    if (active > 0) {
+      status = "active";
+    } else {
+      status = "failed";
+      retryText = await page.locator("#status").innerText().catch(() => "");
+    }
+  } catch (err) {
+    status = `error:${err.message.slice(0, 80)}`;
+  }
+  const elapsed = ((Date.now() - t0) / 1000).toFixed(1);
+  const bytes = proxy.getLogs().reduce((a, b) => a + b.wireBytes, 0);
+  await browser.close();
+  console.log(`M11.2 | ${engineName} | ${kbps} kbit/s | ${status} | ${elapsed}s | ${(bytes/1024).toFixed(0)} KB | ${retryText}`);
+}
+
+async function testReturn(engineName, browserType, kbps, proxy) {
+  const browser = await browserType.launch();
+  const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  const page = await context.newPage();
+  // Load initial flight at full speed so we isolate Earth Return cleanly
+  proxy.clearRules();
+  proxy.setThrottle(0, 0);
+  await page.goto(`${proxy.url}/play?mode=sol`, { waitUntil: "domcontentloaded", timeout: 60_000 });
+  const panel = await openReturn(page);
+  proxy.clearLogs();
+  proxy.setThrottle(kbps, 150);
+  const t0 = Date.now();
+  await panel.getByRole("button", { name: "Prepare return" }).click();
+  let phase = "timeout";
+  let msg = "";
+  try {
+    await page.waitForFunction(
+      () => {
+        const d = document.querySelector("dialog[aria-label=\"Earth Return\"], dialog[data-phase]");
+        if (!d) return false;
+        const p = d.getAttribute("data-phase");
+        return p === "prepared" || p === "refused" || p === "unavailable" || p === "unsupported";
+      },
+      null,
+      { timeout: 360_000 },
+    );
+    phase = (await panel.getAttribute("data-phase")) || "none";
+    msg = (await panel.innerText()).replace(/\s+/g, " ").trim();
+  } catch (err) {
+    phase = `error:${err.message.slice(0, 80)}`;
+  }
+  const elapsed = ((Date.now() - t0) / 1000).toFixed(1);
+  const logs = proxy.getLogs();
+  const bytes = logs.reduce((a, b) => a + b.wireBytes, 0);
+  await browser.close();
+  console.log(`M11.1 | ${engineName} | ${kbps} kbit/s | ${phase} | ${elapsed}s | ${(bytes/1024).toFixed(0)} KB | reqs=${logs.length} | ${msg.slice(0, 120)}`);
+}
+
+const proxy = await startProxy({ upstreamPort, addCacheHeaders: true });
+try {
+  for (const kbps of [1000, 600, 400, 200]) {
+    await testStart("chromium", chromium, kbps, proxy);
+  }
+  for (const kbps of [1000, 600, 400, 200]) {
+    await testReturn("chromium", chromium, kbps, proxy);
+  }
+  await testStart("webkit", webkit, 400, proxy);
+  await testReturn("webkit", webkit, 400, proxy);
+} finally {
+  proxy.close();
+}

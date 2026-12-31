@@ -208,6 +208,7 @@ export function createFlightEnd(
   },
   details?: TransferMenu['player']['details'],
   hasCheckpoint?: TransferMenu['player']['hasCheckpoint'],
+  retryNote?: string,
 ) {
   const card = document.createElement('dialog')
   card.className = 'flight-menu flight-ended'
@@ -227,7 +228,7 @@ export function createFlightEnd(
       <button>Load save</button>
     </div>
     <button class="retry" aria-describedby="retry-note">Try again</button>
-    <p id="retry-note">Restart ${names[mode]} with a fresh ship and journal.<span hidden> Restore previous local save keeps the flight before your first retry. If you earn progress on a retry, use Restore saved retry to bring it back after trying again.</span></p>
+    <p id="retry-note"><span class="retryLead"></span><span class="backupNote" hidden> Restore previous local save keeps the flight before your first retry. If you earn progress on a retry, use Restore saved retry to bring it back after trying again.</span></p>
     <button class="start">New flight</button>
   </div>`
   const style = document.createElement('style')
@@ -246,7 +247,9 @@ export function createFlightEnd(
   const recover = card.querySelector<HTMLButtonElement>('.recover')!
   const rewind = card.querySelector<HTMLButtonElement>('.rewind')!
   const rewindNote = card.querySelector<HTMLElement>('#rewind-note')!
-  const backupNote = card.querySelector<HTMLElement>('#retry-note span')!
+  card.querySelector<HTMLElement>('#retry-note .retryLead')!.textContent =
+    retryNote ?? `Restart ${names[mode]} with a fresh ship and journal.`
+  const backupNote = card.querySelector<HTMLElement>('#retry-note .backupNote')!
   const retry = card.querySelector<HTMLButtonElement>('.retry')!
   const load = row.querySelector('button')!
   const lifetime = new AbortController()
@@ -727,7 +730,14 @@ export function createFlightMenu(
     click(list, () => {
       if (!sample.canListPreserved || sample.recovery || document.hidden) return
       listSource = list
-      collection = preservedDialog(menu, mode, names[mode], dispatch, closeCollection)
+      collection = preservedDialog(
+        menu,
+        mode,
+        names[mode],
+        dispatch,
+        closeCollection,
+        transfers?.player.configured ? 'Account & saves' : 'Import & restore',
+      )
       collection.start()
     })
     click(prepare, () => {

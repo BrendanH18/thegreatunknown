@@ -119,7 +119,9 @@ export function orbital(body: Body, compact: boolean): WorldVisual<Group> {
   return {
     root,
     update(camera, direction, time) {
-      eye.value.copy(camera).multiplyScalar(1 / radius)
+      // Use the displayed radius for shading. On a cold start below mean
+      // radius, the wrong eye position would put all of Mars in limb haze.
+      eye.value.copy(camera).multiplyScalar(1 / globe.scale.x)
       sun.value.copy(direction).normalize()
       if (eccentricity) {
         inertial.copy(sun.value).applyQuaternion(root.quaternion)
@@ -140,7 +142,7 @@ export function orbital(body: Body, compact: boolean): WorldVisual<Group> {
       flux,
       exposure: light.value / flux,
       phase: giant?.phase.value ?? phase.value,
-      altitude: (eye.value.length() - 1) * radius,
+      altitude: eye.value.length() * globe.scale.x - radius,
     }),
     dispose() {
       if (disposed) return

@@ -672,10 +672,22 @@ export function connectJourney(
     close()
     panel = next
     if (panel === 'flight' && t.endCause) {
+      const { primary, sources } = t.current()
+      const primaryBody = primary.body
+      const landingRetry = passage.retry?.approach
+        ? passage.retry.approach.bodyId
+        : passage.retry?.spot?.site
+          ? passage.retry.spot.body
+          : undefined
+      // The crash can happen on another world than the landing it restarts.
+      const site = sources.find((s) => s.body.id === landingRetry)?.body.name
+      const retryNote =
+        landingRetry &&
+        `Restart above the same ${site ? site + ' ' : ''}landing site with a fresh ship and journal.`
       ended = createFlightEnd(
         root,
         t.endCause,
-        t.current().primary.body.name,
+        primaryBody.name,
         t.ship.integrity,
         mode,
         {
@@ -687,6 +699,7 @@ export function connectJourney(
         },
         passage.player?.details,
         passage.player?.hasCheckpoint,
+        retryNote,
       )
       document.addEventListener('visibilitychange', visibility)
       void run()

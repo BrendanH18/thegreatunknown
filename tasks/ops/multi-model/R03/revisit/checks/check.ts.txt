@@ -1,0 +1,1 @@
+export default {test:{include:['v03/*.test.ts'],testTimeout:600000}}
