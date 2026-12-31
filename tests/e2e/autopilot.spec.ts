@@ -258,6 +258,7 @@ test.describe('desktop', () => {
     await expect(box).toHaveAttribute('data-auto', 'burning', { timeout: 30_000 })
     await expect(heading).toHaveText(/^Change orbit to 600 km · \S.* · (aligning|waiting)$/)
     await expect(disengage).toBeVisible()
+    await expect(box.getByText('Duration')).toBeVisible()
     // The countdown runs down with the flight.
     const ignition = box.locator('.ignition')
     const first = parseFloat((await ignition.textContent())!)
@@ -268,6 +269,7 @@ test.describe('desktop', () => {
 
     await expect(heading).toHaveText(/· burning$/, { timeout: 330_000 })
     await expect(ignition).toHaveText('Firing')
+    await expect(box.getByText('Burn left')).toBeVisible()
     // After the burn the computer warps towards the next one by itself.
     await expect.poll(() => coastWarp(page), { timeout: 60_000 }).toBeGreaterThan(1)
     await disengage.click()
@@ -398,11 +400,15 @@ test.describe('phone', () => {
     await expect(dialog.locator('.arrival')).toBeVisible()
     await expect(dialog.locator('.needed')).toHaveText(/^[\d,]+ of [\d,]+ m\/s$/)
     await expect(dialog.locator('.arrival')).toHaveText(/^T\+ \d/)
+    const minutes = dialog.locator('.totals').filter({ hasText: 'Time to fly' })
+    await expect(minutes).toBeInViewport({ ratio: 1 })
+    await expect(minutes).toContainText(/\d+–\d+ min/)
     // Returning to the same destination while paused should restore the
     // quote before this change event finishes, without engaging it.
     const previous = await quote.textContent()
     await places.getByRole('radio', { name: 'Jupiter', exact: true }).tap()
     await expect(quote).toHaveAttribute('data-state', 'refused', { timeout: 60_000 })
+    await expect(minutes).toBeHidden()
     await expect(engage).toBeDisabled()
     const restored = await dialog.evaluateHandle((element) => {
       const state = { ready: false, text: '' }
