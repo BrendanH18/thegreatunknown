@@ -81,6 +81,21 @@ sooner than the new pulse. The tests were corrected and pass 40 of 40. A tap
 on the Space key or the pad still ends an assist, as it always did. V02 (Astra)
 now reviews all three passes and is asked about that.
 
+### R02 review (V02, Astra, a450fae7)
+
+Changes needed, five must-fix. The first is new with the repair.
+
+| Finding | Decision |
+| --- | --- |
+| 1. The tray's Cut leaves a held Space key or trigger at full thrust | Fix. Every Cut takes one path through the input layer. |
+| 2. Pad Cut is ignored while a button or slider has focus | Fix. |
+| 3. A tap on Space or the trigger still ends an assisted landing | Fix. Same 100 ms rule as the button. |
+| 4. The landing panel's Cut ignores a second finger | Fix. |
+| 5. Typing N for New burn can arm the plan when Execute is on N | Fix. |
+| A tap in Manual wipes a set hover throttle | Fix with 3. |
+| 6 to 9 and the narrow takeover wait | Fix if small. |
+| The longer manual-coast limit | Keep. Astra found it reasonable. |
+
 ## R09 review (V09, Neon)
 
 Neon reached its usage limit at 19:41 on 30 December, before a verdict. Its

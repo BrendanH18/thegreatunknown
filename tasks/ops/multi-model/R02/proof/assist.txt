@@ -1,0 +1,146 @@
+2026-12-31T06:57:41.266Z webkit a450fae7
+Approach before {"power":"0%","mass":"17997 kg","held":[],"focus":"flying","warp":"1×","view":"chase","mode":"Approach","clearance":"Pad gap24.6 m\n        Down1.11 m/s\n        Drift0.00 m/s","trim":"0.0%","hint":"Thrust","guide":0,"disabled":false} 32.6 
+     · 
+    Ignition
+    Duration
+    Off axis
+    Δv left
+    Abort burn
+  
+Approach tap {"power":"0%","mass":"17997 kg","held":[],"focus":"space","warp":"1×","view":"chase","mode":"Approach","clearance":"Pad gap24.6 m\n        Down1.11 m/s\n        Drift0.00 m/s","trim":"0.0%","hint":"Hold to thrust","guide":0,"disabled":false}
+Approach switch {"power":"0%","mass":"17997 kg","held":[],"focus":"space","warp":"1×","view":"chase","mode":"Approach","clearance":"Pad gap24.5 m\n        Down1.33 m/s\n        Drift0.00 m/s","trim":"0.0%","hint":"Manual first","guide":0,"disabled":false}
+Approach hold {"power":"100%","mass":"17990 kg","held":["thrust"],"focus":"space","warp":"1×","view":"chase","mode":"Manual","clearance":"Pad gap24.4 m\n        Down0.07 m/s\n        Drift0.00 m/s","trim":"100.0%","hint":"Manual first","guide":0,"disabled":false}
+Approach release {"power":"0%","mass":"17989 kg","held":[],"focus":"space","warp":"1×","view":"chase","mode":"Manual","clearance":"Pad gap24.3 m\n        Down0.28 m/s\n        Drift0.00 m/s","trim":"0.0%","hint":"Manual first","guide":0,"disabled":false} [[9031,9031,"pointerdown","thrust",2,"touch"],[9038,9038,"focusin","space","",""],[9041,9039,"pointerup","thrust",2,"touch"],[9064,9064,"lostpointercapture","thrust",2,"touch"],[9067,9067,"click","thrust",1,"mouse"],[9375,9375,"click","thrust",-1,""],[10168,10167,"pointerdown","thrust",1,"mouse"],[10995,10994,"pointerup","thrust",1,"mouse"],[10995,10995,"lostpointercapture","thrust",1,"mouse"],[10995,10994,"click","thrust",1,"mouse"]]
+To orbit before {"power":"100%","mass":"17964 kg","held":[],"focus":"flying","warp":"1×","view":"chase","mode":"To orbit","clearance":"Pad gap27.0 m\n        Up5.73 m/s\n        Drift0.00 m/s","trim":"100.0%","hint":"Thrust","guide":0,"disabled":false} 34.9 
+     · 
+    Ignition
+    Duration
+    Off axis
+    Δv left
+    Abort burn
+  
+To orbit tap {"power":"100%","mass":"17957 kg","held":[],"focus":"space","warp":"1×","view":"chase","mode":"To orbit","clearance":"Pad gap27.8 m\n        Up6.85 m/s\n        Drift0.00 m/s","trim":"100.0%","hint":"Hold to thrust","guide":0,"disabled":false}
+To orbit switch {"power":"100%","mass":"17957 kg","held":[],"focus":"space","warp":"1×","view":"chase","mode":"To orbit","clearance":"Pad gap27.8 m\n        Up6.85 m/s\n        Drift0.00 m/s","trim":"100.0%","hint":"Manual first","guide":0,"disabled":false}
+To orbit hold {"power":"100%","mass":"17950 kg","held":["thrust"],"focus":"space","warp":"1×","view":"chase","mode":"Manual","clearance":"Pad gap28.9 m\n        Up8.11 m/s\n        Drift0.00 m/s","trim":"100.0%","hint":"Manual first","guide":0,"disabled":false}
+To orbit release {"power":"0%","mass":"17949 kg","held":[],"focus":"space","warp":"1×","view":"chase","mode":"Manual","clearance":"Pad gap30.0 m\n        Up7.89 m/s\n        Drift0.00 m/s","trim":"0.0%","hint":"Manual first","guide":0,"disabled":false} [[7837,7837,"pointerdown","thrust",2,"touch"],[7838,7838,"focusin","space","",""],[7840,7839,"pointerup","thrust",2,"touch"],[7852,7852,"lostpointercapture","thrust",2,"touch"],[7854,7854,"click","thrust",1,"mouse"],[8070,8070,"click","thrust",-1,""],[8836,8762,"pointerdown","thrust",1,"mouse"],[9636,9636,"pointerup","thrust",1,"mouse"],[9637,9637,"lostpointercapture","thrust",1,"mouse"],[9637,9636,"click","thrust",1,"mouse"]]
+descend before {"power":"0%","mass":"17999 kg","held":[],"focus":"flying","warp":"1×","view":"chase","hint":"Thrust","guide":1,"disabled":false} 40.0 Hover at 250 m · Lower periapsis
+Aligning
+IGNITION
+53.9 s
+DURATION
+0.8 s
+OFF AXIS
+84.46°
+ΔV LEFT
+8.39 m/s
+Dis­engage
+descend tap {"power":"0%","mass":"17999 kg","held":[],"focus":"space","warp":"1×","view":"chase","hint":"Hold to thrust","guide":1,"disabled":false}
+descend switch {"power":"0%","mass":"17999 kg","held":[],"focus":"space","warp":"1×","view":"chase","hint":"Manual first","guide":1,"disabled":false}
+descend hold {"power":"100%","mass":"17992 kg","held":["thrust"],"focus":"space","warp":"1×","view":"chase","hint":"Manual first","guide":0,"disabled":false}
+descend release {"power":"0%","mass":"17991 kg","held":[],"focus":"space","warp":"1×","view":"chase","hint":"Manual first","guide":0,"disabled":false} [[6416,6411,"pointerdown","thrust",2,"touch"],[6421,6421,"focusin","space","",""],[6421,6421,"pointerup","thrust",2,"touch"],[6432,6432,"lostpointercapture","thrust",2,"touch"],[6434,6434,"click","thrust",1,"mouse"],[6614,6614,"click","thrust",-1,""],[7224,7196,"pointerdown","thrust",1,"mouse"],[7893,7892,"pointerup","thrust",1,"mouse"],[7893,7893,"lostpointercapture","thrust",1,"mouse"],[7893,7892,"click","thrust",1,"mouse"]]
+2026-12-31T07:02:17.530Z webkit a450fae7
+Level before {"power":"16%","mass":"17991 kg","held":[],"focus":"flying","warp":"1×","view":"chase","mode":"Level assist","clearance":"Pad gap25.0 m\n        Vertical0.00 m/s\n        Drift0.00 m/s","trim":"16.2%","hint":"Thrust","guide":0,"disabled":false} 33.0 
+     · 
+    Ignition
+    Duration
+    Off axis
+    Δv left
+    Abort burn
+  
+Level tap {"power":"16%","mass":"17991 kg","held":[],"focus":"space","warp":"1×","view":"chase","mode":"Level assist","clearance":"Pad gap25.0 m\n        Vertical0.00 m/s\n        Drift0.00 m/s","trim":"16.2%","hint":"Hold to thrust","guide":0,"disabled":false}
+Level switch {"power":"16%","mass":"17990 kg","held":[],"focus":"space","warp":"1×","view":"chase","mode":"Level assist","clearance":"Pad gap25.0 m\n        Vertical0.00 m/s\n        Drift0.00 m/s","trim":"16.2%","hint":"Manual first","guide":0,"disabled":false}
+Level hold {"power":"100%","mass":"17984 kg","held":["thrust"],"focus":"space","warp":"1×","view":"chase","mode":"Manual","clearance":"Pad gap25.1 m\n        Up1.12 m/s\n        Drift0.00 m/s","trim":"100.0%","hint":"Manual first","guide":0,"disabled":false}
+Level release {"power":"0%","mass":"17983 kg","held":[],"focus":"space","warp":"1×","view":"chase","mode":"Manual","clearance":"Pad gap25.2 m\n        Up1.04 m/s\n        Drift0.00 m/s","trim":"0.0%","hint":"Manual first","guide":0,"disabled":false} [[6287,6287,"pointerdown","thrust",2,"touch"],[6289,6289,"focusin","space","",""],[6291,6290,"pointerup","thrust",2,"touch"],[6308,6308,"lostpointercapture","thrust",2,"touch"],[6312,6312,"click","thrust",1,"mouse"],[6598,6598,"click","thrust",-1,""],[6883,6882,"pointerdown","thrust",1,"mouse"],[7568,7509,"pointerup","thrust",1,"mouse"],[7571,7571,"lostpointercapture","thrust",1,"mouse"],[7571,7509,"click","thrust",1,"mouse"]]
+Rate before {"power":"16%","mass":"17991 kg","held":[],"focus":"flying","warp":"1×","view":"chase","mode":"Rate assist","clearance":"Pad gap25.0 m\n        Vertical0.00 m/s\n        Drift0.00 m/s","trim":"16.2%","hint":"Thrust","guide":0,"disabled":false} 33.0 
+     · 
+    Ignition
+    Duration
+    Off axis
+    Δv left
+    Abort burn
+  
+Rate tap {"power":"16%","mass":"17990 kg","held":[],"focus":"space","warp":"1×","view":"chase","mode":"Rate assist","clearance":"Pad gap25.0 m\n        Vertical0.00 m/s\n        Drift0.00 m/s","trim":"16.2%","hint":"Hold to thrust","guide":0,"disabled":false}
+Rate switch {"power":"16%","mass":"17990 kg","held":[],"focus":"space","warp":"1×","view":"chase","mode":"Rate assist","clearance":"Pad gap25.0 m\n        Vertical0.00 m/s\n        Drift0.00 m/s","trim":"16.2%","hint":"Manual first","guide":0,"disabled":false}
+Rate hold {"power":"100%","mass":"17984 kg","held":["thrust"],"focus":"space","warp":"1×","view":"chase","mode":"Manual","clearance":"Pad gap25.1 m\n        Up1.26 m/s\n        Drift0.00 m/s","trim":"100.0%","hint":"Manual first","guide":0,"disabled":false}
+Rate release {"power":"0%","mass":"17983 kg","held":[],"focus":"space","warp":"1×","view":"chase","mode":"Manual","clearance":"Pad gap25.3 m\n        Up1.01 m/s\n        Drift0.00 m/s","trim":"0.0%","hint":"Manual first","guide":0,"disabled":false} [[6468,6468,"pointerdown","thrust",2,"touch"],[6469,6469,"focusin","space","",""],[6476,6475,"pointerup","thrust",2,"touch"],[6518,6517,"lostpointercapture","thrust",2,"touch"],[6522,6521,"click","thrust",1,"mouse"],[6858,6858,"click","thrust",-1,""],[7308,7259,"pointerdown","thrust",1,"mouse"],[8136,8134,"pointerup","thrust",1,"mouse"],[8136,8136,"lostpointercapture","thrust",1,"mouse"],[8136,8134,"click","thrust",1,"mouse"]]
+2026-12-31T07:02:50.475Z webkit a450fae7
+guidance before {"power":"0%","mass":"17455 kg","held":[],"focus":"flying","warp":"100×","view":"chase","hint":"Thrust","guide":1,"disabled":false} 3.564 Burn armed
+Coasting
+IGNITION
+T− 00:19:15
+WARP
+100×
+Abort burn
+guidance tap {"power":"0%","mass":"17455 kg","held":[],"focus":"space","warp":"100×","view":"chase","hint":"Hold to thrust","guide":1,"disabled":false} 3.725
+guidance switch {"power":"0%","mass":"17455 kg","held":[],"focus":"space","warp":"100×","view":"chase","hint":"Manual first","guide":1,"disabled":false}
+switch Cut {"power":"0%","mass":"17455 kg","held":[],"focus":"space","warp":"1×","view":"chase","hint":"Manual first","guide":0,"disabled":false}
+switch pulse {"power":"100%","mass":"17452 kg","held":["thrust"],"focus":"space","warp":"1×","view":"chase","hint":"Manual first","guide":0,"disabled":false}
+switch ended {"power":"0%","mass":"17451 kg","held":[],"focus":"space","warp":"1×","view":"chase","hint":"Manual first","guide":0,"disabled":false}
+descend before {"power":"0%","mass":"17999 kg","held":[],"focus":"flying","warp":"1×","view":"chase","hint":"Thrust","guide":1,"disabled":false} 40.0 Hover at 250 m · Lower periapsis
+Aligning
+IGNITION
+53.9 s
+DURATION
+0.8 s
+OFF AXIS
+84.16°
+ΔV LEFT
+8.39 m/s
+Dis­engage
+descend tap {"power":"0%","mass":"17999 kg","held":[],"focus":"space","warp":"1×","view":"chase","hint":"Hold to thrust","guide":1,"disabled":false} 40.0
+descend switch {"power":"0%","mass":"17999 kg","held":[],"focus":"space","warp":"1×","view":"chase","hint":"Manual first","guide":1,"disabled":false}
+switch Cut {"power":"0%","mass":"17999 kg","held":[],"focus":"space","warp":"1×","view":"chase","hint":"Manual first","guide":0,"disabled":false}
+switch pulse {"power":"100%","mass":"17996 kg","held":["thrust"],"focus":"space","warp":"1×","view":"chase","hint":"Manual first","guide":0,"disabled":false}
+switch ended {"power":"0%","mass":"17995 kg","held":[],"focus":"space","warp":"1×","view":"chase","hint":"Manual first","guide":0,"disabled":false}
+2026-12-31T06:58:33.059Z webkit a450fae7
+tap {"power":"16%","mass":"17979 kg","held":[],"focus":"space","warp":"1×","view":"chase","mode":"Rate assist","clearance":"Pad gap25.0 m\n        Vertical0.00 m/s\n        Drift0.00 m/s","trim":"16.2%","hint":"Hold to thrust","guide":0,"disabled":false} [[4965,4964,"pointerdown","thrust",2,"touch"],[4968,4966,"pointerup","thrust",2,"touch"],[4981,4981,"lostpointercapture","thrust",2,"touch"],[4984,4983,"click","thrust",1,"mouse"]] [[4476,",Thrust,Rate assist,16.2%","25.0"],[4966,"held,Thrust,Rate assist,16.2%","25.0"],[4981,",Hold to thrust,Rate assist,16.2%","25.0"]]
+short {"power":"16%","mass":"17966 kg","held":[],"focus":"space","warp":"1×","view":"chase","mode":"Rate assist","clearance":"Pad gap25.0 m\n        Vertical0.00 m/s\n        Drift0.00 m/s","trim":"16.2%","hint":"Hold to thrust","guide":0,"disabled":false} [[6694,6693,"pointerdown","thrust",1,"mouse"],[6756,6732,"pointerup","thrust",1,"mouse"],[6757,6757,"lostpointercapture","thrust",1,"mouse"],[6757,6732,"click","thrust",1,"mouse"]] [[6694,"held,Hold to thrust,Rate assist,16.2%","25.0"],[6757,",Hold to thrust,Rate assist,16.2%","25.0"]]
+holding after view {"power":"16%","mass":"17954 kg","held":[],"focus":"space","warp":"1×","view":"cockpit","mode":"Rate assist","clearance":"Pad gap25.0 m\n        Vertical0.00 m/s\n        Drift0.00 m/s","trim":"16.2%","hint":"Hold to thrust","guide":0,"disabled":false}
+other {"power":"16%","mass":"17949 kg","held":[],"focus":"space","warp":"1×","view":"cockpit","mode":"Rate assist","clearance":"Pad gap25.0 m\n        Vertical0.00 m/s\n        Drift0.00 m/s","trim":"16.2%","hint":"Thrust","guide":0,"disabled":false} [[8120,8116,"pointerdown","thrust",1,"mouse"],[8131,8128,"keydown","space","KeyV",""],[8149,8137,"keyup","space","KeyV",""],[8979,8976,"pointerup","thrust",1,"mouse"],[8979,8979,"lostpointercapture","thrust",1,"mouse"],[8979,8976,"click","thrust",1,"mouse"]] [[8120,"held,Hold to thrust,Rate assist,16.2%","25.0"],[8131,",Hold to thrust,Rate assist,16.2%","25.0"],[9346,",Thrust,Rate assist,16.2%","25.0"]]
+long {"power":"0%","mass":"17928 kg","held":[],"focus":"space","warp":"1×","view":"cockpit","mode":"Manual","clearance":"Pad gap26.0 m\n        Up2.09 m/s\n        Drift0.00 m/s","trim":"0.0%","hint":"Thrust","guide":0,"disabled":false} [[10076,10075,"pointerdown","thrust",1,"mouse"],[10507,10495,"pointerup","thrust",1,"mouse"],[10508,10508,"lostpointercapture","thrust",1,"mouse"],[10508,10495,"click","thrust",1,"mouse"]] [[10076,"held,Thrust,Rate assist,16.2%","25.0"],[10319,"held,Thrust,Manual,100.0%","25.0"],[10507,",Thrust,Manual,100.0%","25.2"],[10546,",Thrust,Manual,0.0%","25.4"]]
+switch {"power":"0%","mass":"17918 kg","held":[],"focus":"space","warp":"1×","view":"cockpit","mode":"Manual","clearance":"Pad gap27.9 m\n        Up0.67 m/s\n        Drift0.00 m/s","trim":"0.0%","hint":"Manual first","guide":0,"disabled":false} [[11926,11926,"click","thrust",-1,""],[12341,12341,"click","ldManual",-1,""],[12582,12582,"click","thrust",-1,""]] [[11324,",Thrust,Rate assist,0.0%","26.8"],[11433,",Thrust,Rate assist,0.3%","27.0"],[11550,",Thrust,Rate assist,2.9%","27.1"],[11671,",Thrust,Rate assist,5.0%","27.2"],[11772,",Thrust,Rate assist,6.6%","27.3"],[11910,",Thrust,Rate assist,8.6%","27.4"],[11954,",Manual first,Rate assist,8.6%","27.4"],[12050,",Manual first,Rate assist,10.0%","27.4"],[12182,",Manual first,Rate assist,11.1%","27.5"],[12306,",Manual first,Rate assist,12.0%","27.5"],[12471,",Manual first,Manual,16.2%","27.5"],[12589,"held,Manual first,Manual,16.2%","27.6"],[12592,"held,Manual first,Manual,100.0%","27.6"],[12692,",Manual first,Manual,100.0%","27.6"],[12716,",Manual first,Manual,0.0%","27.7"]]
+key {"power":"0%","mass":"17914 kg","held":[],"focus":"space","warp":"1×","view":"cockpit","mode":"Manual","clearance":"Pad gap28.1 m\n        Down0.31 m/s\n        Drift0.00 m/s","trim":"0.0%","hint":"Manual first","guide":0,"disabled":false} [[13677,13676,"keydown","space","Space",""],[13678,13678,"keyup","space","Space",""]] [[13179,",Manual first,Rate assist,0.0%","28.0"],[13201,",Manual first,Rate assist,10.7%","28.0"],[13313,",Manual first,Rate assist,11.6%","28.0"],[13448,",Manual first,Rate assist,12.5%","28.1"],[13564,",Manual first,Rate assist,13.1%","28.1"],[13667,",Manual first,Rate assist,13.5%","28.1"],[13759,",Manual first,Manual,0.0%","28.1"]]
+pad {"power":"0%","mass":"17905 kg","held":[],"focus":"space","warp":"1×","view":"cockpit","mode":"Manual","clearance":"Pad gap27.8 m\n        Down0.52 m/s\n        Drift0.00 m/s","trim":"0.0%","hint":"Thrust","guide":0,"disabled":false} [] [[14250,",Manual first,Rate assist,0.0%","28.1"],[14276,",Manual first,Rate assist,23.4%","28.0"],[14373,",Manual first,Rate assist,22.2%","28.0"],[14491,",Thrust,Rate assist,22.2%","28.0"],[14527,",Thrust,Rate assist,21.1%","27.9"],[14639,",Thrust,Rate assist,20.3%","27.9"],[14767,",Thrust,Rate assist,19.6%","27.9"],[14936,",Thrust,Manual,100.0%","27.9"],["trigger ms",122],[14946,",Thrust,Manual,0.0%","27.9"]]
+2026-12-31T07:03:37.103Z webkit a450fae7
+manual before {"power":"16%","mass":"17995 kg","held":[],"focus":"space","warp":"1×","view":"chase","mode":"Rate assist","clearance":"Pad gap25.0 m\n        Vertical0.00 m/s\n        Drift0.00 m/s","trim":"16.2%","hint":"Thrust","guide":0,"disabled":false}
+manual holding {"power":"16%","mass":"17994 kg","held":[],"focus":"space","warp":"1×","view":"chase","mode":"Manual","clearance":"Pad gap25.0 m\n        Vertical0.00 m/s\n        Drift0.00 m/s","trim":"16.2%","hint":"Thrust","guide":0,"disabled":false}
+manual after ticks {"power":"16%","mass":"17992 kg","held":[],"focus":"space","warp":"1×","view":"chase","mode":"Manual","clearance":"Pad gap25.0 m\n        Vertical0.00 m/s\n        Drift0.00 m/s","trim":"16.2%","hint":"Thrust","guide":0,"disabled":false}
+manual released {"power":"16%","mass":"17986 kg","held":[],"focus":"space","warp":"1×","view":"chase","mode":"Manual","clearance":"Pad gap25.0 m\n        Vertical0.00 m/s\n        Drift0.00 m/s","trim":"16.2%","hint":"Thrust","guide":0,"disabled":false} [[3987,3987,"pointerdown","thrust",1,"mouse"],[3988,3988,"click","ldManual",-1,""],[4786,4786,"pointerup","thrust",1,"mouse"],[4787,4787,"lostpointercapture","thrust",1,"mouse"],[4787,4786,"click","thrust",1,"mouse"]]
+cut before {"power":"16%","mass":"17995 kg","held":[],"focus":"space","warp":"1×","view":"chase","mode":"Rate assist","clearance":"Pad gap25.0 m\n        Vertical0.00 m/s\n        Drift0.00 m/s","trim":"16.2%","hint":"Thrust","guide":0,"disabled":false}
+cut holding {"power":"0%","mass":"17995 kg","held":[],"focus":"space","warp":"1×","view":"chase","mode":"Manual","clearance":"Pad gap25.0 m\n        Down0.22 m/s\n        Drift0.00 m/s","trim":"0.0%","hint":"Thrust","guide":0,"disabled":false}
+cut after ticks {"power":"0%","mass":"17995 kg","held":[],"focus":"space","warp":"1×","view":"chase","mode":"Manual","clearance":"Pad gap24.8 m\n        Down0.87 m/s\n        Drift0.00 m/s","trim":"0.0%","hint":"Thrust","guide":0,"disabled":false}
+cut released {"power":"0%","mass":"17995 kg","held":[],"focus":"space","warp":"1×","view":"chase","mode":"Manual","clearance":"Pad gap24.3 m\n        Down1.51 m/s\n        Drift0.00 m/s","trim":"0.0%","hint":"Thrust","guide":0,"disabled":false} [[3766,3756,"pointerdown","thrust",1,"mouse"],[4493,4492,"pointerup","thrust",1,"mouse"],[4493,4493,"lostpointercapture","thrust",1,"mouse"],[4493,4492,"click","thrust",1,"mouse"]]
+view before {"power":"16%","mass":"17995 kg","held":[],"focus":"space","warp":"1×","view":"chase","mode":"Rate assist","clearance":"Pad gap25.0 m\n        Vertical0.00 m/s\n        Drift0.00 m/s","trim":"16.2%","hint":"Thrust","guide":0,"disabled":false}
+view holding {"power":"16%","mass":"17994 kg","held":["thrust"],"focus":"space","warp":"1×","view":"cockpit","mode":"Rate assist","clearance":"Pad gap25.0 m\n        Vertical0.00 m/s\n        Drift0.00 m/s","trim":"16.2%","hint":"Thrust","guide":0,"disabled":false}
+view after ticks {"power":"100%","mass":"17981 kg","held":["thrust"],"focus":"space","warp":"1×","view":"cockpit","mode":"Manual","clearance":"Pad gap25.3 m\n        Up2.24 m/s\n        Drift0.00 m/s","trim":"100.0%","hint":"Thrust","guide":0,"disabled":false}
+view released {"power":"0%","mass":"17974 kg","held":[],"focus":"space","warp":"1×","view":"cockpit","mode":"Manual","clearance":"Pad gap26.9 m\n        Up2.70 m/s\n        Drift0.00 m/s","trim":"0.0%","hint":"Thrust","guide":0,"disabled":false} [[3365,3363,"pointerdown","thrust",1,"mouse"],[3366,3366,"click","cycleView",-1,""],[4184,4184,"pointerup","thrust",1,"mouse"],[4185,4185,"lostpointercapture","thrust",1,"mouse"],[4185,4184,"click","thrust",1,"mouse"]]
+2026-12-31T07:02:35.499Z webkit 891ea1c
+manual step {"power":"16%","mass":"17975 kg","held":[],"focus":"space","warp":"1×","view":"chase","mode":"Manual","clearance":"Pad gap24.2 m\n        Down0.48 m/s\n        Drift0.00 m/s","trim":"16.2%","hint":"Thrust","guide":0,"disabled":false} {"power":"0%","mass":"17975 kg","held":[],"focus":"flying","warp":"1×","view":"chase","mode":"Manual","clearance":"Pad gap24.0 m\n        Down1.02 m/s\n        Drift0.00 m/s","trim":"0.0%","hint":"Thrust","guide":0,"disabled":false} [[7179,7179,"click","ldManual",-1,""],[7859,7858,"pointerdown","thrust",2,"touch"],[7870,7862,"pointerup","thrust",2,"touch"],[7877,7877,"lostpointercapture","thrust",2,"touch"],[7886,7886,"blur","space","",""],[7886,7886,"focusin","thrust","",""],[7886,7886,"click","thrust",1,"mouse"],[7890,7890,"blur","thrust","",""]]
+manual fall {"power":"0%","mass":"17975 kg","held":[],"focus":"flying","warp":"1×","view":"chase","mode":"Manual","clearance":"Pad gap16.9 m\n        Down4.91 m/s\n        Drift0.00 m/s","trim":"0.0%","hint":"Thrust","guide":0,"disabled":false}
+manual end ["active","TIME WARP\nPaused\nFlights\nTHROTTLE\n0%\nMOON\nMANUAL\nAGL\n7.95\nm\nSPEED\n9.95\nm/s\nFUEL\n17975 kg\n300 K · Vacuum\nShield 24.0 kg · Hull 0%\nHull lost\nRates ›\nHull lost\nControls\nTARGET\nMoon\nFrame\nTo centre\n1738 km\nHeight over mean radius\n881.3 m\nScan\nIn range · 0–4000 km\nAutos"]
+2026-12-31T07:05:49.563Z webkit a450fae7
+guidance before {"power":"0%","mass":"17455 kg","held":[],"focus":"flying","warp":"100×","view":"chase","hint":"Thrust","guide":1,"disabled":false} 3.564 Burn armed
+Coasting
+IGNITION
+T− 00:19:15
+WARP
+100×
+Abort burn
+guidance tap {"power":"0%","mass":"17455 kg","held":[],"focus":"space","warp":"100×","view":"chase","hint":"Hold to thrust","guide":1,"disabled":false} 3.564
+guidance switch {"power":"0%","mass":"17455 kg","held":[],"focus":"space","warp":"100×","view":"chase","hint":"Manual first","guide":1,"disabled":false}
+guidance hold {"power":"100%","mass":"17448 kg","held":["thrust"],"focus":"space","warp":"1×","view":"chase","hint":"Manual first","guide":0,"disabled":false}
+guidance release {"power":"0%","mass":"17447 kg","held":[],"focus":"space","warp":"1×","view":"chase","hint":"Manual first","guide":0,"disabled":false} [[4393,4392,"pointerdown","thrust",2,"touch"],[4394,4394,"focusin","space","",""],[4395,4394,"pointerup","thrust",2,"touch"],[4405,4404,"lostpointercapture","thrust",2,"touch"],[4408,4407,"click","thrust",1,"mouse"],[4568,4568,"click","thrust",-1,""],[4695,4692,"pointerdown","thrust",1,"mouse"],[5323,5322,"pointerup","thrust",1,"mouse"],[5323,5323,"lostpointercapture","thrust",1,"mouse"],[5323,5322,"click","thrust",1,"mouse"]]
+2026-12-31T07:13:15.591Z webkit a450fae7
+climb before {"power":"100%","mass":"17971 kg","held":[],"focus":"flying","warp":"1×","view":"chase","mode":"Autopilot","clearance":"Pad gap26.0 m\n        Up4.20 m/s\n        Drift0.00 m/s","trim":"100.0%","hint":"Thrust","guide":1,"disabled":false} 34.7 Climb to 40 km · Climb to orbit
+Rise
+CLEARANCE
+34.7 m
+VERTICAL
+5.32 m/s
+LATERAL
+0.00 m/s
+Dis­engage
+climb tap {"power":"100%","mass":"17964 kg","held":[],"focus":"space","warp":"1×","view":"chase","mode":"Autopilot","clearance":"Pad gap26.7 m\n        Up5.46 m/s\n        Drift0.00 m/s","trim":"100.0%","hint":"Hold to thrust","guide":1,"disabled":false}
+climb switch {"power":"100%","mass":"17957 kg","held":[],"focus":"space","warp":"1×","view":"chase","mode":"Autopilot","clearance":"Pad gap27.6 m\n        Up6.58 m/s\n        Drift0.00 m/s","trim":"100.0%","hint":"Manual first","guide":1,"disabled":false}
+climb hold {"power":"100%","mass":"17951 kg","held":["thrust"],"focus":"space","warp":"1×","view":"chase","mode":"Manual","clearance":"Pad gap28.5 m\n        Up7.70 m/s\n        Drift0.00 m/s","trim":"100.0%","hint":"Manual first","guide":0,"disabled":false}
+climb release {"power":"0%","mass":"17949 kg","held":[],"focus":"space","warp":"1×","view":"chase","mode":"Manual","clearance":"Pad gap29.7 m\n        Up7.62 m/s\n        Drift0.00 m/s","trim":"0.0%","hint":"Manual first","guide":0,"disabled":false} [[5225,5224,"pointerdown","thrust",2,"touch"],[5226,5226,"focusin","space","",""],[5230,5229,"pointerup","thrust",2,"touch"],[5242,5242,"lostpointercapture","thrust",2,"touch"],[5245,5244,"click","thrust",1,"mouse"],[5399,5399,"click","thrust",-1,""],[5588,5548,"pointerdown","thrust",1,"mouse"],[6143,6140,"pointerup","thrust",1,"mouse"],[6144,6144,"lostpointercapture","thrust",1,"mouse"],[6144,6140,"click","thrust",1,"mouse"]]
