@@ -1088,3 +1088,31 @@ test('skip starts free flight, a different selection blocks launch, and sign-in 
     await close()
   }
 })
+
+test('briefing text scales cleanly at 200% browser text size without horizontal overflow', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/play')
+  await expect(page.locator('main.boarding h1')).toBeVisible({ timeout: 30_000 })
+  const read = () =>
+    page.evaluate(() => ({
+      h1: parseFloat(getComputedStyle(document.querySelector('main.boarding h1')!).fontSize),
+      body: parseFloat(
+        getComputedStyle(document.querySelector('main.boarding .instructions p')!).fontSize,
+      ),
+      button: parseFloat(
+        getComputedStyle(document.querySelector('main.boarding .options .primary')!).fontSize,
+      ),
+      overflow: document.documentElement.scrollWidth - window.innerWidth,
+    }))
+  const before = await read()
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = '200%'
+  })
+  const after = await read()
+  expect(after.h1).toBeGreaterThanOrEqual(before.h1 * 1.9)
+  expect(after.body).toBeGreaterThanOrEqual(before.body * 1.9)
+  expect(after.button).toBeGreaterThanOrEqual(before.button * 1.9)
+  expect(after.overflow).toBeLessThanOrEqual(0)
+})

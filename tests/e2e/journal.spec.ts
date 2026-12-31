@@ -189,6 +189,9 @@ test('earned purchases require current review, show actual costs and deficits', 
   expect(await actions(page)).toEqual([])
   await engine.click()
   await expect(page.locator('dialog dialog')).toContainText('Remaining · 1 data · 2 resources')
+  await expect(page.locator('dialog dialog')).toContainText(
+    'The manual Orbit → Moon course assumes the stock engine. Autopilot → Fly to… → Moon still works.',
+  )
   await capture(page, 'review')
   await button(page, 'Buy upgrade').click()
   await expect(page.locator('.notice')).toHaveText('Main engine 1 · Spent 3 data and 1 resource')

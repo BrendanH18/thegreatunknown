@@ -18,7 +18,7 @@ test('recentering keeps held flight keys and returns keyboard focus to the canva
   page,
 }) => {
   await page.goto(url)
-  const recenter = page.getByRole('button', { name: 'Recenter camera' })
+  const recenter = page.getByRole('button', { name: 'Recentre camera' })
   const held = () => page.evaluate(() => window.targetView.read())
   await page.keyboard.down('Space')
   await page.keyboard.down('w')
@@ -162,7 +162,7 @@ test.describe('touch', () => {
     await page.getByRole('button', { name: 'Controls' }).tap()
     await page.getByRole('button', { name: /^Thrust/ }).hover()
     await page.mouse.down()
-    await page.getByRole('button', { name: 'Recenter camera' }).tap()
+    await page.getByRole('button', { name: 'Recentre camera' }).tap()
     await expect(page.locator('.held')).toHaveCount(1)
     await expect(page.locator('.phase')).toHaveText('Guidance · burning')
     await page.mouse.up()

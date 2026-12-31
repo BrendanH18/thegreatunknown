@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import type * as Flights from '../../src/ui/flightMenu'
 import type { MenuSample } from '../../src/core/contracts'
 import type { MenuFixture } from '../../tools/flight-menu/fixture'
 
@@ -507,4 +508,37 @@ test('retire a changed request, a hidden review and a disposed dialog', async ({
   await page.evaluate(() => window.flightMenu.dispose())
   await expect(page.locator('dialog')).toHaveCount(0)
   expect(await actions(page)).toEqual([prepare, prepare, cancelled, prepare])
+})
+
+test('flight ended retry note describes a landing retry when provided and keeps save note accurate', async ({
+  page,
+}) => {
+  await page.goto(url)
+  const notes = await page.evaluate(async () => {
+    const path = '/src/ui/flightMenu.ts'
+    const { createFlightEnd }: typeof Flights = await import(path)
+    const end = createFlightEnd(
+      document.body,
+      'Hard landing',
+      'Earth',
+      0,
+      'sandbox',
+      { retry() {}, load() {}, start() {} },
+      undefined,
+      undefined,
+      'Restart this Earth landing at the same site.',
+    )
+    const note = document.querySelector<HTMLElement>('#retry-note')!
+    end.update([], false, '')
+    const withoutSave = note.innerText.trim()
+    end.update([{ mode: 'sandbox', revision: 1, seed: 1, time: 0 }], false, '')
+    const withSave = note.innerText.trim()
+    end.dispose()
+    return { withoutSave, withSave }
+  })
+  expect(notes.withoutSave).toBe('Restart this Earth landing at the same site.')
+  expect(notes.withSave).toContain('Restart this Earth landing at the same site.')
+  expect(notes.withSave).toContain(
+    'Restore previous local save keeps the flight before your first retry.',
+  )
 })

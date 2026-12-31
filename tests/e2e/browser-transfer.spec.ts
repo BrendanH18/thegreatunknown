@@ -1901,3 +1901,66 @@ test('an offline pilot can archive only the same mode without touching other sav
     await pilot.close()
   }
 })
+
+test('account page and browser transfer dialog scale at 200% browser text size', async ({
+  page,
+}) => {
+  const pilot = await setup(page)
+  try {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await seed(page, [{ text: legacy(3) }])
+    await page.goto(pilot.origin + '/account')
+    await expect(button(page, transfer)).toBeVisible({ timeout: 60_000 })
+    const readAccount = () =>
+      page.evaluate(() => ({
+        h1: parseFloat(
+          getComputedStyle(document.querySelector('body.accounts > main > h1')!).fontSize,
+        ),
+        body: parseFloat(
+          getComputedStyle(document.querySelector('body.accounts > main > p')!).fontSize,
+        ),
+        button: parseFloat(
+          getComputedStyle(document.querySelector('body.accounts .options .primary')!).fontSize,
+        ),
+        overflow: document.documentElement.scrollWidth - window.innerWidth,
+      }))
+    const accBefore = await readAccount()
+    await page.evaluate(() => {
+      document.documentElement.style.fontSize = '200%'
+    })
+    const accAfter = await readAccount()
+    expect(accAfter.h1).toBeGreaterThanOrEqual(accBefore.h1 * 1.9)
+    expect(accAfter.body).toBeGreaterThanOrEqual(accBefore.body * 1.9)
+    expect(accAfter.button).toBeGreaterThanOrEqual(accBefore.button * 1.9)
+    expect(accAfter.overflow).toBeLessThanOrEqual(0)
+
+    await page.evaluate(() => {
+      document.documentElement.style.fontSize = ''
+    })
+    await button(page, transfer).click()
+    await expect(panel(page)).toBeVisible({ timeout: 60_000 })
+    const readDialog = () =>
+      page.evaluate(() => {
+        const d = document.querySelector<HTMLElement>('dialog.browser-transfer[open]')!
+        return {
+          h2: parseFloat(getComputedStyle(d.querySelector('h2')!).fontSize),
+          body: parseFloat(getComputedStyle(d.querySelector('section > p')!).fontSize),
+          button: parseFloat(
+            getComputedStyle(d.querySelector('footer button:last-child')!).fontSize,
+          ),
+          overflow: d.scrollWidth - d.clientWidth,
+        }
+      })
+    const dlgBefore = await readDialog()
+    await page.evaluate(() => {
+      document.documentElement.style.fontSize = '200%'
+    })
+    const dlgAfter = await readDialog()
+    expect(dlgAfter.h2).toBeGreaterThanOrEqual(dlgBefore.h2 * 1.9)
+    expect(dlgAfter.body).toBeGreaterThanOrEqual(dlgBefore.body * 1.9)
+    expect(dlgAfter.button).toBeGreaterThanOrEqual(dlgBefore.button * 1.9)
+    expect(dlgAfter.overflow).toBeLessThanOrEqual(0)
+  } finally {
+    await pilot.close()
+  }
+})

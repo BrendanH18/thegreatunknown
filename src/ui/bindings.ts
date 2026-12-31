@@ -30,7 +30,7 @@ const labels: Record<Binding, string> = {
   galaxy: 'Galaxy map',
   autopilot: 'Autopilot',
   view: 'Change view',
-  recenter: 'Recenter camera',
+  recenter: 'Recentre camera',
   slower: 'Slower',
   faster: 'Faster',
   settings: 'Settings',
