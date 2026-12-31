@@ -467,4 +467,9 @@ build (`Let held thrust climb away from a bounce`):
 | --- | --- |
 | `flight-warnings:87`, all browsers | Old wording. Below the terrain bound R06 says "Land to save rewards" on purpose. Test updated. |
 | `landingReserve`, Venus | The 5 s default limit on a busy machine. Now 30 s, as in `handClimb`. |
-| WebKit `entry-instruments:357`, `survey-save:169` | Being repeated alone. |
+| `manual-coast:298`, all browsers | The More tag covers the last 4 px at the corner of Fill draft at 320×480 until the pilot scrolls on, as accepted for R01. The test now scrolls on. |
+| WebKit `entry-instruments:357` | The test pressed Pitch inside the 100 ms that a quick press on Thrust lasts. It now waits. |
+| WebKit `survey-save:169` | The climb began to coast at 9.7 km, below the highest terrain, and the test stopped the clock there, too low to save. It now flies on for 30 ticks. |
+| WebKit `notices:210` | `/play` without scripts took over 30 s to load, once. Six of six pass alone. Cause unknown. |
+
+The other groups passed. Each corrected test passes alone. The complete run is repeated on `e26ce923`.
