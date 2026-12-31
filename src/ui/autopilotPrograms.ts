@@ -487,7 +487,6 @@ export function timeToFly(
   let at = flight.time
   let seconds = 0
   let corrections = false
-  let longCoast = false
   for (const { time, deltaV, label } of quote.legs) {
     if (time === null) {
       // Steering reserve and trim allowance are not extra course changes.
@@ -506,19 +505,16 @@ export function timeToFly(
     const wait = burn.ignition - at
     // As in towards(), nearby burns are handed over immediately at 1×.
     if (wait > 2 * notice) {
-      const coast = (wait - notice) / 100_000
-      if (coast > 10) longCoast = true
-      seconds += coast + 11 + notice
+      seconds += (wait - notice) / 100_000 + 11 + notice
     } else seconds += wait
     seconds += burn.duration
     at = burn.ignition + burn.duration
   }
   if (!(seconds > 0 && Number.isFinite(seconds))) return ''
   const low = Math.floor(seconds / 60)
-  const high = Math.ceil(seconds / 60) + (corrections ? 5 : 0)
+  const high = Math.ceil(seconds / 60) + (corrections ? 7 : 0)
   if (low === 0 && high === 1) return 'Under 1 min'
-  const range = low === high ? count(low) : `${count(low)}–${count(high)}`
-  return range + (program === 'transfer' && longCoast ? ' min without Fast' : ' min')
+  return (low === high ? count(low) : `${count(low)}–${count(high)}`) + ' min'
 }
 
 /** Two units from seconds to years, kept on one line by no-break spaces. */

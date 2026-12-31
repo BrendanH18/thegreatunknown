@@ -495,13 +495,13 @@ describe('real time in the Autopilot quote', () => {
   ]
   const trip = { legs, deltaV: 5375, arrival: 32e6, summary: '' }
 
-  it('prices the lighter second burn, default coasts and five minutes for corrections', () => {
-    expect(timeToFly(flight, 'transfer', trip, 0)).toBe('13–19 min without Fast')
-    expect(timeToFly(flight, 'transfer', trip, 3)).toBe('14–20 min without Fast')
+  it('prices the lighter second burn, default coasts and seven minutes for corrections', () => {
+    expect(timeToFly(flight, 'transfer', trip, 0)).toBe('13–21 min')
+    expect(timeToFly(flight, 'transfer', trip, 3)).toBe('14–22 min')
     expect(flight.ship.fuel).toBe(18_000)
   })
 
-  it('counts nearby waits at 1× and does not charge five minutes for steering', () => {
+  it('counts nearby waits at 1× and does not charge for steering', () => {
     const legs = [
       { label: 'Burn 1', deltaV: 5, time: 105 },
       { label: 'Steering reserve', deltaV: 25, time: null },

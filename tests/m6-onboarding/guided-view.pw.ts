@@ -164,7 +164,7 @@ async function departure(page: Page, offered: boolean) {
     await expect(guidance.locator('.program')).toHaveText('Fly to Moon · Leave Earth')
     await expect(guidance.locator('div:visible small')).toHaveText([
       'Ignition',
-      'Duration',
+      name === 'aligning' ? 'Duration' : 'Burn left',
       'Off axis',
       'Δv left',
     ])
