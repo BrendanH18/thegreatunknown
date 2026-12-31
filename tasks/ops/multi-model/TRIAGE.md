@@ -111,3 +111,22 @@ Opus makes this last one. Astra stays the reviewer.
 | The landing cue creates its own overflow | Fix, same cause. |
 | Chart ink in light forced colours, and after a theme switch | Fix. |
 | Journal confirmation shows raw Autopilot directions once R07 lands | At integration. |
+
+## R04 review (V04, Astra)
+
+Changes needed at `99605e22`. M04.3, M05.6, M12.1 and M02.2 are fixed, M04.1,
+M04.2 and M05.5 partly. All ten findings are accepted. The lead read the
+guard before the review and missed the first one.
+
+| Finding | Decision |
+| --- | --- |
+| 1. Warp still crashes a ship falling from a hover | Fix. The next sample ignores gravity, so a slow ship skips the ground. |
+| 2. An unexecuted burn hides the slowdown | Fix. Only an armed burn may end the search. |
+| 3. The original tipped lander still gets the wrong words | Fix. The estimate assumes the ship is already turning back. |
+| 4. Very small tanks still arm burns that never light | Fix. Refuse them. |
+| 5. The warning vanishes while climbing into a ridge | Fix. The repair caused this. |
+| 6. One confirmation covers a later, different fall | Fix. |
+| 7. A warp refusal hides the braking warning | Fix. The repair caused this. |
+| 8. Deleting a burn from a tight plan is refused | Fix. A deletion that lowers the cost is always allowed. |
+| 9. The confirmation and the 100x cap can be invisible | Fix. |
+| 10. Cost near the ground at high warp | Reduce. 1.9 MB per check breaks the rule on object churn. |
