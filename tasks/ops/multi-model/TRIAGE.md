@@ -194,8 +194,17 @@ Changes needed at `07acde60`. All three original findings are fixed.
 
 Astra corrected all five at `cfa1a622` and flew the new advice to a saved
 flight from 500 m and from 25 m over the Moon in both engines. The lead read
-the change and found nothing wrong. V06 rechecks it. The Sign out warning
-still has to be tried together with R05's `clerk.ts` after both are merged.
+the change and found nothing wrong. V06 approved it, and it is **merged**.
+All five earlier findings are fixed. Its five new minor findings go back to
+Astra on the merged code, where Sign out can be tried with R05's `clerk.ts`:
+
+| Finding | Decision |
+| --- | --- |
+| 1. A failed edit later overwrites a newer choice from another tab | Fix. New with the repair. |
+| 2. One touch of steering clears the Autopilot reminder | Fix. |
+| 3. On phones the advice names a button that is not on screen | Fix. `adaptAutopilotPath` already does this elsewhere. |
+| 4. Autopilot's coast to braking gets manual landing advice | Fix. |
+| 5. A save that never finishes blocks signing out | Fix. After the wait, warn and let the pilot choose. |
 
 The full browser runs on `727985f1` confirm the recheck. The 22 e2e specs
 passed in Chromium (135) and all but one in WebKit (130 passed, 4 skipped).

@@ -152,3 +152,153 @@ save risk. The late warning comes from `src/ui/flightMenu.ts:671` and
   passes there, as the builder said it would. The new `flight-menu` test needs
   a fixture hook the original lacks, so I did not count it.
 - No test covers advice near the ground or the exits in Account & saves.
+
+# Recheck of cfa1a622
+
+Claude Opus 5.6 High, 30 December 2026, `07acde60..cfa1a622`, on Boat
+`bx_4tpnhztg` (its `src`, `tests` and `tools` trees match the commit).
+
+## Verdict: approved, no must-fix defects
+
+All five earlier findings are fixed. No instruction I followed with a normal
+fuel load lost a ship. Five minor findings follow. The first two are the ones
+I would fix before merging. Both are small.
+
+| Earlier finding | Result | Evidence |
+| --- | --- | --- |
+| 1. Disengage near the ground | Fixed | From the 500 m hover, Climb to orbit → Engage instead reached a 100 km orbit and a saveable state. Also with 30 s of hover left above the reserve. |
+| 2. Waiting for touchdown | Fixed | Settle from the 25 m hover landed on Moon, Mars, Titan, Venus, Mercury, Io, Triton and Europa. |
+| 3. Account exits | Fixed | New Chromium tests cover guest sign-in, Switch to guest, Sign out, cloud restore and import. My own runs covered failing, slow and hung saves. |
+| 4. Flights reminder outlives its use | Fixed, but now clears too soon | Minor 2 |
+| 5. Flight-only setting reverts | Fixed, with a new conflict case | Minor 1 |
+
+## Minor findings
+
+### 1. An old failed edit overwrites a newer choice from another tab
+
+1. Tab A: block settings storage, set volume to 0.2 and swap Scan to C.
+   Unblock storage.
+2. Tab B: set volume to 0.9 and swap Scan to V. Both are saved.
+3. Tab A: change subtitles.
+
+**Expected:** B's newer volume and key stay. **Actual:** A never shows them.
+Its subtitles edit writes 0.2 and C back to the device, and B changes to
+match. Field of view did the same (A 70, B 80, result 70).
+**Frequency:** 3 of 3 runs. New in this commit. From the code, `07acde60`
+took B's values here. I did not rerun it.
+**Source:** `src/flight/actions.ts:146`. `syncSettings` puts every unsaved
+field on top of the incoming settings, then sets `unsavedSince = next`, so
+an older edit always wins. A field that B changed since `unsavedSince` should
+take B's value. Different settings and different key swaps merge correctly,
+and an edit A has undone no longer counts.
+
+### 2. A touch of steering clears the Autopilot reminder
+
+1. Engage Fly to Moon, wait for the coast and reload.
+2. Turn the ship for a second, then open Flights → New & saved flights.
+
+**Expected:** “Re-engage ‘Fly to Moon’ to continue” until the trip changes.
+**Actual:** it is gone. Turning uses thruster fuel, and any change in fuel
+clears it. A 0.1 s yaw tap costs 0.1 kg of 18,000 kg. Selecting a heading hold
+does it too.
+**Frequency:** 1 of 1 in the game. The flight rig showed the same cause for a
+tap, a one-second turn and a hold. Waiting, scanning and time warp keep it.
+**Source:** `src/flight/journeyPanels.ts:135`. Compare against a real burn
+instead of exact fuel.
+
+### 3. On phones the advice names a button that isn't on screen
+
+1. At 390 × 720, hover at 500 m under Autopilot with rewards and open a switch.
+2. Cancel, return and look for “Autopilot → Climb to orbit”.
+
+**Expected:** a path the pilot can follow. **Actual:** there is no Autopilot
+button. It is under **Maps**. The only Autopilot control in view is
+**Disengage**, which cuts the engine.
+**Frequency:** 1 of 1. By the stylesheet it applies below 1200 px wide or at
+510 px high and less (`src/ui/hud.css:917`), so some laptops too.
+**Source:** `src/flight/flightProgress.ts:104`. Say “Maps → Autopilot” there.
+The other names match on both layouts: Climb to orbit, Engage instead, Rate
+and Settle −0.5. Landing controls is under Flights.
+
+### 4. Autopilot's coast to braking gets the manual landing advice
+
+1. From a 100 km Moon orbit with rewards, engage Descend and hover.
+2. Pause and open Flights during “Coast to braking”, below the terrain bound
+   (13.9 km on the Moon).
+
+**Expected:** “Keep Autopilot on”. **Actual:** “Land under control on clear
+ground or fly back to open space”, at 1,700 m/s with Autopilot about to brake.
+**Frequency:** every simulated descent (4 of 4). It lasts about 4 s at
+Autopilot's own warp and nearly 10 minutes at 1×.
+**Harm:** taking over cancels the descent. The ship did not hit the ground in
+the following 5 to 20 minutes.
+**Source:** `src/flight/flightProgress.ts:99` checks `busy`, which leaves out
+coasting. Check `engaged` for the low coast.
+
+### 5. A save that never finishes blocks every account exit
+
+1. As a guest, make the flight's IndexedDB write hang. Scan.
+2. Account → Sign in or create account → Continue, repeatedly.
+
+**Expected:** after a fair wait, a way to leave with a clear warning.
+**Actual:** each try waits 5 s and says “Autosave has not finished. Try again
+or cancel to keep flying.” It was still refusing after 103 s.
+**Frequency:** 1 of 1. A hung write is rare, and Cancel, Escape and opening
+`/account` directly all work. A write that fails is fine: the pilot sees the
+storage warning and can leave.
+**Source:** `src/ui/flightCloud.ts:326`.
+
+## The questions asked
+
+- **Following the advice.** I ran the real flight code without graphics, with
+  the advice function copied from the commit, and flew the 500 m free fall in
+  the browser as far as a steady Rate hover.
+  - *Hover and braking:* climbing back worked from the hover after an orbital
+    descent. An untouched hover reached its reserve after about 42 minutes and
+    climbed home by itself with 261 kg left.
+  - *Orbital Approach from Landing controls:* reached the 8 m hover, then
+    Settle landed.
+  - *Drifting at 5 m/s, or descending at 3 m/s while drifting:* Settle landed.
+  - *Tipped 32° and falling from 500 m for 4, 10 and 16 s:* Rate stopped the
+    fall each time, then Approach and Settle landed.
+  - *Uneven ground:* Settle lost the ship at 1 of 6 marked spots. The advice
+    says clear ground and the landing panel shows “Uneven ground”.
+- **Layout.** The status and the dialog fit at 320 × 568, 320 × 480, 844 × 390
+  and 667 × 375 with nothing cut off. The menu uses fixed text sizes, so
+  doubling the root font size changes nothing. The status is one live region
+  and did not change in 6 s of an open menu, so it is not read repeatedly.
+- **Account wait.** Escape during the wait never changed the account, including
+  after a double click on Switch to guest and Sign out (2 of 2) and after the
+  hung save was released. A save that finished during the wait let the guest
+  through once. The warning always came before leaving.
+
+## Tests
+
+- **Unit:** 735 passed in 60 files (`src/core`, `src/flight`, `src/ui` and
+  `tests/flightResume.test.ts`).
+- **Chromium:** 119 of 120 passed across the builder's 15 files. The other,
+  `flight-resume.spec.ts:176` (an edit made while closing), lost its edit after
+  the reload while my probes had the sandbox at a load of about 25. It then
+  passed 6 of 6 repeats. This commit does not touch that code, so I put it
+  down to load.
+- **WebKit:** 109 passed and 11 were skipped across the same files. Four
+  `save-safety` tests first failed because my run lacked the dev server on port
+  5173. They passed with the project's config.
+- I did not run the new tests against the old source.
+
+## Not a defect in this commit
+
+With under about 50 s of hover fuel at 25 m, Settle −0.5 runs dry before
+touchdown (4 of 4, 33 to 103 kg). Approach first, then Settle, landed with 68
+and 103 kg. The landing panel already gave the same Settle advice.
+
+## Not tested
+
+- Climbing out at speed in the middle of braking. My run had already reached
+  the hover by then.
+- Low hover and Settle on Earth. The rig could not load its terrain.
+- Native phones, screen readers and real browser text-size settings.
+- Sign out against R05's expired session, which the builder also left open.
+- Transfer browser flights with rewards at risk.
+
+Sandbox `bx_4tpnhztg`: stopped. No source was changed, committed or pushed.
