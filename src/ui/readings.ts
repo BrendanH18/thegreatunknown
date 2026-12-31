@@ -103,11 +103,8 @@ export function attachScrollCue(
   const resolve = typeof getScroller === 'function' ? getScroller : () => getScroller
   const refresh = () => {
     const scroller = resolve()
-    const ownHeight = scroller.contains(cue) && !cue.hidden ? cue.offsetHeight : 0
-    const fitsWithoutCue = scroller.scrollHeight - ownHeight <= scroller.clientHeight + 1
     const hidden =
       scroller.clientHeight <= 0 ||
-      fitsWithoutCue ||
       scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 1
     if (cue.hidden !== hidden) cue.hidden = hidden
   }

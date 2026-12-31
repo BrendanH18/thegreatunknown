@@ -12,20 +12,13 @@
     align-self: center;
     font-size: 18px;
   }
-  & .forecastBar {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 8px;
-    flex: none;
-    max-height: 40%;
-    overflow: auto;
-    margin-bottom: 6px;
-  }
   & .forecast {
     color: var(--accent);
     overflow-wrap: anywhere;
-    min-width: 0;
+    margin-bottom: 6px;
+    flex: none;
+    max-height: 40%;
+    overflow: auto;
   }
   & .model {
     color: var(--ice);
@@ -100,18 +93,8 @@
     padding-block: 12px;
   }
   & .editor {
-    flex: 1 1 auto;
-    min-height: 0;
     overflow: auto;
     overscroll-behavior: contain;
-  }
-  & .scrollHint {
-    flex: none;
-    white-space: nowrap;
-    font-size: 13px;
-    color: var(--ice);
-    pointer-events: none;
-    user-select: none;
   }
   & .lunar {
     margin-top: 6px;
@@ -617,10 +600,6 @@
     }
   }
   @media (max-height: 355px), (max-height: 600px) and (orientation: portrait) {
-    &:has(.lesson:is([data-stage='compare'], [data-stage='consent'], [data-stage='done']))
-      .forecastBar {
-      display: none;
-    }
     & .altitudeDetail,
     & .approval {
       line-height: 1.2;

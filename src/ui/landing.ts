@@ -27,6 +27,7 @@ import { modal } from './movementKeys'
 import { attachScrollCue, measure, writeReading } from './readings'
 import landingStyles from './landing.css?inline'
 import expeditionStyles from './expedition.css?inline'
+import cueStyles from './scrollCue.css?inline'
 
 const axes = ['vertical', 'east', 'north'] as const
 const driftAdvice = 'Reduce drift below 0.5 m/s'
@@ -105,7 +106,6 @@ export function createLandingPanel(
       </button>
       <small class="ldPausedLabel">Paused</small>
     </div>
-    <div class="scrollHint" aria-hidden="true" hidden>More ↓</div>
     <div class="ldReadings">
       <div class="ldMotion" role="group" aria-label="Pad gap and speeds relative to the ground">
         <div><small>Pad gap</small><b></b> <span></span></div>
@@ -161,11 +161,12 @@ export function createLandingPanel(
     <div class="ldNote"></div>
     <div class="ldHelp"></div>
     <button class="ldLog" aria-label="Field log" aria-haspopup="dialog" hidden></button>
-    </div>`
+    </div>
+    <div class="scrollCue" aria-hidden="true" hidden>More ↓</div>`
   // A retried module request must also recover its styles. The deck owns
   // the node, including when a replacement flight retires this panel.
   const style = document.createElement('style')
-  style.textContent = landingStyles + '\n' + expeditionStyles
+  style.textContent = [landingStyles, expeditionStyles, cueStyles].join('\n')
   deck.prepend(style)
   root.append(deck)
   const lifetime = new AbortController()
@@ -207,9 +208,9 @@ export function createLandingPanel(
       const overflow = getComputedStyle(deck).overflowY
       return overflow === 'auto' || overflow === 'scroll' ? deck : tools
     },
-    find('.scrollHint'),
+    find('.scrollCue'),
     lifetime.signal,
-    [deck, tools, find('.ldCommands'), find('.ldAdjust')],
+    [deck, readings, tools, ...tools.querySelectorAll<HTMLElement>(':scope > *')],
   )
   const modeRow = find('.ldModes'),
     auto = button('Auto')

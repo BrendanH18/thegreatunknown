@@ -13,6 +13,7 @@ import type { SaveDetails } from '../game/saveDetails'
 import type { Service } from '../game/sandbox'
 import { solarSystem } from '../universe'
 import styles from './flightMenu.css?inline'
+import cueStyles from './scrollCue.css?inline'
 import { attachSpotCopy } from './copySpot'
 import { attachTransfers, type TransferMenu } from './flightCloud'
 import { attachScrollCue, write } from './readings'
@@ -111,7 +112,6 @@ const template = `
 <div class="autosave" role="status" aria-atomic="true"></div>
 <div class="notice" tabindex="-1" role="status" aria-atomic="true"></div>
 <nav aria-label="Manage flights"><button aria-pressed="true">Saved flights</button><button aria-pressed="false">New flight</button><button aria-pressed="false">Landing</button></nav>
-<div class="scrollHint" aria-hidden="true" hidden>More ↓</div>
 <section aria-label="On this device">
   ${modes
     .map(
@@ -177,6 +177,7 @@ const template = `
   <p class="tip"></p>
   <button class="primary practiceStart">Practice landing</button>
 </section>
+<div class="scrollCue" aria-hidden="true" hidden>More ↓</div>
 <dialog class="review" role="alertdialog">
   <h3></h3><p></p><p class="risk" hidden></p>
   <div class="line"><button autofocus>Cancel</button><button class="primary accept"></button></div>
@@ -347,7 +348,7 @@ export function createFlightMenu(
   menu.ariaLabel = 'Flight menu'
   menu.innerHTML = template
   const style = document.createElement('style')
-  style.textContent = styles
+  style.textContent = styles + cueStyles
   menu.prepend(style)
   const find = (selector: string) => menu.querySelector<HTMLElement>(selector)!
   const button = (selector: string) => menu.querySelector<HTMLButtonElement>(selector)!
@@ -422,7 +423,7 @@ export function createFlightMenu(
   }))
   const lifetime = new AbortController()
   const { signal } = lifetime
-  attachScrollCue(menu, find('.scrollHint'), signal, [
+  attachScrollCue(menu, find('.scrollCue'), signal, [
     menu,
     find('section'),
     find('.newFlight'),

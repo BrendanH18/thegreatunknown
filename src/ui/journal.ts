@@ -7,6 +7,7 @@ import { tabCycle } from './tabCycle'
 import { upgrades } from './upgrades'
 import styles from './journal.css?inline'
 import plateStyles from './fieldPlate.css?inline'
+import cueStyles from './scrollCue.css?inline'
 
 const template = `
 <header class="line">
@@ -47,7 +48,7 @@ const template = `
   <p class="rank"></p>
   <div class="offers"></div>
 </div>
-<div class="scrollHint" aria-hidden="true" hidden>More ↓</div>
+<div class="scrollCue" aria-hidden="true" hidden>More ↓</div>
 <dialog><h3></h3><p></p>
   <label>New alias<input maxlength="128" autocomplete="off" spellcheck="false"></label>
   <div class="hint" role="status"></div>
@@ -62,7 +63,7 @@ export function createJournal(host: HTMLElement, dispatch: Dispatch) {
   menu.ariaLabel = 'Flight journal'
   menu.innerHTML = template
   const style = document.createElement('style')
-  style.textContent = styles + plateStyles
+  style.textContent = styles + plateStyles + cueStyles
   menu.prepend(style)
   const find = <T extends HTMLElement = HTMLElement>(selector: string) =>
     menu.querySelector<T>(selector)!
@@ -88,7 +89,7 @@ export function createJournal(host: HTMLElement, dispatch: Dispatch) {
   const narrow = matchMedia('(max-width: 700px)')
   const lifetime = new AbortController()
   const { signal } = lifetime
-  const scrollCue = attachScrollCue(find('.store'), find('.scrollHint'), signal, [find('.offers')])
+  const scrollCue = attachScrollCue(find('.store'), find('.scrollCue'), signal, [find('.offers')])
   let sample: JournalSample | undefined
   let pending: { action: Request; source: HTMLButtonElement } | undefined
   let reading: AbortController | undefined

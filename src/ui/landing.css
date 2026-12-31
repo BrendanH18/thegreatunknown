@@ -175,17 +175,6 @@
       color: var(--ice);
     }
   }
-  & > .scrollHint {
-    flex: none;
-    order: 3;
-    text-align: right;
-    padding: 2px var(--pad);
-    font-size: 12px;
-    color: var(--ice);
-    border-top: 1px solid var(--line);
-    pointer-events: none;
-    user-select: none;
-  }
   & .ldReadings {
     box-sizing: border-box;
     flex: none;

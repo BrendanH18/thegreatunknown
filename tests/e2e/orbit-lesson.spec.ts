@@ -3,6 +3,7 @@ import { advance, installClock } from '../lunar/clock'
 import { reachable, snap } from '../m6-onboarding/view'
 import { flightStorage } from './flightStorage'
 import { lowDetail } from './lowDetail'
+import { expectCue } from './scrollCue'
 
 test.use({ hasTouch: true, viewport: { width: 390, height: 844 } })
 
@@ -400,14 +401,68 @@ test('skipping the lesson keeps the Orbit title, primary return button and scrol
   await expect(chart.locator('header h2')).toHaveText('Orbit planner')
   const back = chart.locator('header > button')
   await expect(back).toHaveCSS('background-color', 'rgb(135, 243, 227)')
-  const cue = chart.locator('.scrollHint')
-  const editor = chart.locator('.editor')
-  const overflows = await editor.evaluate((el) => el.scrollHeight > el.clientHeight + 1)
-  if (overflows) {
-    await expect(cue).toBeVisible()
-    await editor.evaluate((el) => {
-      el.scrollTop = el.scrollHeight
-    })
-    await expect(cue).toBeHidden()
+  for (const [width, height] of [
+    [390, 844],
+    [320, 480],
+    [320, 568],
+    [360, 670],
+    [844, 390],
+    [880, 540],
+    [1024, 610],
+    [1280, 800],
+  ] as const) {
+    await page.setViewportSize({ width, height })
+    const editor = chart.locator('.editor')
+    await editor.evaluate((el) => el.scrollTo(0, 0))
+    await expectCue(chart, '.editor', `${width}×${height}`)
+    await editor.evaluate((el) => el.scrollTo(0, el.scrollHeight))
+    const end = await expectCue(chart, '.editor', `${width}×${height} end`)
+    expect(end.shown).toBe(false)
   }
+})
+
+test('chart lettering contrasts with a forced theme and follows a change of theme', async ({
+  page,
+  browserName,
+}) => {
+  test.skip(browserName === 'webkit', 'WebKit has no forced colours')
+  await page.emulateMedia({ forcedColors: 'active', colorScheme: 'light' })
+  await page.setViewportSize({ width: 1366, height: 768 })
+  await lowDetail(page)
+  await page.goto('/play?mode=sol')
+  await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', { timeout: 30_000 })
+  await page.locator('.lessonSkip').click()
+  await page.keyboard.press('m')
+  const canvas = page.locator('.tgu-orbit canvas')
+  await expect(canvas).toHaveAttribute('aria-description', /per ring/)
+  // Count light and dark ink at the scale, and light ink over the body's name.
+  const ink = () =>
+    canvas.evaluate((el: HTMLCanvasElement) => {
+      const g = el.getContext('2d')!
+      const dpr = el.width / el.clientWidth
+      const count = (x: number, y: number, w: number, h: number, light: boolean) => {
+        const { data } = g.getImageData(x * dpr, y * dpr, w * dpr, h * dpr)
+        let n = 0
+        for (let i = 0; i < data.length; i += 4) {
+          const mean = (data[i]! + data[i + 1]! + data[i + 2]!) / 3
+          if (data[i + 3]! > 200 && (light ? mean > 180 : mean < 75)) n++
+        }
+        return n
+      }
+      const { clientWidth: w, clientHeight: h } = el
+      return {
+        name: count(w / 2 - 30, h / 2 - 10, 60, 20, true) > 40,
+        light: count(w - 120, h - 34, 106, 26, true) > 40,
+        dark: count(w - 120, h - 34, 106, 26, false) > 40,
+      }
+    })
+  const onLight = { name: true, light: false, dark: true }
+  const onDark = { name: true, light: true, dark: false }
+  await expect.poll(ink).toEqual(onLight)
+  await page.emulateMedia({ forcedColors: 'active', colorScheme: 'dark' })
+  await expect.poll(ink).toEqual(onDark)
+  await page.emulateMedia({ forcedColors: 'active', colorScheme: 'light' })
+  await expect.poll(ink).toEqual(onLight)
+  await page.emulateMedia({ forcedColors: 'none', colorScheme: 'light' })
+  await expect.poll(ink).toEqual(onDark)
 })

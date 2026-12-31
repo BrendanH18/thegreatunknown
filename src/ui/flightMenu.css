@@ -121,14 +121,6 @@
     align-items: center;
     gap: 10px;
   }
-  & .scrollHint {
-    text-align: right;
-    padding: 2px var(--pad) 0;
-    font-size: 13px;
-    color: var(--ice);
-    pointer-events: none;
-    user-select: none;
-  }
   & .line[hidden] {
     display: none;
   }

@@ -4,6 +4,7 @@ import { missionPatch, rankPatch } from './missionArt'
 import { adaptAutopilotPath, attachScrollCue, onAutopilotPathChange } from './readings'
 import { tabCycle } from './tabCycle'
 import styles from './missionPanel.css?inline'
+import cueStyles from './scrollCue.css?inline'
 
 const sections = ['Active', 'Board', 'Returns', 'Reports', 'Rank'] as const
 type Section = (typeof sections)[number]
@@ -26,7 +27,7 @@ const template = `
   </aside>
   <article tabindex="0"></article>
 </div>
-<div class="scrollHint" aria-hidden="true" hidden>More ↓</div>`
+<div class="scrollCue" aria-hidden="true" hidden>More ↓</div>`
 
 function node<K extends keyof HTMLElementTagNameMap>(tag: K, text = '', className = '') {
   const item = document.createElement(tag)
@@ -147,7 +148,7 @@ export function createMissionPanel(
   const modal = node('dialog', '', 'mission-office')
   modal.ariaLabel = 'Missions'
   modal.innerHTML = template
-  modal.prepend(node('style', styles))
+  modal.prepend(node('style', styles + cueStyles))
   const back = modal.querySelector<HTMLButtonElement>('header button')!
   const nav = modal.querySelector('nav')!
   const status = modal.querySelector<HTMLElement>('.notice')!
@@ -161,7 +162,7 @@ export function createMissionPanel(
   const lifetime = new AbortController()
   const scrollCue = attachScrollCue(
     article,
-    modal.querySelector<HTMLElement>('.scrollHint')!,
+    modal.querySelector<HTMLElement>('.scrollCue')!,
     lifetime.signal,
   )
   onAutopilotPathChange(() => {

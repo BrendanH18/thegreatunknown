@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { expectCue } from './scrollCue'
 import { touchViewport } from './touch'
 
 // The mouse and touch sequences can each pass 100 s on a slow CI runner.
@@ -165,5 +166,46 @@ test.describe('touch menus', () => {
     // At 1366px Autopilot shows its own label, so the path starts directly with Autopilot.
     await page.setViewportSize({ width: 1366, height: 768 })
     await expect(objective).toHaveText('Autopilot → Fly to… → Moon')
+  })
+
+  test('the More cue floats over the landing tab, missions and upgrades', async ({ page }) => {
+    const tap = (name: string) => page.getByRole('button', { name, exact: true }).tap()
+    const skip = page.locator('.lessonSkip')
+    if (await skip.isVisible().catch(() => false)) await skip.tap()
+    let shown = 0
+    for (const [item, dialog, scroller] of [
+      ['New & saved flights', '.flight-menu', '.flight-menu'],
+      ['Missions', '.mission-office', 'article'],
+      ['Upgrades', '.flight-journal', '.store'],
+    ] as const) {
+      await page.setViewportSize({ width: 390, height: 844 })
+      await tap('Flights')
+      await tap(item)
+      const panel = page.locator(dialog + '[open]')
+      await expect(panel).toBeVisible()
+      if (item === 'New & saved flights') await tap('Landing')
+      if (item === 'Missions') await panel.locator('.choices button').first().tap()
+      const list = item === 'New & saved flights' ? panel : panel.locator(scroller)
+      await expect(list).toBeVisible()
+      for (const [width, height] of [
+        [320, 480],
+        [360, 640],
+        [360, 670],
+        [844, 390],
+        [880, 540],
+        [1280, 800],
+      ] as const) {
+        const name = `${item} ${width}×${height}`
+        await page.setViewportSize({ width, height })
+        await list.evaluate((el) => el.scrollTo(0, 0))
+        const top = await expectCue(panel, scroller, name)
+        if (top.shown) shown++
+        await list.evaluate((el) => el.scrollTo(0, el.scrollHeight))
+        expect((await expectCue(panel, scroller, name + ' end')).shown).toBe(false)
+      }
+      await page.keyboard.press('Escape')
+      await expect(panel).toHaveCount(0)
+    }
+    expect(shown).toBeGreaterThan(6)
   })
 })

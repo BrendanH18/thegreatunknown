@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { reachable } from '../m6-onboarding/view'
 import { open } from './lowDetail'
+import { expectCue } from './scrollCue'
 
 test.use({ hasTouch: true })
 
@@ -188,53 +189,70 @@ for (const landing of [false, true]) {
   })
 }
 
-test('landing scroll cue never shifts header buttons and hides at the bottom across phone sizes', async ({
-  page,
-}) => {
-  test.setTimeout(120_000)
-  await open(page, '/play?seed=1&body=moon&lat=15&lon=112')
-  const deck = page.locator('.landingDeck:visible')
-  await expect(deck.locator('.ldBody')).toHaveText('Moon')
-  const cue = deck.locator('.scrollHint')
-  const snapshotHeader = () =>
-    deck.evaluate((el) => {
-      const box = el.getBoundingClientRect()
-      const controls = ['.ldFold', '.ldMark', '.ldCut', '.ldClose'].map((sel) => {
-        const r = el.querySelector(sel)!.getBoundingClientRect()
-        return {
-          sel,
-          x: Math.round(r.x * 10) / 10,
-          y: Math.round(r.y * 10) / 10,
-          w: Math.round(r.width * 10) / 10,
-          h: Math.round(r.height * 10) / 10,
-          inside: r.left >= box.left - 1 && r.right <= box.right + 1,
-        }
-      })
-      return controls
-    })
-  for (const [width, height] of [
-    [568, 320],
+for (const sizes of [
+  [
     [320, 480],
-    [360, 640],
+    [320, 568],
+    [360, 550],
+  ],
+  [
+    [360, 670],
     [390, 844],
+    [568, 320],
+  ],
+  [
     [844, 390],
-  ] as const) {
-    await page.setViewportSize({ width, height })
-    await deck.evaluate((el) => {
-      el.scrollTop = 0
-      el.querySelector('.ldTools')!.scrollTop = 0
-    })
-    await expect(cue).toBeVisible()
-    const atTop = await snapshotHeader()
-    for (const c of atTop) expect(c.inside, `${width}x${height} ${c.sel}`).toBe(true)
-    await deck.evaluate((el) => {
-      const tools = el.querySelector('.ldTools')!
-      const overflow = getComputedStyle(el).overflowY
-      const scroller = overflow === 'auto' || overflow === 'scroll' ? el : tools
-      scroller.scrollTop = scroller.scrollHeight
-    })
-    await expect(cue).toBeHidden()
-    const atEnd = await snapshotHeader()
-    expect(atEnd, `${width}x${height}`).toEqual(atTop)
-  }
-})
+    [880, 540],
+    [1024, 540],
+  ],
+  [
+    [1024, 610],
+    [1280, 800],
+  ],
+] as const)
+  test(`the landing cue takes no space at ${sizes.map((size) => size.join('×')).join(', ')}`, async ({
+    page,
+  }) => {
+    test.setTimeout(180_000)
+    await page.setViewportSize({ width: sizes[0][0], height: sizes[0][1] })
+    await open(page, '/play?seed=1&body=moon&lat=15&lon=112')
+    const deck = page.locator('.landingDeck:visible')
+    await expect(deck.locator('.ldBody')).toHaveText('Moon')
+    const auto = deck.locator('.ldAuto')
+    const header = () =>
+      deck.evaluate((el) =>
+        ['.ldFold', '.ldMark', '.ldCut', '.ldClose'].map((key) => {
+          const { x, y, width, height } = el.querySelector(key)!.getBoundingClientRect()
+          return [x, y, width, height].map((n) => Math.round(n))
+        }),
+      )
+    const scroll = (end: boolean) =>
+      deck.evaluate((el, end) => {
+        for (const node of [el, el.querySelector('.ldTools')!])
+          node.scrollTop = end ? node.scrollHeight : 0
+      }, end)
+    for (const [width, height] of sizes) {
+      await page.setViewportSize({ width, height })
+      for (const panel of ['Rate', 'Auto']) {
+        const name = `${width}×${height} ${panel}`
+        if (panel === 'Auto') await auto.tap()
+        await expect(auto).toHaveAttribute('aria-expanded', String(panel === 'Auto'))
+        await scroll(false)
+        const scroller = await deck.evaluate((el) =>
+          getComputedStyle(el).overflowY === 'auto' ? '.landingDeck' : '.ldTools',
+        )
+        const top = await expectCue(deck, scroller, name)
+        expect(top.covered, name).toEqual([])
+        // The row of mode buttons keeps its whole height above the fold.
+        if (scroller === '.ldTools')
+          expect.soft(Math.min(...top.modes), name + ' mode buttons').toBeGreaterThan(43)
+        const place = await header()
+        await scroll(true)
+        const end = await expectCue(deck, scroller, name + ' end')
+        expect(end.shown, name + ' end').toBe(false)
+        expect(await header(), name).toEqual(place)
+        await scroll(false)
+        if (panel === 'Auto') await auto.tap()
+      }
+    }
+  })

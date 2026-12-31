@@ -170,16 +170,6 @@
     min-height: 170px;
     background: radial-gradient(ellipse at 80% 0, #15314a, transparent 72%);
   }
-  & .scrollHint {
-    flex: none;
-    text-align: right;
-    padding: 3px var(--pad);
-    font-size: 13px;
-    color: var(--ice);
-    border-top: 1px solid var(--rule);
-    pointer-events: none;
-    user-select: none;
-  }
   & aside,
   & article {
     overflow: auto;
