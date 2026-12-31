@@ -1,5 +1,6 @@
 import { Quaternion, Vector3 } from 'three/webgpu'
 import { troubleAhead } from '../autopilot/flightPlan'
+import { arrivalHeight, jumpArrival } from '../autopilot/orbits'
 import { bodyRotation, relativeState } from '../core'
 import type {
   Body,
@@ -112,25 +113,14 @@ function earthArrival(body: Body, time: number, height: number) {
 export function insertion(system: StarSystem, destination: Destination, time = arrivalTime) {
   if (!destination.available || destination.star.id !== system.star.id)
     throw new RangeError('Unavailable destination')
-  const preferred = system.star.id === 'sun' ? 'earth' : destination.startId
   const tree = createEphemeris(system)
   tree.sample(time)
   const host = tree.sources.find((source) => source.body.id === system.star.id)
   if (!host) throw new Error('Unknown host')
-  for (const source of tree.sources) {
-    const { body, soi } = source
-    if (body.kind === 'star') continue
-    if (preferred ? body.id !== preferred : body.parentId !== system.star.id) continue
-    const height = Math.max(400_000, (body.atmosphere?.top ?? 0) + 100_000)
-    const r = body.radius + height
-    if (r >= 0.3 * soi || (body.rings && r >= body.rings[0])) continue
-    if (
-      tree.sources.some(
-        ({ body: moon, soi: extent }) =>
-          moon.parentId === body.id && moon.orbit && moon.orbit.periapsis - extent <= r,
-      )
-    )
-      continue
+  const source = jumpArrival(tree.sources, destination.startId)
+  if (source) {
+    const { body } = source
+    const height = arrivalHeight(body)
     let ship: Ship
     if (system.star.id === 'sun') ship = earthArrival(body, time, height)
     else {
@@ -144,7 +134,8 @@ export function insertion(system: StarSystem, destination: Destination, time = a
     checkOrbit(system, ship, time)
     return ship
   }
-  if (preferred) throw new RangeError('Home orbit unavailable')
+  if (system.star.id === 'sun' || destination.startId)
+    throw new RangeError('Home orbit unavailable')
   const star = host.body
   const radius = Math.min(
     100 * star.radius,

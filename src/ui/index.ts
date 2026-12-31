@@ -13,7 +13,7 @@ import type {
 import { missedBurn } from '../core/burns'
 import { wholeReading } from '../core/labels'
 import { surfaceReminder } from '../core/landing'
-import { bearingSteps } from '../core/missions'
+import { bearingSteps, climbSteps } from '../core/missions'
 import { burnArmed, complete, flightWarning, returnHint, stationHint } from '../game/guide'
 import { targetName } from '../game/targetName'
 import { controls } from './controls'
@@ -68,16 +68,25 @@ function controlledLanding(landing: LandingDisplay) {
   return !trimRisk(reading, throttle, hover, upright)
 }
 
+// A field mission leaves by a burn from a coast that falls back.
+function leavingAction(planned: boolean, assignment = '') {
+  if (planned) return assignment === bearingSteps.review ? 'Orbit → Review burn' : undefined
+  if (assignment === bearingSteps.plan) return 'Orbit → Survey course'
+  if (assignment.startsWith(climbSteps.sideways)) return climbSteps.sideways
+  if (assignment.endsWith(climbSteps.refuel)) return 'Flights → ' + climbSteps.refuel
+  if (assignment.startsWith(climbSteps.ascend)) return 'Landing → ' + climbSteps.ascend
+  // To orbit refuses until the ship slows or sinks, so name that first.
+  const [first, then] = assignment.split(', then ')
+  if (then === climbSteps.ascend) return first
+}
+
 // These actions are short enough to keep the risk and the remedy on
 // the same line. Never replace another body's forecast or a thrust fault.
 function bearingAction({ assignment, flight, planner, firstBearing }: Session) {
-  if (
-    !firstBearing ||
-    firstBearing.bodyId !== flight.primary.body.id ||
-    planner?.guidance ||
-    flight.controls.throttle
-  )
-    return
+  const { id } = flight.primary.body
+  if (firstBearing && firstBearing.bodyId !== id) return
+  if (planner?.guidance || flight.controls.throttle) return
+  if (!firstBearing) return leavingAction(flight.nodes.length > 0, assignment)
   if (flight.nodes.length) {
     if (flight.ship.fuel && assignment === bearingSteps.review) return 'Orbit → Review burn'
     return
@@ -85,9 +94,7 @@ function bearingAction({ assignment, flight, planner, firstBearing }: Session) {
   // A reading needs no propellant. At warp the mission asks for 1×
   // before it checks the selected target.
   if (assignment?.endsWith('Return to 1× to scan'))
-    return flight.target?.body.id === firstBearing.bodyId
-      ? 'Return to 1× to scan'
-      : bearingSteps.target
+    return flight.target?.body.id === id ? 'Return to 1× to scan' : bearingSteps.target
   if (assignment?.endsWith(bearingSteps.scan)) return 'Scan at 1×'
   if (assignment?.endsWith(bearingSteps.target)) return bearingSteps.target
   if (!flight.ship.fuel) return

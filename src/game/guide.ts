@@ -1,4 +1,4 @@
-import { floorRadius, strays } from '../autopilot/orbits'
+import { departureProblem, floorRadius, strays } from '../autopilot/orbits'
 import type { Flight, Journal, PortId, Session } from '../core/contracts'
 import { portIds } from '../core/ports'
 import { engineExhaust } from '../ship/burn'
@@ -545,6 +545,15 @@ export function surveyMoonPlan(f: Flight, j: Journal, moon: (typeof surveyMoons)
   return `Fly to… → ${moon.name}. Only go if two fares remain (${fuelLabel(fare)} each). ${action} for Jump drive 1, then jump out and back to Sol.`
 }
 
+const roundFirst = 'Autopilot → Change altitude, then Earth'
+
+/** Whether Fly to would leave from this orbit without rounding it out first. */
+function canDepart({ primary, orbit, reliefBound }: Flight) {
+  const { body } = primary
+  const hazard = body.radius + Math.max(body.atmosphere?.top ?? 0, reliefBound ?? 0)
+  return !departureProblem(primary, orbit, hazard, floorRadius(body, null))
+}
+
 function backToEarth(f: Flight, j: Journal, range: number, status: SurveyStatus) {
   const { primary, target, orbit, ship, station } = f
   const { id, parentId } = primary.body
@@ -568,6 +577,7 @@ function backToEarth(f: Flight, j: Journal, range: number, status: SurveyStatus)
     if (parentId !== 'sun') return 'Return to the parent planet'
     if (id === 'mars' && ship.fuel < 9000) return 'Check fuel · Flights → Space stations'
     if (!hasFuel) return 'Check fuel reserve'
+    if (target?.body.id === 'earth' && !canDepart(f)) return roundFirst
     return target?.body.id === 'earth' ? 'Check Autopilot → Fly to… → Earth' : 'Target Earth'
   }
 
@@ -694,13 +704,16 @@ export function instruction(
     bound &&
     lunarOrbit &&
     orbit.apoapsis < lunarOrbit.periapsis - target.soi
-  if (!forecast && !f.nodes.length && hasFuel && belowMoon) return 'Autopilot → Fly to… → Moon'
+  if (!forecast && !f.nodes.length && hasFuel && belowMoon)
+    return canDepart(f) ? 'Autopilot → Fly to… → Moon' : 'Autopilot → Change altitude, then Moon'
   // Nothing brings a ship parked at the Moon home by itself. Quotes from
   // there fit in half a tank, below which fuelStation suggests service.
   if (!forecast && !f.nodes.length && destination === 'earth' && captured)
     return ship.fuel < 9000
       ? 'Check fuel · Flights → Space stations'
-      : 'Autopilot → Fly to… → Earth'
+      : canDepart(f)
+        ? 'Autopilot → Fly to… → Earth'
+        : roundFirst
   if (!forecast)
     return destination === 'earth' ? 'Track Earth range for return' : 'Track range to the Moon'
   const closest = approachOf(f, forecast)

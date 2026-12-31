@@ -3,6 +3,7 @@ import type {
   Discovery,
   FieldSample,
   Flight,
+  GravitySource,
   Mission,
   MissionBoard,
   MissionBrief,
@@ -19,6 +20,7 @@ import { boardingRadius, coordinates, sampleLimit, samplingRadius } from '../cor
 import {
   baselineDegrees,
   bearingSteps,
+  climbSteps,
   missionDone,
   missionPlans,
   nextPort,
@@ -26,17 +28,25 @@ import {
   sampleAngle,
   transectDegrees,
 } from '../core/missions'
-import { highOrbitAltitude, highOrbitFeeKg, pilotRange, portNames } from '../core/ports'
+import { highOrbitAltitude, highOrbitFeeKg, pilotRange, portIds, portNames } from '../core/ports'
+import { departureProblem, floorRadius, parkingRadius } from '../autopilot/orbits'
+import { firstHop, hopBetween, leastTransfer } from '../autopilot/route'
 import { apsisSpeed } from '../physics/kepler'
 import { inner, norm } from '../physics/vectors'
+import { engineExhaust } from '../ship/burn'
 import { needsSurveyTurn, orbitStep } from './missionBearing'
 import {
-  canAffordAscent,
-  gentleClimb,
+  aboveGround,
+  ascentStep,
+  canReturn,
+  climbSchedule,
   gentleLabel,
+  jumpLeadsBack,
   launchAdvice,
+  orbitOutOfReach,
   returnRoute,
   returnWarning,
+  service,
 } from './missionLaunch'
 import { canCoastForReading, inOrbit, separation } from './missionOrbit'
 import { canScanAboveAir, missionOffers, needsReturnPlan } from './missionOffers'
@@ -404,6 +414,8 @@ export function buildMissionBoard(
         warning =
           ' For a lunar round trip, refuel at Far Lantern, move clear and use Autopilot → Change altitude to reach a 104 km orbit.'
     }
+    if (m && !done && plan.steps[completed] === 'orbit' && outOfRange(scene, bodyId))
+      warning = ` ${destination} is out of range on one tank from here. Choose Abandon mission to take another. The samples stay aboard.`
     if (!done && !climbing && bodyId === 'earth' && kind === 'circuit')
       warning =
         ' Refuel at Meridian and move clear before flying to the Moon. Lunar field missions are available there.'
@@ -456,10 +468,11 @@ function fieldHint(scene: MissionScene, m: Mission) {
         : 'Autopilot → Change altitude to 104 km'
     // Say so again before the pilot leaves orbit.
     if (inOrbit(flight)) {
-      const { via, refuel } = returnRoute(scene)
+      const { via, refuel, engine } = returnRoute(scene)
       if (via === 'none') return 'Don’t land · No way back to orbit'
       if (refuel) return 'No return to orbit on this fuel · See Missions'
-      if (via === 'jump') return 'No return to orbit on one tank · See Missions'
+      if (via !== 'orbit' || engine > scene.journal.upgrades.engine)
+        return 'No return to orbit on one tank · See Missions'
     }
     if (camp) return `Land at least ${transectDegrees}° from camp`
     if (landingOpen) return 'Land on clear ground to collect a sample'
@@ -474,6 +487,67 @@ function fieldHint(scene: MissionScene, m: Mission) {
     if (angle < transectDegrees) return `Too close · Sample at least ${transectDegrees}° away`
   }
   return walk.canSample ? 'Collect sample' : `Face target · Walk within ${samplingRadius} m`
+}
+
+function ascentHint({ flight }: MissionScene) {
+  const { position, velocity } = flight.ship
+  return ascentStep(flight, inner(position, velocity) / norm(position))
+}
+
+/** Advice for a ship without the fuel for orbit from here. */
+function shortOfOrbit(scene: MissionScene) {
+  const { flight, journal } = scene
+  const { ship, primary } = flight
+  const { x, y, z } = ship.velocity
+  const speed = Math.hypot(x, y, z)
+  const circular = Math.sqrt(primary.body.mu / norm(ship.position))
+  const short = ship.deltaV + speed < circular
+  // Service opens only above the terrain and air. Before the ship has built
+  // up any speed, a full tank is always the better start.
+  if (journal.mode === 'sandbox')
+    return ship.fuel < 18_000 && aboveGround(flight) && (short || speed < circular / 4)
+      ? service
+      : undefined
+  if (!short) return
+  if (!canReturn(scene)) return orbitOutOfReach
+  return 'Galaxy · Jump away and back'
+}
+
+/** Ask for the steps Fly to wants first, rather than a course it refuses. */
+function transferHint({ primary, orbit, sources, reliefBound }: Flight, target: GravitySource) {
+  const { body } = primary
+  const hazard = body.radius + Math.max(body.atmosphere?.top ?? 0, reliefBound ?? 0)
+  // A path that leaves this world can already be on its way there.
+  if (
+    (orbit.apoapsis ?? Infinity) < primary.soi &&
+    departureProblem(primary, orbit, hazard, floorRadius(body, null))
+  )
+    return 'Autopilot → Change altitude, then Fly to…'
+  const from = sources.find((source) => source.body.id === body.id)
+  const to = sources.find((source) => source.body.id === target.body.id)
+  if (from && to && !hopBetween(from, to) && body.kind !== 'star')
+    return 'Autopilot → Fly to the parent planet first'
+  return 'Autopilot → Fly to the target'
+}
+
+/** Whether even an ideal transfer needs more than a tank. Sol has stations on
+ * the way to its outer worlds. */
+function outOfRange({ flight, journal }: MissionScene, id: string) {
+  const { sources, primary, ship } = flight
+  const to = sources.find(({ body }) => body.id === id)
+  const from = sources.find(({ body }) => body.id === primary.body.id)
+  if (!to || !from || from.body.kind === 'star') return false
+  const direct = hopBetween(from, to)
+  if (sources[0]!.body.id === 'sun' && (!direct || portIds.some((port) => port === id)))
+    return false
+  const stop = direct ? to : firstHop(sources, from, to)
+  const parking = stop && parkingRadius(stop, null)
+  if (!parking) return false
+  const have =
+    journal.mode === 'sandbox'
+      ? engineExhaust(journal.upgrades.engine) * Math.log1p(18_000 / ship.dryMass)
+      : ship.deltaV
+  return leastTransfer(sources, from, stop, norm(ship.position), parking) > have
 }
 
 function dockHint({ flight }: MissionScene, id: PortId) {
@@ -592,8 +666,10 @@ export function missionHint(scene: MissionScene): string {
       return `Collect dust within ${dustRange(flight.target.body) / 1000} km`
     if (next === 'discover' && flight.target?.body.id === id) return 'Scan the target when in range'
     if (next === 'dust' && m.kind === 'voyage') return 'Return to the new world for dust'
+    if (next === 'orbit' && outOfRange(scene, id))
+      return 'Out of range on one tank · Abandon mission'
     return flight.target?.body.id === id
-      ? 'Autopilot → Fly to the target'
+      ? transferHint(flight, flight.target)
       : 'Flights → Missions · Set target'
   }
   switch (next) {
@@ -609,16 +685,15 @@ export function missionHint(scene: MissionScene): string {
       if (id !== 'earth') {
         if (needsSurveyTurn(flight)) return orbitStep(flight)
         if (apoapsis === null || apoapsis >= primary.soi) return 'Orbit · Plan a bound path'
-        if (!top) {
-          const up = inner(ship.position, ship.velocity) / norm(ship.position)
-          return canAffordAscent(flight, up)
-            ? 'Auto → To orbit · Clear the terrain'
-            : 'Raise the low point above the terrain'
-        }
-        if (!needsReturnPlan(flight)) return 'Raise the low point above air and terrain'
+        if (!top || !needsReturnPlan(flight))
+          return (
+            ascentHint(scene) ??
+            shortOfOrbit(scene) ??
+            `Raise the low point above ${top ? 'air and ' : 'the '}terrain`
+          )
       }
       if (flight.altitude <= (top ?? 0) || flight.density > 0) {
-        const gentle = gentleClimb(flight)
+        const gentle = climbSchedule(scene)
         if (ship.fuel > 0 && gentle && flight.altitude < gentle.height)
           return 'Level · ' + gentleLabel(gentle)
         const clear = id === 'earth' ? 120 : Math.ceil(top! / 1000)
@@ -627,6 +702,8 @@ export function missionHint(scene: MissionScene): string {
           : 'Out of fuel · Coast clear or reload'
       }
       if (flight.controls.throttle > 0) return 'Cut thrust · Coast above the air'
+      if (!jumpLeadsBack(scene))
+        return ascentHint(scene) ?? shortOfOrbit(scene) ?? climbSteps.sideways + ' to clear the air'
       return scene.journal.mode === 'sandbox'
         ? 'Refuel if needed · Jump away and back'
         : 'Galaxy · Jump away and back'

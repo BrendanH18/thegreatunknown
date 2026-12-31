@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import type { Job, MissionScene, Voyage } from '../../src/core/contracts'
+import type { Job, Mission, MissionScene, Voyage } from '../../src/core/contracts'
 import { emptyShipLog } from '../../src/core/ports'
 import { createRandom } from '../../src/core/random'
 import { arrivalTime } from '../../src/flight/arrival'
@@ -9,6 +9,7 @@ import { insertion } from '../../src/flight/journeyOrbit'
 import { surveyDestinations } from '../../src/flight/surveyDestinations'
 import { createProgression, quoteJump } from '../../src/game'
 import { milestone } from '../../src/game/guide'
+import { buildMissionBoard, missionHint } from '../../src/game/missionBrief'
 import { returnWarning } from '../../src/game/missionLaunch'
 import { missionOffers } from '../../src/game/missionOffers'
 import { dustRange, scanRange } from '../../src/game/payload'
@@ -131,51 +132,95 @@ it('reads on past the first 32 stars once a pilot has used them', async () => {
   }
 })
 
-it('leaves out fieldwork where no ship could land and take off again', async () => {
-  const game = createProgression('unknown', 42)
-  const { voyage } = await survey(game.journal, createRandom(42), jobs, signal)
-  try {
-    const flight = await park(voyage, voyage.home.id)
-    const system = voyage.system(voyage.home)
-    const tree = createEphemeris(system)
-    tree.sample(time)
-    const offers = (name: string, mode: 'unknown' | 'sandbox', jump: number) => {
+it.each([
+  [42, 'World 2', false, false],
+  [42, 'World 6', false, false],
+  // A Sandbox pilot can refuel above the terrain and finish the climb there.
+  // The two-jump trip would end at World 1, a tank and more away.
+  [46, 'World 4', false, 'Use Sandbox refuelling near the top, then Auto → To orbit.'],
+  [42, 'World 1', 'jump away and back.', 'jump away and back.'],
+] as const)(
+  'offers fieldwork on seed %i %s only with a route that ends in orbit there',
+  async (seed, name, exploring, sandbox) => {
+    const game = createProgression('unknown', seed)
+    const { voyage } = await survey(game.journal, createRandom(seed), jobs, signal)
+    try {
+      const flight = await park(voyage, voyage.home.id)
+      const system = voyage.system(voyage.home)
+      const tree = createEphemeris(system)
+      tree.sample(time)
       const primary = tree.sources.find((s) => s.body.name === name)!
       const { id } = primary.body
-      const ship = { ...flight.ship, frameId: id, fuel: 18_000 }
-      const scene: MissionScene = {
-        flight: {
-          ...flight,
-          sources: tree.sources,
-          primary,
-          ship,
-          reliefBound: flightReliefBound(primary.body),
-        },
+      const scene = (mode: 'unknown' | 'sandbox', there: boolean): MissionScene => ({
+        flight: there
+          ? {
+              ...flight,
+              sources: tree.sources,
+              primary,
+              ship: { ...flight.ship, frameId: id, fuel: 18_000 },
+              reliefBound: flightReliefBound(primary.body),
+            }
+          : flight,
         journal: {
           ...game.journal,
           mode,
           visited: [id],
           discoveries: [{ ...discovery, bodyId: id }],
-          upgrades: { ...drive, jump },
+          upgrades: { engine: 3, scanner: 3, shield: 3, jump: 3 },
         },
         shipLog: emptyShipLog(),
         samples: [],
         merit: 0,
         ledger: { active: null, reports: [] },
+      })
+      for (const [mode, route] of [
+        ['unknown', exploring],
+        ['sandbox', sandbox],
+      ] as const) {
+        const there = scene(mode, true)
+        const offered = missionOffers(there, []).local.some((o) => o.kind === 'field')
+        expect(offered && returnWarning(there), mode).toEqual(
+          route && expect.stringContaining(route),
+        )
+        if (name === 'World 1') continue
+        // A pilot who already jumped back has the samples but no way to orbit.
+        const sample = { type: 'sample', bodyId: id, time } as const
+        const active: Mission = {
+          kind: 'field',
+          bodyId: id,
+          systemId: system.star.id,
+          started: time,
+          fromId: id,
+          reference: null,
+          proofs: [
+            { ...sample, index: 0 },
+            { ...sample, index: 1 },
+          ],
+        }
+        const site = {
+          bodyId: id,
+          time,
+          latitude: 0,
+          longitude: 0,
+          altitude: 0,
+          kind: 'vein',
+        } as const
+        const back = {
+          ...scene(mode, false),
+          samples: [site, { ...site, longitude: 0.01 }],
+          ledger: { active, reports: [] },
+        }
+        expect(missionHint(back), mode).toBe('Out of range on one tank · Abandon mission')
+        expect(buildMissionBoard(back, [], '', false).active?.description).toContain(
+          'is out of range on one tank',
+        )
       }
-      const { local } = missionOffers(scene, [])
-      return local.some((o) => o.kind === 'field') && (returnWarning(scene) || 'offered')
+    } finally {
+      voyage.dispose()
+      game.dispose()
     }
-    // To orbit can manage neither world. Upgrades and two short jumps get
-    // a ship off the lighter one. Say so before the pilot accepts.
-    expect(offers('World 2', 'unknown', 0)).toContain('Fit Engine 2 and Jump drive 3')
-    expect(offers('World 6', 'unknown', 0)).toBe(false)
-    expect(offers('World 6', 'unknown', 3)).toBe(false)
-  } finally {
-    voyage.dispose()
-    game.dispose()
-  }
-})
+  },
+)
 
 it('checks both survey ranges on arrival and rejects stellar parking and unavailable stars', async () => {
   const game = createProgression('sandbox', 0)

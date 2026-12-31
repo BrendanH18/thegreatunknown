@@ -1,5 +1,156 @@
 # R03 · Surface missions and the Great Unknown's targets
 
+Two passes. The second answers the independent review (V03) of
+`6950336a` and comes first. The first pass follows as it was written.
+Where they differ, such as on jump routes and offer counts, the second applies.
+
+# Second pass
+
+Base `6950336a`. Saves, mission IDs, merit, proofs, public links and where a
+jump arrives are unchanged.
+
+## What changed
+
+**1. Earth and Moon transfers.** `departureProblem` in `src/autopilot/orbits.ts`
+holds the orbit limits that Fly to checks. Autopilot and the hints now call the
+same function. In an orbit Fly to refuses, the hint reads "Autopilot → Change
+altitude, then Earth", or "then Moon" on the way out. From the reviewer's save,
+Change altitude quotes 624 m/s and is ready to engage.
+
+**2. Only what is left is priced.** `routeWith` in `src/game/missionLaunch.ts`
+charges the full descent from orbit, only the remaining speed on a low
+approach, and nothing for landing on the pads. Where To orbit works, its own
+estimate prices the launch. While checking this I found that a hover near the
+ground used Descend's looser sum, so an offer could vanish after touchdown. A
+regression test covers it.
+
+**3. Two jumps only where they lead back.** `jumpArrival` is the arrival rule
+taken out of `insertion`, which now calls it. The jump route is offered only if
+it arrives at the mission body or a priced transfer from there fits one tank.
+The transfer allows 1.4 times the ideal cost. Real quotes that fit a tank came
+to at most 1.4 times.
+
+- Sandbox has a new route: refuel above the terrain, then To orbit. On Titan the
+  last step is a sideways burn at Ap, since To orbit won't work in its air.
+- A pilot who already jumped away with samples reads "Out of range on one tank ·
+  Abandon mission". Missions explains it and says the samples stay aboard.
+
+**4. Low fuel on the ground.** The board uses the fuel aboard when nothing can
+refuel the ship.
+
+**5. Titan's throttle.** The gentle climb is chosen once, for the pads, and held
+to 120 km.
+
+**6. To orbit's speed limit.** The 60 m/s limit is now one constant used by the
+command and the hint. The hint says "Slow to 60 m/s", "Coast below 20 km" or
+"Rate → Zero rates" before naming To orbit.
+
+**7. The impact warning.** `src/ui/index.ts` keeps "Impact risk" and adds the
+step: "Orbit → Survey course" on small moons, and on longer climbs the refuel,
+To orbit or sideways burn. While To orbit would still refuse, it gives only the
+first step, such as "Slow to 60 m/s". The wording is shared through `climbSteps`.
+
+## Offers, old and new
+
+300 Great Unknown seeds, worlds other than the arrival planet, full tank, Jump
+drive 1 for Exploration ([script](repro/pass2-offers.test.ts.txt),
+[comparison](repro/pass2-offers-compare.py.txt)).
+
+| State | Change | Exploration | Sandbox |
+| --- | --- | ---: | ---: |
+| Orbit | hidden, as before | 404 | 375 |
+| | plain, as before | 934 | 966 |
+| | warned jump → warned, better engine | 32 | – |
+| | warned jump → warned, refuel aloft | – | 314 |
+| | warned jump → hidden | 368 | 82 |
+| | warned jump, as before | – | 1 |
+| Hover at 25 m | hidden, as before | 404 | 363 |
+| | plain, as before | 934 | 966 |
+| | warned jump → plain | 294 | 314 |
+| | warned jump → warned, other route | 52 | 5 |
+| | warned jump → hidden | 54 | 77 |
+| | hidden → warned jump and transfer | – | 12 |
+| | warned jump, as before | – | 1 |
+
+All 300 arrival planets keep the jump offer from orbit and from the hover. In
+Sol with a full tank, only Mercury and Titan change. From orbit a stock ship
+reads "Fit Engine 2" at Mercury instead of the jump. Titan is hidden in
+Exploration, and in Sandbox it names the refuel. The Moon, Mars and the other
+moons have no new warning on a full tank.
+
+## Checked against real flights
+
+These ran the real ship, terrain and landing modules and followed only the
+hints, with 0.1 to 1.5 s of delay at Cut ([script](repro/pass2-hints.test.ts.txt)).
+I flew six of them again on the final source, with the same outcome.
+
+- **Offered, reached orbit with the hull intact:** seed 68 World 3, the heaviest
+  flown at 5.9 km/s surface orbital speed, plus eleven other generated worlds. Also
+  the Moon with 600 kg, Io 900, Mars 4,000, Mercury 3,000 and Titan 17,500 kg.
+  Some of these are the Sandbox refuel route.
+- **Hidden, checked at 19 km with a full tank** ([script](repro/pass2-hidden.test.ts.txt)):
+  To orbit refused seed 58 World 2, needing 7,117 of 6,729 m/s. **Seed 28 World 6
+  did start**, and ended at a 34 km low point with 787 kg and the message "Orbit
+  not safe". Following the hints from its pads failed. It stays hidden, but a
+  skilled pilot could probably finish it.
+- Worlds offered a jump plus a transfer (four seeds, three dates each): Autopilot
+  quoted every transfer as ready.
+
+## Tests
+
+17 tests in the four changed files fail on `6950336a`: 12 in guide, missionBrief
+and m6-destinations, 5 in surfaceSurvey. A few are older tests whose expected
+text was the behaviour under review. "Keeps a plain offer after settling" fails
+there on Callisto only. With just that fix removed from this commit, it fails on
+both the Moon and Callisto.
+
+On the final source:
+
+| Group | Result |
+| --- | --- |
+| Type checks, ESLint, Prettier on changed files, build | clean |
+| `src` | 2,320 passed |
+| `surfaceSurvey` | 36 passed |
+| `m6-destinations`, `m6-progress` | 47 passed |
+| `autopilot`, `m4-ascent`, `m4-return`, `m5-navigation`, `m5-route`, `m5-travel`, `m6-guide`, `m6-onboarding`, `m6-flight` | 133 passed |
+| Top-level `tests/*.test.ts` except `surfaceSurvey`, cloud and host | 541 passed |
+| mission-flight, mission-atlas, atlas, landing-flight, manual-coast in Chromium and WebKit | 36 passed, 2 skipped |
+
+The specs themselves skip two landing-flight tests in WebKit. In an earlier run three
+`landingReserve` tests ran over their 5 s limit while the sandbox was overloaded.
+They passed alone and in the final run.
+
+## Reviewer's saves in the running game
+
+Chromium, `6950336a` against this build.
+
+| Case | Before | After |
+| --- | --- | --- |
+| Moon return, `v03-moon-return` | [Fly to Earth](pass2-before-moon-hud.jpg) | [Change altitude first](pass2-after-moon-hud.jpg), [quote](pass2-after-moon-altitude.jpg) |
+| Grounded, `v03-pad` | [no Ground truth](pass2-before-pad.jpg) | [offered](pass2-after-pad.jpg) |
+| Wrong planet, `v03-world2-after` | [set target](pass2-before-world2-after-hud.jpg) | [abandon](pass2-after-world2-after-hud.jpg) |
+| Titan coast, `v03-titan-coast` | [periapsis only](pass2-before-titan-coast-hud.jpg) | [burn at Ap](pass2-after-titan-coast-hud.jpg), [Missions](pass2-after-titan-coast.jpg) |
+| Rising from Enceladus | [desktop](pass2-before-rising-1280.jpg), [phone](pass2-before-rising-390.jpg) | [desktop](pass2-after-rising-1280.jpg), [phone](pass2-after-rising-390.jpg) |
+
+The shared approaches on seeds 19 and 20 offer Ground truth again. Seed 42
+World 2 no longer does.
+
+## Remaining risks
+
+- **Exploration hides 368 worlds that were offered with a warning.** The old
+  route ended at the wrong planet. The board gives no credit for a longer trip,
+  such as refuelling in Sol first.
+- A few hidden Sandbox worlds sit right at the limit, as seed 28 shows.
+- From orbit the landing is still priced at its ideal cost, so a wasteful
+  descent to a plain offer near the limit can leave too little to launch. The
+  board and hint then say so on the ground.
+- The refuel route needs To orbit started between the highest terrain and 20 km.
+  The hints give the speeds, but it is a narrow window.
+- Titan's last burn is planned by hand in Maps → Orbit.
+- The 1.4 transfer allowance comes from sampled quotes, not a proof.
+
+# First pass
+
 Builder: Claude Opus 5.6. Base `891ea1cc`. Findings M07.1, M07.2, M07.3 and
 M07.4 from [M07](../M07/FINDINGS.md), and M02.1 from the first-flight review,
 added by the lead.

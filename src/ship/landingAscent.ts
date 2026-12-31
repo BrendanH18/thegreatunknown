@@ -16,6 +16,14 @@ import { engineExhaust } from './burn'
 /** To orbit flies through air no denser than this at the ground, in kg/m³. */
 export const assistedAir = 0.02
 
+/** To orbit starts no faster than this, up, down or over the ground, in m/s. */
+export const ascentStartSpeed = 60
+
+/** Whether To orbit can take over at this height and motion. */
+export function canStartAscent(r: number, floor: number, vertical: number, drift: number) {
+  return r <= floor && Math.abs(vertical) <= ascentStartSpeed && drift <= ascentStartSpeed
+}
+
 export function ascentGoal(body: Body, floor: number, ceiling: number) {
   return Math.min(floor + (body.atmosphere ? 40_000 : 20_000), ceiling - 5_000)
 }
@@ -85,7 +93,7 @@ export function createLandingAscent(
     const floor = floorRadius(body, null)
     goal = ascentGoal(body, floor, ceiling)
     if (goal < floor + 5_000) return 'No room for a safe orbit'
-    if (r > floor || Math.abs(vertical) > 60 || Math.hypot(ground.east, ground.north) > 60)
+    if (!canStartAscent(r, floor, vertical, Math.hypot(ground.east, ground.north)))
       return 'Start ascent from rest or a low hover'
     if (upright < 0.9 || norm(ship.angularVelocity) > 0.35) return 'Level the ship before launch'
     if (!(full > gravity)) return 'Too heavy to lift off'

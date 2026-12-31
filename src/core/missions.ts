@@ -40,6 +40,13 @@ export const bearingSteps = {
   approach: 'Auto → Approach',
   approaching: 'Approach in progress',
 } as const
+/** The end of a climb that needs more than one tank. The flight view keeps
+ * these next to an impact warning. */
+export const climbSteps = {
+  refuel: 'Service → Refuel',
+  ascend: 'Auto → To orbit',
+  sideways: 'Orbit · Burn sideways at Ap',
+} as const
 export const transectDegrees = 0.25
 
 export interface MissionPlan {
