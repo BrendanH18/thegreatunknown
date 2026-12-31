@@ -42,10 +42,13 @@ for (const initial of [15_500, 14_400]) {
       return saved
     }
 
-    async function reloadMars(saved: Awaited<ReturnType<typeof savedMars>>) {
+    async function reloadMars(
+      saved: Awaited<ReturnType<typeof savedMars>>,
+      note = 'Saved flight resumed',
+    ) {
       await page.reload()
       await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', ready)
-      await expect(objective).toHaveText('Saved flight resumed')
+      await expect(objective).toHaveText(note)
       await expect(primary).toHaveText('Mars')
       await expect(button('Select target')).toHaveAccessibleDescription('Mars')
       await expect(fuel).toHaveText(Math.round(saved.fuel!) + ' kg')
@@ -130,7 +133,8 @@ for (const initial of [15_500, 14_400]) {
       await expect(page.locator('.flight-menu .autosave')).toContainText('Autopilot off on load')
     await snap(page, 'saved-approach')
 
-    await reloadMars(approach)
+    const interrupted = 'Autopilot off · Re-engage “Fly to Mars” to continue'
+    await reloadMars(approach, oneJump ? undefined : interrupted)
     const { kg: quoted, highPoints } = await flyToMars(true)
     await advance(page, 40_000, '.guidance[data-auto="burning"] .program', 'Capture at Mars')
     await expect(guidance).toContainText('Capture at Mars')
