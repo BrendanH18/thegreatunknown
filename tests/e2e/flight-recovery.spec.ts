@@ -55,6 +55,7 @@ test('First light keeps the warning, the latest approach and a way back after tw
   if (await button(page, 'Resume').isVisible()) await button(page, 'Resume').click()
   await expect(page.locator('.factor')).not.toHaveText('Paused')
   await expect(ended).toBeVisible(ready)
+  await expect(page.locator('.saveWait')).toBeEmpty()
   const rewind = button(page, 'Load earlier checkpoint')
   await expect(rewind).toBeEnabled(ready)
   await expect(rewind).toHaveAccessibleDescription(

@@ -821,7 +821,7 @@ export function connectJourney(
             slot,
             checkpoint,
           )
-          actions.watchSurveySave(progress.surveySave)
+          actions.watchSurveySave(progress.surveySave, progress.saveWhen)
         }
       if (passage.serviceNotice) actions.note(passage.serviceNotice)
       const trip = player && takeTrip(player, voyage.authority)

@@ -106,9 +106,7 @@ test('a shared approach and rejected links leave the existing campaign intact', 
     await expect(page.locator('.landingDeck:visible .ldBody')).toHaveText('Moon', ready)
     await capture(page, 'approach')
     await inspect(page, 'Sandbox', 42)
-    await expect(menu(page).locator('.autosave')).toContainText(
-      'Land or reach open space to autosave',
-    )
+    await expect(menu(page).locator('.autosave')).toContainText('Saves after landing')
     await expect(page).toHaveURL(base + '?seed=42&body=moon&lat=0&lon=0')
     expect(
       await page.evaluate(() =>
