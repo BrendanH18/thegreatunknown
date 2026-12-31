@@ -125,3 +125,4 @@ into repair cards that touch separate files. For a repair:
 | R06 | Astra | Opus | M01.1, M01.2, M01.4 |
 | R07 | Neon | Opus | M10.2, M10.3, M10.4 and its suspicions, M06.2, M12.2 |
 | R08 | Astra | Opus | M08.1 |
+| R09 | Opus | Neon | M11.1, M11.2 |

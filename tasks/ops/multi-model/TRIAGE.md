@@ -51,3 +51,5 @@ goes to a builder. IDs are the card and the finding number in its report.
 | M02.2 The tutorial hides a forecast that ends at the surface and says "Forecast ready" | Fix first | Confirmed in source. The teaching layout hides the forecast line, and a surface contact counts as ready. Added to R04. |
 | M08.1 Practice landing on Ariel starts inside the distant view of the moon, hiding the ship | Fix | Seen in the captures on Low and Medium. The coarse sphere stays up until the ground loads, above the camera. |
 | M08.2 The Great Unknown runs out of Survey targets | Same as M07.4 | Found independently by two models. |
+| M11.1 Earth Return can never be prepared on a slow connection, and retries start over | Fix | Confirmed in source. A 20 second limit covers the whole download, even while data arrives. |
+| M11.2 The loading screen says "You can wait", then gives up | Fix | Confirmed in source. The same kind of limit on each Earth map. |
