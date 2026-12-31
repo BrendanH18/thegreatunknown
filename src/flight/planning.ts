@@ -28,7 +28,7 @@ const alignment = 40
 const turnProblem = {
   late: 'Not enough time to turn · increase T+ for Burn 1 and choose Update burn',
   fuel: 'Not enough fuel to turn and burn',
-  spin: 'Use Stop rotation before planning this burn',
+  spin: 'Spinning too fast · return to flight and use Stop rotation',
 }
 
 // Keep short countdowns (including the first lesson) in real time. Give
@@ -64,7 +64,12 @@ function checkTurn(
   for (let i = 0; i < 30_000; i++) {
     const command = guide.plan(time, 1 / 60, level)
     const phase = guide.stats().phase
-    if (!command) return phase === 'fuel' ? 'fuel' : 'late'
+    if (!command) {
+      if (phase === 'fuel') return 'fuel'
+      // A coast always leaves the same time to turn, so a later burn
+      // doesn't help a ship that can't settle within it.
+      return guide.stats().ignition - now >= alignment ? 'spin' : 'late'
+    }
     if (phase !== 'aligning') return ''
     const { controls, target, seconds } = command
     const profile = pilot.plan(trial, controls, target, level, node)

@@ -340,7 +340,9 @@ export function createTutorial() {
     scheduleBurn(f.ship, node.time, speed, engineExhaust(s.journal.upgrades.engine), 1, schedule)
     // Guidance checks actual pointing and spin through ignition. A fixed
     // alignment allowance here would reject burns the pilot can still fly.
-    return (committed || !late) && schedule.ignition > f.time ? 'saved' : 'late'
+    return (committed || !late || node !== accepted) && schedule.ignition > f.time
+      ? 'saved'
+      : 'late'
   }
 
   function plan(s: Session, editing = false) {

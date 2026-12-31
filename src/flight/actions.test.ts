@@ -927,6 +927,39 @@ it.each([
   },
 )
 
+// The coast to a later burn leaves the ship tumbling, then 40 s to stop and
+// turn. Where the tumble ends decides 4.5 rad/s. No later burn helps 7.5.
+it.each([
+  [4.5, 200, true],
+  [5.5, 200, false],
+  [7.5, 200, false],
+  [7.5, 3600, false],
+])('checks a %f rad/s tumble through the coast to a burn at %i s', (spin, at, flies) => {
+  const r = rig()
+  const { ship, t, play, dispatch, run } = r
+  dispatch({ type: 'panel', panel: 'orbit' })
+  dispatch({ type: 'burn', nodes: [burn(at, 10)] })
+  settle(r)
+  ship.angularVelocity.x = spin
+  dispatch({ type: 'execute' })
+  if (flies) {
+    expect(t.planning.display.coasting).toBe(true)
+    run(65 * 60)
+    expect(t.planning.outcome).toBe('complete')
+  } else {
+    expect(play.read().message).toContain('Stop rotation')
+    expect(t.planning.display.turnTooLate).toBe(false)
+    dispatch({ type: 'panel', panel: 'flight' })
+    dispatch({ type: 'hold', hold: 'damp' })
+    run(30 * 60)
+    dispatch({ type: 'panel', panel: 'orbit' })
+    settle(r)
+    dispatch({ type: 'execute' })
+    expect(t.planning.display.guidance).not.toBeNull()
+  }
+  play.dispose()
+})
+
 it('replaces projected impulses on edit and retarget and never executes stale, late or impossible plans', () => {
   const r = rig()
   const { ship, t, dispatch, play } = r

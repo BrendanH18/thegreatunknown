@@ -560,6 +560,13 @@ it('explains a lost alignment even after an armed burn leaves the chart', () => 
     stage: 'expired',
     title: 'Too late to line up',
   })
+  // The replacement has its own time, even while its forecast is computing.
+  act({ type: 'panel', panel: 'orbit' })
+  act({
+    type: 'burn',
+    nodes: [{ time: ticks.current().time + 60, prograde: 10, normal: 0, radial: 0 }],
+  })
+  expect(read(sample())).not.toBe('late')
   dispose()
 })
 
