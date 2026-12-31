@@ -912,6 +912,11 @@ real seconds to intervene. End the coast 40 simulated seconds before
 ignition and use 1× for alignment and firing. A warning on approach or
 entry into air ends the coast and disarms the plan. The saved copy of
 an unfired countdown has no guidance or temporary attitude hold.
+Before arming, rehearse the turn with the real guidance on a copy of the
+ship, from its attitude and spin when alignment will start. Refuse a burn
+that couldn't settle by ignition and keep the chart paused. Offer a later
+time only when more time would help. Autopilot hands its burns straight to
+live guidance.
 Editing the armed plan cancels its countdown. Require another explicit
 execution after review. Orbit can display an elapsed delay with ≈
 and show the exact delay in Flight model and units. Keep the original
@@ -1834,16 +1839,14 @@ preview flag in the current history entry for one retry. Do not
 reconstruct the rejected location. A normal reload still resumes
 the last flight.
 
-Known campaign tags (`utm_source`, `utm_medium`, `utm_campaign`,
-`utm_content`, `utm_term`, `fbclid`, `gclid`, `msclkid`, `igshid`, `twclid`,
-`gbraid`, `wbraid`, `_gl`, `mc_cid`, `mc_eid` and `mibextid`) still invalidate an
-incoming location.
-`untaggedSpot` may offer **Open clean link** only if every key is unique
-and removing just those tags yields a valid location. For this retry
-alone, inspect at most 512 characters. The discarded tags have a
-separate limit of 256 serialized characters. The clean location still
-has to pass the original 256-character limit. The pilot must
-choose the clean URL and it must pass the usual world and terrain checks.
+Startup drops known campaign tags before `parseSpot` and replaces the
+address with the clean one. Only the exact names in `src/core/spot.ts`
+qualify. An unfamiliar extra still invalidates the location, and
+`untaggedSpot` may offer **Open clean link** for it. The pilot must choose
+that one. Every key has to be unique, and a game option never counts as a
+tag. Inspect at most 512 characters. The clean location still has to pass
+the original 256-character limit and the usual world, terrain and saved
+flight checks. Never show, store or send a tag's value.
 
 Resolve bodies through the seeded authority. Share a circular orbit
 clear of air, rings and child spheres or a validated site 25 m above
@@ -2100,6 +2103,10 @@ before touchdown, `landingWithRewards` directs the pilot to land or
 reach open space. This also applies after the temporary receipt expires.
 Landing does not itself certify a write. A safe flight with an outstanding reward write is
 `pending`.
+`Session.saveWhen()` names an ordinary delay, such as "Saves after this
+burn". It matches the refusal from `saveProblem()`. Show it in the ordinary
+colour only while no earned reward is at risk. An unknown cause returns an
+empty string and stays amber. Never name an event that a save might not follow.
 The HUD asks without taking a checkpoint. A reward earned when the ship
 cannot save gets an unsaved receipt. Keep the warning until the local
 writer verifies a snapshot at or after the latest reward generation.

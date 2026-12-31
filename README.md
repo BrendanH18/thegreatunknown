@@ -135,7 +135,7 @@ After **Continue**, **Load flight** or **New flight**, refreshing that tab check
 
 ## Flight Guides
 
-Share a location from **Flights → New &amp; saved flights → Copy link**. Try [Saturn's rings](https://thegreatunknown.space/play?seed=1&body=saturn), [a lunar approach](https://thegreatunknown.space/play?seed=1&body=moon&lat=15&lon=112), or the [Black Hole Observatory](https://thegreatunknown.space/play?observatory=hole). The link opens a preview without your progress. If a flight already occupies that slot, review it before choosing **Fly here**. Your first change, even selecting a target, can start an autosave. If a site added tracking tags, use **Open clean link** when offered.
+Share a location from **Flights → New &amp; saved flights → Copy link**. Try [Saturn's rings](https://thegreatunknown.space/play?seed=1&body=saturn), [a lunar approach](https://thegreatunknown.space/play?seed=1&body=moon&lat=15&lon=112), or the [Black Hole Observatory](https://thegreatunknown.space/play?observatory=hole). The link opens a preview without your progress. If a flight already occupies that slot, review it before choosing **Fly here**. Your first change, even selecting a target, can start an autosave. The game removes the tags that social sites and newsletters add. If it doesn’t know one, choose **Open clean link**.
 
 <details>
 <summary><b>1. First Flight Tutorial</b></summary>
@@ -343,7 +343,7 @@ If you’re heading into the ground or atmosphere, the game keeps an earlier che
 
 Autosave can keep surveys and samples earned while a manual burn is counting down or lining up. Reloading leaves the plan disarmed. Review it in **Orbit** before you execute it again. Saving waits while the engine fires. If a plan exceeds your remaining Δv, progress still saves, but the unaffordable plan is left out.
 
-**Autosave paused** means new rewards are at risk. You can still scan and collect. If you see **Reload loses rewards**, closing or reloading will take you back to an earlier save. Finish the manoeuvre and wait for **Rewards unsaved** to clear. If a warning stays, check **Flights → New &amp; saved flights** before leaving.
+The save line tells you when a waiting flight saves next, such as **Saves after this burn**. Reloading sooner takes you back to your last save. You can still scan and collect. If you see **Reload loses rewards**, closing or reloading will take you back to an earlier save. Finish the manoeuvre and wait for **Rewards unsaved** to clear. If a warning stays, check **Flights → New &amp; saved flights** before leaving.
 
 If a tab closed with a different flight in progress, compare the interruption and device save. **Keep current flight** moves the interruption to **Preserved copies** and frees space for the next interruption. After you replace the active save, choose **Load restored flight** or load another flight to continue.
 

@@ -1388,3 +1388,18 @@ The [triage](tasks/ops/multi-model/TRIAGE.md) has every finding and reason.
 - Let the homepage's Moon landing link skip the first-flight briefing. The owner
   accepted the exception. The landing explains itself in one line, and the way
   on to Earth offers the lesson.
+- After a crash, make **Try again** gold only when the flight that ended has no
+  save, checkpoint or recovery copy. Never recommend another flight.
+- Say when a flight saves next in the ordinary colour, and keep amber for a
+  real loss or an unknown cause. Name only an event that the save follows.
+- Warn on the path to an escape, while the free tow can still reach the ship.
+  With a moon of the same body as the target, wait until the path is well past
+  it, so that a hand-flown transfer isn't interrupted. Sandbox refuels
+  anywhere and doesn't warn.
+- Rehearse a turn before arming the pilot's own burn. Refuse only what guidance
+  itself would miss.
+- Quote real minutes beside **Engage** as a range at the default coast speed.
+  Seven minutes cover the extra corrections on nearly every trip between moons.
+  Leave the row out when no honest estimate exists.
+- Open shared locations directly when a post adds known campaign tags. Tags
+  are discarded, so only the whole address and the location have a limit.
