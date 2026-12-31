@@ -144,3 +144,16 @@ lines, so another model checks them with the combined build.
 Approved at `1fe2788a` and merged. One minor point: no test covers the wait
 between starting a terrain view and its first complete cut. The builder adds
 that case, since a one-word edit there would bring M08.1 back unnoticed.
+
+## R06 review (V06, Opus)
+
+Changes needed at `07acde60`. All three original findings are fixed.
+
+| Finding | Decision |
+| --- | --- |
+| "Disengage Autopilot" near the ground drops the ship | Fix. The repair caused this. |
+| "Wait for touchdown" from a hover never ends | Fix. |
+| Account & saves ends a flight without naming the rewards at risk | Fix. It is M01.1 by another door. |
+| The Autopilot reminder outlives its use | Fix. |
+| A "this flight only" setting reverts by itself | Fix. The repair caused this. |
+| Same-tab links lose rewards | Leave. Not new, and the flight view warns beforehand. |
