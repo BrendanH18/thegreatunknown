@@ -81,3 +81,18 @@ Neon reached its usage limit at 19:41 on 30 December, before a verdict. Its
 on opening the first page in every case, including plain 404s, which points
 to its proxy, not the game. They count as no result. Scripts are in R09/V09.
 The review starts again on Neon when the limit resets, about 22:30.
+
+## R03 review (V03, Astra)
+
+Changes needed at `6950336a`. M07.1, M07.3 and M07.4 are fixed, M07.2 and
+M02.1 partly. I checked the three must-fix findings in the source.
+
+| Finding | Decision |
+| --- | --- |
+| 1. Earth return names a transfer Autopilot refuses | Fix. `guide.ts` checks capture only, `departureCourse.ts` also refuses eccentricity over 0.9 or an apoapsis over 0.9 of the SOI. |
+| 2. The board charges for a landing already made | Fix. `routeWith` adds the descent whatever the ship's state. |
+| 3. The jump route can end at the wrong planet | Fix. `insertion` always picks Earth or the system's start world, and the route never compares it with the mission body. |
+| 4. Low-fuel Sandbox pads offer impossible missions | Fix with 2. It is the same estimate. |
+| 5. Titan's throttle advice flips halfway up | Fix. It costs 1,900 kg. |
+| 6. To orbit is advised while climbing too fast | Fix. |
+| 7. The HUD drops the Survey course step | Fix. This is the known R03 gap. R02 has finished its own edits to `src/ui/index.ts`. |
