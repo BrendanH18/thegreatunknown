@@ -174,3 +174,9 @@ Approved, no lost flights and no must-fix findings. One more small round:
 | R3. A refused marker is checked again on every pass | Fix. New, up to half the request limit. |
 | R4. A retry that fails again is not announced | Fix. New. |
 | R5. The main late-restore test sometimes fails | Fix. It would make CI unreliable. |
+
+## Integration notes
+
+- `leavingAction` in src/ui/index.ts (R03) says "Landing → To orbit". Use
+  "Landing controls →" as in R07 if it still fits on one line.
+- The journal confirmation needs `adaptAutopilotPath` for R07's engine warning.
