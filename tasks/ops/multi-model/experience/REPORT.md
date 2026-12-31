@@ -68,6 +68,11 @@ Seen in the captures, the source or both.
   way down, Pace 4× warned one second before the ground. (P22)
 - At Mars the board offers a landing without saying that this ship can't climb
   back to orbit. It can still get home by jumping. Flown once. (P21)
+- Earth Return's speed depends on the computer. Its default mode flies up to 64
+  steps per drawn frame, so at 60 frames a second it can run at up to 64×. Not
+  timed on real hardware. (P30)
+- After Earth Return ends, "Close to try again" leads to a refusal. Only a fresh
+  flight works. (P30)
 - Arrow keys do nothing in normal flight, and Settings refuses them. (P32)
 - PENDING: the lesson may accept a burn with too little time to turn. (P32)
 - "Duration" never counts down. Phones draw Earth as an oval in the planner.
@@ -80,7 +85,8 @@ Seen in the captures, the source or both.
 - The hero picture and the first view that matches it.
 - One step at a time with the real control outlined, and a forecast that the
   flight then meets.
-- Quick recovery from a wrong burn or a crash. It doesn't cover an empty tank.
+- Quick recovery from a wrong burn or a crash. It doesn't cover an empty tank or
+  Earth Return.
 - The free tow and refuel in a safe orbit.
 - Special delivery: station, landing, walk and rank in one job.
 - Resume. Separate flights stayed exactly as they were.
@@ -107,6 +113,7 @@ about 0.3 MB a jump, too little to notice. See [the readings](jumps/result.txt).
 - A key for Flights. It would have saved about 60 of 384 key presses.
 - Sideways speed on the touch keys while Rate holds the height.
 - A nose marker in the outside view.
+- A homepage link for Earth Return, once its speed and retry are fixed.
 - A scan of Phobos as the first job at Mars.
 
 ## What only people can answer
