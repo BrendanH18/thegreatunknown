@@ -27,6 +27,7 @@ import { missionPlans } from '../core/missions'
 import { burnArmed, flightWarning } from '../game/guide'
 import type { Helm } from '../core/takeover'
 import { surveyWarpLimit } from '../game/missionBearing'
+import { inOrbit } from '../game/missionOrbit'
 import { targetName } from '../game/targetName'
 import { frameBlocker } from './frameVisibility'
 import { flightLesson, type LessonCampaign } from './lesson'
@@ -47,6 +48,7 @@ const trimNotice = 'Manual · Throttle set · Cut stops thrust'
 const escapePrompt = 'Leaving moon · Press again to warp'
 const groundPrompt = groundAhead + ' · Press again to warp'
 const grazingPrompt = groundAhead + ' · Thrust away from the surface'
+const thrustPrompt = groundAhead + ' · No warp under thrust'
 const assistLock = 'Landing controls · Warp locked at 1×'
 const steeringLock = 'Release flight controls to warp'
 
@@ -305,12 +307,17 @@ export function createActions(t: Ticks, io: IO) {
     t.autopilot?.quote(request, t.current().time, game.journal.upgrades.engine)
     if (request) idleEstimate()
   }
+  /** Cut is safe advice only where the ship keeps flying without its engine. */
+  function assistRefusal(plan: string) {
+    return inOrbit(t.current())
+      ? 'Cut landing controls before ' + plan
+      : 'Landing controls are flying · Reach orbit before ' + plan
+  }
   function engage(request: AutopilotRequest, target?: string) {
     const { autopilot } = t
     if (!autopilot || (session.panel !== 'flight' && session.panel !== 'autopilot'))
       return note('Use the autopilot panel in free flight', 'alert')
-    if (t.landing?.assisted)
-      return note('Cut landing controls before starting the autopilot', 'alert')
+    if (t.landing?.assisted) return note(assistRefusal('starting the autopilot'), 'alert')
     const issue = autopilot.engage(request, t.current().time)
     if (issue) return note(issue, 'alert')
     if (
@@ -424,7 +431,7 @@ export function createActions(t: Ticks, io: IO) {
         t.landing?.local
       )
         return note('Use the orbit planner in free flight', 'alert')
-      if (t.landing?.assisted) return note('Cut landing controls before planning a burn', 'alert')
+      if (t.landing?.assisted) return note(assistRefusal('planning a burn'), 'alert')
       // The key alone never arms a burn that the pilot has not just reviewed.
       if (!chart)
         return note(
@@ -587,7 +594,9 @@ export function createActions(t: Ticks, io: IO) {
         }
         // Slow once before solid ground. Then honour a deliberate fall.
         const ground = rate > 1 && !surveying && t.groundAhead()
-        if (ground === 'warn') return refuseWarp(groundPrompt)
+        // Thrust starts a new fall on every tick, so another press can't confirm it.
+        if (ground === 'warn')
+          return refuseWarp(t.nav.controls.throttle ? thrustPrompt : groundPrompt)
         if (ground && rate > 100) return refuseWarp(groundAhead + ' · Warp limit 100×')
         const hold = t.ship.hold
         if (!t.warp(rate, true)) return refuseWarp('Warp unavailable')
@@ -771,6 +780,8 @@ export function createActions(t: Ticks, io: IO) {
       (!t.autopilot?.engaged && session.message.startsWith(engagementNotice)) ||
       (session.message === escapePrompt && (t.nav.warp > 1 || !escapeNoticeFor)) ||
       (session.message === assistLock && !t.landing?.assisted) ||
+      (session.message === groundPrompt && t.landing?.assisted) ||
+      (session.message === thrustPrompt && !t.nav.controls.throttle) ||
       (session.message === steeringLock && !steering()) ||
       (session.message === pausedHold && !t.nav.paused) ||
       (session.message === landingHold && (t.nav.paused || !t.landing?.assisted)) ||

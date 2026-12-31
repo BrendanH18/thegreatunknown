@@ -209,6 +209,77 @@ it('asks again after a recovery, but not for every press on the same fall', asyn
   expect(warp(2)).toBe(2)
 })
 
+it('never asks for a second press that it would refuse', async () => {
+  const start = await nearSurfaceStart(
+    system,
+    1,
+    { bodyId: 'moon', site: { latitude: 15, longitude: 112 } },
+    undefined,
+    new AbortController().signal,
+  )
+  const { t, play, step, warp } = fly(start.ship, start.time)
+  const deck = t.landing!
+  const says = () => play.present(1, 0).message
+  step(30)
+  deck.command({ type: 'cut' })
+  step(8)
+  warp(2)
+  expect(says()).toBe('Ground ahead · Press again to warp')
+  deck.command({ type: 'rate', vertical: 0, east: 0, north: 0 })
+  expect(says()).not.toContain('Press again')
+  warp(2)
+  expect(says()).toBe('Landing controls · Warp locked at 1×')
+  // Power held by hand makes a new fall on every tick.
+  play.dispatch({ type: 'control', axis: 'throttle', value: 0.2 })
+  step(3)
+  for (let i = 0; i < 3; i++) {
+    expect(warp(2)).toBe(1)
+    expect(says()).toBe('Ground ahead · No warp under thrust')
+    step(3)
+  }
+  play.dispatch({ type: 'control', axis: 'throttle', value: 0 })
+  step(3)
+  expect(says()).not.toContain('Ground ahead')
+  expect(warp(2)).toBe(1)
+  expect(says()).toBe('Ground ahead · Press again to warp')
+  expect(warp(2)).toBe(2)
+})
+
+it.each(['rate', 'level', 'manual'] as const)(
+  'never tells a pilot in %s near the ground to cut the engine for a burn or a trip',
+  async (mode) => {
+    const start = await nearSurfaceStart(
+      system,
+      1,
+      { bodyId: 'moon', site: { latitude: 15, longitude: 112 } },
+      undefined,
+      new AbortController().signal,
+    )
+    const { t, play, step } = fly(start.ship, start.time)
+    step(30)
+    t.landing!.command({ type: 'mode', mode })
+    if (mode === 'manual') t.landing!.command({ type: 'throttle', value: 0.16 })
+    step(8)
+    expect(t.landing!.assisted).toBe(true)
+    const flying = 'Landing controls are flying · Reach orbit before '
+    play.dispatch({ type: 'execute' })
+    expect(play.read().message).toBe(flying + 'planning a burn')
+    play.dispatch({ type: 'engage', request: { program: 'circularize', at: 'periapsis' } })
+    expect(play.read().message).toBe(flying + 'starting the autopilot')
+    expect(t.landing!.assisted).toBe(true)
+  },
+)
+
+it('asks for Cut before a burn once the ship stays up without its engine', () => {
+  const { t, play, step } = fly(above('moon', 20_000))
+  step()
+  t.landing!.command({ type: 'mode', mode: 'level' })
+  step(8)
+  expect(t.landing!.assisted).toBe(true)
+  play.dispatch({ type: 'execute' })
+  expect(play.read().message).toBe('Cut landing controls before planning a burn')
+})
+
 it('asks again once thrust has changed the fall', () => {
   const { t, play, step, warp, climbTo, coast } = fly(above('moon', 200_000, 0.8))
   climbTo(1000)
