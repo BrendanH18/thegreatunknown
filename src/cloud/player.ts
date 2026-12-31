@@ -9,9 +9,16 @@ import {
 import { createPlayerArchive, transferDetails } from '../game/archive'
 import { recoverySlot } from '../game/autosave'
 import type { SaveDetails } from '../game/saveDetails'
-import { ArchiveConflict, conflict } from '../game/archiveStorage'
+import {
+  absent,
+  ArchiveConflict,
+  conflict,
+  connections,
+  isRow,
+  transact,
+} from '../game/archiveStorage'
 import { firstOrbit, guestOrbit } from '../game/firstOrbit'
-import type { SyncState } from '../game/archiveSync'
+import { baseKey, queueSave, type SyncState } from '../game/archiveSync'
 import {
   accountLinks,
   configuration,
@@ -144,9 +151,38 @@ export function createPlayer(openWorld: OpenTransferWorld) {
     return true
   }
 
+  // The restore replaced the slot while its old PUT was still in flight.
+  // Only after that exact PUT is visible, publish the verified restore on
+  // top of it. An unrelated cloud change must still follow normal review.
+  async function requeueRestore(mode: Mode, state: SyncState, head: CloudSave) {
+    if (!namespace || !state.base) conflict()
+    const slot = await player.transfer.summary(mode, signal)
+    if (slot.revision !== state.revision) conflict()
+    const queued = await transact(
+      connections(namespace),
+      mode,
+      signal,
+      { write: true, track: mode, copy: baseKey(mode) },
+      (row, store, revision, base) => {
+        checkPlayer()
+        if (base !== state.base || revision !== slot.revision || !isRow(row)) conflict()
+        store.put(head.id, baseKey(mode))
+        queueSave(store, row, slot, {
+          ...(slot.savedAt && { savedAt: slot.savedAt }),
+          ...(slot.preview && { preview: slot.preview }),
+        })
+      },
+    )
+    if (queued === absent) conflict()
+    return log.state(mode, signal)
+  }
+
   // Only a verified device write queues an upload. Automatic resume can
   // follow a newer cloud version at launch, never mid-flight.
   async function sync(remote: ReturnType<typeof remoteSaves>) {
+    // A concurrent restore can discover expiry while this pass is waiting.
+    // Only a fresh pass can repopulate the signed-out pilot's history.
+    const expired = () => signal.aborted || status === 'signIn'
     try {
       checkPlayer()
       // A reachable game origin can still have navigator.onLine === false
@@ -156,6 +192,7 @@ export function createPlayer(openWorld: OpenTransferWorld) {
       if (status !== 'offline') update('checking')
       const list = await remote.list(signal)
       checkPlayer()
+      if (expired()) return
       // A successful list confirms the connection, even when a slow
       // upload still needs a receipt before we can say "up to date".
       if (status === 'offline') update('checking')
@@ -180,8 +217,13 @@ export function createPlayer(openWorld: OpenTransferWorld) {
           continue
         }
         if (!state.pending) {
-          if (head && head.id !== state.base) issues.set(mode, 'available')
-          continue
+          if (!head || head.id === state.base) continue
+          if (!state.base || !(await log.sent(mode, state, head.digest, signal))) {
+            issues.set(mode, 'available')
+            continue
+          }
+          state = await requeueRestore(mode, state, head)
+          if (!state.pending) continue
         }
         if (head?.digest !== state.pending.digest && (head?.id ?? null) !== state.base) {
           const previous = head && (await log.sent(mode, state, head.digest, signal))
@@ -243,6 +285,7 @@ export function createPlayer(openWorld: OpenTransferWorld) {
         }
       }
       checkPlayer()
+      if (expired()) return
       history = list
       attention = issues
       if (failure) throw failure
@@ -255,7 +298,7 @@ export function createPlayer(openWorld: OpenTransferWorld) {
       if (again === 'routine' && deferRoutine()) again = undefined
       update(priority ?? (again || deferred ? 'pending' : 'synced'))
     } catch (error) {
-      if (signal.aborted) return
+      if (expired()) return
       if (error instanceof SessionChanged) {
         signedOut()
         return
@@ -415,7 +458,10 @@ export function createPlayer(openWorld: OpenTransferWorld) {
         revision: state.revision,
         async apply(s) {
           checkPlayer()
-          const bytes = await remote.download(mode, save, s)
+          const bytes = await remote.download(mode, save, s).catch((error: unknown) => {
+            if (error instanceof SessionChanged) signedOut()
+            throw error
+          })
           checkPlayer()
           const savedAt = flightDate(save)
           return player.transfer.replace(mode, state, bytes, openWorld, s, {

@@ -98,6 +98,10 @@ test('resume the latest clean device, cloud or interruption copy and stop on amb
   expect(recentFlights([device])).toBe(device)
   expect(recentFlights([older, later])).toBe(later)
   expect(recentFlights([device, older, later])).toBeUndefined()
+  const imported = { ...device, startCommit: crypto.randomUUID() }
+  expect(recentFlights([imported, older, later])).toBe(later)
+  expect(recentFlights([imported])).toBe(imported)
+  expect(recentFlights([imported, { ...imported, mode: 'unknown' }])).toBeUndefined()
   expect(recentFlights([device, { ...device, mode: 'sandbox' }])).toBeUndefined()
   expect(recentFlights([later, { ...older, savedAt: later.savedAt! }])).toBeUndefined()
   expect(recentFlights([later, { ...older, source: 'autosave' }])).toBe(later)
@@ -147,6 +151,7 @@ function resume(
     refresh: async () => {},
     initialSync: () => undefined,
     hasBackup: async () => false,
+    commitId: () => undefined,
     details: ({ savedAt }: { savedAt?: number }) => ({ savedAt }),
     archive: { inspect: async (mode: Mode) => ({ mode, revision: 0, seed: null, time: 0 }) },
     autosave: { read: async () => undefined },

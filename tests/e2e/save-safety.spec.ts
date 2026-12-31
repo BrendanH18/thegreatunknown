@@ -35,8 +35,9 @@ const pilot = (page: Page) =>
     localStorage.setItem('tgu-player.https://clerk.example', 'user_A')
     Object.assign(window, {
       Clerk: {
-        user: { id: 'user_A' },
+        user: { id: 'user_A', primaryEmailAddress: { emailAddress: 'pilot@example.com' } },
         session: { id: 'sess_A', getToken: async () => 'local-test' },
+        signOut: async () => sessionStorage.setItem('providerSignOut', 'called'),
         load: async () => {},
       },
     })
@@ -88,14 +89,7 @@ test('a failed upload still offers other cloud saves, and an expired session wit
   await player.evaluate((p) => p.dispose())
 })
 
-test('a quiet sync keeps the pilot’s place, and a newer save retires the restore button', async ({
-  page,
-}) => {
-  let list = [save(2), save(1)]
-  await page.clock.setFixedTime(list[0]!.savedAt)
-  await page.route('**/api/saves', (route) =>
-    route.fulfill({ json: { sol: list, unknown: [], sandbox: [] } }),
-  )
+async function openAccount(page: Page) {
   const player = await pilot(page)
   await player.evaluate(async (player) => {
     const path = '/src/ui/flightCloud.ts'
@@ -108,6 +102,83 @@ test('a quiet sync keeps the pilot’s place, and a newer save retires the resto
     )
     menu.open('sol')
   })
+  return player
+}
+
+test('sign out clears an expired selection and refuses to sign out another active pilot', async ({
+  page,
+}) => {
+  await page.route('**/api/saves', (route) => route.fulfill({ status: 401 }))
+  await openAccount(page)
+  const selection = 'tgu-player.https://clerk.example'
+  const leave = page.getByRole('button', { name: 'Sign out', exact: true })
+  await expect(page.locator('.flight-cloud header p')).toContainText('Sign in again')
+  await page.evaluate(() => {
+    Object.assign(Reflect.get(window, 'Clerk'), { user: { id: 'user_B' } })
+  })
+  await leave.click()
+  await leave.click()
+  await expect(page.locator('.transfer-message')).toContainText('Your session changed')
+  expect(await page.evaluate((key) => localStorage.getItem(key), selection)).toBe('user_A')
+  await page.evaluate(() => {
+    Object.assign(Reflect.get(window, 'Clerk'), { user: null, session: null })
+  })
+  await leave.click()
+  await leave.click()
+  await expect(page).toHaveURL('http://127.0.0.1:5173/')
+  expect(await page.evaluate((key) => localStorage.getItem(key), selection)).toBeNull()
+  expect(await page.evaluate(() => sessionStorage.getItem('providerSignOut'))).toBeNull()
+})
+
+test('an expired restore withdraws the email and cloud history immediately', async ({ page }) => {
+  await page.route('**/api/saves', (route) =>
+    route.fulfill({ json: { sol: [save(2), save(1)], unknown: [], sandbox: [] } }),
+  )
+  await page.route('**/api/saves/sol/*', (route) => route.fulfill({ status: 401 }))
+  const player = await openAccount(page)
+  const panel = page.locator('.flight-cloud')
+  await expect(panel).toContainText('pilot@example.com')
+  await panel.locator('summary').click()
+  await page.getByRole('button', { name: 'Restore this version' }).click()
+  await page.getByRole('button', { name: 'Import save' }).click()
+  await expect(panel).toContainText('Your session changed')
+  await expect(panel.locator('header p')).toHaveText('Sync paused · Sign in again')
+  await expect(panel).not.toContainText('pilot@example.com')
+  await expect(panel.locator('summary')).toHaveCount(0)
+  await expect(panel).not.toContainText('automatically when connected')
+  expect(await player.evaluate((p) => p.attention('sol'))).toBeUndefined()
+  await player.evaluate((p) => p.dispose())
+})
+
+test('the Retry sync result follows automatic recovery and a later outage', async ({ page }) => {
+  let full = true
+  await page.route('**/api/saves', (route) =>
+    full
+      ? route.fulfill({ status: 503 })
+      : route.fulfill({ json: { sol: [], unknown: [], sandbox: [] } }),
+  )
+  const player = await openAccount(page)
+  const message = page.locator('.transfer-message')
+  await page.getByRole('button', { name: 'Retry sync' }).click()
+  await expect(message).toHaveText('Sync paused · Will retry online')
+  full = false
+  await page.evaluate(() => window.dispatchEvent(new Event('online')))
+  await expect(page.locator('.flight-cloud header p')).toHaveText('Cloud up to date')
+  await expect(message).toHaveText('Cloud up to date')
+  await page.evaluate(() => window.dispatchEvent(new Event('offline')))
+  await expect(message).toHaveText('Sync paused · Will retry online')
+  await player.evaluate((p) => p.dispose())
+})
+
+test('a quiet sync keeps the pilot’s place, and a newer save retires the restore button', async ({
+  page,
+}) => {
+  let list = [save(2), save(1)]
+  await page.clock.setFixedTime(list[0]!.savedAt)
+  await page.route('**/api/saves', (route) =>
+    route.fulfill({ json: { sol: list, unknown: [], sandbox: [] } }),
+  )
+  const player = await openAccount(page)
   const history = page.locator('.flight-cloud details')
   const restore = page.getByRole('button', { name: 'Restore from cloud', exact: true })
   await expect(restore).toBeVisible()

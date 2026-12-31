@@ -127,12 +127,38 @@ function describeSlot(details: HTMLElement, item: TransferSlot, choose: boolean)
         ? 'Replaces your account flight'
         : 'Copies the guest flight to your account'
   description.append(action)
-  if (item.cloud && (item.uploads.length === 3 || item.earlierOnly)) {
+  const now = new Date()
+  // Inserts advance through the list, pushing out only the old tail.
+  const removed = item.history.slice(3 - item.uploads.length)
+  if (removed.length) {
     const warning = document.createElement('p')
-    warning.textContent = item.earlierOnly
-      ? 'Adding earlier flights will remove the oldest cloud version for this slot.'
-      : 'Three incoming flights will replace the entire cloud history for this slot.'
+    warning.className = 'replacement'
+    warning.textContent =
+      (item.uploads.length === 3
+        ? 'Three incoming flights will replace the entire cloud history. '
+        : '') +
+      (removed.length === 1
+        ? 'This will remove 1 cloud version, the oldest.'
+        : 'This will remove ' + removed.length + ' cloud versions.')
     description.append(warning)
+    for (const save of removed) {
+      const index = item.history.indexOf(save)
+      const label =
+        index === 0
+          ? 'Latest cloud save'
+          : 'Earlier cloud save' + (item.history.length === 3 ? ' ' + index + ' of 2' : '')
+      const line = document.createElement('p')
+      line.textContent =
+        label +
+        ' · ' +
+        choiceDescription(
+          item.mode,
+          save,
+          item.history.filter((other) => other !== save),
+          now,
+        )
+      description.append(line)
+    }
   }
   const copies = [
     ['Incoming', item.adopt ? item.incoming : item.uploads[0]?.flight],
@@ -140,7 +166,6 @@ function describeSlot(details: HTMLElement, item: TransferSlot, choose: boolean)
     ['Cloud', item.cloud],
   ] as const
   const flights = copies.flatMap(([, flight]) => (flight ? [flight] : []))
-  const now = new Date()
   const previews = new Map<string, string>()
   let matching = false
   for (const [label, flight] of copies) {

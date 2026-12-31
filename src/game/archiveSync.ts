@@ -59,7 +59,9 @@ export function acceptRemote(
   if (base(previous) !== observed.base || !uuid.test(id)) conflict()
   store.put(id, baseKey(mode))
   store.delete(pendingKey(mode))
-  store.delete(sendingKey(mode))
+  // Restoring the current parent can race an already dispatched PUT.
+  // Keep its proof until we know whether it became the next cloud head.
+  if (!observed.pending || observed.base !== id) store.delete(sendingKey(mode))
 }
 
 function decode(previous: unknown, mark: number, head: unknown): SyncState {

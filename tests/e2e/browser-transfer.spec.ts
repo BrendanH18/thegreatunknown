@@ -143,13 +143,22 @@ async function setup(page: Page) {
     game,
     account: guestDb + '/' + owner,
     history: () => storage.history(owner),
-    async publish(text: string) {
+    async publish(text: string, position?: 1 | 2) {
       const { mode, seed, time }: { mode: Mode; seed: number; time: number } =
         JSON.parse(text).header
-      const parent = (await storage.history(owner))[mode][0]?.id ?? null
+      const versions = (await storage.history(owner))[mode]
+      const parent = versions[0]?.id ?? null
+      const history = versions.map((v) => v.id).join(',')
       const result = await storage.save(
         owner,
-        { mode, seed, time, parent, request: randomUUID() },
+        {
+          mode,
+          seed,
+          time,
+          parent,
+          request: randomUUID(),
+          ...(position && { earlier: { history, position } }),
+        },
         await packFlight([Buffer.from(text)]),
       )
       expect(result).not.toBeNull()
@@ -734,7 +743,7 @@ test('skipping a backup keeps the full cloud history and leaves it eligible for 
     await page.goto(pilot.origin + '/account')
     await button(page, transfer).click()
     await expect(panel(page)).toContainText('Adds to earlier versions only')
-    await expect(panel(page)).toContainText('remove the oldest cloud version')
+    await expect(panel(page)).toContainText('remove 1 cloud version, the oldest')
     await expect(panel(page)).toContainText('Incoming · Landed on Moon')
     await button(page, 'Transfer selected').click()
     await expect(panel(page)).toContainText('1 flight uploaded. Skipped Sandbox.')
@@ -747,6 +756,60 @@ test('skipping a backup keeps the full cloud history and leaves it eligible for 
     expect(await pilot.files('sandbox')).toEqual([legacy(6), legacy(5), legacy(4)])
     expect((await flightStorage(page, 'sandbox', true))?.slot.digest).toBeUndefined()
     expect(await flightStorage(page, 'sandbox')).toEqual(guest)
+  } finally {
+    await pilot.close()
+  }
+})
+
+test('a partial transfer names both displaced versions and checks history again on retry', async ({
+  page,
+}) => {
+  const pilot = await setup(page)
+  try {
+    const commitId = randomUUID()
+    await seed(page, [
+      { text: legacy(4), kind: 'backup' },
+      { text: legacy(5), commitId },
+      { text: legacy(6), kind: 'recovery', baseRevision: 0, commitId },
+    ])
+    await pilot.publish(legacy(6).replace('17945.55', '17942.55'))
+    await pilot.publish(legacy(5).replace('"revision":1', '"revision":2'))
+    await page.goto(pilot.origin + '/account')
+    await page.route('**/api/saves/sandbox/earlier', (route) => route.fulfill({ status: 503 }), {
+      times: 1,
+    })
+    await button(page, transfer).click()
+    await button(page, 'Replace account flights').click()
+    await expect(panel(page)).toContainText('Could not finish Sandbox')
+    await button(page, 'Done').click()
+    const before = (await pilot.history()).sandbox
+    expect(before).toHaveLength(3)
+    await button(page, transfer).click()
+    await expect(panel(page)).toContainText('remove 2 cloud versions')
+    await expect(panel(page)).toContainText('Earlier cloud save 1 of 2 ·')
+    await expect(panel(page)).toContainText('Earlier cloud save 2 of 2 ·')
+    await capture(page, 'retry-two')
+    await button(page, 'Cancel').click()
+    expect((await pilot.history()).sandbox).toEqual(before)
+    await button(page, transfer).click()
+    await expect(button(page, 'Replace account flights')).toBeVisible()
+    // A second browser inserted a version behind the same head. The
+    // versions the pilot just agreed to remove are no longer the same.
+    await pilot.publish(legacy(6).replace('17945.55', '17941.55'), 1)
+    const changed = (await pilot.history()).sandbox
+    expect(changed[0]).toEqual(before[0])
+    expect(changed[1]).not.toEqual(before[1])
+    await button(page, 'Replace account flights').click()
+    await expect(panel(page)).toContainText('conflicts')
+    expect((await pilot.history()).sandbox).toEqual(changed)
+    expect(pilot.writes).toHaveLength(2)
+    await button(page, 'Done').click()
+    await button(page, transfer).click()
+    await expect(panel(page)).toContainText('remove 2 cloud versions')
+    await button(page, 'Replace account flights').click()
+    await expect(panel(page)).toContainText('2 flights uploaded.')
+    expect((await pilot.history()).sandbox[0]).toEqual(before[0])
+    expect(await pilot.files('sandbox')).toEqual([legacy(6), legacy(5), legacy(4)])
   } finally {
     await pilot.close()
   }
@@ -1127,7 +1190,15 @@ test('a pilot reviews replacement, cancels and cannot overwrite a changed cloud 
     expect(pilot.writes).toHaveLength(1)
     await button(page, transfer).click()
     await expect(button(page, 'Replace account flights')).toBeVisible()
-    await pilot.publish(legacy(5))
+    // Even after the last history check, the server must guard the head.
+    await page.route(
+      '**/api/saves/sandbox',
+      async (route) => {
+        await pilot.publish(legacy(5))
+        await route.continue()
+      },
+      { times: 1 },
+    )
     const refused = page.waitForResponse((r) => r.status() === 409)
     await button(page, 'Replace account flights').click()
     expect((await refused).request().headers()['if-match']).toBe('"' + head.id + '"')

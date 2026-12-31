@@ -44,6 +44,7 @@ export interface TransferSlot {
   mode: Mode
   incoming: Flight
   uploads: { flight: Flight; position: number }[]
+  history: CloudSave[]
   earlierOnly: boolean
   adopt: boolean
   device?: SaveDetails & { seed: number | null }
@@ -52,7 +53,6 @@ export interface TransferSlot {
 }
 interface Plan extends TransferSlot {
   state: SyncState
-  history: CloudSave[]
   fingerprints: string[]
   outsideHistory: number
 }
@@ -433,6 +433,13 @@ export async function transferFlights(
     for (const { flight, position } of uploads) {
       const row = await reopenGuest(flight)
       await available(mode, state)
+      // Earlier versions can change without moving the head. Check the
+      // entire reviewed order, including inserts already made by this batch.
+      if (history.length) {
+        const current = (await remote.list(signal))[mode]
+        if (current.length !== history.length || current.some((v, i) => v.id !== history[i]!.id))
+          conflict()
+      }
       const published = await remote.upload(
         mode,
         row,

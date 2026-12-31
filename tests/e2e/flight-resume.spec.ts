@@ -1203,6 +1203,38 @@ test('a corrected device clock leaves both flights available without favouring t
   expect(await flightStorage(page, 'sandbox')).toEqual(sandbox)
 })
 
+test('an undated file stays loadable without taking Continue away from the last played flight', async ({
+  page,
+}) => {
+  await page.goto('/play?mode=sandbox')
+  await opened(page)
+  await button(page, 'Select target').click()
+  await button(page, 'Mars').click()
+  await flights(page)
+  await expect.poll(async () => (await flightStorage(page, 'sandbox'))?.slot.target).toBe('mars')
+  await button(page, 'Import & restore').click()
+  await page.locator('.flight-cloud input[type=file]').setInputFiles({
+    name: 'earth.json',
+    mimeType: 'application/json',
+    buffer: readFileSync('tests/fixtures/archive/flight-v3.txt'),
+  })
+  await button(page, 'Import save').click()
+  await expect(page.locator('.transfer-message')).toContainText('saved.')
+  await button(page, 'Back to flights').click()
+  const earth = button(page, 'Load Exploration · Earth')
+  await expect(earth).toHaveAccessibleDescription(/Save date unavailable/)
+  await capture(page, 'imported-date')
+  await page.goto('/')
+  await page.getByRole('link', { name: 'Continue playing' }).first().click()
+  await opened(page)
+  await expect(button(page, 'Select target')).toHaveAccessibleDescription('Mars')
+  await flights(page)
+  await expect(earth).toHaveAccessibleDescription(/Save date unavailable/)
+  await earth.click()
+  await button(page, 'Load flight').click()
+  await expect(button(page, /^Inspect/)).toBeEnabled(ready)
+})
+
 test('let a pilot choose when one release save has no reliable date without rewriting either', async ({
   page,
 }) => {

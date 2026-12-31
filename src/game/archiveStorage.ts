@@ -157,7 +157,7 @@ export function stamp(
   commitId?: string,
   history?: LocalHistory,
 ) {
-  if (savedAt || history?.checkpoint || history?.retry)
+  if (savedAt || commitId || history?.checkpoint || history?.retry)
     store.put(
       { digest, ...(savedAt && { savedAt }), ...(commitId && { commitId }), ...history },
       dateKey(mode),
