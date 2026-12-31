@@ -242,6 +242,8 @@ it, and in Rate that set a climb of 9.5 m/s. The lead confirmed it. Opus makes
 the tag catch the press and scroll its panel.
 It also found that the sound button sits under the view button in short, wide
 windows (1280×480). Opus fixes that in the same round.
+V01's full recheck ended with 366 passes, three expected skips and that single
+blocker. It rechecks the tag once Opus is done.
 
 ## R04 review (V04, Astra)
 

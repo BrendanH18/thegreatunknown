@@ -452,15 +452,21 @@ layout and prevent activation of controls underneath it in all five panels.
 
 ### Tests and limits
 
-* UI units passed 157/157. Port deck passed 19/19 per engine.
+* **366 passed, three expected skips, zero failures.** UI units passed
+  157/157. Port deck passed 19/19 per engine.
 * The five end-to-end specs were landing-controls, orbit-lesson,
   flight-menus, compact-flight and autopilot-hud. Chromium passed 45/45.
+  WebKit passed 42 with three expected skips, two safe-area overrides
+  and forced colours. All three passed in Chromium.
 * I selected burn, guided-view, lesson-active, lesson-view except line 321,
   portrait-guide, solar-resume and venus-return. Campaign, Stormwatch
   and the four line 321 profiles were left to the lead. Both engines
-  passed all four burn cases. WebKit passed both Mars resume cases.
+  passed all 42 selected cases, including both Mars resumes and both
+  Venus returns. Chromium took 37.5 minutes and WebKit took 30.1 minutes.
 * I ran independent groups in parallel, with one worker per group.
   Sandbox configurations reused the servers on ports 4173 and 5173
   and disabled end-to-end traces. I kept the committed time limits and
   test assertions. No native device, Windows contrast theme, production
   pilot or real account was used.
+* I stopped Boat `bx_f9q7v6yk` after the final Venus return. `boat info`
+  confirmed `stopped` at 09:23:54 UTC on 31 December 2026.

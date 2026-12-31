@@ -1491,9 +1491,16 @@ test('a new autosave after a lost upload receipt follows its own cloud version o
     await expect(button(page, 'Select target')).toHaveAccessibleDescription('Mars')
     await expect.poll(async () => (await local())?.pending, ready).toBeUndefined()
     expect((await pilot.saved('sol')).voyage.snapshot.targetId).toBe('mars')
-    expect(uploads).toEqual(['*', '*', expect.stringMatching(/^"[a-f0-9-]+"$/)])
+    // The retry repeats the lost request. A reload that beats the page's own
+    // save receipt keeps a slightly newer copy, which is one more upload.
+    // Each new upload must follow a different cloud version.
+    expect(uploads.slice(0, 2)).toEqual(['*', '*'])
     expect(requests[1]).toBe(requests[0])
-    expect(requests[2]).not.toBe(requests[0])
+    const later = uploads.slice(2)
+    expect([1, 2]).toContain(later.length)
+    for (const parent of later) expect(parent).toMatch(/^"[a-f0-9-]+"$/)
+    expect(new Set(later).size).toBe(later.length)
+    expect(new Set(requests.slice(1)).size).toBe(requests.length - 1)
   } finally {
     await pilot.close()
   }

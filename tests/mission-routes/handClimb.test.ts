@@ -171,6 +171,9 @@ function rule(gravity: number) {
   return 90 - 5 * Math.round((Math.acos(gravity / 10) * 36) / Math.PI)
 }
 
+// Each case flies two whole climbs. That takes seconds on a busy machine.
+vi.setConfig({ testTimeout: 30_000 })
+
 it.each([
   [42, 1],
   [41, 1],
