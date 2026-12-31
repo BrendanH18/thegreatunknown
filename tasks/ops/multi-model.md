@@ -91,3 +91,28 @@ reads that first.
 | M10 | Neon | Every instruction and promise in the game and site against what happens |
 | M11 | Opus | Earth Return, Observatory, shared links, photos, Atlas, journal and page lifecycle |
 | M12 | Neon | A careless player: wrong order, double taps, open panels, interruptions |
+
+## Repairs
+
+The lead groups accepted findings from the [triage list](multi-model/TRIAGE.md)
+into repair cards that touch separate files. For a repair:
+
+- Reproduce the finding first with a test that fails on the current code.
+  Put it in the existing suite for that area when there is one.
+- Make the smallest change that fixes the cause. Reuse what the game already
+  has. No refactoring, new dependencies or new features.
+- Keep saves, public links, stored keys and other modules' interfaces as they
+  are. Ask the lead when a fix needs any of them to change.
+- Edit in your checkout on the Pi and copy the changed files to your Boat
+  sandbox with `boat scp`. Run type checks, lint, `prettier --check` on the
+  changed files, the related unit tests and the related browser tests in
+  Chromium and WebKit there. Run independent checks at the same time.
+- Commit on your own branch when the checks pass. Do not push. Write
+  `tasks/ops/multi-model/<card>/HANDOFF.md` with what changed, the failing
+  and passing results, before and after screenshots for visual work, and
+  remaining risks.
+- A reviewer from a different model then tries to break it.
+
+| Card | Builder | Reviewer | Findings |
+| --- | --- | --- | --- |
+| R01 | Neon | Astra | M03.1, M03.2, M03.3, M06.1, M06.3, M06.5 |

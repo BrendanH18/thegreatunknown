@@ -1,0 +1,26 @@
+# Triage
+
+The lead checks each finding against its evidence and the source before it
+goes to a builder. IDs are the card and the finding number in its report.
+
+| Finding | Decision | Reason |
+| --- | --- | --- |
+| M06.1 High contrast hides HUD icons, switch states and burn sliders | Fix | Seen in the captures. No stylesheet handles forced colours in flight. |
+| M06.2 Text-only zoom ignored outside the homepage and privacy page | Fix in part | Scale the briefing, account and transfer pages. Rescaling the flight display is a design decision for the owner. |
+| M06.3 Orbit loses its title and primary button after the lesson is skipped | Fix | Seen at 390 × 844. The rule matches the leftover Replay button. |
+| M06.4 Time warp and entry readings lack a backplate | Reject | Both are legible in the supplied captures. The keyline is deliberate. |
+| M06.5 Maps is announced as "Open map" | Fix | The visible label is missing from the accessible name. |
+| M03.1 Phone objectives name Autopilot and Maps, which have no visible label there | Fix first | Seen at 360 × 640. Autopilot's own button is hidden below 1200 px and sits inside the planet icon. Affects every new pilot on a phone. |
+| M03.2 Orbit, Landing, Missions, Upgrades and the landing deck hide their main action below the fold with no cue | Fix | Seen in the Landing tab at 844 × 390. Autopilot, station and target panels already show "More ↓". Reuse that. |
+| M03.3 Disengage spills out of its button on 360 px phones | Fix | Seen in the capture. Two width rules conflict at 370 px and below. |
+| M03.4 A quick tap on Walk forward or Thrust does nothing | Fix | The handlers release before a step runs. Say to hold, or give a short step. Never leave thrust latched. |
+| M01.1 Switching flights drops unsaved rewards and the confirmation does not say so | Fix first | Confirmed in source. The dialog ignores the save state that the Flights menu already reports. Lost progress. |
+| M01.2 Reloading under Autopilot turns it off with only "Flight recovered" | Fix | Confirmed in source. The warning shows only before the reload. Keep it off on load and say so afterwards. |
+| M01.3 An imported old flight is dated now and becomes Continue playing | Fix | Confirmed in source. AGENTS.md asks for the real save date when known. |
+| M01.4 An older tab writes back its whole settings copy | Fix | Confirmed in source. Merge the changed fields into the stored copy. |
+| M10.1 The Execute burn key can never execute a burn | Fix | Confirmed in source. The action needs Orbit open, and input is suppressed while any dialog is open. |
+| M10.2 The engine upgrade warns about the wrong Moon route | Fix | Confirmed in source. The manual Orbit course needs the stock engine. Autopilot does not. |
+| M10.3 "Sol flight" and "stock Sol engine" remain in the Moon course | Fix | Five strings in lunarPlan.ts and orbit.ts. The start is called Exploration · Earth. |
+| M10.4 "Recenter camera" | Fix | Use Recentre in visible and spoken labels. Leave identifiers alone. |
+| M10.5 "Practice landing" | Reject | A noun phrase. Practice is the Canadian noun. |
+| M10 suspicions: Import & restore and Landing controls named inconsistently, "maneuver" in a refusal | Fix with M10.3 | Check each on screen or in a test first. |
