@@ -876,6 +876,34 @@ test('survey warnings follow the last earned change through delayed commits, eve
   expect(progress.surveySave()).toBe('blocked')
 })
 
+test('leaving warns only while progress cannot be saved and reports the way back to safety', async () => {
+  const { progress, ticks, journal, snapshot, saveProblem, write } = setup()
+  saveProblem.mockReturnValue('Wait for touchdown or reach open space')
+  snapshot.mockImplementation(() => {
+    throw new Error(saveProblem())
+  })
+  expect(progress.leaveWarning()).toBe('')
+  journal.discoveries = ['moon']
+  progress.observe()
+  await progress.flush()
+  expect(write).not.toHaveBeenCalled()
+  expect(progress.leaveWarning()).toMatch(/lose.*survey.*touchdown or reach open space.*autosave/)
+  saveProblem.mockReturnValue('Finish or abort the burn first')
+  expect(progress.leaveWarning()).toMatch(/Finish or abort the burn first/)
+  saveProblem.mockReturnValue('')
+  snapshot.mockReturnValue({} as FlightRecord)
+  await progress.wait(new AbortController().signal)
+  expect(write).toHaveBeenCalledOnce()
+  expect(progress.leaveWarning()).toBe('')
+  ticks.ship.fuel--
+  progress.observe()
+  write.mockRejectedValueOnce(new Error('unavailable'))
+  await progress.wait(new AbortController().signal)
+  expect(progress.leaveWarning()).toMatch(/lose flight progress.*storage/)
+  await progress.wait(new AbortController().signal)
+  expect(progress.leaveWarning()).toBe('')
+})
+
 test('successive rewards follow a slow replacement without rotating the backup twice', async () => {
   const { progress, journal, snapshot, slot, write, autosave } = setup({ writeDelay: 2000 })
   snapshot.mockImplementation(() => ({ samples: journal.sampled }) as unknown as FlightRecord)

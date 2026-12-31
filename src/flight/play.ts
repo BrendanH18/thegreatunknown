@@ -2,6 +2,7 @@ import { supply } from '../../tools/flight/orbit-transfer/index'
 import { bind as bindOrbit } from '../../tools/flight/orbit-hold/index'
 import { createAudio } from '../audio'
 import { createInput, writeSettings } from '../core'
+import { watchSettings } from '../core/settings'
 import { missionDone } from '../core/missions'
 import { surfaceModule } from '../core/surfaceModule'
 import type {
@@ -492,6 +493,7 @@ export function createPlay({
   function activate() {
     if (automated) return
     physical = createInput(canvas, human, settings, () => !!t.landing?.field.display)
+    if (!isolated) watchSettings(actions.syncSettings, events.signal)
     journey?.adopt()
     if (campaign) {
       campaign.live = true
@@ -586,6 +588,7 @@ export function createPlay({
       record !== undefined &&
         passage.departure === undefined &&
         passage.serviceNotice === undefined,
+      journey?.leaving,
     )
   return {
     ship,

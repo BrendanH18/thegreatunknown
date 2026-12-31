@@ -22,6 +22,28 @@ const update = (page: Page, patch: Patch) =>
 const saved = { mode: 'sol', revision: 5, seed: 3124099261, time: 21074220.5 } as const
 const sandbox = { mode: 'sandbox', revision: 3, seed: 0, time: 0 } as const
 
+test('load checks unsaved progress again on confirmation without waiting for a menu redraw', async ({
+  page,
+}) => {
+  await page.goto(url)
+  const review = page.getByRole('alertdialog')
+  const load = button(page, 'Load flight')
+  await button(page, 'Load Sandbox').click()
+  await expect(review).not.toContainText('unsaved')
+  await page.evaluate(() => window.flightMenu.setRisk('You’ll lose unsaved survey data.'))
+  await load.click()
+  await expect(review).toHaveAccessibleDescription(/lose unsaved survey data/)
+  await expect(button(page, 'Cancel')).toBeFocused()
+  expect(await actions(page)).toEqual([])
+  await page.evaluate(() => window.flightMenu.setRisk(''))
+  await load.click()
+  await expect(review).not.toContainText('unsaved')
+  await expect(button(page, 'Cancel')).toBeFocused()
+  expect(await actions(page)).toEqual([])
+  await load.click()
+  expect(await actions(page)).toEqual([{ type: 'resumeVoyage', mode: 'sandbox' }])
+})
+
 test('autosave status stays separate from work, errors and load controls', async ({ page }) => {
   await page.goto(url)
   const menu = page.getByRole('dialog', { name: 'Flight menu' })

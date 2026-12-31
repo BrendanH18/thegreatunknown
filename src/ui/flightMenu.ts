@@ -340,6 +340,7 @@ export function createFlightMenu(
   transfers?: TransferMenu,
   spot?: { getLink: () => string; description: string },
   ended = false,
+  leaveRisk?: () => string,
 ): FlightMenu {
   const menu = document.createElement('dialog')
   menu.className = 'flight-menu'
@@ -426,7 +427,7 @@ export function createFlightMenu(
   const entry = transfers && attachTransfers(root, find('section'), transfers, signal)
   if (entry) click(entry.button, () => entry.open(sample.mode))
   let updates = 0
-  let pending: { action: Choice; source: HTMLButtonElement } | undefined
+  let pending: { action: Choice; source: HTMLButtonElement; risk: string; loss: string } | undefined
   let servicing = false
   let requested: RecoveryTarget | undefined
   let recovery: ReturnType<typeof recoveryDialog> | undefined
@@ -553,6 +554,19 @@ export function createFlightMenu(
     }
   }
 
+  function lossOnExit(action: Choice) {
+    return !ended && (action.type === 'new' || action.type === 'resumeVoyage')
+      ? (leaveRisk?.() ?? '')
+      : ''
+  }
+  function describeRisk(risk: string, loss: string) {
+    const warning = find('.review .risk')
+    warning.textContent = [loss, risk].filter(Boolean).join('\n\n')
+    warning.hidden = !warning.textContent
+    review.ariaDescription = [review.querySelector('p')!.textContent, warning.textContent]
+      .filter(Boolean)
+      .join('\n')
+  }
   function ask(
     source: HTMLButtonElement,
     action: Choice,
@@ -562,13 +576,10 @@ export function createFlightMenu(
     risk = '',
   ) {
     if (!menu.open || pending || source.disabled || sample.busy) return
-    pending = { action, source }
+    pending = { action, source, risk, loss: lossOnExit(action) }
     review.ariaLabel = find('h3').textContent = heading
     review.querySelector('p')!.textContent = message
-    const warning = find('.review .risk')
-    warning.hidden = !risk
-    warning.textContent = risk
-    review.ariaDescription = [message, risk].filter(Boolean).join('\n')
+    describeRisk(risk, pending.loss)
     accept.textContent = label
     review.showModal()
     cancel.focus()
@@ -639,6 +650,13 @@ export function createFlightMenu(
   click(accept, () => {
     if (!pending) return
     const { action } = pending
+    const loss = lossOnExit(action)
+    if (loss !== pending.loss) {
+      pending.loss = loss
+      describeRisk(pending.risk, loss)
+      cancel.focus()
+      return
+    }
     dismiss()
     send(action)
   })
@@ -650,7 +668,7 @@ export function createFlightMenu(
   click(back, () => {
     if (!guard?.replacement) return close()
     const saved = verifiedRestore()
-    if (saved) send({ type: 'resumeVoyage', mode: saved.mode })
+    if (saved && !leaveRisk?.()) send({ type: 'resumeVoyage', mode: saved.mode })
     else {
       const load = rows.find((row) => row.mode === sample.mode)!.load
       selectTab(0)

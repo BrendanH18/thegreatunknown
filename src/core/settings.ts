@@ -44,6 +44,11 @@ function record(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
+function assignKey(result: Record<Binding, string>, action: Binding, code: unknown) {
+  const owner = actions.find((key) => result[key] === code)
+  if (owner) [result[action], result[owner]] = [result[owner], result[action]]
+}
+
 // Every submission starts from defaults. In a permutation each requested
 // code has a unique destination, so later swaps cannot disturb it. For
 // duplicates the last nondefault request in layout order owns the code.
@@ -54,8 +59,7 @@ export function resolveBindings(value: unknown) {
     if (!Object.hasOwn(value, action)) continue
     const code = value[action]
     if (code === layout[action]) continue
-    const owner = actions.find((key) => result[key] === code)
-    if (owner) [result[action], result[owner]] = [result[owner], result[action]]
+    assignKey(result, action, code)
   }
   return result
 }
@@ -100,17 +104,55 @@ function validate(value: unknown, reduceMotion = false) {
   return result
 }
 
-export function readSettings(): Settings {
+function prefersReducedMotion() {
   // Use the platform choice on first flight and with older profiles.
   // An explicit pilot choice, including false, always takes precedence.
-  const reduce = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
+  return globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
+}
+
+function storedSettings() {
   try {
     const raw = localStorage.getItem(storageKey)
-    if (raw && raw.length <= 4096) return validate(JSON.parse(raw), reduce)
+    if (raw && raw.length <= 4096) {
+      const value: unknown = JSON.parse(raw)
+      if (record(value)) return validate(value, prefersReducedMotion())
+    }
   } catch {
     // Optional storage may be blocked, unavailable or malformed.
   }
-  return validate(null, reduce)
+}
+
+export function readSettings(): Settings {
+  return storedSettings() ?? validate(null, prefersReducedMotion())
+}
+
+// The editor submits the entire keyboard layout for a single swap. Apply
+// only the changed keys to the newest permutation, including swaps back to
+// defaults. A missed or delayed storage event must not undo another edit.
+export function mergeSettings(before: Settings, after: Settings): Settings {
+  const latest = storedSettings()
+  if (!latest) return after
+  for (const field of Object.keys(latest) as (keyof Settings)[]) {
+    if (field !== 'bindings' && before[field] !== after[field])
+      Object.assign(latest, { [field]: after[field] })
+  }
+  const bindings = { ...layout, ...latest.bindings }
+  for (const action of actions)
+    if (before.bindings[action] !== after.bindings[action])
+      assignKey(bindings, action, after.bindings[action])
+  return { ...latest, bindings }
+}
+
+export function watchSettings(apply: (settings: Settings) => void, signal: AbortSignal) {
+  window.addEventListener(
+    'storage',
+    (event) => {
+      if (event.key !== storageKey) return
+      const latest = storedSettings()
+      if (latest) apply(latest)
+    },
+    { signal },
+  )
 }
 
 export function writeSettings(settings: Settings): boolean {

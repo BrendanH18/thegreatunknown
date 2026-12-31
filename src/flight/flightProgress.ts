@@ -9,6 +9,7 @@ import {
 import { BackupPreservationError } from '../game/archiveRecovery'
 import { ArchiveConflict } from '../game/archiveStorage'
 import type { FlightSlot, Passage } from './journey'
+import { rememberTrip } from './autopilotReload'
 import type { trackFlight } from './journeyRecord'
 import type { Ticks } from './ticks'
 
@@ -70,6 +71,7 @@ export function flightProgress(
   let target = t.nav.target
   let nodes = t.nav.nodes
   let warp = t.nav.warp
+  let trip = ''
   let ports = t.ports?.log
   let mission = t.missions?.revision
   let sites = t.landing?.field.samples.length
@@ -410,6 +412,13 @@ export function flightProgress(
   }
 
   function observe() {
+    // Record engagement changes while the entry is still writable. Some
+    // browsers snapshot history before dispatching pagehide on reload.
+    const program = t.autopilot?.engaged ? t.autopilot.display.title : ''
+    if (program !== trip) {
+      trip = program
+      rememberTrip(player, authority, trip)
+    }
     const field = t.landing?.field
     const walker = field?.display?.walker
     const stopping = !paused && t.nav.paused
@@ -526,6 +535,22 @@ export function flightProgress(
     },
     inspected(header: SlotHeader) {
       if (header.revision !== slot.revision) stopStaleFlight()
+    },
+    leaveWarning() {
+      if (!dirty || t.endCause) return ''
+      const loss = rewardGeneration
+        ? 'You’ll lose any unsaved survey data and samples.'
+        : 'You’ll lose flight progress since the last autosave.'
+      if (!player.current())
+        return loss + ' Cancel and switch back to this pilot to resume autosaving.'
+      if (conflict) return loss + ' This tab can no longer save. Cancel to stay here.'
+      if (error) return loss + ' Cancel and check browser storage before leaving.'
+      const reason = log.saveProblem()
+      if (!reason) return ''
+      const advice = t.autopilot?.busy ? 'Disengage Autopilot' : reason
+      return (
+        loss + ' Cancel and return to flight. ' + advice + '. Wait for autosave before leaving.'
+      )
     },
     status() {
       if (!player.current()) return 'Pilot changed · reopen the game to continue'
