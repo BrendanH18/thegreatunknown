@@ -734,9 +734,16 @@ for (const source of ['Space', 'trigger'])
     await advance(page, 40)
     await click(page, '.ldSettle')
     await advance(page, 60)
-    // One frame covers 7 cm, so this cannot step past the last 30.
-    await advance(page, 1200, '.ldMotion b', '0.2')
-    expect(parseFloat((await gap.textContent())!)).toBeLessThan(0.3)
+    // Eight ticks cover 7 cm. The panel writes every 100 ms, so let it catch up
+    // after each step, or the ship can land between two readings.
+    const metres = async () => parseFloat((await gap.textContent())!)
+    for (let i = 0; i < 150 && (await metres()) >= 0.3; i++) {
+      await advance(page, 8)
+      await page.waitForTimeout(120)
+    }
+    expect(await metres()).toBeLessThan(0.3)
+    expect(await metres()).toBeGreaterThan(0)
+    await expect(status).toHaveText('Gear down')
     await page.locator('#space').focus()
     // Let the 100 ms pass only once the pads carry the ship, on any machine.
     await page.evaluate(() =>
@@ -746,7 +753,7 @@ for (const source of ['Space', 'trigger'])
       }),
     )
     await pressFor(page, source, 4)
-    // The panel writes every 100 ms, and the gear can settle within that.
+    // Settling can be over within one write of the panel.
     for (let i = 0; i < 30 && (await status.textContent()) !== 'Settling'; i++) {
       await advance(page, 4)
       await page.waitForTimeout(120)
