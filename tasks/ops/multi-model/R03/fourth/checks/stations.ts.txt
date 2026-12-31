@@ -1,0 +1,47 @@
+import {createTransfer} from '../src/autopilot/transfer'
+import {createEphemeris} from '../src/physics'
+import {kepler} from '../src/physics/kepler'
+import {finish,terrain} from '../src/autopilot/arrival.fixture'
+import {planMeeting} from '../src/physics/meeting'
+import {createDockPilot} from '../src/ship/dockPilot'
+import {leastTransfer} from '../src/autopilot/route'
+import {parkingRadius} from '../src/autopilot/orbits'
+import {missionHint as oldHint} from '../../prior/src/game/missionBrief'
+import {fieldWorld} from '../src/core/missions'
+it.each(['io','europa'])('jupiter %s',async id=>{
+ for(const leg of ['high','ordinary-release']){
+ const raw=JSON.parse(readFileSync('/home/user/recheck/'+id+'-'+leg+'.json','utf8'))
+ const {t,play,ship,missionScene,game,until,log}=await openFlight(raw)
+ const f=t.current(),sys=current.passage.system,b=f.primary.body,req={program:'transfer',targetId:id}
+ const to=f.sources.find(a=>a.body.id===id)
+ const min=leastTransfer(f.sources,f.primary,to,Math.hypot(ship.position.x,ship.position.y,ship.position.z),parkingRadius(to,null))
+ console.log('route',id,leg,'field?',fieldWorld(to.body), 'min',min,'max',ship.deltaV,missionHint(missionScene()),oldHint(missionScene()))
+ const sample=[]
+ for(const days of [0,2,5,9,15,28,60,90,180,235,360]){
+ const ss=structuredClone(ship);Object.assign(ss,kepler(ship,b.mu,days*86400))
+ const q=finish(createTransfer(req,sys.bodies).quote({time:f.time+days*86400,ship:ss,level:3,nodes:[],tree:createEphemeris(sys),terrain}))
+ sample.push([days,q.ok?Math.ceil(q.quote.deltaV):q.reason])
+ }
+ console.log('dates',id,leg,JSON.stringify(sample))
+ play.dispatch({type:'target',id});play.dispatch({type:'engage',request:req})
+ await until(()=>!t.autopilot?.engaged,16000)
+ console.log('flight',id,leg,play.read().message,missionHint(missionScene()),t.missions.file(t.current().time))
+ if(leg==='high'){
+ const command=c=>{const elapsed=t.portCommand(c,3,0);if(elapsed)game.advance(t.current(),0);log.observe()}
+ console.log('port',id,t.openPort({createDockPilot,planMeeting}))
+ command({type:'quote'})
+ console.log('quote',id,t.ports.display.message,t.ports.display.quote?.tow)
+ if(t.ports.display.quote){
+ command({type:t.ports.display.quote.tow?'confirmTow':'confirm'})
+ command({type:'mode',mode:'approach'})
+ await until(()=>t.ports.display.reading?.ready,400)
+ command({type:'capture'});command({type:'service'})
+ console.log('again',id,ship.fuel,missionHint(missionScene()),t.ports.display.message)
+ command({type:'quoteHigh'});command({type:'confirmHigh'})
+ console.log('again high',id,ship.fuel,missionHint(missionScene()),t.current().altitude)
+ play.dispatch({type:'target',id});play.dispatch({type:'engage',request:req});await until(()=>!t.autopilot?.engaged,16000)
+ console.log('again quote',id,play.read().message,missionHint(missionScene()),t.missions.file(t.current().time))
+ }
+ }
+ }
+},600000)
