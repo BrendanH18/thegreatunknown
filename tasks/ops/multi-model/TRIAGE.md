@@ -107,6 +107,9 @@ orbit, as it always did. The first pass had added "Check your connection" to
 that message, which is wrong for a server error, so the lead restored the
 original words.
 
+Neon approved the correction and the lead's wording edits from R07
+(`20667f6b`, `2ece7fec`). **R09 and R07 are closed.**
+
 ## R03 review (V03, Astra)
 
 Changes needed at `6950336a`. M07.1, M07.3 and M07.4 are fixed, M07.2 and
