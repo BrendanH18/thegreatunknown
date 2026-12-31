@@ -1,90 +1,120 @@
-# The game through a player's eyes · DRAFT
+# The game through a player's eyes · DRAFT 2
 
 31 December 2026. Combined build `1a58800e`. Recommendations only.
+"Pnn" are reviewers, "Dnn" plans and "Enn" experiments in this folder.
 
 ## Verdict
 
-**Ready to show to people who like orbital mechanics, after a few small fixes
-(1 to 4 below) and one check each on a real computer and a real phone.** The
-first view, the burn that lands within 20 cm of its forecast and the Moon
-landing with its walk and delivery are worth telling a friend about. Hold the
-wider pitch to sightseers and phone players until waiting (5) and sameness (7)
-are better.
+**Ready to show to people who like orbital mechanics, after the short list
+below and one check each on a real computer and a real phone.** Hold the wider
+pitch to sightseers and phone players until waiting (5) and sameness (7) are
+better.
 
-The pull is strong for about 40 minutes and then weakens. Most of what would
-carry it is already in the game, but hidden or unnamed.
+The first view, the burn that lands within 20 cm of its forecast, the Moon
+landing with its walk, and Saturn are worth telling a friend about. The pull is
+strong for about 40 minutes and then weakens. Most of what would carry it is
+already in the game, but hidden, unnamed or slow to reach.
+
+**Before promotion:** changes 1 to 4, and faults A to D.
 
 ## Most valuable changes
 
-Judgement unless marked. "Rn" are reviewers who reached the point on their own.
+Judgement unless marked. Each has a plan, and every plan advises building its
+smallest version first.
 
-| # | What a player meets | Change | Effort | Reviewers |
+| # | What a player meets | Change | Effort | Evidence |
 | --- | --- | --- | --- | --- |
-| 1 | The best short scene, a Moon landing, is five taps deep. On a phone, a hover, a crash, a retry, a landing, a walk and a sample took under three minutes. | Link **Try a Moon landing** from the homepage's Moonwalk section and the end of the lesson. | Small | P01 P05 P14 |
-| 2 | "Take the controls" leads to a lesson that never asks for them. It ends by saying the manual Moon course "needs a fresh flight", then offers Autopilot. | Start with a few seconds of turning the ship. End with **Fly the Moon course yourself**. Say that Autopilot still works after the burn. | Small to medium | P01 P02 P03 P14 |
-| 3 | After "Apoapsis raised by 35.4 km" the altitude still reads 400.0 km. Both phone runs then warped past the high point. | After the burn, offer the existing **Coast to → Apoapsis** as one button and say what will happen. It also teaches time warp. | Small to medium | P02 P03 P04 P05 |
-| 4 | Normal events read as trouble: "Rewards unsaved" after a promise to save, "Autosave paused" for a whole burn. | "Saving…", "Saves after this burn". Keep amber for real risk. | Small | P02 P03 P04 P12 |
-| 5 | In the long flight 69% of play was waiting. About 26 minutes were Autopilot countdowns and burns that can't be sped up. | Offer the landing panel's **Pace** in Autopilot. Show the real minutes beside Engage and count the burn down. | Medium | P04 P08 P14 |
-| 6 | The objective stops at "Survey complete · Explore another world" after 39 minutes. A filed report shows no next job. Better offers exist elsewhere and unlock without a word. | One named next goal at a time. Under each filed report, two or three next jobs, one of them elsewhere, and the merit to the next rank. | Medium | P06 P07 P10 P11 |
-| 7 | All eight arrivals at new stars show the same tan world. Generated rock has one colour, and a jump always picks the first suitable planet. | Four or five looks from temperature and density. Let the pilot choose the arrival planet. Until then, suggest varied systems first. | Medium | P09 P11 P12 P14 |
-| 8 | Landing, walking and delivering a sample pays 5 merit and nothing to spend. A jump and two key presses pay 8. After the last purchase, 17 data and 8 resources lay unused. | Pay resources for samples and more merit for landings. Let better engines bring refused worlds into reach. | Medium | P06 P07 P11 |
-| 9 | A return after a break says "Coast · 28° of 45°", with no mission. The homepage doesn't say where the ship is. | A short recap on resume. One line by **Continue playing**. | Small to medium | P10 |
-| 10 | Photograph is hidden in a menu and refuses on foot and on Autopilot. | Put it beside Frame, allow both, and offer it at the first landing. | Small to medium | P12 |
+| 1 | The two best sights are hidden. The Moon landing is five taps deep, and **Landing controls** in Earth orbit doesn't mention it. The Saturn picture leads to Earth. | Homepage links **Try a Moon landing** and **See Saturn's rings**. Both addresses already work. | Small | P01 P05 P14 P28 P33 P34 · D01 |
+| 2 | "Take the controls" leads to a lesson that never asks for them. It then says the manual Moon course needs a fresh flight. | Two short steps, turn and stop. Then offer the Moon course from the lesson's own orbit, which worked in every case tested. | Small to medium | P01 P02 P03 P14 P34 · D02 E1 |
+| 3 | After "Apoapsis raised by 35.4 km" the altitude still reads 400.0 km. | One button, **Coast to high point**. | Small to medium | P02–P05 P33 P34 · D03 E1 |
+| 4 | Normal events read as trouble: "Rewards unsaved", "Autosave paused". | "Saving…", "Saves after this burn". Keep amber for real risk. | Small | P02–P04 P12 P25 P29 P33 P34 · D04 |
+| 5 | 69% of the long flight was waiting, 26 minutes of it Autopilot held at 1×. Mars: 12 of 19 minutes. | **Pace** in Autopilot, and real minutes beside Engage. PENDING E3 | Medium | P04 P08 P14 P21 P29 · D05 |
+| 6 | "Survey complete · Explore another world", then nothing. Filed reports and collected samples show no next step either. | One named next goal. Two or three next jobs under a filed report. **Next: Ejecta ridge** after a sample. | Medium | P06 P07 P10 P11 P33 P34 · D06 |
+| 7 | Every jump arrives at airless rock: 1,083 of 1,083 systems sampled. 86% also hold another kind of planet with a safe orbit. | Let the pilot choose the arrival planet, and preselect a look they haven't seen. New rock colours alone still repeat one time in four. | Medium | P09 P11 P12 P14 P28 · D07 D08 E2 |
+| 8 | Landing and delivering a sample pays 5 merit. A jump and two key presses pay 8. Spare data buys nothing. | Pay more for landings. Leave engine 3 until the game warns about worlds a ship can't leave. | Medium | P06 P07 P11 · D09 E2 |
+| 9 | After a break, nothing says what the pilot was doing. PENDING O7 | A short recap, and one line by **Continue playing**. | Small to medium | P10 · D10 |
+| 10 | Photograph is hidden. Links don't say what they leave out: a friend of a docked pilot sees no station. | A visible button. **Copy link to this place** in the picture preview, with one line on what opens. | Small to medium | P12 P29 · D11 |
 
-## Faults to fix with them
+## Faults
 
-Reproducible in the captures or the source. All small.
+Seen in the captures, the source or both.
 
-- The lesson ignores a pilot who fires early. The orbit rose to 459.8 km and
-  the card went on as if nothing had happened.
-- "Duration" stays at 317.5 s through the whole burn.
-- A climb by hand past lunar escape speed gives no warning, and 5% fuel is
-  still plain white text. Seen once, in Sandbox.
-- After a crash in Moon practice the gold button loads the Earth flight.
+**Fix before promotion**
+
+- **A. Fuel runs out without a warning.** During a burn the first message comes
+  at 0 kg. From Earth, a pilot who holds Thrust is already escaping by then.
+  (P26)
+- **B. The free tow refuses the ships that need it most.** It wants an orbit
+  that an empty ship can't reach. Name the reason and offer the earlier
+  checkpoint. (P26)
+- **C. After a crash in Moon practice, the gold button opens the Earth flight.**
   **Try again** comes second.
-- On phones in Chromium, the free planner draws Earth as an oval under "True
-  radii". Its burn sliders move about 100 m/s for each pixel.
-- The homepage's "No installation required" is always replaced by its script.
-- The heat shield says "no refill", but stations restore it for free.
+- **D. On a phone held sideways, the touch keys cover the ship** during a
+  landing by hand. (P25)
+
+**Then**
+
+- The lesson ignores a pilot who fires early.
+- Photograph on foot does nothing. The game writes "Board the ship to use its
+  photo camera" to a line that is hidden on foot. (P29)
+- Key letters follow the window's width, not the input: at 200% zoom keyboard
+  players lose them, and tablets show them. (P33 P34)
+- **Fly silent** moves the toolbar, so Pause lands where Settings was. With
+  Mark open, the panel says to choose Settle "below", but Settle is gone.
+  (P34)
+- Keyboard focus vanishes when a pressed button is disabled. (P33)
+- The manual Moon course reaches lunar orbit, but doesn't say that its first
+  burn is meant to miss, or that landing needs a refuel at Far Lantern. On the
+  way down, Pace 4× warned one second before the ground. (P22)
+- At Mars the board offers a landing without saying that this ship can't climb
+  back to orbit. It can still get home by jumping. Flown once. (P21)
+- "Duration" never counts down. Phones draw Earth as an oval in the planner.
+- Io's ground turns from yellow to red-brown at touchdown. Pluto's changes too.
+- The heat shield says "no refill", but stations restore it. The homepage's "No
+  installation required" is always replaced by its script.
 
 ## Keep
 
 - The hero picture and the first view that matches it.
 - One step at a time with the real control outlined, and a forecast that the
   flight then meets.
-- Quick recovery: a wrong burn is explained and fixed in one tap, and a crash
-  is retried within seven seconds.
+- Quick recovery from a wrong burn or a crash. It doesn't cover an empty tank.
+- The free tow and refuel in a safe orbit.
 - Special delivery: station, landing, walk and rank in one job.
-- Resume. Pilots flew on within half a minute, and separate flights stayed
-  exactly as they were.
-- The Observatory, the docking view, hull colours and naming worlds.
+- Resume. Separate flights stayed exactly as they were.
+- The Observatory and its links, the docking view, hull colours, naming worlds.
 - Pace, and warp that slows down before events.
+- Keyboard play: a lesson, a mission and a Moon landing without a mouse.
 
 ## The long session
 
-No slowdown showed in 65 minutes. The page held more elements after four jumps,
-so the lead ran ten jumps between two stars with memory cleaned up after each.
-Page elements and listeners came back to the same count every time. Memory grew
-by about 0.3 MB a jump, too little to notice in a session. Ten jumps can't show
-where that memory goes. See [the readings](jumps/result.txt).
+No slowdown in 65 minutes. In ten jumps with memory cleaned up after each, page
+elements and listeners returned to the same count every time. Memory grew by
+about 0.3 MB a jump, too little to notice. See [the readings](jumps/result.txt).
 
-PENDING: manual Moon course. PENDING: Mars.
+## Owner decisions
+
+- Direct links (1) skip the briefing that AGENTS.md promises first-time guests,
+  and need a way back to the Earth flight.
+- A named next goal (6) changes the opening Moon walk's place in the order.
+- Pausing a flight after the pilot leaves (9) amends a promise in INTERFACES.md.
 
 ## Untested ideas
 
-- Come back paused after leaving the app.
-- Let the journal and the mission board stay open during Autopilot's waits.
-- One reachable exotic destination as a late reward.
-- Jump range that grows with the drive.
-- A one-page lesson guide for teachers.
+- Journal and missions open during Autopilot's waits.
+- A key for Flights. It would have saved about 60 of 384 key presses.
+- Sideways speed on the touch keys while Rate holds the height.
+- A nose marker in the outside view.
+- A scan of Phobos as the first job at Mars.
 
 ## What only people can answer
 
 - Whether beginners understand what the lesson showed them.
 - Where boredom starts, and whether sound changes it.
 - Whether anyone comes back the next day, or posts a picture.
-- Steering by hand on a real phone, turning a real iPhone, and frame rate on
-  real graphics cards.
+- Steering on a real phone, the walking list on a real tablet, and frame rate
+  on real graphics cards.
+- Whether Safari keeps a guest's flight after a week away.
 
 ## Coverage
 
