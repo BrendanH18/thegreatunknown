@@ -488,6 +488,7 @@ export function createOrbit(
     execute.disabled = true
     snapshot = undefined
     next = 0
+    submitted = true
     dispatch({ type: 'execute' })
   }
   dialog.addEventListener('keydown', (e) => {

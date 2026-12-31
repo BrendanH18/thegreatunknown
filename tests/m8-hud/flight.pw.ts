@@ -102,7 +102,9 @@ test('the first survey leaves the ship in view', async ({ page }, info) => {
   await opening(page, 'replay', touch)
 })
 
-test('Moon course warning precedes the choice to arm or decline', async ({ page }, info) => {
+test('the lesson explains Moon travel before the choice to arm or decline', async ({
+  page,
+}, info) => {
   test.skip(info.project.name !== 'short', 'Check the smallest editor')
   await open(page)
   const button = (name: string) => page.getByRole('button', { name, exact: true })
@@ -123,7 +125,7 @@ test('Moon course warning precedes the choice to arm or decline', async ({ page 
   await button('Review burn').tap()
   const brief = chart.locator('.lesson[data-stage=consent] .brief')
   await expect(brief).toBeInViewport({ ratio: 1 })
-  await expect(brief).toContainText('The manual Moon course needs a fresh flight.')
+  await expect(brief).toContainText('You can still go to the Moon afterwards. Return to decline.')
   await expect(brief).toContainText('Before 400.0 · Preview 435.4')
   await reachable(button('Return to flight'))
   await button('Show control').tap()

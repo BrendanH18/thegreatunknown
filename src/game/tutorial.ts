@@ -10,6 +10,7 @@ export interface LessonSignals {
   scanning: boolean
   draft: Readonly<Burn> | null
   canExecute: boolean
+  turnTooLate?: boolean
   newBurn?: boolean
   stationContact?: boolean
   event?: 'added' | 'updated' | 'review' | 'compared' | 'armed' | 'complete' | 'stopped'
@@ -56,7 +57,7 @@ const hints = {
     'Negative Prograde slows the ship. Use +10 m/s and choose Update burn, or Clear all burns.',
   ],
   update: ['addBurn', 'Choose Update burn', 'Check the new forecast before executing.'],
-  expired: ['orbit', 'Missed ignition', 'Open Orbit to plan a new burn at T+60 s.'],
+  expired: ['orbit', 'Burn wasn’t armed', 'Open Orbit to plan again at T+60 s.'],
   replan: ['prograde', 'Burn time passed', 'Plan again at T+60 s with Prograde at 10 m/s.'],
   late: [
     'draft',
@@ -82,7 +83,7 @@ const hints = {
   consent: [
     'execute',
     'Choose Execute next burn when ready',
-    'Flight resumes with a countdown. This burn uses fuel and changes your orbit. The manual Moon course needs a fresh flight. Return to decline.',
+    'Flight resumes with a countdown. This burn uses fuel and changes your orbit. You can still go to the Moon afterwards. Return to decline.',
   ],
   countdown: ['abortBurn', 'Burn armed', 'Ignition at zero. Steering cancels the burn.'],
   frozen: ['abortBurn', 'Review the paused burn', 'Resume continues guidance. Abort cancels it.'],
@@ -446,8 +447,13 @@ export function createTutorial() {
     if (outcome === 'stopped' && !fired && !nodes.length && (late || signal.draft)) {
       outcome = null
       accepted = undefined
-      if (!late || f.time < burnTime) burnTime = NaN
-      late = retrying = false
+      // A late turn and an unarmed plan need different explanations
+      // even after the node leaves the chart.
+      if (!late || f.time < burnTime) {
+        burnTime = NaN
+        late = false
+      }
+      retrying = false
     }
     // Leaving a retry preview cancels the comparison, not the aborted
     // burn. Reopening Orbit must verify this exact node and forecast again.
@@ -456,7 +462,8 @@ export function createTutorial() {
     // An overdue ignition can still have a future centre time. Let the
     // pilot retime that node, including when guidance could not align.
     if (nodes.length === 1 && panel === 'orbit' && !signal.newBurn) {
-      const status = nodeStatus(s)
+      const current = nodeStatus(s)
+      const status = current === 'saved' && signal.turnTooLate ? 'late' : current
       const retiming = status === 'saved' && tracked(nodes[0]!)
       // After Abort the saved impulse is still correct. Reset an accidental
       // direction change instead of telling the pilot to change the time.
@@ -713,6 +720,8 @@ export function createTutorial() {
           adjustment: change,
           values,
         }
+        if (stage === 'late' && signal.turnTooLate) hint.title = 'Not enough time to turn'
+        if (stage === 'expired' && late) hint.title = 'Too late to line up'
       }
       return hint
     },

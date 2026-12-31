@@ -35,6 +35,7 @@ export function flightLesson(
     // The HUD can lag the integrator by a fraction of a tick. Never overwrite
     // its borrowed presentation object or derive an outcome from a toast.
     committed.flight = t.current()
+    signals.turnTooLate = t.planning.display.turnTooLate
     const contacts = t.ports?.display.rebounds ?? 0
     if (contacts > rebounds) signals.stationContact = true
     rebounds = contacts
