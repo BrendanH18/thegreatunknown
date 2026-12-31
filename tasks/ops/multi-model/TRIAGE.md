@@ -508,3 +508,15 @@ Neon (V10) approved the fuel advice in `2cb99ce1`: every Sol world with a
 station, engines and jump drives 0–3, 300 to 18,000 kg. No mission disappears,
 Sandbox is unchanged and 730 unit tests pass. Left: above 300 km over the Moon
 with one sample aboard, the guide says to refuel and the brief leaves out how.
+
+Opus S1, second round (`2cb99ce1`): S1.1 to S1.3 are fixed. Bounces, the pad
+during a guided burn and a lunar mission with a low tank all work.
+
+| Finding | Decision |
+| --- | --- |
+| S1.4. "Reach orbit before planning a burn" also shows where only a burn leads to orbit, on small moons and in a climb with the engine off | Fixed. Cut is advised in orbit and to a ship that rises above the terrain and air. On moons with no room for To orbit it says "Climb clear". |
+| S1.5. During an Autopilot descent, Photograph, Observatory, Upgrades, Galaxy and the save notice say "Disengage the autopilot". That stops the engine. The original does the same. | Fixed. They say "Autopilot is landing · Wait for the hover", or "is climbing · Wait for orbit". The open landing panel shows the first two as well. |
+
+Chrome group 5 of the second full run took 58 minutes instead of 25, on a
+machine that lost a tenth of its processor time to other work. Seven tests ran
+into their time limits. The third run covers them again.

@@ -294,10 +294,13 @@ it('names the step that a climb from a small moon or a low world still needs', (
   const flying = 'Landing controls are flying · '
   // Rising with nothing in the way, the burn itself reaches orbit.
   expect(says('moon', 40_000, 300)).toBe(cut)
-  expect(says('deimos', 12_000, 3)).toBe(cut)
+  expect(says('enceladus', 60_000, 30)).toBe(cut)
+  expect(says('deimos', 500, 1)).toBe(cut)
   expect(says('moon', 40_000, -300)).toBe(flying + 'Reach orbit before planning a burn')
   expect(says('moon', 6000, 100)).toBe(flying + 'Reach orbit before planning a burn')
-  expect(says('deimos', 12_000, -3)).toBe(flying + 'Climb clear before planning a burn')
+  // To orbit has no room at these two.
+  expect(says('enceladus', 60_000, -30)).toBe(flying + 'Climb clear before planning a burn')
+  expect(says('deimos', 500, -1)).toBe(flying + 'Climb clear before planning a burn')
 })
 
 it('asks again once thrust has changed the fall', () => {

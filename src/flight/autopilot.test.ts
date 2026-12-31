@@ -3,10 +3,10 @@ import { prefix, watch } from '../../tools/flight/return-forecast/prefix'
 import { createFlightPlan } from '../autopilot/flightPlan'
 import { defaultSettings, relativeState } from '../core'
 import type {
+  AutopilotDisplay,
   AutopilotLeg,
   AutopilotProgram,
   AutopilotQuote,
-  AutopilotDisplay,
   AutopilotRequest,
   Burn,
   BurnTrial,
