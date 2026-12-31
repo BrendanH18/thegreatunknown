@@ -28,8 +28,8 @@ smallest version first.
 | 2 | "Take the controls" leads to a lesson that never asks for them. It then says the manual Moon course needs a fresh flight. | Two short steps, turn and stop. Then offer the Moon course from the lesson's own orbit, which worked in every case tested. | Small to medium | P01 P02 P03 P14 P34 · D02 E1 |
 | 3 | After "Apoapsis raised by 35.4 km" the altitude still reads 400.0 km. | One button, **Coast to high point**. | Small to medium | P02–P05 P33 P34 · D03 E1 |
 | 4 | Normal events read as trouble: "Rewards unsaved", "Autosave paused". | "Saving…", "Saves after this burn". Keep amber for real risk. | Small | P02–P04 P12 P25 P29 P33 P34 · D04 |
-| 5 | 69% of the long flight was waiting, 26 minutes of it Autopilot held at 1×. Mars: 12 of 19 minutes. | **Pace** in Autopilot, and real minutes beside Engage. PENDING E3 | Medium | P04 P08 P14 P21 P29 · D05 |
-| 6 | "Survey complete · Explore another world", then nothing. Filed reports and collected samples show no next step either. | One named next goal. Two or three next jobs under a filed report. **Next: Ejecta ridge** after a sample. | Medium | P06 P07 P10 P11 P33 P34 · D06 |
+| 5 | 69% of the long flight was waiting, 26 minutes of it Autopilot held at 1×. Mars: 12 of 19 minutes. | **Pace** in Autopilot, 4× first, and real minutes beside Engage. A Moon trip drops from 8:27 to 3:13 with the same burns, orbit and fuel. | Medium | P04 P08 P14 P21 P29 · D05 E3 |
+| 6 | "Survey complete · Explore another world", then nothing. Filed reports and collected samples show no next step either. | One named next goal, as a button that opens the trip. Two or three next jobs under a filed report. **Next: Ejecta ridge** after a sample. | Medium | P06 P07 P10 P11 P32 P33 P34 · D06 |
 | 7 | Every jump arrives at airless rock: 1,083 of 1,083 systems sampled. 86% also hold another kind of planet with a safe orbit. | Let the pilot choose the arrival planet, and preselect a look they haven't seen. New rock colours alone still repeat one time in four. | Medium | P09 P11 P12 P14 P28 · D07 D08 E2 |
 | 8 | Landing and delivering a sample pays 5 merit. A jump and two key presses pay 8. Spare data buys nothing. | Pay more for landings. Leave engine 3 until the game warns about worlds a ship can't leave. | Medium | P06 P07 P11 · D09 E2 |
 | 9 | After a break, nothing says what the pilot was doing. PENDING O7 | A short recap, and one line by **Continue playing**. | Small to medium | P10 · D10 |
@@ -68,6 +68,8 @@ Seen in the captures, the source or both.
   way down, Pace 4× warned one second before the ground. (P22)
 - At Mars the board offers a landing without saying that this ship can't climb
   back to orbit. It can still get home by jumping. Flown once. (P21)
+- Arrow keys do nothing in normal flight, and Settings refuses them. (P32)
+- PENDING: the lesson may accept a burn with too little time to turn. (P32)
 - "Duration" never counts down. Phones draw Earth as an oval in the planner.
 - Io's ground turns from yellow to red-brown at touchdown. Pluto's changes too.
 - The heat shield says "no refill", but stations restore it. The homepage's "No

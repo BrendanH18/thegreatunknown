@@ -1,0 +1,519 @@
+=== lib.ts
+import { createHash } from 'node:crypto'
+import { circularStart, arrive, arrivalTime } from '../../src/flight/arrival'
+import { insertion } from '../../src/flight/journeyOrbit'
+import { pacedSteps } from '../../src/flight/pace'
+import { engineExhaust, scheduleBurn } from '../../src/ship/burn'
+import { solarSystem } from '../../src/universe'
+import { destinations } from '../../src/ui/autopilotPrograms'
+import { openJourney } from '../fixtures/journey'
+import { openVoyage } from '../fixtures/voyage'
+import { parked } from '../autopilot/transferFlight'
+import type { AutopilotRequest, StarSystem, Ship } from '../../src/core/contracts'
+
+export const now = performance.now.bind(performance)
+export type Start = { system: StarSystem; seed: number; mode: any; ship: Ship; time: number }
+const sol = solarSystem()
+export function solStart(id = 'earth', opts: any = {}): Start {
+  if (id === 'arrival') return { system: sol, seed: 1, mode: 'sol', ship: arrive(sol.bodies.find((b) => b.id === 'earth')!, false).ship, time: arrivalTime }
+  return { system: sol, seed: 1, mode: 'sol', ...parked(id, arrivalTime, opts) }
+}
+export async function distant(seed = 0): Promise<Start> {
+  const signal = new AbortController().signal
+  const v = await openVoyage('unknown', seed, signal)
+  const d = (await v.resolve(v.home.id, signal)) as any
+  const system = v.system(d.star)
+  return { system, seed, mode: 'unknown', ship: insertion(system, d, arrivalTime), time: arrivalTime }
+}
+export function open(s: Start) {
+  const j = openJourney(s.system, s.seed, s.mode, { ship: structuredClone(s.ship), time: s.time })
+  const auto = () => j.play.read().autopilot!
+  function quote(request: AutopilotRequest) {
+    if (j.play.read().panel !== 'autopilot') j.play.dispatch({ type: 'panel', panel: 'autopilot' })
+    j.play.dispatch({ type: 'quote', request } as any)
+    for (let i = 0; auto().draft?.state === 'computing' && i < 60000; i++) j.play.present(1, 1 / 60)
+    return structuredClone(auto().draft!)
+  }
+  const options = () => destinations(j.t.current() as any).flatMap((g) => g.bodies.map((b) => ({ id: b.id, name: b.name, group: g.title })))
+  return { ...j, auto, quote, options }
+}
+/** D05's rule, from the quote alone. */
+export function estimate(j: ReturnType<typeof open>, draft: any) {
+  const notice = draft.request.program === 'transfer' ? 90 : 55
+  const f = j.t.current()
+  const ship = { dryMass: j.ship.dryMass, fuel: j.ship.fuel } as any
+  const level = j.game.journal.upgrades.engine
+  const out = { ignition: 0, duration: 0, mainKg: 0 }
+  let at = f.time, low = 0, burns = 0, margin = 0
+  const parts: string[] = []
+  for (const l of draft.quote.legs) {
+    if (l.time === null) { margin++; continue }
+    if (!(l.deltaV > 0)) continue
+    scheduleBurn(ship, l.time, l.deltaV, engineExhaust(level), 1, out)
+    ship.fuel -= out.mainKg
+    const coast = out.ignition - at - notice
+    if (coast > notice) low += coast / 1e5 + 11
+    low += notice + out.duration
+    parts.push(l.label + ' ' + out.duration.toFixed(0) + 's')
+    at = out.ignition + out.duration
+    burns++
+  }
+  return { low: low / 60, high: (low + (margin ? 180 : 0)) / 60, burns, margin, parts }
+}
+export interface Opts { pace?: number; clock?: 'real' | 'frozen'; ticksPerFrame?: number; budget?: number; maxTicks?: number; each?: (n: number) => void }
+export function fly(j: ReturnType<typeof open>, request: AutopilotRequest, o: Opts = {}) {
+  const pace = o.pace ?? 1
+  const g = globalThis as any
+  g.e3Budget = o.budget
+  if (o.clock === 'frozen') performance.now = () => 5
+  j.play.dispatch({ type: 'engage', request } as any)
+  if (!j.auto().engaged) throw Error('not engaged: ' + j.play.read().message)
+  const hash = createHash('sha256')
+  const buf = new Float64Array(16)
+  const legs: any[] = [], marks: any[] = []
+  const cost: Record<string, { n: number; ms: number; max: number; list: number[] }> = {}
+  const real: Record<string, number> = {}
+  let steps = 0, ticks = 0, phase = '', short = 0, planTicks = 0
+  let cur: any = null, maxBatch = 0
+  const { t, play, ship } = j
+  const kind = () => {
+    const d = j.auto()
+    if (d.phase === 'burning') return 'burn:' + (t.planning.display.guidance?.phase ?? 'end')
+    if (d.phase === 'coasting') return t.nav.rails ? 'coast:rails' : t.nav.warp > 1 ? 'coast:' + (t.nav.warp >= 100 ? '100x+ numeric' : 'low warp') : 'coast:1x'
+    return d.phase
+  }
+  const step = (dt: number) => {
+    const k = kind()
+    const a = now()
+    play.step(dt)
+    const ms = now() - a
+    const c = (cost[k] ??= { n: 0, ms: 0, max: 0, list: [] })
+    c.n++; c.ms += ms; c.max = Math.max(c.max, ms); if (c.list.length < 60000) c.list.push(ms)
+    steps++
+    const p = ship.position, v = ship.velocity, q = ship.attitude, w = ship.angularVelocity
+    buf.set([t.current().time, p.x, p.y, p.z, v.x, v.y, v.z, q.x, q.y, q.z, q.w, w.x, w.y, w.z, ship.fuel, t.nav.warp])
+    // Only burn legs at first: planning takes a different number of ticks on a real clock.
+    hash.update(new Uint8Array(buf.buffer))
+    const gd = t.planning.display.guidance, d = j.auto()
+    const id = d.phase + '|' + d.label
+    if (id !== phase) {
+      if (cur) { cur.end = t.current().time; cur.fuel = ship.fuel; cur.hash = hash.copy().digest('hex').slice(0, 12); legs.push(cur) }
+      cur = { phase: d.phase, label: d.label, start: t.current().time, fuel0: ship.fuel, ticks0: ticks, steps0: steps }
+      phase = id
+    }
+    if (gd && cur) { cur.ignition = gd.ignition; cur.duration = gd.duration; cur.requested = gd.requested }
+    o.each?.(steps)
+  }
+  const wall0 = now()
+  while (j.auto().engaged && ticks < (o.maxTicks ?? 200000) && !t.contact && !t.destroyed) {
+    // Press ] whenever a burn leg is under the chosen Pace, as a pilot would once.
+    if (j.auto().phase === 'burning' && ((j.auto() as any).burnPace ?? 1) < pace) play.dispatch({ type: 'faster' })
+    const k = kind(), before = steps, set = (j.auto() as any).paceNow ?? 1
+    pacedSteps(t, step, undefined, 1 / 60)
+    ticks++
+    const done = steps - before
+    if (set > 1) { maxBatch = Math.max(maxBatch, done); if (done < set && j.auto().phase === 'burning' && ((j.auto() as any).paceNow ?? 1) === set) short++ }
+    real[k] = (real[k] ?? 0) + 1
+    if (k === 'planning') planTicks++
+    play.present(1, 1 / 60)
+  }
+  performance.now = now
+  if (cur) { cur.end = t.current().time; cur.fuel = ship.fuel; legs.push(cur) }
+  const orb = t.current().orbit
+  const quant = (l: number[], q: number) => l.sort((a, b) => a - b)[Math.floor(q * (l.length - 1))]
+  return {
+    pace, ticks, minutes: ticks / 3600, steps, planTicks, short, maxBatch,
+    end: t.current().time, frame: ship.frameId, fuel: ship.fuel, pe: orb.periapsis, ap: orb.apoapsis,
+    message: play.read().message, hash: hash.digest('hex').slice(0, 16),
+    pos: { ...ship.position }, vel: { ...ship.velocity },
+    legs, wall: now() - wall0,
+    real: Object.fromEntries(Object.entries(real).map(([k, n]) => [k, +(n / 60).toFixed(1)])),
+    cost: Object.fromEntries(Object.entries(cost).map(([k, c]) => [k, { n: c.n, mean: +(c.ms / c.n).toFixed(4), p50: +quant(c.list, 0.5)!.toFixed(4), p99: +quant(c.list, 0.99)!.toFixed(4), max: +c.max.toFixed(2) }])),
+  }
+}
+export async function systemAt(key: string, seed = 0): Promise<Start | null> {
+  const signal = new AbortController().signal
+  const v = await openVoyage('unknown', seed, signal)
+  const d = (await v.resolve(key, signal)) as any
+  if (!d?.available) return null
+  const system = v.system(d.star)
+  try { return { system, seed, mode: 'unknown', ship: insertion(system, d, arrivalTime), time: arrivalTime } } catch { return null }
+}
+=== identity.test.ts
+import { it, vi, afterEach } from 'vitest'
+import { writeFileSync } from 'node:fs'
+import { open, fly, solStart, distant, estimate } from './lib'
+const { TRIP = 'moon', CLOCK = 'real', PACE = '1', OUT = 'x', BUDGET } = process.env
+afterEach(() => vi.unstubAllGlobals())
+it('flies', async () => {
+  const j = open(TRIP === 'moon' ? solStart('arrival') : await distant(0))
+  const ids = j.options()
+  let request: any = { program: 'transfer', targetId: 'moon' }
+  let q = null as any
+  if (TRIP !== 'moon') {
+    for (const c of ids) { q = j.quote({ program: 'transfer', targetId: c.id }); if (q.state === 'ready') { request = { program: 'transfer', targetId: c.id }; break } }
+  } else q = j.quote(request)
+  const est = estimate(j, q)
+  const r = fly(j, request, { pace: +PACE, clock: CLOCK as any, budget: BUDGET ? +BUDGET : undefined })
+  writeFileSync('/home/user/e3/out/' + OUT + '.json', JSON.stringify({ TRIP, CLOCK, PACE, request, ids, quote: q, est, r }, null, 1))
+  j.close()
+}, 600000)
+=== trips.test.ts
+import { it, vi, afterEach } from 'vitest'
+import { writeFileSync } from 'node:fs'
+import { open, fly, solStart, systemAt, estimate, type Start } from './lib'
+const { TRIP = 'moon', CLOCK = 'frozen', PACE = '1' } = process.env
+afterEach(() => vi.unstubAllGlobals())
+const tr = (targetId: string) => ({ program: 'transfer', targetId })
+const trips: Record<string, () => Promise<[Start, any]>> = {
+  moon: async () => [solStart('arrival'), tr('moon')],
+  home: async () => [solStart('moon'), tr('earth')],
+  callisto: async () => [solStart('ganymede'), tr('callisto')],
+  saturn: async () => [solStart('titan'), tr('saturn')],
+  distant: async () => [(await systemAt('gen/1/11,0,1/1'))!, tr('gen/1/11,0,1/1/disk/p0/m0')],
+  distant2: async () => [(await systemAt('gen/1/11,-3,2/1'))!, tr('gen/1/11,-3,2/1/disk/p0/m0')],
+  altitude: async () => [solStart('arrival'), { program: 'altitude', altitude: 2e6 }],
+  phobos: async () => [solStart('mars'), tr('phobos')],
+  mars: async () => [{ ...solStart('arrival'), }, tr('mars')],
+  venus: async () => [{ ...solStart('arrival'), }, tr('venus')],
+}
+it('flies', async () => {
+  const [s, request] = await trips[TRIP]!()
+  const j = open(s)
+  const q = j.quote(request)
+  if (q.state !== 'ready') { console.log('REFUSED', TRIP, q.reason); return }
+  const est = estimate(j, q)
+  const r = fly(j, request, { pace: +PACE, clock: CLOCK as any })
+  writeFileSync(`/home/user/e3/out/${TRIP}-${CLOCK}-${PACE}.json`, JSON.stringify({ TRIP, CLOCK, PACE, request, quote: q, est, r }, null, 1))
+  j.close()
+}, 110000)
+=== events.test.ts
+import { it, vi, afterEach } from 'vitest'
+import { open, solStart, now } from './lib'
+import { pacedSteps } from '../../src/flight/pace'
+import { createLoop } from '../../src/core/loop'
+import { sampleLate } from './late'
+afterEach(() => vi.unstubAllGlobals())
+const dt = 1 / 60
+function ready(pace: number, phase = 'burning') {
+  const j = open(solStart('arrival'))
+  const request = { program: 'transfer', targetId: 'moon' } as any
+  j.quote(request); j.play.dispatch({ type: 'engage', request })
+  const g = () => j.t.planning.display.guidance
+  const tick = () => { let n = 0; pacedSteps(j.t, (d) => { n++; j.play.step(d) }, undefined, dt); j.play.present(1, dt); return n }
+  while (j.auto().phase !== 'burning') tick()
+  for (let i = 1; i < pace; i *= 4) j.play.dispatch({ type: 'faster' })
+  if (phase === 'burning') while (!(g()?.phase === 'burning' && j.t.current().time > g()!.ignition + 20)) tick()
+  else while (!(g()!.ignition - j.t.current().time < 50)) tick()
+  return { j, tick, g }
+}
+const speed = (s: any) => Math.hypot(s.velocity.x, s.velocity.y, s.velocity.z)
+it('events', () => {
+  performance.now = () => 5 // budget never trips: the worst case
+  const out: string[] = []
+  for (const phase of ['waiting', 'burning']) for (const pace of [1, 4, 16]) {
+    const acts: Record<string, (r: ReturnType<typeof ready>) => void> = {
+      steer: ({ j }) => j.controls.read.mockImplementation((k: any) => { k.yaw = 1 }),
+      throttleKey: ({ j }) => j.controls.read.mockImplementation((k: any) => { k.throttle = 1 }),
+      cut: ({ j }) => j.play.dispatch({ type: 'control', axis: 'throttle', value: 0 }),
+      disengage: ({ j }) => j.play.dispatch({ type: 'disengage' } as any),
+      pause: ({ j }) => j.play.dispatch({ type: 'pause' }),
+      hide: ({ j }) => (j.t.autopilot as any).unpace(),
+      slower: ({ j }) => j.play.dispatch({ type: 'slower' }),
+      panel: ({ j }) => j.play.dispatch({ type: 'panel', panel: 'menu' }),
+      fuelOut: ({ j }) => { j.ship.fuel = 40 },
+      cap100k: ({ j }) => j.play.dispatch({ type: 'warp', factor: 1000 }),
+    }
+    for (const [name, act] of Object.entries(acts)) {
+      const r = ready(pace, phase)
+      const time0 = r.j.t.current().time, v0 = structuredClone(r.j.ship.velocity)
+      act(r)
+      const n1 = r.tick(), t1 = r.j.t.current().time - time0, th = r.j.t.nav.controls.throttle
+      const n2 = r.tick(), n3 = r.tick()
+      const d = r.j.auto() as any
+      out.push(`${phase} ${pace}x ${name}: steps ${n1},${n2},${n3} sim ${t1.toFixed(3)} engaged ${d.engaged} pace ${d.burnPace}/${d.paceNow} warp ${r.j.t.nav.warp} throttle ${th.toFixed(2)} hold ${r.j.ship.hold} "${r.j.play.read().message}"`)
+      r.j.close()
+    }
+  }
+  performance.now = now
+  console.log(out.join('\n'))
+  // Exact cut-off and ignition windows
+  const w: string[] = []
+  performance.now = () => 5
+  for (const pace of [4, 16]) {
+    const { j, g } = ready(pace, 'waiting')
+    const seen: string[] = []; let last = ''
+    for (let i = 0; i < 40000 && j.auto().phase === 'burning'; i++) {
+      const p = (j.auto() as any).paceNow, gg = g(), rel = gg ? (j.t.current().time - gg.ignition).toFixed(2) + (gg.phase === 'burning' ? '' : 'w') : '-'
+      if (String(p) !== last) { seen.push(`${p}x from ${rel}`); last = String(p) }
+      let n = 0; pacedSteps(j.t, (d) => { n++; j.play.step(d) }, undefined, dt)
+      if (j.auto().phase !== 'burning') seen.push(`cutoff batch ${n} steps, after leg paceNow ${(j.auto() as any).paceNow}`)
+    }
+    w.push(pace + ': ' + seen.join(' | ')); j.close()
+  }
+  performance.now = now
+  console.log(w.join('\n'))
+}, 110000)
+it('late planning', () => { console.log(sampleLate()) }, 110000)
+=== late.ts
+import { open, solStart, now } from './lib'
+import { pacedSteps } from '../../src/flight/pace'
+/** The next leg's plan comes back late: let each planning tick do almost nothing. */
+export function sampleLate() {
+  const out: string[] = []
+  for (const cost of [0.1, 1, 2.1]) for (const pace of [1, 16]) {
+    const j = open(solStart('arrival'))
+    const request = { program: 'transfer', targetId: 'moon' } as any
+    j.quote(request); j.play.dispatch({ type: 'engage', request })
+    // A virtual clock that runs forward by "cost" ms on every reading.
+    let c = 0
+    performance.now = () => (c += cost)
+    let plan = 0, longest = 0, run = 0, ticks = 0, n = 0, bad = 0
+    while (j.auto().engaged && ticks < 60000) {
+      if (j.auto().phase === 'burning' && ((j.auto() as any).burnPace ?? 1) < pace) j.play.dispatch({ type: 'faster' })
+      const p = j.auto().phase === 'planning'
+      n = 0; pacedSteps(j.t, (d) => { n++; j.play.step(d) }, undefined, 1 / 60); ticks++
+      if (p) { plan++; run++; longest = Math.max(longest, run); if (n > 1) bad++ } else run = 0
+    }
+    performance.now = now
+    out.push(`clock +${cost} ms per reading, ${pace}x: ${(ticks / 3600).toFixed(2)} min, planning ticks ${plan}, longest ${longest} (${(longest / 60).toFixed(2)} s), batched planning ${bad}, fuel ${j.ship.fuel.toFixed(6)}, end ${j.t.current().time.toFixed(3)}, "${j.play.read().message}"`)
+    j.close()
+  }
+  return out.join('\n')
+}
+=== plan.test.ts
+import { it, vi, afterEach } from 'vitest'
+import { open, solStart, systemAt, now } from './lib'
+import { pacedSteps } from '../../src/flight/pace'
+afterEach(() => vi.unstubAllGlobals())
+it('ticks of search per leg, one search step per tick', async () => {
+  const out: string[] = []
+  const tr = (targetId: string) => ({ program: 'transfer', targetId })
+  for (const [name, s, request] of [['moon', solStart('arrival'), tr('moon')], ['home', solStart('moon'), tr('earth')], ['callisto', solStart('ganymede'), tr('callisto')], ['saturn', solStart('titan'), tr('saturn')], ['distant2', await systemAt('gen/1/11,-3,2/1'), tr('gen/1/11,-3,2/1/disk/p0/m0')], ['mars', solStart('arrival'), tr('mars')]] as any[]) {
+    const j = open(s); j.quote(request); j.play.dispatch({ type: 'engage', request })
+    let c = 0; performance.now = () => (c += 2.1)
+    const legs: string[] = []; let run = 0, ticks = 0, worst = 0
+    while (j.auto().engaged && ticks < 100000) {
+      const p = j.auto().phase === 'planning'
+      const a = now(); pacedSteps(j.t, j.play.step, undefined, 1 / 60); const ms = now() - a; ticks++
+      if (p) { run++; worst = Math.max(worst, ms) } else if (run) { legs.push(run + '→' + j.auto().phase + ' ' + j.auto().label); run = 0 }
+    }
+    performance.now = now
+    out.push(`${name}: worst tick ${worst.toFixed(1)} ms; ${legs.join('; ')} | ${j.play.read().message}`); j.close()
+  }
+  console.log(out.join('\n'))
+}, 110000)
+=== web.mjs
+import { createRequire } from 'node:module'
+const { chromium } = createRequire('/home/user/proto/package.json')('@playwright/test')
+export const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+export async function start({ port = 4173, w = 640, h = 360, path = '/play?mode=sol', mobile = false, headless = true } = {}) {
+  const browser = await chromium.launch({ headless, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-webgpu'] })
+  const ctx = await browser.newContext({ viewport: { width: w, height: h }, hasTouch: mobile, isMobile: mobile })
+  const page = await ctx.newPage()
+  page.on('pageerror', (e) => console.log('PAGEERROR', e.message))
+  await page.addInitScript(() => localStorage.setItem('thegreatunknown.settings.v1', JSON.stringify({ preset: 'low', scale: 0.5 })))
+  await page.goto(`http://127.0.0.1:${port}${path}`)
+  await page.waitForFunction(() => document.body.dataset.flight === 'active' && window.e3, null, { timeout: 60000 })
+  const cdp = await ctx.newCDPSession(page)
+  await page.evaluate(() => {
+    const { t, actions } = window.e3
+    const m = (window.m = { on: false, frames: [], steps: [], busy: 0, cur: 0, last: 0 })
+    const step = actions.step
+    actions.step = (dt) => {
+      const g = t.planning.display.guidance, d = t.autopilot.display
+      const k = d.phase === 'burning' ? (g ? g.phase : 'end') : d.phase
+      const a = performance.now()
+      step(dt)
+      if (m.on) { m.steps.push([k, performance.now() - a]); m.cur++ }
+    }
+    const loop = (now) => {
+      if (m.on && m.last) m.frames.push([now - m.last, m.cur])
+      m.last = now; m.cur = 0
+      if (m.busy) { const e = performance.now() + m.busy; while (performance.now() < e); }
+      requestAnimationFrame(loop)
+    }
+    requestAnimationFrame(loop)
+    window.engage = async (request) => {
+      actions.dispatch({ type: 'panel', panel: 'autopilot' })
+      actions.dispatch({ type: 'quote', request })
+      while (t.autopilot.display.draft?.state === 'computing') await new Promise((r) => setTimeout(r, 20))
+      const s = t.autopilot.display.draft?.state + ' ' + t.autopilot.display.draft?.reason
+      actions.dispatch({ type: 'engage', request })
+      return s
+    }
+    window.setPace = (n) => {
+      for (let i = 0; i < 3; i++) actions.dispatch({ type: 'slower' })
+      for (let i = 1; i < n; i *= 4) actions.dispatch({ type: 'faster' })
+      return t.autopilot.display.burnPace
+    }
+  })
+  return { browser, ctx, page, cdp }
+}
+export async function sample(page, ms) {
+  await page.evaluate(() => { const { m, e3 } = window; m.frames = []; m.steps = []; m.cur = 0; m.last = 0; m.t0 = e3.t.current().time; m.r0 = performance.now(); m.on = true })
+  await sleep(ms)
+  return page.evaluate(() => {
+    const { m, e3 } = window; m.on = false
+    const real = (performance.now() - m.r0) / 1000, sim = e3.t.current().time - m.t0
+    const f = m.frames.map((x) => x[0]).sort((a, b) => a - b), n = m.frames.map((x) => x[1]).sort((a, b) => a - b)
+    const q = (l, p) => l[Math.floor(p * (l.length - 1))]
+    const by = {}
+    for (const [k, c] of m.steps) (by[k] ??= []).push(c)
+    const cost = {}
+    for (const k in by) { const l = by[k].sort((a, b) => a - b); cost[k] = [l.length, +(l.reduce((a, b) => a + b, 0) / l.length).toFixed(3), +q(l, 0.95).toFixed(2), +l.at(-1).toFixed(1)] }
+    return { rate: +(sim / real).toFixed(2), frame50: +q(f, 0.5)?.toFixed(0), frame95: +q(f, 0.95)?.toFixed(0), steps50: q(n, 0.5), stepsMax: n.at(-1), cost, phase: e3.t.autopilot.display.phase, paceNow: e3.t.autopilot.display.paceNow }
+  })
+}
+=== firing.mjs
+import { start, sample, sleep } from './web.mjs'
+const rate = +process.argv[2]
+const s = await start({ port: 4173 })
+const { page } = s
+await page.evaluate(() => window.engage({ program: 'transfer', targetId: 'moon' }))
+await page.waitForFunction(() => window.e3.t.autopilot.display.phase === 'burning', null, { timeout: 60000 })
+await page.evaluate(() => window.setPace(16))
+await page.waitForFunction(() => { const g = window.e3.t.planning.display.guidance; return g?.phase === 'burning' && window.e3.t.current().time > g.ignition + 5.2 }, null, { timeout: 60000, polling: 50 })
+await s.cdp.send('Emulation.setCPUThrottlingRate', { rate })
+for (const busy of [0, 28, 95, 295]) for (const p of [1, 4, 16]) {
+  await page.evaluate(([b, p]) => { window.m.busy = b; window.setPace(p) }, [busy, p])
+  await sleep(100)
+  const r = await sample(page, busy > 200 ? 2400 : 1200)
+  console.log(`cpu/${rate} busy ${busy} pace ${p} ->`, JSON.stringify(r))
+}
+await s.browser.close()
+=== matrix.mjs
+import { start, sample, sleep } from './web.mjs'
+const rates = process.argv[2].split(',').map(Number)
+for (const rate of rates) {
+  const s = await start()
+  await s.page.evaluate(() => window.engage({ program: 'transfer', targetId: 'moon' }))
+  await s.page.waitForFunction(() => window.e3.t.autopilot.display.phase === 'burning', null, { timeout: 60000 })
+  await s.cdp.send('Emulation.setCPUThrottlingRate', { rate })
+  for (const busy of [0, 28, 95, 295]) for (const p of [1, 4, 16]) {
+    await s.page.evaluate(([b, p]) => { window.m.busy = b; window.setPace(p) }, [busy, p])
+    await sleep(150)
+    const r = await sample(s.page, busy > 200 ? 2700 : 1300)
+    console.log(`cpu/${rate} busy ${busy} pace ${p} ->`, JSON.stringify(r))
+  }
+  await s.browser.close()
+}
+=== key.mjs
+// Key press to first step under the pilot's control, during the firing Leave Earth burn. Serial, one page per press.
+import { start, sleep } from './web.mjs'
+const cfg = process.argv[2].split(';').map((x) => x.split(',').map(Number)) // rate,busy,pace
+const key = process.argv[3] ?? "KeyA"
+for (const [rate, busy, pace] of cfg) {
+  const s = await start({ port: 4173 }); const { page } = s
+  await page.evaluate(() => window.engage({ program: 'transfer', targetId: 'moon' }))
+  await page.waitForFunction(() => window.e3.t.autopilot.display.phase === 'burning', null, { timeout: 60000 })
+  await page.evaluate(() => window.setPace(16))
+  await page.waitForFunction(() => { const g = window.e3.t.planning.display.guidance; return g?.phase === 'burning' && window.e3.t.current().time > g.ignition + 6 }, null, { timeout: 60000, polling: 30 })
+  await page.evaluate(([b, p]) => {
+    window.setPace(p); window.m.busy = b
+    const { t, actions } = window.e3, prev = actions.step
+    const K = (window.K = { log: [], keys: [] })
+    addEventListener('keydown', (e) => K.keys.push([e.code, e.timeStamp, performance.now(), t.current().time, t.ship.fuel]), true)
+    actions.step = (dt) => { prev(dt); K.log.push([performance.now(), t.current().time, t.ship.fuel, t.autopilot.display.engaged, t.nav.controls.throttle]) }
+  }, [busy, pace])
+  if (rate > 1) await s.cdp.send('Emulation.setCPUThrottlingRate', { rate })
+  await sleep(700)
+  await page.evaluate(() => document.querySelector('#space').focus())
+  await page.evaluate(() => { K.log.length = 0 })
+  await sleep(400 + Math.random() * 200)
+  if (key === 'HIDE') {
+    const sim = () => page.evaluate(() => [performance.now() / 1000, e3.t.current().time, e3.t.autopilot.display.burnPace, e3.t.autopilot.display.paceNow, e3.t.autopilot.display.engaged])
+    const flip = (h) => page.evaluate((h) => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => h }); Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => (h ? 'hidden' : 'visible') }); document.dispatchEvent(new Event('visibilitychange')) }, h)
+    const a = await sim(); await flip(true); const b = await sim(); await sleep(3000); const c = await sim(); await flip(false); const d = await sim(); await sleep(1000); const e = await sim()
+    console.log('HIDE', JSON.stringify([a, b, c, d, e].map((x) => [+(x[0] - a[0]).toFixed(2), +(x[1] - a[1]).toFixed(2), ...x.slice(2)])))
+    await s.browser.close(); continue
+  }
+  await page.keyboard.down(key); await sleep(900); await page.keyboard.up(key)
+  await sleep(300)
+  const r = await page.evaluate(() => {
+    const { K, e3 } = window, k = K.keys[0], [, stamp, handled] = k
+    const before = K.log.filter((l) => l[0] <= stamp).at(-1), off = K.log.find((l) => l[0] > handled && !l[3]) ?? K.log.find((l) => !l[3])
+    const last = K.log.filter((l) => l[3]).at(-1)
+    const ship = e3.t.ship, ve = 450 * 9.80665
+    return { key: k[0], waitedMs: +(handled - stamp).toFixed(1), toStepMs: off && +(off[0] - stamp).toFixed(1), simBefore: before && off && +(last[1] - before[1]).toFixed(3), dv: before && off && +(ve * Math.log((ship.dryMass + before[2]) / (ship.dryMass + last[2]))).toFixed(2), after: K.log.filter((l) => l[0] > handled && l[3]).length, engaged: e3.t.autopilot.display.engaged, msg: e3.actions.read().message, thr: e3.t.nav.controls.throttle }
+  })
+  console.log(key, `cpu/${rate} busy ${busy} pace ${pace}`, JSON.stringify(r))
+  await s.browser.close()
+}
+=== save.mjs
+// Scan and dust in a fresh flight. argv: cpu rates, each one page
+import { start, sleep } from './web.mjs'
+for (const rate of process.argv[2].split(',').map(Number)) {
+  const s = await start({ w: 1280, h: 720 }); const { page } = s
+  await page.evaluate(() => {
+    window.R = []; let was = ''
+    const look = () => { const el = document.querySelector('.saveWait'), x = el?.checkVisibility() ? el.textContent : '', log = document.querySelector('.objectiveText')?.textContent ?? ''
+      const k = x + '|' + log; if (k !== was) { R.push([+performance.now().toFixed(0), x, log]); was = k } ; requestAnimationFrame(look) }
+    requestAnimationFrame(look); document.querySelector('#space').focus()
+  })
+  await s.cdp.send('Emulation.setCPUThrottlingRate', { rate })
+  await sleep(1200)
+  await page.keyboard.press('f'); await sleep(rate > 4 ? 6500 : 5500); await page.keyboard.press('c'); await sleep(2500)
+  const R = await page.evaluate(() => R)
+  const spans = []; for (let i = 0; i < R.length; i++) if (R[i][1] && (!i || R[i - 1][1] !== R[i][1])) { let j = i; while (R[j + 1] && R[j + 1][1] === R[i][1]) j++; spans.push(`"${R[i][1]}" ${(R[j + 1]?.[0] ?? NaN) - R[i][0]} ms`) }
+  const logs = R.filter((r, i) => /Unsaved/.test(r[2])).map((r) => r[2])
+  const lg = []; for (let i = 0; i < R.length; i++) if (/Unsaved/.test(R[i][2]) && !/Unsaved/.test(R[i - 1]?.[2] ?? '')) { let j = i; while (R[j + 1] && /Unsaved/.test(R[j + 1][2])) j++; lg.push((R[j + 1]?.[0] ?? NaN) - R[i][0]) }
+  console.log(`cpu/${rate}`, spans.join('; '), '| log says Unsaved for', lg.join(', '), 'ms |', [...new Set(logs)].join(' / '))
+  await s.browser.close()
+}
+=== trip.mjs
+// Whole Moon trip in real time. argv: pace, cpu rate, tag, scan(0/1)
+import { start, sleep } from './web.mjs'
+import { writeFileSync } from 'node:fs'
+const [pace, rate, tag, scan] = [+process.argv[2], +process.argv[3], process.argv[4], process.argv[5] === '1']
+const s = await start({ port: 4173, w: 1280, h: 720 })
+const { page } = s
+await page.evaluate(() => {
+  const { t, actions } = window.e3
+  const L = (window.L = { rows: [], ev: [], frames: 0, late: 0, t0: performance.now() })
+  let was = '', wasPhase = ''
+  const look = () => {
+    const el = document.querySelector('.saveWait'), shown = el && el.checkVisibility() ? el.textContent.replace('\n', ' / ') : ''
+    const d = t.autopilot.display, g = t.planning.display.guidance
+    const ph = d.phase + (g ? ':' + g.phase : '') + '|' + d.label
+    const now = +((performance.now() - L.t0) / 1000).toFixed(3)
+    if (shown !== was) { L.rows.push([now, 'save', shown, +t.current().time.toFixed(1), ph]); was = shown }
+    if (ph !== wasPhase) { L.rows.push([now, 'phase', ph, +t.current().time.toFixed(1)]); wasPhase = ph }
+    requestAnimationFrame(look)
+  }
+  requestAnimationFrame(look)
+  window.note = (x) => L.rows.push([+((performance.now() - L.t0) / 1000).toFixed(3), 'do', x])
+})
+if (rate > 1) await s.cdp.send('Emulation.setCPUThrottlingRate', { rate })
+if (scan) {
+  for (let i = 0; i < 3; i++) {}
+  await page.locator('#space').focus()
+  await page.evaluate(() => note('F scan')); await page.keyboard.press('f')
+  await sleep(7000)
+  await page.evaluate(() => note('C dust')); await page.keyboard.press('c')
+  await sleep(4000)
+}
+await page.evaluate(() => window.note('engage'))
+await page.evaluate(() => window.engage({ program: 'transfer', targetId: 'moon' }))
+const t0 = Date.now()
+if (pace > 1) { await page.waitForFunction(() => window.e3.t.autopilot.display.phase === 'burning', null, { timeout: 90000 }); await page.evaluate((p) => window.setPace(p), pace) }
+await page.waitForFunction(() => !window.e3.t.autopilot.display.engaged, null, { timeout: 900000, polling: 200 })
+const trip = (Date.now() - t0) / 1000
+if (scan) {
+  await sleep(1500)
+  await page.evaluate(() => note('F scan Moon'));  await page.keyboard.press('f'); await sleep(8000)
+  await page.evaluate(() => note('C dust Moon')); await page.keyboard.press('c'); await sleep(4000)
+}
+const out = await page.evaluate(() => { const { t } = window.e3; return { rows: L.rows, fuel: t.ship.fuel, time: t.current().time, frame: t.ship.frameId, orbit: [t.current().orbit.periapsis, t.current().orbit.apoapsis], msg: window.e3.actions.read().message } })
+writeFileSync(`/home/user/e3/out/trip-${tag}.json`, JSON.stringify({ pace, rate, trip, ...out }, null, 0))
+console.log(tag, 'trip', trip, out.fuel, out.time, out.frame, out.msg)
+await s.browser.close()
+=== phases.mjs
+import { start, sample, sleep } from './web.mjs'
+const rate = +process.argv[2], s = await start(); const { page } = s
+await s.cdp.send('Emulation.setCPUThrottlingRate', { rate })
+await page.evaluate(() => { window.e3s = window.engage({ program: 'transfer', targetId: 'moon' }) })
+await page.waitForFunction(() => window.e3.t.autopilot.display.engaged)
+const r = await sample(page, 23000)
+console.log(`cpu/${rate} [n, mean, p95, max] ms`, JSON.stringify(r.cost), 'slices worst', await page.evaluate(() => window.e3.t.autopilot.stats.worstMs))
+await s.browser.close()
