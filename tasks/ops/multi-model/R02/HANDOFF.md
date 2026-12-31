@@ -172,3 +172,115 @@ control-tray was rerun in full afterwards.
 - Letters that would pick a list item by name go to Execute if bound to it.
 - Real simultaneous touches were tested only in Chromium's emulation, and no
   physical phone was used.
+
+# Third pass · A tap on Thrust no longer ends an assist
+
+Built on `2b0b77c4`. Tested on Boat `bx_3pynz3c4` with software graphics.
+This replaces the first remaining risk of the second pass and its note about
+switch presses near the ground.
+
+## What changed
+
+- While Level, Rate, Approach, To orbit or an Autopilot descent flies the ship,
+  a press on the **Thrust** button takes over only after 100 ms. A shorter tap
+  changes nothing and shows **Hold to thrust**. The button lights at once.
+- The same holds within 5 km of the ground for any other autopilot program or a
+  guided burn. A tap does not burn there, so it must not end them either. This
+  is a small addition to the card.
+- In Manual, Thrust starts at once, also with a set hover throttle. Cut never
+  waits.
+- These cancel the wait: lifting, a cancelled or lost pointer, any other finger
+  or key press, Cut from the pad, a menu or dialog, pause, touchdown and lost
+  focus. The assist is checked again before the takeover. A lift queued behind
+  a slow frame goes first.
+- **Switch press.** Under an assist it changes nothing and the button reads
+  **Manual first** for 2.5 s. A switch pilot chooses Manual, or Cut, and then
+  each press gives its 100 ms burn as before. This was the simplest safe
+  answer: a switch cannot show that it means a hold.
+
+The changes are in [controls.ts](../../../../src/ui/controls.ts) and
+[index.ts](../../../../src/ui/index.ts). No flight code changed.
+
+## Results
+
+On `2b0b77c4` all seven new tray tests failed in Chromium, as they should. On
+the final source:
+
+| Check | Result |
+| --- | --- |
+| Unit tests, whole project | 3454 passed, 3 skipped |
+| Lint, format and type check | Clean |
+| Input probe in Chromium, Chrome and WebKit | Passed |
+| Chromium, 14 flight and HUD specs | All pass. Three failed at first, see below |
+| WebKit, 9 flight and HUD specs | All pass, 3 skipped. Two failed at first, see below |
+| manual-coast, WebKit | 5 passed |
+| m8-input, both engines | 19 passed, 1 skipped |
+| landing-deck, both engines | 158 passed |
+| flight-access, flight-menus, shutter, impact-alerts, flight-warnings, target-view and touch-abort, both engines | 104 passed |
+| First flight lessons (m6-onboarding `flights`), both engines | 16 passed |
+| field-flight, both engines, run alone | 2 passed |
+
+### Failures in this run, and their causes
+
+- **Three older Thrust tests** failed: recenter in target-view, and `real flight
+  · thrust` and `abort rejects` in touch-abort. They lift Thrust sooner than
+  100 ms and expect the engine off at once, but since the second pass such a tap
+  burns for 100 ms. Repeated on `2b0b77c4` they fail there too, so **that commit
+  broke them**. The second pass corrected only one place in touch-abort: the
+  busy sandbox had stretched every other press. On a quiet machine such as CI they fail nearly every time. They now hold
+  for 100 ms, and passed 40 of 40 repeats. The game code did not change for this.
+- **port-flight** stopped before its flight with "Mismatched release inventory".
+  I had copied the new bundle to that test directory without its inventory file.
+  With the right file it passed, 2 of 2.
+
+### The lost flight and a real takeover
+
+- The case that lost the ship: 24 m up in an assisted descent, one tap on
+  **Thrust**. On `2b0b77c4` the tap switched to Manual. Now the assist stays on
+  and the ship lands. [Screenshot after touchdown](landed-after-tap.png).
+- Holding **Thrust** takes over in Level, Rate, Approach, To orbit and
+  Descend and hover, and the flight then follows the button.
+- From press to a full throttle gauge, Chromium took 159 to 198 ms in Rate at
+  21 ms frames, and 108 to 381 ms at about 100 ms frames. WebKit took 190 to
+  269 ms. Manual took 4 to 11 ms in Chromium and 15 to 54 ms in WebKit. The
+  button lights at once in both cases, so the takeover reads as immediate.
+- In the probe with real input events, no press shorter than 100 ms ever took
+  over, even when its lift arrived up to 62 ms late.
+
+An earlier version counted with `setTimeout`. Real holds then took 430 to 510 ms
+here, because timers run late behind a busy flight. The wait now counts frames.
+All results above are for the frame version.
+
+### Quick tap with the Space key and the pad (not changed)
+
+Both still end the assist at once. Tested in Rate about 25 m up. The clock ran
+fast, so the sizes are approximate.
+
+| Tap | What happened |
+| --- | --- |
+| Space, 0 ms | Manual, engine off, 3.5 m/s down at 21.6 m |
+| Space, 60 ms | Manual, engine off, thrown up to 35.5 m, then falls |
+| Pad trigger, 60 ms | Manual, engine off, 2.2 m/s down |
+| Pad trigger, 200 ms | Manual, engine off, 0.9 m/s down at 28.9 m |
+
+A keyboard or pad pilot can still lose the ship the way the button did.
+
+### "Rate above Approach range" in manual-coast
+
+The test is right, but its 3 min limit was too short for this software renderer.
+It really takes 1.3 to 2.6 min in Chromium and 0.6 to 1.0 min in WebKit,
+depending on the load. On busier sandboxes it passed 3 min, on the old build
+too. Only this limit changed, to 6 min.
+
+## Remaining risks
+
+- The Space key and the pad trigger still end an assist on a quick tap.
+- 100 ms is short. A slow tap of 100 to 200 ms still drops the assist, and the
+  ship then falls without power.
+- The wait ends on a frame, so a slow device takes over a few frames late.
+- Another finger or key within the first 100 ms cancels the wait. The pilot must
+  press Thrust again.
+- A Manual hover with a set throttle still loses it on a Thrust tap.
+- Stop rotation from the pad does not cancel the wait when an assist refuses it.
+- Touch was emulated. No physical phone or pad was used.
+- Docking buttons still ignore quick taps.

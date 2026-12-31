@@ -227,6 +227,13 @@ the finger. Cut, pause, menus, a cancelled pointer, lost focus and touchdown
 end it at once. Under surface controls or within 5 km of the ground a tap gets
 no such pulse, because a kick upward can return faster than the gear's 2 m/s
 limit. Thrust then reads **Hold to thrust** for a moment.
+While Level, Rate, Approach, To orbit or an Autopilot descent flies the ship,
+the Thrust button takes over only after 100 ms, with the assist still on. Near
+the ground the same holds for any other autopilot program or guided burn. A
+shorter tap changes nothing. Any other press or key, Cut, pause, a dialog,
+touchdown or a lost pointer cancels the wait. A switch press then changes
+nothing and reads **Manual first**. In Manual, Thrust starts at once. Cut never
+waits. The Space key and the pad trigger still take over at once.
 A steering key tapped between
 two reads still counts in the next one. A hold binding dispatches its named
 hold. In flight, look adjusts yaw and pitch in radians, independent of ship

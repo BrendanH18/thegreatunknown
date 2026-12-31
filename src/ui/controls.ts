@@ -42,18 +42,60 @@ function caption(label: string) {
   return text
 }
 
-export function controls(container: HTMLElement, dispatch: Dispatch, signal: AbortSignal) {
+export function controls(
+  container: HTMLElement,
+  dispatch: Dispatch,
+  signal: AbortSignal,
+  /** Whether a computer flies the ship at this moment, so that Thrust must
+   * outlast a tap before it takes over. */
+  assisted: () => boolean = () => false,
+) {
   // Each contact owns exactly one command. Opposing contacts cancel.
   const held = new Map<number, number>()
   let low = false
   let hint = 0
-  function advise(hold: boolean) {
-    const { button } = buttons.find(({ button }) => button.value === 'thrust')!
-    button.firstChild!.replaceWith(hold ? 'Hold to thrust' : 'Thrust')
-    // The advice takes two lines. The key gives up its place meanwhile.
-    ;(button.lastElementChild as HTMLElement).hidden = hold
+  /** A press on Thrust that has not yet earned the ship from its computer. */
+  let waiting: { id: number; frame: number } | undefined
+  const thrust = () => buttons.find(({ button }) => button.value === 'thrust')!.button
+  function label(text: string) {
+    const button = thrust()
+    button.firstChild!.replaceWith(text)
+    // Advice takes two lines. The key gives up its place meanwhile.
+    ;(button.lastElementChild as HTMLElement).hidden = text !== 'Thrust'
   }
-  const buttons = axes.map(([axis, label, action, , value], index) => {
+  function advise(text: string) {
+    clearTimeout(hint)
+    label(text)
+    hint = window.setTimeout(label, 2500, 'Thrust')
+  }
+  function wait(id: number, takeOver: () => void) {
+    forget()
+    // Light up at once. The pilot is heard, even if the computer still flies.
+    thrust().classList.add('held')
+    const since = performance.now()
+    // Count by frames. Timers can run late behind a busy flight. Every lift
+    // before a frame started has been heard by then, however slow the last
+    // one was, so compare with that start and not with the time now.
+    function look() {
+      const frame = Number(document.timeline.currentTime)
+      if (frame - since < shortest) {
+        waiting = { id, frame: window.requestAnimationFrame(look) }
+        return
+      }
+      forget()
+      if (assisted()) takeOver()
+    }
+    waiting = { id, frame: window.requestAnimationFrame(look) }
+  }
+  /** Leave the ship with its computer. Returns whether this contact waited. */
+  function forget(id = waiting?.id) {
+    if (!waiting || waiting.id !== id) return false
+    window.cancelAnimationFrame(waiting.frame)
+    waiting = undefined
+    if (![...held.values()].some((i) => axes[i]![2] === 'thrust')) thrust().classList.remove('held')
+    return true
+  }
+  const buttons = axes.map(([axis, name, action, , value], index) => {
     const button = document.createElement('button')
     button.value = action
     // A pulse is one more contact. Another tap restarts it, never adds to it.
@@ -64,7 +106,7 @@ export function controls(container: HTMLElement, dispatch: Dispatch, signal: Abo
       clearTimeout(pulse)
       pulse = window.setTimeout(stop, after, tap)
     }
-    button.append(caption(label), document.createElement('kbd'))
+    button.append(caption(name), document.createElement('kbd'))
     container.append(button)
     function send() {
       let sum = 0
@@ -82,6 +124,10 @@ export function controls(container: HTMLElement, dispatch: Dispatch, signal: Abo
       }
       send()
     }
+    function press(id: number) {
+      if (action === 'thrust' && assisted()) wait(id, () => start(id))
+      else start(id)
+    }
     button.oncontextmenu = (e) => e.preventDefault()
     // A press must not take focus from the flight. That would release every
     // held key and stop the pad, along with the keys that cut the engine.
@@ -92,10 +138,14 @@ export function controls(container: HTMLElement, dispatch: Dispatch, signal: Abo
       if (!held.has(-1) && !held.has(-2)) focusFlight()
       button.setPointerCapture(e.pointerId)
       pressed = performance.now()
-      start(e.pointerId)
+      press(e.pointerId)
     }
-    button.onlostpointercapture = button.onpointercancel = (e) => stop(e.pointerId)
+    button.onlostpointercapture = button.onpointercancel = (e) => {
+      forget(e.pointerId)
+      stop(e.pointerId)
+    }
     button.onpointerup = (e) => {
+      if (forget(e.pointerId)) return advise('Hold to thrust')
       // A quick tap can fall between two ticks of the flight. Let it finish
       // the shortest burn. A longer hold ends with the finger. Close to the
       // ground a kick upward can come back down faster than the gear takes,
@@ -107,11 +157,7 @@ export function controls(container: HTMLElement, dispatch: Dispatch, signal: Abo
           held.set(tap, index)
           return release(rest)
         }
-        if (axis === 'throttle') {
-          clearTimeout(hint)
-          advise(true)
-          hint = window.setTimeout(advise, 2500, false)
-        }
+        if (axis === 'throttle') advise('Hold to thrust')
       }
       stop(e.pointerId)
     }
@@ -119,10 +165,14 @@ export function controls(container: HTMLElement, dispatch: Dispatch, signal: Abo
       const id = contacts[e.key]
       if (!id) return
       e.preventDefault()
-      if (e.type === 'keyup') stop(id)
-      else if (!e.repeat) start(id)
+      if (e.type === 'keyup') {
+        if (forget(id)) advise('Hold to thrust')
+        else stop(id)
+      } else if (!e.repeat) press(id)
     }
     button.onblur = () => {
+      forget(-1)
+      forget(-2)
       stop(-1)
       stop(-2)
     }
@@ -133,6 +183,9 @@ export function controls(container: HTMLElement, dispatch: Dispatch, signal: Abo
         e.stopPropagation()
         return
       }
+      // A switch cannot hold, so it never takes over from a computer. In
+      // Manual the same press gives its short burn.
+      if (action === 'thrust' && assisted()) return advise('Manual first')
       stop(tap)
       start(tap)
       release(shortest)
@@ -160,9 +213,11 @@ export function controls(container: HTMLElement, dispatch: Dispatch, signal: Abo
   }
   /** The engine was cut. No contact may still show that it holds Thrust. */
   function cut() {
+    forget()
     for (const [contact, i] of held) if (axes[i]![0] === 'throttle') stop(contact)
   }
   function clear() {
+    forget()
     if (!held.size) return
     const active = new Set(held.values())
     for (const [id, index] of held) {
@@ -176,6 +231,10 @@ export function controls(container: HTMLElement, dispatch: Dispatch, signal: Abo
       send()
     }
   }
+  // Any other press while Thrust waits may be Cut, Stop rotation or Pause.
+  // Drop the wait before that command runs, so nothing can take over after it.
+  window.addEventListener('pointerdown', () => forget(), { signal, capture: true })
+  window.addEventListener('keydown', (e) => !e.repeat && forget(), { signal, capture: true })
   window.addEventListener('blur', clear, { signal })
   document.addEventListener('visibilitychange', clear, { signal })
   return {

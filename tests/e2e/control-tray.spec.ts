@@ -1,9 +1,12 @@
+import { readFileSync } from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
+import type { FlightRecord } from '../../src/core/contracts'
 import { layout } from '../../tools/compact-flight/layout'
 import { advance, installClock } from '../lunar/clock'
-import { open } from './lowDetail'
+import { lowDetail, open } from './lowDetail'
 import { returnToControls } from './flightFocus'
 import { flightStorage } from './flightStorage'
+import { resume } from './resumeGuest'
 import { contacts, point } from './touch'
 
 async function checkTray(page: Page, keyboard: boolean) {
@@ -602,38 +605,163 @@ test.describe('quick taps', () => {
     await expect(gauge).toHaveText('0%')
   })
 
-  test('near the ground a tap on Thrust asks for a hold and never kicks the ship', async ({
+  const lunar = '/play?seed=1&body=moon&lat=15&lon=112'
+
+  test('a tap on Thrust in an assisted descent changes nothing and the ship still lands', async ({
     page,
   }, info) => {
-    test.setTimeout(120_000)
-    await open(page, '/play?seed=1&body=moon&lat=15&lon=112')
+    test.setTimeout(240_000)
+    await page.addInitScript(installClock)
+    await open(page, lunar)
     const deck = page.locator('.landingDeck:visible')
+    const status = deck.locator('.ldStatus')
     const thrust = page.locator('.axes [value=thrust]')
-    const gauge = page.locator('.thrust')
-    const rate = deck.locator('.ldRate')
+    await advance(page, 60)
     await page.locator('.controls').tap()
-    // A real hold burns as before and needs no advice.
-    await thrust.hover()
-    await page.mouse.down()
-    await expect(gauge).toHaveText('100%')
-    await page.mouse.up()
-    await expect(gauge).toHaveText('0%')
-    await expect(thrust).not.toContainText('Hold')
-
+    await advance(page, 16)
     const { height } = (await thrust.boundingBox())!
-    await rate.tap()
-    await expect(rate).toHaveAttribute('aria-pressed', 'true')
-    await expect(gauge).not.toHaveText('0%')
+    await deck.locator('.ldSettle').tap()
+    await advance(page, 120)
+    expect(Number(await deck.locator('.ldMotion b').first().innerText())).toBeGreaterThan(20)
+    // Tap while the ship is moving, by finger and by switch.
+    const flying = advance(page, 240)
     await thrust.tap()
     await expect(thrust).toContainText('Hold to thrust')
     expect((await thrust.boundingBox())!.height).toBe(height)
-    await page.screenshot({ path: info.outputPath('hold.png') })
     const fits = (node: Element) =>
       node.scrollWidth <= node.clientWidth + 1 && node.scrollHeight <= node.clientHeight + 1
     expect(await thrust.evaluate(fits)).toBe(true)
+    await page.screenshot({ path: info.outputPath('hold.png') })
+    await flying
+    await expect(status).toHaveText('Rate assist')
+    await thrust.evaluate((node: HTMLButtonElement) => node.click())
+    await expect(thrust).toContainText('Manual first')
+    expect(await thrust.evaluate(fits)).toBe(true)
+    await advance(page, 60)
     await expect(page.locator('.axes .held')).toHaveCount(0)
-    await expect(gauge).toHaveText('0%')
-    await expect(deck.locator('.ldManual')).toHaveAttribute('aria-pressed', 'true')
+    await expect(status).toHaveText('Rate assist')
+    await expect(deck.locator('.ldPower')).toHaveText(/1[56]\.\d%/)
+    await deck.locator('.ldPace').tap()
+    const launch = page.getByRole('button', { name: 'Launch', exact: true })
+    for (let i = 0; i < 60 && !(await launch.isVisible()); i++) await advance(page, 120)
+    await expect(launch).toBeVisible()
+    await page.screenshot({ path: info.outputPath('landed.png') })
+  })
+
+  for (const mode of ['Level', 'Rate', 'Approach', 'To orbit', 'Descend and hover']) {
+    test(`${mode} outlasts a tap on Thrust and yields to a hold`, async ({ page }) => {
+      test.setTimeout(120_000)
+      await page.addInitScript(installClock)
+      const descend = mode === 'Descend and hover'
+      if (descend) {
+        await lowDetail(page)
+        const saved = readFileSync('tests/fixtures/archive/lunar-approach.txt', 'utf8')
+        const record = JSON.parse(saved) as FlightRecord
+        // A round orbit 40 km up, low enough for the autopilot to land from.
+        const { ship } = record.voyage.snapshot
+        const { position, velocity } = ship
+        ship.fuel = 18_000
+        position.x = 1_777_400
+        Object.assign(velocity, { x: 0, y: 1661 })
+        await resume(page, record)
+      } else await open(page, lunar)
+      const deck = page.locator('.landingDeck:visible')
+      const button = (name: string) => deck.getByRole('button', { name, exact: true })
+      const thrust = page.locator('.axes [value=thrust]')
+      const gauge = page.locator('.thrust')
+      const dialog = page.getByRole('dialog', { name: 'Autopilot' })
+      const running = page.locator('.guidance')
+      await advance(page, 60)
+      if (descend) {
+        await page.keyboard.press('y')
+        await dialog.getByRole('radio', { name: mode }).click()
+        await dialog.getByRole('spinbutton').fill('250')
+        await dialog.getByRole('button', { name: 'Engage' }).click()
+      } else {
+        if (mode === 'Approach' || mode === 'To orbit') await deck.locator('.ldAuto').tap()
+        await button(mode).tap()
+      }
+      await advance(page, 60)
+      const flown = () => (descend ? running.isVisible() : deck.locator('.ldStatus').innerText())
+      const before = await flown()
+      expect(before).toBeTruthy()
+      expect(before).not.toBe('Manual')
+      await page.locator('.controls').tap()
+      await advance(page, 16)
+      await thrust.tap()
+      await expect(thrust).toContainText('Hold to thrust')
+      await advance(page, 60)
+      expect(await flown()).toBe(before)
+      await thrust.hover()
+      await page.mouse.down()
+      await page.waitForTimeout(400)
+      await advance(page, 8)
+      await expect(gauge).toHaveText('100%')
+      if (descend) await expect(running).toBeHidden()
+      else await expect(deck.locator('.ldStatus')).toHaveText('Manual')
+      await page.mouse.up()
+      await advance(page, 8)
+      await expect(gauge).toHaveText('0%')
+      // Manual answers at once. A quick tap still asks for a hold down here.
+      const lit = await thrust.evaluate((node) => {
+        node.setPointerCapture = () => {}
+        const send = (type: string) =>
+          node.dispatchEvent(new PointerEvent(type, { pointerId: 7, bubbles: true }))
+        send('pointerdown')
+        const now = node.classList.contains('held')
+        send('pointerup')
+        return now
+      })
+      expect(lit).toBe(true)
+    })
+  }
+
+  test('nothing can take over after the press on Thrust has ended', async ({ page }) => {
+    test.setTimeout(120_000)
+    await open(page, lunar)
+    const deck = page.locator('.landingDeck:visible')
+    await page.locator('.controls').tap()
+    await expect(deck.locator('.ldStatus')).toHaveText('Rate assist')
+    for (const end of [
+      'slow frame',
+      'pointercancel',
+      'lostpointercapture',
+      'blur',
+      'second finger',
+      'holds',
+      'holdDamp',
+      'pause',
+    ]) {
+      await page.locator('.axes [value=thrust]').evaluate(async (node, end) => {
+        Element.prototype.setPointerCapture = () => {}
+        const send = (target: Element, type: string, pointerId = 7) =>
+          target.dispatchEvent(new PointerEvent(type, { pointerId, bubbles: true }))
+        const click = (selector: string) => {
+          const target = document.querySelector<HTMLElement>(selector)!
+          send(target, 'pointerdown', 8)
+          send(target, 'pointerup', 8)
+          target.click()
+        }
+        send(node, 'pointerdown')
+        if (end === 'slow frame') {
+          const start = performance.now()
+          while (performance.now() - start < 300);
+          send(node, 'pointerup')
+        } else if (end === 'blur') window.dispatchEvent(new Event('blur'))
+        else if (end === 'second finger') send(document.querySelector('#space')!, 'pointerdown', 8)
+        else if (end === 'pause') click('.tgu .pause')
+        else if (end.startsWith('hold')) click(`.axes [value=${end}]`)
+        else send(node, end)
+        await new Promise((done) => setTimeout(done, 300))
+        send(node, 'pointerup')
+        window.dispatchEvent(new Event('focus'))
+      }, end)
+      if (end === 'holds') await page.keyboard.press('Escape')
+      if (end === 'pause') await page.locator('.tgu .pause').tap()
+      await expect(page.locator('.factor')).toHaveText('1×')
+      await expect(page.locator('.axes .held'), end).toHaveCount(0)
+      await expect(deck.locator('.ldStatus'), end).toHaveText('Rate assist')
+    }
   })
 
   test('everything that stops a held Thrust also stops its pulse', async ({ page }) => {

@@ -165,6 +165,8 @@ test.describe('touch', () => {
     await page.getByRole('button', { name: 'Recenter camera' }).tap()
     await expect(page.locator('.held')).toHaveCount(1)
     await expect(page.locator('.phase')).toHaveText('Guidance · burning')
+    // A quicker lift would leave Thrust its shortest burn.
+    await page.waitForTimeout(100)
     await page.mouse.up()
     expect(await actions(page)).toEqual([
       { type: 'control', axis: 'throttle', value: 1 },

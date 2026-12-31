@@ -325,7 +325,20 @@ export function createHud(
   let coastSpeed: AutopilotDisplay['fastCoast']
   let leg: string | undefined
   let command: 'abortBurn' | 'disengage' | undefined
-  const pilot = controls(find('.axes'), dispatch, lifetime.signal)
+  let latest: Session | undefined
+  function nearGround({ clearance, altitude }: Session['flight']) {
+    return !!surface?.() || (clearance ?? altitude) < localRange
+  }
+  // Read this at the press and again before a takeover. A tap that would not
+  // burn must not leave the ship falling without its computer.
+  function computerFlies() {
+    if (!latest || latest.flight.paused || document.querySelector('dialog[open]')) return false
+    const mode = surface?.()?.mode ?? 'manual'
+    const auto = engaged(latest.autopilot)
+    if (mode !== 'manual' || auto?.request?.program === 'descend') return true
+    return !!(auto || latest.planner?.guidance) && nearGround(latest.flight)
+  }
+  const pilot = controls(find('.axes'), dispatch, lifetime.signal, computerFlies)
   const { damp, holds } = pilot
   let attitude: Hold = 'manual'
   const choose = find<HTMLButtonElement>('.choose')
@@ -952,8 +965,7 @@ export function createHud(
         : gear?.settling
           ? 'Gear settling · Wait to launch'
           : ''
-      const low = !!gear || (flight.clearance ?? flight.altitude) < localRange
-      pilot.update(bindings, paused, grounded, low)
+      pilot.update(bindings, paused, grounded, nearGround(flight))
       detail.classList.toggle('insetReadings', !!session.trayInstruments)
       if (session.trayInstruments) {
         instrument('.trayPe', measure(flight.orbit.periapsis - primary.body.radius))
@@ -994,6 +1006,7 @@ export function createHud(
     update(session) {
       const now = performance.now()
       if (lifetime.signal.aborted) return
+      latest = session
       cutOnEscape = session.settings.bindings.cut === 'Escape'
       if (
         notice?.isConnected &&

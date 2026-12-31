@@ -81,6 +81,8 @@ for (const mode of ['armed', 'burning', 'landscape', 'thrust']) {
     expect(next.throttle).toBe(Number(held))
     if (held) expect(next.fuel).toBeLessThan(after.fuel)
     else expect(next.fuel).toBe(after.fuel)
+    // A quicker lift would leave Thrust its shortest burn.
+    if (held) await page.waitForTimeout(100)
     await release()
     const end = await read(page, 1)
     expect(end.throttle).toBe(0)
@@ -182,6 +184,7 @@ for (const selector of ['abort', 'scan']) {
         await page.mouse.down()
         await button.tap()
         await expect(throttle).toHaveClass(/held/)
+        await page.waitForTimeout(100)
         await page.mouse.up()
         await button.dispatchEvent('click', { detail: 1 })
         expect(await actions()).toEqual([thrust, action, cut])

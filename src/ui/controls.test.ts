@@ -3,14 +3,30 @@ import type { Action } from '../core/contracts'
 import { controls } from './controls'
 
 const made: Record<string, unknown>[] = []
+/** How long ago the current frame started, in ms. */
+let slow = 0
 beforeEach(() => {
   vi.useFakeTimers()
   made.length = 0
-  vi.stubGlobal('window', Object.assign(new EventTarget(), { setTimeout, clearTimeout }))
+  slow = 0
+  vi.stubGlobal(
+    'window',
+    Object.assign(new EventTarget(), {
+      setTimeout,
+      clearTimeout,
+      requestAnimationFrame: (run: () => void) => setTimeout(run, 10),
+      cancelAnimationFrame: clearTimeout,
+    }),
+  )
   vi.stubGlobal(
     'document',
     Object.assign(new EventTarget(), {
       querySelector: () => ({ focus() {} }),
+      timeline: {
+        get currentTime() {
+          return performance.now() - slow
+        },
+      },
       createElement(tag: string) {
         const lamp = new Set<string>()
         const el = {
@@ -52,12 +68,13 @@ type Pressable = Record<Handler, (e: object) => void> & {
   hint: unknown
   ariaDescription: string | null
 }
-function panel() {
+function panel(assisted?: () => boolean) {
   const sent: Action[] = []
   const tray = controls(
     { append() {} } as unknown as HTMLElement,
     (a) => sent.push(a),
     new AbortController().signal,
+    assisted,
   )
   const button = (label: string) => made.find((el) => el.label === label) as unknown as Pressable
   const values = () =>
@@ -241,4 +258,100 @@ it('asks for a hold instead of kicking the ship near the ground', () => {
   vi.advanceTimersByTime(100)
   jet.onpointerup(touch())
   expect(jet.hint).toBe('Thrust')
+})
+
+it('takes over from a computer only once Thrust outlasts a tap', () => {
+  const { button, values } = panel(() => true)
+  const jet = button('Thrust')
+  jet.onpointerdown(touch())
+  expect(jet.lamp.has('held')).toBe(true)
+  vi.advanceTimersByTime(99)
+  jet.onpointerup(touch())
+  jet.onlostpointercapture(touch())
+  expect(jet.lamp.has('held')).toBe(false)
+  expect(jet.hint).toBe('Hold to thrust')
+  vi.runAllTimers()
+  expect(jet.hint).toBe('Thrust')
+  expect(values()).toEqual([])
+
+  jet.onpointerdown(touch())
+  vi.advanceTimersByTime(110)
+  expect(values()).toEqual(['throttle 1'])
+  jet.onpointerup(touch())
+  expect(values()).toEqual(['throttle 0'])
+  jet.onkeydown(press(' '))
+  jet.onkeyup(press(' ', 'keyup'))
+  vi.runAllTimers()
+  expect(values()).toEqual([])
+  jet.onkeydown(press('Enter'))
+  vi.advanceTimersByTime(110)
+  expect(values()).toEqual(['throttle 1'])
+  jet.onkeyup(press('Enter', 'keyup'))
+  expect(values()).toEqual(['throttle 0'])
+
+  // Another jet and Cut never wait.
+  const other = button(labels()[0]!)
+  other.onpointerdown(touch())
+  expect(values()).toHaveLength(1)
+  other.onpointercancel(touch())
+  values()
+  button('Cut').onpointerdown(touch())
+  expect(values()).toEqual(['abortBurn', 'throttle 0'])
+})
+
+it('lets a lift that waits behind a slow frame go before the takeover', () => {
+  const { button, values } = panel(() => true)
+  const jet = button('Thrust')
+  jet.onpointerdown(touch())
+  // This frame started 60 ms after the press. A lift may have come since.
+  slow = 80
+  vi.advanceTimersByTime(140)
+  expect(values()).toEqual([])
+  jet.onpointerup(touch())
+  vi.runAllTimers()
+  expect(values()).toEqual([])
+})
+
+it('never takes over late once anything else has ended the press', () => {
+  let computer = true
+  const { tray, button, values } = panel(() => computer)
+  const jet = button('Thrust')
+  const ends: [string, () => void][] = [
+    ['cancelled', () => jet.onpointercancel(touch())],
+    ['lost', () => jet.onlostpointercapture(touch())],
+    ['second finger, Cut or Stop rotation', () => window.dispatchEvent(new Event('pointerdown'))],
+    ['a key', () => window.dispatchEvent(new Event('keydown'))],
+    ['a cut from the pad', () => tray.cut()],
+    ['menu', () => tray.clear()],
+    ['pause', () => tray.update({}, true)],
+    ['touchdown', () => tray.update({}, false, 'Landed')],
+    ['blur', () => window.dispatchEvent(new Event('blur'))],
+    ['hidden page', () => document.dispatchEvent(new Event('visibilitychange'))],
+    ['the computer letting go', () => (computer = false)],
+  ]
+  for (const [name, end] of ends) {
+    computer = true
+    jet.onpointerdown(touch())
+    vi.advanceTimersByTime(60)
+    end()
+    vi.advanceTimersByTime(1000)
+    jet.onpointerup(touch())
+    vi.runAllTimers()
+    expect(values(), name).toEqual([])
+    expect(jet.lamp.has('held'), name).toBe(false)
+  }
+})
+
+it('keeps a switch press from taking over, and answers it in Manual', () => {
+  let computer = true
+  const { button, values } = panel(() => computer)
+  const jet = button('Thrust')
+  jet.onclick({ detail: 0 })
+  expect(jet.hint).toBe('Manual first')
+  vi.runAllTimers()
+  expect(values()).toEqual([])
+  computer = false
+  jet.onclick({ detail: 0 })
+  vi.advanceTimersByTime(100)
+  expect(values()).toEqual(['throttle 1', 'throttle 0'])
 })
