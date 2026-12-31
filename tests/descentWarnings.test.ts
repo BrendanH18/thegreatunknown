@@ -76,26 +76,34 @@ it('warns until the engine stops, not only until the tow is lost', () => {
   const { t, play, close } = openJourney(system, 1, 'sol', arrive(earth, false))
   cleanup.push(close)
   const alert = createFlightAlert()
-  const read = () => alert(play.present(1, dt), false, null).warning
+  const read = (deck = false) => alert(play.present(1, dt), deck, null).warning
+  const thrust = (value: number) => {
+    play.dispatch({ type: 'control', axis: 'throttle', value })
+    play.step(dt)
+  }
   const leaving = 'Leaving Earth · Cut engine'
   play.dispatch({ type: 'target', id: 'moon' })
   play.dispatch({ type: 'hold', hold: 'prograde' })
   for (let i = 0; i < 16 / dt; i++) play.step(dt)
-  play.dispatch({ type: 'control', axis: 'throttle', value: 1 })
+  thrust(1)
   for (let i = 0; i < 250 / dt && read() !== leaving; i++) play.step(dt)
   for (let i = 0; i < 20 / dt; i++) {
     play.step(dt)
     expect(read()).toBe(leaving)
   }
   expect(t.current().orbit.apoapsis).toBeNull()
-  play.dispatch({ type: 'pause' })
-  read()
-  play.dispatch({ type: 'pause' })
-  play.dispatch({ type: 'control', axis: 'throttle', value: 1 })
-  play.step(dt)
+  // The landing deck has its own warnings.
+  expect(read(true)).toBeUndefined()
   expect(read()).toBe(leaving)
-  play.dispatch({ type: 'control', axis: 'throttle', value: 0 })
+  // A pause cuts the engine, and the flight goes on before the next press.
+  play.dispatch({ type: 'pause' })
+  expect(read()).toBeUndefined()
+  play.dispatch({ type: 'pause' })
   play.step(dt)
+  expect(read()).toBeUndefined()
+  thrust(1)
+  expect(read()).toBe(leaving)
+  thrust(0)
   expect(read()).toBeUndefined()
 }, 30_000)
 

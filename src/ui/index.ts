@@ -155,6 +155,7 @@ export function createFlightAlert() {
     critical: false,
   }
   // Without a memory the warning would end as soon as the tow is lost.
+  // Only thrust can change it, so it outlasts a pause and the landing deck.
   let leavingId = ''
   return (session: Session, deckOpen: boolean, landing: LandingDisplay | null | undefined) => {
     const { flight } = session
@@ -199,7 +200,7 @@ export function createFlightAlert() {
     const collision = !!hazard && (hazard.startsWith('Impact ') || hazard.startsWith('Terrain '))
     const fuel = deckOpen ? undefined : fuelWarning(session, delivered, leavingId === id)
     const escaping = !!fuel?.startsWith('Leaving ')
-    if (!flight.paused) leavingId = escaping ? id : ''
+    if (!flight.paused && !deckOpen && delivered > 0) leavingId = escaping ? id : ''
     const leaving = !hazard && escaping
     const critical =
       leaving ||
