@@ -14,7 +14,7 @@ The evidence is in the folder of each card.
   assist. Holding it takes over, and Cut always works, also with a second
   finger, from the keyboard while the mouse steers, and on a gamepad. Thrust
   held through a firm landing does not fire at the next launch. Held through a
-  bounce, it still climbs away, at normal speed.
+  bounce, it usually still climbs away, at normal speed.
 - **Advice.** The game no longer tells a pilot to cut or disengage where the
   ship would fall. It names what is flying and the way on.
 - **Warp.** Time warp slows before bare ground, not only before air. The pilot
@@ -53,17 +53,21 @@ The evidence is in the folder of each card.
 - A ship can still speed into Phobos beside it at high warp.
 - Settle can run dry with less than about 50 s of hover fuel.
 - The engine stays off while the gear settles, so a hard bounce near the 2 m/s
-  limit can still tip a ship over on a small moon.
-- A press on Thrust of 100 to 200 ms still drops an assist. Above 5 km a switch
-  press takes over a guided burn at once.
+  limit can still tip a ship over on a small moon, even with Thrust held.
+- A press on Thrust of 100 to 200 ms still drops an assist. Above 5 km a tap or
+  a switch press takes over a guided burn or an Autopilot climb at once.
 - The 5 m/s reserve can refuse a second burn on a nearly empty tank.
 - Autopilot's Descend holds its hover until only the fuel for the climb back
   is left. That can take minutes. The messages name the way on.
 
 **Controls and screens**
 - The More tag can hide a word or the corner of a wide button until the pilot
-  scrolls. Autopilot and System scroll without the tag.
+  scrolls. System scrolls without the tag. Autopilot shows it, but a
+  press on it does nothing.
 - Cut on the landing panel acts on contact, so a stray drag can't be taken back.
+- For three seconds after To orbit ends, the landing panel can still say to
+  wait for orbit. After a refused edit in Orbit, the keyboard focus is out of
+  view until Tab.
 - Docking buttons ignore quick taps. Settings and Autopilot ignore a second
   finger.
 - On the pads without the fuel to leave, the brief says to abandon the mission

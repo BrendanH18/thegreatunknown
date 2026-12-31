@@ -2638,7 +2638,8 @@ became nine repairs. A different model reviewed each one.
 
 Neon reviewed the lead's integration changes and the fuel advice (V10). Opus
 gave the combined sign-off in two halves: S2 approved saves, menus and phones
-at `e26ce923`, and S1 @@S1@@.
+at `e26ce923`, and S1 approved flight,
+controls and the whole pass at `1a58800e`.
 
 The combined build brought out faults that no single repair had shown.
 Advice to cut or disengage near the ground was the most serious, and took

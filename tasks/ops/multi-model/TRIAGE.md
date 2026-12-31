@@ -581,6 +581,11 @@ browser tests and 32 comparisons of accepted edits pass. Left, both minor:
 | V02.29. The landing panel keeps "Wait for orbit" for three seconds after the climb ends by itself | Left. The orbit is safe by then. |
 | V02.30. After a refused edit the keyboard focus is above the visible part of Orbit | Left. Tab brings it back, and Enter is safe. |
 
+Opus S1, final sign-off (`1a58800e`): **approve** the combined pass, on top of
+S2's approval. Its four corrections to the wording of HANDOFF and DECISIONS are
+made. A thrust press one step later in the Deimos bounce still ends the flight,
+as in `891ea1cc`, because the engine stays off while the gear settles.
+
 ## Fourth full run (`84deefdd`)
 
 Started before the last four corrections. The 24 machines lost 20 to 30 percent

@@ -289,3 +289,66 @@ Probes added: `firstmsg.mjs`, `longmsg.mjs`, `addmsg.mjs`, `s3.unit.ts` and
 `unit3.sh`. Screenshots: `r3-landing-photo-320.jpg`, `r3-engage-hover-390.jpg`.
 
 `bx_v982yny7` was stopped at the end of this round. No source file was changed.
+
+# Final sign-off (1a58800e)
+
+**Verdict: approve** the combined pass, on top of S2's approval of saves, menus
+and phones. In what I tested, nothing loses a ship or progress, traps a player
+or is worse than `891ea1cc`.
+
+Checked on `bx_c3gfra2r`. Its `src`, `tests`, `public` and `tools` hash the same
+as `1a58800e`. I read the source and test diff. Five of the changed unit test
+files pass (154 tests). No page errors in the runs that finished.
+
+## Checked
+
+| Change | Result |
+| --- | --- |
+| S1.6, Cut needs 30 s of climb | Fixed. At 30 km over the Moon, 49 m/s up says Cut and 47 m/s doesn't. Where Cut shows, the shortest fall after it was 191 s (Moon, 20 km). Also tried on Mars, Earth, Enceladus, Mimas and Deimos. Headless. |
+| S1.7, Orbit shows its answer | Fixed. In view at 390×844 and 320×568 (WebKit), and the draft stays. |
+| S1.8, Climb to orbit from a low hover | Fixed in the code, and its new unit test passes. |
+| Autopilot descent, hover and climb | Execute is refused with the right line in each, and so is a burn added in Orbit during the hover. Execute in the descent is headless only. The rest is also in the browser at 320×568 (WebKit) and 960×600 (Chromium). |
+| Leaving the Autopilot hover | No trap. Climb to orbit, Rate, Approach and Disengage all work from it. After the climb, Add burn works again. Headless. |
+| To orbit | "Wait for orbit" shows until the orbit is reached. With too little fuel it refuses and says how much is missing. Headless. |
+| Execute on the open landing deck | The refusal shows, 320×568 and 960×600. |
+| Pace | A normal landing on Deimos, Enceladus and the Moon keeps 16× until it is down, as in `891ea1cc`. |
+| Bounce with Thrust held | Held from 0.13 m, it climbs away at 100% at 1× and stops on release: mouse on the tray (WebKit 390×844), key and gamepad (Chromium desktop). Held from 0.10 m, see F.1. |
+
+## The documents
+
+`HANDOFF.md`, `DECISIONS.md` and `INTERFACES.md` match the code where I checked,
+except for these. All are wording.
+
+- **F.1 · HANDOFF, "Held through a bounce, it still climbs away."** Not always.
+  With the fast Deimos arrival (1.9 m/s), holding Thrust one step later ended in
+  **Flight ended · Hard landing** in the browser, on the tray and by key, although
+  it was held all the way. Headless, held from 0.07 m or lower, the engine never fires and the hull
+  strikes 115 s later, just as with no thrust. `891ea1cc` gives the same results
+  in the same sweep, so this is no regression. The known limit covers it, but
+  should add "even with Thrust held", and the first line "usually".
+- **F.2 · DECISIONS, 100 ms rule.** It lists an Autopilot climb without a limit.
+  In the code (`carrier` in `actions.ts`) that holds only below 5 km. Above it,
+  a tap takes over a climb at once, as it does a guided burn. HANDOFF's known
+  limit should name the climb too.
+- **F.3 · DECISIONS, "Advise Cut only in orbit or with half a minute of
+  climb".** That is true of Execute and Engage, as INTERFACES says. The mission
+  guide's Cut lines (`missionLaunch.ts`, `missionBearing.ts`) and Galaxy's "Cut
+  thrust before jumping" (`jump.ts`) use their own conditions. One of them,
+  "Cut thrust · Low fuel", checks height and not climb. I read these only.
+- **F.4 · HANDOFF, "Autopilot and System scroll without the tag".** Autopilot
+  shows its own "More ↓" texts. They just can't be pressed.
+- `@@STATUS@@` and `@@CHECKS@@` are still to be filled in.
+
+I did not check the claims on saves, sign-in, downloads and high contrast, or
+the measured figures under Known limits (the 6 m and 10 m passes, 50 s of hover
+fuel, 100 to 200 ms presses). TRIAGE.md is their source.
+
+## Not tested
+
+- A new press on a grey button in the browser. The unit test passes.
+- The full suites, which run on the final build, and the end-to-end tests that
+  changed here. Real phones, gamepads and frame rates.
+
+Probes added: `hover.mjs`, `s4.unit.ts`, `unit4.sh`. `bounce2.mjs` now takes the
+height at which Thrust goes down. Screenshots: `r4-hover-320.jpg` and
+`r4-orbit-answer-390.jpg`. No source file was changed.

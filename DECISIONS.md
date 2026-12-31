@@ -1359,11 +1359,12 @@ The [triage](tasks/ops/multi-model/TRIAGE.md) has every finding and reason.
 
 - Protect a ship that the engine holds up. Under a landing assist, an
   Autopilot descent or climb, or a set throttle, a press on thrust takes
-  over only after 100 ms. Cut never waits, from any device.
+  over only after 100 ms. A climb above 5 km gives way at once. Cut
+  never waits, from any device.
 - Never advise a pilot to cut or disengage where the ship would fall.
-  Name what flies and the way on instead. Advise Cut only in orbit or
-  with half a minute of climb left above terrain and air, and withdraw
-  the advice when that ends.
+  Name what flies and the way on instead. Execute and Engage advise
+  Cut only in orbit or with half a minute of climb left above terrain
+  and air, and withdraw it when that ends.
 - Ignore a new press on a disabled jet. Browsers still report it. A
   finger that was already down stays live while the gear settles, so
   a pilot can climb away from a bounce.
