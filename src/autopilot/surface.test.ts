@@ -533,15 +533,15 @@ describe('refusals', () => {
 
   it('only comes down from a low orbit', () => {
     expect(refused(inOrbit('moon', 900e3, 0, 0, 90), descend)).toBe(
-      'Lower the orbit first · below 313 km',
+      'Lower the high point first · below 313 km',
     )
     // Tethys has room for less than three times the parking height.
     expect(refused(inOrbit('tethys', 80e3, 0, 0, 90), descend)).toBe(
-      'Lower the orbit first · below 75 km',
+      'Lower the high point first · below 75 km',
     )
     const eccentric = inOrbit('moon', 104e3, 0, 0, 90)
     Object.assign(eccentric.ship.velocity, times(eccentric.ship.velocity, 1.1))
-    expect(refused(eccentric, descend)).toMatch(/^Lower the orbit first/)
+    expect(refused(eccentric, descend)).toMatch(/^Lower the high point first/)
     const escaping = inOrbit('moon', 104e3, 0, 0, 90)
     Object.assign(escaping.ship.velocity, times(escaping.ship.velocity, 1.5))
     expect(refused(escaping, descend)).toBe('Enter orbit first')

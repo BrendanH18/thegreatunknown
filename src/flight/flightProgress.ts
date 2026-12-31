@@ -60,6 +60,8 @@ export function flightProgress(
   let changedPilot = !player.current()
   let checkpoints = 0
   let lastWrite = -Infinity
+  /** A burn has fired since the last moment the flight could be saved. */
+  let fired = false
   let savedTime = passage.time
   let preview = !!passage.preview || !!passage.shared
   let paused = t.nav.paused
@@ -568,10 +570,31 @@ export function flightProgress(
     // A newly chosen, as yet empty orbit is useful even before the first
     // burn. Opening a shared link or an existing slot is only a preview.
     if (stopping && !slot.header && !preview && !initialHover && !t.endCause) edited()
-    if (stopping || milestone) void flush()
+    // The save line promises this. A quick Autopilot coast can reach the
+    // next manoeuvre before the usual retry comes round.
+    if (t.planning.display.guidance?.phase === 'burning') fired = true
+    const burned = fired && !log.saveProblem()
+    if (burned) fired = false
+    if (stopping || milestone || burned) void flush()
+  }
+
+  // Fly from Earth appears at touchdown, a moment before the landing is
+  // stored. A stalled save falls back to the usual warning and copy.
+  function flyFromEarth(event: MouseEvent) {
+    const link = event.target instanceof Element && event.target.closest('a.ldEarth')
+    if (!link || event.button || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey)
+      return
+    observe()
+    if (!dirty) return
+    event.preventDefault()
+    const go = () => location.assign((link as HTMLAnchorElement).href)
+    void wait(AbortSignal.any([signal, AbortSignal.timeout(5000)])).then(go, () => {
+      if (!signal.aborted) go()
+    })
   }
 
   document.addEventListener('visibilitychange', visibility, { signal })
+  document.addEventListener('click', flyFromEarth, { signal })
   const coast = setInterval(() => {
     if (
       preview ||

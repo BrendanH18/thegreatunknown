@@ -308,7 +308,7 @@ export function blocked(program: AutopilotProgramId, flight: Local): string {
         return orbit.periapsis >= floorRadius(body, terrainOf(flight)) ? 'Already in orbit' : ''
       const most = descentRadius(primary, parking) - body.radius
       return orbit.apoapsis - body.radius > most
-        ? `Lower the orbit first · below ${count(most / 1000)} km`
+        ? `Lower the high point first · below ${count(most / 1000)} km`
         : ''
     }
   }

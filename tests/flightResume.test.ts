@@ -1442,6 +1442,37 @@ test('only a real firing phase or station can name a checkpoint', async () => {
   expect(progress.status()).toBe('Flight ended · Autosave stopped')
 })
 
+test('a promised save starts as soon as the burn lets go', async () => {
+  const { ticks, progress, saveProblem, snapshot, write } = setup()
+  ticks.ship.fuel--
+  progress.observe()
+  await progress.flush()
+  const saved = write.mock.calls.length
+  ticks.planning.display.guidance = { phase: 'burning' }
+  saveProblem.mockReturnValue('Disengage the autopilot first')
+  snapshot.mockImplementation(() => {
+    throw new Error('Disengage the autopilot first')
+  })
+  ticks.ship.fuel--
+  progress.observe()
+  await vi.advanceTimersByTimeAsync(4000)
+  expect(write).toHaveBeenCalledTimes(saved)
+  // The leg can go on steering after its engine stops.
+  ticks.planning.display.guidance = null
+  progress.observe()
+  expect(write).toHaveBeenCalledTimes(saved)
+  saveProblem.mockReturnValue('')
+  snapshot.mockImplementation(() => ({ target: 'earth' }) as unknown as FlightRecord)
+  progress.observe()
+  await vi.advanceTimersByTimeAsync(0)
+  expect(write).toHaveBeenCalledTimes(saved + 1)
+  expect(progress.stats().unsaved).toBe(false)
+  // Later frames of the coast don't each start another.
+  progress.observe()
+  await vi.advanceTimersByTimeAsync(0)
+  expect(write).toHaveBeenCalledTimes(saved + 1)
+})
+
 test('a snapshot failure after the checks pass stays amber until a verified retry', async () => {
   const { progress, snapshot, saveProblem, journal, ticks } = setup()
   snapshot.mockImplementationOnce(() => {

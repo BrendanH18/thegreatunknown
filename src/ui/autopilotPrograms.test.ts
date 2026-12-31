@@ -338,9 +338,11 @@ describe('programs that cannot help now', () => {
   })
   it('descends only from a low, closed orbit', () => {
     expect(blocked('descend', orbiting('moon', 1e5, 1.2))).toBe(
-      'Lower the orbit first · below 313 km',
+      'Lower the high point first · below 313 km',
     )
-    expect(blocked('descend', orbiting('tethys', 80e3))).toBe('Lower the orbit first · below 75 km')
+    expect(blocked('descend', orbiting('tethys', 80e3))).toBe(
+      'Lower the high point first · below 75 km',
+    )
     expect(blocked('descend', orbiting('moon', 1e5, 1.5))).toBe('Enter orbit first')
     expect(blocked('ascend', orbiting('moon', 1e5, 1.5))).toBe('Enter orbit first')
   })

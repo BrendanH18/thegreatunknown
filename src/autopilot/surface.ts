@@ -279,7 +279,7 @@ export function descentSite(
   if (orbit.apoapsis === null) return 'Enter orbit first'
   // A tide may lift it over the limit once the descent is under way.
   if (!begun && orbit.apoapsis > low)
-    return `Lower the orbit first · below ${km(low - body.radius)} km`
+    return `Lower the high point first · below ${km(low - body.radius)} km`
   return site
 }
 

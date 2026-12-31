@@ -318,7 +318,7 @@ it('checks the lunar orbit before giving up thrust to orbital Approach', () => {
   expect(step()).toMatchObject({
     mode: 'manual',
     throttle: 0.4,
-    message: expect.stringContaining('Lower the orbit first'),
+    message: expect.stringContaining('Lower the high point first'),
   })
 })
 

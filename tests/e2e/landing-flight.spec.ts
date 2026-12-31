@@ -60,20 +60,37 @@ for (const earth of [false, true]) {
     await expect(end.getByRole('button').first()).toHaveText('Try again')
     await button(page, 'Try again').click()
     await expect(panel.locator('.ldBody')).toHaveText('Moon', ready)
+    if (!earth) {
+      // Leave in the frame the link appears, before the landing is stored.
+      await fromEarth.evaluate((link: HTMLElement) => {
+        const watch = new MutationObserver(() => {
+          if (link.hidden) return
+          watch.disconnect()
+          link.click()
+        })
+        watch.observe(link, { attributeFilter: ['hidden'] })
+      })
+    }
     await panel.locator('.ldSettle').click()
     await panel.locator('.ldPace').click()
+    if (!earth) {
+      await expect(button(page, 'Start lesson')).toBeVisible({ timeout: 160_000 })
+      expect((await flightStorage(page, 'sandbox'))?.slot).toMatchObject({
+        frame: 'moon',
+        landed: true,
+      })
+      return
+    }
     await expect(button(page, 'Step outside')).toBeVisible({ timeout: 160_000 })
     await expect(fromEarth).toHaveAttribute('href', '/play?intro=1')
     await expect
       .poll(async () => (await flightStorage(page, 'sandbox'))?.slot, ready)
       .toMatchObject({ frame: 'moon', landed: true, mode: 'sandbox' })
-    if (earth) expect((await flightStorage(page, 'sol'))?.slot).toEqual(original)
+    expect((await flightStorage(page, 'sol'))?.slot).toEqual(original)
     await fromEarth.click()
-    if (earth) {
-      await expect(button(page, 'Continue Exploration · Earth')).toBeVisible(ready)
-      await expect(button(page, 'Start over…')).toBeVisible()
-      expect((await flightStorage(page, 'sol'))?.slot).toEqual(original)
-    } else await expect(button(page, 'Start lesson')).toBeVisible(ready)
+    await expect(button(page, 'Continue Exploration · Earth')).toBeVisible(ready)
+    await expect(button(page, 'Start over…')).toBeVisible()
+    expect((await flightStorage(page, 'sol'))?.slot).toEqual(original)
   })
 }
 
