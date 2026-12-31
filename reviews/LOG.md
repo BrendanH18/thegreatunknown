@@ -2653,3 +2653,19 @@ every review. A panel of five challenged the draft and changed its verdict,
 order and several overstated claims. The
 [report](../tasks/ops/multi-model/experience/REPORT.md) links each one. This is
 not a sign-off of a build.
+
+## 2026-12-31 · Seven fixes before promotion
+
+Codex GPT-6.3 Astra built them and Claude Opus 5.6 High reviewed each against
+`9280d61d`. All seven were approved with small corrections, which the lead made
+and tested.
+
+| Fix | Commit | Review | Main correction |
+| --- | --- | --- | --- |
+| F1 Moon landing link | `e44f8c01` | [V1](../tasks/ops/multi-model/fixes/F1/REVIEW.md) | **Try again** lost its gold and place when pressed |
+| F2 Manual Moon course | `63b14b85` | [V2](../tasks/ops/multi-model/fixes/F2/REVIEW.md) | One false reason, and tests for the Autopilot hint |
+| F3 Turn check | `107bf050` | [V3](../tasks/ops/multi-model/fixes/F3/REVIEW.md) | A fast spin looped on "increase T+" |
+| F4 Saving words | `2d5dc1b7` | [V4](../tasks/ops/multi-model/fixes/F4/REVIEW.md) | Three sentences promised a save that wasn't next |
+| F5 Fuel warnings | `2c2913e7` | [V5](../tasks/ops/multi-model/fixes/F5/REVIEW.md) | No escape warning with the Moon as target |
+| F6 Trip minutes | `042251a3` | [V6](../tasks/ops/multi-model/fixes/F6/REVIEW.md) | Range too narrow between moons |
+| F7 Links with tags | `600b86cb` | [V7](../tasks/ops/multi-model/fixes/F7/REVIEW.md) | beehiiv's tag. The lead also dropped a needless length limit |

@@ -58,7 +58,7 @@ export function courseDraft(host: HTMLElement, refresh: () => void) {
         ? 'Finish your edit or choose Reset to discard it.'
         : survey
           ? 'Fill draft, then Add burn to preview the turn. Check the path before you execute the burn.'
-          : 'Fill draft, then Add burn to preview.'
+          : 'Fill draft, then Add burn to preview. Execute next burn flies it.'
       if (next.textContent !== note) next.textContent = note
     },
     update(session: Session, ready: boolean) {

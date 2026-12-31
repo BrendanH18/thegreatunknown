@@ -233,7 +233,7 @@ it('rejects an altered departure even when its fuel debit fits', () => {
     expect(ship.fuel).toBeLessThan(5_813)
     const advice = lunarPlan(chart())
     expect(advice?.burn).toBeUndefined()
-    expect(advice?.detail).toContain('orbit no longer matches')
+    expect(advice?.detail).toContain('no longer matches the course')
   } finally {
     play.dispose()
   }
@@ -308,6 +308,12 @@ it('allows a real rails coast but expires before finite ignition and after a mis
     const missed = chart()
     expect(missed.flight.time).toBeGreaterThan(departure.time)
     expect(lunarPlan(missed)?.burn).toBeUndefined()
+    expect(lunarPlan(missed)?.detail).toContain('Autopilot')
+    // Autopilot would refuse both of these, so don't send the pilot there.
+    expect(withFuel(missed, 7_000)?.detail).not.toContain('Autopilot')
+    const low = { ...missed.flight.orbit, periapsis: 6.4e6 }
+    const skimming = { ...missed, flight: { ...missed.flight, orbit: low } }
+    expect(lunarPlan(skimming)?.detail).not.toContain('Autopilot')
   } finally {
     play.dispose()
   }

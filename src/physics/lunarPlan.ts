@@ -54,7 +54,7 @@ function unavailable(f: Flight, title: string, detail: string) {
   return { title, detail }
 }
 
-function manual(f: Flight, detail = 'Your orbit no longer matches this course.') {
+function manual(f: Flight, detail = 'This flight no longer matches the course.') {
   return unavailable(f, 'Plan manually', detail)
 }
 

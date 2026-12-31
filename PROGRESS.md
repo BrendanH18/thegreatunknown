@@ -2116,3 +2116,25 @@ plans, 3 experiments and 5 panel reports. No game code changed. The verdict,
 seven small fixes before promotion, the order of later work and four questions
 for the owner are in tasks/ops/multi-model/experience/REPORT.md. Nothing is
 built until the owner chooses.
+
+### Seven fixes before promotion
+
+The owner approved the seven fixes at the top of the
+[report](tasks/ops/multi-model/experience/REPORT.md) and let the Moon link skip
+the first briefing. Codex GPT-6.3 Astra built each one, Claude Opus 5.6 High
+reviewed each one, and the lead made the corrections. The [brief](tasks/ops/multi-model/fixes/BUILD.md)
+has the cards, with a handoff and a review beside it for each fix.
+
+- The homepage offers **Try a Moon landing**, 25 m up. Gold on the crash card
+  never leads to another flight, and the landed panel offers **Fly from Earth**.
+- The manual Moon course survives 250 kg of steering and explains its wide first
+  burn and the refuel before landing.
+- **Execute next burn** refuses a burn that the ship can't line up for in time.
+- The save line says when a waiting flight saves next.
+- Manual thrust warns before the free tow is lost, low fuel shows during burns,
+  and a refused tug says why and offers **Earlier checkpoint** when one exists.
+- **Autopilot** shows **Time to fly** in real minutes, and **Burn left** counts down.
+- Shared locations open directly when a post adds campaign tags.
+
+The combined build still needs its full test run, a playthrough and a sign-off.
+Nothing is pushed.

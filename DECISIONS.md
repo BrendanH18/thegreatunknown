@@ -1403,3 +1403,6 @@ The [triage](tasks/ops/multi-model/TRIAGE.md) has every finding and reason.
   Leave the row out when no honest estimate exists.
 - Open shared locations directly when a post adds known campaign tags. Tags
   are discarded, so only the whole address and the location have a limit.
+- Allow 250 kg of steering fuel in every check of the manual Moon course. Its
+  orbit, engine and next burn still have to fit. Offer Autopilot instead only
+  when it could quote the trip.

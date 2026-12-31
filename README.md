@@ -171,6 +171,8 @@ When ignition is more than 90 seconds away and the coast is safe, the button off
 4. Repeat for **Correct approach**, coast until the Moon becomes your primary body, then repeat for **Brake at Moon** and **Lower periapsis** (targeting ~300 km altitude).
 5. Scan within `1,000 km` (`F`) and collect orbital dust within `500 km` (`C`).
 
+You can use up to 250 kg of fuel to steer. The first burn aims wide of the Moon on purpose, and the second closes the gap. The course ends in orbit. Before you land, refuel at **Flights → Space stations → Far Lantern**. If the course closes, **Autopilot** can usually still fly you there.
+
 **Manual lunar burns (optional):**
 Subtract your current `T₀` (under *Flight model and units*) from the target J2000 TDB epoch to enter `T+ (s)`, planning one burn at a time:
 
