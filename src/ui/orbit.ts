@@ -12,7 +12,14 @@ import { jumpReserve, reserveWarning } from './jumpReserve'
 import { courseDraft } from './lunarDraft'
 import { assess, burnName, cost, delay, edit, pathDanger, problem, uncovered } from './orbitPlan'
 import { orbitPlot, timeAt, type Track } from './orbitPlot'
-import { attachScrollCue, disable, key as keyName, measure, write } from './readings'
+import {
+  attachScrollCue,
+  disable,
+  followAutopilotPath,
+  key as keyName,
+  measure,
+  write,
+} from './readings'
 import type { LessonEditor } from './lesson'
 import './system.css'
 import './orbit.css'
@@ -71,7 +78,7 @@ const markup = `
   <div class="apsides"></div>
   <details class="manualMoon">
     <summary>How to fly a manual Moon course</summary>
-    <p>Start a fresh Exploration · Earth flight with the stock engine and a full tank. This device keeps your previous Exploration · Earth flight. Select Moon, then Orbit → Moon course.</p>
+    <p>Start a fresh Exploration · Earth flight with the stock engine. Allow up to 250 kg for steering. This device keeps your previous Exploration · Earth flight. Select Moon, then Orbit → Moon course.</p>
   </details>
   <div class="lunar" hidden></div>
   <div id="burnFields">
@@ -513,6 +520,7 @@ export function createOrbit(
   }
   let shortcut = 'Enter'
   const lifetime = new AbortController()
+  followAutopilotPath(() => [find('.courseDetail')], lifetime.signal)
   window.addEventListener(
     'keydown',
     (e) => {

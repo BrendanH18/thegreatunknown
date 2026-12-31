@@ -193,7 +193,7 @@ test('finite burn compares its committed turning radius to the one-burn forecast
   await instructions.click()
   await expect(manual.locator('p')).toBeVisible()
   await expect(manual).toContainText('This device keeps your previous Exploration · Earth flight')
-  await expect(manual).toContainText('stock engine and a full tank')
+  await expect(manual).toContainText('stock engine. Allow up to 250 kg for steering.')
   await expect(manual).toContainText('Orbit → Moon course')
   await instructions.click()
   const kilograms = parseInt((await page.locator('.mass').textContent()) ?? '', 10)
