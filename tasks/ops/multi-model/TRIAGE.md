@@ -125,6 +125,23 @@ orbit" wraps on narrow phones after "Impact risk", so that strip keeps
 remembered climb estimate can go stale between seeds, and whether 21 more
 Sandbox worlds can be finished at all.
 
+### Recheck of e05cb7c4
+
+Changes needed, two must-fix. A to G are fixed on their cases, and all 21
+extra Sandbox worlds can be finished, though only with precise steering.
+
+| Finding | Decision |
+| --- | --- |
+| J. The printed cut speed leaves 4 of 21 ships below Service | Fix. Allow for the fuel burnt on the way up. |
+| K. "Burn sideways" flies a full ship into the ground | Fix. Give a rule based on the Up reading and prove it with a slow, simple pilot. |
+| H. A Sandbox refuel while braking beats the bound | Fix, small. |
+| I. The Stormwatch tug reaches moons called out of range | Fix, small. |
+| L. The remembered climb can cross seeds, staged only | Fix, small. |
+| M. To orbit calls a clear low orbit unsafe | Fix, small. |
+
+New Sandbox offers are limited to orders To orbit or that simple pilot can
+finish. Existing orders keep their caution and instructions.
+
 ## R01 recheck (Astra, 727985f1)
 
 Changes needed again, all in the "More ↓" cue and the forced-colour chart.

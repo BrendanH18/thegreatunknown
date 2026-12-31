@@ -1,0 +1,108 @@
+Lift Sound off Enable Fly silent TIME WARP 1× Flights 300 K · Vacuum Shield 24.0 kg · Hull 100% Rates › Autosave paused · Wait to reload Controls World 2 RATE ASSIST Mark Cut PAD GAP 6.01 m UP 2.95 m/s DRIFT 0.09 m/s Tilt 0.2° Slope 0.7° ✓ Clear site Throttle 72.5% Hover 71.8% Fuel 16015 kg Mission · Level · Full throttle to Up 300 m/s Manual Level Rate Auto ▾ Settle −0.5 Zero rates Pace 1× Night view − VERTICAL +3.0 m/s EAST 0.0 m/s NORTH 0.0 m/s + Rate · tracking surface speeds ↑↓ adjust climb. Zero rates to hover. On airless worlds, try Auto → To orbit once clear. Field log · 2 samples
+Climb Sound off Enable Fly silent TIME WARP 1× Flights 300 K · Vacuum Shield 24.0 kg · Hull 100% Rates › Autosave paused · Wait to reload Controls World 2 LEVEL ASSIST Mark Cut PAD GAP 9.515 km UP 290.4 m/s DRIFT W 0.12 m/s Tilt 0.0° Slope 0.7° ✓ Clear site Throttle 100.0% Hover 60.1% Fuel 12509 kg Mission · Level · Full throttle to Up 340 m/s Manual Level Rate Auto ▾ Set hover throttle − + Level · you control thrust Level keeps you upright. ↑↓ trim thrust. Hover balances weight when upright. Field log · 2 samples
+Peak Sound off Enable Fly silent TIME WARP 1× Flights 300 K · Vacuum Shield 24.0 kg · Hull 100% Rates › Autosave paused · Wait to reload Controls World 2 MANUAL Mark Cut PAD GAP 14.9 km UP 16.9 m/s DRIFT W 0.16 m/s Tilt 0.0° Slope 1.2° ✓ Clear site Throttle 0.0% Hover 60.0% Fuel 12509 kg Mission · Level · Full throttle to Up 170 m/s Manual Level Rate Auto ▾ Set hover throttle − + Engines off Choose Level to stop spinning. ↑↓ trim thrust. Hover balances weight when upright. Field log · 2 samples
+refused Ⅱ  FLIGHT PAUSED Return to flight Sandbox Active flight · Seed 41 Galaxy atlas Copy link Autosave waiting for safe flight Wait for touchdown or climb above high terrain Saved flights New flight Landing Service  Free Sandbox service · Changes apply to this flight only.  Refuel Fill the tank to 18,000 kg. › Repair hull and shield Restore the hull, fit 24 kg of shielding and cool to 300 K. › Reset jump drive Clear the cooldown. Your next jump still uses fuel. ›
+2-p1-normal-0 inserted [ 32660, 0, 1132 ] 36504 32660 6035.313666612924 true Flights → Missions → File report Orbit not safe · check periapsis false
+2-p1-normal-0 after3 Flights → Missions → File report Orbit not safe · check periapsis
+2-p1-normal-0 coasted 6035.313666612924 32660.122948857956 6038.333333335817 true false Flights → Missions → File report
+2-p1-normal-0 END [ 32660, 0, 1132 ] Orbit not safe · check periapsis pe 32660 proof 3 Report filed · +4 merit · Surveyor
+43-p1-normal-0 inserted [ 31556, 0, 1413 ] 34969 31556 5358.182724857348 true Flights → Missions → File report Orbit not safe · check periapsis false
+43-p1-normal-0 after3 Flights → Missions → File report Orbit not safe · check periapsis
+43-p1-normal-0 coasted 5358.182724857348 31555.638416187838 5371.666666667908 true false Flights → Missions → File report
+43-p1-normal-0 END [ 31556, 0, 1413 ] Orbit not safe · check periapsis pe 31556 proof 3 Report filed · +4 merit · Surveyor
+126-p1-normal-0 inserted [ 31106, 0, 1111 ] 34731 31106 5694.605257556481 true Flights → Missions → File report Orbit not safe · check periapsis false
+126-p1-normal-0 after3 Flights → Missions → File report Orbit not safe · check periapsis
+126-p1-normal-0 coasted 5694.605257556481 31106.368544212542 5705 true false Flights → Missions → File report
+126-p1-normal-0 END [ 31107, 0, 1111 ] Orbit not safe · check periapsis pe 31106 proof 3 Report filed · +4 merit · Surveyor
+149-p1-normal-0 inserted [ 31714, 0, 1271 ] 35457 31714 5880.382823225271 true Flights → Missions → File report Orbit not safe · check periapsis false
+149-p1-normal-0 after3 Flights → Missions → File report Orbit not safe · check periapsis
+149-p1-normal-0 coasted 5880.382823225271 31713.79072434455 5888.333333335817 true false Flights → Missions → File report
+149-p1-normal-0 END [ 31714, 0, 1271 ] Orbit not safe · check periapsis pe 31714 proof 3 Report filed · +4 merit · Surveyor
+149-p4-normal-0 inserted [ 35084, 0, 1027 ] 39965 35084 7665.34323206688 true Flights → Missions → File report Orbit not safe · check periapsis false
+149-p4-normal-0 after3 Flights → Missions → File report Orbit not safe · check periapsis
+149-p4-normal-0 coasted 7665.34323206688 35083.535467520356 7671.666666667908 true false Flights → Missions → File report
+149-p4-normal-0 END [ 35084, 0, 1027 ] Orbit not safe · check periapsis pe 35084 proof 3 Report filed · +4 merit · Surveyor
+norefill41p1-0-sb pad 0  Hard landing · check speed, drift and tilt
+norefill285p1-0-sb pad 0  Hard landing · check speed, drift and tilt
+norefill263p4-0-sb pad 0  Hard landing · check speed, drift and tilt
+norefill6p2-0-sb pad 0  Hard landing · check speed, drift and tilt
+norefill139p3-0-sb pad 6.902851359752727 Step outside 
+norefill139p3-0-sb sampled 2 No way back to orbit from here
+norefill57p3-0-sb pad 43.95263745670792 Step outside 
+norefill57p3-0-sb sampled 2 No way back to orbit from here
+norefill71p4-0-sb pad 51.52398301037016 Step outside 
+norefill71p4-0-sb sampled 2 No way back to orbit from here
+grid sol mercury 1708 3 0 true orbit undefined n n n n n o! o o
+grid sb mercury 1708 3 0 true orbit undefined n s! s s s s o o
+grid sol venus 1802 2 65 false none undefined n n n n n n n n
+grid sb venus 1802 2 65 false none undefined n n n n n n n n
+grid sol earth 0 465 1.225 true jump undefined n n n n n j! j! j
+grid sb earth 0 465 1.225 true jump undefined n n n n n j! j j
+grid sol moon 1885 5 0 true orbit undefined n n j! j! j o o o
+grid sb moon 1885 5 0 true orbit undefined n s s s o o o o
+grid sol mars 1937 240 0.016 true orbit undefined n n n n j! j o o
+grid sb mars 1937 240 0.016 true orbit undefined n n n s! s s o o
+grid sol deimos 6 0 0 true orbit undefined o o o o o o o o
+grid sb deimos 6 0 0 true orbit undefined o o o o o o o o
+grid sol io 1802 75 7.7e-9 true orbit undefined n n n n o! o o o
+grid sb io 1802 75 7.7e-9 true orbit undefined n n s s s o o o
+grid sol europa 266 32 0 true orbit undefined n n n n o o o o
+grid sb europa 266 32 0 true orbit undefined n s s s o o o o
+grid sol ganymede 554 27 0 true orbit undefined n n n n n o o o
+grid sb ganymede 554 27 0 true orbit undefined n s s s s o o o
+grid sol callisto 503 11 0 true orbit undefined n n n n o! o o o
+grid sb callisto 503 11 0 true orbit undefined n s s s o o o o
+grid sol mimas 51 15 0 true orbit undefined n o o o o o o o
+grid sb mimas 51 15 0 true orbit undefined s! o o o o o o o
+grid sol enceladus 36 13 0 true orbit undefined n o o o o o o o
+grid sb enceladus 36 13 0 true orbit undefined s! o o o o o o o
+grid sol tethys 124 20 0 true orbit undefined n o o o o o o o
+grid sb tethys 124 20 0 true orbit undefined s! o o o o o o o
+grid sol dione 93 15 0 true orbit undefined n o! o o o o o o
+grid sb dione 93 15 0 true orbit undefined s! s o o o o o o
+grid sol rhea 254 12 0 true orbit undefined n n o o o o o o
+grid sb rhea 254 12 0 true orbit undefined s! s o o o o o o
+grid sol titan 462 12 5.3 false orbit true n n n n n n o! o!
+grid sb titan 462 12 5.3 true service undefined n n n n n n s! s
+grid sol hyperion 33 1 0 true orbit undefined o! o o o o o o o
+grid sb hyperion 33 1 0 true orbit undefined s o o o o o o o
+grid sol iapetus 129 1 0 true orbit undefined n n o o o o o o
+grid sb iapetus 129 1 0 true orbit undefined s! s o o o o o o
+grid sol phoebe 27 20 0 true orbit undefined o! o o o o o o o
+grid sb phoebe 27 20 0 true orbit undefined s o o o o o o o
+grid sol ariel 84 17 0 true orbit undefined n n o o o o o o
+grid sb ariel 84 17 0 true orbit undefined s! s o o o o o o
+grid sol umbriel 158 10 0 true orbit undefined n n o o o o o o
+grid sb umbriel 158 10 0 true orbit undefined s! s o o o o o o
+grid sol titania 204 7 0 true orbit undefined n n o! o o o o o
+grid sb titania 204 7 0 true orbit undefined s! s o o o o o o
+grid sol oberon 174 4 0 true orbit undefined n n o! o o o o o
+grid sb oberon 174 4 0 true orbit undefined s! s o o o o o o
+grid sol miranda 57 12 0 true orbit undefined n o o o o o o o
+grid sb miranda 57 12 0 true orbit undefined s! o o o o o o o
+grid sol triton 524 17 0.000124 true orbit undefined n n n n o o o o
+grid sb triton 524 17 0.000124 true orbit undefined n n s s o o o o
+grid sol pluto 271 14 0.000115 true orbit undefined n n n o! o o o o
+grid sb pluto 271 14 0.000115 true orbit undefined n n s s o o o o
+grid sol charon 90 7 0 true orbit undefined n n o o o o o o
+grid sb charon 90 7 0 true orbit undefined s! s o o o o o o
+exact41ui.log:  1 passed (51.2s)
+warningse2e.log:  20 passed (4.5m)
+ui.log:  1 passed (4.7m)
+phone1.log:  16 passed (3.8m)
+browsers.log:  2 skipped
+browsers.log:  36 passed (13.4m)
+extra.log: Test Files  18 passed (18)
+extra.log:      Tests  294 passed (294)
+units.log: Test Files  84 passed (84)
+units.log:      Tests  1377 passed (1377)
+without2.log: ❯ tests/surfaceSurvey.test.ts (36 tests | 1 failed) 221068ms
+without2.log: ❯ src/game/missionBrief.test.ts (73 tests | 8 failed) 652ms
+without2.log: ❯ tests/m6-destinations/survey.test.ts (9 tests | 3 failed) 560ms
+without2.log: ❯ tests/mission-routes/cautions.test.ts (9 tests | 8 failed) 72ms
+without2.log: ❯ tests/mission-routes/returns.test.ts (7 tests | 1 failed) 168ms
+without2.log: Test Files  5 failed (5)
+without2.log:      Tests  21 failed | 113 passed (134)
+warnings.log: Test Files  5 passed (5)
+warnings.log:      Tests  73 passed (73)
+end.log:  8 passed (34.8s)

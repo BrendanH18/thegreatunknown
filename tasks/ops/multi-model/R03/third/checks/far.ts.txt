@@ -1,0 +1,27 @@
+it('separate burns',async()=>{
+ const file=JSON.parse(readFileSync('/home/user/recheck/repro/v03-world2-after.json','utf8'))
+ let x=await openFlight(file)
+ const id=file.missions.active.bodyId
+ const show=label=>console.log(label,x.t.current().nodes.length,x.ship.fuel,x.play.read().message,missionHint(x.missionScene()))
+ const tick=n=>{for(let i=0;i<n;i++){x.play.step(1/60);if(i%4===0)x.play.present(1,1/60)}x.log.observe()}
+ const refuel=async()=>{
+ x.play.dispatch({type:'panel',panel:'menu'})
+ const err=await serviceFlight('refuel',current.passage,x.game,x.t,x.play,x.log,false,()=>true,signal)
+ if(!err)x=flightControls(current)
+ x.play.dispatch({type:'panel',panel:'flight'})
+ console.log('service',err,x.ship.fuel,x.t.missions.ledger.active?.proofs.length)
+ tick(15)
+ }
+ const ask=()=>{x.play.dispatch({type:'engage',request:{program:'transfer',targetId:id}});tick(330);show('asked');if(x.t.autopilot.engaged)x.play.dispatch({type:'disengage'})}
+ x.play.dispatch({type:'target',id})
+ show('resume');ask();await refuel();ask()
+ for(const cost of [120,160]){
+ x.play.dispatch({type:'panel',panel:'orbit'})
+ x.play.dispatch({type:'burn',nodes:[{time:x.t.current().time+90,prograde:cost,normal:0,radial:0}]})
+ for(let i=0;i<3000&&x.play.read().planner?.state==='computing';i++)x.play.present(1,0)
+ show('planned')
+ x.play.dispatch({type:'execute'})
+ for(let i=0;i<150&&x.play.read().planner?.guidance;i++)tick(60)
+ tick(380);show('burned');await refuel()
+ }
+},90000)

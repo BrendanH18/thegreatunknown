@@ -254,3 +254,97 @@ I saw substantial temporary allocation in the climb and air work. I did not esta
 - Independent related groups ran concurrently. The first passed 1,369/1,369 in 83 files. The second passed 351/352 in 26 files, including the paid lunar round trips, delivery, transect and circuit. D was the only failure.
 - Chromium and WebKit ran `mission-flight`, `mission-atlas`, `atlas`, `landing-flight` and `manual-coast`. First pass 35 passed, two explicit WebKit skips in `landing-flight`, one Chromium 180 s timeout at `manual-coast.spec.ts:242`. It passed alone with the original assertions and timeout. **36 passed, two skipped** across runs.
 - [Replay notes](revisit/checks/README.md) accompany the review helpers. I also restored and reran the original independent feasibility check.
+
+## Recheck of e05cb7c4
+
+**Verdict — changes needed.** The old cases work. Two instructions on ordinary Sandbox flights can still send the ship back into the ground. I also found two exceptions to the impossibility rule, a misleading ascent message and an artificial cache collision. This is V03, against `fe3a449a`. All runs were on Boat.
+
+### 1. A–G replays
+
+| Previous finding | Result on the reported case |
+| --- | --- |
+| A | **Fixed.** After both samples and Service, all 12 affected missions retained the return route, as did the unchanged seed 92 control. The [seed 10 briefing](third/phone-10-aloft.jpg) names the arrival planet and the remaining transfer. Seeds 10 and 263 both filed +4 at about 1,136 kg after the two jumps and Autopilot. |
+| B | **Fixed.** Seed 291 World 4, equator, −0.5 m/s descent after 0, 15, 45, 60 and 90 extra seconds hovering. All five filed. The [phone run](third/phone-hover291.jpg) kept the order. A staged Exploration ship with 18 data and 6 resources bought Main engine 1 then 2 on the pads as directed and filed with 675 kg. |
+| C | **Fixed on the original five.** World 2 on 2, 43, 126, 149 and World 5 on 149 retained the climb, reached Service and filed +4 with 1,132, 1,413, 1,111, 1,271 and 1,027 kg using the live cuts. Repeated with the five numbers printed before launch. All five filed. See J for other worlds. |
+| D | **Fixed.** All seven return list tests pass. The first still throws on the absent orbit on the base. |
+| E | **Fixed.** The same day 360 seed 263 departure still needs 6,860 m/s against 6,654 available. The [brief](third/phone-263-jump-360.jpg) now says to check and wait for another window. I verified the warning, refusal and successful original window, without waiting out an entire synodic period. |
+| F | **Fixed.** All five C flights said “Impact risk · Coast clear” before the terrain threshold. With 69° tilt and Up 53 on the Moon, Callisto and Europa the instruction named Level. The premature command refused, then all three started after nine seconds levelling. |
+| G | **Fixed on the reproduced cases.** All 82 Sandbox worlds now offer cautions. Of 368 Exploration worlds, one is plain, 75 give an existing order a caution and 292 give outcome 3. All 15 prior Exploration completions retained a way back. Replayed seed 28 World 6 with To orbit and filed at 921 kg. The seed 37, 42 and 52 completions required steering beyond the brief, described below. |
+
+### 2. Can the impossibility rule be beaten?
+
+**H · Minor — braking can include a service stop.** Start with an existing [seed 238 World 3 order](third/split238p2-0-sb-orbit.json) in Sandbox. The 60 km prograde equatorial orbit has a full tank. The [board](third/case-split238p2-0-sb-orbit.jpg) rules out landing and advises abandonment. Brake with enough upward thrust to hold height. At about 4 km/s relative to the ground, cut and release controls at 1×. [Refuel](third/split238p2-0-sb-brake.json) with 8,875 kg still aboard. Continue braking, land, take both samples, climb, refuel above the 16 km terrain envelope and accelerate prograde while holding height. I refuelled again at 23.7 km. Periapsis reached 19,011 m and the report filed for +4 with 9,821 kg. Repeated twice. This needs precise manual steering. The earlier order was staged through the tracker. The new board hides it.
+
+Expected a caution for that existing order. `src/game/missionLaunch.ts:504–545,573–596` subtracts the entire brake from one tank before allowing any Service. `src/flight/journeyRecord.ts:99–105` and `src/flight/journeyService.ts:80–88` permit the earlier stop. Keep the decision to offer a new order separate from a claim that an existing one cannot be completed.
+
+**I · Minor — Stormwatch can rescue a mission labelled out of range.** With both samples aboard in Exploration, resume the staged [Callisto](third/callisto-ordinary-release.json) or [Ganymede](third/ganymede-ordinary-release.json) ordinary departure from Jupiter. Open Missions. [Both say to abandon](third/case-callisto-ordinary-release.jpg). At the [serviced berth](third/callisto-stormwatch.json) the description says the same. Expected the high-orbit option. Choose Quote high orbit → Confirm departure for 500 kg. From [high orbit](third/case-callisto-high.jpg), Fly to the sample moon. Both arrived and [filed +4](third/case-callisto-filed.jpg), with 3,046 and 1,317 kg respectively. Verified the saved records in the game. The flight from the station through filing used the actual tug, Autopilot and tracker. I staged the prior visits and samples on G16 checkpoints. This is an uncommon detour.
+
+`src/game/missionBrief.ts:535–551,572–577,702–706` considers only the present departure radius for a direct hop to a non-station moon. The 0.9 margin still rejects both. `src/flight/portControl.ts:270–296` has a cheaper departure. I found no additional false negative attributable to the air term or `bestTank`.
+
+### 3. Are the cautions safe to follow?
+
+**J · Must-fix — the printed cut speed can leave Service out of reach.** Open `/play?seed=41&body=gen/1/10,-1,1/0/start/p1&lat=0&lon=0`, accept Ground truth, descend at −0.5 m/s, collect both samples and board. Or resume [the pads](third/41-p1-manual-0-pads.json). Follow [Missions](third/case-41-p1-manual-0-pads.jpg) exactly. Launch, choose Level and full throttle at 6 m pad gap, cut at Up 290 m/s, then coast to 18 km pad gap for Service.
+
+Expected a coast above 16 km mean altitude. At 290.08 m/s the ship peaked at **13,830 m**. Refuel refused with “Wait for touchdown or climb above high terrain”. Even 300 m/s peaked at 14,775 m. The live instruction changed from 300 to 310, 320, 330 and finally 340 m/s. Following that last cue reached Service. The issue occurred on **4 of 21** new worlds from the shared hover. World 2 on seeds 12, 41, 98 and 285 peaked at 15,321, 13,830, 13,952 and 13,301 m using the printed cuts of 290, 290, 270 and 270 m/s. `src/game/missionLaunch.ts:142–152,935,979–984,1075,1109` recalculates the speed as fuel burns. Tell the pilot to keep burning until the live Cut cue or give a speed that accounts for that mass loss.
+
+Chromium at 390 × 844 reproduced it. I chose Level at 6.01 m, then cut at [290.4 m/s with 340 now showing](third/exact41-climb.jpg). The [coast](third/exact41-peak.jpg) was almost over at 14.9 km pad gap. [Confirm service refused](third/exact41-denied.jpg).
+
+**K · Must-fix — following “burn sideways” flies a full ship into the ground.** Open `/play?seed=42&body=gen/1/10,-1,1/0/start/p1&lat=0&lon=0`. Accept [the offer](third/phone-link42.jpg), land at −0.5, collect twice and board, or [resume here](third/42-p1-manual-0-pads.json). Launch, Level, full throttle, follow the live Cut cue, coast clear and refuel. At Up 58, Auto → To orbit refused with 6,874 m/s needed and 6,729 available. Refuel again as told. It says “Tank already full”. The [remaining brief](third/phone-split41p1-0-sb-up.jpg) gives only a generic low-point goal and repeats To orbit. Close Landing and burn at full thrust along the rotating equator. I used the real pilot and stepper, continuously targeting local horizontal in the correct direction, with actual turn time.
+
+Expected instructions that let a pilot stay aloft while building orbital speed. Instead the ship fell back through 16 km after 47 s and hit after 94 s at 1,415 m/s sideways, 486 m/s down, with **13,332 kg left**. The same happened on World 2 on 41 and World 7 on 52, plus a staged order on 238 World 3. All four hit again at 10° above horizontal. The seed 28 World 6 control went straight through the assist and filed. On the old Exploration order on seed 37 World 2, “Tight fuel · Launch → Level → Fly by hand” with the turn at 30 or 100 m pad gap hit in 53 or 65 s. The order gave no useful turn height.
+
+`src/game/missionLaunch.ts:630–643,1114–1118`, `src/game/missionBrief.ts:410–417,560–562,721–729`. Keep the manual instruction through the return step. Explain that the pilot must pitch up enough to keep Up near zero or positive while gaining horizontal speed. In Sandbox, stop to refuel while still clear if needed. On 37, 42 and 52, steering to support the ship against gravity until orbital speed increased was enough to file at 80, 1,081 and 626 kg respectively.
+
+**Between burns.** The earlier seed 42 return save still needs 10,480 m/s against 6,654 on a full tank. Autopilot declines. I executed separate manual 120 and 160 m/s nodes, each followed by a successful refill with both samples intact. The step works with independent burns. It requires ending guidance and clearing the plan (`src/game/sandbox.ts:75–92`). I did not complete a hand-plotted interplanetary transfer from that old save.
+
+### 4. The 21 new Sandbox offers
+
+**All 21 filed for +4.** See [the measured flights](third/flights.csv). The earlier −272 to +24 kg estimate assumed the whole descent before the next refill. I used the H procedure, with a verified Service stop partway through braking, a second stop just above the terrain and a third during the supported sideways burn. From a full 60 km circular start I used real thrust, mass flow, turns, generated ground, contact, walking, samples and the orbit test. I scripted steering and retried the approach aim height from the same orbit to find a clear site. The runs establish physical feasibility. They do not establish that an ordinary pilot would discover the route.
+
+On 41, 285, 263, 6, 139, 57 and 71 I repeated the climb with both the live and printed cuts after refuelling during braking. Both sets of seven filed. Without that braking refill my same 60 km approach produced four hard landings and three touchdowns with only 7, 44 and 52 kg. None got back to Service. The seed 139 launch crashed before reaching the helper's 6 m checkpoint.
+
+**Recommended line.** Keep these as advanced Sandbox offers if the description tells the pilot *before descent* to pause braking and refuel above high terrain, and explains the supported climb in K. As written `src/game/missionLaunch.ts:635–644` mentions only refuelling near the top after takeoff. Until there is a usable route in the briefing, reserve these for existing orders. A negative estimate for an uninterrupted descent is insufficient to tell an owner to abandon.
+
+### 5. Cache
+
+**L · Minor, synthetic only.** Compute `returnRoute` for landed Sandbox seed 44 World 2 at mean radius, dry mass 6,000 kg and fuel 900 kg. Immediately compute it for seed 92 World 2 in the same state. Both share an ID. Expected seed 92's tight jump warning. Actual result drops the caution. Change fuel briefly to evict the entry and the warning returns. In 867,258 deliberately matched ordered comparisons with different uncached answers I saw 445 differences, zero changes to or from “none”. No stale result in 1,524 ordinary paired orbit and low approach checks. `src/game/missionLaunch.ts:199–225` indexes by the engine actually passed, including the trade case, but reuses the body ID between seeds. Keying by body identity would remove this risk. Terrain relief is supplied synchronously from radius at `src/flight/telemetry.ts:133–137` and `src/planet/flightGround.ts:15–16`. I found no late-tile change or natural New flight or Atlas reproduction.
+
+### 6. Advice during flight
+
+No repeated back-and-forth on the normal approaches or climbs I logged. J is a moving target. On Titan the 20% cue held through all 6,107 readings below 120 km. Both climbs crossed 300 km and Service opened with 1,983 and 1,807 kg before refill.
+
+**M · Minor — a successful assisted ascent reports an unsafe orbit.** Follow C on seed 2 World 2, using the live Cut, refuel just above 16 km and engage To orbit as Up drops to 60. Expected a successful orbit or the actual shortfall against the assist's planned altitude. Instead the landing panel says “Orbit not safe · check periapsis” while the mission says “File report”. It persists after three seconds. This happened on **5/5** C routes. I coasted each for a full period and filed all five. Their periapses were 31.1–35.1 km, well above the 16 km terrain limit. `src/ship/landingAscent.ts:145–152,195` judges a missed insertion target, while `src/game/missionOrbit.ts:36–54` checks for a clear bound orbit. This is an existing assist message exposed by these routes.
+
+### 7. Phone wording
+
+Chromium, 390 × 844. The warnings were readable in a 376 px wide dialog. The [jump](third/phone-link10.jpg) and manual offers needed 124 and 103 px of vertical scrolling to reach [Accept mission](third/case-link42.jpg). All four fresh offers tested could be accepted. No horizontal overflow. The main issue is the absence of the manual procedure when it is needed. The generic instruction to board and launch also survives into orbit.
+
+### 8. Original cases, cost and regression checks
+
+| Original case | Recheck |
+| --- | --- |
+| 1. Moon | **Fixed.** On the three 624, 630 and 640 m/s departures, the cleared plan and eccentric orbit got Change altitude exactly when the quote required circularization. Checked high, near-escape, low fuel, planned, interrupted and Far Lantern states as well. |
+| 2. Removed orders | **Fixed.** Seed 19 and 20 both offered from 25 m and the pads. The 358 kg Exploration checkpoint filed +4 with 121 kg. |
+| 3. Wrong jump | **Partly fixed.** The original seed 42 jump is gone, the old remote order stays open and Titan directs the pilot to local Service. Seed 42's replacement advice fails in K. |
+| 4. Empty pads | **Fixed.** No Ground truth at 500 kg on Titan or 110 kg on the Moon. |
+| 5. Titan throttle | **Fixed** in both replays above. |
+| 6. Late assist | **Fixed.** The Moon, Callisto and Europa called for slowing at 88–89 m/s. All accepted at 50 m/s. |
+| 7. Small moon | **Fixed.** From the two-sample Enceladus save, desktop Chromium at 1280 × 800 showed [Impact risk · Orbit → Survey course](third/v03-hud.jpg). I followed the visible controls through the burn and [filed +4](third/v03-filed.jpg) in 4.6 minutes with the repository clock. |
+
+Across 511 seed and system combinations, 1,581 insertion comparisons and 266 Autopilot estimates or refusals matched the base. The predicted arrival always matched the inserted body. All 36 combinations of urgent impact or air warnings against six competing assignments on three moons kept priority.
+
+I checked 1,738 non-arrival generated worlds in both modes, plus all 300 home arrival planets in both modes. All 600 arrival offers remained. I sampled 148,680 equatorial terrain heights including Sol and ran the independent finite-thrust estimate at high sites. The Sol checks included the five station bodies where applicable, airless small moons, thin air on Mars and Triton, thick air on Earth, Venus and Titan, and pad fuel from 110 to 18,000 kg. Venus stayed hidden. I found no new direct Exploration orbit from the sampled high sites that disproved outcome 3. The search did not cover every latitude, interplanetary transfer, save history or steering law. I did not replay the whole previous legacy-save matrix, every Atlas list or a native phone. The [review helpers](third/checks/README.md) detail fixture boundaries.
+
+**Cost.** Warm median CPU over three batches and V8 sampled allocations including collected objects, without UI rendering. The worst hint here was a staged two-sample Exploration Titan order on the pads with a full tank. Its paid and unpaid estimates displace each other. The isolated route is much cheaper when repeated. I found no visible stall. The live office recomputes at 5 Hz or on revision (`src/flight/missionOffice.ts:42–49`). The last column amortizes the hint over 60 frames per second.
+
+| Case | Route µs and kB/call | Hint µs and kB/call | Hint µs and kB/frame |
+| --- | ---: | ---: | ---: |
+| Moon, 17,900 kg, Exploration orbit | 2.0 / 2.0 | 0.8 / 1.2 | 0.07 / 0.10 |
+| Titan, full Sandbox orbit | 1.4 / 2.0 | 1.7 / 1.9 | 0.14 / 0.16 |
+| Titan, full Exploration orbit | 8.9 / 17.3 | 9.6 / 17.0 | 0.80 / 1.42 |
+| Titan, 535 kg, Exploration orbit | 193 / 374 | 208 / 375 | 17.3 / 31.2 |
+| Titan, full Exploration pads | 5.0 / 4.8 | 289 / 497 | 24.1 / 41.4 |
+
+**Tests.** Concurrent independent groups passed 1,377, 294 and 73 tests, **1,744 in 107 files**. They included mission routes, M6, surface survey, survey journey, Autopilot, ship, flight, landing and warning tests. Replaying the four changed suites plus the unchanged return list suite against `fe3a449a` gave 21 failures and 113 passes. Eight of nine new cautions failed there. The seed 126 synthetic pad case already passed on the base. The five requested Playwright specs passed 36 tests on Chromium and WebKit, with the two deliberate WebKit skips in landing-flight. Both engines also passed all 20 flight-warnings and impact-alerts tests. See [replay and test results](third/checks/replays.txt).
+
+Boat reported `bx_uq2tcd54` **stopped** at 06:06:51 UTC on 31 December 2026. No source edits, commits or pushes.

@@ -1,0 +1,80 @@
+// Run this as tests/v03-feasibility.test.ts with Vitest. Game modules enumerate
+// and label worlds before the independent flight model scores their margins.
+import {it,vi,expect} from 'vitest'
+import {readFileSync} from 'node:fs'
+import {createRandom} from '../src/core/random'
+import {createProgression,quoteJump} from '../src/game'
+import {survey} from '../src/flight/atlasRouteStars'
+import {insertion} from '../src/flight/journeyOrbit'
+import {arrivalTime,circularStart} from '../src/flight/arrival'
+import {starsJob} from '../src/universe/stars.worker'
+import {reading} from '../tests/fixtures/telemetry'
+const bytes=readFileSync('public/catalogue/hyg-4.4.bin')
+vi.stubGlobal('fetch',async()=>new Response(bytes))
+const jobs={submit:async job=>starsJob(job),stats:()=>({}),dispose(){}}
+const signal=new AbortController().signal
+const now=()=>performance.now()
+
+import {openVoyage} from '../tests/fixtures/voyage'
+import {fieldWorld} from '../src/core/missions'
+import {emptyShipLog} from '../src/core/ports'
+import {flightReliefBound} from '../src/planet/flightGround'
+import {createEphemeris} from '../src/physics'
+import {missionOffers} from '../src/game/missionOffers'
+import {buildMissionBoard} from '../src/game/missionBrief'
+import {solarSystem} from '../src/universe'
+
+import {insertion as prior} from '../../prior/src/flight/journeyOrbit'
+import {createTransfer as prevTransfer} from '../../prior/src/autopilot/transfer'
+import {createTransfer} from '../src/autopilot/transfer'
+import {finish,terrain} from '../src/autopilot/arrival.fixture'
+import {jumpArrival} from '../src/autopilot/orbits'
+import {isDeepStrictEqual} from 'node:util'
+import {writeFileSync} from 'node:fs'
+it('compare',async()=>{
+ let samples=0,distinct=new Set(),fallback=0,errors=0,mismatch=0,arrivalDiff=0
+ const rows=[]
+ const check=async (sys,dest,seed,quotes=1)=>{
+  if(!dest?.available)return
+  distinct.add(sys.star.id+'_'+seed)
+  for(const day of [0,14,360]){
+   const time=arrivalTime+day*86400,tree=createEphemeris(sys);tree.sample(time)
+   const ins=fn=>{try{return fn(sys,dest,time)}catch(e){return e.message}}
+   const ship=ins(insertion),old=ins(prior);samples++
+   if(!isDeepStrictEqual(ship,old))mismatch++
+   if(typeof ship==='string'){errors++;continue}
+   const prediction=jumpArrival(tree.sources)
+   if(!prediction)fallback++
+   if((prediction?.body.id??sys.star.id)!==ship.frameId)arrivalDiff++
+   if(!quotes||day&&seed%17)continue
+   const valid=sys.bodies.filter(b=>fieldWorld(b)&&b.id!==ship.frameId)
+   if(!valid.length)continue
+   const targets=sys.star.id==='sun'?['moon','mars','venus','mercury','saturn','titan','jupiter']:valid.slice(0,quotes).map(b=>b.id)
+   for(const targetId of targets){
+    const req={program:'transfer',targetId}
+    const quote=fn=>{try{return finish(fn(req,sys.bodies).quote({time,ship:structuredClone(ship),level:3,nodes:[],tree:createEphemeris(sys),terrain}))}catch(e){return {error:e.message}}}
+    const before=quote(prevTransfer),after=quote(createTransfer),eq=isDeepStrictEqual(before,after)
+    rows.push({seed,host:sys.star.id,from:ship.frameId,id:targetId,day,eq,result:after.error?'ERROR '+after.error:after.ok?after.quote.deltaV:after.reason})
+   }
+  }
+ }
+ for(let seed=1;seed<=300;seed++){
+  const game=createProgression('unknown',seed)
+  const atlas=seed<=14?await survey(game.journal,createRandom(seed),jobs,signal):null
+  const v=atlas?.voyage??await openVoyage('unknown',seed,signal,true)
+  const home=v.home
+  await check(v.system(home),await v.resolve(home.id,signal),seed,seed<=90?2:0)
+  if(atlas){
+   const c=atlas.open(home.id,[])
+   const extra=[...(await c.surveys(arrivalTime,signal)).stars,...(await c.binaries(signal)).stars.slice(0,4),...(await c.page({kind:'regions'},signal)).stars.slice(0,7)]
+   let k=0
+   for(const star of extra){const dest=await v.resolve(star.id,signal);if(dest?.available)await check(v.system(dest.star),dest,seed,k++%4===0?1:0)}
+   c.dispose()
+  }
+  if(seed===1)await check(solarSystem(),await v.resolve('sun',signal),seed,2)
+  game.dispose();v.dispose()
+  if(seed%20===0)console.log('through',seed,samples,rows.length,arrivalDiff)
+ }
+ console.log('result',samples,distinct.size,fallback,errors,mismatch,arrivalDiff,rows.length,rows.filter(x=>!x.eq).length,rows.filter(x=>typeof x.result==='number').length,rows.filter(x=>String(x.result).includes('ERROR')).length)
+ writeFileSync('/home/user/recheck/quotes.json',JSON.stringify(rows))
+},1250000)

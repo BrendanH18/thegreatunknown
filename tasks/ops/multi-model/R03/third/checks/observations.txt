@@ -1,0 +1,257 @@
+42-p1-side-0 BOARD [ -93, 0, 16490 ] 2 Launch → Level → Full throttle · Service At Pad gap 6 m choose Level and full throttle. Cut at Up 310 m/s. Coast to Pad gap 17 km, close the panel at 1× and use Flights → New & saved flights → Service → Refuel.
+42-p1-side-0 LIVE [ -87, 3, 16399 ] Level · Full throttle to Up 310 m/s
+42-p1-side-0 LIVE [ 90, 40, 15991 ] Level · Full throttle to Up 320 m/s
+42-p1-side-0 LIVE [ 2307, 154, 14844 ] Level · Full throttle to Up 330 m/s
+42-p1-side-0 LIVE [ 9772, 330, 13303 ] Cut thrust · Coast clear
+42-p1-side-0 LIVE [ 10186, 328, 13278 ] Coast clear · Service → Refuel
+42-p1-side-0 LIVE [ 16003, 186, 13278 ] Flights → New & saved flights → Service → Refuel
+42-p1-side-0 clear? [ 16006, 186, 13278 ] Impact risk · Flights → Service → Refuel 
+42-p1-side-0 service [ 16006, 186, 13278 ] 
+42-p1-side-0 LIVE [ 16620, 164, 18000 ] Raise the low point above the terrain
+42-p1-side-0 confirm [ 18503, 58, 18000 ] manual Ascent needs ≈6874 m/s Δv · 6729 left How uneven is the ground? Compare the heights of two field sites and bring both samples into orbit. Raise the low point above the terrain Guide to ship → Board → Launch. On airless worlds try Auto → To orbit. Keep the entire orbit clear of terrain and air. Hovering or docking won’t count.
+42-p1-side-0 service [ 18520, 56, 18000 ] Tank already full
+42-p1-side-0 burn from [ 18537, 54, 18000 ] Raise the low point above the terrain How uneven is the ground? Compare the heights of two field sites and bring both samples into orbit.
+42-p1-side-0 literal 0 surface 94 1415 5988 13332 19164 47.083333333333336 -486
+28-p5-side-0 BOARD [ -501, -0, 16784 ] 2 Launch → Level → Full throttle · Service At Pad gap 6 m choose Level and full throttle. Cut at Up 320 m/s. Coast to Pad gap 17 km, close the panel at 1× and use Flights → New & saved flights → Service → Refuel.
+28-p5-side-0 LIVE [ -495, 3, 16707 ] Level · Full throttle to Up 320 m/s
+28-p5-side-0 LIVE [ 1849, 168, 15324 ] Level · Full throttle to Up 330 m/s
+28-p5-side-0 LIVE [ 7949, 330, 14105 ] Cut thrust · Coast clear
+28-p5-side-0 LIVE [ 8370, 330, 14080 ] Coast clear · Service → Refuel
+28-p5-side-0 LIVE [ 16001, 180, 14080 ] Flights → New & saved flights → Service → Refuel
+28-p5-side-0 clear? [ 16007, 180, 14080 ] Impact risk · Flights → Service → Refuel 
+28-p5-side-0 service [ 16007, 180, 14080 ] 
+28-p5-side-0 LIVE [ 16606, 162, 18000 ] Slow to 60 m/s, then Auto → To orbit
+28-p5-side-0 confirm [ 18912, 58, 18000 ] ascent  How uneven is the ground? Compare the heights of two field sites and bring both samples into orbit. To orbit in progress Let To orbit finish before choosing the next manoeuvre. Taking manual control stops the climb assist.
+28-p5-side-0 assisted [ 34304, 0, 931 ] Report filed · +4 merit · Surveyor
+52-p6-side-0 BOARD [ -187, 0, 16650 ] 2 Launch → Level → Full throttle · Service At Pad gap 6 m choose Level and full throttle. Cut at Up 310 m/s. Coast to Pad gap 17 km, close the panel at 1× and use Flights → New & saved flights → Service → Refuel.
+52-p6-side-0 LIVE [ -181, 3, 16568 ] Level · Full throttle to Up 320 m/s
+52-p6-side-0 LIVE [ 1747, 146, 15260 ] Level · Full throttle to Up 330 m/s
+52-p6-side-0 LIVE [ 8809, 330, 13779 ] Cut thrust · Coast clear
+52-p6-side-0 LIVE [ 9228, 329, 13755 ] Coast clear · Service → Refuel
+52-p6-side-0 LIVE [ 16000, 182, 13755 ] Flights → New & saved flights → Service → Refuel
+52-p6-side-0 clear? [ 16006, 182, 13755 ] Impact risk · Flights → Service → Refuel 
+52-p6-side-0 service [ 16006, 182, 13755 ] 
+52-p6-side-0 LIVE [ 16610, 163, 18000 ] Raise the low point above the terrain
+52-p6-side-0 confirm [ 18702, 58, 18000 ] manual Ascent needs ≈7076 m/s Δv · 6729 left How uneven is the ground? Compare the heights of two field sites and bring both samples into orbit. Raise the low point above the terrain Guide to ship → Board → Launch. On airless worlds try Auto → To orbit. Keep the entire orbit clear of terrain and air. Hovering or docking won’t count.
+52-p6-side-0 service [ 18719, 56, 18000 ] Tank already full
+52-p6-side-0 burn from [ 18736, 55, 18000 ] Raise the low point above the terrain How uneven is the ground? Compare the heights of two field sites and bring both samples into orbit.
+52-p6-side-0 literal 0 surface 103 2102 6969 12925 19469 53 -455
+41-p1-side-0 BOARD [ -1079, -0, 16124 ] 2 Launch → Level → Full throttle · Service Fuel is very tight. Export a backup in Flights before launch. At Pad gap 6 m choose Level and full throttle. Cut at Up 290 m/s. Coast to Pad gap 18 km, close the panel at 1× and use Flights → New & saved flights → Service → Refuel.
+41-p1-side-0 LIVE [ -1073, 3, 16015 ] Level · Full throttle to Up 300 m/s
+41-p1-side-0 LIVE [ -812, 41, 15425 ] Level · Full throttle to Up 310 m/s
+41-p1-side-0 LIVE [ 52, 89, 14765 ] Level · Full throttle to Up 320 m/s
+41-p1-side-0 LIVE [ 1883, 150, 14003 ] Level · Full throttle to Up 330 m/s
+41-p1-side-0 LIVE [ 6276, 250, 12910 ] Level · Full throttle to Up 340 m/s
+41-p1-side-0 LIVE [ 11374, 340, 12053 ] Cut thrust · Coast clear
+41-p1-side-0 LIVE [ 11806, 337, 12028 ] Coast clear · Service → Refuel
+41-p1-side-0 LIVE [ 16002, 220, 12028 ] Flights → New & saved flights → Service → Refuel
+41-p1-side-0 clear? [ 16006, 219, 12028 ] Impact risk · Flights → Service → Refuel 
+41-p1-side-0 service [ 16006, 219, 12028 ] 
+41-p1-side-0 LIVE [ 16726, 192, 18000 ] Raise the low point above the terrain
+41-p1-side-0 confirm [ 18890, 58, 18000 ] manual Ascent needs ≈8292 m/s Δv · 6729 left How uneven is the ground? Compare the heights of two field sites and bring both samples into orbit. Raise the low point above the terrain Guide to ship → Board → Launch. On airless worlds try Auto → To orbit. Keep the entire orbit clear of terrain and air. Hovering or docking won’t count.
+41-p1-side-0 service [ 18907, 56, 18000 ] Tank already full
+41-p1-side-0 burn from [ 18924, 53, 18000 ] Raise the low point above the terrain How uneven is the ground? Compare the heights of two field sites and bring both samples into orbit.
+41-p1-side-0 literal 0 surface 84 920 6183 13834 19399 41.75 -556
+238-p2-side-0 BOARD [ 367, 0, 16728 ] 2 Launch → Level → Full throttle · Service At Pad gap 6 m choose Level and full throttle. Cut at Up 310 m/s. Coast to Pad gap 16 km, close the panel at 1× and use Flights → New & saved flights → Service → Refuel.
+238-p2-side-0 LIVE [ 373, 3, 16649 ] Level · Full throttle to Up 310 m/s
+238-p2-side-0 LIVE [ 910, 77, 15983 ] Level · Full throttle to Up 320 m/s
+238-p2-side-0 LIVE [ 8547, 320, 14050 ] Cut thrust · Coast clear
+238-p2-side-0 LIVE [ 8954, 319, 14025 ] Coast clear · Service → Refuel
+238-p2-side-0 LIVE [ 16002, 169, 14025 ] Flights → New & saved flights → Service → Refuel
+238-p2-side-0 clear? [ 16008, 169, 14025 ] Impact risk · Flights → Service → Refuel 
+238-p2-side-0 service [ 16008, 169, 14025 ] 
+238-p2-side-0 LIVE [ 16566, 151, 18000 ] Raise the low point above the terrain
+238-p2-side-0 confirm [ 18418, 58, 18000 ] manual Ascent needs ≈7314 m/s Δv · 6729 left How uneven is the ground? Compare the heights of two field sites and bring both samples into orbit. Raise the low point above the terrain Guide to ship → Board → Launch. On airless worlds try Auto → To orbit. Keep the entire orbit clear of terrain and air. Hovering or docking won’t count.
+238-p2-side-0 service [ 18435, 56, 18000 ] Tank already full
+238-p2-side-0 burn from [ 18452, 55, 18000 ] Raise the low point above the terrain How uneven is the ground? Compare the heights of two field sites and bring both samples into orbit.
+238-p2-side-0 literal 0 surface 105 1885 7054 12819 19239 53.9 -437
+42-p1-side-0 literal 10 surface 116 1672 5988 12261 19280 57.86666666666667 -393
+52-p6-side-0 literal 10 surface 132 2462 6969 11491 19652 68.45 -345
+41-p1-side-0 literal 10 surface 97 1068 6183 13179 19450 48.233333333333334 -478
+238-p2-side-0 literal 10 surface 138 2300 7054 11191 19465 71.6 -324
+12-p1-manual-0 BOARD [ 725, -0, 16312 ] 2 Launch → Level → Full throttle · Service Fuel is very tight. Export a backup in Flights before launch. At Pad gap 6 m choose Level and full throttle. Cut at Up 290 m/s. Coast to Pad gap 16 km, close the panel at 1× and use Flights → New & saved flights → Service → Refuel.
+12-p1-manual-0 LIVE [ 731, 3, 16213 ] Level · Full throttle to Up 300 m/s
+12-p1-manual-0 LIVE [ 1290, 67, 15408 ] Level · Full throttle to Up 310 m/s
+12-p1-manual-0 LIVE [ 3451, 154, 14433 ] Level · Full throttle to Up 320 m/s
+12-p1-manual-0 CUTSPEED 290.0694996705577 290
+12-p1-manual-0 LIVE [ 9562, 285, 13109 ] Raise the low point above the terrain
+12-p1-manual-0 CUT [ 9562, 285, 13109 ] Impact risk · Check periapsis Wait for touchdown or climb above high terrain How uneven is the ground? Compare the heights of two field sites and bring both samples into orbit.
+12-p1-manual-0 clear? [ 15321, -0, 13109 ] Impact risk · Check periapsis Wait for touchdown or climb above high terrain 15320.664164138027 Raise the low point above the terrain
+12-p1-manual-0 service [ 15321, -0, 13109 ] Wait for touchdown or climb above high terrain
+41-p1-manual-0 BOARD [ -1079, -0, 16124 ] 2 Launch → Level → Full throttle · Service Fuel is very tight. Export a backup in Flights before launch. At Pad gap 6 m choose Level and full throttle. Cut at Up 290 m/s. Coast to Pad gap 18 km, close the panel at 1× and use Flights → New & saved flights → Service → Refuel.
+41-p1-manual-0 LIVE [ -1073, 3, 16015 ] Level · Full throttle to Up 300 m/s
+41-p1-manual-0 LIVE [ -812, 41, 15425 ] Level · Full throttle to Up 310 m/s
+41-p1-manual-0 LIVE [ 52, 89, 14765 ] Level · Full throttle to Up 320 m/s
+41-p1-manual-0 LIVE [ 1883, 150, 14003 ] Level · Full throttle to Up 330 m/s
+41-p1-manual-0 LIVE [ 6276, 250, 12910 ] Level · Full throttle to Up 340 m/s
+41-p1-manual-0 CUTSPEED 290.082531944052 290
+41-p1-manual-0 LIVE [ 8641, 284, 12516 ] Raise the low point above the terrain
+41-p1-manual-0 CUT [ 8641, 284, 12516 ] Impact risk · Check periapsis Wait for touchdown or climb above high terrain How uneven is the ground? Compare the heights of two field sites and bring both samples into orbit.
+41-p1-manual-0 clear? [ 13830, -0, 12516 ] Impact risk · Check periapsis Wait for touchdown or climb above high terrain 13829.678383798338 Raise the low point above the terrain
+41-p1-manual-0 service [ 13830, -0, 12516 ] Wait for touchdown or climb above high terrain
+98-p1-manual-0 BOARD [ 755, 0, 16078 ] 2 Launch → Level → Full throttle · Service Fuel is very tight. Export a backup in Flights before launch. At Pad gap 6 m choose Level and full throttle. Cut at Up 270 m/s. Coast to Pad gap 16 km, close the panel at 1× and use Flights → New & saved flights → Service → Refuel.
+98-p1-manual-0 LIVE [ 761, 3, 15965 ] Level · Full throttle to Up 280 m/s
+98-p1-manual-0 LIVE [ 990, 38, 15400 ] Level · Full throttle to Up 290 m/s
+98-p1-manual-0 LIVE [ 1757, 81, 14760 ] Level · Full throttle to Up 300 m/s
+98-p1-manual-0 LIVE [ 3372, 137, 14025 ] Level · Full throttle to Up 310 m/s
+98-p1-manual-0 LIVE [ 7054, 225, 13013 ] Level · Full throttle to Up 320 m/s
+98-p1-manual-0 CUTSPEED 270.0283118834852 270
+98-p1-manual-0 LIVE [ 9590, 264, 12546 ] Raise the low point above the terrain
+98-p1-manual-0 CUT [ 9590, 264, 12546 ] Impact risk · Check periapsis Wait for touchdown or climb above high terrain How uneven is the ground? Compare the heights of two field sites and bring both samples into orbit.
+98-p1-manual-0 clear? [ 13952, -0, 12546 ] Impact risk · Check periapsis Wait for touchdown or climb above high terrain 13952.429830965586 Raise the low point above the terrain
+98-p1-manual-0 service [ 13952, -0, 12546 ] Wait for touchdown or climb above high terrain
+285-p1-manual-0 BOARD [ -73, 0, 16014 ] 2 Launch → Level → Full throttle · Service Fuel is very tight. Export a backup in Flights before launch. At Pad gap 6 m choose Level and full throttle. Cut at Up 270 m/s. Coast to Pad gap 17 km, close the panel at 1× and use Flights → New & saved flights → Service → Refuel.
+285-p1-manual-0 LIVE [ -67, 3, 15897 ] Level · Full throttle to Up 270 m/s
+285-p1-manual-0 LIVE [ -51, 10, 15772 ] Level · Full throttle to Up 280 m/s
+285-p1-manual-0 LIVE [ 210, 40, 15247 ] Level · Full throttle to Up 290 m/s
+285-p1-manual-0 LIVE [ 861, 76, 14688 ] Level · Full throttle to Up 300 m/s
+285-p1-manual-0 LIVE [ 2078, 119, 14068 ] Level · Full throttle to Up 310 m/s
+285-p1-manual-0 LIVE [ 4304, 178, 13324 ] Level · Full throttle to Up 320 m/s
+285-p1-manual-0 CUTSPEED 270.01893618588497 270
+285-p1-manual-0 LIVE [ 9092, 264, 12306 ] Raise the low point above the terrain
+285-p1-manual-0 CUT [ 9092, 264, 12306 ] Impact risk · Check periapsis Wait for touchdown or climb above high terrain How uneven is the ground? Compare the heights of two field sites and bring both samples into orbit.
+285-p1-manual-0 clear? [ 13301, -0, 12306 ] Impact risk · Check periapsis Wait for touchdown or climb above high terrain 13300.801522085443 Raise the low point above the terrain
+285-p1-manual-0 service [ 13301, -0, 12306 ] Wait for touchdown or climb above high terrain
+41-p1-manual-0 CUTSPEED 300.05227200761465 300
+41-p1-manual-0 clear? [ 14775, -0, 12421 ] Impact risk · Check periapsis Wait for touchdown or climb above high terrain 14774.820497629233 Raise the low point above the terrain
+41-p1-manual-0 service [ 14775, -0, 12421 ] Wait for touchdown or climb above high terrain
+literal37p1-0-paid sampled 2 Tight fuel · Launch → Level → Fly by hand Fuel is very tight. Export a backup in Flights before launch. To orbit asks for more than the tank holds. After launch, choose Level and full throttle until clear of nearby ground. Then close the panel and burn sideways, in the direction the world turns, until the low point clears the terrain.
+literal37p1-0-paid turn Raise the low point above the terrain 3 -593 5944
+literal37p1-0-paid lost surface 41 1119 3293 3939
+literal37p1-0-paid missed -599 2175 -73 3939
+literal37p1-0-paid sampled 2 Tight fuel · Launch → Level → Fly by hand Fuel is very tight. Export a backup in Flights before launch. To orbit asks for more than the tank holds. After launch, choose Level and full throttle until clear of nearby ground. Then close the panel and burn sideways, in the direction the world turns, until the low point clears the terrain.
+literal37p1-0-paid turn Raise the low point above the terrain 55 -499 5783
+literal37p1-0-paid lost surface 65 1761 3293 2589
+literal37p1-0-paid missed 237 1532 -98 2589
+literal37p1-0-paid sampled 2 Tight fuel · Launch → Level → Fly by hand Fuel is very tight. Export a backup in Flights before launch. To orbit asks for more than the tank holds. After launch, choose Level and full throttle until clear of nearby ground. Then close the panel and burn sideways, in the direction the world turns, until the low point clears the terrain.
+literal37p1-0-paid turn Raise the low point above the terrain 128 -98 5566
+literal37p1-0-paid lost thrust 112 3402 3292 12
+literal37p1-0-paid missed 2004 -110 -95 12
+literal37p1-0-paid sampled 2 Tight fuel · Launch → Level → Fly by hand Fuel is very tight. Export a backup in Flights before launch. To orbit asks for more than the tank holds. After launch, choose Level and full throttle until clear of nearby ground. Then close the panel and burn sideways, in the direction the world turns, until the low point clears the terrain.
+literal37p1-0-paid turn Raise the low point above the terrain 260 1403 5182
+literal37p1-0-paid lost thrust 105 3237 3281 0
+literal37p1-0-paid missed 18675 45 51 0
+full28p5-0-sb END 921 Orbit not safe · check periapsis pe 34823 proof 3 Report filed · +4 merit · Surveyor
+full37p1-0-paid MANUAL 80 pe 20490 ap 30850 proof 3 Report filed · +4 merit · Surveyor
+full52p6-0-sb MANUAL 626 pe 23888 ap 26296 proof 3 Report filed · +4 merit · Surveyor
+full42p1-0-sb MANUAL 1081 pe 23880 ap 25640 proof 3 Report filed · +4 merit · Surveyor
+
+ RUN  v5.1.2 /home/user/tgu
+
+stdout | v03/far.test.ts > separate burns
+resume 0 17666.666666666664  Out of range on this tank · See Missions
+asked 0 17666.666666666664 Autopilot off · Needs 10,480 m/s · 6,586 available after margins Out of range on this tank · See Missions
+
+stdout | v03/far.test.ts > separate burns
+service  18000 2
+
+stdout | v03/far.test.ts > separate burns
+asked 0 18000 Autopilot off · Needs 10,480 m/s · 6,654 available after margins Out of range on this tank · See Missions
+planned 1 18000 Plan updated · no burn armed Out of range on this tank · See Missions
+burned 0 17411.950304800586 Burn complete · 0.000 m/s remaining Out of range on this tank · See Missions
+
+stdout | v03/far.test.ts > separate burns
+service  18000 2
+
+stdout | v03/far.test.ts > separate burns
+planned 1 18000 Plan updated · no burn armed Out of range on this tank · See Missions
+burned 0 17221.038894468038 Burn complete · 0.000 m/s remaining Out of range on this tank · See Missions
+
+stdout | v03/far.test.ts > separate burns
+service  18000 2
+
+ ✓ v03/far.test.ts (1 test) 524ms
+   ✓ separate burns 522ms
+
+ Test Files  1 passed (1)
+      Tests  1 passed (1)
+   Start at  05:59:46
+   Duration  1.26s (tests 45%, transform 32%, import 23%)
+
+
+ RUN  v5.1.2 /home/user/tgu
+
+stdout | v03/storm2.test.ts > Stormwatch callisto
+callisto ordinary-release 176175720 17953.482049256167 Out of range on one tank · Abandon mission How uneven is the ground? Compare the heights of two field sites and bring both samples into orbit. Callisto is out of range on one tank from here. Choose Abandon mission to take another. The samples stay aboard.
+
+stdout | v03/storm2.test.ts > Stormwatch callisto
+callisto stormwatch 176175720 18000 Depart the station How uneven is the ground? Compare the heights of two field sites and bring both samples into orbit. Callisto is out of range on one tank from here. Choose Abandon mission to take another. The samples stay aboard.
+
+stdout | v03/storm2.test.ts > Stormwatch callisto
+open  true Stormwatch
+quoteHigh 0 Berthed · confirm departure for high orbit or cancel to stay 500
+confirmHigh 1566551.3400549889  undefined
+callisto stormwatch 6000000000 17500 Flights → Missions · Set target How uneven is the ground? Compare the heights of two field sites and bring both samples into orbit. Use Autopilot → Fly to… → Callisto. Check the estimate first. If it is refused, wait for a better window.
+
+stdout | v03/storm2.test.ts > Stormwatch callisto
+returned callisto In orbit · 138 km at Callisto Flights → Missions → File report 3046.1579010402656 Report filed · +4 merit · Navigator
+
+stdout | v03/storm2.test.ts > Stormwatch ganymede
+ganymede ordinary-release 176175720 17953.482049256167 Out of range on one tank · Abandon mission How uneven is the ground? Compare the heights of two field sites and bring both samples into orbit. Ganymede is out of range on one tank from here. Choose Abandon mission to take another. The samples stay aboard.
+
+stdout | v03/storm2.test.ts > Stormwatch ganymede
+ganymede stormwatch 176175720 18000 Depart the station How uneven is the ground? Compare the heights of two field sites and bring both samples into orbit. Ganymede is out of range on one tank from here. Choose Abandon mission to take another. The samples stay aboard.
+
+stdout | v03/storm2.test.ts > Stormwatch ganymede
+open  true Stormwatch
+quoteHigh 0 Berthed · confirm departure for high orbit or cancel to stay 500
+confirmHigh 1566551.3400549889  undefined
+ganymede stormwatch 6000000000 17500 Flights → Missions · Set target How uneven is the ground? Compare the heights of two field sites and bring both samples into orbit. Use Autopilot → Fly to… → Ganymede. Check the estimate first. If it is refused, wait for a better window.
+
+stdout | v03/storm2.test.ts > Stormwatch ganymede
+returned ganymede In orbit · 159 km at Ganymede Flights → Missions → File report 1316.9760869575862 Report filed · +4 merit · Navigator
+
+ ✓ v03/storm2.test.ts (2 tests) 8255ms
+   ✓ Stormwatch callisto 3867ms
+   ✓ Stormwatch ganymede 4385ms
+
+ Test Files  1 passed (1)
+      Tests  2 passed (2)
+   Start at  05:56:41
+   Duration  9.46s (tests 89%, import 5%, transform 5%)
+
+collide 44:p1 92:p1 6.027664720548767 6.757829345365616 900 {"engine":3,"drive":3,"tight":true,"via":"service"} {"via":"jump","engine":3,"drive":3} {"engine":3,"drive":3,"tight":true,"via":"jump","far":false}
+collide 139:p1 92:p1 6.045521787462126 6.757829345365616 900 {"engine":3,"drive":3,"tight":true,"via":"service"} {"via":"jump","engine":3,"drive":3} {"engine":3,"drive":3,"tight":true,"via":"jump","far":false}
+collide 236:p1 92:p1 5.977982978438387 6.757829345365616 900 {"engine":3,"drive":3,"tight":true,"via":"service"} {"via":"jump","engine":3,"drive":3} {"engine":3,"drive":3,"tight":true,"via":"jump","far":false}
+collide 272:p1 92:p1 5.935472703594493 6.757829345365616 900 {"engine":3,"drive":3,"tight":true,"via":"service"} {"via":"jump","engine":3,"drive":3} {"engine":3,"drive":3,"tight":true,"via":"jump","far":false}
+{ n: 867258, different: 445, real: 0, effects: 0, sceneCount: 1524 }
+result 1581 511 0 0 0 0 266 0 38 0
+moon orbit sol 17900 route 9.09,1.83,2.03 2040 B/call onPads=877/canAffordAscent=255/returnRoute=188 undefined
+moon orbit sol 17900 active 21.75,8.95,7.03 16534 B/call set=6959/buildMissionBoard=2484/onPads=1904 baseline,shakedown
+moon orbit sol 17900 hint 0.79,1.04,0.68 1193 B/call onPads=638/returnRoute=178/canAffordAscent=165 Land via Flights → Landing controls
+titan pads sol 18000 route 7.1,4.97,4.78 4813 B/call =884/onPads=714/jumpReturns=610 undefined
+titan pads sol 18000 active 270.1,264.99,284.09 515036 B/call boostFuel=382941/evaluateAir=109673/set=6860 baseline
+titan pads sol 18000 hint 288.7,291.56,250.76 496758 B/call boostFuel=384580/evaluateAir=108164/onPads=704 Tight fuel · Launch → Level → Fly by hand
+titan pads sandbox 17700 route 2.97,3.28,4.33 1586 B/call onPads=657/returnRoute=154/routeWith=144 undefined
+titan pads sandbox 17700 active 17.25,14.6,20.85 20784 B/call set=6959/buildMissionBoard=2509/onPads=2006 baseline
+titan pads sandbox 17700 hint 2.89,4.54,1.9 3556 B/call finishesAloft=949/onPads=632/launchAdvice=463 Launch → Level · Throttle 20% to 120 km
+titan pads sol 535 route 3.24,1.43,2.45 2024 B/call onPads=742/barely=318/leastClimb=216 undefined
+titan pads sol 535 active 14.93,17.24,20.74 31140 B/call boostFuel=9556/set=7219/buildMissionBoard=2469 baseline
+titan pads sol 535 hint 7.23,7.53,7.99 15005 B/call boostFuel=9799/evaluateAir=2520/onPads=692 No way back to orbit from here
+World 2 orbit unknown 18000 route 6.75,4.25,3.78 8032 B/call onPads=2492/jumpReturns=2038/routeWith=696 undefined
+World 2 orbit unknown 18000 active 19.72,17.52,14.98 27139 B/call onPads=7572/jumpReturns=5560/join=1951 baseline
+World 2 orbit unknown 18000 hint 3.1,3.69,3.31 7952 B/call onPads=2564/jumpReturns=1897/routeWith=714 Don’t land · No way back to orbit
+World 6 orbit unknown 18000 route 1.97,2.24,3.42 5161 B/call onPads=2485/join=665/levelClimb=522 undefined
+World 6 orbit unknown 18000 active 15.83,12.86,12.91 19539 B/call onPads=7630/join=1950/levelClimb=1529 baseline
+World 6 orbit unknown 18000 hint 2,2.84,3.15 5191 B/call onPads=2493/join=656/levelClimb=510 Don’t land · No way back to orbit
+titan orbit sol 535 route 183.68,200.89,193.03 373887 B/call boostFuel=278043/evaluateAir=79189/onPads=5652 undefined
+titan orbit sol 535 active 705.07,656.52,605.23 1131737 B/call boostFuel=836371/evaluateAir=236089/onPads=15416 baseline
+titan orbit sol 535 hint 230.67,207.61,176.9 374755 B/call boostFuel=280443/evaluateAir=78425/onPads=5336 Don’t land · No way back to orbit
+titan orbit sol 14000 route 6.45,9.67,7.73 9384 B/call onPads=2808/=2028/levelClimb=733 undefined
+titan orbit sol 14000 active 25.2,30.01,29.44 39709 B/call onPads=7775/returnRoute=7058/set=7024 baseline
+titan orbit sol 14000 hint 8.27,5.72,4.7 9089 B/call onPads=2669/returnRoute=2222/levelClimb=807 Tight fuel for the return · See Missions
+titan orbit sol 18000 route 19.47,8.47,8.87 17270 B/call jumpReturns=7527/onPads=2507/returnRoute=2408 undefined
+titan orbit sol 18000 active 45.25,52.7,51.86 63950 B/call jumpReturns=22115/onPads=7830/set=6890 baseline
+titan orbit sol 18000 hint 9.59,9.6,8.21 16980 B/call jumpReturns=7449/onPads=2761/returnRoute=2353 Tight fuel for the return · See Missions
+titan orbit sandbox 535 route 1.82,2.85,2.84 2525 B/call onPads=742/=446/levelClimb=197 undefined
+titan orbit sandbox 535 active 14.29,15.48,18.24 20536 B/call set=7030/buildMissionBoard=2369/onPads=2040 baseline
+titan orbit sandbox 535 hint 1.43,1.55,1.27 2084 B/call onPads=701/finishesAloft=544/returnRoute=197 No return to orbit on one tank · See Missions
+titan orbit sandbox 18000 route 1.11,1.43,2.3 2029 B/call onPads=647/finishesAloft=534/aside=188 undefined
+titan orbit sandbox 18000 active 13.19,15.1,15.03 20232 B/call set=6942/buildMissionBoard=2606/onPads=1970 baseline
+titan orbit sandbox 18000 hint 1.73,1.1,2 1923 B/call onPads=584/finishesAloft=499/join=200 No return to orbit on one tank · See Missions
+earth orbit sol 18000 route 1.87,1.6,1.37 2420 B/call onPads=625/jumpReturns=503/returnRoute=395 undefined
+earth orbit sol 18000 active 12.2,13.31,11.96 20864 B/call set=7106/buildMissionBoard=2495/onPads=1923 baseline,shakedown
+earth orbit sol 18000 hint 1.29,1.36,1.14 2345 B/call onPads=661/jumpReturns=576/returnRoute=374 No return to orbit on one tank · See Missions
+venus orbit sandbox 18000 route 1.73,0,1.41 2423 B/call onPads=664/finishesAloft=580/leastClimb=234 undefined
+venus orbit sandbox 18000 active 10.74,16.85,14.98 19129 B/call set=6685/buildMissionBoard=2562/onPads=2164 baseline
+venus orbit sandbox 18000 hint 0.42,0.24,0.24 2221 B/call onPads=635/finishesAloft=502/leastClimb=240 Don’t land · No way back to orbit
