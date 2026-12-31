@@ -425,11 +425,32 @@ h2 {
   max-width: 15ch;
 }
 
-.feature p:last-child,
+.feature h2 + p,
 #observatory p:last-child {
   max-width: 28rem;
   margin-top: 1.1em;
   font-size: clamp(1rem, 1.3vw, 1.25rem);
+  text-wrap: pretty;
+}
+
+#moon-landing a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin-top: 0.5rem;
+  color: var(--gold);
+  font-size: 1.0625rem;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+}
+
+#moon-landing a:hover {
+  color: #ffd7a7;
+}
+
+#moon-note {
+  font-size: 0.875rem;
   text-wrap: pretty;
 }
 
@@ -750,7 +771,7 @@ footer > span {
   }
 
   .feature h2,
-  .feature p:last-child,
+  .feature h2 + p,
   #observatory h2,
   #observatory p:last-child {
     max-width: none;

@@ -4,6 +4,8 @@ import { Quaternion, Vector3 } from 'three/webgpu'
 import { expect, it, vi } from 'vitest'
 import { bodyRotation, relativeState } from '../src/core'
 import type { Body, Coordinates, LandingMap, StepResult } from '../src/core/contracts'
+import { readLaunch } from '../src/core/flightStart'
+import { parseSpot } from '../src/core/spot'
 import { practiceApproach, PracticeError } from '../src/flight/practiceApproach'
 import { practiceWorld } from '../src/flight/practiceWorlds'
 import { translation } from '../src/flight/telemetry'
@@ -17,6 +19,34 @@ const system = solarSystem()
 const signal = new AbortController().signal
 const surface = flightGround(596)
 const earth = earthGround(gunzipSync(readFileSync('public/approach.bin')), 596)
+
+it('opens the homepage landing over clear, sunlit ground and returns to the Earth start', async () => {
+  const spot = parseSpot('/play', '?seed=1&body=moon&lat=15&lon=112')
+  if (!spot || !('site' in spot) || !spot.site) throw new Error('Missing landing site')
+  const body = system.bodies.find((body) => body.id === spot.body)!
+  const map = createLandingMap(flightGround(spot.seed))
+  try {
+    const { ship, time } = await practiceApproach(
+      system,
+      { bodyId: spot.body, site: spot.site },
+      map,
+      signal,
+    )
+    expect(map.read(body, ship, time)).toMatchObject({
+      hazard: '',
+      eligible: true,
+      gap: expect.closeTo(25, 3),
+    })
+    const tree = createEphemeris(system)
+    tree.sample(time)
+    const light = translation()
+    relativeState(tree.frame('sun'), tree.frame(spot.body), light)
+    expect(new Vector3().copy(ship.position).dot(light.position)).toBeGreaterThan(0)
+  } finally {
+    map.dispose()
+  }
+  expect(readLaunch(new URLSearchParams('intro=1'))).toEqual({ mode: 'sol', seed: 1 })
+})
 
 it('finds a real sunlit footprint on every offered world with the flight map', async () => {
   vi.stubGlobal('fetch', () =>

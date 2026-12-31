@@ -162,7 +162,10 @@ export function createLandingPanel(
     </form>
     <div class="ldNote"></div>
     <div class="ldHelp"></div>
-    <button class="ldLog" aria-label="Field log" aria-haspopup="dialog" hidden></button>
+    <div class="ldLinks">
+      <button class="ldLog" aria-label="Field log" aria-haspopup="dialog" hidden></button>
+      <a class="ldEarth" href="/play?intro=1" hidden>Fly from Earth</a>
+    </div>
     </div>
     <div class="scrollCue" aria-hidden="true" hidden>More ↓</div>`
   // A retried module request must also recover its styles. The deck owns
@@ -237,6 +240,7 @@ export function createLandingPanel(
   const night = button('Night')
   const launch = button('Launch')
   const outside = button('Step')
+  const earth = find('.ldEarth')
   const retry = button('Retry')
   const form = find<HTMLFormElement>('form')
   const latitude = find<HTMLInputElement>('[name=latitude]'),
@@ -674,7 +678,7 @@ export function createLandingPanel(
     assignment = '',
     flightPaused = false,
     holdHint = '',
-    session?: Pick<Session, 'flight' | 'autopilot' | 'planner'>,
+    session?: Pick<Session, 'flight' | 'autopilot' | 'planner' | 'journal'>,
   ) {
     if (lifetime.signal.aborted) return
     if (!visible || !display.active) {
@@ -825,8 +829,11 @@ export function createLandingPanel(
     hasFuel = fuelAvailable
     const power = hasFuel ? display.throttle : 0
     for (const key of axes) demand[key] = display[key]
-    if (refresh) controls()
-    else {
+    if (refresh) {
+      earth.hidden =
+        phase !== 'supported' || body !== 'moon' || session?.journal?.mode !== 'sandbox'
+      controls()
+    } else {
       if (!adjust.hidden && sync) syncTrim()
       writeReading(help, guidance())
     }
