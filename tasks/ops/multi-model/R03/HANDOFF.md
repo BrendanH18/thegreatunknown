@@ -1,7 +1,76 @@
 # R03 · Surface missions and the Great Unknown's targets
 
-Three passes, newest first. Where they differ, the later one applies. The third
-answers the recheck of `edc7f5bd` in [REVIEW.md](REVIEW.md).
+Four passes, newest first. Where they differ, the later one applies. The third
+answers the recheck of `edc7f5bd` in [REVIEW.md](REVIEW.md), the fourth the recheck
+of `e05cb7c4`.
+
+# Fourth pass
+
+Base `e05cb7c4`. Save format, mission IDs, merit, proofs and links are unchanged.
+
+## What changed
+
+- **J. Cut speed.** `serviceSpeed` flies the burn with the changing mass. The pads
+  add "or as soon as the guide says so".
+- **K. Burning sideways.** `handHint` and `handRule` in `missionLaunch.ts` guide it
+  until the low point clears: coast until Up is below 30 m/s, full throttle, nose
+  the way the world turns, Up 0 to +20 m/s, refuel when low. In Exploration the
+  light ship tilts from Pad gap 100 m, cuts, coasts to the top and burns there.
+- **H. Offers.** `barely` lets Sandbox refuel while braking. An order that needs it
+  is not offered new. An accepted one says "Refuel once while braking".
+- **I. Station tug.** Callisto and Ganymede name Stormwatch's high orbit departure.
+- **L. Remembered climb.** Keyed by the body object, with separate paid and unpaid slots.
+- **M. Low orbit.** `landingAscent.ts` ends with "Orbit low but clear · thrust off"
+  and the outcome `orbit` when the low point clears terrain and air. Otherwise it
+  still says "Orbit not safe".
+
+## Sandbox offers
+
+| Orders | From a 60 km orbit | From a low hover |
+| --- | --- | --- |
+| The 82 | 68 offered, 14 hidden | 82 offered |
+| The 21 | 0 offered, 21 hidden | 21 offered |
+
+The 14 need a second tank while braking: 254:p5, 116:p1, 42:p5, 52:p6, 20:p5, 154:p6,
+216:p1, 113:p2, 25:p5, 129:p4, 56:p3, 183:p1, 210:p1, 192:p1 (seed:body, p1 is World 2).
+In 300 seeds, 354 orders that said Abandon from orbit now keep a caution and steps.
+No offer changed in Sol or Exploration.
+
+## Evidence
+
+- **Rule pilot.** Reads Up once a second, acts a second late on the previous reading, turns at the ship's
+  real rate and does not predict. After service at 16.5 km rising at 60 m/s, and at
+  18 km at rest, on 103 worlds: 133 of 133 climbs by hand reached orbit, including
+  the 21 worlds from both starts. To orbit finished 70 of 73, 32 of them low but
+  clear. It refused three from the 16.5 km start at exactly the 60 m/s limit.
+  The same three worlds finish from 18 km.
+- **Printed cut.** 1,662 cases on 390 worlds: equal to the live cue in 1,639 and
+  10 m/s apart in 23. Followed exactly, every climb peaks between 16 and 20 km.
+- **Whole journeys filed for +4**, with the real panel and flight modules:
+
+| Flight | Fuel left at filing, kg |
+| --- | ---: |
+| By hand after service: 41, 42, 12, 98 World 2 and 52 World 7 | 11,614, 886, 12,654, 11,450, 13,575 |
+| To orbit after service: 2 World 2 and 28 World 6 | 1,106, 908 |
+| Exploration 37 World 2 by hand, 5,978 kg on the pads | 54 |
+| Seed 291 World 4, 15 s of extra hover | 866 |
+| Seed 238 World 3 from orbit, refuelled while braking | 9,821 |
+| Callisto and Ganymede through the Stormwatch tug | 3,046, 1,317 |
+
+- At 390 × 844 the longest offer still scrolls by 124 px. The strip fits at 320 px.
+- 17 new or changed tests fail on `e05cb7c4` and pass here.
+- Unit groups: 3,120 passed, none failed. Chromium and WebKit: 56 passed, 2 skipped
+  (existing Chromium-only checks in `landing-flight`). Typecheck, lint, format and
+  build pass. After the last wording change, all of `src`, mission-routes and the
+  browser groups ran again. The flights ran just before it.
+
+## Limits
+
+- The rule pilot flies the climb. It does not fly the braking.
+- The 21 and the 14 were not flown down from orbit by a rule pilot. Seed 238 World 3
+  used the recheck's own braking script.
+- Exploration 37 is very tight. 5,850 kg on the pads finished empty.
+- The hand climb needs the landing panel open, since Up and Tilt show only there.
 
 # Third pass
 

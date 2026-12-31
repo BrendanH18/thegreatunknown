@@ -1306,6 +1306,28 @@ it.each(['sol', 'sandbox'] as const)(
   },
 )
 
+it.each(['callisto', 'ganymede'])('sends the samples from %s back with the station tug', (moon) => {
+  const bodyId = 'jupiter'
+  const port = makePort(system, bodyId)!
+  const low = orbit(bodyId, port.radius - system.bodies.find((b) => b.id === bodyId)!.radius)
+  const samples = [0, 1].map((index) => ({ ...sample, bodyId: moon, index }))
+  const active = { ...mission('field', ...samples), bodyId: moon, fromId: moon }
+  const crew = { ...scene(active, low), landingOpen: false }
+  const plan = board(crew).active!.description
+  expect(plan).toContain('Dock at Stormwatch')
+  expect(plan).toContain('Quote high orbit → Confirm departure')
+  expect(plan + missionHint(crew)).not.toContain('Abandon')
+  expect(missionHint(crew)).toBe('Space stations · Dock at Stormwatch')
+  const berth = { bodyId, time: sample.time } as const
+  expect(missionHint({ ...crew, shipLog: { ...crew.shipLog, berth } })).toBe(
+    'Quote high orbit → Confirm departure',
+  )
+  // The tug leaves the rest of the way to an ordinary transfer.
+  const high = { ...crew, flight: orbit(bodyId, highOrbitAltitude) }
+  expect(board(high).active!.description).toContain('Autopilot → Fly to…')
+  expect(board(high).active!.description).not.toContain('Stormwatch')
+})
+
 function onFoot(longitude: number, patch: Partial<ExcursionDisplay> = {}): Flight {
   const f = orbit()
   return {

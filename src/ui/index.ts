@@ -74,6 +74,8 @@ function leavingAction(planned: boolean, assignment = '') {
   if (assignment === bearingSteps.plan) return 'Orbit → Survey course'
   if (assignment.startsWith(climbSteps.sideways)) return climbSteps.sideways
   if (assignment.startsWith('Coast clear')) return 'Coast clear'
+  if (assignment.startsWith('Landing controls → Manual')) return 'Landing → Manual'
+  if (assignment.startsWith('Coast until')) return assignment.replace('until Up is below', 'to Up')
   if (assignment.endsWith(climbSteps.refuel)) return 'Flights → ' + climbSteps.refuel
   if (assignment.startsWith(climbSteps.ascend)) return 'Landing → ' + climbSteps.ascend
   // To orbit refuses until the ship is level and slow, so name that first.

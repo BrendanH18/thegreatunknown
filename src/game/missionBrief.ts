@@ -40,6 +40,8 @@ import {
   ascentStep,
   climbSchedule,
   gentleLabel,
+  handHint,
+  handRule,
   idealMargin,
   jumpLeadsBack,
   lastLeg,
@@ -49,6 +51,7 @@ import {
   returnWarning,
   service,
   transferMargin,
+  wantsTank,
   wayUp,
 } from './missionLaunch'
 import { canCoastForReading, inOrbit, separation } from './missionOrbit'
@@ -123,6 +126,9 @@ const stormwatchPlan =
   'A full tank won’t reach Saturn from Stormwatch. Choose Service ship → Quote high orbit → Confirm departure. ' +
   `The tug charges ${highOrbitFeeKg} kg of fuel to reach ${liftKm} km above Jupiter. Saturn can take over two hours at maximum warp. Choose Fast → to shorten long coasts.`
 
+const boundOrbit =
+  'Keep the entire orbit clear of terrain and air. Hovering or docking won’t count.'
+
 function instruction(
   order: MissionOrder,
   type: MissionProof['type'],
@@ -190,7 +196,7 @@ function instruction(
         label: 'Return to a bound orbit',
         hint:
           travel ||
-          'Guide to ship → Board → Launch. On airless worlds try Auto → To orbit. Keep the entire orbit clear of terrain and air. Hovering or docking won’t count.',
+          'Guide to ship → Board → Launch. On airless worlds try Auto → To orbit. ' + boundOrbit,
       }
     case 'dock': {
       const port = portNames[stepBody(order, index) as PortId]
@@ -399,7 +405,13 @@ export function buildMissionBoard(
           ...(m && completed === 1 && { detail: missionHint(scene) }),
         }
       if (proof && m) return { ...step, detail: measurement(proof, scene, name(proof.bodyId), m) }
-      if (m && i === completed) return { ...step, detail: missionHint(scene) }
+      if (m && i === completed) {
+        const detail = missionHint(scene)
+        // The ship is on its way up. Boarding and launching are done.
+        if (type !== 'orbit' || id !== flight.primary.body.id || flight.ship.landed)
+          return { ...step, detail }
+        return { ...step, detail, hint: handHint(scene) ? handRule(scene) : boundOrbit }
+      }
       return step
     })
     const destination = name(bodyId)
@@ -498,16 +510,15 @@ function ascentHint({ flight }: MissionScene) {
 function shortOfOrbit(scene: MissionScene) {
   const { flight, journal } = scene
   const { ship, primary } = flight
-  const { x, y, z } = ship.velocity
-  const speed = Math.hypot(x, y, z)
-  const circular = Math.sqrt(primary.body.mu / norm(ship.position))
-  const short = ship.deltaV + speed < circular
-  // Before the ship has built up any speed, a full tank is always the better
-  // start. Service opens only above the terrain and air.
+  // Service opens only above the terrain and air.
   if (journal.mode === 'sandbox') {
-    if (!aboveGround(flight) || !(short || speed < circular / 4)) return
-    if (ship.fuel < 17_900) return service
-  } else if (!short) return
+    if (!aboveGround(flight)) return
+    if (wantsTank(flight)) return service
+  }
+  const circular = Math.sqrt(primary.body.mu / norm(ship.position))
+  const speed = norm(ship.velocity)
+  const slow = journal.mode === 'sandbox' && speed < circular / 4
+  if (!slow && ship.deltaV + speed >= circular) return
   const way = wayUp(scene)
   if (way === 'jump') return 'Galaxy · Jump away and back'
   if (way === 'none') return orbitOutOfReach
@@ -544,6 +555,8 @@ function reach({ flight, journal }: MissionScene, id: string) {
   if (!parking) return
   const cost = leastTransfer(sources, from, stop, norm(ship.position), parking)
   const tank = (engine: number) => engineExhaust(engine) * Math.log1p(18_000 / ship.dryMass)
+  // Stormwatch's tug starts long transfers far above Jupiter.
+  if (primary.body.id === 'jupiter' && cost > tank(journal.upgrades.engine)) return 'lift'
   // Sandbox can refuel between burns. Nothing is out of reach for good.
   const sandbox = journal.mode === 'sandbox'
   if (!sandbox && idealMargin * cost > tank(3)) return 'never'
@@ -569,6 +582,8 @@ function wayBack(scene: MissionScene, m: Mission, destination: string, system: s
     )
   }
   const range = reach(scene, m.bodyId)
+  if (range === 'lift')
+    return ` ${destination} is out of range on one tank from here. Dock at Stormwatch and choose Service ship → Quote high orbit → Confirm departure. The tug charges ${highOrbitFeeKg} kg of fuel. Then use Autopilot → Fly to… → ${destination}. The samples stay aboard.`
   if (range === 'never')
     return ` ${destination} is out of range on one tank from here. Choose Abandon mission to take another. The samples stay aboard.`
   if (range === 'far')
@@ -653,13 +668,15 @@ export function missionHint(scene: MissionScene): string {
   const here = id === primary.body.id
   const homeSystem = flight.sources[0]?.body.id === m.systemId
   const forShepherd = m.kind === 'circuit' && m.bodyId === 'jupiter' && index === 1
+  const range = next === 'orbit' && !here && homeSystem ? reach(scene, id) : undefined
+  const lift = forShepherd || range === 'lift'
   if (shipLog.berth) {
     if (next === 'depart' && shipLog.berth.bodyId === id)
       return shipLog.outfit.payload === 'standard'
         ? 'Fit Spectrometer or Relay, then Depart'
         : 'Depart with your instrument'
     if (next === 'sample' && here && id === 'moon') return 'Service ship → Depart → Move clear'
-    if (forShepherd && shipLog.berth.bodyId === 'jupiter')
+    if (lift && shipLog.berth.bodyId === 'jupiter')
       return ship.fuel < 18_000
         ? 'Service ship → Quote high orbit'
         : 'Quote high orbit → Confirm departure'
@@ -667,7 +684,7 @@ export function missionHint(scene: MissionScene): string {
   }
   if (flight.station?.selected && here && next === 'sample' && id === 'moon')
     return 'Move clear before lowering orbit'
-  if (forShepherd && flight.station?.selected && flight.station.id === 'jupiter')
+  if (lift && flight.station?.selected && flight.station.id === 'jupiter')
     return dockHint(scene, 'jupiter')
   if (flight.station?.selected && !(here && (next === 'dock' || next === 'depart')))
     return 'Close station to use flight controls'
@@ -691,6 +708,7 @@ export function missionHint(scene: MissionScene): string {
   if (!here) {
     if (forShepherd && needsStormwatchLift(flight))
       return 'Space stations · Dock again at Stormwatch'
+    if (range === 'lift') return 'Space stations · Dock at Stormwatch'
     if (next === 'dock')
       return (
         'Fly to ' + id[0]!.toUpperCase() + id.slice(1) + ' · Dock at ' + portNames[id as PortId]
@@ -699,7 +717,6 @@ export function missionHint(scene: MissionScene): string {
       return `Collect dust within ${dustRange(flight.target.body) / 1000} km`
     if (next === 'discover' && flight.target?.body.id === id) return 'Scan the target when in range'
     if (next === 'dust' && m.kind === 'voyage') return 'Return to the new world for dust'
-    const range = next === 'orbit' ? reach(scene, id) : undefined
     if (range === 'never') return 'Out of range on one tank · Abandon mission'
     if (range === 'far') return 'Out of range on this tank · See Missions'
     if (range === 'refuel' && scene.journal.mode === 'sandbox' && aboveGround(flight))
@@ -723,6 +740,7 @@ export function missionHint(scene: MissionScene): string {
         if (apoapsis === null || apoapsis >= primary.soi) return 'Orbit · Plan a bound path'
         if (!top || !needsReturnPlan(flight))
           return (
+            handHint(scene) ??
             ascentHint(scene) ??
             shortOfOrbit(scene) ??
             `Raise the low point above ${top ? 'air and ' : 'the '}terrain`

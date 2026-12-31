@@ -6,6 +6,7 @@ import { emptyShipLog } from '../../src/core/ports'
 import { arrivalTime } from '../../src/flight/arrival'
 import { createProgression } from '../../src/game'
 import { buildMissionBoard, missionHint } from '../../src/game/missionBrief'
+import { returnRoute } from '../../src/game/missionLaunch'
 import { cross, times } from '../../src/physics/vectors'
 import { flightReliefBound } from '../../src/planet/flightGround'
 import { createPilot, createShip } from '../../src/ship'
@@ -28,6 +29,8 @@ interface Place {
   way: 'orbit' | 'landed' | number
   fuel: number
   gap?: number
+  /** At full throttle with the landing panel open. */
+  burning?: boolean
   wallet?: Pick<Journal, 'data' | 'resources'>
 }
 
@@ -43,7 +46,11 @@ async function field(seed: number, index: number, mode: 'unknown' | 'sandbox', u
   const { id: bodyId } = planet(index)
   const systemId = system.star.id
   const { mu, radius } = planet(index)
-  const at = (samples: number, { altitude, way, fuel, gap, wallet }: Place, at = index) => {
+  const at = (
+    samples: number,
+    { altitude, way, fuel, gap, burning, wallet }: Place,
+    at = index,
+  ) => {
     const body = planet(at)
     const r = body.radius + altitude
     const position = { x: r, y: 0, z: 0 }
@@ -59,8 +66,10 @@ async function field(seed: number, index: number, mode: 'unknown' | 'sandbox', u
     const pilot = createPilot()
     pilot.refresh(ship, upgrades.engine)
     pilot.dispose()
+    const now = reading(system, ship, arrivalTime, bodyId)
     const flight = {
-      ...reading(system, ship, arrivalTime, bodyId),
+      ...now,
+      controls: { ...now.controls, throttle: burning ? 1 : 0 },
       reliefBound: flightReliefBound(body),
       ...(gap !== undefined && { clearance: gap }),
     }
@@ -88,16 +97,19 @@ async function field(seed: number, index: number, mode: 'unknown' | 'sandbox', u
       samples: [0, 0.01].slice(0, samples).map((longitude) => ({ ...spot, longitude })),
       merit: 0,
       ledger: { ...emptyMissions(), active },
+      landingOpen: !!burning,
     }
     const board = (s: MissionScene) => buildMissionBoard(s, [], '', false)
     return {
+      scene,
       hint: missionHint(scene),
+      step: board(scene).active!.steps[2]!.hint,
       held: board(scene).active!.description,
       offer: board({ ...scene, ledger: emptyMissions() }).offers.find((o) => o.kind === 'field')
         ?.description,
     }
   }
-  return Object.assign(at, { g: mu / radius ** 2 })
+  return Object.assign(at, { mu, radius, g: mu / radius ** 2 })
 }
 
 it.each([
@@ -172,13 +184,76 @@ it('shows doubtful Sandbox orders with a caution and never writes off a finished
   expect(sandbox(2, high).hint).toBe('Launch → Level → Full throttle · Service')
   expect(sandbox(2, { ...high, altitude: 0 }).hint).toMatch(giveUp)
   // The jump back from seed 42 World 2 ends more than a tank away from it, so
-  // the only advice is to refuel above the terrain and finish by hand.
+  // the only advice is to refuel above the terrain and finish by hand. The pilot
+  // has to hold the ship up meanwhile, or it falls to the ground.
   const near = await field(42, 1, 'sandbox')
   for (const place of [orbit, { altitude: 0, way: 'landed', fuel: 17_000 } as const]) {
-    expect(near(0, place).offer).toMatch(/Sandbox refuelling near the top.*burn sideways/)
+    expect(near(0, place).offer).toMatch(
+      /Sandbox refuelling near the top.*nose east and Up 0 to \+20 m\/s/,
+    )
     expect(near(0, place).offer).not.toContain('jump')
   }
   // No tank holds the sideways burn at seed 11 World 2, which has the same trouble.
   const far = await field(11, 1, 'sandbox')
   expect(far(0, orbit).offer).toBeUndefined()
+})
+
+it.each([
+  [12, 1],
+  [41, 1],
+  [98, 1],
+  [285, 1],
+])('prints a cut speed that is enough when followed exactly, seed %i', async (seed, index) => {
+  const at = await field(seed, index, 'sandbox')
+  const pads = at(2, { altitude: 0, way: 'landed', fuel: 16_100 })
+  const cut = Number(/Cut at Up (\d+) m\/s/.exec(pads.step!)?.[1])
+  // Fly the vertical burn second by second and coast from the printed speed.
+  let mass = 22_100
+  let r = at.radius + 6
+  let up = 3
+  while (up < cut) {
+    if (Math.floor(up) % 20 === 0) {
+      const place = { altitude: r - at.radius, way: up, fuel: mass - 6000, burning: true }
+      const live = at(2, place).hint
+      const speed = /to Up (\d+) m/.exec(live)?.[1]
+      expect(Math.abs(Number(speed ?? up) - cut), live).toBeLessThanOrEqual(10)
+    }
+    up += (240_000 / mass - at.mu / r ** 2) / 10
+    r += up / 10
+    mass -= 240_000 / 4854 / 10
+  }
+  const peak = 1 / (1 / r - up ** 2 / 2 / at.mu) - at.radius
+  expect(pads.step).toContain('or as soon as the guide says so')
+  // Service opens at 16 km and To orbit starts below 20 km.
+  expect(peak).toBeGreaterThan(16_500)
+  expect(peak).toBeLessThan(20_000)
+  const late = { altitude: r - at.radius, way: up + 10, fuel: mass - 6000, burning: true }
+  expect(at(2, late).hint).toContain('Cut')
+})
+
+it.each([
+  [6, 2],
+  [238, 2],
+  [283, 5],
+])(
+  'keeps an order that needs a refuel while braking, but offers none, seed %i',
+  async (seed, index) => {
+    const at = await field(seed, index, 'sandbox')
+    const orbit = at(0, { altitude: 60_000, way: 'orbit', fuel: 18_000 })
+    expect(orbit.offer).toBeUndefined()
+    expect(orbit.held).toContain('Refuel once while braking, above 16 km.')
+    expect(orbit.held + orbit.hint).not.toMatch(giveUp)
+    // From a low hover the braking is over.
+    const hover = at(0, { altitude: 25, way: 0, fuel: 18_000, gap: 25 })
+    expect(hover.offer).toMatch(/If it refuses, hold full throttle.*Up 0 to \+20 m\/s/)
+    expect(hover.offer).not.toContain('while braking')
+  },
+)
+
+it('does not reuse a climb between worlds that share an id', async () => {
+  const place = { altitude: 0, way: 'landed', fuel: 900 } as const
+  const first = (await field(44, 1, 'sandbox'))(0, place).scene
+  const second = (await field(92, 1, 'sandbox'))(0, place).scene
+  expect(returnRoute(first)).toMatchObject({ via: 'service', tight: true })
+  expect(returnRoute(second)).toMatchObject({ via: 'jump', tight: true })
 })

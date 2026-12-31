@@ -192,7 +192,13 @@ export function createLandingAscent(
         return
       }
       phase = 'insert'
-      if (missing < -1) return stop('abort', 'Orbit not safe · check periapsis')
+      if (missing < -1) {
+        // Below the parking height, but still clear of terrain and air.
+        const { periapsis, apoapsis } = orbit
+        return periapsis >= floorRadius(body, null) && apoapsis !== null && apoapsis < ceiling
+          ? stop('orbit', 'Orbit low but clear · thrust off')
+          : stop('abort', 'Orbit not safe · check periapsis')
+      }
       lift = Math.max(-0.5 * full, Math.min(0.5 * full, weight - vertical / Math.max(1, burn)))
       along = Math.min(Math.sqrt(full * full - lift * lift), Math.max(0.05, missing * 10))
       result.message = 'Ascent · raising periapsis'

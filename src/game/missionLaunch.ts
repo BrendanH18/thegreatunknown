@@ -74,11 +74,11 @@ export function ascentStep(flight: Flight, up: number) {
   const r = norm(ship.position)
   const floor = floorRadius(body, null)
   const drift = groundDrift(flight, up)
+  // Well on its way sideways, or high up, a planned burn costs less.
+  if (drift > 4 * ascentStartSpeed || r > floor + 10_000) return
   if (!canPointAscent(leaning(ship), ship.angularVelocity))
     return 'Landing controls → Level, then ' + climbSteps.ascend
   if (canStartAscent(r, floor, up, drift)) return climbSteps.ascend + ' · Clear the terrain'
-  // Well on its way sideways, or high up, a planned burn costs less.
-  if (drift > 4 * ascentStartSpeed || r > floor + 10_000) return
   if (r > floor)
     return `Coast below ${Math.floor((floor - body.radius) / 1000)} km, then ${climbSteps.ascend}`
   return up > 0 && drift <= ascentStartSpeed
@@ -138,18 +138,33 @@ function cutSpeed(flight: Flight) {
 }
 
 /** Cut speed for a refuel and To orbit, which won't start far above the
- * terrain. Aim the coast between the two, counting the rest of this burn. */
-function serviceSpeed(flight: Flight) {
+ * terrain. Aim the coast between the two. The ship gets lighter on the way, so
+ * fly the rest of the burn. The board then quotes what the live cue will say. */
+function serviceSpeed(flight: Flight, engine: number) {
   const { primary, altitude, ship } = flight
-  const { body } = primary
-  const g = body.mu / body.radius ** 2
-  const spare = accelerationOf(ship) - g
-  if (spare <= 0) return cutSpeed(flight)
-  const open = openHeight(flight)
-  const rise = open + 0.5 * (floorRadius(body, null) - body.radius - open) - altitude
-  const up = ship.landed ? 0 : Math.max(0, climbSpeed(flight) ?? 0)
-  const squared = (2 * rise + up ** 2 / spare) / (1 / g + 1 / spare)
-  return 10 * Math.ceil(Math.sqrt(Math.max(0, squared)) / 10)
+  const { mu, radius } = primary.body
+  const open = radius + openHeight(flight)
+  const top = open + 0.5 * (floorRadius(primary.body, null) - open)
+  const rate = thrust / engineExhaust(engine)
+  let mass = ship.dryMass + ship.fuel
+  let r = radius + altitude
+  let up = ship.landed ? 0 : Math.max(0, climbSpeed(flight) ?? 0)
+  // Energy still missing for the coast. Interpolate the last step, or the cue
+  // would jump between two speeds as the start of the steps moves.
+  let missing = mu / r - mu / top - up ** 2 / 2
+  // Fast enough already, so the cue is due.
+  if (missing <= 0) return 10 * Math.floor(up / 10)
+  while (missing > 0) {
+    const spare = thrust / mass - mu / r ** 2
+    if (spare <= 0 || mass <= ship.dryMass) return cutSpeed(flight)
+    r += up / 2 + spare / 8
+    up += spare / 2
+    mass -= rate / 2
+    const left = mu / r - mu / top - up ** 2 / 2
+    if (left <= 0) up += ((spare / 2) * left) / (missing - left)
+    missing = left
+  }
+  return 10 * Math.ceil(up / 10)
 }
 
 function upLabel(speed: number) {
@@ -206,23 +221,22 @@ function levelClimb(
   const gentle = climbSchedule(scene, engine)
   const { ship, primary, altitude } = scene.flight
   // A hint repeats this climb several times a second from the same pads.
-  const key = [
-    primary.body.id,
-    ship.dryMass,
-    ship.fuel,
-    ship.landed,
-    altitude,
-    speed,
-    up,
-    paid,
-  ].join()
-  const known = climbs[engine]
-  if (known?.key === key) return known
+  const key = [ship.dryMass, ship.fuel, ship.landed, altitude, speed, up].join()
+  const { body } = primary
+  const slot = 2 * engine + (paid ? 1 : 0)
+  const known = climbs[slot]
+  if (known?.body === body && known.key === key) return known
   const left = boostFuel(scene, speed, up, paid, engine, gentle)
-  return (climbs[engine] = { key, left, gentle })
+  return (climbs[slot] = { body, key, left, gentle })
 }
 
-const climbs: { key: string; left: number; gentle: ReturnType<typeof gentleClimb> }[] = []
+// Generated body ids repeat between seeds, so remember the body itself.
+const climbs: {
+  body: Body
+  key: string
+  left: number
+  gentle: ReturnType<typeof gentleClimb>
+}[] = []
 
 // Estimate a vertical Level burn at full throttle, then coast. Sample along
 // the pole for zero wind and no help from rotation. One-second steps only
@@ -291,8 +305,9 @@ interface ReturnRoute {
   refuel?: boolean
   /** The usual estimate says no, but no bound rules it out. */
   tight?: boolean
-  /** Sandbox only: the flight back from the return jump needs more than one tank. */
-  far?: boolean
+  /** Sandbox only: takes another refuel while braking for the landing or on
+   * the flight back from the return jump. */
+  far?: 'landing' | 'flight' | false
   gentle?: ReturnType<typeof gentleClimb>
 }
 
@@ -396,7 +411,7 @@ function servedAloft(scene: MissionScene) {
 function climbTarget(scene: MissionScene, aloft: boolean) {
   const { flight } = scene
   const dense = (flight.primary.body.atmosphere?.density ?? 0) > assistedAir
-  return aloft && !dense ? serviceSpeed(flight) : cutSpeed(flight)
+  return aloft && !dense ? serviceSpeed(flight, scene.journal.upgrades.engine) : cutSpeed(flight)
 }
 
 /** Highest level this pilot can pay for now. */
@@ -503,6 +518,21 @@ function leastClimb(
   return Math.max(0, vacuum - up, air - up)
 }
 
+/** Whether one tank covers the braking from orbit by hand and the climb back to
+ * a refuel above the terrain. */
+function landsOnOneTank(scene: MissionScene, fuel: number, engine: number) {
+  const { primary, ship } = scene.flight
+  const { mu, radius, spinRate } = primary.body
+  const exhaust = engineExhaust(engine)
+  const orbit = radius + openHeight(scene.flight) + 5000
+  // Braking is a climb to orbit in reverse. It ends with a light ship.
+  const cost = climbCost(mu, radius, orbit, 0, Math.abs(spinRate) * radius, thrust / ship.dryMass)
+  const landed = (ship.dryMass + fuel) * Math.exp(-cost / exhaust) - ship.dryMass
+  if (landed <= 0) return false
+  const start = onPads(scene, landed, engine)
+  return levelClimb(start, serviceSpeed(start.flight, engine), 3, false, engine).left >= 0
+}
+
 /** Any way back that no bound rules out, after landing unless `aloft`. */
 function barely(scene: MissionScene, fuel: number, aloft = false): ReturnRoute | undefined {
   const { flight, journal, shipLog, merit } = scene
@@ -519,8 +549,13 @@ function barely(scene: MissionScene, fuel: number, aloft = false): ReturnRoute |
   const grounded = lands || ship.landed
   const up = grounded ? 0 : falling
   const side = grounded ? spin : 0
-  const brake = lands && !atmosphere ? Math.max(0, falling - spin) : 0
   const sandbox = journal.mode === 'sandbox'
+  // Sandbox can refuel while braking, down to the top of the terrain. Only the
+  // fall from there has to come out of the last tank.
+  const high = sandbox && lands && aboveGround(flight)
+  const last = high ? Math.sqrt(2 * mu * (1 / site - 1 / (radius + openHeight(flight)))) : falling
+  const brake = lands && !atmosphere ? Math.max(0, last - (high ? 0 : spin)) : 0
+  const whole = lands && !atmosphere ? Math.max(0, falling - spin) : 0
   const dense = (atmosphere?.density ?? 0) > assistedAir
   // Upgrades can be bought on the pads, but not earned there.
   const bought = ship.landed || aloft
@@ -537,9 +572,13 @@ function barely(scene: MissionScene, fuel: number, aloft = false): ReturnRoute |
     const climb = leastClimb(flight, fuel, site, up, side, false)
     if (have < climb) continue
     if (sandbox) {
-      if (servedAloft(scene)) return { ...route, via: 'service' }
-      const far = !jumpReturns(scene, bestLevel, tankKg, idealMargin)
-      return { ...route, via: 'jump', far }
+      const once = have + brake - whole >= climb
+      if (servedAloft(scene)) {
+        const lands = !high || (once && landsOnOneTank(scene, fuel, engine))
+        return { ...route, via: 'service', far: !lands && 'landing' }
+      }
+      const back = jumpReturns(scene, bestLevel, tankKg, idealMargin)
+      return { ...route, via: 'jump', far: !once ? 'landing' : !back && 'flight' }
     }
     const left = (ship.dryMass + fuel) * Math.exp(-(brake + climb) / exhaust) - ship.dryMass
     if (left >= fare && jumpReturns(scene, bestLevel, tankKg, idealMargin))
@@ -597,6 +636,107 @@ export function returnRoute(scene: MissionScene): ReturnRoute {
   return later ? { ...later, refuel: true } : none
 }
 
+const turnGap = 100
+const handStart = 30
+const coastHeight = 40_000
+const coastTilt = 85
+
+/** The way the ground moves, which the panel shows as Drift. */
+function turnWay({ primary }: Flight) {
+  return primary.body.spinRate < 0 ? 'west' : 'east'
+}
+
+/** Tilt that carries the ship's weight at full throttle, times `lift`. */
+function holdingTilt({ primary, ship }: Flight, fuel: number, lift = 1) {
+  const share =
+    (lift * primary.body.mu * (ship.dryMass + fuel)) / (primary.body.radius ** 2 * thrust)
+  return 5 * Math.round((Math.acos(Math.min(1, share)) * 36) / Math.PI)
+}
+
+/** Orbit by hand for a pilot who only has the panel to go by. Sandbox starts
+ * above the terrain with a full tank. Elsewhere the ship is light by now, so a
+ * coast to the top saves the fuel for holding it up. */
+export function handRule(scene: MissionScene) {
+  const { flight, journal } = scene
+  const way = turnWay(flight)
+  const keys = 'Stop each turn with the opposite control. Stop rotation brings the ship upright. '
+  if (journal.mode === 'sandbox')
+    return (
+      `In Landing controls choose Manual and full throttle, nose ${way} at Tilt ${holdingTilt(flight, tankKg)}°. ` +
+      keys +
+      'Keep Up between 0 and +20 m/s. Raise the nose a little below that and lower it above, never past Tilt 90°. ' +
+      `If fuel runs low, cut thrust and refuel above ${openHeight(flight) / 1000} km. Stop when the guide says File report.`
+    )
+  return (
+    `At Pad gap ${turnGap} m choose Manual and Tilt ${holdingTilt(flight, flight.ship.fuel, 1.25)}° ${way}. ` +
+    keys +
+    `When the guide says Cut, turn to Tilt ${coastTilt}° and coast to the top. There use full throttle and keep Up between 0 and +20 m/s with the nose. Stop when the guide says File report.`
+  )
+}
+
+/** Under thrust with the nose well over, or already moving over the ground. */
+function burningSideways(flight: Flight) {
+  const { ship, controls } = flight
+  if (!controls.throttle) return false
+  const up = inner(ship.position, ship.velocity) / norm(ship.position)
+  return leaning(ship) < 0.9 || groundDrift(flight, up) > ascentStartSpeed
+}
+
+/** Whether a Sandbox ship above the terrain should refuel before it goes on.
+ * Until the burn sideways starts, a full tank is always better. */
+export function wantsTank(flight: Flight) {
+  const { primary, ship, controls } = flight
+  const circular = Math.sqrt(primary.body.mu / norm(ship.position))
+  const speed = norm(ship.velocity)
+  const missing = circular - speed
+  // Close to the end of the tank, and it won't finish the climb.
+  if (ship.fuel < 500 || (ship.fuel < 2000 && ship.deltaV < 1.5 * missing)) return true
+  if (burningSideways(flight)) return false
+  return (
+    (speed < circular / 4 || ship.deltaV < missing) &&
+    ship.fuel < (controls.throttle ? 17_000 : 17_900)
+  )
+}
+
+/** The next part of that climb. `undefined` where To orbit or a refuel is next. */
+export function handHint(scene: MissionScene) {
+  const { flight, journal, landingOpen } = scene
+  const { primary, ship, orbit, altitude, controls } = flight
+  const { body } = primary
+  if ((body.atmosphere?.density ?? 0) > assistedAir || needsSurveyTurn(flight)) return
+  const r = norm(ship.position)
+  const up = inner(ship.position, ship.velocity) / r
+  if (ship.landed) return
+  const burning = burningSideways(flight)
+  if (!burning && ascentStep(flight, up)) return
+  const way = turnWay(flight)
+  const nose = 'Nose ' + way
+  const hold = landingOpen
+    ? `${burning ? '' : 'Full throttle · '}${nose} · Up 0 to +20 m/s`
+    : 'Landing controls → Manual · ' + nose
+  if (journal.mode === 'sandbox') {
+    if (canFinishAloft(scene) || !servedAloft(scene)) return
+    const moving = groundDrift(flight, up) > ascentStartSpeed
+    if (aboveGround(flight) ? wantsTank(flight) : !moving) return
+    // Tipping over while still rising fast tempts a pilot to point at the ground.
+    // Up also rises a little between full throttle and the turn.
+    const most = (controls.throttle ? 2 : 1) * handStart
+    return !burning && !moving && up > most ? `Coast until Up is below ${handStart} m/s` : hold
+  }
+  const top = orbit.apoapsis ?? Infinity
+  if (top > body.radius + 4 * coastHeight || canAffordAscent(flight, up)) return
+  if (ship.deltaV + norm(ship.velocity) < Math.sqrt(body.mu / r)) return
+  // Up rises a little while the nose comes over. That is no reason to cut again.
+  if (altitude > openHeight(flight) && up <= (burning ? 4 : 1) * handStart) return hold
+  if (top >= body.radius + coastHeight)
+    return controls.throttle
+      ? 'Cut thrust · Coast to the top'
+      : `Coast to the top · Tilt ${coastTilt}° ${way}`
+  return gapBelow(flight) < turnGap
+    ? `Level · Full throttle to Pad gap ${turnGap} m`
+    : `Tilt ${holdingTilt(flight, ship.fuel, 1.25)}° ${way} · Full throttle`
+}
+
 /** What to do once a return jump has arrived at another world. */
 export function lastLeg(from: string, to: string) {
   return ` The return jump arrives at ${from}. Refuel there and fly back to ${to}. Check the Autopilot estimate first. If it is refused, wait for a better window.`
@@ -629,25 +769,23 @@ export function returnWarning(scene: MissionScene) {
         ? `After launch, select Level. ${gentleLabel(gentle)}, then full. `
         : `Climb clear of the ${body.atmosphere ? 'atmosphere' : 'terrain'}. `
   const arrival = jumpArrival(flight.sources)
+  const hold = `hold full throttle, nose ${turnWay(flight)} and Up 0 to +20 m/s until the low point clears the terrain.`
   const ways = {
-    orbit: tight
-      ? 'If To orbit refuses, climb in Level, then steer sideways by hand until the low point clears the terrain.'
-      : '',
-    service:
-      'Use Sandbox refuelling near the top, then ' +
-      (dense
-        ? 'open Maps → Orbit and burn sideways at Ap until the low point clears the air.'
-        : climbSteps.ascend +
-          '.' +
-          (tight
-            ? ' If it refuses, refuel again and burn sideways until the low point clears the terrain.'
-            : '')),
+    orbit: tight ? 'If To orbit refuses, fly the climb by hand. The guide gives each step.' : '',
+    service: dense
+      ? 'Use Sandbox refuelling near the top, then open Maps → Orbit and burn sideways at Ap until the low point clears the air.'
+      : 'Use Sandbox refuelling near the top, then ' +
+        climbSteps.ascend +
+        '.' +
+        (tight ? ` If it refuses, ${hold} Refuel if needed.` : ''),
     jump:
       (sandbox
         ? 'Use Sandbox refuelling if needed, then jump away and back.'
         : 'Reserve enough fuel to jump away and back.') +
       (arrival && arrival.body.id !== body.id ? lastLeg(arrival.body.name, body.name) : '') +
-      (far ? ' That flight needs more than one tank, so refuel in open space between burns.' : ''),
+      (far && !jumpReturns(scene, bestLevel, tankKg, idealMargin)
+        ? ' That flight needs more than one tank, so refuel in open space between burns.'
+        : ''),
   }
   return (
     (refuel
@@ -659,6 +797,9 @@ export function returnWarning(scene: MissionScene) {
     `Export a backup in Flights before ${landed ? 'launch' : 'descent'}. ` +
     (fit.length
       ? `Fit ${fit.join(' and ')} in Flights → Upgrades before ${landed ? 'launch' : 'landing'}. `
+      : '') +
+    (far === 'landing'
+      ? `Refuel once while braking, above ${openHeight(flight) / 1000} km. `
       : '') +
     (via === 'orbit' ? '' : climb) +
     ways[via]
@@ -931,7 +1072,8 @@ function climbAdvice(
   if (!sandbox && (!reserve || remainingEvents(scene.journal) < jumps)) return
   if (orbiting && !sandbox && !jumpLeadsBack(scene)) return
   const clear = altitude > openHeight(flight) && !flight.density
-  if (clear && sandbox && ship.fuel === 18000) return
+  // Starting to burn sideways after a refuel is not a reason for another.
+  if (clear && sandbox && ship.fuel >= (controls.throttle ? 17_000 : tankKg)) return
   const speed = climbTarget(scene, orbiting && servedAloft(scene))
   // Once the cue is due, judge the tank itself. The pilot is already
   // spending the reaction allowance. Keep Cut even if a fare is lost.
@@ -1106,7 +1248,7 @@ export function launchAdvice(
         detail: gentle
           ? 'Launch → Level · ' + gentleLabel(gentle)
           : 'Launch → Level → Full throttle · ' + (sandbox ? 'Service' : 'Jump'),
-        hint: `${left < 0 ? risky : ''}At Pad gap 6 m choose Level and ${gentle ? gentleLabel(gentle).toLowerCase() + ', then full' : 'full throttle'}. Cut at Up ${upLabel(speed)}. Coast to Pad gap ${gapKm(flight) - (aloft ? 1 : 0)} km, close the panel at 1× and use ${next}.`,
+        hint: `${left < 0 ? risky : ''}At Pad gap 6 m choose Level and ${gentle ? gentleLabel(gentle).toLowerCase() + ', then full' : 'full throttle'}. Cut at Up ${upLabel(speed)}, or as soon as the guide says so. Coast to Pad gap ${gapKm(flight) - (aloft ? 1 : 0)} km, close the panel at 1× and use ${next}.`,
       }
     }
   }
@@ -1114,7 +1256,7 @@ export function launchAdvice(
   if (route?.via === 'orbit')
     return {
       detail: 'Tight fuel · Launch → Level → Fly by hand',
-      hint: `${risky}To orbit asks for more than the tank holds. After launch, choose Level and ${gentle ? gentleLabel(gentle).toLowerCase() + ', then full' : 'full throttle until clear of nearby ground'}. Then close the panel and burn sideways, in the direction the world turns, until the low point clears the terrain.`,
+      hint: `${risky}To orbit asks for more than the tank holds. At Pad gap 6 m choose Level and full throttle. ${handRule(scene)}`,
     }
   return {
     detail: fuel + 'Check saved flights',
