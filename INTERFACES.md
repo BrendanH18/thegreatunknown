@@ -216,8 +216,17 @@ thrust, so it stops a planned burn and takes over from the autopilot. The Cut
 key works from any focused flight button and before any other use of the same
 key, including Escape. Text fields, lists and dialogs keep theirs, and a
 focused button keeps Space and Enter. On-screen steering never takes focus
-from the flight when pressed. Execute runs only in Orbit with nothing else
-focused, as a press of Execute next burn. In flight it names the next step.
+from the flight when pressed. Execute runs only in Orbit, as a press of
+Execute next burn. Buttons, lists, sliders and summaries there pass the key
+on, except Enter, Space and the keys that they use to move or pick by number.
+Number fields, lesson notes and other dialogs keep every key. In flight it
+names the next step.
+A quick tap on a steering or Thrust button lasts at least 100 ms, and a
+walking step 150 ms, the same as one switch press. A longer hold ends with
+the finger. Cut, pause, menus, a cancelled pointer, lost focus and touchdown
+end it at once. Under surface controls or within 5 km of the ground a tap gets
+no such pulse, because a kick upward can return faster than the gear's 2 m/s
+limit. Thrust then reads **Hold to thrust** for a moment.
 A steering key tapped between
 two reads still counts in the next one. A hold binding dispatches its named
 hold. In flight, look adjusts yaw and pitch in radians, independent of ship

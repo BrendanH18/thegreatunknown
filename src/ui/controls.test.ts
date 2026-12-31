@@ -10,6 +10,7 @@ beforeEach(() => {
   vi.stubGlobal(
     'document',
     Object.assign(new EventTarget(), {
+      querySelector: () => ({ focus() {} }),
       createElement(tag: string) {
         const lamp = new Set<string>()
         const el = {
@@ -19,7 +20,10 @@ beforeEach(() => {
           classList: { add: (s: string) => lamp.add(s), remove: (s: string) => lamp.delete(s) },
           lamp,
           lastElementChild: {},
+          firstChild: { replaceWith: (text: unknown) => Object.assign(el, { hint: text }) },
           disabled: false,
+          setPointerCapture() {},
+          hasPointerCapture: () => false,
         }
         if (tag === 'button') made.push(el)
         return el
@@ -32,11 +36,20 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-type Pressable = Record<'onkeydown' | 'onkeyup' | 'onclick', (e: object) => void> & {
+type Handler =
+  | 'onkeydown'
+  | 'onkeyup'
+  | 'onclick'
+  | 'onpointerdown'
+  | 'onpointerup'
+  | 'onpointercancel'
+  | 'onlostpointercapture'
+type Pressable = Record<Handler, (e: object) => void> & {
   onblur(): void
   lamp: Set<string>
   disabled: boolean
   title: string
+  hint: unknown
   ariaDescription: string | null
 }
 function panel() {
@@ -119,4 +132,113 @@ it('puts out a held Thrust when the pilot cuts from somewhere else', () => {
   expect(values()).toEqual(['throttle 0'])
   tray.cut()
   expect(values()).toEqual([])
+})
+
+const touch = (pointerId = 1) => ({ pointerId, button: 0 })
+
+it('stretches a quick tap to one short pulse and never lengthens a hold', () => {
+  const { button, values } = panel()
+  const jet = button('Thrust')
+  jet.onpointerdown(touch())
+  vi.advanceTimersByTime(30)
+  jet.onpointerup(touch())
+  jet.onlostpointercapture(touch())
+  vi.advanceTimersByTime(69)
+  expect(values().at(-1)).toBe('throttle 1')
+  vi.advanceTimersByTime(1)
+  expect(values()).toEqual(['throttle 0'])
+  expect(jet.lamp.has('held')).toBe(false)
+  jet.onpointerdown(touch())
+  vi.advanceTimersByTime(100)
+  values()
+  jet.onpointerup(touch())
+  expect(values()).toEqual(['throttle 0'])
+  vi.runAllTimers()
+  expect(values()).toEqual([])
+})
+
+it('ends a run of fast taps one pulse after the last', () => {
+  const { button, values } = panel()
+  const jet = button('Thrust')
+  for (let i = 0; i < 10; i++) {
+    jet.onpointerdown(touch(i))
+    jet.onpointerup(touch(i))
+    vi.advanceTimersByTime(10)
+  }
+  expect(values()).not.toContain('throttle 0')
+  vi.advanceTimersByTime(90)
+  expect(values()).toEqual(['throttle 0'])
+  vi.runAllTimers()
+  expect(values()).toEqual([])
+})
+
+it('drops a pulse on Cut, a lost pointer, blur or a disabled tray, and not early on a new tap', () => {
+  const { tray, button, values } = panel()
+  const jet = button('Thrust')
+  const stops: [string, () => void][] = [
+    ['cut from a key', () => tray.cut()],
+    ['Cut', () => button('Cut').onkeydown(press('Enter'))],
+    ['blur', () => window.dispatchEvent(new Event('blur'))],
+    ['hidden page', () => document.dispatchEvent(new Event('visibilitychange'))],
+    ['menu', () => tray.clear()],
+    ['pause', () => tray.update({}, true)],
+    ['touchdown', () => tray.update({}, false, 'Landed')],
+  ]
+  for (const [name, stop] of stops) {
+    jet.onpointerdown(touch())
+    jet.onpointerup(touch())
+    expect(jet.lamp.has('held'), name).toBe(true)
+    vi.advanceTimersByTime(60)
+    values()
+    stop()
+    expect(jet.lamp.has('held'), name).toBe(false)
+    expect(values().at(-1), name).toBe('throttle 0')
+    // The old timer must not shorten the next tap.
+    jet.onpointerdown(touch())
+    jet.onpointerup(touch())
+    vi.advanceTimersByTime(60)
+    expect(jet.lamp.has('held'), name).toBe(true)
+    vi.advanceTimersByTime(40)
+    expect(jet.lamp.has('held'), name).toBe(false)
+    values()
+  }
+  for (const lost of ['onpointercancel', 'onlostpointercapture'] as const) {
+    jet.onpointerdown(touch())
+    values()
+    jet[lost](touch())
+    expect(values(), lost).toEqual(['throttle 0'])
+    vi.runAllTimers()
+    expect(values(), lost).toEqual([])
+  }
+})
+
+it('lets two quick taps on different jets each finish', () => {
+  const { button, values } = panel()
+  const jet = button('Thrust')
+  const slide = button(labels()[0]!)
+  jet.onpointerdown(touch(1))
+  slide.onpointerdown(touch(2))
+  jet.onpointerup(touch(1))
+  slide.onpointerup(touch(2))
+  vi.advanceTimersByTime(99)
+  expect(values()).toEqual(['throttle 1', expect.not.stringMatching(/ 0$/)])
+  vi.advanceTimersByTime(1)
+  expect(values()).toHaveLength(2)
+})
+
+it('asks for a hold instead of kicking the ship near the ground', () => {
+  const { tray, button, values } = panel()
+  const jet = button('Thrust')
+  tray.update({}, false, '', true)
+  jet.onpointerdown(touch())
+  jet.onpointerup(touch())
+  expect(values()).toEqual(['throttle 1', 'throttle 0'])
+  expect(jet.hint).toBe('Hold to thrust')
+  vi.runAllTimers()
+  expect(jet.hint).toBe('Thrust')
+  expect(values()).toEqual([])
+  jet.onpointerdown(touch())
+  vi.advanceTimersByTime(100)
+  jet.onpointerup(touch())
+  expect(jet.hint).toBe('Thrust')
 })

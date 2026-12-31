@@ -99,6 +99,8 @@ const markup = `
   </div>
 </aside>`
 
+const navigation = /^(Arrow|Page|Home$|End$)/
+
 function samePlan(nodes: readonly Burn[], plan: Burn[]) {
   if (nodes.length !== plan.length) return false
   for (let i = 0; i < nodes.length; i++)
@@ -449,15 +451,24 @@ export function createOrbit(
     if (e.repeat && e.key === 'Enter') e.preventDefault()
   })
   // The flight's own keys are off while this chart is open. Answer Execute
-  // here as a press of its button. A field, another control or a lesson note
-  // that holds focus keeps the key, and Escape always closes the chart.
+  // here as a press of its button. Escape always closes the chart.
+  function keeps(focus: Element | null, key: string) {
+    if (!focus || focus === document.body || focus === dialog) return false
+    // Enter and Space press what they are on. They must never arm a burn
+    // from Add burn or from the list that takes focus after it.
+    if (key === 'Enter' || key === ' ') return true
+    if (focus === execute) return false
+    // A lesson note or another dialog holds focus to be read first.
+    if (!dialog.contains(focus) || focus.closest('.lesson')) return true
+    if (!focus.matches('button, summary, select, [type=range]')) return true
+    // Lists and sliders move on these, and a list finds its items by number.
+    return navigation.test(key) || (focus.matches('select') && /^\d$/.test(key))
+  }
   let shortcut = 'Enter'
   const lifetime = new AbortController()
   window.addEventListener(
     'keydown',
     (e) => {
-      const focus = document.activeElement
-      const native = e.key === 'Enter' || e.key === ' '
       if (
         e.code !== shortcut ||
         e.key === 'Escape' ||
@@ -469,7 +480,7 @@ export function createOrbit(
         e.metaKey ||
         e.shiftKey ||
         !dialog.open ||
-        (focus !== document.body && focus !== dialog && (focus !== execute || native)) ||
+        keeps(document.activeElement, e.key) ||
         !execute.getClientRects().length
       )
         return

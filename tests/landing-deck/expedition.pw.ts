@@ -254,14 +254,13 @@ test('touch, pointer capture, held buttons and brisk pace mix without sticking',
   expect(await last(page)).toEqual({ ...neutral, forward: 1, turn: 1, brisk: true })
   await page.mouse.move(5, 5)
   await page.mouse.up()
-  expect(await last(page)).toEqual({ ...neutral, turn: 1, brisk: true })
+  await expect.poll(() => last(page)).toEqual({ ...neutral, turn: 1, brisk: true })
   await page.keyboard.up('d')
   await button(page, 'Brisk pace').tap()
   await button(page, 'Strafe right').tap()
-  expect(await page.evaluate(() => window.commands.slice(-2))).toEqual([
-    { ...neutral, strafe: 1 },
-    neutral,
-  ])
+  await expect
+    .poll(() => page.evaluate(() => window.commands.slice(-2)))
+    .toEqual([{ ...neutral, strafe: 1 }, neutral])
   await button(page, 'Turn right').focus()
   await page.keyboard.down('Space')
   expect(await last(page)).toEqual({ ...neutral, turn: 1 })
@@ -277,8 +276,74 @@ test('touch, pointer capture, held buttons and brisk pace mix without sticking',
     await device.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints })
     expect(await last(page)).toEqual({ ...neutral, forward: 1, turn: -1 })
     await device.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] })
-    expect(await last(page)).toEqual(neutral)
+    await expect.poll(() => last(page)).toEqual(neutral)
     await device.detach()
+  }
+})
+
+test('a quick tap takes one short step that any interruption ends at once', async ({ page }) => {
+  await outside(page)
+  const forward = button(page, 'Walk forward')
+  const count = () => page.evaluate(() => window.commands.length)
+  const before = await count()
+  // Time each run of taps in the page, where nothing else can delay it.
+  const step = (taps: number, hold = 0) =>
+    forward.evaluate(
+      async (node, { taps, hold }) => {
+        node.setPointerCapture = () => {}
+        const send = (type: string) =>
+          node.dispatchEvent(new PointerEvent(type, { pointerId: 7, bubbles: true }))
+        const walking = () => node.classList.contains('held')
+        const wait = (ms: number) => new Promise((done) => setTimeout(done, ms))
+        for (let i = 0; i < taps; i++) {
+          send('pointerdown')
+          if (hold) await wait(hold)
+          send('pointerup')
+        }
+        const start = performance.now()
+        while (walking() && performance.now() - start < 2000) await wait(5)
+        return performance.now() - start
+      },
+      { taps, hold },
+    )
+  const one = await step(1)
+  expect(one).toBeGreaterThan(100)
+  expect(one).toBeLessThan(500)
+  expect(await count()).toBe(before + 2)
+  expect(await last(page)).toEqual(neutral)
+  expect(await step(10)).toBeLessThan(500)
+  expect(await count()).toBe(before + 4)
+  // A normal hold already lasted long enough and stops with the finger.
+  expect(await step(1, 400)).toBeLessThan(50)
+  expect(await last(page)).toEqual(neutral)
+
+  const stopped = (stop: string) =>
+    forward.evaluate((node, stop) => {
+      node.setPointerCapture = () => {}
+      const send = (type: string) =>
+        node.dispatchEvent(new PointerEvent(type, { pointerId: 7, bubbles: true }))
+      send('pointerdown')
+      if (stop !== 'pointercancel' && stop !== 'lostpointercapture') send('pointerup')
+      const before = node.classList.contains('held')
+      if (stop === 'blur') window.dispatchEvent(new Event('blur'))
+      else if (stop === 'hidden') window.deck.update(window.display, false)
+      else if (stop === 'dialog') {
+        const note = document.createElement('dialog')
+        note.innerHTML = '<button>Close</button>'
+        document.body.append(note)
+        note.showModal()
+        window.deck.update(window.display, true)
+        note.remove()
+      } else send(stop)
+      const after = node.classList.contains('held')
+      window.dispatchEvent(new Event('focus'))
+      document.getElementById('space')!.focus()
+      window.deck.update(window.display, true)
+      return [before, after]
+    }, stop)
+  for (const stop of ['pointercancel', 'lostpointercapture', 'blur', 'hidden', 'dialog']) {
+    expect(await stopped(stop), stop).toEqual([true, false])
+    expect(await last(page), stop).toEqual(neutral)
   }
 })
 

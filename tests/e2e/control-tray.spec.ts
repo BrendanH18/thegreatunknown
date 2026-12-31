@@ -3,6 +3,7 @@ import { layout } from '../../tools/compact-flight/layout'
 import { advance, installClock } from '../lunar/clock'
 import { open } from './lowDetail'
 import { returnToControls } from './flightFocus'
+import { flightStorage } from './flightStorage'
 import { contacts, point } from './touch'
 
 async function checkTray(page: Page, keyboard: boolean) {
@@ -545,6 +546,152 @@ test.describe('two contacts', () => {
     await expect(page.locator('.factor')).toHaveText('1×')
     await expect(gauge).toHaveText('0%')
     await expect(page.locator('.axes .held')).toHaveCount(0)
+  })
+})
+
+test.describe('quick taps', () => {
+  test.use({ hasTouch: true, viewport: { width: 390, height: 844 } })
+
+  /** Records when Thrust lights and goes out, by the page's own clock. */
+  const watch = (page: Page) =>
+    page.locator('.axes [value=thrust]').evaluate((node) => {
+      const log: number[] = []
+      let lit = false
+      new MutationObserver(() => {
+        if (lit === node.classList.contains('held')) return
+        lit = !lit
+        log.push(performance.now())
+      }).observe(node, { attributeFilter: ['class'] })
+      Object.assign(window, { lamp: log })
+    })
+  const spans = (page: Page) =>
+    page.evaluate(() => {
+      const { lamp } = window as unknown as { lamp: number[] }
+      return lamp.flatMap((t, i) => (i % 2 ? [t - lamp[i - 1]!] : []))
+    })
+
+  test('a tap on Thrust burns briefly, and fast taps do not add up', async ({ page }) => {
+    test.setTimeout(120_000)
+    await open(page)
+    await page.locator('.controls').tap()
+    const thrust = page.getByRole('button', { name: /^Thrust/ })
+    const gauge = page.locator('.thrust')
+    const lit = page.locator('.axes .held')
+    const fuel = async () => Number((await flightStorage(page, 'sol'))?.slot.fuel ?? NaN)
+    await watch(page)
+    await thrust.tap()
+    await expect(lit).toHaveCount(0)
+    await expect(gauge).toHaveText('0%')
+    await expect.poll(fuel, { timeout: 30_000 }).toBeLessThan(18000)
+    expect(await spans(page)).toHaveLength(1)
+    expect((await spans(page))[0]).toBeGreaterThan(80)
+
+    // Ten presses in one instant are still one pulse from the last of them.
+    await thrust.evaluate((node) => {
+      node.setPointerCapture = () => {}
+      const send = (type: string) =>
+        node.dispatchEvent(new PointerEvent(type, { pointerId: 7, bubbles: true }))
+      for (let i = 0; i < 10; i++) {
+        send('pointerdown')
+        send('pointerup')
+      }
+    })
+    await expect(lit).toHaveCount(0)
+    expect(await spans(page)).toHaveLength(2)
+    expect((await spans(page))[1]).toBeLessThan(500)
+    await expect(gauge).toHaveText('0%')
+  })
+
+  test('near the ground a tap on Thrust asks for a hold and never kicks the ship', async ({
+    page,
+  }, info) => {
+    test.setTimeout(120_000)
+    await open(page, '/play?seed=1&body=moon&lat=15&lon=112')
+    const deck = page.locator('.landingDeck:visible')
+    const thrust = page.locator('.axes [value=thrust]')
+    const gauge = page.locator('.thrust')
+    const rate = deck.locator('.ldRate')
+    await page.locator('.controls').tap()
+    // A real hold burns as before and needs no advice.
+    await thrust.hover()
+    await page.mouse.down()
+    await expect(gauge).toHaveText('100%')
+    await page.mouse.up()
+    await expect(gauge).toHaveText('0%')
+    await expect(thrust).not.toContainText('Hold')
+
+    const { height } = (await thrust.boundingBox())!
+    await rate.tap()
+    await expect(rate).toHaveAttribute('aria-pressed', 'true')
+    await expect(gauge).not.toHaveText('0%')
+    await thrust.tap()
+    await expect(thrust).toContainText('Hold to thrust')
+    expect((await thrust.boundingBox())!.height).toBe(height)
+    await page.screenshot({ path: info.outputPath('hold.png') })
+    const fits = (node: Element) =>
+      node.scrollWidth <= node.clientWidth + 1 && node.scrollHeight <= node.clientHeight + 1
+    expect(await thrust.evaluate(fits)).toBe(true)
+    await expect(page.locator('.axes .held')).toHaveCount(0)
+    await expect(gauge).toHaveText('0%')
+    await expect(deck.locator('.ldManual')).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  test('everything that stops a held Thrust also stops its pulse', async ({ page }) => {
+    test.setTimeout(120_000)
+    await open(page)
+    await page.locator('.controls').tap()
+    const gauge = page.locator('.thrust')
+    // Tap and interrupt inside one task, so the pulse cannot end by itself.
+    const lamps = (stop: string) =>
+      page.locator('.axes [value=thrust]').evaluate((node, stop) => {
+        Element.prototype.setPointerCapture = () => {}
+        const send = (target: Element, type: string) =>
+          target.dispatchEvent(
+            new PointerEvent(type, { pointerId: 7, isPrimary: true, bubbles: true }),
+          )
+        const lit = () => node.classList.contains('held')
+        const key = (code: string, key: string) =>
+          document.activeElement!.dispatchEvent(
+            new KeyboardEvent('keydown', { code, key, bubbles: true, cancelable: true }),
+          )
+        send(node, 'pointerdown')
+        if (stop !== 'pointercancel' && stop !== 'lostpointercapture') send(node, 'pointerup')
+        const before = lit()
+        if (stop === 'Cut') send(document.querySelector('.axes [value=cut]')!, 'pointerdown')
+        else if (stop === 'X') key('KeyX', 'x')
+        else if (stop === 'blur') window.dispatchEvent(new Event('blur'))
+        else if (stop === 'close') document.querySelector<HTMLElement>('.controls')!.click()
+        else if (stop === 'holds')
+          document.querySelector<HTMLElement>('.axes [value=holds]')!.click()
+        else send(node, stop)
+        return [before, lit()]
+      }, stop)
+    for (const stop of [
+      'pointercancel',
+      'lostpointercapture',
+      'Cut',
+      'X',
+      'blur',
+      'holds',
+      'close',
+    ]) {
+      expect(await lamps(stop), stop).toEqual([true, false])
+      await expect(gauge).toHaveText('0%')
+      if (stop === 'blur') await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+      if (stop === 'holds') await page.keyboard.press('Escape')
+    }
+    await page.locator('.controls').tap()
+    const pause = page.locator('.tgu .pause')
+    for (const stop of ['pause', 'chart']) {
+      await page.getByRole('button', { name: /^Thrust/ }).tap()
+      if (stop === 'pause') await pause.tap()
+      else await page.keyboard.press('m')
+      await expect(page.locator('.axes .held')).toHaveCount(0)
+      if (stop === 'pause') await pause.tap()
+      else await page.keyboard.press('Escape')
+      await expect(page.locator('.factor')).toHaveText('1×')
+      await expect(gauge).toHaveText('0%')
+    }
   })
 })
 

@@ -154,6 +154,8 @@ for (const selector of ['abort', 'scan']) {
               )
               if (kind === 'cancel') await touch('touchCancel')
               else {
+                // A quicker lift would leave Thrust its shortest burn.
+                await page.waitForTimeout(100)
                 const off = { ...cmd, x: 10, y: 330 }
                 if (kind === 'drag') await touch('touchMove', other, off)
                 if (kind === 'peer') await touch('touchEnd', other)

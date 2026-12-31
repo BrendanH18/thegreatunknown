@@ -20,7 +20,7 @@ import { controls } from './controls'
 import { entryInstruments, type EntrySource } from './entry'
 import { glass } from './glass'
 import { engaged, guidanceBox } from './guidance'
-import { canBrake, inLandingRange, trimRisk, unassistedRisk } from './landingRisk'
+import { canBrake, inLandingRange, localRange, trimRisk, unassistedRisk } from './landingRisk'
 import { lessonView, closedEditor, type LessonAdapter } from './lesson'
 import { focusFlight, menus } from './menus'
 import { disable, key, measure, write as writeText, writeReading } from './readings'
@@ -952,7 +952,8 @@ export function createHud(
         : gear?.settling
           ? 'Gear settling · Wait to launch'
           : ''
-      pilot.update(bindings, paused, grounded)
+      const low = !!gear || (flight.clearance ?? flight.altitude) < localRange
+      pilot.update(bindings, paused, grounded, low)
       detail.classList.toggle('insetReadings', !!session.trayInstruments)
       if (session.trayInstruments) {
         instrument('.trayPe', measure(flight.orbit.periapsis - primary.body.radius))

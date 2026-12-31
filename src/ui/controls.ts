@@ -20,6 +20,8 @@ const axes: [keyof Controls, string, Binding, string, number][] = [
 ]
 
 const contacts: Partial<Record<string, number>> = { ' ': -1, Enter: -2 }
+/** The shortest burn a tap or an assistive switch can ask for, in ms. */
+const shortest = 100
 
 function shortcut(button: HTMLButtonElement, label: string) {
   const cap = button.lastElementChild!
@@ -43,10 +45,25 @@ function caption(label: string) {
 export function controls(container: HTMLElement, dispatch: Dispatch, signal: AbortSignal) {
   // Each contact owns exactly one command. Opposing contacts cancel.
   const held = new Map<number, number>()
-  let pulse = 0
+  let low = false
+  let hint = 0
+  function advise(hold: boolean) {
+    const { button } = buttons.find(({ button }) => button.value === 'thrust')!
+    button.firstChild!.replaceWith(hold ? 'Hold to thrust' : 'Thrust')
+    // The advice takes two lines. The key gives up its place meanwhile.
+    ;(button.lastElementChild as HTMLElement).hidden = hold
+  }
   const buttons = axes.map(([axis, label, action, , value], index) => {
     const button = document.createElement('button')
     button.value = action
+    // A pulse is one more contact. Another tap restarts it, never adds to it.
+    const tap = -3 - index
+    let pulse = 0
+    let pressed = 0
+    function release(after: number) {
+      clearTimeout(pulse)
+      pulse = window.setTimeout(stop, after, tap)
+    }
     button.append(caption(label), document.createElement('kbd'))
     container.append(button)
     function send() {
@@ -74,12 +91,30 @@ export function controls(container: HTMLElement, dispatch: Dispatch, signal: Abo
       // Bring keys back from another control, unless one is holding a jet.
       if (!held.has(-1) && !held.has(-2)) focusFlight()
       button.setPointerCapture(e.pointerId)
+      pressed = performance.now()
       start(e.pointerId)
     }
-    button.onlostpointercapture =
-      button.onpointercancel =
-      button.onpointerup =
-        (e) => stop(e.pointerId)
+    button.onlostpointercapture = button.onpointercancel = (e) => stop(e.pointerId)
+    button.onpointerup = (e) => {
+      // A quick tap can fall between two ticks of the flight. Let it finish
+      // the shortest burn. A longer hold ends with the finger. Close to the
+      // ground a kick upward can come back down faster than the gear takes,
+      // so say how to burn instead.
+      const rest = pressed + shortest - performance.now()
+      if (rest > 0 && held.has(e.pointerId)) {
+        if (!low) {
+          held.delete(e.pointerId)
+          held.set(tap, index)
+          return release(rest)
+        }
+        if (axis === 'throttle') {
+          clearTimeout(hint)
+          advise(true)
+          hint = window.setTimeout(advise, 2500, false)
+        }
+      }
+      stop(e.pointerId)
+    }
     button.onkeydown = button.onkeyup = (e) => {
       const id = contacts[e.key]
       if (!id) return
@@ -98,10 +133,9 @@ export function controls(container: HTMLElement, dispatch: Dispatch, signal: Abo
         e.stopPropagation()
         return
       }
-      clearTimeout(pulse)
-      stop(-3)
-      start(-3)
-      pulse = window.setTimeout(stop, 100, -3)
+      stop(tap)
+      start(tap)
+      release(shortest)
     }
     return { button, send }
   })
@@ -129,7 +163,6 @@ export function controls(container: HTMLElement, dispatch: Dispatch, signal: Abo
     for (const [contact, i] of held) if (axes[i]![0] === 'throttle') stop(contact)
   }
   function clear() {
-    clearTimeout(pulse)
     if (!held.size) return
     const active = new Set(held.values())
     for (const [id, index] of held) {
@@ -150,7 +183,8 @@ export function controls(container: HTMLElement, dispatch: Dispatch, signal: Abo
     cut,
     damp,
     holds,
-    update(bindings: Bindings, paused: boolean, grounded = '') {
+    update(bindings: Bindings, paused: boolean, grounded = '', nearGround = false) {
+      low = nearGround
       const off = paused || !!grounded
       // A disabled button may never hear its own release, or give up focus.
       if (off) {
