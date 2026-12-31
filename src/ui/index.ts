@@ -23,7 +23,14 @@ import { engaged, guidanceBox } from './guidance'
 import { canBrake, inLandingRange, trimRisk, unassistedRisk } from './landingRisk'
 import { lessonView, closedEditor, type LessonAdapter } from './lesson'
 import { focusFlight, menus } from './menus'
-import { disable, key, measure, write as writeText, writeReading } from './readings'
+import {
+  adaptAutopilotPath,
+  disable,
+  key,
+  measure,
+  write as writeText,
+  writeReading,
+} from './readings'
 import { createSettings } from './settings'
 import { locationNotice } from './locationNotice'
 import { surveyReadout } from './surveyReadout'
@@ -809,11 +816,13 @@ export function createHud(
     const reminder = scanProgress > 0 && message.endsWith(cancelReminder)
     write(
       '.objectiveText',
-      receipt
-        ? 'Unsaved · ' + receipt
-        : reminder
-          ? message.slice(0, -cancelReminder.length)
-          : message || objective,
+      adaptAutopilotPath(
+        receipt
+          ? 'Unsaved · ' + receipt
+          : reminder
+            ? message.slice(0, -cancelReminder.length)
+            : message || objective,
+      ),
     )
     write('.cancelReminder', reminder ? cancelReminder : '')
     // The lesson already names the armed burn and how to cancel. Keep

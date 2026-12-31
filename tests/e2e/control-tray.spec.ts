@@ -126,7 +126,7 @@ test.describe('touch tray', () => {
 
   async function armWithControls(page: Page) {
     const button = (name: string) => page.getByRole('button', { name, exact: true })
-    await button('Open map').tap()
+    await button('Maps').tap()
     await page.getByRole('button', { name: /^Orbit/ }).tap()
     const chart = page.getByRole('dialog', { name: 'Orbit planner' })
     await chart.locator('[name=prograde]').fill('20')

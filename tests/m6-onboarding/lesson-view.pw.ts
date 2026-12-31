@@ -117,7 +117,7 @@ for (const offered of [false, true]) {
     await verify.evaluate((finish) => finish())
     await expect(warning).toBeHidden()
 
-    await button('Open map').tap()
+    await button('Maps').tap()
     await page
       .locator('dialog.picker')
       .getByRole('button', { name: /^Autopilot/ })
@@ -609,7 +609,7 @@ for (const start of ['distant', 'offer', 'replay'] as const) {
         }
       }
 
-      await button('Open map').tap()
+      await button('Maps').tap()
       const picker = page.locator('dialog.picker')
       if (automatic) {
         await picker.getByRole('button', { name: /^Autopilot/ }).tap()
@@ -649,7 +649,7 @@ async function armCustomBurn(page: Page, state: 'busy' | 'offer') {
   await advance(page, 8)
   await expect(page.locator('.tgu')).toHaveClass(/cockpit/)
   // Go through Maps so the invitation can stay unanswered.
-  await button('Open map').tap()
+  await button('Maps').tap()
   await page.getByRole('button', { name: /^Orbit/ }).tap()
   await chart.locator('[name=prograde]').fill('20')
   await button('Add burn').tap()

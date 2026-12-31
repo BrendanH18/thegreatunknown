@@ -18,7 +18,7 @@ for (const paused of [false, true]) {
       const press = (control: Locator) => (paused ? control.tap() : control.click())
       const button = (name: string) => page.getByRole('button', { name, exact: true })
       const map = async (name: RegExp) => {
-        await press(button('Open map'))
+        await press(button('Maps'))
         await press(page.locator('dialog.picker').getByRole('button', { name }))
       }
       const factor = page.locator('.factor')

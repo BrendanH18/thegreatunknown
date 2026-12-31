@@ -11,7 +11,7 @@ test('move clear of Far Lantern, lower the orbit, land and climb back out', asyn
   const guidance = page.locator('.guidance')
   const dialog = page.getByRole('dialog', { name: 'Autopilot' })
   async function lowerOrbit() {
-    await button('Open map').tap()
+    await button('Maps').tap()
     await page
       .locator('dialog.picker')
       .getByRole('button', { name: /^Autopilot/ })

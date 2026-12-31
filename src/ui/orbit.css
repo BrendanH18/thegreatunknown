@@ -12,13 +12,20 @@
     align-self: center;
     font-size: 18px;
   }
-  & .forecast {
-    color: var(--accent);
-    overflow-wrap: anywhere;
-    margin-bottom: 6px;
+  & .forecastBar {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
     flex: none;
     max-height: 40%;
     overflow: auto;
+    margin-bottom: 6px;
+  }
+  & .forecast {
+    color: var(--accent);
+    overflow-wrap: anywhere;
+    min-width: 0;
   }
   & .model {
     color: var(--ice);
@@ -93,8 +100,18 @@
     padding-block: 12px;
   }
   & .editor {
+    flex: 1 1 auto;
+    min-height: 0;
     overflow: auto;
     overscroll-behavior: contain;
+  }
+  & .scrollHint {
+    flex: none;
+    white-space: nowrap;
+    font-size: 13px;
+    color: var(--ice);
+    pointer-events: none;
+    user-select: none;
   }
   & .lunar {
     margin-top: 6px;
@@ -194,25 +211,27 @@
     cursor: pointer;
     margin: 0;
     padding: 0;
-    border: none;
     width: 100%;
     display: block;
-    appearance: none;
-    background: linear-gradient(var(--ice), var(--ice)) center/100% 2px no-repeat;
     touch-action: pan-y;
-  }
-  & input[type='range']::-webkit-slider-thumb {
-    appearance: none;
-    width: 18px;
-    height: 18px;
-    border-radius: 50%;
-    background: var(--accent);
-  }
-  & input[type='range']::-moz-range-thumb {
-    background: var(--accent);
-    border: 0;
-    width: 18px;
-    height: 18px;
+    @media (forced-colors: none) {
+      border: none;
+      appearance: none;
+      background: linear-gradient(var(--ice), var(--ice)) center/100% 2px no-repeat;
+      &::-webkit-slider-thumb {
+        appearance: none;
+        width: 18px;
+        height: 18px;
+        border-radius: 50%;
+        background: var(--accent);
+      }
+      &::-moz-range-thumb {
+        background: var(--accent);
+        border: 0;
+        width: 18px;
+        height: 18px;
+      }
+    }
   }
   & :is(input, select, button):disabled {
     opacity: 1;
@@ -598,6 +617,10 @@
     }
   }
   @media (max-height: 355px), (max-height: 600px) and (orientation: portrait) {
+    &:has(.lesson:is([data-stage='compare'], [data-stage='consent'], [data-stage='done']))
+      .forecastBar {
+      display: none;
+    }
     & .altitudeDetail,
     & .approval {
       line-height: 1.2;
@@ -643,7 +666,21 @@
     }
   }
 }
-.tgu-system.tgu-orbit:has(.lesson) {
+.tgu-system.tgu-orbit:has(.lesson[data-stage='replay']) {
+  & header {
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  & .lesson {
+    order: 1;
+    margin-left: auto;
+  }
+  & header > button {
+    order: 2;
+    flex: none;
+  }
+}
+.tgu-system.tgu-orbit:has(.lesson:not([data-stage='replay'])) {
   --gold: #ffc477;
   & header {
     gap: 10px;

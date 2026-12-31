@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { countdown, key, measure } from './readings'
+import { adaptAutopilotPath, countdown, key, measure } from './readings'
 
 it('uses SI units across ground, orbital and interplanetary regimes', () => {
   expect(measure(-3.25)).toBe('-3.25 m')
@@ -40,4 +40,26 @@ it('counts whole seconds to zero and drops to hours beyond a hundred days', () =
   expect(countdown(11178 * 86400 + 7.9 * 3600)).toBe('T− 11178 d 07 h')
   expect(countdown(NaN)).toBe('—')
   expect(countdown(Infinity)).toBe('—')
+})
+
+it('adapts Autopilot menu paths for nested and desktop toolbars without doubling Maps', () => {
+  expect(adaptAutopilotPath('Autopilot → Fly to… → Moon', true)).toBe(
+    'Maps → Autopilot → Fly to… → Moon',
+  )
+  expect(adaptAutopilotPath('Check Autopilot → Fly to… → Earth', true)).toBe(
+    'Check Maps → Autopilot → Fly to… → Earth',
+  )
+  expect(adaptAutopilotPath('Maps → Autopilot → Coast to → Apoapsis.', true)).toBe(
+    'Maps → Autopilot → Coast to → Apoapsis.',
+  )
+  expect(adaptAutopilotPath('Preview in Autopilot. Engage to depart.', true)).toBe(
+    'Preview in Maps → Autopilot. Engage to depart.',
+  )
+  expect(adaptAutopilotPath('Autopilot engaged · steer to take over', true)).toBe(
+    'Autopilot engaged · steer to take over',
+  )
+  expect(adaptAutopilotPath('Autopilot → Fly to… → Moon', false)).toBe('Autopilot → Fly to… → Moon')
+  expect(adaptAutopilotPath('Maps → Autopilot → Coast to → Apoapsis.', false)).toBe(
+    'Autopilot → Coast to → Apoapsis.',
+  )
 })

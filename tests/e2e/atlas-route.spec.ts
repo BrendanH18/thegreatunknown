@@ -327,7 +327,7 @@ test.describe('compact flight atlas', () => {
   test.use({ hasTouch: true, viewport: { width: 390, height: 844 } })
   test('touch browsing returns to the same ship without a held control', async ({ page }, info) => {
     await launch(page)
-    await page.getByRole('button', { name: 'Open map' }).tap()
+    await page.getByRole('button', { name: 'Maps' }).tap()
     await page.getByRole('button', { name: /^Galaxy/ }).tap()
     await ready(page)
     const dialog = atlas(page)

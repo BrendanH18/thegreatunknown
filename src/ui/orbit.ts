@@ -6,7 +6,7 @@ import { jumpReserve, reserveWarning } from './jumpReserve'
 import { courseDraft } from './lunarDraft'
 import { assess, burnName, cost, delay, edit, problem } from './orbitPlan'
 import { orbitPlot, timeAt, type Track } from './orbitPlot'
-import { disable, measure, write } from './readings'
+import { attachScrollCue, disable, measure, write } from './readings'
 import type { LessonEditor } from './lesson'
 import './system.css'
 import './orbit.css'
@@ -57,7 +57,7 @@ const markup = `
   </div>
 </section>
 <aside>
-  <div class="forecast" role="status"></div>
+  <div class="forecastBar"><div class="forecast" role="status"></div><span class="scrollHint" aria-hidden="true" hidden>More ↓</span></div>
   <div class="editor">
   <div class="altitudeDetail" aria-hidden="true"></div>
   <div class="live"></div>
@@ -136,6 +136,7 @@ export function createOrbit(
   const warning = find('.jumpReserve')
   let reserve: ReturnType<typeof jumpReserve> = null
   const editor = find<HTMLElement>('.editor')
+  const scrollCue = attachScrollCue(editor, find<HTMLElement>('.scrollHint'))
   const tips = dialog.getElementsByClassName('lesson')
   const chartData = find<HTMLElement>('.chartData')
   const readings = dialog.querySelectorAll(
@@ -451,7 +452,10 @@ export function createOrbit(
   find('header button').focus()
 
   return {
-    dispose: chart.dispose,
+    dispose() {
+      scrollCue.dispose()
+      chart.dispose()
+    },
     lessonEditor(): LessonEditor {
       return (snapshot ??= Object.freeze({
         draft: dirty ? Object.freeze(draft()) : null,
@@ -675,6 +679,7 @@ export function createOrbit(
         )
       next = stamp + 200
       this.samples++
+      scrollCue.refresh()
     },
   }
 }

@@ -95,7 +95,7 @@ test.describe('touch', () => {
     await page.getByRole('button', { name: /^Sandbox/ }).tap()
     await tap('Start flight')
     await expect(page.locator('#space')).toBeFocused()
-    await page.getByRole('button', { name: 'Open map' }).tap()
+    await page.getByRole('button', { name: 'Maps' }).tap()
     await page.getByRole('button', { name: /^Galaxy/ }).tap()
     await tap('Browse stars')
     await tap('Binary stars')

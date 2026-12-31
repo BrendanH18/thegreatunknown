@@ -841,11 +841,9 @@
           width: 50px;
           padding: 0;
         }
-        @media (min-width: 371px) {
-          &[data-auto] .abort {
-            width: auto;
-            padding: 0 4px;
-          }
+        &[data-auto] .abort {
+          width: auto;
+          padding: 0 4px;
         }
         & ~ .lesson .lessonStart {
           max-width: 60px;
@@ -1613,6 +1611,52 @@
       left: auto;
       & span {
         max-width: 84px;
+      }
+    }
+  }
+}
+
+@media (forced-colors: active) {
+  #hud > .flight-sound button,
+  #hud > .flight-sound .soundOptions {
+    background: ButtonFace;
+    color: ButtonText;
+    border: 1px solid ButtonBorder;
+    & svg {
+      filter: none;
+    }
+  }
+  .tgu {
+    & :is(header, footer, .mission, .lesson, .guidance) {
+      text-shadow: none;
+      & svg {
+        filter: none;
+      }
+    }
+    & :is(.flight, .target, .warp, .mission, .guidance, .lesson, .detail) {
+      background: Canvas;
+      color: CanvasText;
+      border: 1px solid CanvasText;
+      border-radius: 4px;
+    }
+    & button {
+      background: ButtonFace;
+      color: ButtonText;
+      border: 1px solid ButtonBorder;
+      &:disabled {
+        color: GrayText;
+        border-color: GrayText;
+        opacity: 1;
+      }
+      &:is([aria-pressed='true'], [aria-current]) {
+        forced-color-adjust: none;
+        background: Highlight;
+        color: HighlightText;
+        border-color: Highlight;
+      }
+      &:focus-visible {
+        outline: 2px solid Highlight;
+        outline-offset: 2px;
       }
     }
   }

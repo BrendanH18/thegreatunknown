@@ -245,6 +245,16 @@
     padding: var(--pad);
     outline-offset: -4px;
   }
+  & .scrollHint {
+    flex: none;
+    text-align: right;
+    padding: 3px var(--pad);
+    font-size: 13px;
+    color: var(--ice);
+    border-top: 1px solid #43566e;
+    pointer-events: none;
+    user-select: none;
+  }
   & .list {
     display: none;
   }

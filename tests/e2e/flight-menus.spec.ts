@@ -42,7 +42,7 @@ test.describe('flight menus', () => {
     page,
   }) => {
     const target = page.getByRole('button', { name: 'Select target' })
-    const maps = page.getByRole('button', { name: 'Open map' })
+    const maps = page.getByRole('button', { name: 'Maps' })
     for (const trigger of [target, maps]) {
       await trigger.click()
       await page.keyboard.press('Escape')
@@ -80,7 +80,7 @@ test.describe('flight menus', () => {
     await page.keyboard.press('Home')
     await page.keyboard.press('Space')
     await fly(page, 'Select', 'chase')
-    await page.getByRole('button', { name: 'Open map' }).press('Enter')
+    await page.getByRole('button', { name: 'Maps' }).press('Enter')
     await page.keyboard.press('s')
     await expect(dialog.getByRole('button', { name: /^System/ })).toBeFocused()
     await page.keyboard.press('Enter')
@@ -97,7 +97,7 @@ test.describe('touch menus', () => {
   test('phone choices and landscape cancellation restore flight', async ({ page }, info) => {
     const picker = page.locator('dialog.picker')
     const target = page.getByRole('button', { name: 'Select target' })
-    const maps = page.getByRole('button', { name: 'Open map' })
+    const maps = page.getByRole('button', { name: 'Maps' })
     await target.tap()
     await expect(picker).toBeInViewport({ ratio: 1 })
     await page.screenshot({ path: info.outputPath('targets-phone.png') })
@@ -125,5 +125,29 @@ test.describe('touch menus', () => {
     await picker.getByRole('button', { name: /^System/ }).tap()
     await page.getByText('Return to flight', { exact: true }).tap()
     await fly(page, 'Moon', 'chase')
+  })
+
+  test('phone Maps label and Moon objective match the nested Autopilot path', async ({ page }) => {
+    const skip = page.locator('.lessonSkip')
+    if (await skip.isVisible().catch(() => false)) await skip.tap()
+    const maps = page.getByRole('button', { name: 'Maps', exact: true })
+    await expect(maps).toBeVisible()
+    await expect(maps.locator('span')).toBeVisible()
+    await page.getByRole('button', { name: 'Select target' }).tap()
+    await page.getByRole('button', { name: 'Moon', exact: true }).tap()
+    await page.setViewportSize({ width: 360, height: 640 })
+    await expect(page.locator('.maps span')).toBeVisible()
+    const navFits = await page.locator('.tgu header nav').evaluate((nav) => {
+      const r = nav.getBoundingClientRect()
+      return r.right <= window.innerWidth + 1 && r.left >= 0
+    })
+    expect(navFits).toBe(true)
+    await page.setViewportSize({ width: 320, height: 568 })
+    await expect(page.locator('.maps span')).toBeVisible()
+    const narrowFits = await page.locator('.tgu header nav').evaluate((nav) => {
+      const r = nav.getBoundingClientRect()
+      return r.right <= window.innerWidth + 1 && r.left >= 0
+    })
+    expect(narrowFits).toBe(true)
   })
 })

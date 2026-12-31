@@ -40,7 +40,7 @@ async function returnFromVenus(page: Page, engineFirst: boolean) {
   }
 
   async function openMap(name: RegExp) {
-    await click('Open map')
+    await click('Maps')
     await page.getByRole('dialog', { name: 'Maps' }).getByRole('button', { name }).click()
   }
 

@@ -33,7 +33,7 @@ test('paused charts retain their pixels until the display, view or draft changes
   page,
 }) => {
   await page.goto('http://127.0.0.1:5173/tools/orbit-review/')
-  const maps = page.getByRole('button', { name: 'Open map' })
+  const maps = page.getByRole('button', { name: 'Maps' })
   await maps.click()
   await page.getByRole('button', { name: /^System/ }).click()
   const canvas = page.locator('.tgu-system canvas')

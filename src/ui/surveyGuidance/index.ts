@@ -1,5 +1,5 @@
 import type { CampaignHint as SurveyHint } from '../../game/campaignHint'
-import { write as text } from '../readings'
+import { adaptAutopilotPath, write as text } from '../readings'
 import css from './guide.css?inline'
 
 // Read-only advice from the current flight. Never retain its journal.
@@ -72,7 +72,7 @@ export function createSurveyGuidance(host: HTMLElement, returnTo: HTMLElement) {
     visible(toggle, !!hint)
     toggle.ariaDescription = hint?.title ?? null
     text(title, hint?.title ?? '')
-    text(reason, hint?.reason ?? '')
+    text(reason, adaptAutopilotPath(hint?.reason ?? ''))
     text(note, pilotNote)
     visible(note, !!pilotNote)
     text(target, hint?.targetId ?? '')

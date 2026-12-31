@@ -24,7 +24,7 @@ async function cockpit(page: Page, landing: boolean) {
   }
   await page.locator('.cycleView').tap()
   await advance(page, 8)
-  await button('Open map').tap()
+  await button('Maps').tap()
   const picker = page.locator('dialog.picker')
   const guidance = page.locator('.guidance')
   async function check(phase: 'steering' | 'coasting', label: string = phase) {

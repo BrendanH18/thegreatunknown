@@ -139,7 +139,7 @@ async function firstReading(page: Page) {
   await advance(page, 5 * 60)
   await expect(objective).toContainText('Orbit → Survey course', { timeout: 15_000 })
   await expect(objective).toBeInViewport({ ratio: 0.99 })
-  await button('Open map').tap()
+  await button('Maps').tap()
   await button(/^Orbit/).tap()
   await reachable(course)
   await expect(button('Moon course')).toBeHidden()

@@ -151,7 +151,7 @@ test('an armed coast leaves the cockpit view button and horizon clear with Contr
   await advance(page, 8)
   await page.locator('.cycleView').tap()
   await expect(page.locator('.tgu')).toHaveClass(/cockpit/)
-  await button('Open map').tap()
+  await button('Maps').tap()
   await page.getByRole('button', { name: /^Orbit/ }).tap()
   const chart = page.getByRole('dialog', { name: 'Orbit planner' })
   await chart.locator('[name=time]').fill('2700')

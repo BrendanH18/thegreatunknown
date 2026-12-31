@@ -13,7 +13,7 @@ async function open(page: Page, palette: string, target: 'Earth' | 'Moon') {
   if (target === 'Moon') {
     await page.getByRole('button', { name: 'Select target' }).tap()
     await page.getByRole('button', { name: 'Moon', exact: true }).tap()
-    await page.getByRole('button', { name: 'Open map' }).tap()
+    await page.getByRole('button', { name: 'Maps' }).tap()
     await page.getByRole('button', { name: /^Orbit/ }).tap()
   } else {
     // A value typed as soon as the input appears used to race its 60 s

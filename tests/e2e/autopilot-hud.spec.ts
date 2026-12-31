@@ -67,7 +67,7 @@ test.describe('desktop', () => {
     await expect(button).toHaveAttribute('aria-haspopup', 'dialog')
     await button.click()
     expect(await fixture(page)).toEqual([panel])
-    await page.getByRole('button', { name: 'Open map' }).press('Enter')
+    await page.getByRole('button', { name: 'Maps' }).press('Enter')
     const choices = page.locator('.choices button')
     await expect(choices).toHaveText(['OrbitM', 'SystemN', 'GalaxyG', 'AutopilotY'])
     await page.keyboard.press('a')
@@ -233,7 +233,7 @@ test.describe('phone', () => {
       'Fly to Moon · Capture at Moon · waiting',
     )
     await expect(page.locator('.saveWait')).toBeInViewport({ ratio: 1 })
-    await page.getByRole('button', { name: 'Open map' }).tap()
+    await page.getByRole('button', { name: 'Maps' }).tap()
     const dialog = page.getByRole('dialog')
     await dialog.getByRole('button', { name: 'Disengage', exact: true }).tap()
     expect(await fixture(page)).toEqual([disengage])
@@ -248,5 +248,29 @@ test.describe('phone', () => {
     await page.evaluate(() => window.autopilotHud.disengage())
     await expect(dialog).toHaveCount(0)
     await expect(page.locator('#space')).toBeFocused()
+  })
+
+  test('Disengage stays inside its button border at 360x640 and Maps stays visibly labelled', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 360, height: 640 })
+    await open(page)
+    const maps = page.getByRole('button', { name: 'Maps', exact: true })
+    await expect(maps).toBeVisible()
+    await expect(maps.locator('span')).toBeVisible()
+    await expect(maps.locator('span')).toHaveText('Maps')
+    await page.evaluate(() => window.autopilotHud.engage('coasting', 'Capture at Moon', 5000))
+    const command = page.locator('.guidance .abort')
+    await expect(command).toBeVisible()
+    const fits = await command.evaluate((el) => {
+      const box = el.getBoundingClientRect()
+      const range = document.createRange()
+      range.selectNodeContents(el)
+      const text = range.getBoundingClientRect()
+      return (
+        text.left >= box.left - 1 && text.right <= box.right + 1 && box.right <= window.innerWidth
+      )
+    })
+    expect(fits).toBe(true)
   })
 })

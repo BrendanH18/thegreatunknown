@@ -15,7 +15,7 @@ import { solarSystem } from '../universe'
 import styles from './flightMenu.css?inline'
 import { attachSpotCopy } from './copySpot'
 import { attachTransfers, type TransferMenu } from './flightCloud'
-import { write } from './readings'
+import { attachScrollCue, write } from './readings'
 import {
   choiceDescription,
   flightNames as names,
@@ -111,6 +111,7 @@ const template = `
 <div class="autosave" role="status" aria-atomic="true"></div>
 <div class="notice" tabindex="-1" role="status" aria-atomic="true"></div>
 <nav aria-label="Manage flights"><button aria-pressed="true">Saved flights</button><button aria-pressed="false">New flight</button><button aria-pressed="false">Landing</button></nav>
+<div class="scrollHint" aria-hidden="true" hidden>More ↓</div>
 <section aria-label="On this device">
   ${modes
     .map(
@@ -421,6 +422,12 @@ export function createFlightMenu(
   }))
   const lifetime = new AbortController()
   const { signal } = lifetime
+  attachScrollCue(menu, find('.scrollHint'), signal, [
+    menu,
+    find('section'),
+    find('.newFlight'),
+    find('.practice'),
+  ])
   let sample: MenuSample
   const guard = transfers?.guard
   const entry = transfers && attachTransfers(root, find('section'), transfers, signal)

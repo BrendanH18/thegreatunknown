@@ -1,6 +1,7 @@
 import type { Action, Dispatch } from '../core/contracts'
 import { rankFor } from '../core/missions'
 import { evidence, physical, type JournalSample } from './codex'
+import { attachScrollCue } from './readings'
 import { flightNames } from './saveDescription'
 import { tabCycle } from './tabCycle'
 import { upgrades } from './upgrades'
@@ -46,6 +47,7 @@ const template = `
   <p class="rank"></p>
   <div class="offers"></div>
 </div>
+<div class="scrollHint" aria-hidden="true" hidden>More ↓</div>
 <dialog><h3></h3><p></p>
   <label>New alias<input maxlength="128" autocomplete="off" spellcheck="false"></label>
   <div class="hint" role="status"></div>
@@ -86,6 +88,7 @@ export function createJournal(host: HTMLElement, dispatch: Dispatch) {
   const narrow = matchMedia('(max-width: 700px)')
   const lifetime = new AbortController()
   const { signal } = lifetime
+  const scrollCue = attachScrollCue(find('.store'), find('.scrollHint'), signal, [find('.offers')])
   let sample: JournalSample | undefined
   let pending: { action: Request; source: HTMLButtonElement } | undefined
   let reading: AbortController | undefined
@@ -245,8 +248,10 @@ export function createJournal(host: HTMLElement, dispatch: Dispatch) {
           (rank.drive ? ` · −${rank.drive}% jump fuel and cooldown` : '')
         : ''
       upgrades(find('.offers'), sample, ask)
+      scrollCue.refresh()
       return
     }
+    scrollCue.refresh()
     const ids = tab ? records.visitedIds : records.discoveredIds
     const key = search.value.normalize('NFC').trim().toUpperCase()
     let i = cursors.at(-1)!

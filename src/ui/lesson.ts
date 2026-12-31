@@ -2,7 +2,7 @@ import type { Binding, Bindings } from '../core/contracts'
 import type { createTutorial, LessonSignals } from '../game/tutorial'
 import { focusFlight } from './menus'
 import { altitudePlot } from './orbitAltitude'
-import { key } from './readings'
+import { adaptAutopilotPath, key } from './readings'
 import { flightPress } from './touch'
 
 export type LessonEditor = Readonly<Pick<LessonSignals, 'draft' | 'canExecute' | 'newBurn'>>
@@ -256,7 +256,7 @@ export function lessonView(
       else if (!compact) note += ' ' + completed[1]
     }
     title.textContent = text
-    reason.textContent = note
+    reason.textContent = adaptAutopilotPath(note)
   }
   function instruct(hint: Hint | null) {
     coarse = pointer?.matches
@@ -330,7 +330,13 @@ export function lessonView(
     ) {
       // A new tip or pointer must not cancel a held Skip or move keyboard focus.
       if (short !== !!tip) briefing(tipName, hint, headline, note, !!tip)
-      else if (note !== lastExplanation) reason.textContent = lastExplanation = note
+      else {
+        const adapted = adaptAutopilotPath(note)
+        if (note !== lastExplanation || reason.textContent !== adapted) {
+          lastExplanation = note
+          reason.textContent = adapted
+        }
+      }
       if (coarse !== pointer?.matches) instruct(hint)
       return
     }

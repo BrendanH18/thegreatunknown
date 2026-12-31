@@ -47,7 +47,7 @@ test('New, jump, service and Load exchange canvases but keep one consent and dev
   const opening = await autosaved(page, 'sandbox')
   expect(opening).toMatchObject({ system: 'sun', target: 'moon', fuel: 18000 })
   await choose('Return to flight')
-  await choose('Open map')
+  await choose('Maps')
   await page.getByRole('button', { name: /^Galaxy/ }).tap()
   await choose('Browse stars')
   await choose('Binary stars')

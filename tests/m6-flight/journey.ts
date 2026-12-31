@@ -154,7 +154,7 @@ test('survey Sol, earn an Unknown expedition and refuel in Sandbox', async ({ pa
   }
 
   async function galaxy(here: string) {
-    await choose('Open map')
+    await choose('Maps')
     await choose(/^Galaxy/)
     await expect(atlas.locator('.sampleBar span')).toContainText('local', lookup)
     await expect(star).toHaveText(here + ' · Here')

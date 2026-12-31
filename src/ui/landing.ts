@@ -24,7 +24,7 @@ import {
 } from './landingRisk'
 import { focusFlight } from './menus'
 import { modal } from './movementKeys'
-import { measure, writeReading } from './readings'
+import { attachScrollCue, measure, writeReading } from './readings'
 import landingStyles from './landing.css?inline'
 import expeditionStyles from './expedition.css?inline'
 
@@ -94,6 +94,7 @@ export function createLandingPanel(
         <span><b class="ldBody"></b><small class="ldStatus" role="status"></small></span>
         <svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14"><path d="m2 5 5 5 5-5"/></svg>
       </button>
+      <span class="scrollHint" aria-hidden="true" hidden>More ↓</span>
       <button class="ldMark" aria-label="Surface mark" title="Coordinates and surface mark">
         <svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20">
           <path d="M5 18V2m0 1c4-4 6 3 11 0v8c-5 3-7-4-11 0"/>
@@ -201,6 +202,12 @@ export function createLandingPanel(
   const fold = button('Fold'),
     tools = find('.ldTools')
   const readings = find('.ldReadings')
+  attachScrollCue(
+    () => (deck.scrollHeight > deck.clientHeight + 1 ? deck : tools),
+    find('.scrollHint'),
+    lifetime.signal,
+    [deck, tools, find('.ldCommands'), find('.ldAdjust')],
+  )
   const modeRow = find('.ldModes'),
     auto = button('Auto')
   const direct = { manual: button('Manual'), level: button('Level'), rate: button('Rate') }

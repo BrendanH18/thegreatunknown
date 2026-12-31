@@ -234,7 +234,7 @@ test.describe('phone', () => {
     await start(page, errors)
     const { heading, disengage, dialog } = parts(page)
     await expect(page.locator('.openAutopilot')).toBeHidden()
-    await page.getByRole('button', { name: 'Open map' }).tap()
+    await page.getByRole('button', { name: 'Maps' }).tap()
     await page
       .locator('dialog.picker')
       .getByRole('button', { name: /^Autopilot/ })

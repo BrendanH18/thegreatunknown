@@ -57,3 +57,49 @@ export function writeReading(node: Element, value: string) {
   if (value && text instanceof Text && text === node.lastChild) text.textContent = value
   else node.textContent = value
 }
+
+export function autopilotNested() {
+  return globalThis.matchMedia?.('(max-width: 1199px), (max-height: 510px)').matches ?? false
+}
+
+/** Align Autopilot path instructions with whether the toolbar shows its own button. */
+export function adaptAutopilotPath(text: string, nested = autopilotNested()) {
+  if (!text.includes('Autopilot')) return text
+  if (nested) {
+    return text
+      .replace(/(?<!Maps → )Autopilot →/g, 'Maps → Autopilot →')
+      .replace(/(?<!Maps → )in Autopilot\b/g, 'in Maps → Autopilot')
+  }
+  return text.replace(/Maps → Autopilot →/g, 'Autopilot →')
+}
+
+/** Show a non-interactive "More ↓" cue whenever a scrollable container has content below the fold. */
+export function attachScrollCue(
+  getScroller: HTMLElement | (() => HTMLElement),
+  cue: HTMLElement,
+  signal?: AbortSignal,
+  extraTargets: readonly HTMLElement[] = [],
+) {
+  const resolve = typeof getScroller === 'function' ? getScroller : () => getScroller
+  const refresh = () => {
+    const scroller = resolve()
+    const hidden =
+      scroller.clientHeight <= 0 ||
+      scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 1
+    if (cue.hidden !== hidden) cue.hidden = hidden
+  }
+  const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(refresh) : null
+  const watched = new Set<HTMLElement>(extraTargets)
+  if (typeof getScroller !== 'function') watched.add(getScroller)
+  for (const el of watched) {
+    observer?.observe(el)
+    el.addEventListener('scroll', refresh, signal ? { passive: true, signal } : { passive: true })
+  }
+  signal?.addEventListener('abort', () => observer?.disconnect(), { once: true })
+  return {
+    refresh,
+    dispose() {
+      observer?.disconnect()
+    },
+  }
+}

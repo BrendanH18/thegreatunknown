@@ -165,7 +165,7 @@ test('a stock Earth pilot can survey the Moon, jump, resume and reach Meridian w
     await page.setViewportSize({ width: 390, height: 844 })
     await returnAdvice(false)
     await page.setViewportSize({ width: 1152, height: 736 })
-    await click('Open map')
+    await click('Maps')
     await page
       .getByRole('dialog', { name: 'Maps' })
       .getByRole('button', { name: /^Galaxy/ })

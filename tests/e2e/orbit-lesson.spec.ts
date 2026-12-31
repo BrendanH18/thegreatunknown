@@ -385,3 +385,29 @@ for (const wait of [6, 10, 20]) {
     await stage('replay')
   })
 }
+
+test('skipping the lesson keeps the Orbit title, primary return button and scroll cue', async ({
+  page,
+}) => {
+  await lowDetail(page)
+  await page.goto('/play?mode=sol')
+  await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', { timeout: 30_000 })
+  await page.locator('.lessonSkip').tap()
+  await page.getByRole('button', { name: 'Maps', exact: true }).tap()
+  await page.getByRole('button', { name: /^Orbit/ }).tap()
+  const chart = page.getByRole('dialog', { name: 'Orbit planner' })
+  await expect(chart.locator('header h2')).toBeVisible()
+  await expect(chart.locator('header h2')).toHaveText('Orbit planner')
+  const back = chart.locator('header > button')
+  await expect(back).toHaveCSS('background-color', 'rgb(135, 243, 227)')
+  const cue = chart.locator('.scrollHint')
+  const editor = chart.locator('.editor')
+  const overflows = await editor.evaluate((el) => el.scrollHeight > el.clientHeight + 1)
+  if (overflows) {
+    await expect(cue).toBeVisible()
+    await editor.evaluate((el) => {
+      el.scrollTop = el.scrollHeight
+    })
+    await expect(cue).toBeHidden()
+  }
+})
