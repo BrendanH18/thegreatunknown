@@ -138,3 +138,9 @@ All five are accepted. Neon had no usage left, so the lead merged R07 and made
 the changes in the reviewer's words. The retry note leaves out "25 m above",
 which is not confirmed for shared landing links. Opus wrote and reviewed these
 lines, so another model checks them with the combined build.
+
+## R08 review (V08, Opus)
+
+Approved at `1fe2788a` and merged. One minor point: no test covers the wait
+between starting a terrain view and its first complete cut. The builder adds
+that case, since a one-word edit there would bring M08.1 back unnoticed.
