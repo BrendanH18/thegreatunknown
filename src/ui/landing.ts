@@ -21,6 +21,7 @@ import {
   panelDescentAdvice,
   roughSite,
   thrustAdvice,
+  turnAdvice,
 } from './landingRisk'
 import { focusFlight } from './menus'
 import { modal } from './movementKeys'
@@ -872,7 +873,7 @@ export function createLandingPanel(
     vertical.value.classList.toggle('ldCaution', !!descent)
     motion[2]!.value.classList.toggle('ldCaution', sideways)
     tilt.classList.toggle('ldCaution', tipped)
-    const urgent = descent === brakeAdvice || descent === thrustAdvice
+    const urgent = descent === brakeAdvice || descent === thrustAdvice || descent === turnAdvice
     deck.classList.toggle('ldCritical', critical || urgent)
     const advice = descent || (sideways ? driftAdvice : tipped ? 'Level to under 5° tilt' : '')
     // Above the 5 km local approach, the site under the orbit can change
@@ -1013,7 +1014,9 @@ export function createLandingPanel(
         : display.message
     writeReading(
       note,
-      heavy || showNotice || display.message === warning.textContent ? '' : display.message,
+      heavy || showNotice || display.message === warning.textContent
+        ? ''
+        : (caution && holdHint) || display.message,
     )
     writeReading(
       pilot,

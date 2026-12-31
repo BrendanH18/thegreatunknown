@@ -241,11 +241,12 @@ function plot(
     const p = points[i]!,
       v = local[i - first]!
     g.lineTo(v.x, v.y)
-    // Closest to Earth repeats the near side during the Earth lesson. The
+    // Closest to Earth repeats the near side during the Earth lesson, unless
+    // the path ends there. The
     // numeric encounter remains in Flight model and units.
     if (
       p.time === flight.trajectory!.closest?.time &&
-      (!lesson || flight.target?.body.id !== body.id)
+      (!lesson || flight.target?.body.id !== body.id || p === points.at(-1))
     )
       mark(i, 'Closest', '#fff')
     if (i > first && p.time === points[i - 1]!.time) {

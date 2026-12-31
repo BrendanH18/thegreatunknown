@@ -15,6 +15,7 @@ import type {
 } from '../core/contracts'
 import { createAutopilot } from './autopilot'
 import { createEntry } from './entry'
+import { createGroundGuard } from './groundGuard'
 import { airSample, evaluateAir, publishAir } from '../physics/air'
 import type { createLanding, LandingOptions } from './landing'
 import { createPortControl, type PortTools } from './portControl'
@@ -29,6 +30,7 @@ import {
   zeroControls,
 } from './telemetry'
 
+export const groundReason = 'ground ahead'
 export const warpRates = [1, 2, 5, 10, 100, 1000, 10000, 100000] as const
 
 const coast: Propulsion = {
@@ -87,6 +89,7 @@ export function createTicks(
   const planning = createPlanning(ship, nav, dynamics, warpRates, canCoast, begin)
   const sim = telemetry(dynamics, nav, ship, surface)
   const entry = createEntry(ship, thermal)
+  const ground = surface && createGroundGuard(surface)
   const visual = telemetry(dynamics.presentation, nav, ship, surface)
   let time = epoch
   let rounding = 0
@@ -218,6 +221,23 @@ export function createTicks(
     return true
   }
 
+  /** A coast that needs braking for solid ground now. The first request to
+   * warp is refused, or an automatic slowdown comes first. Then the pilot
+   * may go on, as after the warning before leaving a moon. */
+  function groundAhead() {
+    if (!ground || autopilot?.engaged) return ''
+    ground.reset()
+    const burn = planning.coastLeft(time)
+    // Just after a slowdown, rounding can put its time slightly ahead.
+    if (ground.left(ship, sim.source(ship.frameId), time, 1, burn) === Infinity) {
+      ground.accepted = false
+      return ''
+    }
+    if (ground.accepted) return 'accepted'
+    ground.accepted = true
+    return 'warn'
+  }
+
   function openPort(tools: PortTools) {
     if (!ports) return 'Stations unavailable'
     if (!ports.active) {
@@ -324,6 +344,7 @@ export function createTicks(
   function localStep(seconds: number, level: number, shield: number) {
     if (!landing) return
     const dt = Math.min(seconds, 1 / 60)
+    if (ground) ground.accepted = false
     nav.warp = 1
     nav.rails = false
     const body = landing.body
@@ -374,6 +395,7 @@ export function createTicks(
     let nextRounding: number
     let powered: boolean
     let braking: boolean
+    let falling = false
     let realTime: boolean
     const computer = autopilot?.engaged ? autopilot : null
     // Pass an encounter at 1× before the computer warps on, as a pilot would.
@@ -392,10 +414,21 @@ export function createTicks(
       )
       // W6 reuses this profile. Its active flag is cleared at commit.
       powered = profile.active
-      const margin = computer?.engaged ? computer.coastLeft(time) : planning.coastLeft(time)
+      let margin = computer?.engaged ? computer.coastLeft(time) : planning.coastLeft(time)
       // A selected rate must be safe before the first solver request.
       realTime = requiresRealTime()
-      const rate = powered || trial || margin <= 0 || pointing() || realTime ? 1 : nav.warp
+      let rate = powered || trial || margin <= 0 || pointing() || realTime ? 1 : nav.warp
+      if (rate === 1) ground?.reset()
+      else if (ground && !computer) {
+        const span = seconds * rate
+        const left = ground.left(ship, sim.source(ship.frameId), time, span + 1, margin)
+        if (left === Infinity) ground.accepted = false
+        else if (left <= span && !ground.accepted) {
+          falling = ground.accepted = true
+          margin = left
+          if (left <= 0) rate = 1
+        }
+      }
       if (rate === 1) ports?.guard(time)
       const canUseRails = !powered && rate >= 1000
       braking = nav.warp > 1 && margin <= seconds * rate
@@ -466,7 +499,8 @@ export function createTicks(
     stats.ticks++
     stats.accepted = step.seconds
     stats.reason = step.reason
-    if (braking && step.reason === 'normal' && !computer) stats.reason = 'approaching burn'
+    if (braking && step.reason === 'normal' && !computer)
+      stats.reason = falling ? groundReason : 'approaching burn'
     destroyed = ship.integrity <= 0
     if (destroyed) stats.reason = 'hull destroyed'
     if (
@@ -535,6 +569,11 @@ export function createTicks(
     missions,
     openPort,
     portCommand,
+    groundAhead,
+    /** The survey has its own limits near the ground. */
+    acceptGround() {
+      if (ground) ground.accepted = true
+    },
     entry,
     inGas,
     tick,

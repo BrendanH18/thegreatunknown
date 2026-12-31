@@ -132,7 +132,8 @@ export function createPlay({
   else if (snapshot) {
     t.select(snapshot.targetId)
     if (snapshot.nodes.length) {
-      const issue = t.planning.edit(snapshot.nodes, time)
+      // An older plan may use the whole tank. Load it for the pilot to edit.
+      const issue = t.planning.edit(snapshot.nodes, time, 0)
       if (issue) {
         t.dispose()
         game.dispose()
@@ -320,7 +321,7 @@ export function createPlay({
     portPanel ??= tools.createPortPanel(root, portInput, focus, settings)
     portCamera ??= tools.createPortCamera()
     const issue = t.openPort(tools)
-    if (issue) return actions.note(issue, 'alert')
+    if (issue) return actions.refuse(issue)
     actions.pause(false)
     game.act({ type: 'pause' }, t.current())
     actions.dispatch({ type: 'view', view: 'chase' })

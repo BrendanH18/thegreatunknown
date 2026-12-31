@@ -1,10 +1,16 @@
 import type { Burn, Dispatch, PlanningDisplay, Session } from '../core/contracts'
-import { burnKeys as fields, pilotPlan } from '../core/burns'
+import {
+  armingReserve,
+  burnKeys as fields,
+  forecastRange,
+  pilotPlan,
+  steeringReserve,
+} from '../core/burns'
 import { wholeReading } from '../core/labels'
 import { horizon } from './glass'
 import { jumpReserve, reserveWarning } from './jumpReserve'
 import { courseDraft } from './lunarDraft'
-import { assess, burnName, cost, delay, edit, problem } from './orbitPlan'
+import { assess, burnName, cost, delay, edit, pathDanger, problem, uncovered } from './orbitPlan'
 import { orbitPlot, timeAt, type Track } from './orbitPlot'
 import { disable, measure, write } from './readings'
 import type { LessonEditor } from './lesson'
@@ -164,6 +170,8 @@ export function createOrbit(
   let now = 0,
     budget = 0,
     next = 0
+  let missing = ''
+  let danger = ''
   let ready = false,
     dirty = false,
     detail = false
@@ -255,16 +263,28 @@ export function createOrbit(
     const end = forecast?.end ?? now
     // Earlier edits can restore coverage of later nodes. Only execution
     // depends on the current projection's horizon.
-    const error = problem(kept, now, Infinity, budget)
+    // Only the burn being edited has to fit the range. An older save can hold
+    // a later one that the pilot has yet to change.
+    const error =
+      problem(kept, now, Infinity, budget, steeringReserve(budget)) ||
+      (node.time - now > forecastRange ? 'Choose a time within two years.' : '')
     write(reset, dirty ? 'Reset' : '+ New')
     const which = selected === 0 ? 'this' : 'the first'
     const computer = own ? `The autopilot is flying ${which} burn · any change takes over` : ''
-    write(status, dirty ? error || 'Draft burn' : computer)
+    // A plan from an older save can use the whole tank. Say why it won't start.
+    const blocked =
+      problem(plan, now, Infinity, budget, armingReserve(budget)) &&
+      problem(plan, now, Infinity, budget, steeringReserve(budget))
+    write(status, dirty ? error || 'Draft burn' : computer || blocked || missing)
     const sum = cost(dirty ? kept : plan)
-    write(warning, sum <= budget ? reserveWarning(reserve, sum) : '')
+    const short = sum <= budget ? reserveWarning(reserve, sum) : ''
+    write(warning, (!dirty && danger) || short)
+    const limit = budget - steeringReserve(budget)
+    // The burns still to come may dip into what is kept for steering.
+    const dips = !dirty && !blocked && sum > limit ? ' · using steering reserve' : ''
     write(
       find('.budget'),
-      `Δv  ${Number.isFinite(sum) ? sum.toFixed(1) : '—'} / ${budget.toFixed(1)} m/s`,
+      `Δv  ${Number.isFinite(sum) ? sum.toFixed(1) : '—'} / ${limit.toFixed(1)} m/s${dips}`,
     )
     write(find('.clock'), `From now ${delay(node.time - now)} · Δv in m/s`)
     const time = controls[0]!.number
@@ -279,11 +299,23 @@ export function createOrbit(
     if (timeline.ariaValueText !== reading) timeline.ariaValueText = reading
     disable(apply, !editable || !!error || !dirty || samePlan(edited, plan))
     const rest = pilotPlan(edit(plan, selected), plan, behind, now)
-    disable(remove, !editable || !plan[selected] || !!problem(rest, now, Infinity, budget))
+    disable(
+      remove,
+      !editable ||
+        !plan[selected] ||
+        !!problem(rest, now, Infinity, budget, steeringReserve(budget)),
+    )
     const hideClear = !state || !plan.length
     if (clear.hidden !== hideClear) clear.hidden = hideClear
     disable(reset, !editable)
-    disable(execute, dirty || !ready || !plan.length || !!problem(plan, now, end, budget))
+    disable(
+      execute,
+      dirty ||
+        !ready ||
+        !plan.length ||
+        !!blocked ||
+        !!problem(plan.slice(0, impulses), now, end, budget),
+    )
     for (const { number, slider } of controls) {
       disable(number, !editable)
       disable(slider, !editable)
@@ -493,10 +525,12 @@ export function createOrbit(
       budget = ship.deltaV
       reserve = jumpReserve(session)
       const points = trajectory?.points ?? []
-      const result = assess(planner, points, nodes, now, frame)
+      danger = pathDanger(planner, points, flight.sources)
+      const result = assess(planner, points, nodes, now, frame, danger)
       const coast = planner?.coastRate ?? 1
       write(execute, coast > 1 ? `Coast at ${coast}× and execute next burn` : 'Execute next burn')
       forecast = result.forecast
+      missing = uncovered(planner, nodes.length)
       write(find('.forecast'), result.summary)
       write(find('.empty'), state === 'computing' ? 'Computing path…' : 'Prediction unavailable')
       ready =
@@ -505,6 +539,7 @@ export function createOrbit(
         editable &&
         forecast.legs.every((l) => flight.sources.some((s) => s.body.id === l.id))
       dialog.classList.toggle('teaching', lesson && ready)
+      dialog.classList.toggle('danger', !!danger)
       if (lesson) {
         write(
           find('.mapStatus'),
@@ -599,9 +634,10 @@ export function createOrbit(
           }),
         )
       }
+      const most = Math.floor(budget - steeringReserve(budget))
       for (const { slider, key, number } of controls) {
-        const min = String(key === 'time' ? 1 : -Math.floor(budget))
-        const max = String(key === 'time' ? duration : Math.floor(budget))
+        const min = String(key === 'time' ? 1 : -most)
+        const max = String(key === 'time' ? duration : most)
         if (slider.min !== min) slider.min = min
         if (slider.max !== max) slider.max = max
         if (slider.value !== number.value) slider.value = number.value

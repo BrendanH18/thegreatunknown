@@ -114,6 +114,23 @@ it('reads terrain only near the surface and clears the reading when the ship cli
   expect(samples).toBe(1)
 })
 
+it('drops the periapsis warning once a bound path is on its way out for good', () => {
+  const f = circular(moon, 60_000)
+  const { mu, radius } = moon.body
+  const r = radius + 60_000
+  const up = (apoapsis: number) => ({
+    ...f,
+    ship: { ...f.ship, velocity: vec(100) },
+    orbit: { ...f.orbit, periapsis: 0, apoapsis, energy: -mu / apoapsis },
+  })
+  expect(flightWarning(up(moon.soi * 1.1))).toBeUndefined()
+  expect(flightWarning(up(moon.soi * 0.9))).toContain('Impact risk')
+  const inbound = up(moon.soi * 1.1)
+  inbound.ship.velocity = vec(-100)
+  expect(inbound.ship.position.x).toBe(r)
+  expect(flightWarning(inbound)).toContain('Impact risk')
+})
+
 function predict(f: Flight, end = f.primary, distance?: number): Trajectory {
   const { time, ship } = f
   const point = { position: ship.position, velocity: ship.velocity }

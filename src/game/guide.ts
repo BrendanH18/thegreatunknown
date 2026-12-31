@@ -112,8 +112,10 @@ function hazard(f: Flight, height: number, inbound: boolean, surface?: SurfacePo
   if (ship.landed || gap <= 0) return 'At surface · Check ship status'
   const air = atmosphere?.top ?? 0
   if ((air > 0 && height <= air) || f.density > 0) return 'In atmosphere · Check altitude'
-  // An outbound escape's periapsis is in the past. A bound orbit returns.
-  if (orbit && (inbound || orbit.energy < 0)) {
+  // An outbound escape's periapsis is in the past. A bound orbit returns
+  // unless it leaves the sphere of influence first.
+  const returns = orbit?.energy < 0 && !((orbit.apoapsis ?? 0) >= primary.soi)
+  if (orbit && (inbound || returns)) {
     // The future subpoint may be a valley or a ridge. The path forecast
     // samples it, while this hint is a conservative warning.
     const relief = f.reliefBound ?? 0

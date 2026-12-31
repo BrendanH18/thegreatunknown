@@ -23,13 +23,13 @@ import type {
 import { engagementNotice } from './autopilot'
 import { deviceAllowed } from './deviceAllowed'
 import { missionPlans } from '../core/missions'
-import { burnArmed } from '../game/guide'
+import { burnArmed, flightWarning } from '../game/guide'
 import { surveyWarpLimit } from '../game/missionBearing'
 import { targetName } from '../game/targetName'
 import { frameBlocker } from './frameVisibility'
 import { flightLesson, type LessonCampaign } from './lesson'
 import { zeroControls } from './telemetry'
-import { warpRates, type Ticks } from './ticks'
+import { groundReason, warpRates, type Ticks } from './ticks'
 
 const defaultKeys = defaultSettings().bindings
 const keys = Object.keys(defaultKeys) as Binding[]
@@ -41,6 +41,7 @@ const trimmedHold = 'Heading holds off · Try Stop rotation'
 const levelNotice = 'Level on · Throttle unchanged'
 const trimNotice = 'Manual · Throttle set · Cut stops thrust'
 const escapePrompt = 'Leaving moon · Press again to warp'
+const groundPrompt = 'Ground ahead · Press again to warp'
 const assistLock = 'Landing controls · Warp locked at 1×'
 const steeringLock = 'Release flight controls to warp'
 
@@ -494,6 +495,7 @@ export function createActions(t: Ticks, io: IO) {
         // An unavailable rate must not count as accepting the risk of escape.
         if (t.nav.paused) return refuseWarp('Warp unavailable')
         if (rate > 1 && t.landing?.assisted) return refuseWarp(assistLock)
+        let surveying = false
         if (rate > 1 && !planning.display.guidance) {
           if (session.firstBearing && t.landing?.local)
             return refuseWarp('Landing gear · Warp locked at 1×')
@@ -501,7 +503,12 @@ export function createActions(t: Ticks, io: IO) {
           const limit = checkSurveyCoast()
           if (limit === 'escape') return refuseWarp(escapePrompt)
           if (rate > limit) return refuseWarp('Check survey path · Warp limit ' + limit + '×')
+          surveying = limit !== Infinity
         }
+        // Slow once before solid ground. Then honour a deliberate fall.
+        const ground = rate > 1 && !surveying && t.groundAhead()
+        if (ground === 'warn') return refuseWarp(groundPrompt)
+        if (ground && rate > 100) return refuseWarp('Ground ahead · Warp limit 100×')
         const hold = t.ship.hold
         if (!t.warp(rate, true)) return refuseWarp('Warp unavailable')
         // The next press can succeed before the earlier alert expires.
@@ -515,7 +522,9 @@ export function createActions(t: Ticks, io: IO) {
           return note(
             'Attitude hold released · ' + (rate >= 1000 ? 'Kepler coast' : 'Manual control'),
           )
-        if (rate >= 1000) note('Coasting on Kepler orbits · thrust returns to 1×')
+        // A message takes the place of an impact warning.
+        if (rate >= 1000 && !flightWarning(t.current()))
+          note('Coasting on Kepler orbits · thrust returns to 1×')
         else audio.cue('select')
         return
       }
@@ -609,6 +618,7 @@ export function createActions(t: Ticks, io: IO) {
     const supported = t.ship.landed
     if (!automatic && !guiding && t.nav.warp > 1) {
       const limit = checkSurveyCoast()
+      if (limit !== Infinity) t.acceptGround()
       if (limit === 'escape') {
         if (t.warp(1)) note('Leaving moon · Check survey path', 'alert')
       } else if (t.nav.warp > limit && t.warp(limit)) {
@@ -651,8 +661,11 @@ export function createActions(t: Ticks, io: IO) {
     else if (warning && warning !== previousWarning) {
       thermalIn = 0
       note(warning === 'Hull damage' ? warning : 'Heat shield · ' + warning, 'alert')
-    } else if (t.stats().warpDrops !== drops && (!automatic || t.stats().reason === 'atmosphere'))
-      note('Back to 1× · ' + t.stats().reason)
+    } else if (t.stats().warpDrops !== drops && (!automatic || t.stats().reason === 'atmosphere')) {
+      const text = 'Back to 1× · ' + t.stats().reason
+      if (t.stats().reason === groundReason) refuseWarp(text)
+      else note(text)
+    }
   }
 
   function present(alpha: number, seconds: number, trayInstruments = false): Session {
@@ -765,6 +778,8 @@ export function createActions(t: Ticks, io: IO) {
     dispatch,
     lesson: lesson?.render,
     note,
+    /** A refused warp or station request. The landing deck shows these too. */
+    refuse: refuseWarp,
     pause,
     step,
     present,
@@ -790,6 +805,7 @@ export function createActions(t: Ticks, io: IO) {
     landingHint() {
       const { message } = session
       if (t.nav.paused) return message === pausedHold ? message : ''
+      if (message === warpRefusal) return message
       if (message === trimmedHold || message === trimNotice)
         return t.landing?.trimmed ? message : ''
       return message === landingHold || message === levelNotice ? message : ''

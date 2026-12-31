@@ -15,6 +15,8 @@ const lowGap = 5
 const gearGap = 3
 const descentGap = gearGap + 0.5
 const settleSpeed = 0.5
+const minimumLift = 0.7
+const turnRate = 0.3
 const switchSeconds = 5
 const settleSeconds = 3
 const roughStopSeconds = 4
@@ -386,6 +388,7 @@ export function unassistedRisk(flight: Flight) {
 export const brakeAdvice = 'Fast descent · Rate to brake'
 export const climbAdvice = 'Low gap · Set Vertical to +1 m/s'
 export const thrustAdvice = 'Impact risk · Check thrust'
+export const turnAdvice = 'Impact risk · Turning upright'
 export const fuelAdvice = 'Low fuel · Impact risk'
 
 export function roughSite(gap: number, hazard: string) {
@@ -647,6 +650,21 @@ export function lowFuelCue(
   return rate ? 'Low fuel · Settle −0.5 now' : 'Low fuel · Rate → Settle −0.5'
 }
 
+// The pilot holds thrust off below this vertical projection. Even the
+// fastest turn and full thrust afterwards can leave too little room.
+function turnsTooLate({ mode, reading, throttle, hover }: LandingDisplay) {
+  const { tilt, vertical, gravity, gap } = reading
+  const turn = (tilt * Math.PI) / 180 - Math.acos(minimumLift)
+  if ((mode !== 'rate' && mode !== 'approach') || throttle || !(turn > 0) || !(hover > 0))
+    return false
+  const seconds = turn / turnRate
+  const down = seconds * gravity - vertical
+  const brake = gravity / hover - gravity
+  const room = gap - (seconds * (down - vertical)) / 2
+  // The gear takes up to 2 m/s.
+  return down > 2 && (brake <= 0 || room < (down * down - 2 * 2) / (2 * brake))
+}
+
 export function panelDescentAdvice(
   landing: LandingDisplay,
   session?: Pick<Session, 'flight' | 'autopilot' | 'planner'>,
@@ -660,6 +678,7 @@ export function panelDescentAdvice(
   const auto = session?.autopilot
   if (session && auto?.engaged && auto.request?.program === 'descend')
     return fast && !canBrake(session.flight, landing) ? thrustAdvice : ''
+  if (fuel > 0 && turnsTooLate(landing)) return turnAdvice
   const urgent = hover < 1 ? brakeAdvice : thrustAdvice
   // An imminent fall on trim needs braking before a fuel decision.
   if (manual && vertical <= 0 && gap <= localRange && fuel > 0 && hover > 0) {

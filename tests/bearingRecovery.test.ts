@@ -72,10 +72,12 @@ it.each([
     const proof = missions.ledger.active!.proofs[0]!
     expect(proof).toMatchObject({ type: 'reading', bodyId })
     const alert = createFlightAlert()
-    expect(alert(play.read(), false, deck.instruments())).toMatchObject({
-      critical: true,
-      warning: expect.stringContaining('Impact risk'),
-    })
+    // At 3 m/s the ship leaves Deimos for good. On Enceladus it falls back.
+    expect(alert(play.read(), false, deck.instruments())).toMatchObject(
+      bodyId === 'deimos'
+        ? { critical: false, warning: undefined }
+        : { critical: true, warning: expect.stringContaining('Impact risk') },
+    )
     await until(() => t.current().time >= proof.time + 10, 11)
 
     if (bodyId === 'deimos') {

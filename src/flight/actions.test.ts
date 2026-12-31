@@ -251,6 +251,21 @@ it('preserves manual trim while the contact solver is preparing', async () => {
   play.dispose()
 })
 
+it('gives the deck the reason for a refused warp until it expires', async () => {
+  const { dispatch, play, run } = await lunarHover()
+  run()
+  dispatch({ type: 'faster' })
+  expect(play.landingHint()).toBe('Landing controls · Warp locked at 1×')
+  play.refuse('Finish the landing or climb to orbit first')
+  expect(play.landingHint()).toContain('Finish the landing')
+  play.note('Reading saved')
+  expect(play.landingHint()).toBe('')
+  dispatch({ type: 'faster' })
+  play.present(1, 5)
+  expect(play.landingHint()).toBe('')
+  play.dispose()
+})
+
 it('ignores paused Damp but keeps the selected trim on a fresh press before the next tick', async () => {
   const { dispatch, play, run, t } = await lunarHover()
   const deck = t.landing!
