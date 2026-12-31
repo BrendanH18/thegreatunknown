@@ -393,3 +393,11 @@ intended. **Merged.**
 - `leavingAction` in src/ui/index.ts (R03) says "Landing → To orbit". Use
   "Landing controls →" as in R07 if it still fits on one line.
 - The journal confirmation needs `adaptAutopilotPath` for R07's engine warning.
+
+### R01 press repair (`14536837`, Opus)
+
+The "More ↓" tag now catches presses and scrolls its panel. The landing deck
+has a constant 11 px foot on small screens, and the speaker is clear of the
+view button at 1280×480 and 1320×510 (`891ea1cc` has that fault too). I read
+the source changes and found nothing to correct. Astra (V01) rechecks the
+delta on `bx_ggjsgjrq`.
