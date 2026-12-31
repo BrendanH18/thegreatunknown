@@ -28,9 +28,7 @@ const outbound = {
   velocity: { x: -1085.012, y: -1545.649, z: -490.483 },
 }
 
-function manual(
-  detail = 'This orbit differs from the stock Exploration · Earth course. Check approach and fuel.',
-) {
+function manual(detail = 'Your orbit no longer matches this course. Check approach and fuel.') {
   return { title: 'Plan manually', detail }
 }
 
@@ -115,14 +113,12 @@ function earth(f: Flight): Suggestion {
   if (time < departure.time) {
     if (time >= parking.time) return missed(f)
     if (ship.fuel !== tank || !matches(f, parking, 200, 0.2))
-      return manual(
-        'The fixed window needs a fresh 400 km Exploration · Earth orbit and a full tank.',
-      )
+      return manual('The fixed window needs the 400 km starting orbit and a full tank.')
     return propose(
       f,
       departure,
       'Depart Earth',
-      'Fixed Exploration · Earth window · Stock engine, full tank, 400 km start. Check the forecast.',
+      'Fixed departure window · Stock engine, full tank, 400 km start. Check the forecast.',
     )
   }
   if (time < correction.time) {
@@ -135,7 +131,7 @@ function earth(f: Flight): Suggestion {
       f,
       correction,
       'Correct approach',
-      'Fixed Exploration · Earth correction · Check for a Moon crossing before coasting at high warp.',
+      'Fixed course correction · Check for a Moon crossing before coasting at high warp.',
     )
   }
   if (stockApproach(f) && f.trajectory!.points.some((p) => p.frameId === 'moon'))
@@ -247,8 +243,7 @@ export function lunarPlan({ flight: f, journal, planner, panel }: Session): Sugg
   )
     return {
       title: 'Check propulsion',
-      detail:
-        'This course assumes the stock Exploration · Earth engine and fuel budget. Plan manually.',
+      detail: 'This course assumes the stock engine and fuel budget. Plan manually.',
     }
   const start = trajectory?.points[0]
   if (

@@ -649,7 +649,7 @@ it.each(['enceladus', 'mimas'])('brakes a partial survey turn relative to %s', (
   // Rate can also reach a clear orbit while braking an almost complete
   // turn. Closing the panel alone would leave the assist running.
   const safe = orbit(bodyId, 4200, 60)
-  expect(currentStep({ ...early, flight: safe }).detail).toBe('Cut · Keep this orbit')
+  expect(currentStep({ ...early, flight: safe }).detail).toBe('Cut · Keep orbit')
   expect(currentStep({ ...open, flight: safe }).detail).toContain('Close panel → Scan')
   expect(currentStep({ ...open, flight: { ...safe, target: null } }).detail).toContain(
     'Close panel → Target',

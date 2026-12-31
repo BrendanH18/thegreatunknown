@@ -672,17 +672,18 @@ export function connectJourney(
     close()
     panel = next
     if (panel === 'flight' && t.endCause) {
-      const primaryBody = t.current().primary.body
+      const { primary, sources } = t.current()
+      const primaryBody = primary.body
       const landingRetry = passage.retry?.approach
         ? passage.retry.approach.bodyId
         : passage.retry?.spot?.site
           ? passage.retry.spot.body
           : undefined
-      const retryNote = landingRetry
-        ? primaryBody.id === landingRetry
-          ? `Restart this ${primaryBody.name} landing at the same site.`
-          : 'Restart this landing at the same site.'
-        : undefined
+      // The crash can happen on another world than the landing it restarts.
+      const site = sources.find((s) => s.body.id === landingRetry)?.body.name
+      const retryNote =
+        landingRetry &&
+        `Restart above the same ${site ? site + ' ' : ''}landing site with a fresh ship and journal.`
       ended = createFlightEnd(
         root,
         t.endCause,

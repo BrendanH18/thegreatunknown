@@ -824,11 +824,11 @@ it('releases Rate when a late survey stop reaches a clear orbit', async () => {
   rate(0)
   await until(() => canCoastForReading(t.current()), 20)
   expect(deck.hovering).toBe(true)
-  expect(hint()).toBe('Cut · Keep this orbit')
+  expect(hint()).toBe('Cut · Keep orbit')
   deck.command({ type: 'close' })
   const instruments = flightInstruments(run)
   expect(instruments()).toMatchObject({ message: '', warning: undefined })
-  expect(play.read().assignment).toBe('Landing → Cut · Keep this orbit')
+  expect(play.read().assignment).toBe('Landing controls → Cut · Keep orbit')
   deck.command({ type: 'toggle' })
   deck.command({ type: 'cut' })
   expect(deck.hovering).toBe(false)
@@ -859,7 +859,7 @@ it('shows a rejected hold, then the next survey action as the bearing opens in R
   const stable = t.current().time + 4
   await until(() => t.current().time >= stable, 5)
   deck.command({ type: 'close' })
-  const coast = 'Impact risk · Landing controls → Cut · 4.5 km'
+  const coast = 'Impact risk · Landing controls → Cut and coast'
   expect(strip()).toBe(coast)
   play.dispatch({ type: 'hold', hold: 'damp' })
   expect(strip()).toContain('Heading holds off')
@@ -918,7 +918,7 @@ it.each([
       expect(reading().gap).toBeGreaterThan(5000)
       expect(hint()).toBe('Cut · Coast to 4.5 km')
       deck.command({ type: 'close' })
-      const route = 'Landing controls → Cut · 4.5 km'
+      const route = 'Landing controls → Cut and coast'
       const closed = instruments()
       expect(closed.message || closed.warning).toBe('Impact risk · ' + route)
       expect(closed.critical).toBe(false)

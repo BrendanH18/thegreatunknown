@@ -526,7 +526,7 @@ test('flight ended retry note describes a landing retry when provided and keeps 
       { retry() {}, load() {}, start() {} },
       undefined,
       undefined,
-      'Restart this Earth landing at the same site.',
+      'Restart above the same Earth landing site with a fresh ship and journal.',
     )
     const note = document.querySelector<HTMLElement>('#retry-note')!
     end.update([], false, '')
@@ -536,8 +536,8 @@ test('flight ended retry note describes a landing retry when provided and keeps 
     end.dispose()
     return { withoutSave, withSave }
   })
-  expect(notes.withoutSave).toBe('Restart this Earth landing at the same site.')
-  expect(notes.withSave).toContain('Restart this Earth landing at the same site.')
+  expect(notes.withoutSave).toBe('Restart above the same Earth landing site with a fresh ship and journal.')
+  expect(notes.withSave).toContain('Restart above the same Earth landing site with a fresh ship and journal.')
   expect(notes.withSave).toContain(
     'Restore previous local save keeps the flight before your first retry.',
   )

@@ -668,7 +668,7 @@ test('crash retry note describes practice and shared landings while keeping ordi
     { kind: 'new', mode: 'sandbox', seed: 7, approach: { bodyId: 'earth', site: null } },
     { id: 'earth', name: 'Earth' },
   )
-  expect(practice.retryNote).toBe('Restart this Earth landing at the same site.')
+  expect(practice.retryNote).toBe('Restart above the same Earth landing site with a fresh ship and journal.')
   disposeCard?.()
 
   const shared = crashCard(
@@ -681,7 +681,7 @@ test('crash retry note describes practice and shared landings while keeping ordi
     },
     { id: 'moon', name: 'Moon' },
   )
-  expect(shared.retryNote).toBe('Restart this Moon landing at the same site.')
+  expect(shared.retryNote).toBe('Restart above the same Moon landing site with a fresh ship and journal.')
   disposeCard?.()
 
   const ordinary = crashCard(read, { kind: 'new', mode: 'sol', seed: 1 })

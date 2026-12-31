@@ -189,7 +189,7 @@ it('checks the active forecast, the engine and the actual target', () => {
     dispatch(target)
     expect(chart().journal.upgrades.engine).toBe(1)
     expect(lunarPlan(play.read())?.title).toBe('Check propulsion')
-    expect(lunarPlan(play.read())?.detail).toContain('Exploration · Earth')
+    expect(lunarPlan(play.read())?.detail).toContain('stock engine and fuel budget')
     expect(lunarPlan(play.read())?.detail).not.toContain('Sol ')
     expect(lunarPlan(play.read())?.burn).toBeUndefined()
   } finally {
@@ -235,7 +235,7 @@ it('keeps the paid impulse after a partial burn and refuses to reuse the stock d
     const after = chart()
     expect(after.flight.nodes).toHaveLength(0)
     expect(lunarPlan(after)?.title).toBe('Plan manually')
-    expect(lunarPlan(after)?.detail).toContain('Exploration · Earth')
+    expect(lunarPlan(after)?.detail).toContain('no longer matches this course')
     expect(lunarPlan(after)?.detail).not.toContain('Sol ')
     expect(lunarPlan(after)?.burn).toBeUndefined()
     expect(ship.fuel).toBe(fuel)
