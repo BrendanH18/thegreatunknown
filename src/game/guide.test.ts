@@ -203,7 +203,16 @@ it('checks actual thrust, fuel and intent before warning of a departing orbit', 
     fuelWarning({ ...s, flight: { ...s.flight, ...change } }, 1)
   expect(burn({})).toBe('Leaving Earth · Cut engine')
   expect(burn({ target: null })).toBe('Leaving Earth · Cut engine')
+  // A path to a moon comes close to an escape. Wait until it is well past.
   expect(burn({ target: moon })).toBeUndefined()
+  const past = { ...ship, velocity: vec(0, 0, 20 - edge) }
+  const wide = { ...flight.orbit }
+  describe(past, mu, wide)
+  expect(burn({ target: moon, ship: past, orbit: wide })).toBe('Leaving Earth · Cut engine')
+  const jupiter = source('jupiter', 48e9, null, 0)
+  expect(burn({ target: jupiter, ship: past, orbit: wide })).toBeUndefined()
+  const sandbox = createProgression('sandbox', 1).journal
+  expect(fuelWarning({ ...s, journal: sandbox }, 1)).toBeUndefined()
   expect(burn({ ship: { ...fast, attitude: { ...vec(0, 1), w: 0 } } })).toBeUndefined()
   expect(burn({ ship: { ...fast, fuel: 4 } })).toContain('Low fuel')
   expect(burn({ orbit: { ...orbit, periapsis: primary.body.radius } })).toBeUndefined()

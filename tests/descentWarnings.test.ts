@@ -19,12 +19,14 @@ afterEach(() => {
 })
 
 it.each([
-  { body: earth, fuel: 18000, tow: true },
-  { body: moon, fuel: 4178, tow: false },
-  { body: moon, fuel: 1600, tow: true },
+  { body: earth, target: 'earth', fuel: 18000, tow: true, react: 2 },
+  // The game itself suggests this target after the first survey.
+  { body: earth, target: 'moon', fuel: 18000, tow: true, react: 1 },
+  { body: moon, target: 'moon', fuel: 4178, tow: false, react: 2 },
+  { body: moon, target: 'moon', fuel: 1600, tow: true, react: 2 },
 ])(
-  'gives a manual pilot at $body.name with $fuel kg time to cut thrust and get a station quote',
-  ({ body, fuel, tow }) => {
+  'gives a manual pilot at $body.name for $target with $fuel kg time to cut thrust and get a station quote',
+  ({ body, target, fuel, tow, react }) => {
     const start =
       body === earth
         ? arrive(body, false)
@@ -33,6 +35,7 @@ it.each([
     const { t, play, ship, close } = openJourney(system, 1, 'sol', start)
     cleanup.push(close)
     const alert = createFlightAlert()
+    play.dispatch({ type: 'target', id: target })
     play.dispatch({ type: 'hold', hold: 'prograde' })
     for (let i = 0; i < 16 / dt; i++) play.step(dt)
     play.dispatch({ type: 'control', axis: 'throttle', value: 1 })
@@ -47,9 +50,11 @@ it.each([
         expect(i * dt).toBeGreaterThan(body === earth ? 200 : 10)
         expect(hud.message).toBe('')
         expect(hud.critical).toBe(true)
+        // A path that only just reaches the Moon is still the pilot's business.
+        if (target !== body.id) expect(f.orbit.apoapsis).toBeGreaterThan(420e6)
         warned = i
       }
-      if (warned && i === warned + 2 / dt) {
+      if (warned && i === warned + react / dt) {
         play.dispatch({ type: 'control', axis: 'throttle', value: 0 })
         play.step(dt)
         expect(alert(play.present(1, dt), false, null).warning).toBeUndefined()
@@ -60,7 +65,7 @@ it.each([
         return
       }
     }
-    throw Error('Left tow range without two seconds to react')
+    throw Error('Left tow range without time to react')
   },
   30_000,
 )
@@ -202,6 +207,14 @@ async function nearMoon(vertical: number) {
   run.deck.command({ type: 'close' })
   return run
 }
+
+it('explains a refused heading hold while hovering on low fuel', async () => {
+  const { play, ship, tick } = await nearMoon(0)
+  ship.fuel = 1500
+  tick()
+  play.dispatch({ type: 'hold', hold: 'prograde' })
+  expect(tick().message).toContain('Heading holds off')
+})
 
 it.each([-0.7, -0.8, -2, -3])(
   'warns about the requested Rate of %s m/s, even while coasting',

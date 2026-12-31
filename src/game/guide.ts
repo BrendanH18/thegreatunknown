@@ -180,12 +180,18 @@ function inTugOrbit({ orbit, primary }: Flight) {
 }
 
 // The tug requires apoapsis inside the sphere of influence, even for a
-// negative-energy orbit. Estimate five more seconds at the current heading
+// negative-energy orbit. Estimate a few more seconds at the current heading
 // and throttle as one impulse, keeping the present periapsis for the limit.
+// Sandbox refuels anywhere, so leaving is never a trap there.
 function leavingOrbit({ flight: f, journal, planner, autopilot }: GuideSession, throttle: number) {
   const { primary, ship, orbit, target } = f
+  const away = !!target && target.body.id !== primary.body.id
+  // An escape doesn't serve a moon of this body. A long transfer to one
+  // comes close to it though, so wait until the path is well past.
+  const seconds = away ? 2 : 5
   if (
-    (target && target.body.id !== primary.body.id) ||
+    journal.mode === 'sandbox' ||
+    (away && target.body.parentId !== primary.body.id) ||
     planner?.guidance ||
     autopilot?.engaged ||
     ship.hold === 'pilot' ||
@@ -196,7 +202,7 @@ function leavingOrbit({ flight: f, journal, planner, autopilot }: GuideSession, 
   const along = alongEngine(ship)
   if (along <= 0) return false
   const exhaust = engineExhaust(journal.upgrades.engine)
-  const burn = Math.min(ship.fuel, (5 * thrust * throttle) / exhaust)
+  const burn = Math.min(ship.fuel, (seconds * thrust * throttle) / exhaust)
   const dv = -exhaust * Math.log1p(-burn / (ship.dryMass + ship.fuel))
   return orbit.energy + dv * (along + dv / 2) >= -primary.body.mu / (primary.soi + orbit.periapsis)
 }

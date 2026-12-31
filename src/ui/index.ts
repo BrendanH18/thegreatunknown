@@ -237,10 +237,12 @@ export function createFlightAlert() {
     // must not hide a live impact warning for the rest of a descent.
     // A heading refusal is also a status. Keep it visible during a safe
     // hold, then resume the survey cue when the standing reminder returns.
+    // Low fuel alone doesn't explain a refused heading either.
     const message =
       leaving ||
       unsafeDescent ||
-      ((critical || fuel) && session.messageIsStatus) ||
+      (session.messageIsStatus &&
+        (critical || (fuel && !session.message.includes('Heading holds off')))) ||
       (heldAssignment && (!warning || surveyWarning) && session.message === surfaceReminder)
         ? ''
         : session.message
