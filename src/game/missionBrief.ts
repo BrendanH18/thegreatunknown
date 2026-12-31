@@ -560,21 +560,31 @@ function reach({ flight, journal }: MissionScene, id: string) {
   const engine = journal.upgrades.engine
   // Sandbox can refuel between burns. Nothing is out of reach for good.
   const sandbox = journal.mode === 'sandbox'
+  const high = primary.body.radius + highOrbitAltitude
+  const lofted = primary.body.id === 'jupiter' && r > high / 2
   if (primary.body.id === 'jupiter' && cost > tank(engine)) {
     // Stormwatch's tug starts long transfers far above Jupiter. That helps
     // towards the outer moons and other planets, not towards the inner moons.
-    const high = primary.body.radius + highOrbitAltitude
     const lifted = leastTransfer(sources, from, stop, high, parking)
-    const fits = transferMargin * lifted <= tank(engine, 18_000 - highOrbitFeeKg)
-    if (fits || hopBetween(from, stop) !== 'child') return 'lift'
-    // A moon close to Jupiter costs less from the station than from up here.
-    if (r > high / 2) return 'far'
-    // Fresh from the station with the best engine, nothing is left to add.
-    if (!sandbox && engine === 3 && ship.fuel >= 17_900) return 'never'
+    const left = (level: number) => tank(level, 18_000 - highOrbitFeeKg)
+    if (!lofted && transferMargin * lifted <= left(engine)) return 'lift'
+    if (hopBetween(from, stop) === 'child') {
+      // A moon close to Jupiter costs less from the station than from up here.
+      if (lofted) return 'far'
+      // Fresh from the station with the best engine, nothing is left to add.
+      if (!sandbox && engine === 3 && ship.fuel >= 17_900) return 'never'
+    } else if (!lofted) {
+      // Pluto takes the best engine and a good window. Mercury and Venus are
+      // too far even from up there.
+      if (idealMargin * lifted <= left(3)) return engine === 3 ? 'lift' : 'far'
+      return sandbox ? 'far' : 'never'
+    }
   }
   if (!sandbox && idealMargin * cost > tank(3)) return 'never'
   if (cost > (sandbox ? tank(engine) : ship.deltaV)) return 'far'
-  if (transferMargin * cost > ship.deltaV && ship.fuel < 17_900) return 'refuel'
+  // The tug's fee is no reason to go back down for fuel.
+  const full = lofted ? 17_900 - highOrbitFeeKg : 17_900
+  if (transferMargin * cost > ship.deltaV && ship.fuel < full) return 'refuel'
 }
 
 /** What is left of the trip once the samples are aboard. */

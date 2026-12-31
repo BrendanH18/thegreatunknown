@@ -18,6 +18,7 @@ import { missionKinds, missionPlans, nextPort, reportLimit } from '../core/missi
 import {
   emptyShipLog,
   highOrbitAltitude,
+  highOrbitFeeKg,
   pilotRange,
   portIds,
   portNames,
@@ -1353,6 +1354,39 @@ it.each(['io', 'europa'])(
     )
   },
 )
+
+it.each([
+  ['mercury', 0, false],
+  ['mercury', 3, false],
+  ['venus', 0, false],
+  ['venus', 3, false],
+  ['pluto', 2, false],
+  ['pluto', 3, true],
+] as const)('sends samples for %s to the tug with engine %d: %s', (bodyId, engine, helps) => {
+  const samples = [0, 1].map((index) => ({ ...sample, bodyId, index }))
+  const active = { ...mission('field', ...samples), bodyId, fromId: bodyId }
+  const jupiter = system.bodies.find((b) => b.id === 'jupiter')!
+  const at = (altitude: number, mode: 'sol' | 'sandbox', fee = 0) => {
+    const flight = orbit('jupiter', altitude)
+    const ship = { ...flight.ship, fuel: flight.ship.fuel - fee }
+    const crew = scene(active, { ...flight, ship })
+    const upgrades = { ...crew.journal.upgrades, engine }
+    return { ...crew, journal: { ...crew.journal, upgrades, mode }, landingOpen: false }
+  }
+  for (const mode of ['sol', 'sandbox'] as const) {
+    const low = at(makePort(system, 'jupiter')!.radius - jupiter.radius, mode)
+    expect(board(low).active!.description.includes('Quote high orbit')).toBe(helps)
+    expect(missionHint(low).includes('Stormwatch')).toBe(helps)
+    const far = 'out of range on one tank'
+    if (bodyId !== 'pluto') expect(board(low).active!.description).toContain(far)
+    // From up there the tug has nothing more to give.
+    const high = at(highOrbitAltitude, mode, highOrbitFeeKg)
+    expect(board(high).active!.description).not.toContain('Stormwatch')
+    expect(board(high).active!.description).toContain(
+      bodyId === 'pluto' ? ' Use Autopilot → Fly to… → Pluto. Check the estimate' : far,
+    )
+  }
+})
 
 function onFoot(longitude: number, patch: Partial<ExcursionDisplay> = {}): Flight {
   const f = orbit()
