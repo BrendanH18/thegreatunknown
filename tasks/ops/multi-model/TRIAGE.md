@@ -97,6 +97,24 @@ M02.1 partly. I checked the three must-fix findings in the source.
 | 6. To orbit is advised while climbing too fast | Fix. |
 | 7. The HUD drops the Survey course step | Fix. This is the known R03 gap. R02 has finished its own edits to `src/ui/index.ts`. |
 
+## R03 recheck (V03, Astra, edc7f5bd)
+
+Changes needed. Six of the seven original reproductions are fixed and the
+jump route partly. The lead checked A to D, F and G in the source. They share
+one cause: a rough fuel estimate ends in a flat "Abandon mission". The rule
+from here is that only a bound no pilot can beat may say a mission cannot be
+finished. Anything closer gets a caution and keeps its instructions.
+
+| Finding | Decision |
+| --- | --- |
+| A. After sampling and refuelling, 12 of 12 new jump routes say Abandon | Fix. The landing warning still shows once both samples are aboard. |
+| B. A hover or an affordable engine turns a good order into Abandon | Fix. A fresh minute of hovering is charged at every reading. |
+| C. Four of five service routes send the pilot to old saves | Fix. The offer and the pads aim at different cut speeds. |
+| D. `tests/mission-routes/returns.test.ts` throws on a null orbit | Fix. |
+| E. The return transfer can exceed a full tank on some dates | Fix with a line about the transfer window. |
+| F. The HUD names Refuel and To orbit before either works | Fix. |
+| G. 70 of 82 newly hidden Sandbox orders can be finished | Fix. Sandbox shows them with a caution. Exploration may keep hiding offers its own ship is unlikely to finish, but never tells an accepted order to abandon on an estimate. |
+
 ## R01 recheck (Astra, 727985f1)
 
 Changes needed again, all in the "More ↓" cue and the forced-colour chart.

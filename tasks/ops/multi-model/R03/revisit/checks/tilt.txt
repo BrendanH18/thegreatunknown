@@ -1,0 +1,47 @@
+import {stationHint,returnHint} from '../src/game/guide'
+it.each(['moon','callisto','europa'])('late %s',async bodyId=>{
+ const {t,deck,ship,reading,until,game,play,log,missionScene}=await land(bodyId,'sol',18000,bodyId==='callisto'?15:0,'field')
+ const m=t.missions
+  deck.command({type:'disembark'})
+ const walk=deck.field.display
+ for(const index of [0,1,-1]){
+  deck.command({type:'guide',index});deck.command({type:'face'})
+  const forward={type:'walk',forward:1,strafe:0,turn:0,brisk:true};deck.command(forward)
+  await until(()=>index<0?walk.canBoard:walk.canSample,180)
+  deck.command({...forward,forward:0})
+  if(index>=0){deck.command({type:'sample'});log.observe()}
+ }
+ deck.command({type:'board'});log.observe()
+
+ console.log('accepted',bodyId,missionHint(missionScene()),m.ledger.active.proofs.length)
+ deck.command({type:'launch'});await until(()=>reading().gap>=6,10)
+ deck.command({type:'mode',mode:'level'});deck.command({type:'throttle',value:1})
+ await until(()=>reading().vertical>=90,90)
+ deck.command({type:'cut'})
+
+ deck.command({type:'close'})
+ const pass=async n=>{const a=t.current().time;await until(()=>t.current().time>=a+n,n+2)}
+ play.dispatch({type:'control',axis:'pitch',value:1});await pass(2.2)
+ play.dispatch({type:'control',axis:'pitch',value:-1});await pass(2.2)
+ play.dispatch({type:'control',axis:'pitch',value:0})
+ await until(()=>{const {position:p,velocity:v}=ship;return (p.x*v.x+p.y*v.y+p.z*v.z)/Math.hypot(p.x,p.y,p.z)<53},90)
+ const h=missionHint(missionScene());play.assign(h)
+ const s=play.present(1,0)
+ const a=createFlightAlert()
+ console.log('strip',bodyId,h,a(s,deck.active,deck.instruments()),ship.angularVelocity)
+ const {position:p}=ship, f=s.flight
+ const velocity={x:-10*p.x/norm(p),y:-10*p.y/norm(p),z:-10*p.z/norm(p)}
+ const falling={...f,clearance:20,ship:{...ship,velocity}}
+ const actions=['Auto → To orbit · Clear the terrain','Orbit · Burn sideways at Ap to clear the air','Flights → New & saved flights → Service → Refuel','Slow to 60 m/s, then Auto → To orbit','Rate → Zero rates, then Auto → To orbit','Coast below 20 km, then Auto → To orbit']
+ for(const assignment of actions){
+ const urgent=a({...s,flight:falling,assignment},false,null)
+ expect(urgent.warning).toBe('Impact risk · Thrust off')
+ const inair=a({...s,flight:{...f,density:.01},assignment},false,null)
+ expect(inair.warning).toBe('In atmosphere · Check altitude')
+ }
+ deck.command({type:'toggle'})
+ deck.command({type:'mode',mode:'ascent'})
+ console.log('attempt',bodyId,reading().vertical,reading().tilt,deck.view()?.mode,deck.view()?.message,missionHint(missionScene()))
+ deck.command({type:'mode',mode:'level'});await pass(9);deck.command({type:'mode',mode:'ascent'})
+ console.log('level',bodyId,deck.view()?.mode,deck.view()?.message)
+},120000)

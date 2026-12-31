@@ -1,0 +1,152 @@
+// Run this as tests/v03-feasibility.test.ts with Vitest. Game modules enumerate
+// and label worlds before the independent flight model scores their margins.
+import {it,vi,expect} from 'vitest'
+import {readFileSync} from 'node:fs'
+import {createRandom} from '../src/core/random'
+import {createProgression,quoteJump} from '../src/game'
+import {survey} from '../src/flight/atlasRouteStars'
+import {insertion} from '../src/flight/journeyOrbit'
+import {arrivalTime,circularStart} from '../src/flight/arrival'
+import {starsJob} from '../src/universe/stars.worker'
+import {reading} from '../tests/fixtures/telemetry'
+const bytes=readFileSync('public/catalogue/hyg-4.4.bin')
+vi.stubGlobal('fetch',async()=>new Response(bytes))
+const jobs={submit:async job=>starsJob(job),stats:()=>({}),dispose(){}}
+const signal=new AbortController().signal
+const now=()=>performance.now()
+
+import {openVoyage} from '../tests/fixtures/voyage'
+import {fieldWorld} from '../src/core/missions'
+import {emptyShipLog} from '../src/core/ports'
+import {flightReliefBound} from '../src/planet/flightGround'
+import {createEphemeris} from '../src/physics'
+import {missionOffers} from '../src/game/missionOffers'
+import {buildMissionBoard} from '../src/game/missionBrief'
+import {solarSystem} from '../src/universe'
+const data=[]
+function inspect(sys,seed,source,planet?,fuel=18000){
+ const tree=createEphemeris(sys);tree.sample(arrivalTime)
+ for(const primary of tree.sources){
+ const b=primary.body
+ if(!fieldWorld(b)||planet&&planet!==b.id)continue
+ const top=b.atmosphere?.top||0,h=flightReliefBound(b),r=b.radius,g=b.mu/r**2
+ const ship=circularStart(b,arrivalTime,Math.max(top+100000,400000),0,0,90)
+ ship.fuel=fuel
+ const flight={...reading(sys,ship,arrivalTime,b.id),reliefBound:h}
+ const one=(mode,engine,jump,merit,payload)=>{
+ const s={flight,journal:{mode,seed,visited:[b.id],discoveries:[{bodyId:b.id,name:b.name,first:true,time:0}],upgrades:{engine,scanner:0,jump,shield:0},sampled:[],data:20,resources:10},shipLog:emptyShipLog(),ledger:{active:null,reports:[]},samples:[],merit}
+ if(payload)s.shipLog.outfit={payload}
+ const yes=missionOffers(s,[]).local.some(o=>o.kind==='field')
+ const text=yes?buildMissionBoard(s,[],'',false).offers.find(o=>o.kind==='field').description:''
+ return yes?text.includes('cannot return')?text.slice(text.indexOf('The ship cannot')):'plain':'none'
+ }
+ const mode=source==='sol'?'sol':'unknown'
+ const stock=one(mode,0,1,0),best=one(mode,3,3,0),sandbox=one('sandbox',3,3,0),relay=one(mode,3,3,30,'relay'),fellow=one(mode,0,1,40)
+ data.push({seed,source,name:b.name,id:b.id,host:sys.star.id,kind:b.kind,soi:primary.soi,parents:sys.bodies.filter(b=>b.kind==='star').length,r,g,mu:b.mu,v:Math.sqrt(b.mu/r),spin:Math.abs(b.spinRate)*r,h,top,rho:b.atmosphere?.density||0,scale:b.atmosphere?.scaleHeight||0,stock,best,sandbox,relay,fellow})
+ }}
+it('population',async()=>{
+ inspect(solarSystem(),1,'sol')
+ for(let seed=0;seed<=300;seed++){
+ let game=createProgression('unknown',seed),j=game.journal
+ const ss=seed<=40?await survey(j,createRandom(seed),jobs,signal):null
+ const voyage=ss?.voyage??await openVoyage('unknown',seed,signal,true)
+ const home=voyage.home
+ inspect(voyage.system(home),seed,'home')
+ if(ss){const c=ss.open(home.id,[]);for(const star of (await c.surveys(arrivalTime,signal)).stars){
+   const sys=voyage.system(star),dest=await voyage.resolve(star.id,signal)
+   const ship=insertion(sys,dest,arrivalTime);inspect(sys,seed,'survey',ship.frameId)
+ }
+ if(seed<=5){
+ const bin=await c.binaries(signal)
+ for(const s of bin.stars.slice(0,3))inspect(voyage.system(s),seed,'binary')
+ for(const s of (await c.page({kind:'regions'},signal)).stars.slice(0,5)){const d=await voyage.resolve(s.id,signal);if(d?.available)inspect(voyage.system(d.star),seed,'regions')}
+ }
+ c.dispose()}
+ voyage.dispose();game.dispose()
+ }
+
+ for(const source of ['home','survey','binary','regions','sol']){
+ const a=data.filter(x=>x.source===source&&(x.seed<300&&x.source!='survey'||x.seed<40))
+ console.log(source,a.length,'hidden',a.filter(x=>x.fellow==='none').length,'air',a.filter(x=>x.rho).length,'sandbox',a.filter(x=>x.sandbox==='none').length)
+ }
+score(data)
+}, 300000)
+function score(worlds){
+const best=495*9.80665,T=240000
+// Reverse a finite braking leg from rest relative to the moving equator. Solve for a constant
+// radial thrust fraction and the touchdown mass that meet a circular orbit, no radial motion.
+// Use 2D polar dynamics. Teardowns ignore rotation of ship, servo settling and terrain deviations.
+function brake(b,z,ve=best,wet=24000){
+ const start=Math.max(b.h+5000,z+10000),distance=start-z
+ let mass=wet*Math.exp(-(b.v-b.spin)/ve), err=Infinity, last
+ for(let pass=0;pass<10;pass++){
+ let v=b.spin*(1+z/b.r),duration=(wet-mass)*ve/T,h=duration/160,tilt=0
+ for(let j=0;j<160;j++){
+ const u=(j+.5)/160
+ // Reverse using a cubic radial position so the radial speed vanishes at both ends.
+ const r=b.r+z+distance*u*u*(3-2*u),vr=-6*distance*u*(1-u)/duration,ar=6*distance*(1-2*u)/duration**2
+ const acc=T/(mass+u*(wet-mass)),dv=(speed)=>{const share=(ar+b.mu/r**2-speed**2/r)/acc
+ tilt=Math.max(tilt,Math.abs(share))
+ return Math.sqrt(Math.max(0,1-share**2))*acc+vr*speed/r}
+ v+=h*dv(v+.5*h*dv(v))
+ }
+ const error=v-Math.sqrt(b.mu/(b.r+start))
+ if(Math.abs(error)<.05)return {m:mass,ignition:start,gains:ve*Math.log(wet/mass),tilt,impossible:tilt>1}
+ const n=last?mass-error*(mass-last)/(error-err):mass*Math.exp(error/ve)
+ last=mass;mass=n;err=error
+ }
+}
+function rise(b,z,m,ve=best){
+ // In vacuum track energy, including the tangential momentum, to reach terrain envelope +100 m.
+ // An ideal instant turn after landing, no ground-hold cost. Fire until a ballistic coast suffices.
+ let r=b.r+z,al=b.h+b.r+100,vr=0,L=b.spin/b.r*r*r
+ for(let i=0;i<2000;i++){
+  if(vr*vr/2+L*L/2/r/r-b.mu/r>=L*L/2/al/al-b.mu/al)return m-6000
+  let acc=T/m-b.mu/(r*r)+L*L/r**3
+  if(acc<=0||m<5100)return m-6000
+  r+=vr*.05+.00125*acc;vr+=.05*acc;m-=T*.05/ve
+ }
+ return -1e6
+}
+function candidate(b,z,ve=best){let down=brake(b,z,ve);if(!down||down.impossible)return NaN
+ return rise(b,z,down.m,ve)}
+function check(w,mode,fare){
+ const subset=w.filter(x=>!x.top&&x.v>3000)
+ const all=subset.map(b=>({...b,level:candidate(b,0)-fare,ridge:candidate(b,b.h/2)-fare,max:candidate(b,b.h)-fare}))
+ const short=a=>a.map(b=>[b.seed,b.name,Math.round(b.level),Math.round(b.ridge),Math.round(b.max)])
+ let out=all.filter(b=>b[mode]==='none').sort((a,b)=>b.ridge-a.ridge)
+ let yes=all.filter(b=>b[mode]!=='none').sort((a,b)=>a.ridge-b.ridge)
+ console.log(w[0].source,mode,'out',out.length,'zero/ridge/optimistic',...[...['level','ridge','max'].map(k=>out.filter(b=>b[k]>0).length)],'closest',JSON.stringify(short(out.slice(0,3))),'offered negative level',yes.filter(b=>b.level<0).length,JSON.stringify(short(yes.slice(0,3))))
+}
+for(let source of ['home','survey','binary','regions']){
+ let w=worlds.filter(b=>b.source===source&&b.seed<(source==='home'?300:40))
+ check(w,'fellow',800/3);check(w,'sandbox',0)
+}
+function air(b,level,share,flip,z=0,fuel=18000){
+ // 0.1 s vertical flight in a rotating atmosphere. Maximize height using remaining fuel.
+ const ve=(450+15*level)*9.80665
+ let u=0,m=6000+fuel,r=b.r+z,peak=z
+ for(let k=0;k<60000;k++){
+ const alt=r-b.r,t=alt>=flip?1:share,f=Math.min(T*t,(m-6000)*10*ve)
+ let rho=b.rho*Math.exp(-Math.max(alt,0)/b.scale)
+ let a=(f-6*rho*u*Math.abs(u))/m-b.mu/(r*r)+(b.spin/b.r)**2*r
+ if(a<0&&u<=0)return [peak,m-6000]
+ u+=.1*a;r+=.1*u
+ m=Math.max(6000,m-.1*f/ve)
+ peak=Math.max(peak,r-b.r)
+ if(peak>b.top)return [peak,m-6000]
+ }
+ return [peak,m-6000]
+}
+for(let b of worlds.filter(b=>b.source==='sol'&&b.rho||b.source==='home'&&b.rho&&[1,42].includes(b.seed))){
+ let best=[0,0,0,0,0]
+ for(let i=2;i<=20;i++)for(let j=1;j<=10;j++)for(let fuel of [8500,12500,16000,17500,18000]){
+ let [alt,left]=air(b,3,i/20,j*b.top/10,0,fuel)
+ if((alt>b.top&&left>best[1])||best[0]<b.top&&alt>best[0])best=[alt,left,i/20,j/10,fuel]
+ }
+ console.log('air',b.seed,b.name,Math.round(b.top),best)
+}
+for(let b of worlds.filter(b=>b.source==='home'&&b.seed===42&&b.name==='World 2'||b.source==='home'&&b.seed===102&&b.name==='World 2'||b.source==='survey'&&b.seed===25&&b.id==='gen/1/0,10,0/0/disk/p0')){
+ console.log('brake',b.seed,b.id,brake(b,0),candidate(b,0),candidate(b,b.h*.25),candidate(b,0,480*9.80665))
+}
+}
