@@ -14,7 +14,9 @@ The evidence is in the folder of each card.
   assist. Holding it takes over, and Cut always works, also with a second
   finger, from the keyboard while the mouse steers, and on a gamepad. Thrust
   held through a firm landing does not fire at the next launch. Held through a
-  bounce, it still climbs away.
+  bounce, it still climbs away, at normal speed.
+- **Advice.** The game no longer tells a pilot to cut or disengage where the
+  ship would fall. It names what is flying and the way on.
 - **Warp.** Time warp slows before bare ground, not only before air. The pilot
   can go on after the warning.
 - **Burns.** Orbit says when a course meets the ground, why a burn can't be
@@ -55,11 +57,15 @@ The evidence is in the folder of each card.
 - A press on Thrust of 100 to 200 ms still drops an assist. Above 5 km a switch
   press takes over a guided burn at once.
 - The 5 m/s reserve can refuse a second burn on a nearly empty tank.
+- Autopilot's Descend holds its hover until only the fuel for the climb back
+  is left. That can take minutes. The messages name the way on.
 
 **Controls and screens**
 - The More tag can hide a word or the corner of a wide button until the pilot
   scrolls. Autopilot and System scroll without the tag.
 - Cut on the landing panel acts on contact, so a stray drag can't be taken back.
+- On a phone, Add burn answers a refusal below its buttons, out of view until
+  the pilot scrolls.
 - Docking buttons ignore quick taps. Settings and Autopilot ignore a second
   finger.
 - On the pads without the fuel to leave, the brief says to abandon the mission

@@ -1352,3 +1352,32 @@ alongside Exploration when loading, transferring or replacing a save.
   propellant. The coasting rise after cutoff matters even if the
   pilot reacts immediately. Keep the 5 km Approach limit, the
   controller and the cost of thrust unchanged.
+
+## Three-model pass · 31 December 2026 UTC
+
+The [triage](tasks/ops/multi-model/TRIAGE.md) has every finding and reason.
+
+- Protect a ship that the engine holds up. Under a landing assist, an
+  Autopilot descent or climb, or a set throttle, a press on thrust takes
+  over only after 100 ms. Cut never waits, from any device.
+- Never advise a pilot to cut or disengage where the ship would fall.
+  Name what flies and the way on instead. Advise Cut only in orbit or
+  with half a minute of climb left above terrain and air, and withdraw
+  the advice when that ends.
+- Ignore a new press on a disabled jet. Browsers still report it. A
+  finger that was already down stays live while the gear settles, so
+  a pilot can climb away from a bounce.
+- Return Pace to 1× as soon as the gear stops settling. A hand-flown
+  ship never runs faster than the display says.
+- Slow time warp once before bare ground, then honour a deliberate
+  fall up to 100×. Thrust by hand can't confirm the warning.
+- Count the landing, the air and the fuel aboard before offering a
+  mission. Send a low tank to a station first. Assume a full tank
+  only in Sandbox.
+- Keep up to 25 m/s to turn the ship when a burn is planned, and at least
+  5 m/s when it is armed. Say why a burn
+  can't be flown before the pilot arms it.
+- Put a time limit on a download that stops, not on one that is slow.
+  A retry goes on from what arrived.
+- Show **More ↓** on panels with more to read. It turns the page and
+  never reaches the control under it.
