@@ -421,7 +421,7 @@ function install(stop: (() => void) | undefined, signal: AbortSignal) {
       if (!ready) {
         if (!displayFailed()) return failed()
         return unavailable(
-          'Descent view unavailable. Check your connection, and your autosave in Flights, before restarting.',
+          'Descent view unavailable. Check your autosave in Flights before restarting.',
         )
       }
       info.textContent = 'Checking maps and flight systems…'
