@@ -2,6 +2,7 @@ import type {
   Apsis,
   AutopilotDisplay,
   AutopilotProgramId,
+  AutopilotQuote,
   AutopilotRequest,
   BurnStatus,
   DockReading,
@@ -9,7 +10,7 @@ import type {
   GravitySource,
   QuoteLeg,
 } from '../core/contracts'
-import { brisk } from '../autopilot/legs'
+import { approach, brisk } from '../autopilot/legs'
 import {
   ceilingRadius,
   descentRadius,
@@ -468,6 +469,56 @@ export function describe(program: AutopilotProgramId, { nodes, time }: Local) {
 export function speed(value: number) {
   if (!Number.isFinite(value)) return '—'
   return (value > 0 && value < 10 ? value.toFixed(1) : count(value)) + ' m/s'
+}
+
+/** Real minutes at the default coast limit, including the slowdown at each
+ * event and the turn and burn at 1×. A hover or a climb needs live steering. */
+export function timeToFly(
+  flight: Pick<Local, 'ship' | 'time'>,
+  program: AutopilotProgramId,
+  quote: AutopilotQuote,
+  level: number,
+) {
+  if (program === 'descend' || program === 'ascend' || quote.captureRisk) return ''
+  const ship = { ...flight.ship }
+  const exhaust = engineExhaust(level)
+  const notice = program === 'transfer' ? approach : brisk.approach
+  const burn = { ignition: 0, duration: 0, mainKg: 0 }
+  let at = flight.time
+  let seconds = 0
+  let corrections = false
+  let longCoast = false
+  for (const { time, deltaV, label } of quote.legs) {
+    if (time === null) {
+      // Steering reserve and trim allowance are not extra course changes.
+      if (label === 'Corrections') corrections = true
+      continue
+    }
+    if (!Number.isFinite(time) || time <= at) return ''
+    if (program === 'coast') {
+      seconds = (time - at) / 100_000 + 11
+      break
+    }
+    if (!(deltaV > 0 && Number.isFinite(deltaV))) return ''
+    scheduleBurn(ship, time, deltaV, exhaust, 1, burn)
+    if (burn.ignition < at || burn.mainKg > ship.fuel) return ''
+    ship.fuel -= burn.mainKg
+    const wait = burn.ignition - at
+    // As in towards(), nearby burns are handed over immediately at 1×.
+    if (wait > 2 * notice) {
+      const coast = (wait - notice) / 100_000
+      if (coast > 10) longCoast = true
+      seconds += coast + 11 + notice
+    } else seconds += wait
+    seconds += burn.duration
+    at = burn.ignition + burn.duration
+  }
+  if (!(seconds > 0 && Number.isFinite(seconds))) return ''
+  const low = Math.floor(seconds / 60)
+  const high = Math.ceil(seconds / 60) + (corrections ? 5 : 0)
+  if (low === 0 && high === 1) return 'Under 1 min'
+  const range = low === high ? count(low) : `${count(low)}–${count(high)}`
+  return range + (program === 'transfer' && longCoast ? ' min without Fast' : ' min')
 }
 
 /** Two units from seconds to years, kept on one line by no-break spaces. */

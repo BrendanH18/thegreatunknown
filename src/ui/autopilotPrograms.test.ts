@@ -34,6 +34,7 @@ import {
   speed,
   stationDeparture,
   suggestAltitude,
+  timeToFly,
   titleOf,
   whereabouts,
   type Local,
@@ -482,6 +483,41 @@ it('reads times and speeds at every scale', () => {
   ])
   expect(duration(NaN)).toBe('—')
   expect([3142.6, 4.25, 0].map(speed)).toEqual(['3,143 m/s', '4.3 m/s', '0 m/s'])
+})
+
+describe('real time in the Autopilot quote', () => {
+  const flight = orbiting('earth', 400_000)
+  const legs = [
+    { label: 'Leave Earth', deltaV: 3500, time: 8e6 },
+    { label: 'Capture at Mars', deltaV: 1800, time: 32e6 },
+    { label: 'Corrections', deltaV: 50, time: null },
+    { label: 'Steering reserve', deltaV: 25, time: null },
+  ]
+  const trip = { legs, deltaV: 5375, arrival: 32e6, summary: '' }
+
+  it('prices the lighter second burn, default coasts and five minutes for corrections', () => {
+    expect(timeToFly(flight, 'transfer', trip, 0)).toBe('13–19 min without Fast')
+    expect(timeToFly(flight, 'transfer', trip, 3)).toBe('14–20 min without Fast')
+    expect(flight.ship.fuel).toBe(18_000)
+  })
+
+  it('counts nearby waits at 1× and does not charge five minutes for steering', () => {
+    const legs = [
+      { label: 'Burn 1', deltaV: 5, time: 105 },
+      { label: 'Steering reserve', deltaV: 25, time: null },
+    ]
+    const plan = { legs, deltaV: 30, arrival: 105.25, summary: '' }
+    expect(timeToFly(flight, 'plan', plan, 0)).toBe('1–2 min')
+    const coast = [{ label: 'Coast to apoapsis', deltaV: 0, time: 2500 }]
+    expect(timeToFly(flight, 'coast', { ...plan, legs: coast }, 0)).toBe('Under 1 min')
+  })
+
+  it('omits estimates for live steering, doubtful capture or missing burn times', () => {
+    expect(timeToFly(flight, 'descend', trip, 0)).toBe('')
+    expect(timeToFly(flight, 'ascend', trip, 0)).toBe('')
+    expect(timeToFly(flight, 'transfer', { ...trip, captureRisk: true }, 0)).toBe('')
+    expect(timeToFly(flight, 'transfer', { ...trip, legs: legs.slice(2) }, 0)).toBe('')
+  })
 })
 
 it('describes the running program', () => {

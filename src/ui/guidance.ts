@@ -13,7 +13,9 @@ const burnReadings = (burn: BurnStatus, time: number): readonly Reading[] => [
     'Ignition',
     burn.phase === 'burning' ? 'Firing' : Math.max(0, burn.ignition - time).toFixed(1) + ' s',
   ],
-  ['Duration', burn.duration.toFixed(1) + ' s'],
+  burn.phase === 'burning'
+    ? ['Burn left', Math.max(0, burn.ignition + burn.duration - time).toFixed(1) + ' s']
+    : ['Duration', burn.duration.toFixed(1) + ' s'],
   ['Off axis', ((burn.pointing * 180) / Math.PI).toFixed(2) + '°'],
   ['Δv left', burn.error.toFixed(2) + ' m/s'],
 ]

@@ -27,6 +27,7 @@ import {
   span,
   speed,
   stationDeparture,
+  timeToFly,
   titleOf,
   whereabouts,
   type Choice,
@@ -88,7 +89,8 @@ const markup = `
     <p>Burns and the hover run at 1×, burns after about a minute to align. Use the warp arrows
     or keys to limit the speed of a coast. Reviewing a jump sets this limit to 1× even if you
     cancel. Raise it to speed up again.</p>
-    <p>On long transfers, look for Fast → at 100,000×. Increase warp once more to
+    <p>Time to fly estimates real minutes at the default warp limit. Extra corrections can
+    take longer. On long transfers, look for Fast → at 100,000×. Increase warp once more to
     fast-forward the quiet stretches. The ship still slows for encounters and burns.
     Decrease warp to cancel. The setting lasts for this transfer only.</p>
     <p>The hover never touches down. Left alone it lasts until only the fuel for the climb back is
@@ -120,6 +122,7 @@ const markup = `
       <div class="estimate" hidden>
         <div class="bar" aria-hidden="true"><i></i></div>
         <div class="totals"><span>Est. arrival</span><span class="arrival"></span></div>
+        <div class="totals" id="route-time" hidden><span>Time to fly</span><span></span></div>
       </div>
       <div class="totals" id="route-fuel" hidden><span></span><b></b></div>
     </div>
@@ -184,6 +187,8 @@ export function createAutopilot(
   const estimate = find('.estimate')
   const bar = find('.bar i')
   const arrival = find('.arrival')
+  const tripTime = find('#route-time')
+  const minutes = find('#route-time span:last-child')
   const fuel = find('#route-fuel')
   const fuelLabel = find('#route-fuel span')
   const remaining = find('#route-fuel b')
@@ -503,6 +508,10 @@ export function createAutopilot(
     const scale = `scaleX(${Math.round(share * 1000) / 1000})`
     if (bar.style.transform !== scale) bar.style.transform = scale
     write(arrival, ready ? 'T+ ' + duration(ready.arrival - flight.time) : '—')
+    const engine = session.journal.upgrades.engine
+    const estimateTime = ready && request ? timeToFly(flight, request.program, ready, engine) : ''
+    hide(tripTime, !estimateTime)
+    write(minutes, estimateTime)
     const trip = request?.program === 'transfer' ? ready : null
     const kg = trip?.fuelAfter
     const known = kg !== undefined && Number.isFinite(kg) && kg >= 0
@@ -523,10 +532,7 @@ export function createAutopilot(
       : ready
         ? reserveWarning(jumpReserve(session), ready.deltaV)
         : ''
-    const departure =
-      ready && request
-        ? stationDeparture(flight, request, legs[0], session.journal.upgrades.engine)
-        : null
+    const departure = ready && request ? stationDeparture(flight, request, legs[0], engine) : null
     let caution = ''
     if (departure) {
       const path = departure.blocked ? 'is in' : 'may be in'

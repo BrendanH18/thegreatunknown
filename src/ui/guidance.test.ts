@@ -81,7 +81,18 @@ it('keeps the manual burn readings', () => {
   const firing = read(undefined, { ...burn, phase: 'burning' }, { paused: true, time: 1061 })!
   expect(firing.step).toBe('burning · Paused')
   expect(firing.readings[0]).toEqual(['Ignition', 'Firing'])
+  expect(firing.readings[1]).toEqual(['Burn left', '11.3 s'])
   expect(read(undefined, burn, { time: 1100 })!.readings[0]).toEqual(['Ignition', '0.0 s'])
+})
+
+it('counts down in flight seconds only while firing and stops at zero', () => {
+  const program = { ...moon, phase: 'burning' } as const
+  const firing = { ...burn, phase: 'burning' } as const
+  expect(read(program, burn, { time: 1059 })!.readings[1]).toEqual(['Duration', '12.3 s'])
+  const left = (time: number) => read(program, firing, { time })!.readings[1]
+  expect(left(1060)).toEqual(['Burn left', '12.3 s'])
+  expect(left(1068)).toEqual(['Burn left', '4.3 s'])
+  expect(left(1073)).toEqual(['Burn left', '0.0 s'])
 })
 
 it('counts down a coast at the current warp', () => {
