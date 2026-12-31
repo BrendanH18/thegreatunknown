@@ -1139,6 +1139,12 @@ identical time. It still owns its own published and staged vectors.
   The High, Low and heap device replays require the complete Sol
   field and its fade before measurement. The standalone terrain
   measurement skips the optical supplement.
+- The optional fourth argument to `MapDecoder.decode` is called when the
+  map's turn starts and, at most once a second, while its bytes arrive.
+  Pass it to a `stallLimit` from `src/core/stall.ts`, which ends a
+  download after a silence rather than after a total time. Transfers
+  that share a connection share one limit. `reason` turns a silent or
+  lost connection into `ConnectionError`.
 - The optional third argument `'mip-tail'` to `MapDecoder.decode`
   selects levels two through the last of the compact day, lights or
   cloud map. The worker applies the same filters before transferring

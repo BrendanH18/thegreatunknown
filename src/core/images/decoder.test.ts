@@ -93,6 +93,28 @@ it('preserves measured fetches and transferred inputs for explicit tail requests
   supplied.dispose()
 })
 
+it('reports each layer as it starts and while its bytes arrive', async () => {
+  const { decoder, workers } = fixture()
+  const first = vi.fn()
+  const second = vi.fn()
+  const abort = new AbortController()
+  const active = decoder.decode('cloud', abort.signal, undefined, first)
+  const waiting = decoder.decode('day-4096', signal, undefined, second)
+  expect(first).toHaveBeenCalledOnce()
+  workers[0]!.onmessage({ data: { progress: true } })
+  expect(first).toHaveBeenCalledTimes(2)
+  expect(second).not.toHaveBeenCalled()
+  const { onmessage } = workers[0]!
+  abort.abort()
+  await expect(active).rejects.toMatchObject(aborted)
+  onmessage({ data: { progress: true } })
+  expect(first).toHaveBeenCalledTimes(2)
+  expect(second).toHaveBeenCalledOnce()
+  expect(decoder.stats()).toMatchObject({ running: 1, queued: 0 })
+  decoder.dispose()
+  await expect(waiting).rejects.toMatchObject(aborted)
+})
+
 it('rejects unsupported environments, paths and inherited property names before fetching', async () => {
   vi.stubGlobal('Worker', undefined)
   const fetch = vi.fn()

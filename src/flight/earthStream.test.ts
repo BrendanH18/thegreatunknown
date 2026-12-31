@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest'
-import type { MapDecoder } from '../core/contracts'
+import type { MapDecoder, PackedImage } from '../core/contracts'
 import { advanceHiddenEarth, earthDecoder, nextEarthWake } from './earthStream'
 
 afterEach(() => {
@@ -18,11 +18,54 @@ it('forwards a tail request through the deadline and tears it down on retirement
   const decoder = earthDecoder({ decode, dispose: vi.fn(), stats: () => ({}) })
   const owner = new AbortController()
   const job = decoder.decode('cloud', owner.signal, 'mip-tail')
-  expect(decode).toHaveBeenCalledWith('cloud', expect.any(AbortSignal), 'mip-tail')
+  expect(decode).toHaveBeenCalledWith(
+    'cloud',
+    expect.any(AbortSignal),
+    'mip-tail',
+    expect.any(Function),
+  )
   owner.abort()
   await expect(job).rejects.toMatchObject({ name: 'AbortError' })
   expect(vi.getTimerCount()).toBe(0)
   decoder.dispose()
+})
+
+it('expires a map only after silence in its own turn, never for being slow or queued', async () => {
+  vi.useFakeTimers()
+  const arrive: (() => void)[] = []
+  const finish: ((image: PackedImage) => void)[] = []
+  const decoder = earthDecoder({
+    decode: (_, signal, _resolution, progress) =>
+      new Promise((resolve, reject) => {
+        signal.addEventListener('abort', () => reject(signal.reason))
+        arrive.push(progress!)
+        finish.push(resolve)
+      }),
+    dispose: vi.fn(),
+    stats: () => ({}),
+  })
+  const owner = new AbortController().signal
+  const slow = decoder.decode('day-4096', owner)
+  const queued = decoder.decode('cloud', owner)
+  const expired = expect(queued).rejects.toMatchObject({ name: 'TimeoutError' })
+  arrive[0]!()
+  // A minute of trickling bytes, three times the limit.
+  for (let second = 0; second < 60; second += 15) {
+    await vi.advanceTimersByTimeAsync(15_000)
+    arrive[0]!()
+  }
+  expect(decoder.stats()).toMatchObject({ timedOut: 0, progress: 5 })
+  const image = { format: 'srgb', width: 1, height: 1, levels: [] } as const
+  finish[0]!(image)
+  await expect(slow).resolves.toBe(image)
+  // The queued layer starts now, then its server never answers.
+  arrive[1]!()
+  await vi.advanceTimersByTimeAsync(19_999)
+  expect(decoder.stats()).toMatchObject({ timedOut: 0 })
+  await vi.advanceTimersByTimeAsync(1)
+  await expired
+  expect(decoder.stats()).toMatchObject({ timedOut: 1 })
+  expect(vi.getTimerCount()).toBe(0)
 })
 
 it('leaves unsettled and empty map queues alone', () => {

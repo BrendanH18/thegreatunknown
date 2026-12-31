@@ -1,6 +1,7 @@
 import type { EarthLayer } from '../../../src/core/contracts'
 import type { Width } from '../../../src/render/uploads/earthLoansBudget'
 import { encodedMap } from '../../../src/core/images/encoded'
+import { stallLimit } from '../../../src/core/stall'
 import { preparedEarth, type EarthBake } from '../../../src/planet/earthBake'
 import { coast } from '../return-coast/terrain'
 import { holdCatalogue } from '../../universe/return-catalogue/hold'
@@ -53,13 +54,15 @@ export function connect(live: Live, mapWidth: Width) {
       check(root.current(x), 'Stale return request')
       request.throwIfAborted()
       request.addEventListener('abort', clearMaps, { once: true })
-      const timer = setTimeout(clearMaps, 20000)
-      const signal = AbortSignal.any([request, owner, lifetime.signal])
+      // The maps and stars share one connection. Bytes for any of them show
+      // that it works, even while a server sends the files one at a time.
+      const limit = stallLimit(20000)
+      const signal = AbortSignal.any([request, owner, lifetime.signal, limit.signal])
       try {
         await Promise.all([
-          stars.prepare(x, request, owner),
+          stars.prepare(x, request, owner, limit),
           ...layers.map(async (layer) => {
-            const bytes = await encodedMap(layer, undefined, signal)
+            const bytes = await encodedMap(layer, undefined, signal, limit.touch)
             signal.throwIfAborted()
             maps.set(layer, bytes)
           }),
@@ -68,9 +71,9 @@ export function connect(live: Live, mapWidth: Width) {
         check(root.current(x), 'Changed return request')
       } catch (error) {
         clearMaps()
-        throw error
+        throw limit.reason(error)
       } finally {
-        clearTimeout(timer)
+        limit.clear()
       }
     },
     sealAssets(ticket: Ticket, x: Publication, request: AbortSignal, owner: AbortSignal) {

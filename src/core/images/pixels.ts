@@ -167,13 +167,16 @@ export async function decodeMap(
   layer: unknown,
   input?: Uint8Array<ArrayBuffer>,
   resolution?: 'mip-tail',
+  progress?: () => void,
 ): Promise<PackedImage> {
   if (!allowed(layer)) throw new TypeError('Unknown Earth layer')
   const first = firstMip(layer, resolution)
   const { width, format } = maps[layer]
   const height = width / 2
   const red = format === 'r8'
-  const data = await encodedMap(layer, input)
+  const data = input
+    ? await encodedMap(layer, input)
+    : await encodedMap(layer, undefined, undefined, progress)
   const blob = new Blob([data], { type: red ? 'application/gzip' : 'image/webp' })
   if (red && typeof DecompressionStream === 'undefined') throw new Error('gzip unavailable')
   const base = red

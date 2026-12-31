@@ -68,3 +68,29 @@ for (const touch of [false, true]) {
     })
   })
 }
+
+test('a silent Earth Return download blames the connection and the retry works', async ({
+  page,
+}) => {
+  test.setTimeout(150_000)
+  await lowDetail(page)
+  await page.goto('/play?mode=sol')
+  const panel = await openReturn(page, false)
+  const library = '**/assets/contact-*.js'
+  // Never answer. Only the game's own limit can end this request.
+  await page.route(library, () => {})
+  const requested = page.waitForRequest(library)
+  await panel.getByRole('button', { name: 'Prepare return' }).click()
+  await requested
+  await expect(panel).toHaveAttribute('data-phase', 'refused', { timeout: 40_000 })
+  await expect(panel).toContainText('The connection stopped responding. Your orbit is paused.')
+  // Cancel must take effect while the same request is still silent.
+  await panel.getByRole('button', { name: 'Try again' }).click()
+  await page.waitForRequest(library)
+  await panel.getByRole('button', { name: 'Cancel' }).click()
+  await expect(panel).toBeHidden({ timeout: 1000 })
+  await page.unroute(library)
+  await openReturn(page, false)
+  await panel.getByRole('button', { name: 'Prepare return' }).click()
+  await expect(panel).toHaveAttribute('data-phase', 'prepared', { timeout: 60_000 })
+})

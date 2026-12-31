@@ -1,21 +1,19 @@
+import { ConnectionError, stallLimit } from '../../../src/core/stall'
+
 const size = 129635
 const expected = 'afcbfce0b009943bb79b9f2cdd907c0dbb53e9957a9697c2f1e7831fde3e5ce8'
 
 export class TerrainError extends Error {
-  constructor(timedOut: boolean, cause: unknown) {
-    super(timedOut ? 'Terrain timed out' : 'Terrain unavailable', { cause })
+  constructor(cause: unknown) {
+    super('Terrain unavailable', { cause })
   }
 }
 
-// Cover headers and EOF, including a stalled final read. The absolute check
-// also rejects a late completion dispatched ahead of the timer task.
+// Cover headers and EOF, including a stalled final read.
 async function download(parent: AbortSignal) {
   parent.throwIfAborted()
-  const end = performance.now() + 25000
-  const deadline = new AbortController()
-  const signal = AbortSignal.any([parent, deadline.signal])
-  const expired = () => deadline.abort(new DOMException('Terrain timed out', 'TimeoutError'))
-  const timer = setTimeout(expired, 25000)
+  const limit = stallLimit(25000)
+  const signal = AbortSignal.any([parent, limit.signal])
   let reader: ReadableStreamDefaultReader<Uint8Array> | undefined
   let rejectStop: (reason: unknown) => void
   const stopped = new Promise<never>((_, reject) => {
@@ -26,27 +24,25 @@ async function download(parent: AbortSignal) {
     void reader?.cancel(signal.reason).catch(() => {})
   }
   signal.addEventListener('abort', stop, { once: true })
-  function check() {
-    if (performance.now() >= end) expired()
-    signal.throwIfAborted()
-  }
   async function read() {
     const response = await fetch('/approach.bin', { signal, credentials: 'omit' })
-    if (signal.aborted || performance.now() >= end || !response.ok || !response.body) {
+    if (signal.aborted || !response.ok || !response.body) {
       void response.body?.cancel().catch(() => {})
-      check()
+      signal.throwIfAborted()
       throw Error('Terrain unavailable')
     }
+    limit.touch()
     reader = response.body.getReader()
     const data = new Uint8Array(size)
     let offset = 0
     for (;;) {
       const chunk = await reader.read()
-      check()
+      signal.throwIfAborted()
       if (chunk.done) break
       if (chunk.value.byteLength > size - offset) throw Error('Terrain too large')
       data.set(chunk.value, offset)
       offset += chunk.value.byteLength
+      limit.touch()
     }
     if (offset !== size) throw Error('Truncated terrain')
     return data
@@ -55,9 +51,10 @@ async function download(parent: AbortSignal) {
     return await Promise.race([read(), stopped])
   } catch (error) {
     parent.throwIfAborted()
-    throw new TerrainError(deadline.signal.aborted || performance.now() >= end, error)
+    const reason = limit.reason(error)
+    throw reason instanceof ConnectionError ? reason : new TerrainError(reason)
   } finally {
-    clearTimeout(timer)
+    limit.clear()
     signal.removeEventListener('abort', stop)
     void reader?.cancel().catch(() => {})
     reader?.releaseLock()
@@ -132,7 +129,7 @@ export function coast() {
       (n) => n.toString(16).padStart(2, '0'),
     ).join('')
     signal.throwIfAborted()
-    if (digest !== expected) throw new TerrainError(false, 'Changed terrain mask')
+    if (digest !== expected) throw new TerrainError('Changed terrain mask')
     cancellation = attempt
     cancellation.addEventListener('abort', dispose, { once: true })
     held = publication
