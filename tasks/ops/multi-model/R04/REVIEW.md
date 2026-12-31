@@ -914,3 +914,234 @@ direction hint. Those paths still required an explicit decision.
 
 Boat confirmed `bx_tad8hzv7` **stopped** at 2026-12-31 09:31:38 UTC.
 Only this review changed in the checkout. No source edits, commits or pushes.
+
+## Recheck of 86a91c15
+
+**Approve.** F is fixed in the original 93 arrivals. Zero of 84 clear
+flights warned, down from 15. All nine contacts warned. I found no
+new blocker in the delta from `3d688274`. Two very close passes
+still warned early. One test comment has the wrong time.
+The previously accepted small-tank limitation C remains.
+
+### Findings
+
+**Must-fix.** None.
+
+**Minor · Two grazes warned a pass early.** This is the close-call
+limitation already noted in the handoff. Use seed 0,
+`gen/1/11,-1,2/0`, insertion at 21074220, then **Change altitude**
+to 30 km. Once it finishes, coast at 100×. At +14,450 simulated
+seconds change to 1,000×. In a second flight switch at +14,050 s
+to 10,000×. I used 60 ticks/s. Expect the definite instruction to
+thrust on the pass that hits. Instead **Ground ahead · Thrust away
+from the surface** appeared at +14,565.39 and +14,565.86 s.
+
+Resume 100× without thrust. Both passed the next ridge. RK4 from
+the actual warning state at three step sizes gave about 6 and 10 m
+of minimum gear clearance. Both ships hit on the following orbit,
+6,753 and 6,749 s after the first alert, each with a new warning.
+At each warning I also tried a 15 s wait, 25 s in Level and a 5 s
+full burn from the same ship state. It brought the next impact
+forward to 3,575 and 3,413 s after Cut. The ship still
+warned before both. There was real danger on each course and little
+room on the first pass. These cases differ from F's clear orbits.
+
+I changed rates from 37 points on this one arrival, 50 s apart from
++13,600 through +15,400 s, at 1,000×, 10,000×, 100,000× and a mix.
+Of 148 runs, 26 warned. The first pass had 22 live impacts, two more
+reference gear crossings and the two clear grazes. No contact lacked
+a warning. I repeated the two clear cases from insertion and with a
+longer observation window. The prediction at
+`src/flight/groundGuard.ts:114–120,204–217` leads to the categorical
+instruction at `src/flight/actions.ts:152–157,673–676`.
+
+**Minor · The example in `tests/groundArrivals.test.ts:88–97` puts
+the Kepler impact too late.** Use the first tuple under the comment,
+seed 0, `flightSurface(0)` and `circularStart` as in the test.
+Advance the unpowered ship with `createOrbitStepper`, allowing rails
+and resuming on each approach. The comment says 1,500 s. The stepper
+reached the surface at **+852.463 s** in all three runs, with steps of
+1,000/60, 10,000/60 and 100,000/60 seconds. Independent RK4 put the
+gear crossing at +852.42 s. This matters when reproducing the test
+because the conic contact is already within the 900 s braking lead
+at the start. At +644.20 s on the 10,000× run, switching to all
+bodies' gravity instead gave about 592 m of clearance on this pass.
+The test's assertions still exercise the intended behaviour. Correct
+the comment to about 852 s, or omit that time.
+
+**Existing minor C.** Restore the 1,000 kg Earth ship with +673 and +1
+m/s at +600 and +1,400 s. Execute the first and try to execute the
+second. The pair initially fits the restored plan. Re-arming the second
+needs a fresh 5 m/s reserve and fails with 5.392 m/s left.
+The refusal explains why. This repeated on the tight pair.
+The +665/+1 and +650/+8/+9 controls completed.
+See `src/core/burns.ts:9–15` and
+`src/flight/planning.ts:262–267`. The earlier caution about warning
+up front still applies. This delta leaves the planner unchanged.
+
+No preference requests.
+
+### Original flights and guard behaviour
+
+* I used my prior catalogue loop over seed 0, x 11–16, y −2–1, z 0–2
+  and member 0 or 1. I flew each normal insertion through **Change
+  altitude** to 30 km and then three periods at 100×. The nine
+  reference contacts had 831–905 s of notice, each with one ground
+  warning. Three also had an approach stop just before contact.
+* At the old warning times, +1,218.63 s on `gen/1/11,-2,2/0` and
+  +1,151.97 s on `gen/1/12,-1,1/0`, the ship was still at 100×.
+  There was no instruction to thrust. I deliberately turned as before,
+  with 15 s delay and 25 s in Level. With no throttle the flights
+  stayed clear for four periods. Five seconds of full thrust still
+  created impacts at +3,139.78 and +3,016.09 s after Cut. Both warned
+  again about 900 s before contact. I resumed warp to observe the hits.
+  The two 15-period retrograde controls at 30 and 48 km over
+  `gen/1/11,-1,1/0` had no ground stops.
+* I used an independent Cartesian RK4 with rotated terrain, the gear
+  8 m below the centre, primary gravity on actual rails segments and
+  the differential pull of every other source off rails. I sampled
+  the ephemeris at each RK stage. The original Sol screen used steps
+  of at most 3 s, shorter near ground. I recorded what the live stepper
+  accepted, since a high warp request can now fly numerically.
+
+| Original Sol screen | Starts | Reference crossings | Missing warnings | Shortest moving lead |
+| --- | ---: | ---: | ---: | ---: |
+| 100× | 170 | 109 | 0 | 65.56 s |
+| 1,000× | 124 | 89 | 0 | 60.23 s |
+| 10,000× | 124 | 89 | 0 | 60.23 s |
+| 100,000× | 124 | 83 | 0 | 60.23 s |
+| Changing rates | 124 | 82 | 0 | 60.23 s |
+
+The high-rate rows share initial states. No repeated ground stop.
+I extended the short observations, including six paths with 6–10
+approach stops. Those six stayed clear. My previous review stopped
+observing Mercury 320 s after the warning. Continuing all four versions
+of that skim resolves the apparent false positive. The reference gear
+threshold was reached around +2,072 s, then the live hull hit at
++2,139 s. Gear and hull times also differed on shallow approaches to
+Callisto and Dione. All 452 reference crossings had a live contact
+after the extended checks.
+
+* The direct screen covered 32 Sol primaries. All 22 atmospheric
+  entries interrupted warp and all 42 airless contacts warned, as did
+  another 44 directed contacts. Six SOI approaches interrupted warp.
+  In the four original generated binary systems all 36 contacts in
+  48 mixed-rate runs warned. All 12 clear passes stayed quiet. I also
+  replayed the prior p5/m0 close companion at 1.1 moon SOI radii. It
+  stayed over 51,200 km above p5. The former drift bound is gone.
+* I added 175 eccentric starts on Sol bodies and in five generated
+  systems, including 102 outbound, 73 inbound, 91 retrograde and terrain
+  envelopes up to 16 km. Six were stress inputs outside the save
+  validator. At 100× through 100,000×, all 102 contacts warned, with
+  at least 60.22 s while moving. No other pass warned. RK4 steps here
+  were at most 1.3 s.
+
+### Switching, confirmation and planned burns
+
+* All 16 paired replays were exactly equal in recorded times, positions,
+  velocities, fuel, rates, solver choices, reasons and messages. In one
+  copy of each there were 4,103 step calls, 20 high-rate calls with
+  rails deliberately disabled and no stalled step. Against a separate
+  RK4 from each previous state with at most 0.8 s steps, the largest
+  single-step position difference before contact was 0.21 mm.
+* I instrumented the journey fixture in the sandbox. No stale epoch
+  entered the solver. I also compared every body position and velocity
+  in the paired runs with an independent tree at the committed epoch.
+  No stale sample survived. At `src/flight/groundGuard.ts:116–138`
+  only the relative-position reads use the temporary epochs before
+  restoration. Presentation has separate frames and can reuse a solve
+  only at the exact same epoch (`src/physics/ephemeris.ts:74–82,183–215`).
+* At `gen/1/13,-1,1/0/disk/p2` the approach stop at +239.78 s
+  no longer consumes the warning. A visible ground stop followed at
+  +324.49 s. The next press gave 2×, requests above 100× explained
+  the cap, and another 540 ticks ran at 100× before contact. On
+  `3d688274` only the approach and a cap message appeared.
+* I armed +1 m/s in seven start and deadline combinations, at the offered
+  rate and with manual switches up through 100,000×. All 14 histories
+  matched their repeats. Twelve finished with identical time, fuel,
+  position and velocity to `3d688274`. Over the compact planet at
+  12,380 m with ignition near +710 s, the offered coast now completes
+  the burn where the earlier false warning interrupted it. Forcing a
+  faster coast stopped on approach on both builds, with no fuel spent
+  and an explicit cancellation. Aborting the lunar burn at +100, +740,
+  +775, +835 and +873 s still caused a slowdown, a fresh prompt or
+  the near-ignition lock.
+* A and B remain fixed. Miranda and Mimas gave 68.33 and 66.48 s,
+  and all 12 earlier missed contacts gave 61.67–71.66 s. Both
+  three-orbit Rhea controls at 1,200 m had zero interruptions, with
+  79.58 and 284.13 m minimum clearance. D remains fixed. In 48 lunar
+  and 48 Rhea recoveries all 36 crashes warned. The two tight Rhea
+  recoveries finished within the existing 3 m caution margin.
+
+### Cost
+
+I interleaved identical starts on `891ea1cc`, `3d688274` and
+`86a91c15`. These are median main-thread CPU milliseconds per full
+`play.step(1/60)` after warm-up. For the three-way comparison I set
+the rate directly at the tick controller, since the previous UI
+refused the 12 km orbit. The ordinary controls were also flown through
+the action dispatcher on the base and candidate.
+
+| Flight | 891ea1cc | 3d688274 | 86a91c15 |
+| --- | ---: | ---: | ---: |
+| `gen/1/11,-2,2/0/disk/p0`, 12 km, 100,000× | 3.31 | 6.73 | 5.33 |
+| Same planet, 32 km, 100,000× | 0.25 | 0.22 | 0.50 |
+| Same planet, 12 km, 100× | 0.053 | stopped | 0.065 |
+| Moon, 6 km, 100,000× | 3.85 | 4.25 | 4.58 |
+
+At 12 km, 100,000×, epoch 21074220 and equatorial heading 90°, all three builds
+reached the same single approach stop after 469.6 simulated seconds.
+Across five headings the candidate medians were 4.50–5.33 ms. The
+90° candidate mean under concurrent load was 9.57 ms wall time over
+55 identical starts. I found a costlier case on the 1,917 m
+approach fixture at `gen/1/13,-1,1/0/disk/p2`. Interleaving four
+consecutive pre-step states from that pass, each ten times at 100,000×,
+gave 41–51 ms mean CPU per state on the candidate, 17–21 ms on
+`3d688274` and 2–3 ms on `891ea1cc`. They end immediately in
+approach or ground stops. This low initial orbit fails `checkOrbit`.
+
+I also flew the closest of the 84 clear arrivals continuously and
+changed speed at +14,850 s. At 100,000×, eight calls averaged 7.75 ms
+of CPU and peaked at 18.52 ms. There were seven approach stops.
+At 1,000×, 73 calls averaged 8.67 ms, with 17 over 16.67 ms and a
+peak of 21.9 ms. A full tick can exceed a frame's time on a tight
+skim. No stall or missed stop followed. The base hit that planet
+from a state about 600 s before closest passage at both rates.
+The previous repair refused the warp. I found no sustained regression
+on ordinary flights.
+
+### Verification and limits
+
+* I compared `git diff 3d688274 86a91c15` with the handoff and
+  verified the sandbox source and test trees. All six new
+  `tests/groundArrivals.test.ts` cases failed on the old source for
+  the intended reasons and passed on this revision.
+* The full unit suite ran 313 files. Initially 3,534 passed, three
+  skipped and the Io station-service case in
+  `src/ui/jumpReserve.test.ts:203` exceeded 5 s under load. I ran
+  just that case again. It passed in 959 ms with the same limit,
+  for **3,535 passes and three skips** after retry.
+* E remains fixed. The flight-recovery and jump-readiness setup
+  tests passed in both engines at 6,092 m/s and 17,850 kg. The planner
+  editor and elapsed specs passed seven cases per engine and onboarding
+  burn passed four per engine.
+* The main Playwright group passed 95 in Chromium and 91 in WebKit.
+  The four existing WebKit skips cover two sound-inset cases and two
+  landing-engine availability cases. I ran flight-recovery,
+  jump-readiness, flight-warnings, impact-alerts, landing-controls,
+  landing-flight, landing-holds, manual-coast, all four Autopilot specs,
+  orbit-lesson, orbit-colour, chart-reuse, countdown-save and last-jump.
+  Including the separate planner and onboarding groups, the browser total
+  was **208 passed and four skipped** with no failures.
+* I ran independent groups concurrently. The main browser group took
+  53.9 minutes, exceeding the suggested review window. The new generated
+  cases used the running flight loop and controls in Boat fixtures. I
+  used the supplied production build for browser tests. I did not do
+  another build, a native-device pass, a repeat WebKit startup stress
+  run, an exhaustive seed sweep or a fresh Mars-frame Phobos replay.
+  The earlier Phobos limitation is outside this primary-body change.
+  The timing samples measure simulation work on shared hardware, without
+  a native GPU frame-time measurement.
+
+Boat confirmed `bx_xn3a5ev2` **stopped** at 2026-12-31 11:45:03 UTC.
+Only this review changed in the checkout. No source edits, commits or pushes.
