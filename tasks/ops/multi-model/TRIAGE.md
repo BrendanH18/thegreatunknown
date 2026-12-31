@@ -617,5 +617,5 @@ No source changed after the sign-off.
 
 Astra (V02) read the three corrected tests. It approved `mode-start` and
 `held-climb`, agreed with leaving `mission-panel`, and rejected the first
-correction of `cut-thrust` because it began too late. The row above describes
-the second one.
+correction of `cut-thrust` because it began too late. It approved the second one,
+described in the row above, at `ee36144a`.

@@ -755,7 +755,7 @@ for (const source of ['Space', 'trigger'])
       }),
     )
     await pressFor(page, source, 4)
-    // Settling can be over within one write of the panel.
+    // Short steps, so that the panel shows each one.
     for (let i = 0; i < 30 && (await status.textContent()) !== 'Settling'; i++) {
       await advance(page, 4)
       await page.waitForTimeout(120)
