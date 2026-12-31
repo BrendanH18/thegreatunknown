@@ -21,8 +21,8 @@ for (const end of ['holding on', 'letting go outside the button'] as const) {
     page,
     browserName,
   }) => {
-    // Over a minute of flight on software graphics.
-    test.setTimeout(300_000)
+    // Over a minute of flight on software graphics, five on a busy machine.
+    test.setTimeout(480_000)
     await lowDetail(page)
     await page.addInitScript(installClock)
     await resume(

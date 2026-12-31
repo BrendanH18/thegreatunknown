@@ -591,3 +591,7 @@ twelve at a time.
 | --- | --- |
 | Chrome `field-flight:10` | It ran past its eight minutes. It took four to five in each earlier run. |
 | WebKit `first-flight:472` | The sign-up page was requested and never answered, once. The test usually takes three seconds, and 60 of 60 repeats pass. With `notices:210` in the first run, this is the second page load that WebKit never finished. Cause unknown. |
+| Chrome `flight-warnings:87` and `held-climb` | They ran past two and five minutes. They took 25 s and one minute in the third run. `held-climb` now has eight minutes. |
+
+18 groups passed. The other six were stopped to free the machines, and run again
+on the approved build.
