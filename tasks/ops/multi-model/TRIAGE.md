@@ -143,6 +143,12 @@ autosave stays off when a pilot starts over in the same slot after a save that
 took over five seconds, and the lost-receipt test expects exactly three uploads
 where four is also correct.
 
+The lost-receipt test now accepts a fourth, newer upload with its own parent
+(16 of 16 under load). The simulated hand climbs of R03 had the default 5 s
+limit and failed on a busy machine, so they have 30 s. `surfaceSurvey.test.ts`
+takes about four minutes alone and runs as fast as on `891ea1cc`. Give it its
+own shard in the final run.
+
 ## R03 review (V03, Astra)
 
 Changes needed at `6950336a`. M07.1, M07.3 and M07.4 are fixed, M07.2 and
