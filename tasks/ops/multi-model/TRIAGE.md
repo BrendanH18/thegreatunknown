@@ -422,3 +422,13 @@ no false stop on 93 arrivals, none missed of 632 contacts, two false stops in
 confirmation that a slowdown could hide. Phobos stays as it is. I read the
 source changes and asked Astra (V04) to look at the switch off rails, the
 ephemeris sampling, repeatability and cost, on `bx_xn3a5ev2`.
+
+## Review of the lead's changes (V10, Neon, 35812ebc)
+
+The menu and dialog directions are approved: checked live in Chromium with
+resizes, 692 unit tests, 41 browser tests in each engine. One defect in the
+Stormwatch advice, confirmed with `leastTransfer`:
+
+| Finding | Decision |
+| --- | --- |
+| The guide sends samples for Mercury, Venus and Pluto to the Stormwatch tug, which can't bring them within reach. For the first two it repeats that from high orbit. | Fixed. Mercury and Venus are out of range. Pluto needs engine 3 and a good window. Nobody in high orbit is sent back. |
