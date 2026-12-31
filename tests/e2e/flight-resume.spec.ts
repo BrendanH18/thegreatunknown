@@ -1457,13 +1457,16 @@ test('a new autosave after a lost upload receipt follows its own cloud version o
     await button(page, name).click()
   }
   const uploads: string[] = []
+  const requests: string[] = []
   try {
     await pilot.signIn(page)
     await opened(page)
     const endpoint = pilot.origin + '/api/saves/sol'
     page.on('request', (req) => {
-      if (req.url() === endpoint && req.method() === 'PUT')
+      if (req.url() === endpoint && req.method() === 'PUT') {
         uploads.push(req.headers()['if-match'] ?? req.headers()['if-none-match']!)
+        requests.push(req.headers()['idempotency-key']!)
+      }
     })
     let interrupted = false
     await page.route(
@@ -1488,7 +1491,9 @@ test('a new autosave after a lost upload receipt follows its own cloud version o
     await expect(button(page, 'Select target')).toHaveAccessibleDescription('Mars')
     await expect.poll(async () => (await local())?.pending, ready).toBeUndefined()
     expect((await pilot.saved('sol')).voyage.snapshot.targetId).toBe('mars')
-    expect(uploads).toEqual(['*', expect.stringMatching(/^"[a-f0-9-]+"$/)])
+    expect(uploads).toEqual(['*', '*', expect.stringMatching(/^"[a-f0-9-]+"$/)])
+    expect(requests[1]).toBe(requests[0])
+    expect(requests[2]).not.toBe(requests[0])
   } finally {
     await pilot.close()
   }

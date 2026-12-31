@@ -180,6 +180,28 @@ export function createPlayer(openWorld: OpenTransferWorld) {
   // Only a verified device write queues an upload. Automatic resume can
   // follow a newer cloud version at launch, never mid-flight.
   async function sync(remote: ReturnType<typeof remoteSaves>) {
+    async function confirmedUpload(mode: Mode, state: SyncState, head: CloudSave) {
+      const sent = await log.sent(mode, state, head.digest, signal)
+      if (!sent?.pending) return
+      // The head has advanced past the original precondition. Replaying
+      // that request returns its existing receipt or a conflict. Identical
+      // flight bytes alone could be an import from a different device.
+      const bytes = await remote.download(mode, head, signal)
+      try {
+        const receipt = await remote.upload(
+          mode,
+          { bytes, digest: head.digest },
+          sent.base,
+          sent.pending.request,
+          signal,
+          sent.pending,
+        )
+        if (receipt.id === head.id) return sent
+      } catch (error) {
+        if (!(error instanceof StaleSave)) throw error
+      }
+    }
+
     // A concurrent restore can discover expiry while this pass is waiting.
     // Only a fresh pass can repopulate the signed-out pilot's history.
     const expired = () => signal.aborted || status === 'signIn'
@@ -218,7 +240,7 @@ export function createPlayer(openWorld: OpenTransferWorld) {
         }
         if (!state.pending) {
           if (!head || head.id === state.base) continue
-          if (!state.base || !(await log.sent(mode, state, head.digest, signal))) {
+          if (!state.base || !(await confirmedUpload(mode, state, head))) {
             issues.set(mode, 'available')
             continue
           }
@@ -226,7 +248,7 @@ export function createPlayer(openWorld: OpenTransferWorld) {
           if (!state.pending) continue
         }
         if (head?.digest !== state.pending.digest && (head?.id ?? null) !== state.base) {
-          const previous = head && (await log.sent(mode, state, head.digest, signal))
+          const previous = head && (await confirmedUpload(mode, state, head))
           if (!previous) {
             issues.set(mode, 'conflict')
             continue

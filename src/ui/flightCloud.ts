@@ -202,8 +202,12 @@ function openPanel(
   let showingSync = false
   function report(value: string, followSync = false) {
     showingSync = followSync
+    // The header already announces sync changes. Keep other action
+    // results live, even after the message has mirrored the header.
+    if (followSync) message.removeAttribute('role')
+    else message.setAttribute('role', 'status')
     message.textContent = value
-    if (value) message.focus()
+    if (value && !followSync) message.focus()
   }
   function showBody() {
     direct = false
@@ -739,8 +743,9 @@ function openPanel(
     void showSaves()
   }
   function update() {
-    status.textContent = statusText[player.status()]
-    if (showingSync) message.textContent = status.textContent
+    const text = statusText[player.status()]
+    if (status.textContent !== text) status.textContent = text
+    if (showingSync && message.textContent !== text) message.textContent = text
     if (retry) retry.hidden = player.status() !== 'offline'
     identity.textContent =
       player.email() ?? (player.status() === 'signIn' ? 'Sign in again to sync' : 'Pilot account')

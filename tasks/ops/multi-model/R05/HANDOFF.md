@@ -16,8 +16,8 @@ fixtures. The server, save format, database keys and export format are unchanged
   makes no writes. A fresh retry keeps the head and adds both missing flights.
 - **M09.2** · Restoring a pending upload's parent retains the existing
   in-flight receipt candidate. The pilot can load the restore immediately.
-  If the next cloud head matches that earlier upload's digest, base and
-  older revision, sync queues the verified restore against it. An atomic
+  If the server confirms that the new cloud head came from that earlier
+  request, sync queues the verified restore against it. An atomic
   revision and base check protects concurrent device edits. The delayed
   flight remains in the local backup and cloud history. The browser test
   loses the server response, opens another tab and reloads it.
@@ -81,3 +81,65 @@ download, a paused message after recovery and a new date on an old file.
   a flight came from a file. Ambiguous launches still offer a choice.
 - No live accounts, production services, hosted object store, native Safari
   or real mobile devices were used.
+
+## V05 follow-up on `13118140`
+
+Boat `bx_276xvsdz` used the same isolated identity and storage fixtures.
+
+- **V05.1** · With identical Moon files on two devices, the original
+  Chromium trace showed A's revision 2 failing with 503, B uploading the
+  same digest on the same parent, then A publishing revision 3 Mars over
+  it. A reported “Cloud up to date”. The regression starts both browsers
+  from Mars and imports the same undated file so that an incidental coast
+  save cannot change one device's revision before export.
+
+  A matching marker now triggers a check of the original request ID.
+  The client downloads the matching version and repeats the request with
+  its original parent precondition. The server returns an existing receipt
+  for that request or rejects the stale parent. Only a receipt for the
+  observed version allows the restore or a newer queued edit to advance.
+  A rejected request leaves the cloud version available, or asks the pilot
+  to choose if this device also has changes. No clock comparison is involved.
+  The regression checks the full cloud history and reopens Moon on B.
+
+- **V05.2** · The original ledger test lost the first request ID when the
+  second upload started. The existing per-slot marker now remembers the two
+  most recent distinct attempts on the same parent. Retrying one keeps the
+  other. The previous marker shape remains readable. No archive bytes, keys,
+  server changes or save migrations are needed. With two unresolved uploads
+  in the reviewer's probe, Continue reopened the restored Ceres flight in
+  both engines. The cloud retained Ceres, Moon and the original Ceres.
+
+- **V05.3** · After Retry sync, the original panel exposed two live copies
+  of “Cloud up to date”. The header alone announces sync changes while the
+  message mirrors it. An unrelated action restores the message's status role.
+  The test checks both visible texts, the live regions after recovery and
+  another outage, then the announcement for an invalid file.
+
+### Follow-up verification
+
+- Each regression failed on `13118140`. The two-device game test now
+  verifies equal digests before rechecking A. The first test draft flew
+  Moon on A and exported it. A coast save sometimes changed the revision
+  and invalidated the setup, so the final test imports one file on both.
+  The separate V05 probes still exercise export on A and import on B.
+- All 38 cases in the reviewer's late-upload probes passed across Chromium
+  and WebKit, including a pilot switch, two tabs, a lost receipt, a failed
+  retry and another device publishing during reconciliation.
+- TypeScript, ESLint, Prettier and the production bundle passed. The unit
+  run passed 259 tests in 13 files and skipped one database-only test.
+  All 50 tests across the cloud, retirement and archive transfer files
+  passed with a disposable PostgreSQL 16 cluster, including that test.
+- Playwright passed 145 Chromium and 133 WebKit cases. WebKit skipped the
+  12 cases marked Chromium-only. The run covered `first-flight`,
+  `flight-cloud`, `flight-sync`, `browser-transfer`, `transfer-identity`,
+  `flight-resume`, `flight-menu-backup`, `save-safety`, `autosave-race`
+  and three signed-in `mode-start` cases. No failures.
+
+### Follow-up limits
+
+Receipt verification adds a download and a conditional upload when an
+unresolved request matches a different cloud version. An unavailable
+service can delay reconciliation. Three or more distinct attempts without
+a receipt can still displace the oldest marker. Accessibility checks used
+the browser's exposed roles and text. No physical screen reader was used.

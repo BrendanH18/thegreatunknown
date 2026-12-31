@@ -1775,6 +1775,71 @@ function earthWithTarget(target: string) {
   return legacy(3).replace('"targetId":"earth"', '"targetId":"' + target + '"')
 }
 
+test('a failed upload cannot overwrite the same file imported on another device', async ({
+  page: a,
+  browser,
+}) => {
+  test.setTimeout(150_000)
+  const pilot = await setup(a)
+  const b = await browser.newPage()
+  const endpoint = pilot.origin + '/api/saves/sol'
+  const status = (page: Page) => page.locator('.flight-cloud header p')
+  const ready = { timeout: 60000 }
+  async function importMoon(page: Page) {
+    await page.locator('.flight-cloud input[type=file]').setInputFiles({
+      name: 'moon.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from(earthWithTarget('moon')),
+    })
+    await button(page, 'Replace local save').click()
+    await expect(page.locator('.transfer-message')).toContainText('Choose Saved flights')
+  }
+  try {
+    await pilot.publish(earthWithTarget('mars'))
+    await pilot.connect(b)
+    await b.goto(pilot.origin)
+    for (const page of [a, b]) {
+      await lowDetail(page)
+      await page.evaluate(({ selection, user }) => localStorage.setItem(selection, user), {
+        selection,
+        user: pilot.user,
+      })
+      await page.goto(pilot.origin + '/play')
+      await expect(button(page, 'Select target')).toHaveAccessibleDescription('Mars', ready)
+      await button(page, 'Account').click()
+      await expect(status(page)).toHaveText('Cloud up to date')
+    }
+
+    await a.route(endpoint, (route) => route.fulfill({ status: 503 }))
+    await importMoon(a)
+    await expect(status(a)).toContainText('Sync paused')
+    const moon = (await flightStorage(a, 'sol', true))!.slot
+    expect(moon.target).toBe('moon')
+    expect(moon.pending).toBe(moon.digest)
+    await button(a, 'Restore from cloud').click()
+    await button(a, 'Replace local save').click()
+    await expect.poll(async () => (await flightStorage(a, 'sol', true))?.slot.target).toBe('mars')
+    await a.unroute(endpoint)
+    await a.evaluate(() => window.dispatchEvent(new Event('online')))
+    await expect(status(a)).toHaveText('Cloud up to date')
+
+    // Both imports have the same parent, revision, bytes and unknown date.
+    // Only the original request ID distinguishes the two uploads.
+    await importMoon(b)
+    await expect(status(b)).toHaveText('Cloud up to date')
+    const imported = (await pilot.history()).sol
+    expect(imported[0]?.digest).toBe(moon.digest)
+    await a.evaluate(() => window.dispatchEvent(new Event('focus')))
+    await expect(status(a)).toHaveText('Cloud save available')
+    expect((await pilot.history()).sol).toEqual(imported)
+    await b.reload()
+    await expect(button(b, 'Select target')).toHaveAccessibleDescription('Moon', ready)
+  } finally {
+    await b.close()
+    await pilot.close()
+  }
+})
+
 const interruptedEarth: Seed[] = [
   { text: legacy(3), kind: 'backup' },
   { text: earthWithTarget('moon'), date: savedAt + 60000 },

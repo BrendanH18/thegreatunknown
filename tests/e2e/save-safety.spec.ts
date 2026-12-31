@@ -159,14 +159,23 @@ test('the Retry sync result follows automatic recovery and a later outage', asyn
   )
   const player = await openAccount(page)
   const message = page.locator('.transfer-message')
+  const announcements = page.locator('.flight-cloud').getByRole('status')
   await page.getByRole('button', { name: 'Retry sync' }).click()
   await expect(message).toHaveText('Sync paused · Will retry online')
   full = false
   await page.evaluate(() => window.dispatchEvent(new Event('online')))
   await expect(page.locator('.flight-cloud header p')).toHaveText('Cloud up to date')
   await expect(message).toHaveText('Cloud up to date')
+  await expect(announcements).toHaveText(['Cloud up to date'])
   await page.evaluate(() => window.dispatchEvent(new Event('offline')))
   await expect(message).toHaveText('Sync paused · Will retry online')
+  await expect(announcements).toHaveText(['Sync paused · Will retry online'])
+  await page.locator('.flight-cloud input[type=file]').setInputFiles({
+    name: 'invalid.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from('{}'),
+  })
+  await expect(announcements).toHaveText(['Sync paused · Will retry online', /Could not verify/])
   await player.evaluate((p) => p.dispose())
 })
 
