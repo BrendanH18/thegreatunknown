@@ -224,8 +224,8 @@ closes Orbit. Execute on Escape works by its button only. Number fields, lesson
 notes and other dialogs keep every key. In flight it names the next step.
 A quick tap on a steering or Thrust button lasts at least 100 ms, and a
 walking step 150 ms, the same as one switch press. A longer hold ends with
-the finger. Cut, pause, menus, a cancelled pointer, lost focus and touchdown
-end it at once. Under surface controls or within 5 km of the ground a tap gets
+the finger. Cut, pause, menus, a cancelled pointer, lost focus, a firm landing
+and new key bindings end it at once. Under surface controls or within 5 km of the ground a tap gets
 no such pulse, because a kick upward can return faster than the gear's 2 m/s
 limit. Thrust then reads **Hold to thrust** for a moment.
 While Level, Rate, Approach, To orbit or an Autopilot descent flies the ship,
@@ -244,7 +244,9 @@ orders.
 Every Cut (tray, landing panel, key, pad, switch or second finger) also calls
 `cut()` of createInput. A held key, trigger or button then stays off until it is
 released and pressed again. A firm landing and Launch do the same. A bounce does
-not, because a pilot who holds thrust through it wants to climb away. Cut
+not, because a pilot who holds thrust through it wants to climb away. While
+the gear settles the tray is off, except for a button already held and its
+opposite, so that the pilot can still let go or cut. Cut
 on the tray and on the landing panel act on contact, once per press. Letting go
 of one of two holds leaves the other firing. Beside a focused flight button or
 slider the pad still cuts, and its other buttons stay off.

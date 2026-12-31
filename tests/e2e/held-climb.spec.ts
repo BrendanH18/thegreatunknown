@@ -1,0 +1,85 @@
+import { readFileSync } from 'node:fs'
+import { expect, test } from '@playwright/test'
+import type { FlightRecord } from '../../src/core/contracts'
+import { advance, installClock } from '../lunar/clock'
+import { lowDetail } from './lowDetail'
+import { resume } from './resumeGuest'
+import { contacts, point } from './touch'
+
+test.use({ hasTouch: true, viewport: { width: 390, height: 844 } })
+
+// Deimos throws a fast arrival off the ground for most of a minute without
+// ever landing it. The gear settles meanwhile and takes no orders.
+for (const end of ['holding on', 'letting go outside the button'] as const) {
+  test(`${end} during a bounce does what the pilot asks of Thrust`, async ({
+    page,
+    browserName,
+  }) => {
+    // Over a minute of flight on software graphics.
+    test.setTimeout(300_000)
+    await lowDetail(page)
+    await page.addInitScript(installClock)
+    await resume(
+      page,
+      JSON.parse(
+        readFileSync('tests/fixtures/archive/deimos-approach.txt', 'utf8'),
+      ) as FlightRecord,
+    )
+    await advance(page, 16)
+    const deck = page.locator('.landingDeck:visible')
+    if (!(await deck.count())) {
+      await page.getByRole('button', { name: 'Flights', exact: true }).click()
+      await page.getByRole('button', { name: 'Landing controls', exact: true }).click()
+    }
+    await deck.locator('.ldManual').click()
+    await page.locator('.controls').tap()
+    await advance(page, 1200)
+    const thrust = page.locator('.axes [value=thrust]')
+    const gap = async () => parseFloat((await deck.locator('.ldMotion').textContent())!.match(/[\d.]+/)![0])
+    while ((await gap()) > 0.14) await advance(page, 8)
+
+    const at = await point(thrust, 1)
+    const touch = browserName === 'chromium' ? await contacts(page) : undefined
+    if (touch) await touch('touchStart', at)
+    else {
+      await page.mouse.move(at.x, at.y)
+      await page.mouse.down()
+    }
+    await page.waitForTimeout(150)
+    const status = deck.locator('.ldStatus')
+    await advance(page, 40)
+    await expect(status).toHaveText('Settling')
+    await expect(thrust).toBeEnabled()
+    await expect(thrust).toHaveClass(/held/)
+    await expect(page.locator('.axes [value=cut]')).toBeEnabled()
+    await expect(page.locator('.axes [value=pitchUp]')).toBeDisabled()
+    const power = page.locator('.thrust')
+    await expect(power).toHaveText('0%')
+
+    if (end !== 'holding on') {
+      const away = { ...at, y: at.y - 200 }
+      if (touch) {
+        await touch('touchMove', away)
+        await touch('touchEnd')
+      } else {
+        await page.mouse.move(away.x, away.y)
+        await page.mouse.up()
+      }
+      await advance(page, 8)
+      await expect(thrust).toBeDisabled()
+      await expect(thrust).not.toHaveClass(/held/)
+    }
+    await advance(page, 2400, '.ldStatus', 'Manual')
+    await expect(status).toHaveText('Manual')
+    await advance(page, 120)
+    if (end === 'holding on') {
+      await expect(power).toHaveText('100%')
+      await expect.poll(gap).toBeGreaterThan(10)
+      if (touch) await touch('touchEnd')
+      else await page.mouse.up()
+      await advance(page, 8)
+    }
+    await expect(power).toHaveText('0%')
+    await expect(thrust).not.toHaveClass(/held/)
+  })
+}

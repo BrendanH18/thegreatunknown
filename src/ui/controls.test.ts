@@ -184,6 +184,68 @@ it('releases a jet held through touchdown and explains why it is off until lifto
   expect(values()).toEqual([])
 })
 
+it('keeps a hold on Thrust through a bounce, and lets go when the pilot or the ground does', () => {
+  const { tray, button, values } = panel()
+  const thrust = button('Thrust')
+  const jet = button(labels()[0]!)
+  const cut = button('Cut')
+  const reason = 'Gear settling · Wait to launch'
+  const settle = () => tray.update({}, false, reason, true, true)
+  const lift = () => thrust.onpointerup(touch())
+  const ends: [string, () => void][] = [
+    ['lift', lift],
+    ['release outside', () => thrust.onpointermove({ ...touch(), buttons: 0 })],
+    ['cancel', () => thrust.onpointercancel(touch())],
+    ['lost capture', () => thrust.onlostpointercapture(touch())],
+    ['Cut on the tray', () => cut.onpointerdown(touch(2))],
+    ['cut from a key', () => tray.cut()],
+    ['blur', () => window.dispatchEvent(new Event('blur'))],
+    ['pause', () => tray.update({}, true, reason, true, true)],
+    ['touchdown', () => tray.update({}, false, 'Landed', true)],
+  ]
+  for (const [name, end] of ends) {
+    tray.update({}, false, '', true)
+    thrust.onpointerdown(touch())
+    vi.advanceTimersByTime(200)
+    values()
+    settle()
+    settle()
+    expect(values(), name).toEqual([])
+    expect(thrust, name).toMatchObject({ disabled: false, title: reason })
+    expect(thrust.lamp.has('held'), name).toBe(true)
+    expect(cut.disabled, name).toBe(false)
+    expect(jet.disabled, name).toBe(true)
+    end()
+    expect(values().at(-1), name).toBe('throttle 0')
+    expect(thrust.lamp.has('held'), name).toBe(false)
+    // Nothing is down any more. A new press waits until the ship flies again.
+    settle()
+    expect(thrust.disabled && cut.disabled, name).toBe(true)
+    tray.update({}, false, '', true)
+    expect(values(), name).toEqual([])
+  }
+  thrust.onpointerdown(touch())
+  values()
+  settle()
+  tray.update({}, false, '', true)
+  expect(values()).toEqual([])
+  expect(thrust.lamp.has('held')).toBe(true)
+})
+
+it('lets go of a held jet when another tab changes the keys, not the volume', () => {
+  const { tray, button, values } = panel()
+  const thrust = button('Thrust')
+  tray.update({ thrust: 'Space' }, false)
+  thrust.onpointerdown(touch())
+  values()
+  tray.update({ thrust: 'Space' }, false)
+  expect(thrust.lamp.has('held')).toBe(true)
+  expect(values()).toEqual([])
+  tray.update({ thrust: 'Space', view: 'KeyQ' }, false)
+  expect(thrust.lamp.has('held')).toBe(false)
+  expect(values()).toEqual(['throttle 0'])
+})
+
 it('puts out a held Thrust when the pilot cuts from somewhere else', () => {
   const { tray, button, values } = panel()
   const thrust = button('Thrust')

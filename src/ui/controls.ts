@@ -1,4 +1,5 @@
 import type { Binding, Bindings, Controls, Dispatch } from '../core/contracts'
+import { defaultSettings } from '../core/settings'
 import { createGate, shortestPress as shortest, type ThrustLink } from '../core/takeover'
 import { focusFlight } from './menus'
 import { disable, key } from './readings'
@@ -20,6 +21,7 @@ const axes: [keyof Controls, string, Binding, string, number][] = [
   ['throttle', 'Cut', 'cut', 'X', 0],
 ]
 
+const actions = Object.keys(defaultSettings().bindings) as Binding[]
 const contacts: Partial<Record<string, number>> = { ' ': -1, Enter: -2 }
 /** What carries the ship, as the pilot knows it. */
 const carriers: Partial<Record<string, string>> = {
@@ -63,6 +65,7 @@ export function controls(
   const held = new Map<number, number>()
   let low = false
   let hint = 0
+  let bound: Bindings | undefined
   /** A press on Thrust that has not yet earned the ship from its computer. */
   let waiting: { id: number; frame: number } | undefined
   const gate = createGate(link.helm)
@@ -277,19 +280,39 @@ export function controls(
     damp,
     holds,
     refresh,
-    update(bindings: Bindings, paused: boolean, grounded = '', nearGround = false) {
+    /** The gear may still throw a settling ship off the ground. Contacts already
+     * down then stay with the pilot, so that they can climb away or let go. */
+    update(
+      bindings: Bindings,
+      paused: boolean,
+      grounded = '',
+      nearGround = false,
+      settling = false,
+    ) {
       low = nearGround
+      // Another tab can change the keys. The flight then lets go of everything.
+      const rebound = !!bound && actions.some((name) => bindings[name] !== bound![name])
+      bound = bindings
       const off = paused || !!grounded
+      const keep = off && !paused && settling && !rebound
+      if (rebound || (off && !keep)) clear()
+      // Leave the opposite button on too, above all Cut beside a held Thrust.
+      const live = (axis: keyof Controls) =>
+        keep &&
+        ((axis === 'throttle' && !!waiting) || [...held.values()].some((i) => axes[i]![0] === axis))
       // A disabled button may never hear its own release, or give up focus.
-      if (off) {
-        clear()
-        if (buttons.some(({ button }) => button === document.activeElement)) focusFlight()
-      }
+      if (
+        off &&
+        buttons.some(
+          ({ button }, i) => button === document.activeElement && !live(axes[i]![0]),
+        )
+      )
+        focusFlight()
       shortcut(damp, key(bindings, 'holdDamp', 'Z'))
       buttons.forEach(({ button }, i) => {
-        const [, , action, fallback] = axes[i]!
+        const [axis, , action, fallback] = axes[i]!
         shortcut(button, key(bindings, action, fallback))
-        disable(button, off)
+        disable(button, off && !live(axis))
         if (button.title !== grounded) {
           button.title = grounded
           button.ariaDescription = grounded || null

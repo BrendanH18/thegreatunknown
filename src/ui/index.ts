@@ -979,7 +979,7 @@ export function createHud(
         : gear?.settling
           ? 'Gear settling · Wait to launch'
           : ''
-      pilot.update(bindings, paused, grounded, nearGround(flight))
+      pilot.update(bindings, paused, grounded, nearGround(flight), !ship.landed && gear?.settling)
       detail.classList.toggle('insetReadings', !!session.trayInstruments)
       if (session.trayInstruments) {
         instrument('.trayPe', measure(flight.orbit.periapsis - primary.body.radius))

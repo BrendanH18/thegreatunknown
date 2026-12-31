@@ -93,6 +93,8 @@ for (const takeover of ['Cut', 'Space']) {
     await advance(page, 30)
     if (takeover === 'Space') {
       await page.keyboard.down('Space')
+      // The set throttle carries the ship, so a press has to outlast a tap.
+      await page.waitForTimeout(150)
       await advance(page, 8)
       await expect(page.locator('.thrust')).toHaveText('100%')
       await page.keyboard.up('Space')
