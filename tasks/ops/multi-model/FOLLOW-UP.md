@@ -29,6 +29,53 @@ message. Don't shorten the current pass to reach Friday sooner.
 - Usual rules: isolated checkouts, Pi load checks, short Boat leases that stop
   themselves and are extended when needed.
 
+## Staffing
+
+The owner added: "make sure it uses lots of sub agents". The number and split
+below are the other agent's proposal, taken up by the lead. Twenty subagents,
+not counting the lead or anyone from the current pass: four Astra operators
+and sixteen Claude Opus 5.6 High reviewers. Each has one assignment.
+
+**Operators (Codex GPT-6.3 Astra, on Boat)**
+
+| Card | Journey |
+| --- | --- |
+| O1 | One uninterrupted flight of one to two hours, desktop. Records frame rate and memory through the session |
+| O2 | A new pilot on desktop, from the homepage through the tutorial, first mission and first upgrade |
+| O3 | A new pilot on a touch phone, making ordinary mistakes and recovering from them |
+| O4 | A returning pilot: resumes a saved flight on desktop and touch, then starts The Great Unknown |
+
+Each hands over screenshots or video, a timeline with real and game time, and
+saves at the main decision points. They describe what happened and leave the
+judgement to the reviewers.
+
+**Reviewers (Claude Opus 5.6 High, isolated read-only worktrees)**
+
+| Card | Question | Wave |
+| --- | --- | --- |
+| P01 | Does the homepage make someone want to play, and is its promise kept? | 1 |
+| P02 | What does a new pilot understand after five minutes? | 1 |
+| P03 | Does the tutorial teach what the next hour needs? | 1 |
+| P04 | After a mistake, does the pilot know what went wrong and want to retry? | 2 |
+| P05 | Does the touch version stand up as a game of its own? | 2 |
+| P06 | Are mission choices real choices, or the same loop with new names? | 2 |
+| P07 | Do rewards and upgrades change how the game plays? | 2 |
+| P08 | How much time is spent waiting, and what fills it? | 2 |
+| P09 | Does discovery surprise, and do worlds feel different? | 3 |
+| P10 | What pulls a pilot back the next day, and does returning feel good? | 3 |
+| P11 | Where does the second hour go flat, and what would carry it? | 3 |
+| P12 | Do the sights, sound and landings give moments worth sharing? | 3 |
+| P13 | Does the long session slow down, and would a player notice? | 3 |
+| P14 | Who would recommend this, to whom, and what would stop them? | 3 |
+| P15 | Challenge the top recommendations: is the evidence enough? | 4 |
+| P16 | Challenge the readiness verdict, and list what only people can answer | 4 |
+
+Operators start first and reviewers start as captures arrive. Up to seven at
+once, fewer when Pi load, memory, a provider limit or Boat calls for it.
+Reviewers judge from the evidence on their own before seeing each other's
+conclusions. P15 and P16 see the draft report. If a limit prevents twenty,
+report the actual number, the coverage and the gaps. Don't switch models.
+
 ## What to find out
 
 Would a player keep going, and recommend the game to someone else?
@@ -47,7 +94,8 @@ Would a player keep going, and recommend the game to someone else?
 
 A short prioritised report in this thread: readiness for promotion, the most
 valuable changes, what works and should be kept, and what needs real people.
-Keep reproducible faults, design judgement and untested ideas apart.
+Keep reproducible faults, design judgement and untested ideas apart. Merge
+duplicate findings, rank the rest, and state the real subagent count and coverage.
 
 **Review and recommendations only.** No gameplay changes, publishing, pushes
 or pull requests.
