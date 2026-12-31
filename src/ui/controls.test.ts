@@ -325,6 +325,7 @@ it('drops a pulse on Cut, a lost pointer, blur or a disabled tray, and not early
     stop()
     expect(jet.lamp.has('held'), name).toBe(false)
     expect(values().at(-1), name).toBe('throttle 0')
+    tray.update({}, false)
     // The old timer must not shorten the next tap.
     jet.onpointerdown(touch())
     jet.onpointerup(touch())

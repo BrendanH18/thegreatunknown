@@ -604,8 +604,7 @@ export function createActions(t: Ticks, io: IO) {
         // Slow once before solid ground. Then honour a deliberate fall.
         const ground = rate > 1 && !surveying && t.groundAhead()
         // Thrust starts a new fall on every tick, so another press can't confirm it.
-        if (ground === 'warn')
-          return refuse(t.nav.controls.throttle ? thrustPrompt : groundPrompt)
+        if (ground === 'warn') return refuse(t.nav.controls.throttle ? thrustPrompt : groundPrompt)
         if (ground && rate > 100) return refuse(groundAhead + ' · Warp limit 100×')
         const hold = t.ship.hold
         if (!t.warp(rate, true)) return refuse('Warp unavailable')

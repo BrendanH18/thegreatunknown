@@ -165,9 +165,7 @@ export function flightPhotos(
     if (ticks.landing?.field.display)
       return actions.note('Board the ship to use its photo camera', 'alert')
     if (ticks.autopilot?.busy)
-      return actions.refuse(
-        autopilotFirst(ticks.autopilot.display, 'before taking a photograph'),
-      )
+      return actions.refuse(autopilotFirst(ticks.autopilot.display, 'before taking a photograph'))
     if (ticks.planning.display.guidance)
       return actions.refuse('Abort the active burn before taking a photograph')
     if (ticks.destroyed || ticks.contact) return actions.note('Flight ended', 'alert')
