@@ -7,7 +7,7 @@ import {
   readPendingLaunch,
   type FlightStart,
 } from './core/flightStart'
-import { parseSpot, spotKeys } from './core/spot'
+import { parseSpot, spotKeys, untaggedSpot } from './core/spot'
 
 declare const __BUILD_SHA__: string
 
@@ -96,7 +96,8 @@ async function launch() {
   // A copied fragment is not confirmation to replace this browser's flight.
   if (!freshOrbit && location.hash === '#fresh-orbit')
     history.replaceState(history.state, '', location.pathname + location.search)
-  let spot = parseSpot(location.pathname, location.search)
+  const tagged = untaggedSpot(location.pathname, location.search)
+  let spot = tagged?.spot ?? parseSpot(location.pathname, location.search)
   // Remember rejected previews before launch cleanup removes the location
   // keys. Pausing the fallback orbit must leave the last flight untouched.
   rejected =
@@ -108,7 +109,7 @@ async function launch() {
     location.pathname === '/play' &&
     !freshOrbit &&
     !['selftest', 'intro', 'mode', ...spotKeys].some((key) => query.has(key))
-  let cleanUrl: string | undefined
+  let cleanUrl = tagged && tagged.url + location.hash
   if (freshOrbit && location.pathname === '/play') {
     // A confirmed restart leaves both valid and rejected previews.
     cleanUrl = flightUrlAfterSpot()
