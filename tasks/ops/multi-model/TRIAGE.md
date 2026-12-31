@@ -401,3 +401,14 @@ has a constant 11 px foot on small screens, and the speaker is clear of the
 view button at 1280×480 and 1320×510 (`891ea1cc` has that fault too). I read
 the source changes and found nothing to correct. Astra (V01) rechecks the
 delta on `bx_ggjsgjrq`.
+
+Astra (V01) approved `14536837`: 257 passed, three skips, and 18 of 20 changed
+cases fail on the old build. Left as they are: a Chromium touch 4 px inside the
++ corner at 320×480 goes to the tag, a pinch that starts on the tag scrolls,
+and the tag can cover the far right of Execute partway through a scroll.
+
+R01 is merged in `7c335393`. My integration on top: the Flights menu, account
+and Earth Return dialogs and upgrade reviews now name the Autopilot button that
+the toolbar shows, and follow a resize (`followAutopilotPath` in
+`src/ui/readings.ts`). A model other than Opus still has to check this and the
+Stormwatch change `94576f83`.
