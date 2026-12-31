@@ -302,3 +302,148 @@ and 103 kg. The landing panel already gave the same Settle advice.
 - Transfer browser flights with rewards at risk.
 
 Sandbox `bx_4tpnhztg`: stopped. No source was changed, committed or pushed.
+
+# Recheck of 21fd89f1
+
+Claude Opus 5.6 High, 31 December 2026, `21fd89f1` against `082e7ef1`, on
+Boat `bx_2uerc6jd` (4 cores). Same method as before: production build, fresh
+synthetic profiles, saves stalled or failed at IndexedDB, local test accounts.
+
+## Verdict: approved, no must-fix defects
+
+This can merge. Findings 1, 2, 4 and 5 are fixed. No stalled save lost
+progress without a truthful warning first, and no late write overwrote a new
+flight. The fourth upload is a newer save, not a duplicate.
+
+| Earlier finding | Result | Evidence |
+| --- | --- | --- |
+| 1. Old failed setting overwrites the other tab | Fixed | Both original replays now keep the newer choice, with key swaps in both tabs. |
+| 2. Steering clears the Autopilot reminder | Fixed | Pitch, yaw and roll kept it. A main engine burn (18,000 to 17,839 kg) cleared it. |
+| 4. Coast to braking gets landing advice | Fixed | A simulated Moon descent now says to keep Autopilot on, or to let Approach finish. The old text shows for under a second while the computer replans. |
+| 5. A hung save blocks account exits | Fixed | The new tests for sign in, switch to guest and sign out pass in Chromium and WebKit. |
+
+## Minor findings
+
+### 1. Starting over in the same slot after a stalled save turns autosave off
+
+1. Play Exploration · Earth with a save, then earn a survey whose save
+   takes longer than five seconds.
+2. Flights → New & saved flights → New flight → Exploration · Earth → Start.
+   Read the warning and confirm again.
+
+**Expected:** the new flight autosaves once the old save has ended.
+**Actual:** it shows “Check storage · Reload risks rewards” and “Autosave
+unavailable · Check this device’s save in Flights” for the rest of my run,
+although storage works. The old save stays intact. In the run where only the
+new flight had a survey, a reload offered to recover it.
+**Frequency:** 4 of 4 (three Exploration, one Practice landing in Sandbox).
+A different slot autosaved normally, 1 of 1.
+**Source:** the old write still holds the slot (`archive.ts:482`), so the
+launch check fails and `journey.ts:387` marks the slot unreadable for good.
+Checking the slot again after the old flight closes would fix it.
+
+This needs a very slow save, the same slot and a second confirmation, and the
+new flight says it isn't saving. It shouldn't hold the merge.
+
+### 2. The lost-receipt test can fail on correct behaviour
+
+`flight-resume.spec.ts:1449` expects exactly three uploads. Four is also
+correct, as explained below. Under load it would have failed 3 of 12 times.
+Either wait for the page to report the Mars save before reloading, or allow a
+later upload with a new key and the previous upload as its parent.
+
+## The questions asked
+
+### Saves that never finish
+
+- **Save never finishes.** The first confirmation waits five seconds, then
+  says autosave has not finished and what will be lost. Focus is on Cancel.
+  The second confirmation leaves.
+- **Late write.** An open transaction was cancelled by the switch and the old
+  save was unchanged (2 of 2, same slot and different slot). A save already on
+  disk stayed there, and the new flight refused to write over it.
+- **Save finishes during the wait.** The survey was saved, then the switch
+  went ahead without another question.
+- **Save fails.** The review already said to check browser storage. One
+  confirmation then left, as described.
+- **Double click, then Escape, then again.** Escape cancelled the switch.
+  Nothing moved until the next confirmation.
+- **New reward during the wait.** The open menu pauses the flight, so a scan
+  in progress did not finish. By reading, a changed warning needs a new
+  confirmation.
+- **Other routes.** Practice landing uses the same confirmation. Load is
+  disabled while its slot is saving. By reading, Restore, Atlas jumps, Sandbox
+  service and Try again still wait for the save, for up to 60 seconds.
+
+### Settings
+
+The real settings code ran 1,600 random two-tab sequences of 25 steps, in four
+groups: storage failing in one tab, failing in both, blocked entirely, and
+late storage events. All 34 keys stayed bound and unique throughout. With
+storage failing in one tab, the last choice always won for ordinary settings.
+
+If storage fails in both tabs and both change the same setting, the tab that
+saves last wins, even if its change is older (68 cases in 400 sequences). The
+player was told the change was for this flight only. I would leave that.
+
+In the browser, both tabs failing with a key swap in each kept both swaps
+once storage returned. An unsaved Reset keys survived the other tab's next
+edit and was saved correctly.
+
+### The unexplained upload
+
+It is a real save, not test timing alone and not a duplicate. The test watches
+the database, so it can reload after the Mars save reaches disk but before the
+page hears about it. The page then keeps a recovery copy, and the reloaded
+game saves that copy again (`flightProgress.ts:529`). It is about two seconds
+newer.
+
+- **Under load:** 3 of 12 runs sent four uploads. In each, the reload had left
+  a recovery copy. None of the other nine had one.
+- **Forced:** hiding the save's completion from the page gave four, 1 of 1.
+- **Every run:** the retried Moon upload reused its key, each new upload named
+  the previous one as its parent, the server accepted them all, and the menu
+  ended on “Cloud up to date” with Mars.
+
+The cost is one extra entry among the three cloud versions. It caused no
+conflict.
+
+## Tests
+
+- **Unit:** 1,235 passed in 87 files (`src/core`, `src/flight`, `src/ui`,
+  `src/cloud`, `src/game` and `tests/flightResume.test.ts`).
+- **WebKit:** 74 passed and 11 were skipped across the eight requested files.
+- **Chromium:** 78 of 85 passed in the full run. My probes had overloaded the
+  sandbox (load 11 to 18). All seven failures then passed when rerun at lower
+  load:
+
+| Test | Failure in the full run | Rerun |
+| --- | --- | --- |
+| `autopilot.spec.ts:181` | Reminder not on screen | 3 of 3 |
+| `flight-cloud.spec.ts:426` | Flight controls not ready in 5 s | 4 of 4 |
+| `flight-cloud.spec.ts:511` | Time limit | 1 of 1 |
+| `flight-recovery.spec.ts:346` | Time limit | 1 of 1 |
+| `flight-recovery.spec.ts:352` | Time limit | 1 of 1 |
+| `flight-resume.spec.ts:176` | Edit made while closing was lost | 4 of 4 |
+| `flight-resume.spec.ts:1329` | Offline notice not on screen | 5 of 5 |
+
+`flight-resume.spec.ts:176` also failed once under load in my last recheck. It
+closes the page in the same instant as a target change. This commit doesn't
+touch that code, but two failures suggest the edit can really be lost on a
+very slow device. That is worth a separate look.
+
+## Unverified suspicion
+
+After a crash with a save still stalled, New flight may ask for a second
+confirmation without saying why, because `leaveWarning` returns nothing once
+the flight has ended. I found this by reading and did not reproduce it.
+
+## Not tested
+
+- Earth Return when the save never finishes. The builder lists it as open.
+- Restore, Earlier checkpoint and Try again after a crash with a stalled save.
+- The stalled-save and settings probes in WebKit. The builder's own
+  stalled-save tests did pass there.
+- Native phones, screen readers and a genuinely slow disk.
+
+Sandbox `bx_2uerc6jd`: stopped. No source was changed, committed or pushed.

@@ -137,6 +137,12 @@ Findings 1, 2, 4 and 5 are answered. V06 (Opus) rechecks them, mainly the new
 wait inside the exit confirmation, and a test that once saw four uploads
 instead of three.
 
+V06 approved `21fd89f1`. **Merged.** The fourth upload was a real, slightly
+newer save after a reload, not a duplicate. Two small items stay with the lead:
+autosave stays off when a pilot starts over in the same slot after a save that
+took over five seconds, and the lost-receipt test expects exactly three uploads
+where four is also correct.
+
 ## R03 review (V03, Astra)
 
 Changes needed at `6950336a`. M07.1, M07.3 and M07.4 are fixed, M07.2 and
