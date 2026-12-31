@@ -64,3 +64,20 @@ Approved at `13118140`. All six findings are fixed. Three minor problems:
 | An old upload marker can publish over a flight imported on another device | Back to the builder. It is new with the repair, and it is the kind of loss the repair was meant to end. |
 | Only the latest upload attempt is remembered | Only if the first correction covers it cheaply. It is older than the repair and needs two unresolved uploads. |
 | Sync status is announced twice | Back to the builder. It is new with the repair. |
+
+## R02 follow-up
+
+- In Orbit, the Execute key also works from the burn list, tabs, buttons and
+  sliders. Enter, Space and keys the focused control uses itself stay with
+  that control, so a double press cannot arm a burn.
+- M03.4 moved from R10 to the R02 builder, because it sits in the same input
+  files. Astra reviews both together. The R03 gap goes with R03's corrections
+  or the integration, so R10 is no longer needed.
+
+## R09 review (V09, Neon), interrupted
+
+Neon reached its usage limit at 19:41 on 30 December, before a verdict. Its
+70 related browser tests passed in both engines. Its fault probes timed out
+on opening the first page in every case, including plain 404s, which points
+to its proxy, not the game. They count as no result. Scripts are in R09/V09.
+The review starts again on Neon when the limit resets, about 22:30.

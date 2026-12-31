@@ -1,0 +1,160 @@
+import { chromium } from "@playwright/test";
+import { startProxy } from "./proxy.mjs";
+
+const upstreamPort = Number(process.env.UPSTREAM_PORT || 4173);
+const FAULTS_FAST = ["reset", "status:404", "status:500", "status:503", "truncated", "corrupt"];
+const FAULTS_STALL = ["silent", "headers-only", "half", "all-but-last"];
+const START_FILES = ["day-4096.webp", "lights-4096.bin", "cloud.webp"];
+const RETURN_FILES = [
+  "/approach.bin",
+  "/assets/forecast-",
+  "/assets/contact-",
+  "day-8192.webp",
+  "lights-8192.bin",
+  "cloud.webp",
+  "/catalogue/hyg-4.4.bin",
+];
+
+async function runStartCase(browser, file, mode) {
+  const proxy = await startProxy({ upstreamPort, addCacheHeaders: true });
+  const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  const page = await context.newPage();
+  const pageErrors = [];
+  page.on("pageerror", (e) => pageErrors.push(e.message));
+  try {
+    proxy.setRules([{ match: file, mode, remaining: 1 }]);
+    const t0 = Date.now();
+    await page.goto(`${proxy.url}/play?mode=sol`, { waitUntil: "domcontentloaded", timeout: 30_000 });
+    const outcome = page.locator("body[data-flight=active], #retry:visible").first();
+    await outcome.waitFor({ timeout: 45_000 });
+    const dt = ((Date.now() - t0) / 1000).toFixed(1);
+    const active = await page.locator("body[data-flight=active]").count();
+    if (active > 0) {
+      return { group: "start", file, mode, dt, result: "UNEXPECTED_ACTIVE", msg: "", retry: "n/a", pageErrors };
+    }
+    const msg = (await page.locator("#status").innerText().catch(() => "")).replace(/\s+/g, " ").trim();
+    // Now retry (rule remaining is 0, so it should succeed)
+    proxy.clearRules();
+    await page.locator("#retry").click();
+    let retry = "ok";
+    try {
+      await page.locator("body[data-flight=active]").waitFor({ timeout: 30_000 });
+    } catch {
+      retry = "FAILED:" + (await page.locator("#status").innerText().catch(() => ""));
+    }
+    return { group: "start", file, mode, dt, result: "failed-ui", msg, retry, pageErrors };
+  } catch (err) {
+    return { group: "start", file, mode, dt: "?", result: "TIMEOUT_OR_ERR", msg: err.message.slice(0, 120), retry: "n/a", pageErrors };
+  } finally {
+    await context.close();
+    proxy.close();
+  }
+}
+
+async function runReturnCase(browser, file, mode) {
+  const proxy = await startProxy({ upstreamPort, addCacheHeaders: true });
+  const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  const page = await context.newPage();
+  const pageErrors = [];
+  page.on("pageerror", (e) => pageErrors.push(e.message));
+  try {
+    // Boot flight cleanly
+    await page.goto(`${proxy.url}/play?mode=sol`, { waitUntil: "domcontentloaded", timeout: 30_000 });
+    await page.locator("body[data-flight=active]").waitFor({ timeout: 30_000 });
+    await page.getByRole("button", { name: "Flights" }).click();
+    await page.getByRole("button", { name: "Earth Return" }).click();
+    const panel = page.getByRole("dialog", { name: "Earth Return" });
+    await panel.waitFor({ state: "visible", timeout: 10_000 });
+
+    // Inject fault (remaining: 2 for contact- in case both fetch and import hit it!)
+    proxy.setRules([{ match: file, mode, remaining: 10 }]);
+    const t0 = Date.now();
+    await panel.getByRole("button", { name: "Prepare return" }).click();
+    await page.waitForFunction(
+      () => {
+        const d = document.querySelector("dialog[data-phase]");
+        if (!d) return false;
+        const p = d.getAttribute("data-phase");
+        return p === "prepared" || p === "refused" || p === "unavailable" || p === "unsupported";
+      },
+      null,
+      { timeout: 50_000 },
+    );
+    const dt = ((Date.now() - t0) / 1000).toFixed(1);
+    const phase = (await panel.getAttribute("data-phase")) || "none";
+    const msg = (await panel.innerText()).replace(/\s+/g, " ").trim();
+
+    // Clear fault and check retry
+    proxy.clearRules();
+    let retry = "n/a";
+    if (phase === "refused") {
+      const tryAgain = panel.getByRole("button", { name: "Try again" });
+      if (await tryAgain.isVisible()) {
+        await tryAgain.click();
+        try {
+          await page.waitForFunction(
+            () => document.querySelector("dialog[data-phase]")?.getAttribute("data-phase") === "prepared",
+            null,
+            { timeout: 30_000 },
+          );
+          retry = "ok";
+        } catch {
+          const p2 = await panel.getAttribute("data-phase").catch(() => "?");
+          retry = `FAILED(${p2})`;
+        }
+      } else {
+        retry = "NO_TRY_AGAIN_BTN";
+      }
+    } else if (phase === "unavailable") {
+      retry = "LOCKED_UNAVAILABLE";
+    }
+    return { group: "return", file, mode, dt, result: phase, msg, retry, pageErrors };
+  } catch (err) {
+    return { group: "return", file, mode, dt: "?", result: "TIMEOUT_OR_ERR", msg: err.message.slice(0, 120), retry: "n/a", pageErrors };
+  } finally {
+    await context.close();
+    proxy.close();
+  }
+}
+
+async function runPool(tasks, concurrency) {
+  const results = [];
+  let idx = 0;
+  async function worker() {
+    while (idx < tasks.length) {
+      const i = idx++;
+      const res = await tasks[i]();
+      results[i] = res;
+      const flag =
+        res.result === "TIMEOUT_OR_ERR" ||
+        res.result === "UNEXPECTED_ACTIVE" ||
+        res.result === "prepared" ||
+        res.result === "unavailable" ||
+        (res.retry !== "ok" && res.retry !== "n/a") ||
+        res.pageErrors.length > 0
+          ? " <<<< CHECK"
+          : "";
+      console.log(
+        `${res.group} | ${res.file} | ${res.mode} | ${res.dt}s | ${res.result} | retry=${res.retry} | errs=${res.pageErrors.length} | ${res.msg}${flag}`,
+      );
+    }
+  }
+  await Promise.all(Array.from({ length: concurrency }, worker));
+  return results;
+}
+
+const which = process.argv[2] || "all";
+const browser = await chromium.launch();
+try {
+  const tasks = [];
+  const modes = which === "fast" ? FAULTS_FAST : which === "stall" ? FAULTS_STALL : [...FAULTS_FAST, ...FAULTS_STALL];
+  for (const file of START_FILES) {
+    for (const mode of modes) tasks.push(() => runStartCase(browser, file, mode));
+  }
+  for (const file of RETURN_FILES) {
+    for (const mode of modes) tasks.push(() => runReturnCase(browser, file, mode));
+  }
+  await runPool(tasks, 4);
+} finally {
+  await browser.close();
+}
