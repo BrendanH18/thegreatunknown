@@ -204,8 +204,9 @@ it('pauses through pending validation, wakes on an accepted row and ignores supe
 it('interrupts stalled worker requests and distinguishes retirement from a timeout', async () => {
   clock()
   const source: MapDecoder = {
-    decode: (_layer, signal) =>
+    decode: (_layer, signal, _resolution, progress) =>
       new Promise((_, reject) => {
+        progress!()
         signal.addEventListener('abort', () => reject(signal.reason), { once: true })
       }),
     stats: () => ({}),

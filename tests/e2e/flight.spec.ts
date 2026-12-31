@@ -1,4 +1,7 @@
 import { execFileSync } from 'node:child_process'
+import { createServer, request } from 'node:http'
+import type { AddressInfo } from 'node:net'
+import { buffer } from 'node:stream/consumers'
 import { expect, test, type Page } from '@playwright/test'
 
 test('real orbit, controlled burn, chart selection and recovery', async ({ page }, info) => {
@@ -115,6 +118,55 @@ test('waiting for slow Earth imagery is distinct from a failed launch', async ({
   await expect(retry).toBeHidden()
   await expect(page.locator('#retry')).toBeHidden()
   await expect(page.locator('#space')).toBeFocused()
+})
+
+test('Earth imagery may arrive slowly for longer than any one silence', async ({
+  page,
+  baseURL,
+}) => {
+  test.setTimeout(90000)
+  // A route can only answer in one piece. Serve the game through a local
+  // server that drips the cloud map and passes everything else along.
+  const seconds = 28
+  const server = createServer((incoming, response) => {
+    const { url = '/', headers } = incoming
+    const upstream = request(
+      new URL(url, baseURL),
+      { headers: { ...headers, host: new URL(baseURL!).host } },
+      async (answer) => {
+        response.writeHead(answer.statusCode!, answer.headers)
+        if (!url.endsWith('/earth/cloud.webp')) return answer.pipe(response)
+        const file = await buffer(answer)
+        const size = Math.ceil(file.length / seconds)
+        let sent = 0
+        const drip = setInterval(() => {
+          response.write(file.subarray(sent, (sent += size)))
+          if (sent < file.length) return
+          clearInterval(drip)
+          response.end()
+        }, 1000)
+        response.on('close', () => clearInterval(drip))
+      },
+    )
+    upstream.on('error', () => response.destroy())
+    upstream.end()
+  })
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+  const { port } = server.address() as AddressInfo
+  try {
+    const requested = page.waitForRequest('**/worlds/earth/cloud.webp')
+    await page.goto(`http://127.0.0.1:${port}/play?mode=sol`, { waitUntil: 'domcontentloaded' })
+    await requested
+    const start = Date.now()
+    const outcome = page.locator('body[data-flight=active], #retry:visible').first()
+    await expect(outcome).toBeAttached({ timeout: 60000 })
+    await expect(page.locator('body')).toHaveAttribute('data-flight', 'active')
+    // Guard the premise. Both old limits ended before this.
+    expect(Date.now() - start).toBeGreaterThan(26000)
+  } finally {
+    server.closeAllConnections()
+    server.close()
+  }
 })
 
 // Leave while the opening is still waiting for its cloud layer.

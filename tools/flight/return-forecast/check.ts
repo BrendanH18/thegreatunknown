@@ -1,3 +1,4 @@
+import { stallLimit } from '../../../src/core/stall'
 import type { Live, Publication } from '../flying-return'
 import { same } from '../earth-support/rig'
 import { prefix } from './prefix'
@@ -5,7 +6,11 @@ import { forecastLimit } from './size'
 import type { Request, Answer, Failure } from './route'
 
 export type Program = Readonly<{ url: string; size: number; sha: string }>
-type Read = (stream: ReadableStream<Uint8Array>, size: number) => Promise<Uint8Array>
+type Read = (
+  stream: ReadableStream<Uint8Array>,
+  size: number,
+  progress?: () => void,
+) => Promise<Uint8Array>
 let serial = 0
 
 export function decision(reply: Answer | Failure, source: Publication, id: number) {
@@ -36,12 +41,13 @@ export function decision(reply: Answer | Failure, source: Publication, id: numbe
   return true
 }
 
-async function program(spec: Program, read: Read, signal: AbortSignal) {
+async function program(spec: Program, read: Read, signal: AbortSignal, progress: () => void) {
   if (!Number.isSafeInteger(spec.size) || spec.size <= 0 || spec.size > forecastLimit)
     throw Error('Invalid forecast size')
   const response = await fetch(spec.url, { signal, redirect: 'error', credentials: 'omit' })
   if (!response.ok || !response.body) throw Error('Forecast unavailable')
-  const code = await read(response.body, spec.size)
+  progress()
+  const code = await read(response.body, spec.size, progress)
   signal.throwIfAborted()
   const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', code.slice()))
   if (Array.from(hash, (b) => b.toString(16).padStart(2, '0')).join('') !== spec.sha)
@@ -101,13 +107,15 @@ export async function evaluate(
   spec: Program,
   read: Read,
 ) {
-  const until = new AbortController()
-  const job = AbortSignal.any([signal, until.signal])
-  const timer = setTimeout(() => until.abort(), 20000)
+  // The calculation gets the whole limit after the last byte arrives.
+  const limit = stallLimit(20000)
+  const job = AbortSignal.any([signal, limit.signal])
   try {
     job.throwIfAborted()
     const inputs = prefix(live, opening)
-    const script = await program(spec, read, job)
+    const script = await program(spec, read, job, limit.touch).catch((error: unknown) => {
+      throw limit.reason(error)
+    })
     const safe = await solve(script, { id: ++serial, opening, inputs, mask }, job)
     job.throwIfAborted()
     const current = prefix(live, opening)
@@ -115,6 +123,6 @@ export async function evaluate(
       throw Error('Orbit changed')
     return safe
   } finally {
-    clearTimeout(timer)
+    limit.clear()
   }
 }

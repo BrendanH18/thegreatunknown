@@ -4,6 +4,7 @@ import { limit, prefix, watch } from '../return-forecast/prefix'
 import { evaluate, type Program } from '../return-forecast/check'
 import './transfer.css'
 import '../orbit-notice/notice.css'
+import { ConnectionError } from '../../../src/core/stall'
 import type { Session } from '../../../src/core/contracts'
 import { leaveSpot } from '../../../src/core/flightStart'
 import type { Width } from '../../../src/render/uploads/earthLoansBudget'
@@ -121,7 +122,7 @@ export function mount(stop: () => void, signal: AbortSignal) {
   controller = install(stop, signal)
 }
 
-async function bounded(stream: ReadableStream<Uint8Array>, size: number) {
+async function bounded(stream: ReadableStream<Uint8Array>, size: number, progress?: () => void) {
   const out = new Uint8Array(size)
   let offset = 0,
     complete = false
@@ -133,6 +134,7 @@ async function bounded(stream: ReadableStream<Uint8Array>, size: number) {
       if (chunk.value.byteLength > size - offset) throw Error('Terrain too large')
       out.set(chunk.value, offset)
       offset += chunk.value.byteLength
+      progress?.()
     }
     if (offset !== size) throw Error('Truncated terrain')
     complete = true
@@ -362,9 +364,11 @@ function install(stop: (() => void) | undefined, signal: AbortSignal) {
     pending = undefined
     show(
       'refused',
-      reason instanceof TerrainError
-        ? reason.message + '. Orbit retained.'
-        : 'Descent checks could not finish. Your orbit is paused. Retry or go back.',
+      reason instanceof ConnectionError
+        ? reason.message + '. Your orbit is paused. Check the connection, then try again.'
+        : reason instanceof TerrainError
+          ? reason.message + '. Orbit retained.'
+          : 'Descent checks could not finish. Your orbit is paused. Retry or go back.',
       'Try again',
     )
   }
@@ -417,7 +421,7 @@ function install(stop: (() => void) | undefined, signal: AbortSignal) {
       if (!ready) {
         if (!displayFailed()) return failed()
         return unavailable(
-          'Descent view unavailable. Check your autosave in Flights before restarting.',
+          'Descent view unavailable. Check your connection, and your autosave in Flights, before restarting.',
         )
       }
       info.textContent = 'Checking maps and flight systems…'

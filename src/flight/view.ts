@@ -507,7 +507,8 @@ export async function openView(
     // Use the hidden submission that requests Earth, before the texture
     // wait. A separate fourth draw can block on the driver queue.
     draw(plumePreview(play.update(0, 0)), 0)
-    const start = performance.now()
+    let start = performance.now()
+    let arrived = decoder?.stats().progress
     const earthStatus = () => gpu.earth?.stats().status
     const drawLoadingView = () => draw(play.read(), 0)
     let transferred: boolean | Promise<void> = false
@@ -516,6 +517,12 @@ export async function openView(
       play.read().flight.primary.body.id === 'earth' &&
       earthStatus() !== 'ready'
     ) {
+      // The decoder ends a stalled download. Never expire one still arriving.
+      const latest = decoder?.stats().progress
+      if (latest !== arrived) {
+        arrived = latest
+        start = performance.now()
+      }
       if (
         (!earthRequested && !ticket.preview) ||
         earthStatus() === 'failed' ||

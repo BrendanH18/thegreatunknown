@@ -1,4 +1,5 @@
 import type { Star } from '../../../src/core/contracts'
+import type { StallLimit } from '../../../src/core/stall'
 import type { decodeCatalogue } from '../../../src/universe/catalogue'
 
 // One private lane on the receiving job pool. No changes to the seed,
@@ -47,7 +48,7 @@ export function moduleCheck(load: () => Promise<{ decodeCatalogue: Decode }>) {
 }
 const checkModule = moduleCheck(() => import('../../../src/universe/catalogue.ts'))
 
-async function download(signal: AbortSignal) {
+async function download(signal: AbortSignal, progress: () => void) {
   const url = new URL('/catalogue/hyg-4.4.bin', location.origin)
   const response = await fetch(url, {
     signal,
@@ -72,6 +73,7 @@ async function download(signal: AbortSignal) {
     void response.body?.cancel().catch(() => {})
     throw Error('Unavailable HYG response')
   }
+  progress()
   const reader = response.body.getReader()
   const data = new Uint8Array(bytes)
   let used = 0,
@@ -85,6 +87,7 @@ async function download(signal: AbortSignal) {
         throw Error('Invalid HYG length')
       data.set(chunk.value, used)
       used += chunk.value.length
+      progress()
     }
     done = true
   } finally {
@@ -118,7 +121,13 @@ export function holdCatalogue() {
     decode = image = undefined
     lifetime.abort()
   }
-  async function prepare(key: object, request: AbortSignal, source: AbortSignal) {
+  // The caller owns the limit and shares it with its other downloads.
+  async function prepare(
+    key: object,
+    request: AbortSignal,
+    source: AbortSignal,
+    limit: StallLimit,
+  ) {
     if (publication || lifetime.signal.aborted) throw Error('Used catalogue hold')
     source.throwIfAborted()
     request.throwIfAborted()
@@ -127,23 +136,17 @@ export function holdCatalogue() {
     owner = source
     source.addEventListener('abort', dispose, { once: true })
     request.addEventListener('abort', dispose, { once: true })
-    const end = performance.now() + 12000
-    const timer = setTimeout(dispose, 12000)
-    const signal = lifetime.signal
+    const signal = AbortSignal.any([lifetime.signal, limit.signal])
     try {
       const fn = await checkModule(signal)
       signal.throwIfAborted()
-      if (performance.now() >= end) throw Error('Late catalogue module')
-      const blob = await download(signal)
+      const blob = await download(signal, limit.touch)
       signal.throwIfAborted()
-      if (performance.now() >= end) throw Error('Late catalogue data')
       decode = fn
       image = blob
     } catch (error) {
       dispose()
       throw error
-    } finally {
-      clearTimeout(timer)
     }
   }
   function seal(key: object, request: AbortSignal, source: AbortSignal) {

@@ -1,6 +1,25 @@
 import { visualEntry } from '../ready-receiver/entry'
 import { recovery } from '../orbit-transfer/recovery'
 let flightStyles
+
+// Discard the bytes. This only warms the browser's cache for the import
+// below, which still decides whether the library is usable.
+async function download(signal, progress) {
+  const response = await fetch(__CONTACT__.url, { signal })
+  // A failed import is final for this page. Refuse a server error before it.
+  if (!response.ok || !response.body) {
+    void response.body?.cancel().catch(() => {})
+    throw Error('Landing library unavailable')
+  }
+  progress()
+  const reader = response.body.getReader()
+  try {
+    while (!(await reader.read()).done) progress()
+  } finally {
+    reader.releaseLock()
+  }
+}
+
 const view = visualEntry(async () => {
   // Vite may install the destination's styles before resolving this import.
   flightStyles = document.head.querySelectorAll('link[rel=stylesheet],style')
@@ -14,11 +33,11 @@ const view = visualEntry(async () => {
   if (library.contactSetting !== setting || typeof library.openEarthSequence !== 'function')
     throw Error('Invalid landing library')
   return display
-})
+}, download)
 export const checkDisplay = view.check
 export const displayFailed = view.failed
 import { reserve } from '../landing-owner/index.ts'
-/* global __CONTACT__,console,document */
+/* global __CONTACT__,console,document,fetch */
 const matched = new WeakMap()
 let opening
 // The controller already acquired this exact guide. Its underlying source

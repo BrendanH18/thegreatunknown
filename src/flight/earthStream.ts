@@ -48,27 +48,36 @@ export async function nextEarthWake(transferred: boolean | Promise<void>) {
   })
 }
 
-// Reuse the worker across view swaps. A layer's deadline also bounds time
-// spent waiting behind a previous view, including background promotion.
-export function earthDecoder(source = createMapDecoder(), deadline = 20000): MapDecoder {
+// Reuse the worker across view swaps. The limit counts time without new
+// bytes and starts with the layer's own turn, so neither a slow connection
+// nor a place in the queue can expire a map that is still on its way.
+export function earthDecoder(source = createMapDecoder(), silence = 20000): MapDecoder {
   let timedOut = 0
+  let progress = 0
   return {
     async decode(layer, owner, resolution) {
       const timer = new AbortController()
-      const handle = setTimeout(() => {
-        timedOut++
-        timer.abort(new DOMException('Earth map unavailable', 'TimeoutError'))
-      }, deadline)
+      let handle: ReturnType<typeof setTimeout> | undefined
       const signal = AbortSignal.any([owner, timer.signal])
+      function arrived() {
+        progress++
+        clearTimeout(handle)
+        if (signal.aborted) return
+        handle = setTimeout(() => {
+          timedOut++
+          timer.abort(new DOMException('Earth map unavailable', 'TimeoutError'))
+        }, silence)
+      }
       try {
-        const image = await source.decode(layer, signal, resolution)
+        const image = await source.decode(layer, signal, resolution, arrived)
         signal.throwIfAborted()
+        progress++
         return image
       } finally {
         clearTimeout(handle)
       }
     },
-    stats: () => ({ ...source.stats(), timedOut }),
+    stats: () => ({ ...source.stats(), timedOut, progress }),
     dispose: () => source.dispose(),
   }
 }

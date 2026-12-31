@@ -18,6 +18,17 @@ function transfer() {
     workerStart,
   }
 }
+// A slow connection delivers many small chunks. The page only needs to
+// know that bytes still arrive, so report at most once a second.
+function reporter() {
+  let last = -Infinity
+  return () => {
+    const now = performance.now()
+    if (now - last < 1000) return
+    last = now
+    scope.postMessage({ progress: true })
+  }
+}
 scope.onmessageerror = () => {
   scope.postMessage({ error: 'Unreadable layer request' })
 }
@@ -30,8 +41,8 @@ scope.onmessage = async ({ data }) => {
     if (measure) performance.clearResourceTimings?.()
     const image =
       typeof data === 'string'
-        ? await decodeMap(data)
-        : await decodeMap(data.layer, measure ? undefined : data.bytes, data.resolution)
+        ? await decodeMap(data, undefined, undefined, reporter())
+        : await decodeMap(data.layer, measure ? undefined : data.bytes, data.resolution, reporter())
     scope.postMessage(
       measure ? { ...image, timing: transfer() } : image,
       image.levels.map((level) => level.buffer),
