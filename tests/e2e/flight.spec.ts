@@ -131,8 +131,8 @@ test('Earth imagery may arrive slowly for longer than any one silence', async ({
   const server = createServer((incoming, response) => {
     const { url = '/', headers } = incoming
     const upstream = request(
-      new URL(url, baseURL),
-      { headers: { ...headers, host: new URL(baseURL!).host } },
+      baseURL!,
+      { path: url, headers: { ...headers, host: new URL(baseURL!).host } },
       async (answer) => {
         response.writeHead(answer.statusCode!, answer.headers)
         if (!url.endsWith('/earth/cloud.webp')) return answer.pipe(response)
