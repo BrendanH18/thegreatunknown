@@ -39,6 +39,21 @@ An extra spacing check on repeated presses found that **Rate stays on**
 uses more of the button than the first hint. Both lines were readable in
 the 320 px Chrome capture. No game code or layout changed.
 
+## First hosted run
+
+[Chromium group 1](https://github.com/BrendanH18/thegreatunknown/actions/runs/53088251789/job/164393572759)
+finished its tests in 27.2 minutes. Two assertions failed. The Autopilot
+reminder had disappeared by the phone check, and ten rapid presses lit
+Thrust for 512 ms against a 500 ms limit.
+
+Use the existing flight clock on reload to check the reminder five seconds
+into the flight and its expiry by eleven seconds. Keep the real tap and
+fuel check. For the synthetic burst, use Playwright's clock to check that
+Thrust stays lit at 99 ms and goes out at 100 ms.
+
+Both cases passed on Chromium on `bx_ak3f443r`, first alone and then
+three times with two workers. Both passed on Chrome and WebKit on
+`bx_gukspx73`. All 95 related unit tests passed.
+
 The distribution depends on file order and test counts. Check it again
-when adding long suites or updating Playwright. Only a hosted run can
-confirm the time on GitHub's runners.
+when adding long suites or updating Playwright.

@@ -2170,4 +2170,6 @@ The first Chrome and Chromium groups hit the 45-minute job limit on
 `2bb254b2`. The [CI repair](tasks/ops/ci-shards/HANDOFF.md) splits each
 browser into seven groups and reads the temporary thrust advice when the
 switch is pressed. Playwright listed every case once across the new groups.
-Hosted timings are still unverified.
+The first Chromium group ran its tests in 27.2 minutes. Two timing checks
+failed there. Both passed on all three browsers on Boat after controlling
+the clock for the phone resize and rapid taps.
