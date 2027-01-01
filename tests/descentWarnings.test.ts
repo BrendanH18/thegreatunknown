@@ -1,18 +1,145 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import type { Ship } from '../src/core/contracts'
-import { arrivalTime, circularStart } from '../src/flight/arrival'
+import { arrivalTime, arrive, circularStart } from '../src/flight/arrival'
 import { nearSurfaceStart } from '../src/flight/landingStart'
+import { flightWarning } from '../src/game/guide'
+import { planMeeting } from '../src/physics/meeting'
+import { makePort } from '../src/physics/ports'
 import { createFlightAlert } from '../src/ui'
 import { solarSystem } from '../src/universe'
+import { cockpit } from './autopilot/flight'
 import { openJourney } from './fixtures/journey'
 
 const system = solarSystem()
+const earth = system.bodies.find((b) => b.id === 'earth')!
 const moon = system.bodies.find((b) => b.id === 'moon')!
 const dt = 1 / 60
 const cleanup: (() => void)[] = []
 afterEach(() => {
   for (const close of cleanup.splice(0)) close()
   vi.unstubAllGlobals()
+})
+
+it.each([
+  { body: earth, target: 'earth', fuel: 18000, tow: true, react: 2 },
+  // The game itself suggests this target after the first survey.
+  { body: earth, target: 'moon', fuel: 18000, tow: true, react: 1 },
+  { body: moon, target: 'moon', fuel: 4178, tow: false, react: 2 },
+  { body: moon, target: 'moon', fuel: 1600, tow: true, react: 2 },
+])(
+  'gives a manual pilot at $body.name for $target with $fuel kg time to cut thrust and get a station quote',
+  ({ body, target, fuel, tow, react }) => {
+    const start =
+      body === earth
+        ? arrive(body, false)
+        : { ship: circularStart(body, arrivalTime, 108_000, 0, 0, 90), time: arrivalTime }
+    start.ship.fuel = fuel
+    const { t, play, ship, close } = openJourney(system, 1, 'sol', start)
+    cleanup.push(close)
+    const alert = createFlightAlert()
+    play.dispatch({ type: 'target', id: target })
+    play.dispatch({ type: 'hold', hold: 'prograde' })
+    for (let i = 0; i < 16 / dt; i++) play.step(dt)
+    play.dispatch({ type: 'control', axis: 'throttle', value: 1 })
+    let warned = 0
+    for (let i = 1; i <= 250 / dt; i++) {
+      play.step(dt)
+      const hud = alert(play.present(1, dt), false, null)
+      const f = t.current()
+      if (f.orbit.apoapsis === null || f.orbit.apoapsis >= f.primary.soi) break
+      if (!warned && hud.warning === `Leaving ${body.name} · Cut engine`) {
+        // A routine orbit raise (including the lesson's first 10 m/s) is safe.
+        expect(i * dt).toBeGreaterThan(body === earth ? 200 : 10)
+        expect(hud.message).toBe('')
+        expect(hud.critical).toBe(true)
+        // A path that only just reaches the Moon is still the pilot's business.
+        if (target !== body.id) expect(f.orbit.apoapsis).toBeGreaterThan(420e6)
+        warned = i
+      }
+      if (warned && i === warned + react / dt) {
+        play.dispatch({ type: 'control', axis: 'throttle', value: 0 })
+        play.step(dt)
+        expect(alert(play.present(1, dt), false, null).warning).toBeUndefined()
+        const port = makePort(system, body.id)!
+        const quote = planMeeting(system, port, ship, t.current().time, 0)
+        if (!quote.ok) throw Error(quote.message)
+        expect(!!quote.trip.tow).toBe(tow)
+        return
+      }
+    }
+    throw Error('Left tow range without time to react')
+  },
+  30_000,
+)
+
+it('warns until the engine stops, not only until the tow is lost', () => {
+  const { t, play, close } = openJourney(system, 1, 'sol', arrive(earth, false))
+  cleanup.push(close)
+  const alert = createFlightAlert()
+  const read = (deck = false) => alert(play.present(1, dt), deck, null).warning
+  const thrust = (value: number) => {
+    play.dispatch({ type: 'control', axis: 'throttle', value })
+    play.step(dt)
+  }
+  const leaving = 'Leaving Earth · Cut engine'
+  play.dispatch({ type: 'target', id: 'moon' })
+  play.dispatch({ type: 'hold', hold: 'prograde' })
+  for (let i = 0; i < 16 / dt; i++) play.step(dt)
+  thrust(1)
+  for (let i = 0; i < 250 / dt && read() !== leaving; i++) play.step(dt)
+  for (let i = 0; i < 20 / dt; i++) {
+    play.step(dt)
+    expect(read()).toBe(leaving)
+  }
+  expect(t.current().orbit.apoapsis).toBeNull()
+  // The landing deck has its own warnings.
+  expect(read(true)).toBeUndefined()
+  expect(read()).toBe(leaving)
+  // A pause cuts the engine, and the flight goes on before the next press.
+  play.dispatch({ type: 'pause' })
+  expect(read()).toBeUndefined()
+  play.dispatch({ type: 'pause' })
+  play.step(dt)
+  expect(read()).toBeUndefined()
+  thrust(1)
+  expect(read()).toBe(leaving)
+  thrust(0)
+  expect(read()).toBeUndefined()
+}, 30_000)
+
+it('raises no false impact alarm on the Autopilot trip to the Moon', () => {
+  const c = cockpit()
+  const alert = createFlightAlert()
+  c.engage({ program: 'transfer', targetId: 'moon' })
+  let falling = 0
+  for (let i = 0; i < 90_000 && c.display().engaged; i++) {
+    if (i % 60 === 0) c.dispatch({ type: 'warp', factor: 100_000 })
+    c.step()
+    const session = c.play.read()
+    if (!c.display().engaged) break
+    // Close to the Moon the orbit around Earth alone would hit the ground.
+    if (flightWarning(session.flight)?.startsWith('Impact risk')) falling++
+    expect(alert(session, false, null).warning).toBeUndefined()
+  }
+  expect(falling).toBeGreaterThan(0)
+  expect(c.last()).toMatch(/^In orbit .* at Moon$/)
+}, 60_000)
+
+it('keeps low and empty fuel ahead of Scan Earth through a burn and release', () => {
+  const start = arrive(earth, false)
+  start.ship.fuel = 55
+  const { play, close } = openJourney(system, 1, 'sol', start)
+  cleanup.push(close)
+  const alert = createFlightAlert()
+  const read = () => alert(play.present(1, dt), false, null)
+  play.dispatch({ type: 'control', axis: 'throttle', value: 1 })
+  play.step(dt)
+  expect(read().warning).toContain('Low fuel')
+  for (let i = 0; i < 2 / dt; i++) play.step(dt)
+  expect(read().warning).toContain('Fuel empty')
+  play.dispatch({ type: 'control', axis: 'throttle', value: 0 })
+  play.step(dt)
+  expect(read().warning).toBe('Fuel empty · Flights → Space stations')
 })
 
 function fly(start: { ship: Ship; time: number }) {
@@ -135,6 +262,14 @@ async function nearMoon(vertical: number) {
   run.deck.command({ type: 'close' })
   return run
 }
+
+it('explains a refused heading hold while hovering on low fuel', async () => {
+  const { play, ship, tick } = await nearMoon(0)
+  ship.fuel = 1500
+  tick()
+  play.dispatch({ type: 'hold', hold: 'prograde' })
+  expect(tick().message).toContain('Heading holds off')
+})
 
 it.each([-0.7, -0.8, -2, -3])(
   'warns about the requested Rate of %s m/s, even while coasting',

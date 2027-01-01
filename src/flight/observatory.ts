@@ -3,6 +3,7 @@ import type { Key } from '../observatory/contracts'
 import type { StationSky } from '../observatory/stationSky'
 import { skyRetention } from '../universe/skyRetention'
 import type { createActions } from './actions'
+import { autopilotFirst } from './autopilot'
 import type { Ticks } from './ticks'
 
 interface Panel {
@@ -42,9 +43,11 @@ export function flightObservatory(
   function open(key?: Key) {
     if (disposed || panel || document.hidden || actions.read().panel !== 'flight') return
     if (ticks.autopilot?.busy)
-      return actions.note('Disengage the autopilot before opening the Observatory', 'alert')
+      return actions.refuse(
+        autopilotFirst(ticks.autopilot.display, 'before opening the Observatory'),
+      )
     if (ticks.planning.display.guidance)
-      return actions.note('Abort the active burn before opening the Observatory', 'alert')
+      return actions.refuse('Abort the active burn before opening the Observatory')
     if (ticks.destroyed || ticks.contact) return actions.note('Flight ended', 'alert')
     idle.cancel()
     paused = ticks.nav.paused

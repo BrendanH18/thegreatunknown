@@ -1,8 +1,10 @@
 import type { MissionBoard, MissionBrief, MissionCommand, MissionPanel } from '../core/contracts'
 import { missionPlans, rankFor, ranks, reportLimit, sameMission } from '../core/missions'
 import { missionPatch, rankPatch } from './missionArt'
+import { adaptAutopilotPath, attachScrollCue, onAutopilotPathChange } from './readings'
 import { tabCycle } from './tabCycle'
 import styles from './missionPanel.css?inline'
+import cueStyles from './scrollCue.css?inline'
 
 const sections = ['Active', 'Board', 'Returns', 'Reports', 'Rank'] as const
 type Section = (typeof sections)[number]
@@ -24,7 +26,8 @@ const template = `
     <div class="outlook"></div>
   </aside>
   <article tabindex="0"></article>
-</div>`
+</div>
+<div class="scrollCue" aria-hidden="true" hidden>More ↓</div>`
 
 function node<K extends keyof HTMLElementTagNameMap>(tag: K, text = '', className = '') {
   const item = document.createElement(tag)
@@ -117,7 +120,7 @@ function briefing(brief: MissionBrief, section: Section) {
   hero.append(missionPatch(kind, bodyId), title)
   body.append(hero)
   if (brief.filed !== undefined) body.append(node('p', 'Filed ' + filed(brief.filed)))
-  body.append(node('p', result || brief.description, 'summary'))
+  body.append(node('p', adaptAutopilotPath(result || brief.description), 'summary'))
   const list = node('ol')
   steps.forEach((step, index) => {
     const done = index < completed
@@ -129,8 +132,8 @@ function briefing(brief: MissionBrief, section: Section) {
     marker.ariaLabel = done ? 'Completed' : 'Step ' + (index + 1)
     const text = node('div')
     text.append(node('strong', step.label))
-    if (step.detail) text.append(node('p', step.detail, 'reading'))
-    if (current && step.hint) text.append(node('p', step.hint))
+    if (step.detail) text.append(node('p', adaptAutopilotPath(step.detail), 'reading'))
+    if (current && step.hint) text.append(node('p', adaptAutopilotPath(step.hint)))
     row.append(marker, text)
     list.append(row)
   })
@@ -145,7 +148,7 @@ export function createMissionPanel(
   const modal = node('dialog', '', 'mission-office')
   modal.ariaLabel = 'Missions'
   modal.innerHTML = template
-  modal.prepend(node('style', styles))
+  modal.prepend(node('style', styles + cueStyles))
   const back = modal.querySelector<HTMLButtonElement>('header button')!
   const nav = modal.querySelector('nav')!
   const status = modal.querySelector<HTMLElement>('.notice')!
@@ -156,6 +159,15 @@ export function createMissionPanel(
   const pager = aside.querySelector('footer')!
   const [prev, next] = pager.querySelectorAll('button')
   const article = modal.querySelector('article')!
+  const lifetime = new AbortController()
+  const scrollCue = attachScrollCue(
+    article,
+    modal.querySelector<HTMLElement>('.scrollCue')!,
+    lifetime.signal,
+  )
+  onAutopilotPathChange(() => {
+    if (modal.open && !disposed && selected && section !== 'Rank') showBrief()
+  }, lifetime.signal)
   const empty: MissionBoard = {
     active: null,
     merit: 0,
@@ -270,6 +282,7 @@ export function createMissionPanel(
     const brief = briefing(selected, section)
     brief.append(actions(selected))
     article.append(brief)
+    scrollCue.refresh()
     if (action) {
       const control = [...article.querySelectorAll('button')].find(
         (item) => item.textContent === action,
@@ -394,6 +407,7 @@ export function createMissionPanel(
     if (section === 'Rank') {
       article.ariaLabel = 'Rank progression'
       article.replaceChildren(progression(merit))
+      scrollCue.refresh()
     } else if (section === 'Active') {
       selected = active!
       showBrief()
@@ -468,6 +482,8 @@ export function createMissionPanel(
     stats: () => ({ open: modal.open, section, page, count: rows.length }),
     dispose() {
       disposed = true
+      lifetime.abort()
+      scrollCue.dispose()
       clearTimeout(timer)
       modal.close()
       modal.remove()

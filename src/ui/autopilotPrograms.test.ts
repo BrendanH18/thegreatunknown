@@ -34,7 +34,9 @@ import {
   speed,
   stationDeparture,
   suggestAltitude,
+  timeToFly,
   titleOf,
+  whereabouts,
   type Local,
 } from './autopilotPrograms'
 
@@ -66,6 +68,20 @@ function orbiting(id: string, height: number, factor = 1, target: string | null 
   const velocity = { x: rise * speed, y: factor * speed, z: 0 }
   return local(id, { position: { x: r, y: 0, z: 0 }, velocity }, target)
 }
+
+it('describes the flight with the clearance the other instruments use', () => {
+  const hover = orbiting('moon', -896, 0.01)
+  expect(whereabouts(hover)).toBe('Suborbital over Moon · -896.0\u00a0m up')
+  expect(whereabouts({ ...hover, clearance: 25 })).toBe('Suborbital over Moon · 25.0\u00a0m AGL')
+  const landed = { ...hover, clearance: 8, ship: { ...hover.ship, landed: true } }
+  expect(whereabouts(landed)).toBe('Landed on Moon')
+  // Straight up and out of the Moon's reach, so there is no suborbital arc.
+  const climb = orbiting('moon', 50_000, 0.1, null, 1.6)
+  expect(whereabouts(climb)).toBe('Leaving Moon · 50.0\u00a0km up')
+  expect(whereabouts(orbiting('moon', 50_000, 0.1, null, -1.6))).toContain('Suborbital over')
+  expect(whereabouts(orbiting('moon', 50_000))).toMatch(/^Moon orbit · Pe.* · Ap/)
+  expect(whereabouts(orbiting('moon', 50_000, 1.5))).toMatch(/^Passing Moon · Pe/)
+})
 
 const names = (flight: Local) =>
   Object.fromEntries(destinations(flight).map((g) => [g.title, g.bodies.map((b) => b.name)]))
@@ -322,9 +338,11 @@ describe('programs that cannot help now', () => {
   })
   it('descends only from a low, closed orbit', () => {
     expect(blocked('descend', orbiting('moon', 1e5, 1.2))).toBe(
-      'Lower the orbit first · below 313 km',
+      'Lower the high point first · below 313 km',
     )
-    expect(blocked('descend', orbiting('tethys', 80e3))).toBe('Lower the orbit first · below 75 km')
+    expect(blocked('descend', orbiting('tethys', 80e3))).toBe(
+      'Lower the high point first · below 75 km',
+    )
     expect(blocked('descend', orbiting('moon', 1e5, 1.5))).toBe('Enter orbit first')
     expect(blocked('ascend', orbiting('moon', 1e5, 1.5))).toBe('Enter orbit first')
   })
@@ -467,6 +485,41 @@ it('reads times and speeds at every scale', () => {
   ])
   expect(duration(NaN)).toBe('—')
   expect([3142.6, 4.25, 0].map(speed)).toEqual(['3,143 m/s', '4.3 m/s', '0 m/s'])
+})
+
+describe('real time in the Autopilot quote', () => {
+  const flight = orbiting('earth', 400_000)
+  const legs = [
+    { label: 'Leave Earth', deltaV: 3500, time: 8e6 },
+    { label: 'Capture at Mars', deltaV: 1800, time: 32e6 },
+    { label: 'Corrections', deltaV: 50, time: null },
+    { label: 'Steering reserve', deltaV: 25, time: null },
+  ]
+  const trip = { legs, deltaV: 5375, arrival: 32e6, summary: '' }
+
+  it('prices the lighter second burn, default coasts and seven minutes for corrections', () => {
+    expect(timeToFly(flight, 'transfer', trip, 0)).toBe('13–21 min')
+    expect(timeToFly(flight, 'transfer', trip, 3)).toBe('14–22 min')
+    expect(flight.ship.fuel).toBe(18_000)
+  })
+
+  it('counts nearby waits at 1× and does not charge for steering', () => {
+    const legs = [
+      { label: 'Burn 1', deltaV: 5, time: 105 },
+      { label: 'Steering reserve', deltaV: 25, time: null },
+    ]
+    const plan = { legs, deltaV: 30, arrival: 105.25, summary: '' }
+    expect(timeToFly(flight, 'plan', plan, 0)).toBe('1–2 min')
+    const coast = [{ label: 'Coast to apoapsis', deltaV: 0, time: 2500 }]
+    expect(timeToFly(flight, 'coast', { ...plan, legs: coast }, 0)).toBe('Under 1 min')
+  })
+
+  it('omits estimates for live steering, doubtful capture or missing burn times', () => {
+    expect(timeToFly(flight, 'descend', trip, 0)).toBe('')
+    expect(timeToFly(flight, 'ascend', trip, 0)).toBe('')
+    expect(timeToFly(flight, 'transfer', { ...trip, captureRisk: true }, 0)).toBe('')
+    expect(timeToFly(flight, 'transfer', { ...trip, legs: legs.slice(2) }, 0)).toBe('')
+  })
 })
 
 it('describes the running program', () => {

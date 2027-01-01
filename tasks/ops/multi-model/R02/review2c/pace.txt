@@ -1,0 +1,140 @@
+2cb99ce1    Deimos 390 × 844. Recovered guest fixture. 1.90 m/s down at first 0.13 m on HUD.
+See tests/lunar/clock.ts. Input clock ticks are 1/60 s. UI updates at intervals, so matching a mode can overshoot the transition.
+For paired runs below the engine steps at 1/60 s. Each input interval calls pacedSteps. At hit +42 input ticks keep holding or lift, then select Pace. Release after 60 input ticks of free flight.
+The ship comes from tests/fixtures/archive/deimos-approach.txt. openJourney, seeded Sandbox and the ordinary landing map and controls are in use.
+
+Pace   Held     Event  wallTick  phase     pace  frame  simElapsed(s)  gap(m)    vertical(m/s)   throttle  fuel(kg)  warp
+   1   True     down   1315   contact   1   deimos   21.9   0.134   -1.903   0   18000   1
+   1   True     hit   1316   contact   1   deimos   21.933   0.079   -0.005   0   17998.352   1
+   1   True     pace   1358   contact   1   deimos   22.617   0.195   0.165   0   17998.352   1
+   1   True     clear   3957   free   1   deimos   65.95   5.075   0.058   0   17998.352   1
+   1   True     +16   3973   free   1   deimos   66.217   5.411   2.436   1   17985.168   1
+   1   True     +60   4017   free   1   deimos   66.95   9.66   8.967   1   17948.911   1
+   1   True     +96   4053   free   1   deimos   67.55   15.093   8.967   0   17948.911   1
+
+   1   False    down   1315   contact   1   deimos   21.9   0.134   -1.903   0   18000   1
+   1   False    hit   1316   contact   1   deimos   21.933   0.079   -0.005   0   17998.352   1
+   1   False    pace   1358   contact   1   deimos   22.617   0.195   0.165   0   17998.352   1
+   1   False    clear   3957   free   1   deimos   65.95   5.075   0.058   0   17998.352   1
+   1   False    +16   3973   free   1   deimos   66.217   5.091   0.057   0   17998.352   1
+   1   False    +60   4017   free   1   deimos   66.95   5.133   0.055   0   17998.352   1
+   1   False    +96   4053   free   1   deimos   67.55   5.167   0.054   0   17998.352   1
+
+   4   True     down   1315   contact   1   deimos   21.9   0.134   -1.903   0   18000   1
+   4   True     hit   1316   contact   1   deimos   21.933   0.079   -0.005   0   17998.352   1
+   4   True     pace   1358   contact   4   deimos   22.617   0.195   0.165   0   17998.352   1
+   4   True     clear   2007   free   4   deimos   65.95   5.075   0.058   0   17998.352   1
+   4   True     +16   2023   free   4   deimos   67.017   10.286   9.56   1   17945.615   1
+   4   True     +60   2067   free   4   deimos   69.95   77.301   35.605   1   17800.589   1
+   4   True     +96   2103   free   4   deimos   72.35   163.192   35.728   0   17800.589   1
+
+   4   False    down   1315   contact   1   deimos   21.9   0.134   -1.903   0   18000   1
+   4   False    hit   1316   contact   1   deimos   21.933   0.079   -0.005   0   17998.352   1
+   4   False    pace   1358   contact   4   deimos   22.617   0.195   0.165   0   17998.352   1
+   4   False    clear   2007   free   4   deimos   65.95   5.075   0.058   0   17998.352   1
+   4   False    +16   2023   free   4   deimos   67.017   5.137   0.055   0   17998.352   1
+   4   False    +60   2067   free   4   deimos   69.95   5.293   0.048   0   17998.352   1
+   4   False    +96   2103   free   4   deimos   72.35   5.406   0.042   0   17998.352   1
+
+  16   True     down   1315   contact   1   deimos   21.9   0.134   -1.903   0   18000   1
+  16   True     hit   1316   contact   1   deimos   21.933   0.079   -0.005   0   17998.352   1
+  16   True     pace   1358   contact   16   deimos   22.617   0.195   0.165   0   17998.352   1
+  16   True     clear   1520   free   16   deimos   66.083   5.163   1.247   1   17991.76   1
+  16   True     +16   1536   free   16   deimos   70.35   92.4   39.157   1   17780.813   1
+  16   True     +60   1580   free   16   deimos   82.083   1171.742   146.435   1   17200.707   1
+  16   True     +96   1616   free   16   mars   91.671   20059462.285   -127.044   0   17200.707   1
+
+  16   False    down   1315   contact   1   deimos   21.9   0.134   -1.903   0   18000   1
+  16   False    hit   1316   contact   1   deimos   21.933   0.079   -0.005   0   17998.352   1
+  16   False    pace   1358   contact   16   deimos   22.617   0.195   0.165   0   17998.352   1
+  16   False    clear   1520   free   16   deimos   66.083   5.083   0.057   0   17998.352   1
+  16   False    +16   1536   free   16   deimos   70.35   5.313   0.047   0   17998.352   1
+  16   False    +60   1580   free   16   deimos   82.083   5.72   0.018   0   17998.352   1
+  16   False    +96   1616   free   16   deimos   91.683   5.817   -0.005   0   17998.352   1
+
+Browser samples. Thrust was held from the start of braking through clearance in mouse-fast. The other flights let go during settling and pressed again in Manual.
+key-idle used Space initially. mouse-idle used only the mouse. Pace advanced twice, by Enter in mouse-fast and ordinary clicks otherwise.
+For the mouse-idle-X and mouse-idle-deck pair the second Thrust press was cut after 8 ticks with X or a zero-detail click on landing Cut. A third press lasted 30 ticks.
+Event | tick | phase | displayed gap | vertical and drift | power | fuel | HUD warp | Pace control text | visible
+
+webkit  mouse-fast  2026-12-31T13:29:36.946Z
+before | 1322 | GEAR DOWN | 0.13 | DOWN 1.90 m/s DRIFT 0.00 m/s | 0% | 18000 kg | 1×
+pads | 1362 | SETTLING | 0.19 | UP 0.17 m/s DRIFT 0.09 m/s | 0% | 17998 kg | 1×
+pilot | 1378 | SETTLING | 0.62 | UP 0.16 m/s DRIFT 0.09 m/s | 0% | 17998 kg | 1× | Pace 16× | True
+clear | 1538 | MANUAL | 22.3 | UP 17.4 m/s DRIFT NW 9.06 m/s | 100% | 17903 kg | 1× | Pace 16× | False
+plus16 | 1554 | MANUAL | 178.3 | UP 55.3 m/s DRIFT NW 29.4 m/s | 100% | 17692 kg | 1× | Pace 16× | False
+plus60 | 1598 | MANUAL | 1.454 | PAD GAP 1.454 km UP 163.9 m/s DRIFT NW 8 | 100% | 17112 kg | 1× | Pace 16× | False
+lifted | 1606 | MANUAL | 1.804 | PAD GAP 1.804 km UP 165.6 m/s DRIFT NW 7 | 0% | 17111 kg | 1× | Pace 16× | False
+later | 1656 | MANUAL | 20.1 | PAD GAP 20.1 Mm DOWN 140.6 m/s DRIFT W 2 | 0% | 17111 kg | 1× | Pace 16× | False
+1322 pointerdown thrust mouse 1; 1362 keydown ldPace Enter None; 1362 keyup ldPace Enter None; 1370 keydown ldPace Enter None; 1370 keyup ldPace Enter None; 1598 gotpointercapture thrust mouse 1; 1598 pointerup thrust mouse 1; 1598 lostpointercapture thrust mouse 1
+
+webkit  key-idle  2026-12-31T13:29:54.142Z
+before | 1322 | GEAR DOWN | 0.13 | DOWN 1.90 m/s DRIFT 0.00 m/s | 0% | 18000 kg | 1×
+pads | 1362 | SETTLING | 0.19 | UP 0.17 m/s DRIFT 0.09 m/s | 0% | 17998 kg | 1×
+pilot | 1378 | SETTLING | 0.62 | UP 0.16 m/s DRIFT 0.09 m/s | 0% | 17998 kg | 1× | Pace 16× | True
+clear | 1538 | MANUAL | 5.19 | UP 0.05 m/s DRIFT 0.09 m/s | 0% | 17998 kg | 1× | Pace 16× | False
+plus16 | 1554 | MANUAL | 86.4 | UP 37.5 m/s DRIFT NW 20.8 m/s | 100% | 17788 kg | 1× | Pace 16× | False
+plus60 | 1598 | MANUAL | 1.142 | PAD GAP 1.142 km UP 143.8 m/s DRIFT NW 7 | 100% | 17208 kg | 1× | Pace 16× | False
+lifted | 1606 | MANUAL | 1.449 | PAD GAP 1.449 km UP 145.4 m/s DRIFT NW 7 | 0% | 17207 kg | 1× | Pace 16× | False
+later | 1656 | MANUAL | 20.1 | PAD GAP 20.1 Mm DOWN 124.1 m/s DRIFT W 2 | 0% | 17207 kg | 1× | Pace 16× | False
+1322 keydown space Space None; 1362 keyup space Space None; 1362 pointerdown ldPace mouse 1; 1362 pointerup ldPace mouse 1; 1370 pointerdown ldPace mouse 1; 1370 pointerup ldPace mouse 1; 1538 pointerdown thrust mouse 1; 1598 gotpointercapture thrust mouse 1; 1598 pointerup thrust mouse 1; 1598 lostpointercapture thrust mouse 1
+
+webkit  mouse-idle  2026-12-31T13:32:26.812Z
+before | 1322 | GEAR DOWN | 0.13 | DOWN 1.90 m/s DRIFT 0.00 m/s | 0% | 18000 kg | 1×
+pads | 1362 | SETTLING | 0.19 | UP 0.17 m/s DRIFT 0.09 m/s | 0% | 17998 kg | 1×
+pilot | 1378 | SETTLING | 0.62 | UP 0.16 m/s DRIFT 0.09 m/s | 0% | 17998 kg | 1× | Pace 16× | True
+clear | 1538 | MANUAL | 5.19 | UP 0.05 m/s DRIFT 0.09 m/s | 0% | 17998 kg | 1× | Pace 16× | False
+plus16 | 1554 | MANUAL | 86.4 | UP 37.5 m/s DRIFT NW 20.8 m/s | 100% | 17788 kg | 1× | Pace 16× | False
+plus60 | 1598 | MANUAL | 1.142 | PAD GAP 1.142 km UP 143.8 m/s DRIFT NW 7 | 100% | 17208 kg | 1× | Pace 16× | False
+lifted | 1606 | MANUAL | 1.449 | PAD GAP 1.449 km UP 145.4 m/s DRIFT NW 7 | 0% | 17207 kg | 1× | Pace 16× | False
+later | 1656 | MANUAL | 20.1 | PAD GAP 20.1 Mm DOWN 124.1 m/s DRIFT W 2 | 0% | 17207 kg | 1× | Pace 16× | False
+cut | 1666 | MANUAL | 20.1 | PAD GAP 20.1 Mm DOWN 124.1 m/s DRIFT W 2 | 0% | 17207 kg | 1× | Pace 16× | False
+1322 pointerdown thrust mouse 1; 1362 gotpointercapture thrust mouse 1; 1362 pointerup thrust mouse 1; 1362 lostpointercapture thrust mouse 1; 1362 pointerdown ldPace mouse 1; 1362 pointerup ldPace mouse 1; 1370 pointerdown ldPace mouse 1; 1370 pointerup ldPace mouse 1; 1538 pointerdown thrust mouse 1; 1598 gotpointercapture thrust mouse 1; 1598 pointerup thrust mouse 1; 1598 lostpointercapture thrust mouse 1; 1656 keydown space KeyX None; 1656 keyup space KeyX None
+
+chromium  mouse-idle  2026-12-31T13:32:43.967Z
+before | 1322 | GEAR DOWN | 0.13 | DOWN 1.90 m/s DRIFT 0.00 m/s | 0% | 18000 kg | 1×
+pads | 1362 | SETTLING | 0.19 | UP 0.17 m/s DRIFT 0.09 m/s | 0% | 17998 kg | 1×
+pilot | 1378 | SETTLING | 0.62 | UP 0.16 m/s DRIFT 0.09 m/s | 0% | 17998 kg | 1× | Pace 16× | True
+clear | 1538 | MANUAL | 5.19 | UP 0.05 m/s DRIFT 0.09 m/s | 0% | 17998 kg | 1× | Pace 16× | False
+plus16 | 1554 | MANUAL | 86.4 | UP 37.5 m/s DRIFT NW 20.8 m/s | 100% | 17788 kg | 1× | Pace 16× | False
+plus60 | 1598 | MANUAL | 1.142 | PAD GAP 1.142 km UP 143.8 m/s DRIFT NW 7 | 100% | 17208 kg | 1× | Pace 16× | False
+lifted | 1606 | MANUAL | 1.449 | PAD GAP 1.449 km UP 145.4 m/s DRIFT NW 7 | 0% | 17207 kg | 1× | Pace 16× | False
+later | 1656 | MANUAL | 20.1 | PAD GAP 20.1 Mm DOWN 124.1 m/s DRIFT W 2 | 0% | 17207 kg | 1× | Pace 16× | False
+cut | 1666 | MANUAL | 20.1 | PAD GAP 20.1 Mm DOWN 124.1 m/s DRIFT W 2 | 0% | 17207 kg | 1× | Pace 16× | False
+1322 pointerdown thrust mouse 1; 1330 gotpointercapture thrust mouse 1; 1362 pointerup thrust mouse 1; 1362 lostpointercapture thrust mouse 1; 1362 pointerdown ldPace mouse 1; 1362 pointerup ldPace mouse 1; 1370 pointerdown ldPace mouse 1; 1370 pointerup ldPace mouse 1; 1538 pointerdown thrust mouse 1; 1546 gotpointercapture thrust mouse 1; 1598 pointerup thrust mouse 1; 1598 lostpointercapture thrust mouse 1; 1656 keydown space KeyX None; 1656 keyup space KeyX None
+
+webkit  mouse-idle  2026-12-31T13:37:36.036Z
+before | 1322 | GEAR DOWN | 0.13 | DOWN 1.90 m/s DRIFT 0.00 m/s | 0% | 18000 kg | 1×
+pads | 1362 | SETTLING | 0.19 | UP 0.17 m/s DRIFT 0.09 m/s | 0% | 17998 kg | 1×
+pilot | 1378 | SETTLING | 0.62 | UP 0.16 m/s DRIFT 0.09 m/s | 0% | 17998 kg | 1× | Pace 16× | True
+clear | 1538 | MANUAL | 5.19 | UP 0.05 m/s DRIFT 0.09 m/s | 0% | 17998 kg | 1× | Pace 16× | False
+plus16 | 1554 | MANUAL | 86.4 | UP 37.5 m/s DRIFT NW 20.8 m/s | 100% | 17788 kg | 1× | Pace 16× | False
+plus60 | 1598 | MANUAL | 1.142 | PAD GAP 1.142 km UP 143.8 m/s DRIFT NW 7 | 100% | 17208 kg | 1× | Pace 16× | False
+lifted | 1606 | MANUAL | 1.449 | PAD GAP 1.449 km UP 145.4 m/s DRIFT NW 7 | 0% | 17207 kg | 1× | Pace 16× | False
+later | 1656 | MANUAL | 20.1 | PAD GAP 20.1 Mm DOWN 124.1 m/s DRIFT W 2 | 0% | 17207 kg | 1× | Pace 16× | False
+cut | 1666 | MANUAL | 20.1 | PAD GAP 20.1 Mm DOWN 124.1 m/s DRIFT W 2 | 0% | 17207 kg | 1× | Pace 16× | False
+1322 pointerdown thrust mouse 1; 1362 gotpointercapture thrust mouse 1; 1362 pointerup thrust mouse 1; 1362 lostpointercapture thrust mouse 1; 1362 pointerdown ldPace mouse 1; 1362 pointerup ldPace mouse 1; 1370 pointerdown ldPace mouse 1; 1370 pointerup ldPace mouse 1; 1538 pointerdown thrust mouse 1; 1598 gotpointercapture thrust mouse 1; 1598 pointerup thrust mouse 1; 1598 lostpointercapture thrust mouse 1; 1656 keydown space KeyX None; 1656 keyup space KeyX None
+
+webkit  mouse-idle-X  2026-12-31T13:39:54.094Z
+before | 1322 | GEAR DOWN | 0.13 | DOWN 1.90 m/s DRIFT 0.00 m/s | 0% | 18000 kg | 1×
+pads | 1362 | SETTLING | 0.19 | UP 0.17 m/s DRIFT 0.09 m/s | 0% | 17998 kg | 1×
+pilot | 1378 | SETTLING | 0.62 | UP 0.16 m/s DRIFT 0.09 m/s | 0% | 17998 kg | 1× | Pace 16× | True
+clear | 1538 | MANUAL | 5.19 | UP 0.05 m/s DRIFT 0.09 m/s | 0% | 17998 kg | 1× | Pace 16× | False
+before-cut | 1546 | MANUAL | 25.6 | UP 18.8 m/s DRIFT NW 10.3 m/s | 100% | 17894 kg | 1× | Pace 16× | False
+cut | 1562 | MANUAL | 106.8 | UP 18.9 m/s DRIFT NW 10.2 m/s | 0% | 17893 kg | 1× | Pace 16× | False
+released | 1578 | MANUAL | 187.5 | UP 18.9 m/s DRIFT NW 10.1 m/s | 0% | 17893 kg | 1× | Pace 16× | False
+plus30 | 1608 | MANUAL | 607.6 | UP 86.5 m/s DRIFT NW 54.6 m/s | 100% | 17498 kg | 1× | Pace 16× | False
+end | 1624 | MANUAL | 977.4 | UP 88.2 m/s DRIFT NW 51.8 m/s | 0% | 17497 kg | 1× | Pace 16× | False
+1322 pointerdown thrust mouse 1; 1362 gotpointercapture thrust mouse 1; 1362 pointerup thrust mouse 1; 1362 lostpointercapture thrust mouse 1; 1362 pointerdown ldPace mouse 1; 1362 pointerup ldPace mouse 1; 1370 pointerdown ldPace mouse 1; 1370 pointerup ldPace mouse 1; 1538 pointerdown thrust mouse 1; 1546 keydown space KeyX None; 1546 keyup space KeyX None; 1562 gotpointercapture thrust mouse 1; 1562 pointerup thrust mouse 1; 1562 lostpointercapture thrust mouse 1; 1578 pointerdown thrust mouse 1; 1608 gotpointercapture thrust mouse 1; 1608 pointerup thrust mouse 1; 1608 lostpointercapture thrust mouse 1
+
+webkit  mouse-idle-deck  2026-12-31T13:40:06.854Z
+before | 1322 | GEAR DOWN | 0.13 | DOWN 1.90 m/s DRIFT 0.00 m/s | 0% | 18000 kg | 1×
+pads | 1362 | SETTLING | 0.19 | UP 0.17 m/s DRIFT 0.09 m/s | 0% | 17998 kg | 1×
+pilot | 1378 | SETTLING | 0.62 | UP 0.16 m/s DRIFT 0.09 m/s | 0% | 17998 kg | 1× | Pace 16× | True
+clear | 1538 | MANUAL | 5.19 | UP 0.05 m/s DRIFT 0.09 m/s | 0% | 17998 kg | 1× | Pace 16× | False
+before-cut | 1546 | MANUAL | 25.6 | UP 18.8 m/s DRIFT NW 10.3 m/s | 100% | 17894 kg | 1× | Pace 16× | False
+cut | 1562 | MANUAL | 30.7 | UP 18.8 m/s DRIFT NW 10.3 m/s | 0% | 17893 kg | 1× | Pace 1× | False
+released | 1578 | MANUAL | 35.8 | UP 18.8 m/s DRIFT NW 10.3 m/s | 0% | 17893 kg | 1× | Pace 1× | False
+plus30 | 1608 | MANUAL | 46.4 | UP 23.2 m/s DRIFT NW 12.8 m/s | 100% | 17869 kg | 1× | Pace 1× | False
+end | 1624 | MANUAL | 52.7 | UP 23.2 m/s DRIFT NW 12.8 m/s | 0% | 17868 kg | 1× | Pace 1× | False
+1322 pointerdown thrust mouse 1; 1362 gotpointercapture thrust mouse 1; 1362 pointerup thrust mouse 1; 1362 lostpointercapture thrust mouse 1; 1362 pointerdown ldPace mouse 1; 1362 pointerup ldPace mouse 1; 1370 pointerdown ldPace mouse 1; 1370 pointerup ldPace mouse 1; 1538 pointerdown thrust mouse 1; 1562 gotpointercapture thrust mouse 1; 1562 pointerup thrust mouse 1; 1562 lostpointercapture thrust mouse 1; 1578 pointerdown thrust mouse 1; 1608 gotpointercapture thrust mouse 1; 1608 pointerup thrust mouse 1; 1608 lostpointercapture thrust mouse 1

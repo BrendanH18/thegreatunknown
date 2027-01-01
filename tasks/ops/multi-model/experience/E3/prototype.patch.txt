@@ -1,0 +1,189 @@
+diff --git a/src/core/contracts/autopilot.ts b/src/core/contracts/autopilot.ts
+index 89e5faa..d13de51 100644
+--- a/src/core/contracts/autopilot.ts
++++ b/src/core/contracts/autopilot.ts
+@@ -141,6 +141,9 @@ export interface AutopilotDisplay {
+   /** An extra press at maximum warp can batch normal ticks on a long
+    * transfer. Armed between eligible coasts, cleared on takeover or reload. */
+   readonly fastCoast?: 'available' | 'armed' | 'active' | undefined
++  /** E3 prototype: the pace the pilot chose for burn legs, and the one flown now. */
++  readonly burnPace?: number
++  readonly paceNow?: number
+   /** The program being considered in the dialog. */
+   readonly draft: AutopilotDraft | null
+ }
+diff --git a/src/flight/actions.ts b/src/flight/actions.ts
+index 5d018e6..65877b8 100644
+--- a/src/flight/actions.ts
++++ b/src/flight/actions.ts
+@@ -580,6 +580,8 @@ export function createActions(t: Ticks, io: IO) {
+           const fast = t.autopilot.display.fastCoast
+           const cap = t.autopilot.limit(a.type === 'warp' ? a.factor : a.type)
+           if (cap === null) return
++          if (t.autopilot.canPace() && a.type !== 'warp')
++            return note('Pace ' + t.autopilot.display.burnPace + '× · steer to take over')
+           if (a.type === 'slower' && (fast === 'active' || fast === 'armed'))
+             return note('Fast coasts off · Warp limit ' + cap + '×')
+           if (t.autopilot.display.fastCoast === 'active')
+diff --git a/src/flight/autopilot.ts b/src/flight/autopilot.ts
+index 720d42e..5958297 100644
+--- a/src/flight/autopilot.ts
++++ b/src/flight/autopilot.ts
+@@ -60,6 +60,9 @@ const watch = 60
+ const grace = 1200
+ /** A low point further away than this many seconds can still move, and is cheap to raise later. */
+ const soon = 6 * 3600
++/** E3 prototype: Pace on burn legs, and the 1× window either side of ignition. */
++const paces = [1, 4, 16]
++const watchIgnition = 5
+ /** Legs in a row that each end within a second. */
+ const restless = 8
+ 
+@@ -261,6 +264,7 @@ export function createAutopilot({ ship, nav, planning, system, terrain, rates, r
+     rate = 1
+     display.engaged = false
+     display.fastCoast = undefined
++    display.burnPace = display.paceNow = 1
+     display.request = display.until = display.steering = null
+     display.title = display.label = ''
+     display.phase = 'idle'
+@@ -740,7 +744,17 @@ export function createAutopilot({ ship, nav, planning, system, terrain, rates, r
+   // Only batch already accepted, ordinary on-rails flight. Leave at least
+   // two seconds at the normal top speed before the next planned event.
+   // A departure, approach or frame change drops the actual warp to 1×.
++  const canPace = () =>
++    display.phase === 'burning' &&
++    display.request?.program !== 'descend' &&
++    display.request?.program !== 'ascend'
++
+   function pace(time: number) {
++    // Guidance is gone from the step that cut the engine, before the next
++    // update leaves the leg. That step must already end the batch.
++    const guided = canPace() && planning.display.guidance
++    display.paceNow =
++      guided && Math.abs(time - guided.ignition) > watchIgnition ? (display.burnPace ?? 1) : 1
+     if (display.request?.program !== 'transfer') return
+     const enabled = display.fastCoast === 'active' || display.fastCoast === 'armed'
+     const clear =
+@@ -754,6 +768,13 @@ export function createAutopilot({ ship, nav, planning, system, terrain, rates, r
+ 
+   /** The pilot's warp keys set a ceiling instead of fighting over the rate. */
+   function limit(change: 'slower' | 'faster' | number) {
++    if (canPace() && typeof change !== 'number') {
++      const at = paces.indexOf(display.burnPace ?? 1) + (change === 'faster' ? 1 : -1)
++      display.burnPace = paces[at] ?? display.burnPace ?? 1
++      // Slower takes effect now, faster from the next accepted step.
++      display.paceNow = Math.min(display.paceNow ?? 1, display.burnPace)
++      return display.cap
++    }
+     if (change === 'faster' && display.fastCoast) {
+       if (display.fastCoast === 'available') display.fastCoast = 'active'
+       return display.cap
+@@ -801,6 +822,10 @@ export function createAutopilot({ ship, nav, planning, system, terrain, rates, r
+     prepare,
+     limit,
+     pace,
++    canPace,
++    unpace() {
++      display.burnPace = display.paceNow = 1
++    },
+     /** Never warp past the end of a coast. */
+     coastLeft: (time: number) => (display.phase === 'coasting' ? until - time : Infinity),
+     message() {
+diff --git a/src/flight/pace.ts b/src/flight/pace.ts
+index 52d797a..4b30a20 100644
+--- a/src/flight/pace.ts
++++ b/src/flight/pace.ts
+@@ -6,6 +6,8 @@ const budgetMs = 4
+ function pace(t: Ticks) {
+   if (t.ports?.active) return t.ports.pace
+   if (t.autopilot?.display.fastCoast === 'active') return maxSteps
++  const burn = t.autopilot?.engaged ? (t.autopilot.display.paceNow ?? 1) : 1
++  if (burn > 1) return burn
+   return t.landing?.pace ?? 1
+ }
+ 
+@@ -20,7 +22,9 @@ export function pacedSteps(
+ ) {
+   const count = pace(t)
+   const fast = t.autopilot?.display.fastCoast === 'active' ? t.autopilot : null
+-  const stop = fast ? performance.now() + budgetMs : 0
++  const burn = !fast && t.autopilot?.engaged && (t.autopilot.display.paceNow ?? 1) > 1
++  const budget = (globalThis as { e3Budget?: number }).e3Budget ?? budgetMs
++  const stop = fast || burn ? performance.now() + budget : 0
+   for (let i = 0; i < count; i++) {
+     step(dt)
+     switched?.()
+@@ -29,7 +33,7 @@ export function pacedSteps(
+       t.nav.paused ||
+       pace(t) < count ||
+       t.stats().accepted === 0 ||
+-      (fast && performance.now() >= stop)
++      ((fast || burn) && performance.now() >= stop)
+     )
+       break
+   }
+diff --git a/src/flight/play.ts b/src/flight/play.ts
+index 792259e..31faa83 100644
+--- a/src/flight/play.ts
++++ b/src/flight/play.ts
+@@ -546,6 +546,8 @@ export function createPlay({
+       queueMicrotask(show)
+     }
+     window.addEventListener('blur', actions.release, options)
++    Object.assign(window, { e3: { t, actions } })
++    document.addEventListener('visibilitychange', () => t.autopilot?.unpace(), options)
+     document.addEventListener('visibilitychange', actions.release, options)
+     document.addEventListener(
+       'visibilitychange',
+diff --git a/src/ui/guidance.ts b/src/ui/guidance.ts
+index 540b664..b4964fa 100644
+--- a/src/ui/guidance.ts
++++ b/src/ui/guidance.ts
+@@ -13,7 +13,9 @@ const burnReadings = (burn: BurnStatus, time: number): readonly Reading[] => [
+     'Ignition',
+     burn.phase === 'burning' ? 'Firing' : Math.max(0, burn.ignition - time).toFixed(1) + ' s',
+   ],
+-  ['Duration', burn.duration.toFixed(1) + ' s'],
++  burn.phase === 'burning'
++    ? ['Burn left', Math.max(0, burn.ignition + burn.duration - time).toFixed(0) + ' s']
++    : ['Duration', burn.duration.toFixed(1) + ' s'],
+   ['Off axis', ((burn.pointing * 180) / Math.PI).toFixed(2) + '°'],
+   ['Δv left', burn.error.toFixed(2) + ' m/s'],
+ ]
+diff --git a/src/ui/index.ts b/src/ui/index.ts
+index 0d6f190..ea42932 100644
+--- a/src/ui/index.ts
++++ b/src/ui/index.ts
+@@ -785,11 +785,19 @@ export function createHud(
+     placeCoastWarp()
+     const fast = auto?.fastCoast
+     const canFastForward = fast === 'available'
+-    write('.factor', paused ? 'Paused' : fast === 'active' ? 'Fast' : warp + '×')
++    const paced = !!auto && auto.phase === 'burning'
++    write(
++      '.factor',
++      paused ? 'Paused' : fast === 'active' ? 'Fast' : (paced ? auto.paceNow ?? 1 : warp) + '×',
++    )
+     const capped = auto && auto.cap < 100000
+     write(
+       '.warp small',
+-      capped
++      paced
++        ? (auto.paceNow ?? 1) < (auto.burnPace ?? 1)
++          ? 'Pace set'
++          : 'Pace'
++        : capped
+         ? 'Max ' + auto.cap + '×'
+         : canFastForward
+           ? 'Fast →'
+@@ -798,7 +806,7 @@ export function createHud(
+             : 'Time warp',
+     )
+     // With the autopilot engaged they set its cap, also while it holds 1×.
+-    disable(slower, paused || (auto?.cap ?? warp) <= 1)
++    disable(slower, paused || (paced ? auto.burnPace ?? 1 : (auto?.cap ?? warp)) <= 1)
+     disable(
+       faster,
+       paused ||
+

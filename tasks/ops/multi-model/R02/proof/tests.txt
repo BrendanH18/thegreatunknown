@@ -1,0 +1,156 @@
+R02 review, a450fae7 source and tests
+Vitest src/core src/ui src/flight --maxWorkers=2
+ ✓ src/flight/actions.test.ts (46 tests) 5215ms
+ ✓ src/flight/autopilot.test.ts (54 tests) 6144ms
+ ✓ src/ui/autopilotPrograms.test.ts (47 tests) 17ms
+ ✓ src/flight/device.test.ts (15 tests) 3489ms
+ ✓ src/flight/arrival.test.ts (16 tests) 123ms
+ ✓ src/flight/walkCamera.test.ts (15 tests) 154ms
+ ✓ src/ui/controls.test.ts (14 tests) 25ms
+ ✓ src/flight/entry.test.ts (19 tests) 145ms
+ ✓ src/core/images/decoder.test.ts (14 tests) 102ms
+ ✓ src/core/runtime/residency.test.ts (12 tests) 34ms
+ ✓ src/core/loop.test.ts (16 tests) 53ms
+ ✓ src/core/runtime/streams.test.ts (8 tests) 45ms
+ ✓ src/core/tangent.test.ts (18 tests) 28ms
+ ✓ src/core/localPose.test.ts (8 tests) 128ms
+ ✓ src/flight/tidalClock.test.ts (11 tests) 160ms
+ ✓ src/flight/journeyService.test.ts (18 tests) 237ms
+ ✓ src/core/frames.test.ts (8 tests) 35ms
+ ✓ src/flight/ticks.test.ts (19 tests) 161ms
+ ✓ src/flight/sky.test.ts (7 tests) 71ms
+ ✓ src/core/settings.test.ts (10 tests) 104ms
+ ✓ src/core/jobs.test.ts (11 tests) 23ms
+ ✓ src/flight/serviceSize.test.ts (31 tests) 14ms
+ ✓ src/flight/play.test.ts (6 tests) 108ms
+ ✓ src/ui/system.test.ts (8 tests) 13ms
+ ✓ src/ui/jumpReserve.test.ts (51 tests) 11806ms
+ ✓ src/core/spot.test.ts (18 tests) 39ms
+ ✓ src/flight/portCamera.test.ts (8 tests) 194ms
+ ✓ src/core/runtime/assets.test.ts (7 tests) 24ms
+ ✓ src/flight/orbitFraming.test.ts (9 tests) 34ms
+ ✓ src/flight/sandboxOrbit.test.ts (11 tests) 81ms
+ ✓ src/flight/journeyOrbit.test.ts (5 tests) 54ms
+ ✓ src/flight/warm.test.ts (3 tests) 24ms
+ ✓ src/flight/presentation.test.ts (3 tests) 26ms
+ ✓ src/flight/earthStream.test.ts (7 tests) 85ms
+ ✓ src/ui/orbitPlan.test.ts (6 tests) 9ms
+ ✓ src/ui/atlas/search.test.ts (5 tests) 150ms
+ ✓ src/ui/guidance.test.ts (7 tests) 7ms
+ ✓ src/core/input-pads.test.ts (5 tests) 21ms
+ ✓ src/flight/photoPose.test.ts (3 tests) 22ms
+ ✓ src/ui/atlas/travel.test.ts (6 tests) 7ms
+ ✓ src/core/runtime/entities.test.ts (4 tests) 15ms
+ ✓ src/ui/landingRisk.test.ts (5 tests) 9ms
+ ✓ src/flight/sceneBudget.test.ts (3 tests) 12ms
+ ✓ src/ui/atlas/geometry.test.ts (4 tests) 5ms
+ ✓ src/flight/frameVisibility.test.ts (8 tests) 7ms
+ ✓ src/core/runtime/events.test.ts (4 tests) 7ms
+ ✓ src/core/random.test.ts (8 tests) 1445ms
+ ✓ src/flight/portControl.test.ts (2 tests) 16ms
+ ✓ src/ui/readings.test.ts (4 tests) 5ms
+ ✓ src/core/images/decode.worker.test.ts (1 test) 256ms
+ ✓ src/flight/viewQuality.test.ts (3 tests) 5ms
+ ✓ src/ui/orbitAltitude.test.ts (3 tests) 6ms
+ ✓ src/ui/atlas/query.test.ts (2 tests) 5ms
+ ✓ src/ui/bindings.test.ts (2 tests) 58ms
+ ✓ src/core/flightStart.test.ts (2 tests) 3ms
+ ✓ src/core/missions.test.ts (1 test) 3ms
+ ✓ src/core/surfaceModule.test.ts (4 tests) 9ms
+ ✓ src/ui/glass.test.ts (1 test) 3ms
+ Test Files  58 passed (58)
+      Tests  646 passed (646)
+   Duration  24.04s (tests 77%, import 13%, transform 10%, worker 1%)
+Vitest flight, landing, contact and port groups
+ ✓ tests/landingJourney.test.ts (49 tests) 61038ms
+ ✓ tests/surfaceSurvey.test.ts (30 tests) 230906ms
+ ✓ tests/landingReserve.test.ts (83 tests) 68659ms
+ ✓ tests/portJourney.test.ts (48 tests) 27184ms
+ ✓ tests/orbitalApproach.test.ts (43 tests) 11561ms
+ ✓ tests/landingBraking.test.ts (15 tests) 3993ms
+ ✓ src/physics/landingGear.test.ts (19 tests) 4105ms
+ ✓ src/ship/landingPilot.test.ts (23 tests) 13754ms
+ ✓ tests/landingRefusal.test.ts (25 tests) 9842ms
+ ✓ src/ship/pilot.test.ts (23 tests) 132ms
+ ✓ tests/landingSite.test.ts (5 tests) 2752ms
+ ✓ tests/marsSupport.test.ts (1 test) 1471ms
+ ✓ tests/m4-landing/landing.test.ts (10 tests) 47091ms
+ ✓ tests/portSafety.test.ts (6 tests) 455ms
+ ✓ tests/m4-landing/support.test.ts (5 tests) 28ms
+ ✓ src/physics/contact.test.ts (2 tests) 922ms
+ Test Files  16 passed (16)
+      Tests  387 passed (387)
+   Duration  493.65s (tests 99%, import 1%, transform 1%)
+
+Playwright, input
+[chromium] tests/m8-input/escape.pw.ts ✓ 1
+[chromium] tests/m8-input/flight.pw.ts ✓ 7
+[chromium] tests/m8-input/sound.pw.ts ✓ 2
+[webkit] tests/m8-input/escape.pw.ts ✓ 1
+[webkit] tests/m8-input/flight.pw.ts - 1
+[webkit] tests/m8-input/flight.pw.ts ✓ 6
+[webkit] tests/m8-input/sound.pw.ts ✓ 2
+  -  17 [webkit] › tests/m8-input/flight.pw.ts:207:1 › a second touch can drag away and tap again without losing the first burn
+  1 skipped
+  19 passed (2.7m)
+
+Playwright, deck
+[chromium] tests/landing-deck/entry.pw.ts ✓ 2
+[chromium] tests/landing-deck/expedition.pw.ts ✓ 11
+[chromium] tests/landing-deck/panel.pw.ts ✓ 66
+[webkit] tests/landing-deck/entry.pw.ts ✓ 2
+[webkit] tests/landing-deck/expedition.pw.ts ✓ 11
+[webkit] tests/landing-deck/panel.pw.ts ✓ 66
+  158 passed (1.9m)
+
+Playwright, hud
+[chromium] tests/e2e/compact-flight.spec.ts ✓ 7
+[chromium] tests/e2e/control-tray.spec.ts ✓ 20
+[chromium] tests/e2e/gamepad.spec.ts ✓ 3
+[chromium] tests/e2e/landing-controls.spec.ts ✓ 7
+[chromium] tests/e2e/landing-holds.spec.ts ✓ 9
+[chromium] tests/e2e/orbit-lesson.spec.ts ✓ 20
+[chromium] tests/e2e/pause-credits.spec.ts ✓ 10
+[chromium] tests/e2e/target-view.spec.ts ✓ 8
+[chromium] tests/e2e/target-view-touch.spec.ts ✓ 9
+[chromium] tests/e2e/touch-abort.spec.ts ✓ 7
+[webkit] tests/e2e/compact-flight.spec.ts ✓ 7
+[webkit] tests/e2e/control-tray.spec.ts - 1
+[webkit] tests/e2e/control-tray.spec.ts ✓ 19
+[webkit] tests/e2e/gamepad.spec.ts ✓ 3
+[webkit] tests/e2e/landing-controls.spec.ts - 2
+[webkit] tests/e2e/landing-controls.spec.ts ✓ 5
+[webkit] tests/e2e/landing-holds.spec.ts ✓ 9
+[webkit] tests/e2e/orbit-lesson.spec.ts ✓ 20
+[webkit] tests/e2e/pause-credits.spec.ts ✓ 10
+[webkit] tests/e2e/target-view.spec.ts ✓ 8
+[webkit] tests/e2e/target-view-touch.spec.ts ✓ 9
+[webkit] tests/e2e/touch-abort.spec.ts ✓ 7
+  -  104 [webkit] › tests/e2e/control-tray.spec.ts:525:3 › two contacts › a second finger pauses the real flight and leaves nothing running
+  -  126 [webkit] › tests/e2e/landing-controls.spec.ts:160:3 › sound taps leave the engine alone with safe insets in orbit
+  -  127 [webkit] › tests/e2e/landing-controls.spec.ts:160:3 › sound taps leave the engine alone with safe insets in moon
+  3 skipped
+  197 passed (24.7m)
+
+Playwright, field
+[chromium] tests/e2e/field-flight.spec.ts ✓ 1
+[webkit] tests/e2e/field-flight.spec.ts ✓ 1
+  2 passed (3.8m)
+
+Playwright, original manual-coast
+  ✓  1 [chromium] › ../v02/base/tests/e2e/manual-coast.spec.ts:242:1 › Rate above Approach range keeps the way back to Cut in view after Abort (58.6s)
+  ✓  2 [webkit] › ../v02/base/tests/e2e/manual-coast.spec.ts:242:1 › Rate above Approach range keeps the way back to Cut in view after Abort (31.7s)
+  2 passed (1.5m)
+
+Playwright, candidate manual-coast
+  ✓  1 [chromium] › tests/e2e/manual-coast.spec.ts:242:1 › Rate above Approach range keeps the way back to Cut in view after Abort (56.3s)
+  ✓  2 [webkit] › tests/e2e/manual-coast.spec.ts:242:1 › Rate above Approach range keeps the way back to Cut in view after Abort (30.8s)
+  2 passed (1.5m)
+
+Playwright, original manual-coast under shared load, two vCPUs each
+  ✓  1 [chromium] › ../v02/base/tests/e2e/manual-coast.spec.ts:242:1 › Rate above Approach range keeps the way back to Cut in view after Abort (2.0m)
+  1 passed (2.0m)
+
+Playwright, candidate manual-coast under shared load, two vCPUs each
+  ✓  1 [chromium] › tests/e2e/manual-coast.spec.ts:242:1 › Rate above Approach range keeps the way back to Cut in view after Abort (2.1m)
+  1 passed (2.1m)

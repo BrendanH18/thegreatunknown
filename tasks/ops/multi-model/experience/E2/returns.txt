@@ -1,0 +1,55 @@
+// E2: would the mission office offer a landing on the arrival world, and can the ship leave again?
+// node returns.mjs   Uses the game's returnRoute() on every arrival world of the survey lists (Exploration rules:
+// offered when a route exists that is neither "far" nor "tight", as in worthOffering()).
+import { readFileSync } from 'node:fs'
+import { reading } from './tests/fixtures/telemetry'
+import { emptyShipLog } from './src/core/ports'
+import { fieldWorld } from './src/core/missions'
+import { createRandom } from './src/core/random'
+import { arrivalTime } from './src/flight/arrival'
+import { survey } from './src/flight/atlasRouteStars'
+import { insertion } from './src/flight/journeyOrbit'
+import { createProgression } from './src/game'
+import { returnRoute, returnWarning } from './src/game/missionLaunch'
+import { flightReliefBound } from './src/planet/flightGround'
+import { starsJob } from './src/universe/stars.worker'
+const g: any = globalThis
+const cat = readFileSync('public/catalogue/hyg-4.4.bin')
+g.fetch = async () => new Response(cat)
+const jobs: any = { submit: async (j: any) => starsJob(j), stats: () => ({}), dispose() {} }
+const signal = new AbortController().signal
+const time = arrivalTime + 901.25
+const tables: any = { today: [450, 465, 480, 495], new: [450, 465, 600, 900] }
+const count: any = {}
+const samples: any = {}
+let n = 0
+for (const seed of [1, 42, ...Array.from({ length: 22 }, (_, i) => Math.floor(createRandom(2026).fork('e2/' + i).next() * 2 ** 32))]) {
+  const game = createProgression(seed === 1 ? 'sol' : 'unknown', seed)
+  const { voyage, stars } = await survey(game.journal, createRandom(seed), jobs, signal)
+  for (const s of stars.filter((s) => s.id.startsWith('gen/') && s.id !== voyage.home.id)) {
+    const d = (await voyage.resolve(s.id))!
+    if (!d.available) continue
+    const system = voyage.system(d.star)
+    const ship = insertion(system, d, time)
+    const flight: any = reading(system, ship, time, ship.frameId)
+    const body = flight.primary.body
+    if (!fieldWorld(body) || body.atmosphere) { count.notField = (count.notField ?? 0) + 1; continue }
+    n++
+    for (const name of ['today', 'new']) for (const engine of [0, 2, 3]) {
+      g.__isp = tables[name]
+      const scene: any = {
+        flight: { ...flight, ship: { ...flight.ship, fuel: 17_500 }, reliefBound: flightReliefBound(body) },
+        journal: { ...game.journal, mode: 'unknown', visited: [body.id], discoveries: [], upgrades: { engine, scanner: 0, shield: 0, jump: 1 } },
+        shipLog: emptyShipLog(), samples: [], merit: 0, ledger: { active: null, reports: [] },
+      }
+      const r: any = returnRoute(scene)
+      const offered = r.via !== 'none' && !r.far && !r.tight
+      const k = `${name} engine ${engine}: ` + (offered ? `offered via ${r.via}, needs engine ${r.engine}` : r.via === 'none' ? 'not offered, no way back' : 'not offered, tight')
+      count[k] = (count[k] ?? 0) + 1
+      if (offered) samples[k] ??= returnWarning(scene)
+    }
+  }
+  voyage.dispose()
+}
+console.log(n, JSON.stringify(count, null, 1)); console.log(samples)
+process.exit(0)

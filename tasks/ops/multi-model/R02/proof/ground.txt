@@ -1,0 +1,150 @@
+2026-12-31T07:01:51.288Z webkit a450fae7
+settling {"power":"0%","mass":"17594 kg","held":[],"focus":"space","warp":"1×","view":"chase","mode":"Settling","clearance":"Pad gap0.05 m\n        Down0.03 m/s\n        Drift0.06 m/s","trim":"0.0%","hint":"Thrust","guide":0,"disabled":true} ["Gear settling · Wait to launch","Gear settling · Wait to launch",14,"0.7°"]
+settling second sample {"power":"0%","mass":"17594 kg","held":[],"focus":"space","warp":"1×","view":"chase","mode":"Landed","clearance":"Pad gap0.00 m\n        Vertical0.00 m/s\n        Drift0.00 m/s","trim":"0.0%","hint":"Thrust","guide":0,"disabled":true} ["Landed · Launch to steer","Landed · Launch to steer",16,"0.7°"]
+transitions [["false//Rate assist/thrust/","25.0",5691],["false//Preparing/thrust/","3.00",12059],["false//Gear down/thrust/","2.93",12293],["true/Gear settling · Wait to launch/Settling/space/","0.05",16820],["true/Gear settling · Wait to launch/Landed/space/","0.00",19097],["true/Landed · Launch to steer/Landed/space/","0.00",19219]]
+landed {"power":"0%","mass":"17594 kg","held":[],"focus":"space","warp":"1×","view":"chase","mode":"Landed","clearance":"Pad gap0.00 m\n        Vertical0.00 m/s\n        Drift0.00 m/s","trim":"0.0%","hint":"Thrust","guide":0,"disabled":true} ["Landed · Launch to steer","Landed · Launch to steer",16,"0.7°"]
+with key {"power":"0%","mass":"17594 kg","held":[],"focus":"space","warp":"1×","view":"chase","mode":"Landed","clearance":"Pad gap0.00 m\n        Vertical0.00 m/s\n        Drift0.00 m/s","trim":"0.0%","hint":"Thrust","guide":0,"disabled":true} ["Landed · Launch to steer","Landed · Launch to steer",16,"0.7°"]
+launched {"power":"29%","mass":"17577 kg","held":[],"focus":"space","warp":"1×","view":"chase","mode":"Liftoff","clearance":"Pad gap1.01 m\n        Up2.11 m/s\n        Drift0.03 m/s","trim":"29.4%","hint":"Thrust","guide":0,"disabled":false} ["",null,0,"0.7°"]
+held after launch {"power":"100%","mass":"17567 kg","held":["thrust"],"focus":"space","warp":"1×","view":"chase","mode":"Liftoff","clearance":"Pad gap1.69 m\n        Up3.87 m/s\n        Drift0.03 m/s","trim":"100.0%","hint":"Thrust","guide":0,"disabled":false} ["",null,0,"0.7°"]
+released after launch {"power":"0%","mass":"17567 kg","held":[],"focus":"space","warp":"1×","view":"chase","mode":"Liftoff","clearance":"Pad gap2.31 m\n        Up3.60 m/s\n        Drift0.03 m/s","trim":"0.0%","hint":"Thrust","guide":0,"disabled":false} ["",null,0,"0.7°"]
+2026-12-31T07:03:07.536Z webkit a450fae7
+dry before {"power":"15%","mass":"2 kg","held":[],"focus":"space","warp":"1×","view":"chase","mode":"Liftoff","clearance":"Pad gap0.04 m\n        Up0.15 m/s\n        Drift0.00 m/s","trim":"15.0%","hint":"Thrust","guide":0,"disabled":false}
+dry holding {"power":"13%","mass":"1 kg","held":["thrust"],"focus":"space","warp":"1×","view":"chase","mode":"Liftoff","clearance":"Pad gap0.10 m\n        Up0.67 m/s\n        Drift0.01 m/s","trim":"13.0%","hint":"Thrust","guide":0,"disabled":false}
+dry after ticks {"power":"0%","mass":"0 kg","held":["thrust"],"focus":"space","warp":"1×","view":"chase","mode":"Liftoff","clearance":"Pad gap0.41 m\n        Up1.00 m/s\n        Drift0.02 m/s","trim":"0.0%","hint":"Thrust","guide":0,"disabled":false}
+dry released {"power":"0%","mass":"0 kg","held":[],"focus":"space","warp":"1×","view":"chase","mode":"Liftoff","clearance":"Pad gap0.71 m\n        Up0.13 m/s\n        Drift0.02 m/s","trim":"0.0%","hint":"Thrust","guide":0,"disabled":false} [[5918,5917,"pointerdown","thrust",1,"mouse"],[6762,6757,"pointerup","thrust",1,"mouse"],[6763,6763,"lostpointercapture","thrust",1,"mouse"],[6763,6757,"click","thrust",1,"mouse"]]
+dry final {"power":"0%","mass":"0 kg","held":[],"focus":"space","warp":"1×","view":"chase","mode":"Landed","clearance":"Pad gap0.03 m\n        Vertical0.00 m/s\n        Drift0.00 m/s","trim":"0.0%","hint":"Thrust","guide":0,"disabled":true}
+contact before {"power":"5%","mass":"990 kg","held":[],"focus":"space","warp":"1×","view":"chase","mode":"Liftoff","clearance":"Pad gap0.12 m\n        Down0.49 m/s\n        Drift0.01 m/s","trim":"4.7%","hint":"Thrust","guide":0,"disabled":false}
+contact holding {"power":"0%","mass":"989 kg","held":[],"focus":"space","warp":"1×","view":"chase","mode":"Settling","clearance":"Pad gap0.11 m\n        Down0.03 m/s\n        Drift0.06 m/s","trim":"0.0%","hint":"Thrust","guide":0,"disabled":true}
+contact after ticks {"power":"0%","mass":"989 kg","held":[],"focus":"space","warp":"1×","view":"chase","mode":"Settling","clearance":"Pad gap0.07 m\n        Down0.17 m/s\n        Drift NW0.31 m/s","trim":"0.0%","hint":"Thrust","guide":0,"disabled":true}
+contact released {"power":"0%","mass":"989 kg","held":[],"focus":"space","warp":"1×","view":"chase","mode":"Settling","clearance":"Pad gap0.03 m\n        Vertical0.00 m/s\n        Drift0.00 m/s","trim":"0.0%","hint":"Thrust","guide":0,"disabled":true} [[10122,10121,"pointerdown","thrust",1,"mouse"],[10975,10974,"pointerup","thrust",1,"mouse"],[10975,10975,"lostpointercapture","thrust",1,"mouse"]]
+contact final {"power":"0%","mass":"989 kg","held":[],"focus":"space","warp":"1×","view":"chase","mode":"Landed","clearance":"Pad gap0.03 m\n        Vertical0.00 m/s\n        Drift0.00 m/s","trim":"0.0%","hint":"Thrust","guide":0,"disabled":true}
+contact relaunch {"power":"14%","mass":"987 kg","held":[],"focus":"space","warp":"1×","view":"chase","mode":"Liftoff","clearance":"Pad gap0.18 m\n        Up1.00 m/s\n        Drift0.02 m/s","trim":"13.7%","hint":"Thrust","guide":0,"disabled":false}
+2026-12-31T07:00:50.950Z webkit a450fae7
+berth {"power":"0%","mass":"18000 kg","held":[],"focus":"space","warp":"1×","view":"chase","hint":"Thrust","guide":0,"disabled":false} false ank and restore hull and shield at no charge.
+HULL FINISH
+Ivory
+Cobalt
+Vermilion
+Graphite
+FITTING BAY · ONE PAYLOAD
+Standard
+Stock sensors and drive
+Spectrometer
++50% scan speed and range
+Relay
+−20% jump fuel and cooldown
+Pad ↑↓ select · A activate · Start pause
+Saves
+Check autosave
+Missions
+File report
+Depart
+0.55 m/s
+still berthed {"power":"0%","mass":"18000 kg","held":[],"focus":"space","warp":"1×","view":"chase","hint":"Thrust","guide":0,"disabled":false} false ank and restore hull and shield at no charge.
+HULL FINISH
+Ivory
+Cobalt
+Vermilion
+Graphite
+FITTING BAY · ONE PAYLOAD
+Standard
+Stock sensors and drive
+Spectrometer
++50% scan speed and range
+Relay
+−20% jump fuel and cooldown
+Pad ↑↓ select · A activate · Start pause
+Saves
+Check autosave
+Missions
+File report
+Depart
+0.55 m/s
+depart {"power":"0%","mass":"18000 kg","held":[],"focus":"space","warp":"1×","view":"chase","hint":"Thrust","guide":0,"disabled":false} false proach
+Manual
+Brake
+Move clear
+Uses fuel to move 125 m sideways and brake.
+Align off
+Pace 1×
+Capture
+In
+W
+Out
+S
+Left
+A
+Right
+D
+Down
+Q
+Up
+E
+Keep station controls open until you’re clear of the arrays.
+Pad ↑↓ select · A activate · Start pause · B brake · Stick moves ◇ · LB out / RB in
+Saturn orbit · 10.4 km/s · 3,494 min
+clear {"power":"0%","mass":"17954 kg","held":[],"focus":"space","warp":"1×","view":"chase","hint":"Thrust","guide":0,"disabled":false} false 4.4 m
+CLOSING
+0.00 m/s
+OFFSET →
+125.0 m
+DRIFT
+0.00 m/s
+Range
+129.2 m
+Tilt
+0.2°
+Spin
+0.0°/s
+Guided approach
+Manual
+Brake
+Move clear
+Clear of arrays · speed matched
+Align off
+Pace 1×
+Capture
+Close station controls to return to flight.
+Pad ↑↓ select · A activate · Start pause · B brake
+Saturn orbit · 10.4 km/s · 3,494 min
+burn {"power":"100%","mass":"17944 kg","held":["thrust"],"focus":"space","warp":"1×","view":"chase","hint":"Thrust","guide":0,"disabled":false}
+released {"power":"0%","mass":"17944 kg","held":[],"focus":"space","warp":"1×","view":"chase","hint":"Thrust","guide":0,"disabled":false}
+2026-12-31T07:05:39.956Z webkit a450fae7
+dry before {"power":"15%","mass":"<1 kg","held":[],"focus":"space","warp":"1×","view":"chase","mode":"Liftoff","clearance":"Pad gap0.04 m\n        Up0.15 m/s\n        Drift0.00 m/s","trim":"15.0%","hint":"Thrust","guide":0,"disabled":false}
+dry holding {"power":"0%","mass":"0 kg","held":[],"focus":"space","warp":"1×","view":"chase","mode":"Liftoff","clearance":"Pad gap0.08 m\n        Up0.30 m/s\n        Drift0.01 m/s","trim":"0.0%","hint":"Thrust","guide":0,"disabled":false}
+dry after ticks {"power":"0%","mass":"0 kg","held":[],"focus":"space","warp":"1×","view":"chase","mode":"Liftoff","clearance":"Pad gap0.11 m\n        Down0.13 m/s\n        Drift0.01 m/s","trim":"0.0%","hint":"Thrust","guide":0,"disabled":false}
+dry released {"power":"0%","mass":"0 kg","held":[],"focus":"space","warp":"1×","view":"chase","mode":"Settling","clearance":"Pad gap0.04 m\n        Down0.13 m/s\n        Drift NW0.24 m/s","trim":"0.0%","hint":"Thrust","guide":0,"disabled":true} [[4413,4412,"pointerdown","thrust",1,"mouse"],[5124,5122,"pointerup","thrust",1,"mouse"],[5125,5125,"lostpointercapture","thrust",1,"mouse"],[5125,5122,"click","thrust",1,"mouse"]]
+dry final {"power":"0%","mass":"0 kg","held":[],"focus":"space","warp":"1×","view":"chase","mode":"Landed","clearance":"Pad gap0.04 m\n        Vertical0.00 m/s\n        Drift0.00 m/s","trim":"0.0%","hint":"Thrust","guide":0,"disabled":true}
+2026-12-31T07:04:32.249Z webkit a450fae7
+landed {"power":"0%","mass":"1000 kg","held":[],"focus":"flying","warp":"1×","view":"chase","mode":"Landed","clearance":"Pad gap0.04 m\n        Vertical0.00 m/s\n        Drift0.00 m/s","trim":"0.0%","hint":"Thrust","guide":0,"disabled":true} ["Landed · Launch to steer","Landed · Launch to steer",16,"0.8°"]
+with key {"power":"0%","mass":"1000 kg","held":[],"focus":"flying","warp":"1×","view":"chase","mode":"Landed","clearance":"Pad gap0.04 m\n        Vertical0.00 m/s\n        Drift0.00 m/s","trim":"0.0%","hint":"Thrust","guide":0,"disabled":true} ["Landed · Launch to steer","Landed · Launch to steer",16,"0.8°"]
+walk start ["0.0 m walked · 0.0 m/s"] []
+queued taps ["2.1 m walked · 0.0 m/s"] []
+rest ["2.1 m walked · 0.0 m/s"] []
+still W ["3.0 m walked · 2.0 m/s"] ["W"]
+W off ["3.0 m walked · 0.0 m/s"] []
+walked back ["6.7 m walked · 0.0 m/s"] []
+launched {"power":"9%","mass":"995 kg","held":[],"focus":"space","warp":"1×","view":"chase","mode":"Liftoff","clearance":"Pad gap1.05 m\n        Up2.11 m/s\n        Drift0.03 m/s","trim":"8.7%","hint":"Thrust","guide":0,"disabled":false} ["",null,0,"0.8°"]
+held after launch {"power":"100%","mass":"984 kg","held":["thrust"],"focus":"space","warp":"1×","view":"chase","mode":"Liftoff","clearance":"Pad gap2.21 m\n        Up8.70 m/s\n        Drift0.06 m/s","trim":"100.0%","hint":"Thrust","guide":0,"disabled":false} ["",null,0,"0.8°"]
+released after launch {"power":"0%","mass":"983 kg","held":[],"focus":"space","warp":"1×","view":"chase","mode":"Liftoff","clearance":"Pad gap3.35 m\n        Up8.48 m/s\n        Drift0.06 m/s","trim":"0.0%","hint":"Thrust","guide":0,"disabled":false} ["",null,0,"0.8°"]
+2026-12-31T07:01:12.096Z webkit a450fae7
+landed {"power":"0%","mass":"1000 kg","held":[],"focus":"flying","warp":"1×","view":"chase","mode":"Landed","clearance":"Pad gap0.04 m\n        Vertical0.00 m/s\n        Drift0.00 m/s","trim":"0.0%","hint":"Thrust","guide":0,"disabled":true} ["Landed · Launch to steer","Landed · Launch to steer",16,"0.8°"]
+with key {"power":"0%","mass":"1000 kg","held":[],"focus":"flying","warp":"1×","view":"chase","mode":"Landed","clearance":"Pad gap0.04 m\n        Vertical0.00 m/s\n        Drift0.00 m/s","trim":"0.0%","hint":"Thrust","guide":0,"disabled":true} ["Landed · Launch to steer","Landed · Launch to steer",16,"0.8°"]
+walk start ["0.0 m walked · 0.0 m/s"] []
+queued taps ["2.7 m walked · 0.0 m/s"] []
+rest ["2.7 m walked · 0.0 m/s"] []
+still W ["3.6 m walked · 2.0 m/s"] ["W"]
+W off ["3.6 m walked · 0.0 m/s"] []
+2026-12-31T07:13:22.423Z webkit a450fae7
+27 at cutoff {"power":"12%","mass":"996 kg","held":[],"focus":"space","warp":"1×","view":"chase","mode":"Liftoff","clearance":"Pad gap0.41 m\n        Up1.49 m/s\n        Drift0.03 m/s","trim":"11.5%","hint":"Thrust","guide":0,"disabled":false}
+27 motion [[0,"Liftoff/PAD GAP 0.41 m UP 1.49 m/s DRIFT 0.03 m/s/false//thrust/"],[1,"Liftoff/PAD GAP 0.51 m UP 1.38 m/s DRIFT 0.03 m/s/false//thrust/"],[6,"Liftoff/PAD GAP 0.87 m UP 0.84 m/s DRIFT 0.03 m/s/false//thrust/"],[10,"Liftoff/PAD GAP 1.04 m UP 0.40 m/s DRIFT 0.03 m/s/false//thrust/"],[14,"Liftoff/PAD GAP 1.09 m DOWN 0.03 m/s DRIFT 0.03 m/s/false//thrust/"],[18,"Liftoff/PAD GAP 1.02 m DOWN 0.46 m/s DRIFT 0.03 m/s/false//thrust/"],[22,"Liftoff/PAD GAP 0.84 m DOWN 0.90 m/s DRIFT 0.03 m/s/false//thrust/"],[25,"Liftoff/PAD GAP 0.63 m DOWN 1.22 m/s DRIFT 0.03 m/s/false//thrust/"],[30,"Settling/PAD GAP 0.15 m DOWN 0.01 m/s DRIFT 0.01 m/s/false//thrust/"],[31,"Settling/PAD GAP 0.15 m DOWN 0.01 m/s DRIFT 0.01 m/s/true/Gear settling · Wait to launch/space/"],[33,"Settling/PAD GAP 0.14 m DOWN 0.06 m/s DRIFT NW 0.13 m/s/true/Gear settling · Wait to launch/space/"],[36,"Settling/PAD GAP 0.12 m DOWN 0.13 m/s DRIFT NW 0.25 m/s/true/Gear settling · Wait to launch/space/"],[39,"Settling/PAD GAP 0.09 m DOWN 0.20 m/s DRIFT NW 0.37 m/s/true/Gear settling · Wait to launch/space/"],[43,"Settling/PAD GAP 0.03 m VERTICAL 0.00 m/s DRIFT 0.01 m/s/true/Gear settling · Wait to launch/space/"],[46,"Settling/PAD GAP 0.03 m VERTICAL 0.00 m/s DRIFT 0.00 m/s/true/Gear settling · Wait to launch/space/"],[74,"Landed/PAD GAP 0.03 m VERTICAL 0.00 m/s DRIFT 0.00 m/s/true/Gear settling · Wait to launch/space/"]]
+27 rest {"power":"0%","mass":"996 kg","held":[],"focus":"space","warp":"1×","view":"chase","mode":"Landed","clearance":"Pad gap0.03 m\n        Vertical0.00 m/s\n        Drift0.00 m/s","trim":"0.0%","hint":"Thrust","guide":0,"disabled":true}
+27 fresh Launch {"power":"9%","mass":"991 kg","held":[],"focus":"space","warp":"1×","view":"chase","mode":"Liftoff","clearance":"Pad gap0.84 m\n        Up1.96 m/s\n        Drift0.03 m/s","trim":"9.4%","hint":"Thrust","guide":0,"disabled":false}
+27 override {"power":"100%","mass":"980 kg","held":["thrust"],"focus":"space","warp":"1×","view":"chase","mode":"Liftoff","clearance":"Pad gap2.19 m\n        Up9.60 m/s\n        Drift0.07 m/s","trim":"100.0%","hint":"Thrust","guide":0,"disabled":false}
+27 released {"power":"0%","mass":"979 kg","held":[],"focus":"space","warp":"1×","view":"chase","mode":"Manual","clearance":"Pad gap4.39 m\n        Up9.22 m/s\n        Drift0.07 m/s","trim":"0.0%","hint":"Thrust","guide":0,"disabled":false}
+24 at cutoff {"power":"14%","mass":"998 kg","held":[],"focus":"space","warp":"1×","view":"chase","mode":"Liftoff","clearance":"Pad gap0.18 m\n        Up1.00 m/s\n        Drift0.02 m/s","trim":"13.7%","hint":"Thrust","guide":0,"disabled":false}
+24 motion [[0,"Liftoff/PAD GAP 0.34 m UP 1.37 m/s DRIFT 0.02 m/s/false//thrust/"],[1,"Liftoff/PAD GAP 0.43 m UP 1.26 m/s DRIFT 0.02 m/s/false//thrust/"],[5,"Liftoff/PAD GAP 0.70 m UP 0.82 m/s DRIFT 0.02 m/s/false//thrust/"],[9,"Liftoff/PAD GAP 0.87 m UP 0.39 m/s DRIFT 0.02 m/s/false//thrust/"],[14,"Liftoff/PAD GAP 0.91 m DOWN 0.15 m/s DRIFT 0.02 m/s/false//thrust/"],[18,"Liftoff/PAD GAP 0.81 m DOWN 0.58 m/s DRIFT 0.02 m/s/false//thrust/"],[22,"Liftoff/PAD GAP 0.59 m DOWN 1.02 m/s DRIFT 0.02 m/s/false//thrust/"],[25,"Liftoff/PAD GAP 0.36 m DOWN 1.34 m/s DRIFT 0.02 m/s/false//thrust/"],[28,"Settling/PAD GAP 0.14 m DOWN 0.01 m/s DRIFT 0.03 m/s/false//thrust/"],[30,"Settling/PAD GAP 0.14 m DOWN 0.06 m/s DRIFT NW 0.11 m/s/true/Gear settling · Wait to launch/space/"],[33,"Settling/PAD GAP 0.12 m DOWN 0.12 m/s DRIFT NW 0.24 m/s/true/Gear settling · Wait to launch/space/"],[36,"Settling/PAD GAP 0.09 m DOWN 0.19 m/s DRIFT NW 0.36 m/s/true/Gear settling · Wait to launch/space/"],[40,"Settling/PAD GAP 0.03 m DOWN 0.01 m/s DRIFT 0.02 m/s/true/Gear settling · Wait to launch/space/"],[42,"Settling/PAD GAP 0.03 m VERTICAL 0.00 m/s DRIFT 0.00 m/s/true/Gear settling · Wait to launch/space/"],[71,"Landed/PAD GAP 0.03 m VERTICAL 0.00 m/s DRIFT 0.00 m/s/true/Gear settling · Wait to launch/space/"]]
+24 rest {"power":"0%","mass":"997 kg","held":[],"focus":"space","warp":"1×","view":"chase","mode":"Landed","clearance":"Pad gap0.03 m\n        Vertical0.00 m/s\n        Drift0.00 m/s","trim":"0.0%","hint":"Thrust","guide":0,"disabled":true}
+24 fresh Launch {"power":"9%","mass":"992 kg","held":[],"focus":"space","warp":"1×","view":"chase","mode":"Liftoff","clearance":"Pad gap0.84 m\n        Up1.96 m/s\n        Drift0.03 m/s","trim":"9.4%","hint":"Thrust","guide":0,"disabled":false}
+24 override {"power":"100%","mass":"980 kg","held":["thrust"],"focus":"space","warp":"1×","view":"chase","mode":"Liftoff","clearance":"Pad gap2.19 m\n        Up9.60 m/s\n        Drift0.07 m/s","trim":"100.0%","hint":"Thrust","guide":0,"disabled":false}
+24 released {"power":"0%","mass":"979 kg","held":[],"focus":"space","warp":"1×","view":"chase","mode":"Manual","clearance":"Pad gap4.39 m\n        Up9.22 m/s\n        Drift0.07 m/s","trim":"0.0%","hint":"Thrust","guide":0,"disabled":false}

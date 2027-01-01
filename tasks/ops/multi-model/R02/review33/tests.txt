@@ -1,0 +1,172 @@
+33c6d465
+Candidate units and direct release-evidence rerun. Then Playwright group counts and individual regression cases. The counts are before isolated reruns. Tests marked - are platform skips.
+
+unit
+✓ src/flight/actions.test.ts (48 tests) 5961ms
+✓ src/ui/controls.test.ts (24 tests) 61ms
+✓ tests/m8-release/evidence.test.ts (4 tests) 361ms
+✓ src/core/takeover.test.ts (5 tests) 8ms
+Test Files  60 passed (60)
+Tests  667 passed (667)
+Duration  26.55s (tests 76%, transform 12%, import 12%, worker 1%)
+
+evidence-alone
+✓ tests/m8-release/evidence.test.ts (4 tests) 381ms
+Test Files  1 passed (1)
+Tests  4 passed (4)
+Duration  502ms (tests 93%, import 4%, transform 2%, worker 1%)
+
+deck
+2 chromium tests/landing-deck/entry.pw.ts ✓
+11 chromium tests/landing-deck/expedition.pw.ts ✓
+66 chromium tests/landing-deck/panel.pw.ts ✓
+2 webkit tests/landing-deck/entry.pw.ts ✓
+11 webkit tests/landing-deck/expedition.pw.ts ✓
+66 webkit tests/landing-deck/panel.pw.ts ✓
+
+  158 passed (2.1m)
+
+input
+1 chromium tests/m8-input/escape.pw.ts ✓
+7 chromium tests/m8-input/flight.pw.ts ✓
+2 chromium tests/m8-input/sound.pw.ts ✓
+1 webkit tests/m8-input/escape.pw.ts ✓
+1 webkit tests/m8-input/flight.pw.ts -
+6 webkit tests/m8-input/flight.pw.ts ✓
+2 webkit tests/m8-input/sound.pw.ts ✓
+
+- 17 webkit tests/m8-input/flight.pw.ts 207 a second touch can drag away and tap again without losing the first burn
+
+  1 skipped
+
+  19 passed (1.8m)
+
+bulk
+7 chromium tests/e2e/compact-flight.spec.ts ✓
+20 chromium tests/e2e/control-tray.spec.ts ✓
+1 chromium tests/e2e/control-tray.spec.ts ✘
+31 chromium tests/e2e/cut-thrust.spec.ts ✓
+3 chromium tests/e2e/gamepad.spec.ts ✓
+7 chromium tests/e2e/landing-controls.spec.ts ✓
+9 chromium tests/e2e/landing-holds.spec.ts ✓
+23 chromium tests/e2e/orbit-lesson.spec.ts ✓
+7 chromium tests/e2e/touch-abort.spec.ts ✓
+7 webkit tests/e2e/compact-flight.spec.ts ✓
+1 webkit tests/e2e/control-tray.spec.ts -
+20 webkit tests/e2e/control-tray.spec.ts ✓
+30 webkit tests/e2e/cut-thrust.spec.ts ✓
+1 webkit tests/e2e/cut-thrust.spec.ts ✘
+3 webkit tests/e2e/gamepad.spec.ts ✓
+2 webkit tests/e2e/landing-controls.spec.ts -
+5 webkit tests/e2e/landing-controls.spec.ts ✓
+9 webkit tests/e2e/landing-holds.spec.ts ✓
+23 webkit tests/e2e/orbit-lesson.spec.ts ✓
+7 webkit tests/e2e/touch-abort.spec.ts ✓
+
+- 28 webkit tests/e2e/control-tray.spec.ts 525 two contacts › a second finger pauses the real flight and leaves nothing running
+
+✘ 46 chromium tests/e2e/control-tray.spec.ts 576 quick taps › a tap on Thrust burns briefly, and fast taps do not add up (25.6s)
+
+✓ 75 webkit tests/e2e/cut-thrust.spec.ts 478 a pilot with one switch can follow the advice in Rate (14.6s)
+
+✓ 76 webkit tests/e2e/cut-thrust.spec.ts 478 a pilot with one switch can follow the advice in Level (13.8s)
+
+✓ 77 webkit tests/e2e/cut-thrust.spec.ts 478 a pilot with one switch can follow the advice in Manual (16.5s)
+
+✓ 78 webkit tests/e2e/cut-thrust.spec.ts 478 a pilot with one switch can follow the advice in Approach (18.3s)
+
+✓ 79 webkit tests/e2e/cut-thrust.spec.ts 478 a pilot with one switch can follow the advice in Ascent (16.3s)
+
+✓ 81 webkit tests/e2e/cut-thrust.spec.ts 478 a pilot with one switch can follow the advice in Descend (8.9s)
+
+✓ 82 webkit tests/e2e/cut-thrust.spec.ts 478 a pilot with one switch can follow the advice in Guidance (13.0s)
+
+✓ 83 webkit tests/e2e/cut-thrust.spec.ts 557 the panel cuts on contact, and once (10.9s)
+
+✓ 84 webkit tests/e2e/cut-thrust.spec.ts 669 holding Space takes over as a guided burn climbs past 5 km (7.6s)
+
+✘ 85 webkit tests/e2e/cut-thrust.spec.ts 669 holding trigger takes over as a guided burn climbs past 5 km (6.6s)
+
+✓ 87 webkit tests/e2e/cut-thrust.spec.ts 669 holding Thrust takes over as a guided burn climbs past 5 km (7.1s)
+
+✓ 88 webkit tests/e2e/cut-thrust.spec.ts 699 Space held through a touchdown waits for a new press after launch (20.2s)
+
+✓ 89 webkit tests/e2e/cut-thrust.spec.ts 699 trigger held through a touchdown waits for a new press after launch (31.0s)
+
+- 99 webkit tests/e2e/landing-controls.spec.ts 160 sound taps leave the engine alone with safe insets in orbit
+
+- 100 webkit tests/e2e/landing-controls.spec.ts 160 sound taps leave the engine alone with safe insets in moon
+
+✓ 140 webkit tests/e2e/orbit-lesson.spec.ts 510 KeyU on Add burn, the list and a slider never arms the burn (5.2s)
+
+✓ 141 webkit tests/e2e/orbit-lesson.spec.ts 510 KeyR on Add burn, the list and a slider never arms the burn (5.0s)
+
+✓ 155 chromium tests/e2e/cut-thrust.spec.ts 478 a pilot with one switch can follow the advice in Rate (26.8s)
+
+✓ 156 chromium tests/e2e/cut-thrust.spec.ts 478 a pilot with one switch can follow the advice in Level (28.1s)
+
+✓ 157 chromium tests/e2e/cut-thrust.spec.ts 478 a pilot with one switch can follow the advice in Manual (26.7s)
+
+✓ 158 chromium tests/e2e/cut-thrust.spec.ts 478 a pilot with one switch can follow the advice in Approach (26.4s)
+
+✓ 159 chromium tests/e2e/cut-thrust.spec.ts 478 a pilot with one switch can follow the advice in Ascent (24.9s)
+
+✓ 160 chromium tests/e2e/cut-thrust.spec.ts 478 a pilot with one switch can follow the advice in Descend (9.0s)
+
+✓ 161 chromium tests/e2e/cut-thrust.spec.ts 478 a pilot with one switch can follow the advice in Guidance (24.0s)
+
+✓ 162 chromium tests/e2e/cut-thrust.spec.ts 557 the panel cuts on contact, and once (40.2s)
+
+✓ 163 chromium tests/e2e/cut-thrust.spec.ts 669 holding Space takes over as a guided burn climbs past 5 km (24.9s)
+
+✓ 164 chromium tests/e2e/cut-thrust.spec.ts 669 holding trigger takes over as a guided burn climbs past 5 km (25.5s)
+
+✓ 165 chromium tests/e2e/cut-thrust.spec.ts 669 holding Thrust takes over as a guided burn climbs past 5 km (26.2s)
+
+✓ 166 chromium tests/e2e/cut-thrust.spec.ts 699 Space held through a touchdown waits for a new press after launch (35.3s)
+
+✓ 167 chromium tests/e2e/cut-thrust.spec.ts 699 trigger held through a touchdown waits for a new press after launch (35.0s)
+
+✓ 207 chromium tests/e2e/orbit-lesson.spec.ts 510 KeyU on Add burn, the list and a slider never arms the burn (11.7s)
+
+✓ 208 chromium tests/e2e/orbit-lesson.spec.ts 510 KeyR on Add burn, the list and a slider never arms the burn (9.0s)
+
+  2 failed
+
+  3 skipped
+
+  211 passed (51.6m)
+
+control-tray-quick-taps-a--b1650-and-fast-taps-do-not-add-up-chromium
+```
+Error: expect(received).toBeLessThan(expected)
+
+Expected: < 500
+Received:   597.1999999997206
+```
+
+cut-thrust-holding-trigger-ef98c-uided-burn-climbs-past-5-km-webkit
+```
+Error: expect(received).toBeLessThan(expected)
+
+Expected: < 5
+Received:   5.001
+```
+
+isolated-46-chromium
+
+Running 1 test using 1 worker
+
+  ✓  1 [chromium] › tests/e2e/control-tray.spec.ts:576:3 › quick taps › a tap on Thrust burns briefly, and fast taps do not add up (35.9s)
+
+  1 passed (46.3s)
+
+
+isolated-85-webkit
+
+Running 1 test using 1 worker
+
+  ✓  1 [webkit] › tests/e2e/cut-thrust.spec.ts:669:3 › holding trigger takes over as a guided burn climbs past 5 km (35.0s)
+
+  1 passed (42.5s)
+

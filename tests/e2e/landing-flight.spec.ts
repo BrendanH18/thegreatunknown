@@ -4,7 +4,7 @@ import { reachable } from '../m6-onboarding/view'
 import { autosaved, savedTime } from './flightAutosave'
 import { flightStorage } from './flightStorage'
 import { litArea } from './litArea'
-import { open } from './lowDetail'
+import { lowDetail, open } from './lowDetail'
 import { openPhone } from './testPilot.ts'
 
 const ready = { timeout: 60000 }
@@ -29,6 +29,95 @@ async function practise(page: Page, world?: 'mars', opened = false) {
   await choose('Practice landing')
   await choose('Start flight')
 }
+
+async function moonLink(page: Page) {
+  await page.goto('/')
+  await page.getByRole('link', { name: 'Try a Moon landing' }).click()
+}
+
+for (const earth of [false, true]) {
+  test(`homepage Moon landing and return ${earth ? 'with an Earth save' : 'as a new guest'}`, async ({
+    page,
+  }) => {
+    test.setTimeout(240_000)
+    await lowDetail(page)
+    if (earth) {
+      await page.goto('/play?mode=sol')
+      await page.getByRole('button', { name: /^Scan/ }).click(ready)
+      await button(page, 'Flights').click()
+      await button(page, 'New & saved flights').click()
+    }
+    const original = earth ? await autosaved(page, 'sol') : undefined
+    await moonLink(page)
+    const panel = deck(page)
+    const fromEarth = panel.getByRole('link', { name: 'Fly from Earth' })
+    await expect(panel.locator('.ldBody')).toHaveText('Moon', ready)
+    await expect(panel.locator('.ldMotion b').first()).toHaveText('25.0')
+    await expect(fromEarth).toBeHidden()
+    await button(page, 'Cut thrust').click()
+    const end = page.getByRole('dialog', { name: 'Flight ended' })
+    await expect(end.locator('button.primary')).toHaveText('Try again', ready)
+    await expect(end.getByRole('button').first()).toHaveText('Try again')
+    await button(page, 'Try again').click()
+    await expect(panel.locator('.ldBody')).toHaveText('Moon', ready)
+    if (!earth) {
+      // Leave in the frame the link appears, before the landing is stored.
+      await panel.locator('.ldEarth').evaluate((link: HTMLElement) => {
+        const watch = new MutationObserver(() => {
+          if (link.hidden) return
+          watch.disconnect()
+          link.click()
+        })
+        watch.observe(link, { attributeFilter: ['hidden'] })
+      })
+    }
+    await panel.locator('.ldSettle').click()
+    await panel.locator('.ldPace').click()
+    if (!earth) {
+      await expect(button(page, 'Start lesson')).toBeVisible({ timeout: 160_000 })
+      expect((await flightStorage(page, 'sandbox'))?.slot).toMatchObject({
+        frame: 'moon',
+        landed: true,
+      })
+      return
+    }
+    await expect(button(page, 'Step outside')).toBeVisible({ timeout: 160_000 })
+    await expect(fromEarth).toHaveAttribute('href', '/play?intro=1')
+    await expect
+      .poll(async () => (await flightStorage(page, 'sandbox'))?.slot, ready)
+      .toMatchObject({ frame: 'moon', landed: true, mode: 'sandbox' })
+    expect((await flightStorage(page, 'sol'))?.slot).toEqual(original)
+    await fromEarth.click()
+    await expect(button(page, 'Continue Exploration · Earth')).toBeVisible(ready)
+    await expect(button(page, 'Start over…')).toBeVisible()
+    expect((await flightStorage(page, 'sol'))?.slot).toEqual(original)
+  })
+}
+
+test('the homepage Moon landing asks before replacing a Sandbox flight', async ({ page }) => {
+  test.setTimeout(150_000)
+  await open(page, '/play?mode=sandbox')
+  await button(page, 'Select target').click()
+  await button(page, 'Mars').click()
+  await button(page, 'Flights').click()
+  await button(page, 'New & saved flights').click()
+  const original = await autosaved(page, 'sandbox')
+  await moonLink(page)
+  const guard = page.getByRole('dialog', { name: 'Fly here?' })
+  await expect(guard).toContainText('Sandbox', ready)
+  await expect(guard.getByRole('link', { name: 'Review saved flight' })).toBeVisible()
+  expect((await flightStorage(page, 'sandbox'))?.slot).toEqual(original)
+  await button(page, 'Fly here').click()
+  await expect(deck(page).locator('.ldBody')).toHaveText('Moon', ready)
+  await button(page, 'Cut thrust').click()
+  const end = page.getByRole('dialog', { name: 'Flight ended' })
+  await expect(end.locator('button.primary')).toHaveText('Load save', ready)
+  await expect(end.getByRole('button').first()).toHaveText('Load save')
+  expect((await flightStorage(page, 'sandbox'))?.slot).toEqual(original)
+  await button(page, 'Load save').click()
+  await expect(end).toHaveCount(0, ready)
+  await expect(button(page, 'Select target')).toHaveAccessibleDescription('Mars')
+})
 
 test('surface Cut releases held thrust until the pilot presses again', async ({ page }) => {
   test.setTimeout(120_000)
@@ -225,6 +314,8 @@ test('a hard landing offers a retry without losing a legacy guest recovery fligh
   await expect(recover).toHaveAccessibleDescription(
     /Exploration · Earth · Earth orbit · 1 world surveyed/,
   )
+  await expect(end.locator('button.primary')).toHaveText('Try again')
+  await expect(end.getByRole('button').first()).toHaveText('Try again')
   await expect(button(page, 'Load save')).toHaveCount(0)
   await page.keyboard.press('Escape')
   await expect(end).toBeVisible()
@@ -295,12 +386,14 @@ test('load an autosaved survey directly after losing a practice flight', async (
   await expect(end.locator('select')).toHaveValue('sol')
   expect((await flightStorage(page, 'sol'))?.slot).toEqual(slot)
   await expect(end.locator('.record')).toHaveText(saved)
-  await expect(button(page, 'Load save')).toHaveAccessibleDescription(saved)
+  await expect(end.locator('button.primary')).toHaveText('Try again')
+  await expect(end.getByRole('button').first()).toHaveText('Try again')
+  await expect(button(page, 'Load Exploration · Earth')).toHaveAccessibleDescription(saved)
   await capture(page, 'ended-desktop')
   await page.setViewportSize({ width: 390, height: 844 })
-  await expect(button(page, 'Load save')).toBeInViewport({ ratio: 1 })
+  await expect(button(page, 'Load Exploration · Earth')).toBeInViewport({ ratio: 1 })
   await capture(page, 'ended-phone')
-  await choose('Load save')
+  await choose('Load Exploration · Earth')
   await expect(end).toHaveCount(0, ready)
   await expect(page.locator('.factor')).toHaveText('1×')
   await expect(page.locator('.entry')).toContainText('Hull 100%')

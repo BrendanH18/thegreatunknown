@@ -181,6 +181,13 @@ export function playerSession(config: AccountConfig, owner: string) {
       const clerk = await connectClerk(config)
       signal.throwIfAborted()
       if (!current()) throw new SessionChanged()
+      // An expired session has nothing left to revoke. Forget only this
+      // browser's selection, leaving its account archive separate from guests.
+      if (!clerk.session && (!clerk.user || clerk.user.id === owner)) {
+        localStorage.removeItem(config.selection)
+        location.replace('/')
+        return
+      }
       await signOut(config, clerk, owner)
     },
     async token() {

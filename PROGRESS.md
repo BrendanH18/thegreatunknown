@@ -2093,3 +2093,73 @@ now leaves Earth on the phone before the desktop saves Sandbox. A
 the new sequence through conflict recovery. The shared approach test
 has time for all seven rejected links. Eleven tests moved out of the
 last group, with all 484 cases still listed once per browser.
+
+## 2026-12-31 · Three-model review and repair
+
+Claude Opus 5.6, Codex GPT-6.3 Astra and Gemini Neon reviewed the whole game,
+repaired it in nine parts and reviewed each other's work. The
+[handoff](tasks/ops/multi-model/HANDOFF.md) says what changed for a pilot, what
+the owner has to decide and what is still open. Opus approved the combined build, and
+the [final run](tasks/ops/multi-model/HANDOFF.md#checks) of every suite is
+settled.
+
+The [player-experience review](tasks/ops/multi-model/FOLLOW-UP.md) that the
+owner queued followed it.
+
+## 2026-12-31 · Player-experience review
+
+Finished the review the owner asked for after the multi-model pass, enlarged at
+their request. 63 agents took part: 17 Codex GPT-6.3 Astra operators recorded 22
+journeys and checks, and 46 Claude Opus 5.6 High agents wrote 26 reviews, 12
+plans, 3 experiments and 5 panel reports. No game code changed. The verdict,
+seven small fixes before promotion, the order of later work and four questions
+for the owner are in tasks/ops/multi-model/experience/REPORT.md. Nothing is
+built until the owner chooses.
+
+### Seven fixes before promotion
+
+The owner approved the seven fixes at the top of the
+[report](tasks/ops/multi-model/experience/REPORT.md) and let the Moon link skip
+the first briefing. Codex GPT-6.3 Astra built each one, Claude Opus 5.6 High
+reviewed each one, and the lead made the corrections. The [brief](tasks/ops/multi-model/fixes/BUILD.md)
+has the cards, with a handoff and a review beside it for each fix.
+
+- The homepage offers **Try a Moon landing**, 25 m up. Gold on the crash card
+  never leads to another flight, and the landed panel offers **Fly from Earth**.
+- The manual Moon course survives 250 kg of steering and explains its wide first
+  burn and the refuel before landing.
+- **Execute next burn** refuses a burn that the ship can't line up for in time.
+- The save line says when a waiting flight saves next.
+- Manual thrust warns before the free tow is lost, low fuel shows during burns,
+  and a refused tug says why and offers **Earlier checkpoint** when one exists.
+- **Autopilot** shows **Time to fly** in real minutes, and **Burn left** counts down.
+- Shared locations open directly when a post adds campaign tags.
+
+Astra then played the combined build as a new guest, on a phone and by hand, and
+Opus reviewed it as a whole and for lost progress. Their
+[reports](tasks/ops/multi-model/fixes/PLAY.md) led to these corrections:
+
+- **Leaving Earth · Cut engine** lasts until the engine stops or turns against the
+  path. It used to end when the tow was lost, 2 s in with the Moon as target.
+- The Autopilot trip to the Moon no longer shows a false impact warning. The Moon
+  bends the path before it becomes the primary.
+- The flight saves as soon as a burn ends, and **Fly from Earth** waits for the
+  landing to be stored.
+- A late first burn of the Moon course is cleared, never moved later.
+- After a crash the save line says that autosave has stopped, and Saved flights
+  gives its station advice once.
+
+The full run on `5f1eaa16` passed 23 of 24 jobs. In the last, one Chromium test
+of a paused countdown ran out of time while its sandbox was starved: the tests
+around it took 4 to 6 times as long as usual. It then passed 10 of 10 repeats.
+
+Still open, and older than the fixes:
+
+- **Target Earth** shows during a Moon trip when Earth is unscanned.
+- Trimming the course from Pluto to Charon waits about 12 minutes at 1×.
+- A leftover plan silences the escape warning.
+- The touch camera test uses half of its 30 s limit.
+
+The owner saw the result and asked for a pull request with both passes. The
+hosted game stays unchanged until it merges. Next are a trial on real devices
+and six people playing uncoached, as the report describes.

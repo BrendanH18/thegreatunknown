@@ -351,12 +351,13 @@ test('refresh during recovery keeps the chosen interruption ahead of a newer mod
   await target.click()
   await button(page, 'Mars').click()
   await expect.poll(async () => (await flightStorage(page, 'sol'))?.slot.target, ready).toBe('mars')
-  const earth = (await flightStorage(page, 'sol'))!.slot
-  expect(earth.stamp!.savedAt).toBeGreaterThan(interrupted!.auto!.savedAt)
 
   await page.goto('/play?mode=sandbox')
   const recover = button(page, 'Recover Sandbox')
   await expect(recover).toBeVisible(ready)
+  // The Earth flight can save once more on the way out.
+  const earth = (await flightStorage(page, 'sol'))!.slot
+  expect(earth.stamp!.savedAt).toBeGreaterThan(interrupted!.auto!.savedAt)
   // Delay the archive write in this document only. Reload before the
   // verified Sandbox slot can take over from the interruption.
   await page.evaluate(() => {
@@ -433,13 +434,13 @@ test('a confirmed Earth restart retires the previous edit before another reload'
       history.replaceState(
         { ...history.state, earthRestart: true },
         '',
-        '/play?seed=42&body=moon&utm_source=chat#fresh-orbit',
+        '/play?seed=42&body=moon&unknown=chat#fresh-orbit',
       )
       location.reload()
     }),
   ])
   await expect(target).toHaveAccessibleDescription('Earth', ready)
-  await expect(page).toHaveURL('/play?utm_source=chat')
+  await expect(page).toHaveURL('/play?unknown=chat')
   await expect
     .poll(() => flightStorage(page, 'sol'), ready)
     .toMatchObject({

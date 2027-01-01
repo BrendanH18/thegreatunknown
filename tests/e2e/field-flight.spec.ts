@@ -113,6 +113,12 @@ test('walk to an outcrop, restore the autosaved excursion on another device and 
     await page.keyboard.down('w')
     await expect(forward).not.toHaveClass(/held/)
     await page.keyboard.up('w')
+    // A quick tap already takes a short step.
+    const walked = walking(page).locator('.ldPlace span')
+    await expect(walked).toContainText('0.0 m walked')
+    await forward.click()
+    await expect(walked).not.toContainText('0.0 m walked')
+    await expect(walked).toContainText('0.0 m/s')
     await page.keyboard.down('i')
     try {
       await expect(forward).toHaveClass(/held/)

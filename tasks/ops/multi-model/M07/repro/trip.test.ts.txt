@@ -1,0 +1,84 @@
+import { it, vi } from 'vitest'
+import { readFileSync, writeFileSync } from 'node:fs'
+import { solarSystem } from '../src/universe'
+import { createEphemeris } from '../src/physics'
+import { makePort } from '../src/physics/ports'
+import { portPose } from '../src/core/ports'
+import { createShip } from '../src/ship'
+import { openJourney } from '../tests/fixtures/journey'
+import { openVoyage } from '../tests/fixtures/voyage'
+import { verifyFlight } from '../src/game/flightRecord'
+import { buildMissionBoard, missionHint } from '../src/game/missionBrief'
+import { landingRuntime } from '../src/physics/landingContact'
+const signal = new AbortController().signal
+it('trip', async () => {
+  await landingRuntime()
+  const system = solarSystem(), time = 21074500
+  const pose: any = portPose(); makePort(system, 'saturn' as any)!.sample(time, pose)
+  // Where Depart + Move clear leaves a ship: 2 km ahead of Shepherd, matching speed.
+  const n = Math.hypot(pose.velocity.x, pose.velocity.y, pose.velocity.z)
+  const position = { x: pose.position.x + 2000 * pose.velocity.x / n, y: pose.position.y + 2000 * pose.velocity.y / n, z: pose.position.z + 2000 * pose.velocity.z / n }
+  const ship0 = createShip('saturn', { position, velocity: { ...pose.velocity } })
+  const run = openJourney(system, 1, 'sol', { ship: ship0, time })
+  const { t, ship, play, game, log } = run, deck = t.landing!, m = t.missions!
+  const say = (...a: any[]) => console.log('>>', ...a)
+  const scene = (): any => ({ flight: t.current(), journal: game.journal, shipLog: t.ports!.log, samples: deck.field.samples, ledger: m.ledger, merit: m.merit, landingOpen: deck.active, ascending: deck.ascending, zeroRates: deck.hovering, approaching: deck.approaching })
+  const km = (x: any) => x === null ? null : Math.round((x - t.current().primary.body.radius) / 1000)
+  const line = () => { const f = t.current(); return `${f.primary.body.id} alt ${(f.altitude / 1000).toFixed(1)}km pe ${km(f.orbit.periapsis)} ap ${km(f.orbit.apoapsis)} fuel ${ship.fuel | 0}` }
+  const end = Date.now() + 150000
+  async function until(done: () => boolean, label: string, warp = 0) {
+    let k = 0
+    while (!done()) {
+      if (Date.now() > end || t.nav.paused || t.endCause) { say('STOP', label, t.endCause, play.read().message, deck.view()?.message ?? '', line()); throw Error(label) }
+      if (warp && k % 30 === 0 && t.nav.warp < warp) for (const w of [100000, 10000, 1000, 100, 10]) if (w <= warp && t.warp(w)) break
+      play.step(1 / 60); if (k++ % 4 === 0) play.present(1, 1 / 60)
+      if (k % 60 === 0) log.observe()
+      if (k % 400 === 0 || (deck.local && !t.stats().accepted)) await new Promise((r) => setTimeout(r, 1))
+    }
+    log.observe()
+  }
+  const save = async (name: string) => { const rec = log.snapshot(); vi.stubGlobal('fetch', async () => new Response(readFileSync('public/catalogue/hyg-4.4.bin'))); const v = await openVoyage('sol', 1, signal); await verifyFlight(structuredClone(rec), v.authority, signal); v.dispose(); writeFileSync('m07/rec-' + name + '.json', JSON.stringify(rec)); say('saved', name) }
+  say('start', line())
+  play.dispatch({ type: 'target', id: 'titan' })
+  play.dispatch({ type: 'engage', request: { program: 'transfer', targetId: 'titan' } } as any)
+  for (let i = 0; i < 3000 && !t.autopilot?.engaged; i++) { play.present(1, 0); play.step(1 / 60) }
+  say('engaged', t.autopilot?.engaged, play.read().message)
+  await until(() => !t.autopilot?.engaged, 'transfer')
+  say('arrived', line(), play.read().message)
+  play.dispatch({ type: 'scan' }); await until(() => game.journal.discoveries.length > 0 || !game.stats().scanning, 'scan')
+  play.dispatch({ type: 'collect' }); log.observe()
+  say('funds', game.journal.data, game.journal.resources, 'objective', game.journal.objective, play.read().message)
+  const offer = buildMissionBoard(scene(), [], '', false).offers.find((o) => o.kind === 'field')!
+  say('OFFER in orbit:', offer.title, '|', offer.description)
+  await save('titan-orbit')
+  m.accept(offer as any, t.current(), game.journal, t.ports!.log, deck.field.samples)
+  say('hint', missionHint(scene()))
+  const alt0 = t.current().orbit.apoapsis! - 30000
+  await until(() => Math.hypot(ship.position.x, ship.position.y, ship.position.z) >= alt0, 'apoapsis', 1000)
+  t.warp(1)
+  say('at apoapsis', line())
+  const f = t.current(), mu = f.primary.body.mu, r = f.orbit.apoapsis!, rp = f.primary.body.radius + 150000
+  const dv = Math.sqrt(2 * mu * f.orbit.periapsis / (r * (r + f.orbit.periapsis))) - Math.sqrt(2 * mu * rp / (r * (r + rp)))
+  play.dispatch({ type: 'panel', panel: 'orbit' })
+  play.dispatch({ type: 'burn', nodes: [{ time: f.time + 90, prograde: -dv, normal: 0, radial: 0 }] })
+  for (let i = 0; i < 2000 && play.read().planner?.state === 'computing'; i++) play.present(1, 0)
+  play.dispatch({ type: 'execute' }); say('deorbit dv', dv.toFixed(1), play.read().planner?.state, play.read().message)
+  await until(() => !play.read().planner?.guidance, 'deorbit')
+  say('after burn', line())
+  await until(() => t.current().altitude < 6000, 'fall', 1000)
+  say('low', line(), 'integrity', ship.integrity)
+  await until(() => t.current().altitude < 1500, 'fall2', 100)
+  t.warp(1)
+  deck.command({ type: 'toggle' })
+  await until(() => !!deck.view(), 'deck')
+  deck.command({ type: 'mode', mode: 'rate' }); deck.command({ type: 'rate', vertical: -10, east: 0, north: 0 })
+  say('rate', deck.view()!.mode, deck.view()!.message, JSON.stringify(deck.view()!.reading).slice(0, 260))
+  await until(() => deck.view()!.reading.gap < 60, 'rate10')
+  deck.command({ type: 'rate', vertical: -3, east: 0, north: 0 })
+  await until(() => deck.view()!.reading.gap < 14, 'rate3')
+  deck.command({ type: 'rate', vertical: -0.5, east: 0, north: 0 })
+  await until(() => ship.landed, 'land')
+  say('LANDED', line(), 'hint', missionHint(scene()))
+  await save('titan-landed')
+  say('stop reason', play.read().message)
+}, 200000)

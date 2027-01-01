@@ -1,0 +1,46 @@
+import { it, vi } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { nearSurfaceStart } from '../src/flight/landingStart'
+import { pacedSteps } from '../src/flight/pace'
+import { openVoyage } from '../tests/fixtures/voyage'
+import { openJourney } from './journey3'
+import { missionHint } from '../src/game/missionBrief'
+import { returnRoute } from '../src/game/missionLaunch'
+import { missionOffers } from '../src/game/missionOffers'
+import { insertion } from '../src/flight/journeyOrbit'
+import { solarSystem } from '../src/universe'
+const dt = 1 / 60, signal = new AbortController().signal
+it.each(process.env.W!.split(',').map((w) => w.split(':')))('%s %s', async (seed, tail, kg) => {
+  vi.stubGlobal('fetch', async () => new Response(readFileSync('public/catalogue/hyg-4.4.bin')))
+  const sol = seed === 'sol', v = sol ? null : await openVoyage('unknown', +seed!, signal), sys: any = sol ? solarSystem() : v!.system(v!.home)
+  const b = sys.bodies.find((x: any) => (sol ? x.id === tail : x.id.endsWith('/' + tail)))!
+  const start = await nearSurfaceStart(sys, +seed! || 1, { bodyId: b.id, site: { latitude: 0, longitude: 0 } } as any, undefined, signal)
+  const run = openJourney(sys, +seed! || 1, sol ? 'sol' : 'unknown', start) as any
+  const { t, ship, play, log, game } = run, deck = t.landing!
+  const say = (...a: any[]) => console.log('>>', seed, tail, ...a)
+  const V = () => { const p = ship.position, q = ship.velocity, r = Math.hypot(p.x, p.y, p.z); return (p.x * q.x + p.y * q.y + p.z * q.z) / r }
+  const until = async (done: () => boolean, s: number, label: string) => { let w = 0; for (let i = 0; i < s / dt && !done(); i++) { pacedSteps(t, play.step, log.switched, dt); if (!t.stats().accepted && deck.local && w++ < 5000) { await new Promise((r) => setTimeout(r, 1)); continue } play.present(1, dt) } if (!done()) { say('STUCK', label, t.endCause, deck.view()?.message, 'alt', t.current().altitude | 0, 'V', V() | 0, 'fuel', ship.fuel | 0); throw Error(label) } }
+  const p = (i: number) => ({ type: 'sample', index: i, bodyId: b.id, time: 1 })
+  const scene = (): any => ({ flight: t.current(), journal: { ...game.journal, mode: 'sandbox', upgrades: { engine: 3, scanner: 3, shield: 3, jump: 3 }, visited: [b.id], discoveries: [{ bodyId: b.id }] }, shipLog: t.ports!.log, samples: [], ledger: { active: { kind: 'field', bodyId: b.id, systemId: sys.star.id, started: 0, fromId: b.id, reference: null, proofs: [p(0), p(1)] }, reports: [] }, merit: 0, landingOpen: deck.active, ascending: deck.ascending, zeroRates: deck.hovering, approaching: deck.approaching })
+  say('low approach:', returnRoute(scene()).via)
+  deck.command({ type: 'rate', vertical: -0.5, east: 0, north: 0 }); await until(() => ship.landed, 400, 'land')
+  const vc = Math.sqrt(b.mu / b.radius); ship.fuel = kg ? +kg : Math.max(300, 24000 * Math.exp(-vc / 4854.3) - 6000); t.refresh(0)
+  say('pads fuel', ship.fuel | 0, returnRoute(scene()).via, 'HINT', missionHint(scene()))
+  deck.command({ type: 'launch' }); await until(() => deck.view()!.reading.gap >= 6, 10, 'lift')
+  let last = ''; const log2 = () => { const h = missionHint(scene()); if (h !== last) { last = h; say('alt', t.current().altitude | 0, 'up', V() | 0, 'fuel', ship.fuel | 0, h) } return h }
+  if (/Auto → To orbit/.test(log2())) { deck.command({ type: 'mode', mode: 'ascent' }) } else {
+    deck.command({ type: 'mode', mode: 'level' }); const g = /Throttle (\d+)% to (\d+)/.exec(last)
+    if (g) { deck.command({ type: 'throttle', value: +g[1]! / 100 }); await until(() => !/Throttle/.test(log2()), 2500, 'gentle') }
+    deck.command({ type: 'throttle', value: 1 }); await until(() => /^Cut/.test(log2()), 600, 'cut'); { const c = t.current().time; await until(() => t.current().time > c + +(process.env.LAG ?? 0.7), 9, 'lag') } deck.command({ type: 'cut' })
+    await until(() => /Close panel|^Flights|Service → Refuel$/.test(log2()) && t.current().altitude > (t.current().reliefBound ?? 0) && !t.current().density && !/Coast/.test(last), 3000, 'clear')
+    deck.command({ type: 'close' }); say('serviced at alt', t.current().altitude | 0, 'up', V() | 0, 'left', ship.fuel | 0); ship.fuel = 18000; t.refresh(0)
+    if ((b.atmosphere?.density ?? 0) > 0.02) { say('after service', log2()); const f = t.current(), r0 = b.radius + f.altitude, g0 = b.mu / r0 ** 2, lead = Math.max(30, V() / g0 * 0.75)
+      const v1 = V() - g0 * lead, r1 = r0 + V() * lead - g0 * lead * lead / 2, flat = Math.sqrt(Math.max(0, Math.hypot(ship.velocity.x, ship.velocity.y, ship.velocity.z) ** 2 - V() ** 2))
+      play.dispatch({ type: 'panel', panel: 'orbit' }); play.dispatch({ type: 'burn', nodes: [{ time: f.time + lead, prograde: 0, normal: Math.sqrt(b.mu / r1) * 1.05, radial: 0 }] })
+      for (let i = 0; i < 2000 && play.read().planner?.state === 'computing'; i++) play.present(1, 0)
+      play.dispatch({ type: 'execute' }); say('burn', lead | 0, v1 | 0, flat | 0, play.read().message); await until(() => !play.read().planner?.guidance, 3000, 'burn')
+    } else { const T5 = t.current().time; await until(() => t.current().time > T5 + 5, 9, 'react'); deck.command({ type: 'toggle' }); let rate = NaN; await until(() => { const h = log2(); if (/Service → Refuel$/.test(h)) { say('service again', t.current().altitude | 0, V() | 0, ship.fuel | 0); deck.command({ type: 'cut' }); rate = NaN; ship.fuel = 18000; t.refresh(0); return false } const want = /^Rate/.test(h) ? 0 : NaN; if (want === want && want !== rate) { rate = want; deck.command({ type: 'rate', vertical: want, east: 0, north: 0 }) } return /^Auto → To orbit/.test(h) }, 900, 'slow'); say('start To orbit', t.current().altitude | 0, V() | 0, ship.fuel | 0, 'dv', ship.deltaV | 0); deck.command({ type: 'mode', mode: 'ascent' }) }
+  }
+  if (deck.active && deck.view()) { say('mode', deck.view()!.mode, deck.view()!.message); if (deck.view()!.mode !== 'ascent') throw Error('refused') ; await until(() => deck.view()?.mode !== 'ascent', 3000, 'orbit') }
+  const o = t.current().orbit; say('ORBIT pe', (o.periapsis - b.radius) / 1000 | 0, 'ap', ((o.apoapsis ?? 0) - b.radius) / 1000 | 0, 'fuel', ship.fuel | 0, 'hull', ship.integrity); v?.dispose()
+}, 100000)

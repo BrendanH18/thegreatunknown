@@ -1,11 +1,13 @@
 import type { Action, Dispatch } from '../core/contracts'
 import { rankFor } from '../core/missions'
 import { evidence, physical, type JournalSample } from './codex'
+import { adaptAutopilotPath, attachScrollCue, followAutopilotPath } from './readings'
 import { flightNames } from './saveDescription'
 import { tabCycle } from './tabCycle'
 import { upgrades } from './upgrades'
 import styles from './journal.css?inline'
 import plateStyles from './fieldPlate.css?inline'
+import cueStyles from './scrollCue.css?inline'
 
 const template = `
 <header class="line">
@@ -46,6 +48,7 @@ const template = `
   <p class="rank"></p>
   <div class="offers"></div>
 </div>
+<div class="scrollCue" aria-hidden="true" hidden>More ↓</div>
 <dialog><h3></h3><p></p>
   <label>New alias<input maxlength="128" autocomplete="off" spellcheck="false"></label>
   <div class="hint" role="status"></div>
@@ -60,7 +63,7 @@ export function createJournal(host: HTMLElement, dispatch: Dispatch) {
   menu.ariaLabel = 'Flight journal'
   menu.innerHTML = template
   const style = document.createElement('style')
-  style.textContent = styles + plateStyles
+  style.textContent = styles + plateStyles + cueStyles
   menu.prepend(style)
   const find = <T extends HTMLElement = HTMLElement>(selector: string) =>
     menu.querySelector<T>(selector)!
@@ -86,6 +89,8 @@ export function createJournal(host: HTMLElement, dispatch: Dispatch) {
   const narrow = matchMedia('(max-width: 700px)')
   const lifetime = new AbortController()
   const { signal } = lifetime
+  followAutopilotPath(() => [review, review.querySelector('p')!], signal)
+  const scrollCue = attachScrollCue(find('.store'), find('.scrollCue'), signal, [find('.offers')])
   let sample: JournalSample | undefined
   let pending: { action: Request; source: HTMLButtonElement } | undefined
   let reading: AbortController | undefined
@@ -126,7 +131,7 @@ export function createJournal(host: HTMLElement, dispatch: Dispatch) {
     if (!sample || !menu.open || pending || sample.busy || !menu.contains(source)) return
     pending = { action, source }
     review.ariaLabel = review.querySelector('h3')!.textContent = title
-    review.ariaDescription = review.querySelector('p')!.textContent = detail
+    review.ariaDescription = review.querySelector('p')!.textContent = adaptAutopilotPath(detail)
     const editing = action.type === 'rename'
     find('label').hidden = !editing
     alias.value = editing ? action.name : ''
@@ -245,8 +250,10 @@ export function createJournal(host: HTMLElement, dispatch: Dispatch) {
           (rank.drive ? ` · −${rank.drive}% jump fuel and cooldown` : '')
         : ''
       upgrades(find('.offers'), sample, ask)
+      scrollCue.refresh()
       return
     }
+    scrollCue.refresh()
     const ids = tab ? records.visitedIds : records.discoveredIds
     const key = search.value.normalize('NFC').trim().toUpperCase()
     let i = cursors.at(-1)!

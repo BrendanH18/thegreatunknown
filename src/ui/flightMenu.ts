@@ -13,9 +13,10 @@ import type { SaveDetails } from '../game/saveDetails'
 import type { Service } from '../game/sandbox'
 import { solarSystem } from '../universe'
 import styles from './flightMenu.css?inline'
+import cueStyles from './scrollCue.css?inline'
 import { attachSpotCopy } from './copySpot'
-import { attachTransfers, type TransferMenu } from './flightCloud'
-import { write } from './readings'
+import { attachTransfers, checkExit, type TransferMenu } from './flightCloud'
+import { adaptAutopilotPath, attachScrollCue, followAutopilotPath, write } from './readings'
 import {
   choiceDescription,
   flightNames as names,
@@ -176,6 +177,7 @@ const template = `
   <p class="tip"></p>
   <button class="primary practiceStart">Practice landing</button>
 </section>
+<div class="scrollCue" aria-hidden="true" hidden>More ↓</div>
 <dialog class="review" role="alertdialog">
   <h3></h3><p></p><p class="risk" hidden></p>
   <div class="line"><button autofocus>Cancel</button><button class="primary accept"></button></div>
@@ -208,6 +210,7 @@ export function createFlightEnd(
   },
   details?: TransferMenu['player']['details'],
   hasCheckpoint?: TransferMenu['player']['hasCheckpoint'],
+  retryNote?: string,
 ) {
   const card = document.createElement('dialog')
   card.className = 'flight-menu flight-ended'
@@ -227,7 +230,7 @@ export function createFlightEnd(
       <button>Load save</button>
     </div>
     <button class="retry" aria-describedby="retry-note">Try again</button>
-    <p id="retry-note">Restart ${names[mode]} with a fresh ship and journal.<span hidden> Restore previous local save keeps the flight before your first retry. If you earn progress on a retry, use Restore saved retry to bring it back after trying again.</span></p>
+    <p id="retry-note"><span class="retryLead"></span><span class="backupNote" hidden> Restore previous local save keeps the flight before your first retry. If you earn progress on a retry, use Restore saved retry to bring it back after trying again.</span></p>
     <button class="start">New flight</button>
   </div>`
   const style = document.createElement('style')
@@ -246,13 +249,18 @@ export function createFlightEnd(
   const recover = card.querySelector<HTMLButtonElement>('.recover')!
   const rewind = card.querySelector<HTMLButtonElement>('.rewind')!
   const rewindNote = card.querySelector<HTMLElement>('#rewind-note')!
-  const backupNote = card.querySelector<HTMLElement>('#retry-note span')!
+  card.querySelector<HTMLElement>('#retry-note .retryLead')!.textContent =
+    retryNote ?? `Restart ${names[mode]} with a fresh ship and journal.`
+  const backupNote = card.querySelector<HTMLElement>('#retry-note .backupNote')!
   const retry = card.querySelector<HTMLButtonElement>('.retry')!
+  const explanation = card.querySelector<HTMLElement>('#retry-note')!
   const load = row.querySelector('button')!
   const lifetime = new AbortController()
   const { signal } = lifetime
   let saves: readonly SlotHeader[] = []
   let picked: string = mode
+  let ownCopy = false
+  let retryFirst = false
   function describe() {
     const slot = saves.find((s) => s.mode === choice.value)
     const saved = slot && details?.(slot)
@@ -263,12 +271,21 @@ export function createFlightEnd(
     rewind.hidden = !slot || !hasCheckpoint?.(slot)
     rewindNote.hidden = rewind.hidden
     rewindNote.textContent = slot && !rewind.hidden ? checkpointWarning(slot.mode) : ''
-    load.textContent = rewind.hidden
-      ? 'Load save'
-      : saved?.unchecked
-        ? 'Resume flight'
-        : 'Resume approach'
-    const primary = !rewind.hidden ? rewind : !recover.hidden ? recover : slot ? load : retry
+    load.textContent =
+      retryFirst && slot
+        ? `Load ${names[slot.mode]}`
+        : rewind.hidden
+          ? 'Load save'
+          : saved?.unchecked
+            ? 'Resume flight'
+            : 'Resume approach'
+    // The select falls back to another flight when this one has no save.
+    // Keep that flight available without recommending it or its checkpoint.
+    let primary
+    if (slot?.mode === mode && !rewind.hidden) primary = rewind
+    else if (ownCopy && !recover.hidden) primary = recover
+    else if (slot?.mode === mode) primary = load
+    else if (retryFirst) primary = retry
     for (const button of buttons) button.classList.toggle('primary', button === primary)
   }
   choice.addEventListener(
@@ -318,7 +335,19 @@ export function createFlightEnd(
           choice.add(new Option(names[m], m, false, m === picked))
       }
       saves = slots
-      backupNote.hidden = !slotFor({ slots }, mode)?.revision
+      const current = slotFor({ slots }, mode)
+      backupNote.hidden = !current?.revision
+      ownCopy = copy?.mode === mode
+      // An unavailable slot or unfinished recovery check isn't proof of an empty flight.
+      // Once proven, a restart's own progress or failure doesn't change the advice.
+      const first = current?.revision === 0 && !ownCopy && (retryFirst || !notice)
+      if (retryFirst !== first) {
+        retryFirst = first
+        const focused = document.activeElement === retry
+        if (first) rewind.before(retry, explanation)
+        else row.after(retry, explanation)
+        if (focused) retry.focus({ preventScroll: true })
+      }
       describe()
       row.hidden = !choice.length
       choice.disabled = busy || choice.length < 2
@@ -340,13 +369,15 @@ export function createFlightMenu(
   transfers?: TransferMenu,
   spot?: { getLink: () => string; description: string },
   ended = false,
+  leaveRisk?: () => string,
+  rewindFrom?: SlotHeader,
 ): FlightMenu {
   const menu = document.createElement('dialog')
   menu.className = 'flight-menu'
   menu.ariaLabel = 'Flight menu'
   menu.innerHTML = template
   const style = document.createElement('style')
-  style.textContent = styles
+  style.textContent = styles + cueStyles
   menu.prepend(style)
   const find = (selector: string) => menu.querySelector<HTMLElement>(selector)!
   const button = (selector: string) => menu.querySelector<HTMLButtonElement>(selector)!
@@ -421,12 +452,21 @@ export function createFlightMenu(
   }))
   const lifetime = new AbortController()
   const { signal } = lifetime
+  attachScrollCue(menu, find('.scrollCue'), signal, [
+    menu,
+    find('section'),
+    find('.newFlight'),
+    find('.practice'),
+  ])
+  followAutopilotPath(() => [autosave, notice, review, find('.review .risk')], signal)
   let sample: MenuSample
   const guard = transfers?.guard
   const entry = transfers && attachTransfers(root, find('section'), transfers, signal)
   if (entry) click(entry.button, () => entry.open(sample.mode))
   let updates = 0
-  let pending: { action: Choice; source: HTMLButtonElement } | undefined
+  let pending:
+    | { action: Choice; source: HTMLButtonElement; risk: string; loss: string; stalled: boolean }
+    | undefined
   let servicing = false
   let requested: RecoveryTarget | undefined
   let recovery: ReturnType<typeof recoveryDialog> | undefined
@@ -553,6 +593,19 @@ export function createFlightMenu(
     }
   }
 
+  function lossOnExit(action: Choice) {
+    return !ended && (action.type === 'new' || action.type === 'resumeVoyage')
+      ? (leaveRisk?.() ?? '')
+      : ''
+  }
+  function describeRisk(risk: string, loss: string) {
+    const warning = find('.review .risk')
+    warning.textContent = adaptAutopilotPath([loss, risk].filter(Boolean).join('\n\n'))
+    warning.hidden = !warning.textContent
+    review.ariaDescription = [review.querySelector('p')!.textContent, warning.textContent]
+      .filter(Boolean)
+      .join('\n')
+  }
   function ask(
     source: HTMLButtonElement,
     action: Choice,
@@ -562,14 +615,12 @@ export function createFlightMenu(
     risk = '',
   ) {
     if (!menu.open || pending || source.disabled || sample.busy) return
-    pending = { action, source }
+    pending = { action, source, risk, loss: lossOnExit(action), stalled: false }
     review.ariaLabel = find('h3').textContent = heading
     review.querySelector('p')!.textContent = message
-    const warning = find('.review .risk')
-    warning.hidden = !risk
-    warning.textContent = risk
-    review.ariaDescription = [message, risk].filter(Boolean).join('\n')
+    describeRisk(risk, pending.loss)
     accept.textContent = label
+    accept.disabled = false
     review.showModal()
     cancel.focus()
   }
@@ -636,9 +687,28 @@ export function createFlightMenu(
     )
   }
   click(cancel, dismiss)
-  click(accept, () => {
+  click(accept, async () => {
     if (!pending) return
-    const { action } = pending
+    const request = pending
+    const { action } = request
+    if (guard?.leaving && (action.type === 'new' || action.type === 'resumeVoyage')) {
+      accept.disabled = true
+      cancel.focus()
+      const changed = await checkExit(guard.leaving, request.loss, request.stalled, signal)
+      if (signal.aborted || pending !== request) return
+      accept.disabled = false
+      if (changed) {
+        Object.assign(request, changed)
+        describeRisk(request.risk, changed.loss)
+        cancel.focus()
+        return
+      }
+    } else if (lossOnExit(action) !== pending.loss) {
+      pending.loss = lossOnExit(action)
+      describeRisk(pending.risk, pending.loss)
+      cancel.focus()
+      return
+    }
     dismiss()
     send(action)
   })
@@ -650,7 +720,7 @@ export function createFlightMenu(
   click(back, () => {
     if (!guard?.replacement) return close()
     const saved = verifiedRestore()
-    if (saved) send({ type: 'resumeVoyage', mode: saved.mode })
+    if (saved && !leaveRisk?.()) send({ type: 'resumeVoyage', mode: saved.mode })
     else {
       const load = rows.find((row) => row.mode === sample.mode)!.load
       selectTab(0)
@@ -727,7 +797,14 @@ export function createFlightMenu(
     click(list, () => {
       if (!sample.canListPreserved || sample.recovery || document.hidden) return
       listSource = list
-      collection = preservedDialog(menu, mode, names[mode], dispatch, closeCollection)
+      collection = preservedDialog(
+        menu,
+        mode,
+        names[mode],
+        dispatch,
+        closeCollection,
+        transfers?.player.configured ? 'Account & saves' : 'Import & restore',
+      )
       collection.start()
     })
     click(prepare, () => {
@@ -948,7 +1025,7 @@ export function createFlightMenu(
           ? names[value.mode] + ' restored. Load it or choose another flight.'
           : replaced
             ? 'Your open flight can no longer save. Check Saved flights or start a new flight.'
-            : (value.autosave ?? ''),
+            : adaptAutopilotPath(value.autosave ?? ''),
       )
       const busy = value.busy
       seed.disabled = busy
@@ -1022,14 +1099,20 @@ export function createFlightMenu(
         back.textContent = servicing ? 'Cancel service' : 'Return to flight'
       }
       validate()
-      notice.textContent = [
-        busy && 'Working…',
-        stale && 'Flight or save changed. Review again.',
-        value.notice,
-      ]
-        .filter(Boolean)
-        .join(' ')
+      notice.textContent = adaptAutopilotPath(
+        [busy && 'Working…', stale && 'Flight or save changed. Review again.', value.notice]
+          .filter(Boolean)
+          .join(' '),
+      )
       if (!menu.open) menu.showModal()
+      // A station shortcut requests the same review, after the normal slot inspection.
+      if (rewindFrom && !busy) {
+        const before = rewindFrom
+        rewindFrom = undefined
+        if (!document.hidden && !detailsChanged(before, slotFor(value, value.mode)))
+          rows.find((row) => row.mode === value.mode)?.rewind.click()
+        if (review.open) return
+      }
       if (collection) return
       // The restored file is not the running flight. Reinspect it before
       // offering Load, just as for an import through the account panel.
@@ -1039,13 +1122,15 @@ export function createFlightMenu(
         const source = rows.find((item) => item.mode === header.mode)!.load
         if (!source.disabled && !detailsChanged(header, slotFor(value, header.mode))) {
           const message = `${names[header.mode]} restored. Choose Load to play it.`
-          notice.textContent = [
-            header !== restoredSlot && message,
-            separate && 'Your backup is unchanged. Your previous flight is in Preserved copies.',
-            value.notice,
-          ]
-            .filter(Boolean)
-            .join(' ')
+          notice.textContent = adaptAutopilotPath(
+            [
+              header !== restoredSlot && message,
+              separate && 'Your backup is unchanged. Your previous flight is in Preserved copies.',
+              value.notice,
+            ]
+              .filter(Boolean)
+              .join(' '),
+          )
           if (header === restoredSlot) back.focus()
           else source.focus()
           return

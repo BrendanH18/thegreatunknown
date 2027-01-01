@@ -2,6 +2,7 @@ import type {
   Apsis,
   AutopilotDisplay,
   AutopilotProgramId,
+  AutopilotQuote,
   AutopilotRequest,
   BurnStatus,
   DockReading,
@@ -9,7 +10,7 @@ import type {
   GravitySource,
   QuoteLeg,
 } from '../core/contracts'
-import { brisk } from '../autopilot/legs'
+import { approach, brisk } from '../autopilot/legs'
 import {
   ceilingRadius,
   descentRadius,
@@ -33,6 +34,7 @@ import { readDock } from '../physics/ports'
 import { inner, norm } from '../physics/vectors'
 import { engineExhaust, scheduleBurn } from '../ship/burn'
 import { cost } from './orbitPlan'
+import { measure } from './readings'
 
 // What the dialog can tell from one paused flight sample. These are hints to
 // steer the choice and check the quoted departure.
@@ -40,7 +42,30 @@ import { cost } from './orbitPlan'
 export type Local = Pick<
   Flight,
   'time' | 'ship' | 'primary' | 'sources' | 'target' | 'orbit' | 'reliefBound' | 'nodes'
->
+> &
+  Partial<Pick<Flight, 'clearance'>>
+
+/** Where the ship is, for the heading of the dialog. */
+export function whereabouts({ ship, primary, orbit, clearance }: Local) {
+  const { name, radius } = primary.body
+  if (ship.landed) return `Landed on ${name}`
+  // A wrapped summary must keep each unit with its reading.
+  const height = (metres: number) => measure(metres).replace(' ', '\u00a0')
+  const { periapsis, apoapsis } = orbit
+  if (periapsis < radius) {
+    // Near the ground read the height above it, named as on the HUD.
+    const up =
+      clearance === undefined
+        ? height(norm(ship.position) - radius) + ' up'
+        : height(clearance) + ' AGL'
+    const leaving =
+      inner(ship.position, ship.velocity) > 0 && (apoapsis === null || apoapsis >= primary.soi)
+    return `${leaving ? 'Leaving' : 'Suborbital over'} ${name} · ${up}`
+  }
+  return apoapsis === null
+    ? `Passing ${name} · Pe\u00a0${height(periapsis - radius)}`
+    : `${name} orbit · Pe\u00a0${height(periapsis - radius)} · Ap\u00a0${height(apoapsis - radius)}`
+}
 
 export interface Range {
   readonly min: number
@@ -283,7 +308,7 @@ export function blocked(program: AutopilotProgramId, flight: Local): string {
         return orbit.periapsis >= floorRadius(body, terrainOf(flight)) ? 'Already in orbit' : ''
       const most = descentRadius(primary, parking) - body.radius
       return orbit.apoapsis - body.radius > most
-        ? `Lower the orbit first · below ${count(most / 1000)} km`
+        ? `Lower the high point first · below ${count(most / 1000)} km`
         : ''
     }
   }
@@ -444,6 +469,52 @@ export function describe(program: AutopilotProgramId, { nodes, time }: Local) {
 export function speed(value: number) {
   if (!Number.isFinite(value)) return '—'
   return (value > 0 && value < 10 ? value.toFixed(1) : count(value)) + ' m/s'
+}
+
+/** Real minutes at the default coast limit, including the slowdown at each
+ * event and the turn and burn at 1×. A hover or a climb needs live steering. */
+export function timeToFly(
+  flight: Pick<Local, 'ship' | 'time'>,
+  program: AutopilotProgramId,
+  quote: AutopilotQuote,
+  level: number,
+) {
+  if (program === 'descend' || program === 'ascend' || quote.captureRisk) return ''
+  const ship = { ...flight.ship }
+  const exhaust = engineExhaust(level)
+  const notice = program === 'transfer' ? approach : brisk.approach
+  const burn = { ignition: 0, duration: 0, mainKg: 0 }
+  let at = flight.time
+  let seconds = 0
+  let corrections = false
+  for (const { time, deltaV, label } of quote.legs) {
+    if (time === null) {
+      // Steering reserve and trim allowance are not extra course changes.
+      if (label === 'Corrections') corrections = true
+      continue
+    }
+    if (!Number.isFinite(time) || time <= at) return ''
+    if (program === 'coast') {
+      seconds = (time - at) / 100_000 + 11
+      break
+    }
+    if (!(deltaV > 0 && Number.isFinite(deltaV))) return ''
+    scheduleBurn(ship, time, deltaV, exhaust, 1, burn)
+    if (burn.ignition < at || burn.mainKg > ship.fuel) return ''
+    ship.fuel -= burn.mainKg
+    const wait = burn.ignition - at
+    // As in towards(), nearby burns are handed over immediately at 1×.
+    if (wait > 2 * notice) {
+      seconds += (wait - notice) / 100_000 + 11 + notice
+    } else seconds += wait
+    seconds += burn.duration
+    at = burn.ignition + burn.duration
+  }
+  if (!(seconds > 0 && Number.isFinite(seconds))) return ''
+  const low = Math.floor(seconds / 60)
+  const high = Math.ceil(seconds / 60) + (corrections ? 7 : 0)
+  if (low === 0 && high === 1) return 'Under 1 min'
+  return (low === high ? count(low) : `${count(low)}–${count(high)}`) + ' min'
 }
 
 /** Two units from seconds to years, kept on one line by no-break spaces. */

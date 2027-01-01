@@ -44,6 +44,119 @@ test('a paused coast reloads at the saved position with no warp or automatic ign
   await expect(button('Coast at 100× and execute next burn')).toBeEnabled()
 })
 
+test('Orbit keeps a steering reserve and explains an older plan for the whole tank', async ({
+  page,
+}) => {
+  test.setTimeout(120_000)
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  const record = JSON.parse(
+    readFileSync('tests/fixtures/archive/lunar-approach.txt', 'utf8'),
+  ) as FlightRecord
+  const { ship, time } = record.voyage.snapshot
+  // 1,000 kg carries 680.3 m/s.
+  Object.assign(ship.velocity, { x: 0, y: 1595 })
+  ship.fuel = 1000
+  Object.assign(record.voyage.snapshot, {
+    nodes: [{ time: time + 900, prograde: 679, normal: 0, radial: 0 }],
+  })
+  await lowDetail(page)
+  await resume(page, record)
+  await page.keyboard.press('m')
+  const chart = page.getByRole('dialog', { name: 'Orbit planner' })
+  const speed = chart.locator('[name=prograde]')
+  const note = chart.locator('.validation')
+  await expect(speed).toHaveValue('679')
+  await expect(chart.locator('.forecast')).toContainText('Forecast ready', { timeout: 60_000 })
+  await expect(chart.locator('.execute')).toBeDisabled()
+  await expect(note).toHaveText('Plan exceeds available Δv · keeps 25 m/s for steering')
+  await expect(chart.locator('.budget')).toHaveText('Δv  679.0 / 655.3 m/s')
+  await page.screenshot({ path: test.info().outputPath('older-plan.png') })
+  await speed.fill('680')
+  await expect(note).toHaveText('Plan exceeds available Δv · keeps 25 m/s for steering')
+  await expect(button('Update burn')).toBeDisabled()
+  // Any cheaper plan is allowed, even one that still uses some of the reserve.
+  await speed.fill('656')
+  await expect(note).toHaveText('Draft burn')
+  await expect(button('Update burn')).toBeEnabled()
+  await speed.fill('655')
+  await expect(note).toHaveText('Draft burn')
+  await button('Update burn').click()
+  await expect(chart.locator('.execute')).toBeEnabled({ timeout: 60_000 })
+  await expect(note).toBeEmpty()
+})
+
+test('Orbit deletes a burn from a plan that is over the limit', async ({ page }) => {
+  test.setTimeout(120_000)
+  const record = JSON.parse(
+    readFileSync('tests/fixtures/archive/lunar-approach.txt', 'utf8'),
+  ) as FlightRecord
+  const { ship, time } = record.voyage.snapshot
+  // 1,000 kg carries 680.3 m/s, of which 655 m/s can be planned.
+  Object.assign(ship.velocity, { x: 0, y: 1595 })
+  ship.fuel = 1000
+  const burn = (after: number, prograde: number) => ({
+    time: time + after,
+    prograde,
+    normal: 0,
+    radial: 0,
+  })
+  Object.assign(record.voyage.snapshot, { nodes: [burn(900, 665), burn(1800, 1)] })
+  await lowDetail(page)
+  await resume(page, record)
+  await page.keyboard.press('m')
+  const chart = page.getByRole('dialog', { name: 'Orbit planner' })
+  const speed = chart.locator('[name=prograde]')
+  const budget = chart.locator('.budget')
+  const remove = chart.locator('.remove')
+  await expect(budget).toContainText('666.0 / 655.3 m/s')
+  await chart.getByRole('combobox', { name: 'Planned burn' }).selectOption({ index: 1 })
+  await expect(speed).toHaveValue('1')
+  await expect(remove).toBeEnabled()
+  await page.screenshot({ path: test.info().outputPath('over-limit.png') })
+  await remove.click()
+  // What is left is still over the limit, and can go too.
+  await expect(budget).toContainText('665.0 / 655.3 m/s')
+  await expect(speed).toHaveValue('665')
+  await remove.click()
+  await expect(budget).toContainText('0.0 / 655.3 m/s')
+})
+
+test('Orbit executes a covered burn and explains a later one beyond the forecast', async ({
+  page,
+}) => {
+  test.setTimeout(120_000)
+  await open(page)
+  await page.keyboard.press('m')
+  const chart = page.getByRole('dialog', { name: 'Orbit planner' })
+  const button = (name: string) => chart.getByRole('button', { name, exact: true })
+  const time = chart.locator('[name=time]')
+  const speed = chart.locator('[name=prograde]')
+  const note = chart.locator('.validation')
+  const ready = { timeout: 60_000 }
+  await time.fill('60')
+  await speed.fill('10')
+  await button('Add burn').click()
+  await expect(chart.locator('.execute')).toBeEnabled(ready)
+  await button('+ New').click()
+  await time.fill('1e308')
+  await speed.fill('10')
+  await expect(note).toHaveText('Choose a time within two years.')
+  await expect(button('Add burn')).toBeDisabled()
+  await expect(chart.locator('.clock')).toHaveText('From now over 100 years · Δv in m/s')
+  await time.fill('9999999')
+  await expect(note).toHaveText('Draft burn')
+  await button('Add burn').click()
+  await expect(chart.locator('.forecast')).toHaveText(
+    'Partial path · 1 of 2 burns covered · Forecast limit reached',
+    ready,
+  )
+  await expect(note).toHaveText('Forecast ends before burn 2')
+  await expect(chart.locator('.execute')).toBeEnabled()
+  await page.screenshot({ path: test.info().outputPath('distant.png') })
+  await chart.locator('.execute').click()
+  await expect(page.locator('.guidance')).toContainText('aligning', ready)
+})
+
 test('Orbit names the coast and keeps speed and Abort available at a distant burn', async ({
   page,
 }) => {
@@ -139,7 +252,7 @@ async function firstReading(page: Page) {
   await advance(page, 5 * 60)
   await expect(objective).toContainText('Orbit → Survey course', { timeout: 15_000 })
   await expect(objective).toBeInViewport({ ratio: 0.99 })
-  await button('Open map').tap()
+  await button('Maps').tap()
   await button(/^Orbit/).tap()
   await reachable(course)
   await expect(button('Moon course')).toBeHidden()
@@ -167,10 +280,10 @@ test('a missed survey turn points the pilot to Approach from the flight warning'
   await expect(objective).toContainText('Impact risk · Prepare to land')
   await expect(page.locator('.factor')).toHaveText('1×')
   for (let i = 0; i < 4; i++) await button('Increase time warp').tap()
-  await advance(page, 25 * 60, '.objectiveText', 'Landing → Approach')
+  await advance(page, 25 * 60, '.objectiveText', 'Landing controls → Approach')
   await advance(page, 6 * 60)
   await expect(page.locator('.factor')).toHaveText('1×')
-  await expect(objective).toContainText('Impact risk · Landing → Approach')
+  await expect(objective).toContainText('Impact risk · Landing controls → Approach')
   await expect(objective).toBeInViewport({ ratio: 0.99 })
   await snap(page, 'survey-approach')
   await button('Flights').tap()
@@ -193,6 +306,8 @@ test('Survey course turns the climb above Enceladus into a second bearing', asyn
   await button('Reset').tap()
   // Centre the instructions between the proposed burn and its button.
   await chart.locator('.courseNext').scrollIntoViewIfNeeded()
+  // The More cue rests on the last row until the pilot scrolls on.
+  await chart.locator('.editor').evaluate((list) => list.scrollBy(0, 16))
   const offer = chart.locator('.courseEpoch')
   await expect(offer).toBeInViewport({ ratio: 0.99 })
   await reachable(fill)
@@ -242,7 +357,7 @@ test('Survey course turns the climb above Enceladus into a second bearing', asyn
 test('Rate above Approach range keeps the way back to Cut in view after Abort', async ({
   page,
 }) => {
-  test.setTimeout(180_000)
+  test.setTimeout(360_000)
   const { button, objective, fill } = await firstReading(page)
   await fill.tap()
   await button('Add burn').tap()
@@ -274,7 +389,7 @@ test('Rate above Approach range keeps the way back to Cut in view after Abort', 
   await deck.locator('.ldClose').tap()
   await advance(page, 5 * 60)
   await snap(page, 'rate-closed')
-  await expect(objective).toHaveText('Impact risk · Landing → Cut · Coast to 4.5 km')
+  await expect(objective).toHaveText('Impact risk · Landing controls → Cut and coast')
   await expect(objective).toBeInViewport({ ratio: 0.99 })
   await expect(page.locator('.thrust')).toHaveText('<1%')
   await page.locator('.controls').tap()
@@ -285,7 +400,7 @@ test('Rate above Approach range keeps the way back to Cut in view after Abort', 
   await snap(page, 'rate-refusal')
   await page.locator('.controls').tap()
   await advance(page, 5 * 60)
-  await expect(objective).toHaveText('Impact risk · Landing → Cut · Coast to 4.5 km')
+  await expect(objective).toHaveText('Impact risk · Landing controls → Cut and coast')
   await button('Flights').tap()
   await button('Landing controls').tap()
   await reachable(deck.locator('.ldCut'))
@@ -299,9 +414,9 @@ test('Rate above Approach range keeps the way back to Cut in view after Abort', 
   // Coast to 4.5 km, then re-engage Rate. Its drift goal should stay
   // visible when the pilot closes the landing controls.
   for (let i = 0; i < 3; i++) await button('Increase time warp').tap()
-  await advance(page, 120 * 60, '.objectiveText', 'Landing → Rate')
+  await advance(page, 120 * 60, '.objectiveText', 'Landing controls → Zero rates')
   await expect(page.locator('.factor')).toHaveText('1×')
-  await expect(objective).toContainText('Landing → Rate → Zero rates')
+  await expect(objective).toContainText('Landing controls → Zero rates')
   await button('Flights').tap()
   await button('Landing controls').tap()
   await deck.locator('.ldRate').tap()

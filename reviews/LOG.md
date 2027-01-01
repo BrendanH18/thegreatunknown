@@ -2617,3 +2617,66 @@ time left to upload traces and the old four-group contributor command.
 An independent Opus 5.6 High source review approved the correction
 in `d5135ef7`. Only the end-to-end jobs gained time. A cancelled or
 timed-out job still fails verification and could still lose its trace.
+
+## Three-model pass · 31 December 2026 UTC
+
+Claude Opus 5.6 High, Codex GPT-6.3 Astra xhigh and Gemini Neon medium each
+reviewed four areas of `891ea1cc`. [Twelve reports](../tasks/ops/multi-model.md)
+became nine repairs. A different model reviewed each one.
+
+| Repair | Built by | Reviewed by | Approved at |
+| --- | --- | --- | --- |
+| R01 Phone and layout | Neon, then Opus | Astra | `14536837` |
+| R02 Steering, Cut and quick taps | Opus | Astra | `1a58800e` |
+| R03 Surface missions | Opus | Astra | `2ff00c17` |
+| R04 Warp, planner and landing warnings | Opus | Astra | `86a91c15` |
+| R05 Account and resume | Astra | Opus | `6d355750` |
+| R06 Switching flights and settings | Astra | Opus | `21fd89f1` |
+| R07 Wording and text size | Neon, then Opus | Opus, then Neon | `2ece7fec` |
+| R08 Landing view | Astra | Opus | `1fe2788a` |
+| R09 Slow connections | Opus | Neon | `a1f425f0` |
+
+Neon reviewed the lead's integration changes and the fuel advice (V10). Opus
+gave the combined sign-off in two halves: S2 approved saves, menus and phones
+at `e26ce923`, and S1 approved flight,
+controls and the whole pass at `1a58800e`.
+
+The combined build brought out faults that no single repair had shown.
+Advice to cut or disengage near the ground was the most serious, and took
+four rounds between S1 and V02. The [triage](../tasks/ops/multi-model/TRIAGE.md)
+has every finding, decision and test failure.
+
+## 2026-12-31 · Player-experience review
+
+Recommendations only, on combined build `1a58800e`. Claude Opus 5.6 High wrote
+every review. A panel of five challenged the draft and changed its verdict,
+order and several overstated claims. The
+[report](../tasks/ops/multi-model/experience/REPORT.md) links each one. This is
+not a sign-off of a build.
+
+## 2026-12-31 · Seven fixes before promotion
+
+Codex GPT-6.3 Astra built them and Claude Opus 5.6 High reviewed each against
+`9280d61d`. All seven were approved with small corrections, which the lead made
+and tested.
+
+| Fix | Commit | Review | Main correction |
+| --- | --- | --- | --- |
+| F1 Moon landing link | `e44f8c01` | [V1](../tasks/ops/multi-model/fixes/F1/REVIEW.md) | **Try again** lost its gold and place when pressed |
+| F2 Manual Moon course | `63b14b85` | [V2](../tasks/ops/multi-model/fixes/F2/REVIEW.md) | One false reason, and tests for the Autopilot hint |
+| F3 Turn check | `107bf050` | [V3](../tasks/ops/multi-model/fixes/F3/REVIEW.md) | A fast spin looped on "increase T+" |
+| F4 Saving words | `2d5dc1b7` | [V4](../tasks/ops/multi-model/fixes/F4/REVIEW.md) | Three sentences promised a save that wasn't next |
+| F5 Fuel warnings | `2c2913e7` | [V5](../tasks/ops/multi-model/fixes/F5/REVIEW.md) | No escape warning with the Moon as target |
+| F6 Trip minutes | `042251a3` | [V6](../tasks/ops/multi-model/fixes/F6/REVIEW.md) | Range too narrow between moons |
+| F7 Links with tags | `600b86cb` | [V7](../tasks/ops/multi-model/fixes/F7/REVIEW.md) | beehiiv's tag. The lead also dropped a needless length limit |
+
+The combined build, checked against `9280d61d` and then correction by correction:
+
+| Check | Source | Result |
+| --- | --- | --- |
+| [S1](../tasks/ops/multi-model/fixes/S1/REVIEW.md) Opus, whole build | `16a8e978` | Approve with small corrections, two sentences |
+| [S2](../tasks/ops/multi-model/fixes/S2/REVIEW.md) Opus, lost progress | `16a8e978` | Approve with small corrections. No stored save lost |
+| [P1](../tasks/ops/multi-model/fixes/P1/PLAY.md) Astra, new guest | `16a8e978` | One fault, a false impact warning |
+| [P2](../tasks/ops/multi-model/fixes/P2/PLAY.md) Astra, phone | `16a8e978` | Three faults, corrected |
+| [P3](../tasks/ops/multi-model/fixes/P3/PLAY.md) Astra, by hand | `16a8e978` | Two corrected, one older fault left open |
+| [S3](../tasks/ops/multi-model/fixes/S3/REVIEW.md) Opus, corrections | `6fc8d5c3` | Approve with small corrections, applied in `59fd9c12` and `5f1eaa16` |

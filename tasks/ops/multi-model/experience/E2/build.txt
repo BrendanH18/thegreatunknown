@@ -1,0 +1,16 @@
+# How the scripts were run, in the sandbox only (game at 4bb3ca8d, copied to ~/e2).
+# One patched line, src/ship/burn.ts engineExhaust():
+#   return ((globalThis as any).__isp ?? [450, 465, 480, 495])[level]! * 9.80665
+# build.mjs (rolldown comes with vite):
+#   import { build } from '<rolldown>/dist/index.mjs'
+#   await build({ input: process.argv[2], platform: 'node', output: { file: process.argv[3], format: 'esm', codeSplitting: false } })
+node build.mjs census.ts census.mjs     # census.txt
+node build.mjs returns.ts returns.mjs   # returns.txt
+for i in 0 1 2 3; do node census.mjs $i 4 c$i.jsonl census & done; wait          # 2 s, 1,107 systems
+for i in 0 1 2 3; do node census.mjs $i 4 q$i.jsonl quotes & done; wait          # 4 min
+for i in 0 1 2 3; do FROM=72 node census.mjs $i 4 q9$i.jsonl quotes & done; wait # 40 more near stars
+python3 analyse.py; python3 quotes.py; node returns.mjs                          # numbers.txt holds the first two
+# Pictures: prototype.txt, then
+#   vite build --outDir dist-e2 && vite preview --outDir dist-e2 --port 4174
+#   node shoot.mjs 4174 rock-rust gen/1/10,0,0/0/disk/p0 rust 1
+# The quote run used the first version of landing(), where "+stuck" means no return to orbit.

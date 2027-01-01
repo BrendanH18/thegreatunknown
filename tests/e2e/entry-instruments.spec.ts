@@ -393,6 +393,8 @@ test('rates keep steering, Abort, and photography available', async ({ page, bro
     await expect(throttle).toHaveClass(/held/)
     await page.mouse.up()
   }
+  // A quick press lasts 100 ms after the pilot lets go.
+  await expect(throttle).not.toHaveClass(/held/)
   await expect(entry).toHaveAttribute('aria-pressed', 'true')
   await expect(page.locator('canvas')).toBeFocused()
   await page.keyboard.down('w')

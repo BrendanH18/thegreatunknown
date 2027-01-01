@@ -1,0 +1,126 @@
+90370552 · openJourney and flight controller · Sandbox seed 1 · input steps at 60 Hz
+Values rounded to 0.001. Ship views give elapsed simulation s, body, mean altitude m,
+last deck gap m (may be stale far above terrain), radial speed m/s, throttle fraction,
+fuel kg, inOrbit, deck mode, original program, Autopilot phase, leg, steering phase,
+session message, deck message, end cause.
+ 
+Moon practice (15 N 112 E) with ordinary starting ship and propellant. 32 ticks, then
+Level full for 840 ticks, throttle zero, wait until pad gap <=1.9 km on the way down.
+Request Climb to orbit 100 km, try the recommended deck ascent after one second.
+follow = no other intervention. retry = release Level, then engage the original
+Autopilot program after two seconds. rate = switch to Rate, wait 41 seconds for the
+hover, then retry deck ascent. "offer" gives quote state. "follow" in event slot
+records the attempt to start deck ascent 6 ticks after choosing To orbit.
+
+["follow", "burn", [14.533, "moon", 1737.073, 855.756, 119.376, 1, 17303.551, false, "level", null, "idle", "", null, "", "Level · you control thrust", ""]]
+["follow", "fall", [153, "moon", 2779.356, 1898.056, -104.277, 0, 17303.541, false, "level", null, "idle", "", null, "", "Level · you control thrust", ""]]
+["follow", "offer", "ready", null, null]
+["follow", "first", [153, "moon", 2779.356, 1898.056, -104.277, 0, 17303.541, false, "level", null, "idle", "", null, "Landing controls are flying · Choose To orbit there", "Level · you control thrust", ""]]
+["follow", "follow", [154.1, "moon", 2663.672, 1782.372, -106.058, 0, 17303.541, false, "level", null, "idle", "", null, "", "Start ascent from rest or a low hover", ""]]
+["follow", "+8.3", [162.433, "moon", 1723.613, 842.313, -119.559, 0, 17303.541, false, "level", null, "idle", "", null, "", "Start ascent from rest or a low hover", ""]]
+["follow", "done", [169.183, "moon", 879.651, -1.648, -130.506, 0, 17303.541, false, "level", null, "idle", "", null, "Hard landing · check speed, drift and tilt", "Hard landing · check speed, drift and tilt", "Hard landing · check speed, drift and tilt"]]
+["retry", "burn", [14.533, "moon", 1737.073, 855.756, 119.376, 1, 17303.551, false, "level", null, "idle", "", null, "", "Level · you control thrust", ""]]
+["retry", "fall", [153, "moon", 2779.356, 1898.056, -104.277, 0, 17303.541, false, "level", null, "idle", "", null, "", "Level · you control thrust", ""]]
+["retry", "offer", "ready", null, null]
+["retry", "first", [153, "moon", 2779.356, 1898.056, -104.277, 0, 17303.541, false, "level", null, "idle", "", null, "Landing controls are flying · Choose To orbit there", "Level · you control thrust", ""]]
+["retry", "follow", [154.1, "moon", 2663.672, 1782.372, -106.058, 0, 17303.541, false, "level", null, "idle", "", null, "", "Start ascent from rest or a low hover", ""]]
+["retry", "instead", [156.767, "moon", 2377.382, 1496.083, -103.506, 1, 17270.57, false, "manual", "ascend", "steering", "Climb to orbit", "Stop the fall", "Autopilot engaged · steer to take over", "", ""]]
+["retry", "+8.3", [165.1, "moon", 1818.815, 937.514, -30.294, 1, 16858.559, false, "manual", "ascend", "steering", "Climb to orbit", "Stop the fall", "", "", ""]]
+["retry", "done", [2192.37, "moon", 100005.41, 98764.311, 0.001, 0, 9817.35, true, "manual", null, "idle", "", null, "In orbit · 100 × 100 km", "", ""]]
+["rate", "burn", [14.533, "moon", 1737.073, 855.756, 119.376, 1, 17303.551, false, "level", null, "idle", "", null, "", "Level · you control thrust", ""]]
+["rate", "fall", [153, "moon", 2779.356, 1898.056, -104.277, 0, 17303.541, false, "level", null, "idle", "", null, "", "Level · you control thrust", ""]]
+["rate", "offer", "ready", null, null]
+["rate", "first", [153, "moon", 2779.356, 1898.056, -104.277, 0, 17303.541, false, "level", null, "idle", "", null, "Landing controls are flying · Choose To orbit there", "Level · you control thrust", ""]]
+["rate", "follow", [154.1, "moon", 2663.672, 1782.372, -106.058, 0, 17303.541, false, "level", null, "idle", "", null, "", "Start ascent from rest or a low hover", ""]]
+["rate", "braking", [155.1, "moon", 2561.957, 1680.657, -97.367, 1, 17254.086, false, "rate", null, "idle", "", null, "", "Rate · tracking surface speeds", ""]]
+["rate", "+8.3", [163.433, "moon", 2054.813, 1173.512, -24.09, 1, 16842.077, false, "rate", null, "idle", "", null, "", "Rate · tracking surface speeds", ""]]
+["rate", "braked", [195.1, "moon", 2020.299, 1138.997, 0, 0.152, 16489.989, false, "rate", null, "idle", "", null, "", "Rate · tracking surface speeds", ""]]
+["rate", "retry To orbit", [195.4, "moon", 2020.707, 1139.405, 2.716, 1, 16475.157, false, "ascent", null, "idle", "", null, "", "Ascent · lifting clear", ""]]
+["rate", "done", [630.733, "moon", 40015.715, 38412.292, 0.028, 0, 9349.953, true, "manual", null, "idle", "", null, "", "Orbit reached · thrust off", ""]]
+
+Assisted flight. Near-surface start at the same site, radial adjustment and rotating
+surface velocity for staged high-altitude cases. Climb and retry both use normal 25 m
+pad gap, 32 steps Rate and then To orbit. Retry reselects the running ascent at 15 km.
+"still To orbit" = first inOrbit tick, "finished" includes the count of remaining
+ticks during which the trajectory is in orbit and the deck reports To orbit.
+zero = slow-rise fixture, Rate +0.5 for 300 steps then Zero rates for 195. high = Rate
+40 km after 300 steps. fall = Level 40 km, -100 m/s. In these two cases the simulator
+tries To orbit, then Cut and the explicit Climb to orbit after two seconds.
+fast = Level 40 km +300 m/s. stationary = +46 m/s just below the 30 s threshold.
+slow = Deimos at 500 m. The 30 s after Cut checks include deliberate cuts even if
+the advice did not suggest it. retro = circular 20 km lunar orbit, face retrograde
+40 seconds then Manual 100%. Pairs are Execute and Engage messages.
+
+["climb", "15km", ["Landing controls are flying · Reach orbit before planning a burn", "Landing controls are flying · Choose To orbit there"], [107.833, "moon", 15002.114, 14230.313, 142.529, 1, 12846.367, false, "ascent", null, "idle", "", null, "Landing controls are flying · Choose To orbit there", "Ascent · building orbital speed", ""]]
+["climb", "still To orbit", ["Cut landing controls before planning a burn", "Cut landing controls before starting the autopilot"], [437.7, "moon", 40012.404, 38615.081, 0.036, 1, 10375.708, true, "ascent", null, "idle", "", null, "Cut landing controls before starting the autopilot", "Ascent · raising periapsis", ""]]
+["climb", "finished", 23, [438.083, "moon", 40012.415, 38585.08, 0.026, 0, 10358.077, true, "manual", null, "idle", "", null, "Cut landing controls before starting the autopilot", "Orbit reached · thrust off", ""]]
+["retry", "15km", ["Landing controls are flying · Reach orbit before planning a burn", "Landing controls are flying · Choose To orbit there"], [107.833, "moon", 15002.114, 14230.313, 142.529, 1, 12846.367, false, "ascent", null, "idle", "", null, "Landing controls are flying · Choose To orbit there", "Ascent · building orbital speed", ""]]
+["retry", "reselect", [107.967, "moon", 15021.118, 14251.077, 142.529, 1, 12839.775, false, "ascent", null, "idle", "", null, "Landing controls are flying · Choose To orbit there", "Start ascent from rest or a low hover", ""]]
+["retry", "still To orbit", ["Cut landing controls before planning a burn", "Cut landing controls before starting the autopilot"], [437.7, "moon", 40012.404, 38615.081, 0.036, 1, 10375.708, true, "ascent", null, "idle", "", null, "Cut landing controls before starting the autopilot", "Start ascent from rest or a low hover", ""]]
+["retry", "finished", 23, [438.083, "moon", 40012.415, 38585.08, 0.026, 0, 10358.077, true, "manual", null, "idle", "", null, "Cut landing controls before starting the autopilot", "Orbit reached · thrust off", ""]]
+["zero", "attempt", ["Landing controls are flying · Reach orbit before planning a burn", "Landing controls are flying · Choose To orbit there"], [8.267, "moon", 15002.662, 14121.345, 0.004, 0.159, 17936.052, false, "rate", null, "idle", "", null, "Landing controls are flying · Choose To orbit there", "Rate · tracking surface speeds", ""]]
+["zero", "advice", [8.433, "moon", 15002.78, 14121.462, 1.409, 1, 17927.812, false, "ascent", null, "idle", "", null, "Landing controls are flying · Choose To orbit there", "Ascent · lifting clear", ""]]
+["zero", "finish", [346.1, "moon", 40017.015, 39559.395, 0.026, 0, 10470.879, true, "manual", null, "idle", "", null, "", "Orbit reached · thrust off", ""]]
+["high", "attempt", ["Landing controls are flying · Reach orbit before planning a burn", "Landing controls are flying · Choose To orbit there"], [5.017, "moon", 40000, 39118.682, 0, 0.155, 17961.539, false, "rate", null, "idle", "", null, "Landing controls are flying · Choose To orbit there", "Rate · tracking surface speeds", ""]]
+["high", "advice", [5.183, "moon", 40000, 39118.682, 0, 0.155, 17960.262, false, "rate", null, "idle", "", null, "Landing controls are flying · Choose To orbit there", "Start ascent from rest or a low hover", ""]]
+["high", "handover", [7.433, "moon", 39996.385, 39118.682, -0.987, 1, 17947.902, false, "manual", "ascend", "steering", "Climb to orbit", "Stop the fall", "Autopilot engaged · steer to take over", "", ""]]
+["high", "finish", [2890.292, "moon", 100000.688, 39118.682, 0, 0, 10847.012, true, "manual", null, "idle", "", null, "In orbit · 100 × 100 km", "", ""]]
+["fall", "attempt", ["Landing controls are flying · Reach orbit before planning a burn", "Landing controls are flying · Choose To orbit there"], [0.017, "moon", 39998.333, 39117.016, -100.026, 0, 18000, false, "level", null, "idle", "", null, "Landing controls are flying · Choose To orbit there", "Level · you control thrust", ""]]
+["fall", "advice", [0.183, "moon", 39981.641, 39100.323, -100.285, 0, 18000, false, "level", null, "idle", "", null, "Landing controls are flying · Choose To orbit there", "Start ascent from rest or a low hover", ""]]
+["fall", "handover", [2.433, "moon", 39752.384, 39100.323, -101.276, 1, 17987.639, false, "manual", "ascend", "steering", "Climb to orbit", "Stop the fall", "Autopilot engaged · steer to take over", "", ""]]
+["fall", "finish", [2902.238, "moon", 100001.155, 39100.323, 0, 0, 10466.697, true, "manual", null, "idle", "", null, "In orbit · 100 × 100 km", "", ""]]
+["fast", "attempt", ["Cut landing controls before planning a burn", "Cut landing controls before starting the autopilot"], [0.017, "moon", 40005, 39123.682, 299.974, 0, 18000, false, "level", null, "idle", "", null, "Cut landing controls before starting the autopilot", "Level · you control thrust", ""]]
+["fast", "after cut 30", [30.017, "moon", 48308.116, 39123.682, 253.639, 0, 18000, false, "manual", null, "idle", "", null, "", "Engines off", ""]]
+["retro", "begin", [40.033, "moon", 20000.018, 19634.409, 0.001, 1, 17995.186, true, "manual", null, "idle", "", null, "Cut landing controls before planning a burn", "", ""]]
+["retro", "later", [42.533, "moon", 19999.938, 19678.807, -0.084, 1, 17871.584, false, "manual", null, "idle", "", null, "Throttle set · open Flights for landing controls", "", ""]]
+["retro", "retry", ["Landing controls are flying · Reach orbit before planning a burn", "Landing controls are flying · Choose To orbit there"], [42.533, "moon", 19999.938, 19678.807, -0.084, 1, 17871.584, false, "manual", null, "idle", "", null, "Landing controls are flying · Choose To orbit there", "", ""]]
+["stationary", "attempt", ["Landing controls are flying · Reach orbit before planning a burn", "Landing controls are flying · Choose To orbit there"], [0.017, "moon", 40000.766, 39119.449, 45.974, 0, 18000, false, "level", null, "idle", "", null, "Landing controls are flying · Choose To orbit there", "Level · you control thrust", ""]]
+["stationary", "after cut 30", [30.017, "moon", 40681.891, 39119.449, -0.56, 0, 18000, false, "manual", null, "idle", "", null, "", "Engines off", ""]]
+["slow", "attempt", ["Landing controls are flying · Climb clear before planning a burn", "Landing controls are flying · Climb clear before starting the autopilot"], [0.017, "deimos", 500, 490.591, 0, 0, 17999.989, false, "level", null, "idle", "", null, "Landing controls are flying · Climb clear before starting the autopilot", "Level · you control thrust", ""]]
+["slow", "after cut 30", [30.017, "deimos", 499.061, 489.653, -0.063, 0, 17999.989, false, "manual", null, "idle", "", null, "", "Engines off", ""]]
+
+Descent through reserve and a separate climb. Initial gap 250 m, requested hover 250 m
+or ascend to 100 km. Program, fuel, event, ship view, fresh helper result for the
+Observatory, writer refusal, node count, Execute / Add burn results during steering.
+During steering we pause in Orbit to attempt a burn with 25 m/s prograde at T+60.
+Throttle is read immediately on return from that paused chart, before the next step.
+A circularization burn belongs to the flight computer. The helper on idle rows is
+a diagnostic only. The UI does not use that string after the flight program ends.
+ 
+["descend", 3300, "change", [0.167, "moon", 1131.295, 249.982, -0.27, 0, 3300, false, "manual", "descend", "steering", "Descent", "Approach", "", "", ""], "Autopilot is descending · Wait for the hover", "Autopilot is descending · Wait for the hover", 0, "Autopilot is descending · Wait for the hover/Autopilot is descending · Wait for the hover"]
+["descend", 3300, "change", [7.517, "moon", 1123.701, 242.387, -0.191, 0, 3277.034, false, "manual", "descend", "steering", "Descent", "Hover 250 m", "", "", ""], "Autopilot is hovering · Land or climb to orbit first", "Autopilot is hovering · Land or climb to orbit first", 0, "Autopilot is hovering · Land or climb to orbit first/Autopilot is hovering · Land or climb to orbit first"]
+["descend", 3300, "hover+60s", [67.367, "moon", 1123.318, 242, 0, 0, 3092.983, false, "manual", "descend", "steering", "Descent", "Hover 250 m", "", "", ""], "Autopilot is hovering · Land or climb to orbit first", "Autopilot is hovering · Land or climb to orbit first", 0, "Autopilot is hovering · Land or climb to orbit first/Autopilot is hovering · Land or climb to orbit first"]
+["descend", 3300, "change", [114.467, "moon", 1123.33, 242.003, 0.813, 0, 2949.491, false, "manual", "descend", "steering", "Climb to orbit", "Rise", "", "", ""], "Autopilot is climbing · Wait for orbit", "Autopilot is climbing · Wait for orbit", 0, "Autopilot is climbing · Wait for orbit/Autopilot is climbing · Wait for orbit"]
+["descend", 3300, "change", [114.917, "moon", 1126.18, 244.692, 10.248, 0, 2930.684, false, "manual", "descend", "steering", "Climb to orbit", "Climb", "", "", ""], "Autopilot is climbing · Wait for orbit", "Autopilot is climbing · Wait for orbit", 0, "Autopilot is climbing · Wait for orbit/Autopilot is climbing · Wait for orbit"]
+["descend", 3300, "reserve-climb+30s", [144.767, "moon", 3339.534, 2587.17, 124.475, 0, 1600.853, false, "manual", "descend", "steering", "Climb to orbit", "Climb", "", "", ""], "Autopilot is climbing · Wait for orbit", "Autopilot is climbing · Wait for orbit", 0, "Autopilot is climbing · Wait for orbit/Autopilot is climbing · Wait for orbit"]
+["descend", 3300, "change", [237.167, "moon", 15634.898, 12442.41, 131.488, 0, 332.744, false, "manual", "descend", "coasting", "Circularize", null, "Climb complete", "", ""], "Autopilot is climbing · Wait for orbit", "", 0, ""]
+["descend", 3300, "change", [1414.133, "moon", 104048.378, 17251.95, 7.057, 0, 332.71, false, "manual", "descend", "burning", "Circularize", null, "Climb complete", "", ""], "Autopilot is climbing · Wait for orbit", "Autopilot is climbing · Wait for orbit", 1, ""]
+["descend", 3300, "change", [1471.126, "moon", 104245.8, 17251.95, 0.001, 0, 236.002, true, "manual", null, "idle", "", null, "In orbit · 104 × 104 km", "", ""], "Disengage the autopilot before opening the Observatory", "", 0, ""]
+["final", "descend", 3300, [1471.126, "moon", 104245.8, 17251.95, 0.001, 0, 236.002, true, "manual", null, "idle", "", null, "In orbit · 104 × 104 km", "", ""]]
+["descend", 3600, "change", [0.167, "moon", 1131.295, 249.982, -0.27, 0, 3600, false, "manual", "descend", "steering", "Descent", "Approach", "", "", ""], "Autopilot is descending · Wait for the hover", "Autopilot is descending · Wait for the hover", 0, "Autopilot is descending · Wait for the hover/Autopilot is descending · Wait for the hover"]
+["descend", 3600, "change", [7.517, "moon", 1123.701, 242.387, -0.191, 0, 3576.293, false, "manual", "descend", "steering", "Descent", "Hover 250 m", "", "", ""], "Autopilot is hovering · Land or climb to orbit first", "Autopilot is hovering · Land or climb to orbit first", 0, "Autopilot is hovering · Land or climb to orbit first/Autopilot is hovering · Land or climb to orbit first"]
+["descend", 3600, "hover+60s", [67.367, "moon", 1123.318, 242, 0, 0, 3386.305, false, "manual", "descend", "steering", "Descent", "Hover 250 m", "", "", ""], "Autopilot is hovering · Land or climb to orbit first", "Autopilot is hovering · Land or climb to orbit first", 0, "Autopilot is hovering · Land or climb to orbit first/Autopilot is hovering · Land or climb to orbit first"]
+["descend", 3600, "change", [209.567, "moon", 1123.538, 242.168, 3.333, 0, 2944.577, false, "manual", "descend", "steering", "Climb to orbit", "Rise", "", "", ""], "Autopilot is climbing · Wait for orbit", "Autopilot is climbing · Wait for orbit", 0, "Autopilot is climbing · Wait for orbit/Autopilot is climbing · Wait for orbit"]
+["descend", 3600, "change", [209.867, "moon", 1125.666, 244.176, 10.329, 0, 2930.765, false, "manual", "descend", "steering", "Climb to orbit", "Climb", "", "", ""], "Autopilot is climbing · Wait for orbit", "Autopilot is climbing · Wait for orbit", 0, "Autopilot is climbing · Wait for orbit/Autopilot is climbing · Wait for orbit"]
+["descend", 3600, "reserve-climb+30s", [239.717, "moon", 3333.307, 2580.201, 124.387, 0, 1603.355, false, "manual", "descend", "steering", "Climb to orbit", "Climb", "", "", ""], "Autopilot is climbing · Wait for orbit", "Autopilot is climbing · Wait for orbit", 0, "Autopilot is climbing · Wait for orbit/Autopilot is climbing · Wait for orbit"]
+["descend", 3600, "change", [315.467, "moon", 13429.95, 10324.836, 132.571, 0, 332.765, false, "manual", "descend", "coasting", "Circularize", null, "Climb complete", "", ""], "Autopilot is climbing · Wait for orbit", "Wait for touchdown or climb above high terrain", 0, ""]
+["descend", 3600, "change", [1509.25, "moon", 104049.334, 17244.983, 7.042, 0, 332.612, false, "manual", "descend", "burning", "Circularize", null, "Climb complete", "", ""], "Autopilot is climbing · Wait for orbit", "Autopilot is climbing · Wait for orbit", 1, ""]
+["descend", 3600, "change", [1566.095, "moon", 104245.95, 17244.983, 0.001, 0, 236.023, true, "manual", null, "idle", "", null, "In orbit · 104 × 104 km", "", ""], "Disengage the autopilot before opening the Observatory", "", 0, ""]
+["final", "descend", 3600, [1566.095, "moon", 104245.95, 17244.983, 0.001, 0, 236.023, true, "manual", null, "idle", "", null, "In orbit · 104 × 104 km", "", ""]]
+["descend", 4000, "change", [0.167, "moon", 1131.295, 249.982, -0.27, 0, 4000, false, "manual", "descend", "steering", "Descent", "Approach", "", "", ""], "Autopilot is descending · Wait for the hover", "Autopilot is descending · Wait for the hover", 0, "Autopilot is descending · Wait for the hover/Autopilot is descending · Wait for the hover"]
+["descend", 4000, "change", [7.517, "moon", 1123.701, 242.387, -0.191, 0, 3975.305, false, "manual", "descend", "steering", "Descent", "Hover 250 m", "", "", ""], "Autopilot is hovering · Land or climb to orbit first", "Autopilot is hovering · Land or climb to orbit first", 0, "Autopilot is hovering · Land or climb to orbit first/Autopilot is hovering · Land or climb to orbit first"]
+["descend", 4000, "hover+60s", [67.367, "moon", 1123.318, 242, 0, 0, 3777.401, false, "manual", "descend", "steering", "Descent", "Hover 250 m", "", "", ""], "Autopilot is hovering · Land or climb to orbit first", "Autopilot is hovering · Land or climb to orbit first", 0, "Autopilot is hovering · Land or climb to orbit first/Autopilot is hovering · Land or climb to orbit first"]
+["descend", 4000, "change", [331.667, "moon", 1123.372, 242.03, 1.653, 0, 2947.86, false, "manual", "descend", "steering", "Climb to orbit", "Rise", "", "", ""], "Autopilot is climbing · Wait for orbit", "Autopilot is climbing · Wait for orbit", 0, "Autopilot is climbing · Wait for orbit/Autopilot is climbing · Wait for orbit"]
+["descend", 4000, "change", [332.117, "moon", 1126.521, 245.033, 10.194, 0, 2930.668, false, "manual", "descend", "steering", "Climb to orbit", "Climb", "", "", ""], "Autopilot is climbing · Wait for orbit", "Autopilot is climbing · Wait for orbit", 0, "Autopilot is climbing · Wait for orbit/Autopilot is climbing · Wait for orbit"]
+["descend", 4000, "reserve-climb+30s", [361.967, "moon", 3343.681, 2591.82, 124.532, 0, 1599.222, false, "manual", "descend", "steering", "Climb to orbit", "Climb", "", "", ""], "Autopilot is climbing · Wait for orbit", "Autopilot is climbing · Wait for orbit", 0, "Autopilot is climbing · Wait for orbit/Autopilot is climbing · Wait for orbit"]
+["descend", 4000, "change", [387.617, "moon", 6721.507, 5934.723, 135.632, 0, 332.756, false, "manual", "descend", "planning", "", null, "Climb complete", "", ""], "Autopilot is descending · Wait for the hover", "Wait for touchdown or climb above high terrain", 0, ""]
+["descend", 4000, "change", [537.617, "moon", 26347.977, 17241.464, 125.664, 0, 332.756, false, "manual", "descend", "coasting", "Circularize", null, "Climb complete", "", ""], "Autopilot is climbing · Wait for orbit", "", 0, ""]
+["descend", 4000, "change", [1631.367, "moon", 104048.926, 17241.464, 7.049, 0, 332.654, false, "manual", "descend", "burning", "Circularize", null, "Climb complete", "", ""], "Autopilot is climbing · Wait for orbit", "Autopilot is climbing · Wait for orbit", 1, ""]
+["descend", 4000, "change", [1688.211, "moon", 104245.886, 17241.464, 0.001, 0, 236.014, true, "manual", null, "idle", "", null, "In orbit · 104 × 104 km", "", ""], "Disengage the autopilot before opening the Observatory", "", 0, ""]
+["final", "descend", 4000, [1688.211, "moon", 104245.886, 17241.464, 0.001, 0, 236.014, true, "manual", null, "idle", "", null, "In orbit · 104 × 104 km", "", ""]]
+["ascend", 18000, "change", [0.167, "moon", 1131.408, 250.071, 1.23, 0, 17992.584, false, "manual", "ascend", "steering", "Climb to orbit", "Rise", "", "", ""], "Autopilot is climbing · Wait for orbit", "Autopilot is climbing · Wait for orbit", 0, "Autopilot is climbing · Wait for orbit/Autopilot is climbing · Wait for orbit"]
+["ascend", 18000, "change", [1.367, "moon", 1138.828, 257.345, 9.918, 0, 17939.925, false, "manual", "ascend", "steering", "Climb to orbit", "Climb", "", "", ""], "Autopilot is climbing · Wait for orbit", "Autopilot is climbing · Wait for orbit", 0, "Autopilot is climbing · Wait for orbit/Autopilot is climbing · Wait for orbit"]
+["ascend", 18000, "change", [230.867, "moon", 15904.751, 14591.014, 74.229, 0, 10851.505, false, "manual", "ascend", "coasting", "Circularize", null, "Climb complete", "", ""], "Autopilot is climbing · Wait for orbit", "", 0, ""]
+["ascend", 18000, "change", [1956.483, "moon", 99902.673, 17362.123, 3.628, 0, 10851.437, false, "manual", "ascend", "burning", "Circularize", null, "Climb complete", "", ""], "Autopilot is climbing · Wait for orbit", "Autopilot is climbing · Wait for orbit", 1, ""]
+["ascend", 18000, "change", [2014.081, "moon", 100004.728, 17362.123, 0.001, 0, 10722.113, true, "manual", null, "idle", "", null, "In orbit · 100 × 100 km", "", ""], "Disengage the autopilot before opening the Observatory", "", 0, ""]
+["final", "ascend", 18000, [2014.081, "moon", 100004.728, 17362.123, 0.001, 0, 10722.113, true, "manual", null, "idle", "", null, "In orbit · 100 × 100 km", "", ""]]

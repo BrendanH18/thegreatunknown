@@ -1087,7 +1087,19 @@ test('the local slot, counter and pending request commit together even across a 
       return log.state(mode, signal)
     }
     const first = await write(1)
+    await log.sending(mode, first, signal)
     const second = await write(2)
+    // Neither PUT has a receipt yet. Retrying the second must not erase
+    // the first request ID if the first upload wins at the server.
+    await log.sending(mode, second, signal)
+    await log.sending(mode, second, signal)
+    const earlier = await syncLog(connections(namespace)).sent(
+      mode,
+      second,
+      first.pending!.digest,
+      signal,
+    )
+    const remembered = earlier?.pending?.request === first.pending!.request
     const head = crypto.randomUUID()
     const after = await log.acknowledge(mode, first, head, signal)
     const rollback = await write(3, true).then(
@@ -1118,6 +1130,7 @@ test('the local slot, counter and pending request commit together even across a 
     archive.live.dispose()
     return {
       rollback,
+      remembered,
       latestRequest: after.pending?.request === second.pending?.request && after.base === head,
       stillQueued: copy.pending?.request === second.pending?.request && copy.base === head,
       bytes: new TextDecoder().decode(confirmed.bytes),
@@ -1131,6 +1144,7 @@ test('the local slot, counter and pending request commit together even across a 
   })
   expect(result).toEqual({
     rollback: true,
+    remembered: true,
     latestRequest: true,
     stillQueued: true,
     bytes: 'verified fixture 2',

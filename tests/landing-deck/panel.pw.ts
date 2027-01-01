@@ -241,6 +241,8 @@ function surfaceSample(page: Page, paused = true) {
             primary: { body },
             orbit: { energy: -1, periapsis: 0 },
             ship: {
+              attitude: { x: 0, y: 0, z: 0, w: 1 },
+              angularVelocity: { x: 0, y: 0, z: 0 },
               frameId: body.id,
               position: { x: radius, y: 0, z: 0 },
               velocity: { x: vertical, y: east, z: north },
@@ -613,7 +615,7 @@ for (const [width, height] of [
     await reachable(button(page, 'Cut thrust'))
     await page.screenshot({ path: test.info().outputPath('high.png') })
     await sample(bearingSteps.coastFree, { reading: { ...braking, gap: 4233, north: 170.5 } })
-    await check(mission, 'Mission · Cut · Keep this orbit', '170.5')
+    await check(mission, 'Mission · Cut · Keep orbit', '170.5')
     await reachable(button(page, 'Cut thrust'))
     await page.screenshot({ path: test.info().outputPath('coast.png') })
     await sample('65.8° · Close panel → Scan at 1×', { mode: 'manual', throttle: 0 })

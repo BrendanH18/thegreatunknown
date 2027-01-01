@@ -1,0 +1,43 @@
+import {test,expect} from '@playwright/test'
+import {readFileSync} from 'node:fs'
+import {installClock,advance} from '../tests/lunar/clock'
+import {lowDetail} from '../tests/e2e/lowDetail'
+import {resume} from '../tests/e2e/resumeGuest'
+
+test('early service',async({page})=>{
+ test.setTimeout(2300000)
+ page.setDefaultTimeout(55000)
+ await page.setViewportSize({width:390,height:844})
+ await lowDetail(page);await page.addInitScript(installClock)
+ const shot=async id=>page.screenshot({path:'/home/user/recheck/'+id+'.jpg',quality:75,timeout:55000})
+ const btn=name=>page.getByRole('button',{name,exact:typeof name==='string'})
+ const click=async name=>{console.log('click',name); await btn(name).click()}
+ const log=async label=>console.log(label,(await page.locator('body').innerText()).replaceAll('\n',' ').slice(-1400))
+ const tick=async(n,sel='',until='')=>{await advance(page,n,sel,until)}
+ const deck=page.locator('.landingDeck:visible')
+ try{
+ const save=JSON.parse(readFileSync('/home/user/recheck/41-p1-manual-0-pads.json','utf8'))
+ await resume(page,save);await tick(36);await log('load')
+ if(await deck.count())await click('Close surface flight')
+ await click('Flights');await click('Missions');await log('Read mission');await shot('cue41-brief')
+ await click('Back to flight')
+ if(!await deck.count()){await click('Flights');await click('Landing controls')}
+ await click('Launch');await tick(235);await log('Lift')
+ await click('Level');await tick(12)
+ await deck.getByRole('slider').press('End')
+ await tick(3400);await log('nearly')
+ const up=async()=>parseFloat((await deck.locator('.ldMotion b').nth(1).innerText()).replace('−','-'))
+ for(let n=0;n<36&&(await up())<290;n++)await tick(Math.max(7,Math.floor((290-await up())*8)))
+ await shot('cue41-climb')
+ await log('Climb');await click('Cut thrust');await tick(20)
+ await log('Cut');await tick(2090);await log('Peak');await shot('cue41-peak')
+
+await click('Close surface flight');await tick(150);await log('hud early');await shot('cue41-hud')
+await click('Flights');await click('New & saved flights');await log('Menu')
+if(await btn('Service').count()&&await btn('Service').isEnabled())await click('Service')
+await log('Service')
+if(await btn('Refuel').count()&&await btn('Refuel').isEnabled())await click('Refuel')
+await log('attempt');await shot('cue41-denied')
+}catch(e){await log('error');await shot('cue41-error');throw e}
+})
+

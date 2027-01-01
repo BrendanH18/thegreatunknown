@@ -1,0 +1,57 @@
+// @ts-nocheck
+import { it, vi } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { openVoyage } from '../tests/fixtures/voyage'
+import { flightReliefBound } from '../src/planet/flightGround'
+const best=495*9.80665,T=240000
+// Reverse a finite braking leg from rest relative to the moving equator. Solve for a constant
+// radial thrust fraction and the touchdown mass that meet a circular orbit, no radial motion.
+// Use 2D polar dynamics. Teardowns ignore rotation of ship, servo settling and terrain deviations.
+function brake(b,z,ve=best,wet=24000){
+ const start=Math.max(b.h+5000,z+10000),distance=start-z
+ let mass=wet*Math.exp(-(b.v-b.spin)/ve), err=Infinity, last
+ for(let pass=0;pass<10;pass++){
+ let v=b.spin*(1+z/b.r),duration=(wet-mass)*ve/T,h=duration/160,tilt=0
+ for(let j=0;j<160;j++){
+ const u=(j+.5)/160
+ // Reverse using a cubic radial position so the radial speed vanishes at both ends.
+ const r=b.r+z+distance*u*u*(3-2*u),vr=-6*distance*u*(1-u)/duration,ar=6*distance*(1-2*u)/duration**2
+ const acc=T/(mass+u*(wet-mass)),dv=(speed)=>{const share=(ar+b.mu/r**2-speed**2/r)/acc
+ tilt=Math.max(tilt,Math.abs(share))
+ return Math.sqrt(Math.max(0,1-share**2))*acc+vr*speed/r}
+ v+=h*dv(v+.5*h*dv(v))
+ }
+ const error=v-Math.sqrt(b.mu/(b.r+start))
+ if(Math.abs(error)<.05)return {m:mass,ignition:start,gains:ve*Math.log(wet/mass),tilt,impossible:tilt>1}
+ const n=last?mass-error*(mass-last)/(error-err):mass*Math.exp(error/ve)
+ last=mass;mass=n;err=error
+ }
+}
+function rise(b,z,m,ve=best){
+ // In vacuum track energy, including the tangential momentum, to reach terrain envelope +100 m.
+ // An ideal instant turn after landing, no ground-hold cost. Fire until a ballistic coast suffices.
+ let r=b.r+z,al=b.h+b.r+100,vr=0,L=b.spin/b.r*r*r
+ for(let i=0;i<2000;i++){
+  if(vr*vr/2+L*L/2/r/r-b.mu/r>=L*L/2/al/al-b.mu/al)return m-6000
+  let acc=T/m-b.mu/(r*r)+L*L/r**3
+  if(acc<=0||m<5100)return m-6000
+  r+=vr*.05+.00125*acc;vr+=.05*acc;m-=T*.05/ve
+ }
+ return -1e6
+}
+function candidate(b,z,ve=best){let down=brake(b,z,ve);if(!down||down.impossible)return NaN
+ return rise(b,z,down.m,ve)}
+
+
+it('cand', async () => {
+  vi.stubGlobal('fetch', async () => new Response(readFileSync('public/catalogue/hyg-4.4.bin')))
+  const seen = new Set(readFileSync('/home/user/hidden.csv', 'utf8').split('\n').filter((l) => l.startsWith('"Sandbox"')).map((l) => l.split(',')[2].replace(/"/g, '')))
+  const old = [0,1].flatMap((i) => readFileSync('/home/user/off-old-'+i+'.txt','utf8').split('\n')), now = [0,1].flatMap((i) => readFileSync('/home/user/off-new-'+i+'.txt','utf8').split('\n'))
+  const out = []
+  for (let i=0;i<now.length;i++) { const l=now[i]; if(!l.includes(' sandbox orbit18000 warned')||!old[i].includes('hidden')||l.startsWith('sol')) continue
+    const p=l.split(' '),seed=+p[0].slice(1),tail=p[2].split('/').pop(); const v=await openVoyage('unknown',seed,new AbortController().signal),sys=v.system(v.home)
+    const x=sys.bodies.find((b)=>b.id.endsWith('/start/'+tail)); v.dispose(); if(!x){out.push(['?',l]);continue}
+    const b={mu:x.mu,r:x.radius,h:flightReliefBound(x),spin:Math.abs(x.spinRate)*x.radius}; b.v=Math.sqrt(b.mu/(b.r+21000)); b.v=Math.sqrt(b.mu/(b.r+Math.max(b.h+5000,10000)))
+    out.push([seen.has(seed+':'+tail)?'SEEN':'other',seed+':'+tail,Math.round(candidate(b,0)),Math.round(Math.sqrt(b.mu/(b.r+b.h))-b.spin),(x.mu/x.radius**2).toFixed(2),p[5]]) }
+  for (const k of ['SEEN','other','?']) { const r=out.filter(x=>x[0]===k).sort((a,b)=>a[2]-b[2]); console.log(k,r.length,'positive',r.filter(x=>x[2]>0).length); console.log(r.map(x=>x.slice(1).join(' ')).join('\n')) }
+}, 100000)

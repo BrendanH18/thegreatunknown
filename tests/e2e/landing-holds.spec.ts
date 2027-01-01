@@ -59,8 +59,9 @@ test('Z restores Level after steering and keeps trim until direct thrust takes o
   const trim = await power.innerText()
   await page.locator('#space').focus()
   await page.keyboard.press('w')
-  await expect(deck.locator('.ldStatus')).toHaveText('Manual')
+  // Read the notice first. It leaves after four seconds.
   await expect(deck.locator('.ldPilot')).toContainText('Cut')
+  await expect(deck.locator('.ldStatus')).toHaveText('Manual')
   await expect(power).toHaveText(trim)
   await page.screenshot({ path: info.outputPath('keyboard-trim.png') })
   // Let the ship keep spinning after release until the pilot sees a tilt.

@@ -48,7 +48,7 @@ async function burnLastFuel(page: Page, orbit: boolean) {
   await advance(page, 48)
   await expect(page.locator('.thrust')).toHaveText('3%')
   await expect(page.locator('.mass')).toHaveText('<1 kg')
-  if (orbit) await expect(log(page)).toContainText('Throttle set')
+  if (orbit) await expect(log(page)).toContainText('Low fuel')
   else await warning(page, 'Impact risk · Check thrust', 'low')
   await advance(page, 48)
   await expect(page.locator('.thrust')).toHaveText('0%')
@@ -63,16 +63,17 @@ test('a closed deck warns about insufficient manual trim and actual burnout', as
   await warning(page, 'Impact risk · Thrust off', 'dry-refusal')
 })
 
-test('a closed deck reports dry trim in safe orbit until Cut', async ({ page }) => {
+test('a closed deck reports dry trim in safe orbit even after Cut', async ({ page }) => {
   await burnLastFuel(page, true)
-  await warning(page, 'Fuel empty · No thrust', 'orbit')
+  await warning(page, 'Fuel empty · Flights → Space stations', 'orbit')
   await page.keyboard.press('x')
   await advance(page, 8)
-  await expect(log(page)).toContainText('Landing controls released')
-  await expect(log(page)).not.toHaveClass(/warning/)
+  await warning(page, 'Fuel empty · Flights → Space stations', 'after-cut')
   await page.keyboard.press('z')
   await advance(page, 8)
   await expect(log(page)).toContainText('Attitude · damp')
+  await advance(page, 252)
+  await warning(page, 'Fuel empty · Flights → Space stations', 'after-damp')
 })
 
 async function lunarHover(page: Page) {
@@ -93,6 +94,8 @@ for (const takeover of ['Cut', 'Space']) {
     await advance(page, 30)
     if (takeover === 'Space') {
       await page.keyboard.down('Space')
+      // The set throttle carries the ship, so a press has to outlast a tap.
+      await page.waitForTimeout(150)
       await advance(page, 8)
       await expect(page.locator('.thrust')).toHaveText('100%')
       await page.keyboard.up('Space')
@@ -110,7 +113,7 @@ for (const takeover of ['Cut', 'Space']) {
     await warning(page, alert, takeover + '-1')
     await advance(page, 112)
     await expect(page.locator('.scan')).toHaveAccessibleName(/^Collect/)
-    await expect(page.locator('.saveWait')).toHaveText('Reload loses rewards')
+    await expect(page.locator('.saveWait')).toHaveText('Land to save rewards')
     await expect(page.locator('.saveWait')).toBeInViewport({ ratio: 1 })
     await warning(page, alert, takeover + '-survey')
     await page.keyboard.press('z')
@@ -127,6 +130,45 @@ for (const takeover of ['Cut', 'Space']) {
     await expect(page.getByRole('dialog', { name: 'Flight ended' })).toContainText('Hard landing')
   })
 }
+
+test('a closed deck says why warp was refused without hiding the impact risk', async ({ page }) => {
+  await lunarHover(page)
+  await trim(page)
+  await page.keyboard.press('x')
+  await advance(page, 30)
+  await warning(page, 'Impact risk · Thrust off', 'falling')
+  await page.keyboard.press(']')
+  await advance(page, 8)
+  await expect(page.locator('.factor')).toHaveText('1×')
+  await warning(page, 'Impact risk · Press again to warp', 'refused')
+  await page.keyboard.press(']')
+  await advance(page, 8)
+  await expect(page.locator('.factor')).not.toHaveText('1×')
+  await expect(log(page)).toContainText('Impact risk')
+})
+
+test('a refused warp leaves the impact warning on the landing deck', async ({ page }) => {
+  await lunarHover(page)
+  const deck = page.locator('.landingDeck:visible')
+  await page.keyboard.down('w')
+  await advance(page, 105)
+  await page.keyboard.up('w')
+  // The deck asks for braking about now, while the ship still tips over.
+  await advance(page, 88)
+  await deck.getByRole('button', { name: 'Rate', exact: true }).click()
+  await advance(page, 8)
+  await expect(deck.locator('.ldWarn')).toHaveText('Impact risk · Turning upright')
+  for (const shot of ['turning', 'braking']) {
+    await page.keyboard.press(']')
+    await advance(page, 8)
+    await expect(deck.locator('.ldWarn')).toHaveText(/^Impact risk/)
+    const pilot = deck.locator('.ldPilot')
+    await expect(pilot).toHaveText('Landing controls · Warp locked at 1×')
+    await expect(pilot).toBeInViewport({ ratio: 0.99 })
+    await page.screenshot({ path: test.info().outputPath(shot + '.png') })
+    if (shot === 'turning') await advance(page, 200)
+  }
+})
 
 test('a climb at less than hover trim leaves the survey receipt visible', async ({ page }) => {
   await lunarHover(page)
@@ -194,9 +236,7 @@ test('safe trim keeps its reminder but levelling cannot mask an impact warning',
   await warning(page, 'Impact risk · Check thrust', 'level')
 })
 
-test('dry thrust outranks drag and cooling but releasing it restores the readout', async ({
-  page,
-}) => {
+test('empty fuel stays ahead of drag and cooling even after releasing thrust', async ({ page }) => {
   const { record } = JSON.parse(readFileSync('tests/fixtures/archive/flight-v3.txt', 'utf8')) as {
     record: FlightRecord
   }
@@ -212,13 +252,16 @@ test('dry thrust outranks drag and cooling but releasing it restores the readout
     }
     await resume(page, record)
     await advance(page, 252)
-    await expect(log(page)).toContainText(status, ready)
+    const empty =
+      status === 'Drag'
+        ? 'Fuel empty · New & saved flights'
+        : 'Fuel empty · Flights → Space stations'
+    await expect(log(page)).toContainText(empty, ready)
     await page.keyboard.down('Space')
     await advance(page, 8)
-    await warning(page, 'Fuel empty · No thrust', status)
+    await warning(page, empty, status)
     await page.keyboard.up('Space')
     await advance(page, 8)
-    await expect(log(page)).toContainText(status)
-    await expect(log(page)).not.toHaveClass(/critical/)
+    await warning(page, empty, status + '-released')
   }
 })

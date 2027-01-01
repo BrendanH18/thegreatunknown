@@ -1,15 +1,29 @@
 import type { Burn, Dispatch, PlanningDisplay, Session } from '../core/contracts'
-import { burnKeys as fields, pilotPlan } from '../core/burns'
+import {
+  armingReserve,
+  burnKeys as fields,
+  forecastRange,
+  pilotPlan,
+  steeringReserve,
+} from '../core/burns'
 import { wholeReading } from '../core/labels'
 import { horizon } from './glass'
 import { jumpReserve, reserveWarning } from './jumpReserve'
 import { courseDraft } from './lunarDraft'
-import { assess, burnName, cost, delay, edit, problem } from './orbitPlan'
+import { assess, burnName, cost, delay, edit, pathDanger, problem, uncovered } from './orbitPlan'
 import { orbitPlot, timeAt, type Track } from './orbitPlot'
-import { disable, measure, write } from './readings'
+import {
+  attachScrollCue,
+  disable,
+  followAutopilotPath,
+  key as keyName,
+  measure,
+  write,
+} from './readings'
 import type { LessonEditor } from './lesson'
 import './system.css'
 import './orbit.css'
+import './scrollCue.css'
 
 // The chart is recreated when reopened. Remember which delays have actually
 // elapsed in this flight. A restored plan with no history gets full precision.
@@ -64,7 +78,7 @@ const markup = `
   <div class="apsides"></div>
   <details class="manualMoon">
     <summary>How to fly a manual Moon course</summary>
-    <p>Start a fresh Sol flight with the stock engine and a full tank. This device keeps your previous Sol flight. Select Moon, then Orbit → Moon course.</p>
+    <p>Start a fresh Exploration · Earth flight with the stock engine. Allow up to 250 kg for steering. This device keeps your previous Exploration · Earth flight. Select Moon, then Orbit → Moon course.</p>
   </details>
   <div class="lunar" hidden></div>
   <div id="burnFields">
@@ -97,7 +111,10 @@ const markup = `
     <p><span class="epochNote"></span> T+ is measured from the paused flight time. Velocity components in m/s. Forecast uses instantaneous burns, without atmospheric drag or manual thrust. Pe and Ap mark sampled periapsis and apoapsis. All radii from centre. Each patched conic is shown face-on in the direction of travel. The chart preserves sample radii and swept angles, omitting tilt between planes. Drag a square along the existing forecast or use the time field or slider. Ticks mark planned burns. The ring shows the draft until you apply it. ≈ marks a rounded delay or interpolation between samples.</p>
   </details>
   </div>
+  <div class="scrollCue" aria-hidden="true" hidden>More ↓</div>
 </aside>`
+
+const navigation = /^(Arrow|Page|Home$|End$)/
 
 function samePlan(nodes: readonly Burn[], plan: Burn[]) {
   if (nodes.length !== plan.length) return false
@@ -136,6 +153,7 @@ export function createOrbit(
   const warning = find('.jumpReserve')
   let reserve: ReturnType<typeof jumpReserve> = null
   const editor = find<HTMLElement>('.editor')
+  const scrollCue = attachScrollCue(editor, find<HTMLElement>('.scrollCue'))
   const tips = dialog.getElementsByClassName('lesson')
   const chartData = find<HTMLElement>('.chartData')
   const readings = dialog.querySelectorAll(
@@ -164,6 +182,8 @@ export function createOrbit(
   let now = 0,
     budget = 0,
     next = 0
+  let missing = ''
+  let danger = ''
   let ready = false,
     dirty = false,
     detail = false
@@ -179,6 +199,8 @@ export function createOrbit(
   /** What comes back when the computer stops. Not a burn that it has started. */
   let behind: readonly Burn[] | null = null
   let follow = false
+  /** An edit was sent, and the plan has yet to change. */
+  let submitted = false
   let requested: { time: number; offset: number } | undefined
   let snapshot: LessonEditor | undefined
   const course = courseDraft(find('.lunar'), () => {
@@ -255,16 +277,33 @@ export function createOrbit(
     const end = forecast?.end ?? now
     // Earlier edits can restore coverage of later nodes. Only execution
     // depends on the current projection's horizon.
-    const error = problem(kept, now, Infinity, budget)
+    // Only the burn being edited has to fit the range. An older save can hold
+    // a later one that the pilot has yet to change.
+    // Trimming a plan that is over the limit always helps.
+    const current = cost(own ?? plan)
+    const refused = (nodes: readonly Burn[]) =>
+      cost(nodes) < current
+        ? problem(nodes, now, Infinity, Infinity)
+        : problem(nodes, now, Infinity, budget, steeringReserve(budget))
+    const error =
+      refused(kept) || (node.time - now > forecastRange ? 'Choose a time within two years.' : '')
     write(reset, dirty ? 'Reset' : '+ New')
     const which = selected === 0 ? 'this' : 'the first'
     const computer = own ? `The autopilot is flying ${which} burn · any change takes over` : ''
-    write(status, dirty ? error || 'Draft burn' : computer)
+    // A plan from an older save can use the whole tank. Say why it won't start.
+    const blocked =
+      problem(plan, now, Infinity, budget, armingReserve) &&
+      problem(plan, now, Infinity, budget, steeringReserve(budget))
+    write(status, dirty ? error || 'Draft burn' : computer || blocked || missing)
     const sum = cost(dirty ? kept : plan)
-    write(warning, sum <= budget ? reserveWarning(reserve, sum) : '')
+    const short = sum <= budget ? reserveWarning(reserve, sum) : ''
+    write(warning, (!dirty && danger) || short)
+    const limit = Math.max(0, budget - steeringReserve(budget))
+    // The burns still to come may dip into what is kept for steering.
+    const dips = !dirty && !blocked && sum > limit ? ' · using steering reserve' : ''
     write(
       find('.budget'),
-      `Δv  ${Number.isFinite(sum) ? sum.toFixed(1) : '—'} / ${budget.toFixed(1)} m/s`,
+      `Δv  ${Number.isFinite(sum) ? sum.toFixed(1) : '—'} / ${limit.toFixed(1)} m/s${dips}`,
     )
     write(find('.clock'), `From now ${delay(node.time - now)} · Δv in m/s`)
     const time = controls[0]!.number
@@ -279,11 +318,18 @@ export function createOrbit(
     if (timeline.ariaValueText !== reading) timeline.ariaValueText = reading
     disable(apply, !editable || !!error || !dirty || samePlan(edited, plan))
     const rest = pilotPlan(edit(plan, selected), plan, behind, now)
-    disable(remove, !editable || !plan[selected] || !!problem(rest, now, Infinity, budget))
+    disable(remove, !editable || !plan[selected] || !!refused(rest))
     const hideClear = !state || !plan.length
     if (clear.hidden !== hideClear) clear.hidden = hideClear
     disable(reset, !editable)
-    disable(execute, dirty || !ready || !plan.length || !!problem(plan, now, end, budget))
+    disable(
+      execute,
+      dirty ||
+        !ready ||
+        !plan.length ||
+        !!blocked ||
+        !!problem(plan.slice(0, impulses), now, end, budget),
+    )
     for (const { number, slider } of controls) {
       disable(number, !editable)
       disable(slider, !editable)
@@ -321,6 +367,11 @@ export function createOrbit(
     const bottom = controls[0]!.number.getBoundingClientRect().bottom
     const cutoff = editor.getBoundingClientRect().bottom - 4
     if (bottom > cutoff) editor.scrollTop = Math.ceil(bottom - cutoff)
+  }
+  /** Bring the answer to a refused edit into view, above the More cue. */
+  function showAnswer() {
+    const { bottom } = find('.message').getBoundingClientRect()
+    editor.scrollTop += Math.max(0, bottom + 40 - editor.getBoundingClientRect().bottom)
   }
   reset.onclick = () => {
     select(dirty ? selected : plan.length)
@@ -423,6 +474,7 @@ export function createOrbit(
     pick.focus({ preventScroll: true })
     showSelection()
     next = 0
+    submitted = true
     dispatch({ type: 'burn', nodes })
   }
   apply.onclick = () => {
@@ -443,15 +495,64 @@ export function createOrbit(
     execute.disabled = true
     snapshot = undefined
     next = 0
+    submitted = true
     dispatch({ type: 'execute' })
   }
   dialog.addEventListener('keydown', (e) => {
     if (e.repeat && e.key === 'Enter') e.preventDefault()
   })
+  // The flight's own keys are off while this chart is open. Answer Execute
+  // here as a press of its button. Escape always closes the chart.
+  function keeps(focus: Element | null, key: string) {
+    if (!focus || focus === document.body || focus === dialog) return false
+    // Enter and Space press what they are on. They must never arm a burn
+    // from Add burn or from the list that takes focus after it.
+    if (key === 'Enter' || key === ' ') return true
+    if (focus === execute) return false
+    // A lesson note or another dialog holds focus to be read first.
+    if (!dialog.contains(focus) || focus.closest('.lesson')) return true
+    if (!focus.matches('button, summary, select, [type=range]')) return true
+    // Lists and sliders move on these. A list also finds its items by number,
+    // and by any letter of their names, however slowly the pilot types.
+    if (navigation.test(key)) return true
+    if (!(focus instanceof HTMLSelectElement)) return false
+    const letter = key.toLowerCase()
+    return /^\d$/.test(key) || [...focus.options].some((o) => o.text.toLowerCase().includes(letter))
+  }
+  let shortcut = 'Enter'
+  const lifetime = new AbortController()
+  followAutopilotPath(() => [find('.courseDetail')], lifetime.signal)
+  window.addEventListener(
+    'keydown',
+    (e) => {
+      if (
+        e.code !== shortcut ||
+        e.key === 'Escape' ||
+        e.repeat ||
+        e.defaultPrevented ||
+        e.isComposing ||
+        e.altKey ||
+        e.ctrlKey ||
+        e.metaKey ||
+        e.shiftKey ||
+        !dialog.open ||
+        keeps(document.activeElement, e.key) ||
+        !execute.getClientRects().length
+      )
+        return
+      e.preventDefault()
+      execute.click()
+    },
+    { signal: lifetime.signal },
+  )
   find('header button').focus()
 
   return {
-    dispose: chart.dispose,
+    dispose() {
+      scrollCue.dispose()
+      lifetime.abort()
+      chart.dispose()
+    },
     lessonEditor(): LessonEditor {
       return (snapshot ??= Object.freeze({
         draft: dirty ? Object.freeze(draft()) : null,
@@ -463,6 +564,10 @@ export function createOrbit(
     update(session: Session, stamp: number) {
       const { flight, settings, message, planner } = session
       const { ship, trajectory, nodes, primary, orbit, controls: axes } = flight
+      shortcut = settings.bindings.execute ?? 'Enter'
+      const label = keyName(settings.bindings, 'execute', 'Enter')
+      const usable = shortcut === 'Escape' ? null : label
+      if (execute.ariaKeyShortcuts !== usable) execute.ariaKeyShortcuts = usable
       const changed = !samePlan(nodes, plan) || !own !== !planner?.own
       const teaching = teachingSteps.has(tips[0]?.getAttribute('data-stage') ?? '')
       if (
@@ -493,10 +598,12 @@ export function createOrbit(
       budget = ship.deltaV
       reserve = jumpReserve(session)
       const points = trajectory?.points ?? []
-      const result = assess(planner, points, nodes, now, frame)
+      danger = pathDanger(planner, points, flight.sources)
+      const result = assess(planner, points, nodes, now, frame, danger)
       const coast = planner?.coastRate ?? 1
       write(execute, coast > 1 ? `Coast at ${coast}× and execute next burn` : 'Execute next burn')
       forecast = result.forecast
+      missing = uncovered(planner, nodes.length)
       write(find('.forecast'), result.summary)
       write(find('.empty'), state === 'computing' ? 'Computing path…' : 'Prediction unavailable')
       ready =
@@ -505,6 +612,7 @@ export function createOrbit(
         editable &&
         forecast.legs.every((l) => flight.sources.some((s) => s.body.id === l.id))
       dialog.classList.toggle('teaching', lesson && ready)
+      dialog.classList.toggle('danger', !!danger)
       if (lesson) {
         write(
           find('.mapStatus'),
@@ -526,6 +634,8 @@ export function createOrbit(
         `From centre · Pe ${measure(orbit.periapsis)} · Ap ${orbit.apoapsis === null ? 'unbound' : measure(orbit.apoapsis)}`,
       )
       write(find('.message'), message)
+      if (submitted && !changed && message) showAnswer()
+      submitted = false
       const closest = trajectory?.closest
       write(
         find('.approach'),
@@ -599,9 +709,10 @@ export function createOrbit(
           }),
         )
       }
+      const most = Math.max(0, Math.floor(budget - steeringReserve(budget)))
       for (const { slider, key, number } of controls) {
-        const min = String(key === 'time' ? 1 : -Math.floor(budget))
-        const max = String(key === 'time' ? duration : Math.floor(budget))
+        const min = String(key === 'time' ? 1 : -most)
+        const max = String(key === 'time' ? duration : most)
         if (slider.min !== min) slider.min = min
         if (slider.max !== max) slider.max = max
         if (slider.value !== number.value) slider.value = number.value
@@ -675,6 +786,7 @@ export function createOrbit(
         )
       next = stamp + 200
       this.samples++
+      scrollCue.refresh()
     },
   }
 }

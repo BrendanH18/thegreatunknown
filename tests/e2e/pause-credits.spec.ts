@@ -150,6 +150,17 @@ test('on the shortest phone the paused objective and Resume stay readable after 
   await expect(page.locator('.factor')).toHaveText('1×')
 })
 
+test('Resume stays readable for a pilot who paused with the keyboard', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 480 })
+  await open(page)
+  const pause = page.locator('.tgu .pause')
+  await page.keyboard.press('Tab')
+  await pause.press('Enter')
+  await expect(pause).toHaveAccessibleName('Resume')
+  await expect(pause).toBeFocused()
+  await readableAction(pause)
+})
+
 test('paused cockpit keeps the lesson clear of the canopy display and flight controls', async ({
   page,
 }) => {

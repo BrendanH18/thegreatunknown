@@ -11,12 +11,29 @@ import type {
   Ship,
   State,
 } from '../core/contracts'
-import { missedBurn, pilotPlan } from '../core/burns'
-import { createBurnGuidance } from '../ship'
+import {
+  armingReserve,
+  burnKeys,
+  keepsReserve,
+  lunarDeparture,
+  missedBurn,
+  pilotPlan,
+  planCost,
+  steeringReserve,
+} from '../core/burns'
+import { createBurnGuidance, createPilot } from '../ship'
+import { copyAttitude, integrate } from '../ship/attitude'
 import type { Navigation } from './telemetry'
 
 export const overBudget = 'Plan exceeds remaining Δv'
 const alignment = 40
+const turnProblem = {
+  late: 'Not enough time to turn · increase T+ for Burn 1 and choose Update burn',
+  fuel: 'Not enough fuel to turn and burn',
+  spin: 'Spinning too fast · return to flight and use Stop rotation',
+}
+// Flown later, this burn spends most of the tank and misses the Moon.
+const leaveCourse = ' · Clear all burns, then check Moon course'
 
 // Keep short countdowns (including the first lesson) in real time. Give
 // the pilot at least two seconds at the offered rate to slow or abort.
@@ -26,7 +43,52 @@ function coastRate(untilIgnition: number, rates: readonly number[]) {
   return rates.findLast((rate) => left >= 2 * rate) ?? 1
 }
 
-export function planProblem(input: readonly Burn[], now: number, budget: number) {
+// Only on Execute. Fly the attitude on a copy until guidance would wait
+// or fire. Its target is inertial, so there's no orbit to integrate here.
+function checkTurn(
+  ship: Ship,
+  node: Burn,
+  initial: State,
+  level: number,
+  now: number,
+  start: number,
+) {
+  const attitude = { x: 0, y: 0, z: 0, w: 1 }
+  copyAttitude(attitude, ship.attitude)
+  const { x, y, z } = ship.angularVelocity
+  const trial: Ship = { ...ship, attitude, angularVelocity: { x, y, z }, hold: 'target' }
+  // A warped coast leaves the ship spinning freely until the slowdown.
+  if (start > now) integrate(attitude, trial.angularVelocity, { x: 0, y: 0, z: 0 }, start - now)
+  const pilot = createPilot()
+  const guide = createBurnGuidance(trial, node, initial, level)
+  let time = start
+  let rounding = 0
+  // A coast leaves 40 s to steer. Bound even an unwarped rehearsal
+  // far beyond the ~400 s to brake the fastest restorable spin.
+  for (let i = 0; i < 30_000; i++) {
+    const command = guide.plan(time, 1 / 60, level)
+    const phase = guide.stats().phase
+    if (!command) {
+      if (phase === 'fuel') return 'fuel'
+      // A coast always leaves the same time to turn, so a later burn
+      // doesn't help a ship that can't settle within it.
+      return guide.stats().ignition - now >= alignment ? 'spin' : 'late'
+    }
+    if (phase !== 'aligning') return ''
+    const { controls, target, seconds } = command
+    const profile = pilot.plan(trial, controls, target, level, node)
+    guide.accept(profile, seconds)
+    pilot.commit(trial, seconds)
+    // Match the flight clock, including the shortened tick at ignition.
+    const corrected = seconds - rounding
+    const end = time + corrected
+    rounding = end - time - corrected
+    time = end
+  }
+  return 'spin'
+}
+
+export function planProblem(input: readonly Burn[], now: number, budget: number, reserve = 0) {
   if (!Array.isArray(input) || input.length > 1024) return 'Maximum 1,024 burns'
   let previous = now
   let cost = 0
@@ -40,7 +102,8 @@ export function planProblem(input: readonly Burn[], now: number, budget: number)
     cost += speed
     previous = node.time
   }
-  return cost > budget ? overBudget : ''
+  if (cost > budget) return overBudget
+  return cost > budget - reserve ? overBudget + keepsReserve(reserve) : ''
 }
 
 // Forecasts belong to a single paused chart session. The stepper owns a
@@ -61,6 +124,7 @@ export function createPlanning(
     guidance: null as BurnStatus | null,
     coastRate: 1,
     coasting: false,
+    turnTooLate: false,
     own: null as readonly Burn[] | null,
   }
   const stats = { projections: 0, slices: 0, lastMs: 0, worstMs: 0, cancellations: 0 }
@@ -70,6 +134,8 @@ export function createPlanning(
   let id: string | null = null
   let planned = nav.nodes
   let active: BurnGuidance | null = null
+  /** The forecast covers the first burn and stops only at its own limits. */
+  let armable = false
   let spent = false
   let notice = ''
   let outcome: 'complete' | 'stopped' = 'stopped'
@@ -84,8 +150,10 @@ export function createPlanning(
       request = null
     }
     nav.trajectory = null
+    armable = false
     display.state = 'idle'
     display.coastRate = 1
+    display.turnTooLate = false
     display.impulses = 0
     display.reason = ''
   }
@@ -147,13 +215,15 @@ export function createPlanning(
             display.impulses === planned.length &&
             (display.reason === 'horizon' || display.reason === 'surface')
           display.state = reached ? 'ready' : 'truncated'
+          const limited = display.reason === 'pointLimit' || display.reason === 'timeLimit'
+          armable = reached || (limited && display.impulses > 0)
           if (reached) display.reason += ' · ballistic, no drag'
           const initial = before()
           if (!active && initial && planned[0]) {
             const probe = createBurnGuidance(ship, planned[0], initial, level)
             const ignition = probe.stats().ignition
             brakeAt = ignition - alignment
-            if (reached && canCoast()) display.coastRate = coastRate(ignition - epoch, rates)
+            if (armable && canCoast()) display.coastRate = coastRate(ignition - epoch, rates)
             probe.cancel()
           }
           break
@@ -187,8 +257,8 @@ export function createPlanning(
       display.own = null
     } else {
       if (delivered) remaining(nav.nodes.slice(1))
-      notice =
-        'Burn ' + (reason || result.phase) + ' · ' + result.error.toFixed(3) + ' m/s remaining'
+      const cause = result.phase === 'fuel' ? 'stopped · Not enough fuel' : result.phase
+      notice = 'Burn ' + (reason || cause) + ' · ' + result.error.toFixed(3) + ' m/s remaining'
     }
     ship.hold = 'manual'
     if (display.coasting) {
@@ -207,11 +277,13 @@ export function createPlanning(
     finish(reason)
   }
 
-  function edit(list: readonly Burn[], now: number) {
+  function edit(list: readonly Burn[], now: number, reserve = steeringReserve(ship.deltaV)) {
     const delivered = spent
     // A burn that has started leaves the plan. What the pilot put behind it stays.
     const nodes = pilotPlan(list, nav.nodes, delivered ? [] : display.own, now)
-    const invalid = planProblem(nodes, now, ship.deltaV)
+    // Always let the pilot trim a plan that is over the limit.
+    const trims = planCost(nodes) < planCost(display.own ?? nav.nodes)
+    const invalid = planProblem(nodes, now, trims ? Infinity : ship.deltaV, trims ? 0 : reserve)
     if (invalid) return invalid
     // Without it the editor changed that burn, which still holds the original
     // impulse. Discard it before allowing the pilot to enter a replacement.
@@ -235,7 +307,7 @@ export function createPlanning(
     if (
       !nav.paused ||
       ship.landed ||
-      display.state !== 'ready' ||
+      !armable ||
       now !== epoch ||
       nav.target !== id ||
       ship.frameId !== frame ||
@@ -244,15 +316,35 @@ export function createPlanning(
       return 'Wait for a complete, current projection'
     const node = planned[0]
     if (!node) return 'Add a burn first'
-    const invalid = planProblem(planned, now, ship.deltaV)
+    // Name the reserve that an edit has to restore.
+    const { deltaV } = ship
+    const invalid =
+      planProblem(planned, now, deltaV, armingReserve) &&
+      planProblem(planned, now, deltaV, steeringReserve(deltaV))
     if (invalid) return invalid
     const initial = before()
     if (!initial) return 'Replan after entering the burn reference frame'
+    const fixed = burnKeys.every((key) => node[key] === lunarDeparture[key])
     try {
       const next = createBurnGuidance(ship, node, initial, level)
       if (!(next.stats().ignition > now)) {
         next.cancel()
-        return 'Ignition time passed · move the node later'
+        return 'Ignition time passed' + (fixed ? leaveCourse : ' · move the node later')
+      }
+      const issue = checkTurn(
+        ship,
+        node,
+        initial,
+        level,
+        now,
+        display.coastRate > 1 ? brakeAt : now,
+      )
+      if (issue) {
+        next.cancel()
+        display.turnTooLate = issue === 'late'
+        return fixed && display.turnTooLate
+          ? 'Not enough time to turn' + leaveCourse
+          : turnProblem[issue]
       }
       active = next
       display.coasting = display.coastRate > 1

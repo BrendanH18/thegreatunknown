@@ -1,0 +1,51 @@
+2026-12-31T06:43:51.415Z chromium a450fae7
+.cycleView tap click enter space repeat virtual {"held":[],"focus":"cycleView","acts":["cycleView","cycleView","cycleView","cycleView","cycleView","cycleView"],"keys":0}
+.faster tap click enter space repeat virtual {"held":[],"focus":"faster","acts":["faster","faster","faster","faster","faster","faster"],"keys":0}
+.slower tap click enter space repeat virtual {"held":[],"focus":"slower","acts":["slower","slower","slower","slower","slower","slower"],"keys":0}
+.pause tap click enter space repeat virtual {"held":[],"focus":"pause","acts":["pause","pause","pause","pause","pause","pause"],"keys":0}
+outside held {"held":["thrust"],"focus":"space","acts":["throttle1"],"keys":0}
+outside up {"held":[],"focus":"space","acts":["throttle0"],"keys":0}
+outside after {"held":[],"focus":"space","acts":[],"keys":0}
+cancel up {"held":[],"focus":"space","acts":["throttle1","throttle0"],"keys":0}
+cancel after {"held":[],"focus":"space","acts":[],"keys":0}
+rotate held {"held":["thrust"],"focus":"space","acts":["throttle1"],"keys":0}
+rotate up {"held":[],"focus":"","acts":["throttle0"],"keys":0}
+rotate after {"held":[],"focus":"","acts":[],"keys":0}
+overlap held {"held":["thrust"],"focus":"space","acts":["throttle1","throttle1"],"keys":0}
+overlap up {"held":["thrust"],"focus":"space","acts":[],"keys":0}
+overlap after {"held":[],"focus":"space","acts":["throttle0"],"keys":0}
+deck held {"held":[],"focus":"","acts":["throttle1","throttle0"],"keys":0}
+deck up {"held":[],"focus":"","acts":[],"keys":0}
+deck after {"held":[],"focus":"","acts":[],"keys":0}
+cut held {"held":[],"focus":"space","acts":["throttle1","abortBurn","throttle0","throttle0"],"keys":0}
+cut up {"held":[],"focus":"space","acts":[],"keys":0}
+cut after {"held":[],"focus":"space","acts":[],"keys":0}
+Space with pitch {"held":["thrust"],"focus":"thrust","acts":["throttle1","pitch1","pitch0"],"keys":0}
+Space release {"held":[],"focus":"thrust","acts":["throttle0"],"keys":0}
+Enter with pitch {"held":["thrust"],"focus":"thrust","acts":["throttle1","pitch1","pitch0"],"keys":0}
+Enter release {"held":[],"focus":"thrust","acts":["throttle0"],"keys":0}
+lost {"held":[],"focus":"space","acts":["throttle1","throttle0"],"keys":0}
+lost end {"held":[],"focus":"space","acts":[],"keys":0}
+chord {"held":[],"focus":"space","acts":["throttle1","throttle0"],"keys":0}
+chord end {"held":[],"focus":"space","acts":[],"keys":0}
+outside {"held":[],"focus":"space","acts":["throttle1","throttle0"],"keys":0}
+outside end {"held":[],"focus":"space","acts":[],"keys":0}
+blur {"held":[],"focus":"space","acts":["throttle1","throttle0"],"keys":0}
+blur end {"held":[],"focus":"space","acts":[],"keys":0}
+2026-12-31T06:43:58.867Z webkit a450fae7
+.cycleView tap click enter space repeat virtual {"held":[],"focus":"cycleView","acts":["cycleView","cycleView","cycleView","cycleView","cycleView","cycleView"],"keys":0}
+.faster tap click enter space repeat virtual {"held":[],"focus":"faster","acts":["faster","faster","faster","faster","faster","faster"],"keys":0}
+.slower tap click enter space repeat virtual {"held":[],"focus":"slower","acts":["slower","slower","slower","slower","slower","slower"],"keys":0}
+.pause tap click enter space repeat virtual {"held":[],"focus":"pause","acts":["pause","pause","pause","pause","pause","pause"],"keys":0}
+Space with pitch {"held":["thrust"],"focus":"thrust","acts":["throttle1","pitch1","pitch0"],"keys":0}
+Space release {"held":[],"focus":"thrust","acts":["throttle0"],"keys":0}
+Enter with pitch {"held":["thrust"],"focus":"thrust","acts":["throttle1","pitch1","pitch0"],"keys":0}
+Enter release {"held":[],"focus":"thrust","acts":["throttle0"],"keys":0}
+lost {"held":[],"focus":"space","acts":["throttle1","throttle0"],"keys":0}
+lost end {"held":[],"focus":"space","acts":[],"keys":0}
+chord {"held":["thrust"],"focus":"space","acts":["throttle1"],"keys":0}
+chord end {"held":[],"focus":"space","acts":["throttle0"],"keys":0}
+outside {"held":[],"focus":"space","acts":["throttle1","throttle0"],"keys":0}
+outside end {"held":[],"focus":"space","acts":[],"keys":0}
+blur {"held":[],"focus":"space","acts":["throttle1","throttle0"],"keys":0}
+blur end {"held":[],"focus":"space","acts":[],"keys":0}

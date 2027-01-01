@@ -4,6 +4,7 @@ import { limit, prefix, watch } from '../return-forecast/prefix'
 import { evaluate, type Program } from '../return-forecast/check'
 import './transfer.css'
 import '../orbit-notice/notice.css'
+import { ConnectionError } from '../../../src/core/stall'
 import type { Session } from '../../../src/core/contracts'
 import { leaveSpot } from '../../../src/core/flightStart'
 import type { Width } from '../../../src/render/uploads/earthLoansBudget'
@@ -12,6 +13,7 @@ import { same } from '../earth-support/rig'
 import * as receiver from '../flying-return'
 import type { Live, Publication } from '../flying-return'
 import { installReturn } from '../../../src/ui/menuReturn'
+import { adaptAutopilotPath, followAutopilotPath } from '../../../src/ui/readings'
 import { flightNames } from '../../../src/ui/saveDescription'
 import { flightPath, recovery, restart } from './recovery'
 
@@ -30,7 +32,13 @@ type Offer = {
   ticket?: Ticket
   bytes?: Uint8Array
 }
-type Source = { live: Live; signal: AbortSignal; loaded: boolean; slow: number }
+type Source = {
+  live: Live
+  signal: AbortSignal
+  loaded: boolean
+  slow: number
+  leaving?: { warning(): string; wait(signal: AbortSignal): Promise<void> | undefined }
+}
 const sources = new WeakMap<HTMLCanvasElement, Source>()
 let controller: ReturnType<typeof install> | undefined
 let release:
@@ -48,9 +56,10 @@ export function supply(
   live: Live,
   signal: AbortSignal,
   loaded: boolean,
+  leaving?: Source['leaving'],
 ) {
   if (sources.has(canvas) || signal.aborted) throw Error('Invalid source')
-  const source = { live, signal, loaded, slow: 0 }
+  const source = { live, signal, loaded, slow: 0, ...(leaving && { leaving }) }
   watch(live, signal)
   sources.set(canvas, source)
   signal.addEventListener(
@@ -114,7 +123,7 @@ export function mount(stop: () => void, signal: AbortSignal) {
   controller = install(stop, signal)
 }
 
-async function bounded(stream: ReadableStream<Uint8Array>, size: number) {
+async function bounded(stream: ReadableStream<Uint8Array>, size: number, progress?: () => void) {
   const out = new Uint8Array(size)
   let offset = 0,
     complete = false
@@ -126,6 +135,7 @@ async function bounded(stream: ReadableStream<Uint8Array>, size: number) {
       if (chunk.value.byteLength > size - offset) throw Error('Terrain too large')
       out.set(chunk.value, offset)
       offset += chunk.value.byteLength
+      progress?.()
     }
     if (offset !== size) throw Error('Truncated terrain')
     complete = true
@@ -154,6 +164,7 @@ function install(stop: (() => void) | undefined, signal: AbortSignal) {
   document.body.append(panel)
   const events = new AbortController()
   const options = { signal: events.signal }
+  followAutopilotPath(() => [info], events.signal)
   let pending: Offer | undefined
   let requested: 'prepare' | 'claim' | undefined
   let shown: Stamp | undefined, bound: Source | undefined
@@ -162,6 +173,8 @@ function install(stop: (() => void) | undefined, signal: AbortSignal) {
   let session: Transferred | undefined
   let stage = 'off',
     dirty = false
+  let reviewed = ''
+  let description = ''
   let explicit: false | 'menu' | 'fresh' = false
   let origin: Session['journal']['mode'] = 'sol'
   let paused = false
@@ -188,13 +201,15 @@ function install(stop: (() => void) | undefined, signal: AbortSignal) {
     return dirty
   }
 
-  function show(key: string, description: string, text: string, dismiss = 'Back') {
+  function show(key: string, message: string, text: string, dismiss = 'Back') {
     if (stage === key) return
     explicit = false
     stage = key
     panel.dataset.phase = key
     if (key === 'off') panel.close()
-    info.textContent = description
+    description = message
+    reviewed = key === 'restart' || key === 'prepared' ? (bound?.leaving?.warning() ?? '') : ''
+    info.textContent = adaptAutopilotPath(reviewed ? reviewed + ' ' + message : message)
     // Withdraw the old element. A delayed activation must not become the
     // next command, even when the panel is in the same place.
     const next = document.createElement('button')
@@ -204,11 +219,51 @@ function install(stop: (() => void) | undefined, signal: AbortSignal) {
     command.textContent = text
     command.hidden = !text
     cancel.hidden = key === 'off'
-    cancel.textContent = key === 'preparing' || key === 'prepared' ? 'Cancel' : dismiss
+    cancel.textContent = reviewed || key === 'preparing' || key === 'prepared' ? 'Cancel' : dismiss
     if (key !== 'off') {
       if (!panel.open) panel.showModal()
-      const action = text && key !== 'restart' ? command : cancel
+      const action = text && key !== 'restart' && !reviewed ? command : cancel
       action.focus({ preventScroll: true })
+    }
+  }
+  function changedRisk() {
+    const loss = bound?.leaving?.warning() ?? ''
+    if (loss === reviewed) return false
+    reviewed = loss
+    info.textContent = adaptAutopilotPath(loss ? loss + ' ' + description : description)
+    cancel.textContent = loss || stage === 'prepared' ? 'Cancel' : 'Back'
+    cancel.focus()
+    return true
+  }
+  async function confirmExit() {
+    if (command.disabled || changedRisk()) return
+    const button = command
+    button.disabled = true
+    try {
+      await bound?.leaving?.wait(AbortSignal.timeout(5000))
+    } catch {
+      if (command === button) {
+        info.textContent = adaptAutopilotPath(
+          [
+            reviewed,
+            description,
+            'Autosave is taking longer than expected. Try again or cancel to stay in orbit.',
+          ]
+            .filter(Boolean)
+            .join(' '),
+        )
+        cancel.focus()
+      }
+      return
+    } finally {
+      button.disabled = false
+    }
+    // Cancel, visibility loss and retirement all withdraw the original button.
+    if (command !== button || closed || document.hidden || changedRisk()) return
+    if (stage === 'restart') restart('#fresh-orbit')
+    else if (stage === 'prepared') {
+      requested = 'claim'
+      dirty = true
     }
   }
   function revoke(owner: Source) {
@@ -313,9 +368,11 @@ function install(stop: (() => void) | undefined, signal: AbortSignal) {
     pending = undefined
     show(
       'refused',
-      reason instanceof TerrainError
-        ? reason.message + '. Orbit retained.'
-        : 'Descent checks could not finish. Your orbit is paused. Retry or go back.',
+      reason instanceof ConnectionError
+        ? reason.message + '. Your orbit is paused. Check the connection, then try again.'
+        : reason instanceof TerrainError
+          ? reason.message + '. Orbit retained.'
+          : 'Descent checks could not finish. Your orbit is paused. Retry or go back.',
       'Try again',
     )
   }
@@ -501,9 +558,8 @@ function install(stop: (() => void) | undefined, signal: AbortSignal) {
         )
         return
       }
-      if (stage === 'restart') return restart('#fresh-orbit')
+      if (stage === 'restart' || stage === 'prepared') return void confirmExit()
       if (!shown || !bound || bound.signal.aborted) return
-      if (stage === 'prepared') requested = 'claim'
       if (stage === 'offer' || stage === 'refused') requested = 'prepare'
       if (requested) dirty = true
     },
@@ -536,12 +592,14 @@ function install(stop: (() => void) | undefined, signal: AbortSignal) {
     if (stage === 'restart' || stage === 'unavailable') return
     if (explicit) origin = frame.journal.mode
     if (!stamp || !owner || owner.signal.aborted || owner.loaded) {
-      if (explicit)
+      if (explicit) {
+        bound = owner
         return unavailable(
           owner?.loaded
             ? 'Loaded flights have no launch history. Start a fresh orbit to land on Earth.'
             : 'Start Earth Exploration with seed 1. Pause within the first minute of manual flight at 1×, with Earth targeted and no burn plan.',
         )
+      }
       return clear()
     }
     if (bound && (bound !== owner || !same(shown, stamp))) clear()
@@ -579,8 +637,9 @@ function install(stop: (() => void) | undefined, signal: AbortSignal) {
     )
       return clear()
     if (!offer?.ticket) return
-    if (action === 'claim' && stage === 'prepared') cross(offer, frame.settings, slowDisplay)
-    else
+    if (action === 'claim' && stage === 'prepared') {
+      if (!changedRisk()) cross(offer, frame.settings, slowDisplay)
+    } else
       show(
         'prepared',
         'Transfer ends this orbit and starts guided descent. Cancel keeps the orbit paused so you can check your autosave in Flights.',

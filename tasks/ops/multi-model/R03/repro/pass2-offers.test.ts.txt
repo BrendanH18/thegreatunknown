@@ -1,0 +1,37 @@
+import { it, vi } from 'vitest'
+import { readFileSync, writeFileSync } from 'node:fs'
+import { openVoyage } from '../tests/fixtures/voyage'
+import { fieldWorld } from '../src/core/missions'
+import { missionOffers } from '../src/game/missionOffers'
+import { returnRoute, returnWarning } from '../src/game/missionLaunch'
+import { flightReliefBound } from '../src/planet/flightGround'
+import { arrivalTime } from '../src/flight/arrival'
+import { createEphemeris } from '../src/physics'
+import { solarSystem } from '../src/universe'
+import { engineExhaust } from '../src/ship/burn'
+import { cross, times } from '../src/physics/vectors'
+import { telemetry } from '../src/flight/telemetry'
+const stock = { engine: 0, scanner: 0, shield: 0, jump: 0 }, drive = { ...stock, jump: 1 }, full = { engine: 3, scanner: 3, shield: 3, jump: 3 }
+const kinds = [['stock', stock, 0], ['drive', drive, 0], ['full', full, 0], ['sandbox', full, 1]] as const
+it('off', async () => {
+  vi.stubGlobal('fetch', async () => new Response(readFileSync('public/catalogue/hyg-4.4.bin')))
+  const out: string[] = []
+  const each = (tag: string, sys: any, b: any, tree: any, base: string) => {
+    const primary = tree.sources.find((s: any) => s.body.id === b.id)!
+    for (const [n, up, sb] of kinds) for (const [state, fuel] of [['orbit', 18000], ['pads', 18000], ['pads', 6000], ['pads', 2500], ['pads', 500], ['low', 18000], ['low', 3000]] as const) {
+      const landed = state === 'pads', low = state === 'low', h = landed ? 8 : low ? 25 : (b.atmosphere?.top ?? 0) + 60000, r = b.radius + h
+      const position = { x: r, y: 0, z: 0 }, velocity = landed || low ? cross(times(b.pole, b.spinRate), position) : { x: 0, y: Math.sqrt(b.mu / r), z: 0 }
+      const orbit = landed || low ? { periapsis: 1, apoapsis: r, energy: -1, period: 1, eccentricity: 1 } : { periapsis: r, apoapsis: r, energy: -1, period: 1, eccentricity: 0 }
+      const s: any = { flight: { sources: tree.sources, primary, altitude: h, density: landed || low ? (b.atmosphere?.density ?? 0) : 0, reliefBound: flightReliefBound(b), ship: { frameId: b.id, position, velocity, fuel, dryMass: 6000, integrity: 1, heat: 0, landed, deltaV: engineExhaust(up.engine) * Math.log1p(fuel / 6000) }, orbit, controls: {}, nodes: [] }, journal: { mode: sb ? 'sandbox' : base, upgrades: up, discoveries: [{ bodyId: b.id }], sampled: [], visited: [b.id], data: 0, resources: 0 }, shipLog: { outfit: { payload: 'standard' }, berth: null, visits: [] }, samples: [], ledger: { active: null, reports: [], revision: 0 }, merit: 0 }
+      const on = missionOffers(s, []).local.some((o: any) => o.kind === 'field'), w = returnWarning(s), x = returnRoute(s)
+      out.push([tag, b.id.split('/').slice(-3).join('/'), n, state + fuel, on ? (landed ? 'offered' : w ? 'warned' : 'plain') : 'hidden', x.via + (x.refuel ? '+refuel' : ''), 'e' + x.engine, 'd' + x.drive].join(' '))
+    }
+  }
+  if (process.env.LO === '1') { const sol = solarSystem(), tree = createEphemeris(sol); tree.sample(arrivalTime); for (const b of sol.bodies.filter(fieldWorld)) each('sol', sol, b, tree, 'sol') }
+  for (let seed = +process.env.LO!; seed < +process.env.HI!; seed++) {
+    const v = await openVoyage('unknown', seed, new AbortController().signal), sys = v.system(v.home), tree = createEphemeris(sys); tree.sample(arrivalTime)
+    for (const b of sys.bodies.filter(fieldWorld) as any[]) each('s' + seed + (b === sys.bodies[1] ? ' home' : ' away'), sys, b, tree, 'unknown')
+    v.dispose()
+  }
+  writeFileSync(process.env.OUT!, out.join('\n') + '\n')
+}, 110000)

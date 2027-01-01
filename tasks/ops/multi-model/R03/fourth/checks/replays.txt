@@ -1,0 +1,179 @@
+route io high field? true min 7749.094033096154 max 6627.277889677393 Space stations · Dock at Stormwatch Out of range on one tank · Abandon mission
+dates io high [[0,"Needs 8,360 m/s · 6,552 available after margins"],[2,"Needs 8,360 m/s · 6,552 available after margins"],[5,"Needs 8,340 m/s · 6,552 available after margins"],[9,"Needs 8,340 m/s · 6,552 available after margins"],[15,"Needs 8,340 m/s · 6,552 available after margins"],[28,"Needs 8,340 m/s · 6,552 available after margins"],[60,"Needs 8,340 m/s · 6,552 available after margins"],[90,"Needs 8,370 m/s · 6,552 available after margins"],[180,"Needs 8,350 m/s · 6,552 available after margins"],[235,"Needs 8,340 m/s · 6,552 available after margins"],[360,"Needs 8,340 m/s · 6,552 available after margins"]]
+flight io high Autopilot off · Needs 8,360 m/s · 6,552 available after margins Space stations · Dock at Stormwatch No completed report to file
+port io 
+quote io Flight held · Ship has 6,627 of 13,398 m/s {
+again io 18000 Depart the station Service complete · full tank, hull and shield
+again high io 17500 Space stations · Dock at Stormwatch 5999999999.999959
+again quote io Autopilot off · Needs 8,340 m/s · 6,552 available after margins Space stations · Dock at Stormwatch No completed report to file
+route io ordinary-release field? true min 4278.912824882459 max 6720.059329120485 Flights → Missions · Set target Flights → Missions · Set target
+dates io ordinary-release [[0,"Needs 14,930 m/s · 6,645 available after margins"],[2,"Needs 14,230 m/s · 6,645 available after margins"],[5,"Needs 13,890 m/s · 6,645 available after margins"],[9,"Needs 14,100 m/s · 6,645 available after margins"],[15,"Needs 13,990 m/s · 6,645 available after margins"],[28,"Needs 14,310 m/s · 6,645 available after margins"],[60,"Needs 14,330 m/s · 6,645 available after margins"],[90,"Needs 14,930 m/s · 6,645 available after margins"],[180,"Needs 13,900 m/s · 6,645 available after margins"],[235,"Needs 14,640 m/s · 6,645 available after margins"],[360,"Needs 14,690 m/s · 6,645 available after margins"]]
+flight io ordinary-release Autopilot off · Needs 14,930 m/s · 6,645 available after margins Autopilot → Fly to the target No completed report to file
+route europa high field? true min 5924.88920757572 max 6627.277889677393 Flights → Missions · Set target Flights → Missions · Set target
+dates europa high [[0,"Needs 6,870 m/s · 6,552 available after margins"],[2,"Needs 6,870 m/s · 6,552 available after margins"],[5,"Needs 6,870 m/s · 6,552 available after margins"],[9,"Needs 6,870 m/s · 6,552 available after margins"],[15,"Needs 6,870 m/s · 6,552 available after margins"],[28,"Needs 6,870 m/s · 6,552 available after margins"],[60,"Needs 6,850 m/s · 6,552 available after margins"],[90,"Needs 6,850 m/s · 6,552 available after margins"],[180,"Needs 6,840 m/s · 6,552 available after margins"],[235,"Needs 6,840 m/s · 6,552 available after margins"],[360,"Needs 6,850 m/s · 6,552 available after margins"]]
+flight europa high Autopilot off · Needs 6,870 m/s · 6,552 available after margins Autopilot → Fly to the target No completed report to file
+port europa 
+quote europa Flight held · Ship has 6,627 of 13,397 m/s {
+again europa 18000 Quote high orbit → Confirm departure Service complete · full tank, hull and shield
+again high europa 17500 Autopilot → Fly to the target 5999999999.99996
+again quote europa Autopilot off · Needs 6,860 m/s · 6,552 available after margins Autopilot → Fly to the target No completed report to file
+route europa ordinary-release field? true min 7226.055947440614 max 6720.059329120485 Space stations · Dock at Stormwatch Out of range on this tank · See Missions
+dates europa ordinary-release [[0,"Needs 13,250 m/s · 6,645 available after margins"],[2,"Needs 13,510 m/s · 6,645 available after margins"],[5,"Needs 13,240 m/s · 6,645 available after margins"],[9,"Needs 13,520 m/s · 6,645 available after margins"],[15,"Needs 13,240 m/s · 6,645 available after margins"],[28,"Needs 13,240 m/s · 6,645 available after margins"],[60,"Needs 13,600 m/s · 6,645 available after margins"],[90,"Needs 13,250 m/s · 6,645 available after margins"],[180,"Needs 13,520 m/s · 6,645 available after margins"],[235,"Needs 13,370 m/s · 6,645 available after margins"],[360,"Needs 13,550 m/s · 6,645 available after margins"]]
+flight europa ordinary-release Autopilot off · Needs 13,250 m/s · 6,645 available after margins Space stations · Dock at Stormwatch No completed report to file
+41-p1-hand-0 print 340 332.3945456723676
+41-p1-hand-0 GAP 18000 17956.63804523088 [ 16877, 163, 12073 ] Close panel → Service 
+41-p1-hand-0 READY [ 18565, 16, 0, -0, -0, 18000 ] Full throttle · Nose east · Up 0 to +20 m/s 40 In Landing controls choose Manual and full throttle, nose east at Tilt 40°. Stop each turn with the opposite control. Stop rotation brings the ship upright. Keep Up between 0 and +20 m/s. Raise the nose a little below that and lower it above, never past Tilt 90°. If fuel runs low, cut thrust and refuel above 16 km. Stop when the guide says File report.
+41-p1-hand-0 WARNINGS 17 2282 17 0 89.2 0
+41-p1-hand-0 DONE [ 25716, 15, 88.8, 6152, 0, 11609 ] Flights → Missions → File report  457.2 66 -5 69 1 3 Report filed · +4 merit · Surveyor
+42-p1-hand-0 print 330 326.292059944739
+42-p1-hand-0 GAP 17000 16957.49976937473 [ 16869, 151, 13284 ] Close panel → Service 
+42-p1-hand-0 READY [ 18661, 20, 0, -2, -0, 18000 ] Full throttle · Nose east · Up 0 to +20 m/s 50 In Landing controls choose Manual and full throttle, nose east at Tilt 50°. Stop each turn with the opposite control. Stop rotation brings the ship upright. Keep Up between 0 and +20 m/s. Raise the nose a little below that and lower it above, never past Tilt 90°. If fuel runs low, cut thrust and refuel above 16 km. Stop when the guide says File report.
+42-p1-hand-0 WARNINGS 12 1713 12 0 89.2 0
+42-p1-hand-0 DONE [ 23058, 16, 88.3, 5593, 0, 1028 ] Flights → Missions → File report  342.6 30 -1 47 0 3 Report filed · +4 merit · Surveyor
+285-p1-hand-0 print 320 320.04734596141907
+285-p1-hand-0 GAP 17000 16955.051638896577 [ 16880, 166, 11763 ] Close panel → Service 
+285-p1-hand-0 READY [ 18547, 15, 0, -4, 0, 18000 ] Full throttle · Nose east · Up 0 to +20 m/s 35 In Landing controls choose Manual and full throttle, nose east at Tilt 35°. Stop each turn with the opposite control. Stop rotation brings the ship upright. Keep Up between 0 and +20 m/s. Raise the nose a little below that and lower it above, never past Tilt 90°. If fuel runs low, cut thrust and refuel above 16 km. Stop when the guide says File report.
+285-p1-hand-0 WARNINGS 18 2275 18 0 89.3 0
+285-p1-hand-0 DONE [ 28245, 17, 88.5, 6027, 0, 11710 ] Flights → Missions → File report  455.6 99 -6 57 1 3 Report filed · +4 merit · Surveyor
+12-p1-hand-0 print 320 317.65990314115624
+12-p1-hand-0 GAP 16000 15957.605215826072 [ 16681, 164, 12815 ] Close panel → Service 
+12-p1-hand-0 READY [ 18575, 17, 0, -1, 0, 18000 ] Full throttle · Nose east · Up 0 to +20 m/s 45 In Landing controls choose Manual and full throttle, nose east at Tilt 45°. Stop each turn with the opposite control. Stop rotation brings the ship upright. Keep Up between 0 and +20 m/s. Raise the nose a little below that and lower it above, never past Tilt 90°. If fuel runs low, cut thrust and refuel above 16 km. Stop when the guide says File report.
+12-p1-hand-0 WARNINGS 9 2173 9 0 89.1 0
+12-p1-hand-0 DONE [ 26778, 18, 88.7, 6011, 0, 12682 ] Flights → Missions → File report  435.4 77 0 54 1 3 Report filed · +4 merit · Surveyor
+52-p6-hand-0 print 330 325.8554341545338
+52-p6-hand-0 GAP 17000 16955.28676371835 [ 16768, 154, 13761 ] Close panel → Service 
+52-p6-hand-0 READY [ 18866, 22, 0, -4, 0, 18000 ] Full throttle · Nose east · Up 0 to +20 m/s 55 In Landing controls choose Manual and full throttle, nose east at Tilt 55°. Stop each turn with the opposite control. Stop rotation brings the ship upright. Keep Up between 0 and +20 m/s. Raise the nose a little below that and lower it above, never past Tilt 90°. If fuel runs low, cut thrust and refuel above 16 km. Stop when the guide says File report.
+52-p6-hand-0 WARNINGS 19 2084 19 0 89.5 0
+52-p6-hand-0 DONE [ 26745, 39, 88.7, 6024, 0, 13545 ] Flights → Missions → File report  417.6 62 -2 55 1 3 Report filed · +4 merit · Surveyor
+154-p6-hand-0 print 320 319.0624424430953
+154-p6-hand-0 GAP 16000 15956.09491645731 [ 16379, 162, 13773 ] Close panel → Service 
+154-p6-hand-0 READY [ 18693, 20, 0, -2, -0, 18000 ] Full throttle · Nose east · Up 0 to +20 m/s 55 In Landing controls choose Manual and full throttle, nose east at Tilt 55°. Stop each turn with the opposite control. Stop rotation brings the ship upright. Keep Up between 0 and +20 m/s. Raise the nose a little below that and lower it above, never past Tilt 90°. If fuel runs low, cut thrust and refuel above 16 km. Stop when the guide says File report.
+154-p6-hand-0 WARNINGS 18 2133 18 0 89.3 0
+154-p6-hand-0 DONE [ 25747, 20, 88.5, 6128, 0, 13069 ] Flights → Missions → File report  427.4 58 -2 57 1 3 Report filed · +4 merit · Surveyor
+308-p1-hand-0 print 330 330.0610162202143
+308-p1-hand-0 GAP 18000 17956.68342246022 [ 16838, 166, 11706 ] Close panel → Service 
+308-p1-hand-0 READY [ 18513, 16, 0, -3, 0, 18000 ] Full throttle · Nose east · Up 0 to +20 m/s 35 In Landing controls choose Manual and full throttle, nose east at Tilt 35°. Stop each turn with the opposite control. Stop rotation brings the ship upright. Keep Up between 0 and +20 m/s. Raise the nose a little below that and lower it above, never past Tilt 90°. If fuel runs low, cut thrust and refuel above 16 km. Stop when the guide says File report.
+308-p1-hand-0 WARNINGS 16 2288 16 0 89.1 0
+308-p1-hand-0 DONE [ 26989, 18, 89, 6092, -0, 11584 ] Flights → Missions → File report  458.4 79 -5 62 1 3 Report filed · +4 merit · Surveyor
+403-p1-hand-0 print 330 321.05342676243527
+403-p1-hand-0 GAP 16000 15955.588599181734 [ 16385, 174, 12952 ] Close panel → Service 
+403-p1-hand-0 READY [ 18582, 18, 0, -0, -0, 18000 ] Full throttle · Nose east · Up 0 to +20 m/s 45 In Landing controls choose Manual and full throttle, nose east at Tilt 45°. Stop each turn with the opposite control. Stop rotation brings the ship upright. Keep Up between 0 and +20 m/s. Raise the nose a little below that and lower it above, never past Tilt 90°. If fuel runs low, cut thrust and refuel above 16 km. Stop when the guide says File report.
+403-p1-hand-0 WARNINGS 19 2200 19 0 89.2 0
+403-p1-hand-0 DONE [ 26837, 17, 88.7, 6111, -0, 12447 ] Flights → Missions → File report  440.6 80 -1 65 1 3 Report filed · +4 merit · Surveyor
+41-p1-hand-0 WARNINGS 393 2338 393 0 105.4 313
+41-p1-hand-0 DONE [ 31193, 61, 105.4, 6189, 0, 11009 ] Flights → Missions → File report  468.2 117 -53 106 1 3 Report filed · +4 merit · Surveyor
+42-p1-hand-0 WARNINGS 306 1732 306 0 93.1 176
+42-p1-hand-0 DONE [ 25115, 45, 89.9, 5642, 0, 771 ] Flights → Missions → File report  346.4 63 -33 98 0 3 Report filed · +4 merit · Surveyor
+285-p1-hand-0 WARNINGS 493 2355 490 0 107.7 387
+285-p1-hand-0 DONE [ 33672, 49, 87.8, 6043, 0, 10864 ] Flights → Missions → File report  471.8 171 -51 122 1 3 Report filed · +4 merit · Surveyor
+12-p1-hand-0 WARNINGS 336 2232 336 0 93.6 421
+12-p1-hand-0 DONE [ 28531, 7, 90.9, 6006, 0, 12056 ] Flights → Missions → File report  447.2 87 -65 120 1 3 Report filed · +4 merit · Surveyor
+52-p6-hand-0 WARNINGS 402 2115 402 0 97.5 434
+52-p6-hand-0 DONE [ 27289, 17, 94.7, 5988, 0, 13215 ] Flights → Missions → File report  423.8 70 -36 121 1 3 Report filed · +4 merit · Surveyor
+154-p6-hand-0 WARNINGS 373 2181 373 0 99.2 413
+154-p6-hand-0 DONE [ 27012, 39, 92.9, 6155, 0, 12506 ] Flights → Missions → File report  437 63 -41 111 1 3 Report filed · +4 merit · Surveyor
+308-p1-hand-0 WARNINGS 377 2363 377 0 105.5 340
+308-p1-hand-0 DONE [ 34197, 81, 91.9, 6151, -0, 10827 ] Flights → Missions → File report  473.2 153 -42 116 1 3 Report filed · +4 merit · Surveyor
+403-p1-hand-0 WARNINGS 408 2275 408 0 102.8 474
+403-p1-hand-0 DONE [ 32589, 46, 101.6, 6131, -0, 11640 ] Flights → Missions → File report  455.6 126 -48 124 1 3 Report filed · +4 merit · Surveyor
+M moon 0 { rejected: 0, low: 99, high: 48, abort: 279, bad: 0 }
+M mars 130000 { rejected: 0, low: 200, high: 0, abort: 218, bad: 0 }
+M triton 170000 { rejected: 0, low: 137, high: 0, abort: 281, bad: 0 }
+M ganymede 0 { rejected: 0, low: 101, high: 46, abort: 279, bad: 0 }
+M enceladus 0 { rejected: 495, low: 0, high: 0, abort: 0, bad: 0 }
+M io 80000 { rejected: 0, low: 141, high: 0, abort: 277, bad: 0 }
+M pluto 210000 { rejected: 0, low: 133, high: 0, abort: 285, bad: 0 }
+M miranda 0 { rejected: 495, low: 0, high: 0, abort: 0, bad: 0 }
+M mercury 0 { rejected: 0, low: 147, high: 69, abort: 210, bad: 0 }
+M callisto 0 { rejected: 0, low: 98, high: 46, abort: 282, bad: 0 }
+offer check {"total":3476,"switched":35,"changed":389,"paid":0,"stats":[{"total":82,"orbit":68,"hover":82,"accepted":164,"hoverDetail":82,"orbitDetail":82,"brake":14,"extraBrake":0,"wrong":0},{"total":21,"orbit":0,"hover":21,"accepted":42,"hoverDetail":21,"orbitDetail":21,"brake":21,"extraBrake":0,"wrong":0},{"total":1,"orbit":0,"hover":1,"accepted":2,"hoverDetail":1,"orbitDetail":1,"brake":1,"extraBrake":0,"wrong":0}]}
+41-p1-manual-0-pads pads baseHint 6.99 9406 Launch → Level → Full throttle · Service
+41-p1-manual-0-pads pads hint 8.53 11140 Launch → Level → Full throttle · Service
+41-p1-manual-0-pads pads baseRoute 2.60 3510 service
+41-p1-manual-0-pads pads route 2.62 4715 service
+41-p1-manual-0-pads powered baseHint 1.80 1804 Level · Full throttle to Up 310 m/s
+41-p1-manual-0-pads powered hint 2.80 2444 Level · Full throttle to Up 340 m/s
+41-p1-manual-0-pads powered baseRoute 6.30 9479 service
+41-p1-manual-0-pads powered route 6.60 10994 service
+41-p1-hand-0ready coast baseHint 2.20 1512 Raise the low point above the terrain
+41-p1-hand-0ready coast hint 2.40 2754 Full throttle · Nose east · Up 0 to +20 m/s
+41-p1-hand-0ready coast baseRoute 2.34 2992 service
+41-p1-hand-0ready coast route 3.56 5640 service
+41-p1-hand-0ready powered baseHint 1.60 1307 Cut thrust · Return to 1×
+41-p1-hand-0ready powered hint 2.40 2779 Nose east · Up 0 to +20 m/s
+41-p1-hand-0ready powered baseRoute 2.40 3069 service
+41-p1-hand-0ready powered route 3.81 5687 service
+42-p1-hand-0ready coast baseHint 2.00 1469 Raise the low point above the terrain
+42-p1-hand-0ready coast hint 2.00 2795 Full throttle · Nose east · Up 0 to +20 m/s
+42-p1-hand-0ready coast baseRoute 2.47 3469 service
+42-p1-hand-0ready coast route 4.60 7832 service
+42-p1-hand-0ready powered baseHint 1.40 1270 Cut thrust · Return to 1×
+42-p1-hand-0ready powered hint 2.00 2855 Nose east · Up 0 to +20 m/s
+42-p1-hand-0ready powered baseRoute 2.29 3485 service
+42-p1-hand-0ready powered route 4.40 7768 service
+308-p1-hand-0ready coast baseHint 2.20 1504 Raise the low point above the terrain
+308-p1-hand-0ready coast hint 2.20 2766 Full throttle · Nose east · Up 0 to +20 m/s
+308-p1-hand-0ready coast baseRoute 2.11 3163 service
+308-p1-hand-0ready coast route 3.54 6019 service
+308-p1-hand-0ready powered baseHint 1.40 1324 Cut thrust · Return to 1×
+308-p1-hand-0ready powered hint 2.20 2779 Nose east · Up 0 to +20 m/s
+308-p1-hand-0ready powered baseRoute 2.20 3153 service
+308-p1-hand-0ready powered route 3.87 5833 service
+/home/user/recheck/units.log: Test Files  108 passed (108)
+/home/user/recheck/units.log:      Tests  1761 passed (1761)
+/home/user/recheck/units.log:   Duration  594.00s (tests 97%, import 2%, transform 1%)
+/home/user/recheck/without.log: Test Files  5 failed (5)
+/home/user/recheck/without.log:      Tests  18 failed | 140 passed (158)
+/home/user/recheck/without.log:   Duration  153.98s (tests 96%, transform 3%, import 1%)
+  2 skipped
+  56 passed (15.7m)
+390 0 1 {"u":25,"tilt":54.4,"step":"Mission · Nose east · Up 0 to +20 m/s","warning":"","fuel":"17738 kg"}
+390 20 10 {"u":3,"tilt":51.8,"step":"Mission · Nose east · Up 0 to +20 m/s","warning":"","fuel":"16495 kg"}
+390 40 14 {"u":15,"tilt":55.2,"step":"Mission · Nose east · Up 0 to +20 m/s","warning":"","fuel":"15447 kg"}
+390 60 16 {"u":16,"tilt":58.5,"step":"Mission · Nose east · Up 0 to +20 m/s","warning":"","fuel":"14470 kg"}
+390 80 17 {"u":16,"tilt":60.1,"step":"Mission · Nose east · Up 0 to +20 m/s","warning":"","fuel":"13529 kg"}
+390 100 19 {"u":16,"tilt":63.4,"step":"Mission · Nose east · Up 0 to +20 m/s","warning":"","fuel":"12552 kg"}
+390 120 20 {"u":14,"tilt":64.9,"step":"Mission · Nose east · Up 0 to +20 m/s","warning":"","fuel":"11610 kg"}
+390 140 21 {"u":14,"tilt":66.3,"step":"Mission · Nose east · Up 0 to +20 m/s","warning":"","fuel":"10669 kg"}
+390 160 23 {"u":15,"tilt":69.4,"step":"Mission · Nose east · Up 0 to +20 m/s","warning":"","fuel":"9692 kg"}
+390 180 24 {"u":13,"tilt":70.8,"step":"Mission · Nose east · Up 0 to +20 m/s","warning":"","fuel":"8750 kg"}
+390 200 26 {"u":11,"tilt":73.8,"step":"Mission · Nose east · Up 0 to +20 m/s","warning":"","fuel":"7773 kg"}
+390 220 27 {"u":13,"tilt":75,"step":"Mission · Nose east · Up 0 to +20 m/s","warning":"","fuel":"6832 kg"}
+390 240 29 {"u":12,"tilt":77.9,"step":"Mission · Nose east · Up 0 to +20 m/s","warning":"","fuel":"5855 kg"}
+390 260 31 {"u":12,"tilt":80.6,"step":"Mission · Nose east · Up 0 to +20 m/s","warning":"","fuel":"4878 kg"}
+390 280 32 {"u":12,"tilt":81.7,"step":"Mission · Nose east · Up 0 to +20 m/s","warning":"","fuel":"3936 kg"}
+390 300 35 {"u":13,"tilt":85.9,"step":"Mission · Nose east · Up 0 to +20 m/s","warning":"","fuel":"2924 kg"}
+390 320 37 {"u":12,"tilt":88.4,"step":"Mission · Nose east · Up 0 to +20 m/s","warning":"Slope too steep","fuel":"1947 kg"}
+390 340 38 {"u":18,"tilt":88.3,"step":"Mission · Flights → Missions → File report","warning":"Uneven ground","fuel":"1016 kg"}
+DONE Missions Surveyor · 4 merit Back to flight Board Returns Reports Rank Report filed · +4 merit · Surveyor Filed reports Ground truth  World 2  +4
+  ✓  1 v03/real.spec.ts:7:70 › real 42 390 (3.4m)
+1280 0 1 {"u":25,"tilt":54.4,"step":"Mission · Nose east · Up 0 to +20 m/s","warning":"","fuel":"17738 kg"}
+1280 20 10 {"u":3,"tilt":51.8,"step":"Mission · Nose east · Up 0 to +20 m/s","warning":"","fuel":"16495 kg"}
+1280 40 14 {"u":15,"tilt":55.2,"step":"Mission · Nose east · Up 0 to +20 m/s","warning":"","fuel":"15447 kg"}
+1280 60 16 {"u":16,"tilt":58.5,"step":"Mission · Nose east · Up 0 to +20 m/s","warning":"","fuel":"14470 kg"}
+1280 80 17 {"u":16,"tilt":60.1,"step":"Mission · Nose east · Up 0 to +20 m/s","warning":"","fuel":"13529 kg"}
+1280 100 19 {"u":16,"tilt":63.4,"step":"Mission · Nose east · Up 0 to +20 m/s","warning":"","fuel":"12552 kg"}
+1280 120 20 {"u":14,"tilt":64.9,"step":"Mission · Nose east · Up 0 to +20 m/s","warning":"","fuel":"11610 kg"}
+1280 140 21 {"u":14,"tilt":66.3,"step":"Mission · Nose east · Up 0 to +20 m/s","warning":"","fuel":"10669 kg"}
+1280 160 23 {"u":15,"tilt":69.4,"step":"Mission · Nose east · Up 0 to +20 m/s","warning":"","fuel":"9692 kg"}
+1280 180 24 {"u":13,"tilt":70.8,"step":"Mission · Nose east · Up 0 to +20 m/s","warning":"","fuel":"8750 kg"}
+1280 200 26 {"u":11,"tilt":73.8,"step":"Mission · Nose east · Up 0 to +20 m/s","warning":"","fuel":"7773 kg"}
+1280 220 27 {"u":13,"tilt":75,"step":"Mission · Nose east · Up 0 to +20 m/s","warning":"","fuel":"6832 kg"}
+1280 240 29 {"u":12,"tilt":77.9,"step":"Mission · Nose east · Up 0 to +20 m/s","warning":"","fuel":"5855 kg"}
+1280 260 31 {"u":12,"tilt":80.6,"step":"Mission · Nose east · Up 0 to +20 m/s","warning":"","fuel":"4878 kg"}
+1280 280 32 {"u":12,"tilt":81.7,"step":"Mission · Nose east · Up 0 to +20 m/s","warning":"","fuel":"3936 kg"}
+1280 300 35 {"u":13,"tilt":85.9,"step":"Mission · Nose east · Up 0 to +20 m/s","warning":"","fuel":"2924 kg"}
+1280 320 37 {"u":12,"tilt":88.4,"step":"Mission · Nose east · Up 0 to +20 m/s","warning":"Slope too steep","fuel":"1947 kg"}
+1280 340 38 {"u":18,"tilt":88.3,"step":"Mission · Flights → Missions → File report","warning":"Uneven ground","fuel":"1016 kg"}
+DONE Missions Surveyor · 4 merit Back to flight Board Returns Reports Rank Report filed · +4 merit · Surveyor Filed reports Ground truth  World 2  +4 FILED ·
+  ✓  2 v03/real.spec.ts:7:70 › real 42 1280 (4.3m)
+/home/user/recheck/p1.log:literal37p1-0-paid sampled 2 Tight fuel · Launch → Level → Fly by hand Fuel is very tight. Export a backup in Flights before launch. To orbit asks for more than the
+/home/user/recheck/p1.log:literal37p1-0-paid END [ 42135, 11, 88.3, 2952, -426, 157 ] Flights → Missions → File report  253.26666666666668 7 3 Report filed · +4 merit · Surveyor
+/home/user/recheck/p2.log:literal37p1-0-paid sampled 2 Tight fuel · Launch → Level → Fly by hand Fuel is very tight. Export a backup in Flights before launch. To orbit asks for more than the
+/home/user/recheck/p2.log:literal37p1-0-paid END [ 43444, 6, 88.4, 2950, -442, 134 ] Flights → Missions → File report  254.7 7 3 Report filed · +4 merit · Surveyor
+/home/user/recheck/live37.log:literal37p1-0-paid sampled 2 Tight fuel · Launch → Level → Fly by hand Fuel is very tight. Export a backup in Flights before launch. To orbit asks for more than
+/home/user/recheck/live37.log:literal37p1-0-paid END [ 42070, 19, 89.1, 2956, -427, 170 ] Flights → Missions → File report  273.2 13 3 Report filed · +4 merit · Surveyor
+/home/user/recheck/fuel5760.log:literal37p1-0-paid sampled 2 Tight fuel · Launch → Level → Fly by hand Fuel is very tight. Export a backup in Flights before launch. To orbit asks for more th
+/home/user/recheck/fuel5760.log:literal37p1-0-paid END [ 42626, 19, 89.2, 2955, -427, 57 ] Flights → Missions → File report  274 14 3 Report filed · +4 merit · Surveyor
+/home/user/recheck/fuel5850.log:literal37p1-0-paid sampled 2 Tight fuel · Launch → Level → Fly by hand Fuel is very tight. Export a backup in Flights before launch. To orbit asks for more th
+/home/user/recheck/fuel5850.log:literal37p1-0-paid END [ 41753, 19, 89.1, 2953, -426, 109 ] Flights → Missions → File report  271.3 13 3 Report filed · +4 merit · Surveyor

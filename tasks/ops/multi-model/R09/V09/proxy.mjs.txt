@@ -1,0 +1,284 @@
+import { createServer, request as httpRequest } from "node:http";
+import { gzipSync } from "node:zlib";
+
+export function startProxy({ upstreamPort = 4173, addCacheHeaders = false } = {}) {
+  let kbps = 0; // 0 = unlimited
+  let latencyMs = 0;
+  let rules = []; // { match: string|RegExp, mode: string, remaining: number }
+  const logs = [];
+  const activeStreams = [];
+  let bucketBytes = 0;
+  let lastTick = Date.now();
+
+  const tickInterval = setInterval(() => {
+    const now = Date.now();
+    const dt = Math.max(0, now - lastTick);
+    lastTick = now;
+    if (kbps > 0 && activeStreams.length > 0) {
+      bucketBytes += (kbps * 1000 / 8) * (dt / 1000);
+      // Cap burst to 150ms worth of link
+      const maxBurst = Math.max(512, (kbps * 1000 / 8) * 0.15);
+      if (bucketBytes > maxBurst) bucketBytes = maxBurst;
+      let idx = 0;
+      while (bucketBytes >= 1 && activeStreams.length > 0) {
+        const s = activeStreams[idx % activeStreams.length];
+        const share = Math.max(1, Math.floor(Math.min(bucketBytes, 4096)));
+        const sent = s.pump(share);
+        if (sent === -1) {
+          activeStreams.splice(idx % activeStreams.length, 1);
+          continue;
+        }
+        bucketBytes -= sent;
+        if (sent === 0) {
+          idx++;
+          if (idx >= activeStreams.length) break;
+        } else {
+          idx++;
+        }
+      }
+    }
+  }, 50);
+
+  function findRule(url) {
+    for (const r of rules) {
+      if (r.remaining === 0) continue;
+      const hit = typeof r.match === "string" ? url.includes(r.match) : r.match.test(url);
+      if (hit) {
+        if (r.remaining > 0) r.remaining--;
+        return r;
+      }
+    }
+    return null;
+  }
+
+  function cacheHeaderFor(path) {
+    if (path.startsWith("/assets/")) return "public, max-age=31536000, immutable";
+    if (/\.(?:jpg|png|svg|webp|woff2?)$/.test(path)) return "public, max-age=86400";
+    if (/\.(?:bin|css|js)$/.test(path)) return "public, max-age=3600";
+    return "no-store";
+  }
+
+  const openSockets = new Set();
+
+  const server = createServer((req, res) => {
+    const url = req.url || "/";
+    const path = url.split("?")[0];
+    const rule = findRule(url);
+    const entry = {
+      url,
+      method: req.method,
+      rule: rule?.mode || null,
+      status: 0,
+      wireBytes: 0,
+      startMs: Date.now(),
+      endMs: 0,
+      aborted: false,
+      headers: {},
+    };
+    logs.push(entry);
+    req.on("close", () => {
+      if (!res.writableEnded) entry.aborted = true;
+    });
+
+    if (rule?.mode === "silent") {
+      // Never answer at all
+      openSockets.add(res);
+      res.on("close", () => openSockets.delete(res));
+      return;
+    }
+
+    if (rule?.mode?.startsWith("status:")) {
+      const code = Number(rule.mode.split(":")[1]);
+      entry.status = code;
+      const body = Buffer.from(`Simulated HTTP ${code}`);
+      res.writeHead(code, { "content-type": "text/plain", "content-length": String(body.length) });
+      res.end(body);
+      entry.wireBytes = body.length;
+      entry.endMs = Date.now();
+      return;
+    }
+
+    const doUpstream = () => {
+      const headers = { ...req.headers, host: `127.0.0.1:${upstreamPort}` };
+      delete headers["accept-encoding"]; // we handle gzip ourselves consistently
+      const up = httpRequest(
+        { hostname: "127.0.0.1", port: upstreamPort, path: url, method: req.method, headers },
+        (upRes) => {
+          const chunks = [];
+          upRes.on("data", (c) => chunks.push(c));
+          upRes.on("end", () => {
+            if (res.destroyed || req.destroyed) return;
+            let body = Buffer.concat(chunks);
+            const outHeaders = { ...upRes.headers };
+            delete outHeaders["content-length"];
+            delete outHeaders["transfer-encoding"];
+            delete outHeaders["content-encoding"];
+
+            if (addCacheHeaders && upRes.statusCode === 200) {
+              outHeaders["cache-control"] = cacheHeaderFor(path);
+            }
+
+            if (rule?.mode === "corrupt" && body.length > 0) {
+              body = Buffer.from(body);
+              body[Math.floor(body.length / 2)] ^= 0xff;
+            }
+
+            const compressible = /\.(?:js|mjs|css|html|svg|json|bin|webmanifest)$/.test(path) || path === "/" || path === "/play";
+            const acceptsGzip = String(req.headers["accept-encoding"] || "").includes("gzip");
+            const shouldGzip = compressible && acceptsGzip && body.length > 256 && upRes.statusCode === 200 && rule?.mode !== "truncated" && rule?.mode !== "oversized";
+            if (shouldGzip) {
+              body = gzipSync(body, { level: 6 });
+              outHeaders["content-encoding"] = "gzip";
+            }
+
+            if (rule?.mode === "oversized") {
+              body = Buffer.concat([body, Buffer.alloc(128, 0x41)]);
+            }
+
+            entry.status = upRes.statusCode || 200;
+            entry.headers = outHeaders;
+
+            if (rule?.mode === "headers-only") {
+              outHeaders["content-length"] = String(body.length);
+              res.writeHead(entry.status, outHeaders);
+              res.flushHeaders();
+              openSockets.add(res);
+              res.on("close", () => openSockets.delete(res));
+              return;
+            }
+
+            if (rule?.mode === "truncated") {
+              // Clean EOF at half the bytes (chunked, no Content-Length mismatch)
+              const cut = Math.max(1, Math.floor(body.length / 2));
+              res.writeHead(entry.status, outHeaders);
+              res.end(body.subarray(0, cut));
+              entry.wireBytes = cut;
+              entry.endMs = Date.now();
+              return;
+            }
+
+            if (rule?.mode === "reset") {
+              outHeaders["content-length"] = String(body.length);
+              res.writeHead(entry.status, outHeaders);
+              const cut = Math.max(1, Math.floor(body.length / 4));
+              res.write(body.subarray(0, cut));
+              entry.wireBytes = cut;
+              setTimeout(() => {
+                if (!res.destroyed) res.socket?.destroy();
+                entry.endMs = Date.now();
+              }, 80);
+              return;
+            }
+
+            if (rule?.mode === "half" || rule?.mode === "all-but-last") {
+              outHeaders["content-length"] = String(body.length);
+              res.writeHead(entry.status, outHeaders);
+              const cut = rule.mode === "half" ? Math.max(1, Math.floor(body.length / 2)) : Math.max(0, body.length - 1);
+              if (cut > 0) {
+                res.write(body.subarray(0, cut));
+                entry.wireBytes = cut;
+              }
+              openSockets.add(res);
+              res.on("close", () => openSockets.delete(res));
+              return;
+            }
+
+            if (rule?.mode === "trickle") {
+              outHeaders["content-length"] = String(body.length);
+              res.writeHead(entry.status, outHeaders);
+              let off = 0;
+              const iv = setInterval(() => {
+                if (res.destroyed || off >= body.length) {
+                  clearInterval(iv);
+                  if (!res.destroyed) res.end();
+                  return;
+                }
+                res.write(body.subarray(off, off + 1));
+                off += 1;
+                entry.wireBytes = off;
+              }, 5000);
+              res.on("close", () => clearInterval(iv));
+              openSockets.add(res);
+              res.on("close", () => openSockets.delete(res));
+              return;
+            }
+
+            // Normal response (possibly throttled)
+            outHeaders["content-length"] = String(body.length);
+            res.writeHead(entry.status, outHeaders);
+            if (kbps <= 0 || body.length === 0) {
+              res.end(body);
+              entry.wireBytes = body.length;
+              entry.endMs = Date.now();
+              return;
+            }
+
+            let offset = 0;
+            const stream = {
+              pump(maxBytes) {
+                if (res.destroyed || res.writableEnded) return -1;
+                const end = Math.min(body.length, offset + maxBytes);
+                const slice = body.subarray(offset, end);
+                offset = end;
+                entry.wireBytes = offset;
+                res.write(slice);
+                if (offset >= body.length) {
+                  res.end();
+                  entry.endMs = Date.now();
+                  return -1;
+                }
+                return slice.length;
+              },
+            };
+            activeStreams.push(stream);
+            res.on("close", () => {
+              const i = activeStreams.indexOf(stream);
+              if (i >= 0) activeStreams.splice(i, 1);
+            });
+          });
+        },
+      );
+      up.on("error", () => {
+        if (!res.destroyed) res.destroy();
+      });
+      req.pipe(up);
+    };
+
+    if (latencyMs > 0) setTimeout(doUpstream, latencyMs);
+    else doUpstream();
+  });
+
+  return new Promise((resolve) => {
+    server.listen(0, "127.0.0.1", () => {
+      const { port } = server.address();
+      resolve({
+        port,
+        url: `http://127.0.0.1:${port}`,
+        setThrottle(k, lat = 150) {
+          kbps = k;
+          latencyMs = lat;
+          bucketBytes = 0;
+          lastTick = Date.now();
+        },
+        setRules(r) {
+          rules = r.map((x) => ({ ...x, remaining: x.remaining ?? -1 }));
+        },
+        clearRules() {
+          rules = [];
+        },
+        getLogs() {
+          return logs.slice();
+        },
+        clearLogs() {
+          logs.length = 0;
+        },
+        close() {
+          clearInterval(tickInterval);
+          for (const s of openSockets) s.destroy();
+          server.closeAllConnections?.();
+          server.close();
+        },
+      });
+    });
+  });
+}

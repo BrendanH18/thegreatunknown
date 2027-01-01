@@ -547,6 +547,29 @@ it('distinguishes an expired unarmed burn from a successful lesson', () => {
   dispose()
 })
 
+it('explains a lost alignment even after an armed burn leaves the chart', () => {
+  const { act, advance, read, sample, guide, ticks, dispose } = plan()
+  act({ type: 'execute' })
+  expect(read(sample(), { event: 'armed' })).toBe('countdown')
+  advance(59 * 60)
+  // Simulate a disturbance after the turn check, without cancelling guidance.
+  ticks.ship.angularVelocity.x = 0.4
+  advance(2 * 60)
+  expect(ticks.planning.outcome).toBe('stopped')
+  expect(guide.observe(sample(), idle)).toMatchObject({
+    stage: 'expired',
+    title: 'Too late to line up',
+  })
+  // The replacement has its own time, even while its forecast is computing.
+  act({ type: 'panel', panel: 'orbit' })
+  act({
+    type: 'burn',
+    nodes: [{ time: ticks.current().time + 60, prograde: 10, normal: 0, radial: 0 }],
+  })
+  expect(read(sample())).not.toBe('late')
+  dispose()
+})
+
 it('offers a later time when guidance cannot align before ignition', () => {
   const { act, advance, ticks, ready, render, dispose } = setup('sol', surveyed(), undefined, {
     live: true,
@@ -560,17 +583,22 @@ it('offers a later time when guidance cannot align before ignition', () => {
   expect(render!(editor, 'review')).toMatchObject({ stage: 'compare' })
   act({ type: 'execute' })
   advance(2)
-  expect(ticks.planning.outcome).toBe('stopped')
+  expect(ticks.nav.paused).toBe(true)
+  expect(ticks.current().time).toBe(time)
   expect(ticks.planning.display.guidance).toBeNull()
-  expect(render!(idle)).toMatchObject({ stage: 'expired' })
-  act({ type: 'panel', panel: 'orbit' })
-  ready()
-  expect(render!(editor)).toMatchObject({ stage: 'late', adjustment: { field: 'time', value: 60 } })
+  expect(render!(editor)).toMatchObject({
+    stage: 'late',
+    title: 'Not enough time to turn',
+    adjustment: { field: 'time', value: 60 },
+  })
   const draft = { ...node, time: ticks.current().time + 60 }
   expect(render!({ ...idle, draft })).toMatchObject({ stage: 'update' })
   act({ type: 'burn', nodes: [draft] })
   ready()
   expect(render!(editor)).toMatchObject({ stage: 'compare', values: { actual: 0 } })
+  act({ type: 'execute' })
+  advance(62 * 60)
+  expect(render!(idle)).toMatchObject({ stage: 'check' })
   dispose()
 })
 
@@ -930,7 +958,7 @@ it('rechecks a shorter valid lead as it would the same saved node', () => {
   dispose()
 })
 
-it('clears the missed-ignition reminder if the pilot removes a late burn before its time', () => {
+it('clears the turn warning if the pilot removes a late burn before its time', () => {
   const { act, advance, ticks, ready, render, dispose } = setup('sol', surveyed(), undefined, {
     live: true,
   })
@@ -940,10 +968,7 @@ it('clears the missed-ignition reminder if the pilot removes a late burn before 
   const editor = { ...idle, canExecute: true }
   expect(render!(editor, 'review')).toMatchObject({ stage: 'compare' })
   act({ type: 'execute' })
-  advance(2)
-  expect(render!(idle)).toMatchObject({ stage: 'expired' })
-  act({ type: 'panel', panel: 'orbit' })
-  ready()
+  expect(render!(editor)).toMatchObject({ stage: 'late' })
   act({ type: 'burn', nodes: [] })
   ready()
   expect(render!(idle)).toMatchObject({ stage: 'edit' })
@@ -964,9 +989,11 @@ it('can plan the suggested replacement once a late node has passed', () => {
   const editor = { ...idle, canExecute: true }
   expect(render!(editor, 'review')).toMatchObject({ stage: 'compare' })
   act({ type: 'execute' })
+  expect(render!(editor)).toMatchObject({ stage: 'late' })
+  act({ type: 'panel', panel: 'flight' })
   advance(60)
   expect(ticks.nav.nodes).toHaveLength(0)
-  expect(render!(idle)).toMatchObject({ stage: 'expired' })
+  expect(render!(idle)).toMatchObject({ stage: 'expired', title: 'Burn wasn’t armed' })
   act({ type: 'panel', panel: 'orbit' })
   const draft = { ...node, time: ready().flight.time + 60 }
   expect(render!(editor)).toMatchObject({ stage: 'replan' })

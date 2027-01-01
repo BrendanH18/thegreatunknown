@@ -119,6 +119,51 @@ async function arm(page: Page, touch: boolean, review = true) {
   await snap(page, 'armed')
 }
 
+test('a refused turn stays visible below Execute in the planner', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/play?mode=sol')
+  await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', { timeout: 60_000 })
+  await page.keyboard.press('m')
+  const chart = orbit(page)
+  await chart.locator('[name=time]').fill('5')
+  await chart.locator('[name=prograde]').fill('10')
+  await button(page, 'Add burn').click()
+  await button(page, 'Execute next burn').click()
+  const notice = chart.locator('.message')
+  await expect(notice).toContainText('Not enough time to turn')
+  await expect(notice).toBeInViewport({ ratio: 0.99 })
+})
+
+test('steering too late to turn back offers a later lesson burn before arming', async ({
+  page,
+}) => {
+  await page.addInitScript(installClock)
+  await ready(page)
+  await arm(page, false)
+  // A 1.5 s pitch and 5.3 s of free spin leave the ship about 130° off
+  // course with 17 s to ignition. Use the original burn after the takeover.
+  await advance(page, 2142)
+  await page.keyboard.down('w')
+  await advance(page, 90)
+  await page.keyboard.up('w')
+  await advance(page, 318)
+  await button(page, 'Review saved burn').click()
+  await stage(page, 'compare')
+  await button(page, 'Execute next burn').click()
+  await stage(page, 'late')
+  await expect(lesson(page)).toContainText('Not enough time to turn')
+  await expect(page.locator('.guidance')).toBeHidden()
+  await snap(page, 'turn-refused')
+  await button(page, 'Use 60 s').click()
+  await stage(page, 'update')
+  await button(page, 'Update burn').click()
+  await stage(page, 'compare')
+  await button(page, 'Execute next burn').click()
+  await stage(page, 'countdown')
+  await advance(page, 3700)
+  await stage(page, 'check')
+})
+
 test('a late abort offers the same burn and remembers success before opening the results', async ({
   page,
 }) => {
@@ -185,15 +230,15 @@ test('finite burn compares its committed turning radius to the one-burn forecast
   expect(text).toContain('3/3 · Fly')
   expect(text).toContain('Lesson complete')
   expect(text).toContain('You raised your apoapsis by 35.4 km')
-  expect(text).toContain('preview a Moon trip in Autopilot')
+  expect(text).toContain('preview a Moon trip in Maps → Autopilot')
   const manual = orbit(page).locator('.manualMoon')
   const instructions = manual.locator('summary')
   await expect(instructions).toBeVisible()
   await expect(manual.locator('p')).toBeHidden()
   await instructions.click()
   await expect(manual.locator('p')).toBeVisible()
-  await expect(manual).toContainText('This device keeps your previous Sol flight')
-  await expect(manual).toContainText('stock engine and a full tank')
+  await expect(manual).toContainText('This device keeps your previous Exploration · Earth flight')
+  await expect(manual).toContainText('stock engine. Allow up to 250 kg for steering.')
   await expect(manual).toContainText('Orbit → Moon course')
   await instructions.click()
   const kilograms = parseInt((await page.locator('.mass').textContent()) ?? '', 10)
@@ -302,11 +347,11 @@ test.describe('compact', () => {
       [390, 844],
     ] as const) {
       await page.setViewportSize({ width, height })
-      for (const name of ['Recenter camera', 'Abort burn', 'Hide tips'])
+      for (const name of ['Recentre camera', 'Abort burn', 'Hide tips'])
         await reachable(button(page, name))
       const speaker = page.locator('.flight-sound .soundOptions')
       await reachable((await speaker.isVisible()) ? speaker : button(page, 'Fly silent'))
-      await button(page, 'Recenter camera').tap()
+      await button(page, 'Recentre camera').tap()
       await stage(page, 'countdown')
       await snap(page, 'countdown-' + width)
     }

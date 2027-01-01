@@ -1,0 +1,98 @@
+fdc5cb27. Lunar test clock ticks. Deimos 390 x 844. Moon valley launch checks 844 x 390.
+Deimos same saved approach in each browser. Touch uses CDP. Pad uses standard mapped button 7.
+
+--- pointer ---
+BEGIN mouse webkit
+32 manual MANUAL PAD GAP 40.2 m DOWN 1.85 m/s DRIFT 0.00 m/s 0% fuel 18000 kg disabled 0
+1322 before GEAR DOWN PAD GAP 0.13 m DOWN 1.90 m/s DRIFT 0.00 m/s 0% fuel 18000 kg disabled 0
+1334 pads SETTLING PAD GAP 0.11 m UP 0.17 m/s DRIFT 0.09 m/s 0% fuel 17998 kg disabled 1
+1874 bounce SETTLING PAD GAP 1.43 m UP 0.15 m/s DRIFT 0.09 m/s 0% fuel 17998 kg disabled 1
+4114 through clearance MANUAL PAD GAP 5.21 m UP 0.05 m/s DRIFT 0.09 m/s 0% fuel 17998 kg disabled 0
+events [[1322,"pointerdown","thrust","mouse"]]
+10114 outcome Manual Pad gap0.05 m Down0.17 m/s Drift0.09 m/s 0% fuel 17998 kg disabled 0 DEIMOS · HULL 0% Flight ended  Hard landing · check speed, drift and
+all events before release [[9570,"blur","space",""]]
+10130 lift Manual Pad gap0.05 m Down0.17 m/s Drift0.09 m/s 0% fuel 17998 kg disabled 0 DEIMOS · HULL 0% Flight ended  Hard landing · check speed, drift and
+
+--- keyboard ---
+BEGIN key webkit
+32 manual MANUAL PAD GAP 40.2 m DOWN 1.85 m/s DRIFT 0.00 m/s 0% fuel 18000 kg disabled 0
+1322 before GEAR DOWN PAD GAP 0.13 m DOWN 1.90 m/s DRIFT 0.00 m/s 0% fuel 18000 kg disabled 0
+1334 pads SETTLING PAD GAP 0.11 m UP 0.17 m/s DRIFT 0.09 m/s 0% fuel 17998 kg disabled 1
+1874 bounce SETTLING PAD GAP 1.49 m UP 0.14 m/s DRIFT 0.09 m/s 0% fuel 17998 kg disabled 1
+4114 through clearance MANUAL PAD GAP 30.1 m UP 21.0 m/s DRIFT NW 10.9 m/s 100% fuel 17883 kg disabled 0
+events [[1322,"keydown","space","Space"]]
+4130 lift MANUAL PAD GAP 36.0 m UP 22.1 m/s DRIFT NW 11.6 m/s 0% fuel 17876 kg disabled 0
+
+--- trigger ---
+BEGIN pad webkit
+32 manual MANUAL PAD GAP 40.5 m DOWN 1.85 m/s DRIFT 0.00 m/s 0% fuel 18000 kg disabled 0
+1322 before GEAR DOWN PAD GAP 0.13 m DOWN 1.90 m/s DRIFT 0.00 m/s 0% fuel 18000 kg disabled 0
+1334 pads SETTLING PAD GAP 0.11 m UP 0.17 m/s DRIFT 0.09 m/s 0% fuel 17998 kg disabled 1
+1874 bounce SETTLING PAD GAP 1.49 m UP 0.14 m/s DRIFT 0.09 m/s 0% fuel 17998 kg disabled 1
+4114 through clearance MANUAL PAD GAP 33.0 m UP 22.1 m/s DRIFT NW 11.6 m/s 100% fuel 17876 kg disabled 0
+events []
+4130 lift MANUAL PAD GAP 39.0 m UP 22.2 m/s DRIFT NW 11.6 m/s 0% fuel 17876 kg disabled 0
+
+--- release ---
+BEGIN key-up webkit
+32 manual MANUAL PAD GAP 40.5 m DOWN 1.85 m/s DRIFT 0.00 m/s 0% fuel 18000 kg disabled 0
+1322 before GEAR DOWN PAD GAP 0.13 m DOWN 1.90 m/s DRIFT 0.00 m/s 0% fuel 18000 kg disabled 0
+1334 pads SETTLING PAD GAP 0.11 m UP 0.17 m/s DRIFT 0.09 m/s 0% fuel 17998 kg disabled 1
+1874 bounce SETTLING PAD GAP 1.51 m UP 0.14 m/s DRIFT 0.09 m/s 0% fuel 17998 kg disabled 1
+4114 through clearance MANUAL PAD GAP 5.21 m UP 0.05 m/s DRIFT 0.09 m/s 0% fuel 17998 kg disabled 0
+events [[1322,"keydown","space","Space"],[1874,"keyup","space","Space"]]
+4130 lift MANUAL PAD GAP 5.22 m UP 0.05 m/s DRIFT 0.09 m/s 0% fuel 17998 kg disabled 0
+
+--- touch ---
+BEGIN touch chromium
+32 manual MANUAL PAD GAP 40.2 m DOWN 1.85 m/s DRIFT 0.00 m/s 0% fuel 18000 kg disabled 0
+1322 before GEAR DOWN PAD GAP 0.13 m DOWN 1.90 m/s DRIFT 0.00 m/s 0% fuel 18000 kg disabled 0
+1334 pads SETTLING PAD GAP 0.10 m UP 0.17 m/s DRIFT 0.09 m/s 0% fuel 17998 kg disabled 1
+1874 bounce SETTLING PAD GAP 1.52 m UP 0.14 m/s DRIFT 0.09 m/s 0% fuel 17998 kg disabled 1
+4114 through clearance MANUAL PAD GAP 5.21 m UP 0.05 m/s DRIFT 0.09 m/s 0% fuel 17998 kg disabled 0
+events [[1322,"pointerdown","thrust","touch"]]
+4130 lift MANUAL PAD GAP 5.23 m UP 0.05 m/s DRIFT 0.09 m/s 0% fuel 17998 kg disabled 0
+
+--- relaunch ---
+BEGIN key webkit
+310 before LIFTOFF PAD GAP 0.12 m DOWN 0.49 m/s DRIFT 0.01 m/s 5% fuel 990 kg disabled 0
+342 holding SETTLING PAD GAP 0.07 m DOWN 0.17 m/s DRIFT NW 0.31 m/s 0% fuel 989 kg disabled 1
+712 on surface LANDED PAD GAP 0.03 m VERTICAL 0.00 m/s DRIFT 0.00 m/s 0% fuel 989 kg disabled 1
+748 relaunch still held LIFTOFF PAD GAP 0.54 m UP 1.67 m/s DRIFT 0.03 m/s 11% fuel 985 kg disabled 0
+794 fresh MANUAL PAD GAP 5.88 m UP 17.5 m/s DRIFT 0.06 m/s 100% fuel 966 kg disabled 0
+810 released MANUAL PAD GAP 8.20 m UP 17.3 m/s DRIFT 0.06 m/s 0% fuel 958 kg disabled 0
+input [[310,"keydown","space","Space"],[748,"keyup","space","Space"],[758,"keydown","space","Space"],[794,"keyup","space","Space"]]
+BEGIN pad webkit
+312 before SETTLING PAD GAP 0.11 m DOWN 0.15 m/s DRIFT NW 0.18 m/s 5% fuel 989 kg disabled 1
+344 holding SETTLING PAD GAP 0.08 m DOWN 0.13 m/s DRIFT NW 0.25 m/s 0% fuel 989 kg disabled 1
+714 on surface LANDED PAD GAP 0.03 m VERTICAL 0.00 m/s DRIFT 0.00 m/s 0% fuel 989 kg disabled 1
+750 relaunch still held LIFTOFF PAD GAP 0.54 m UP 1.67 m/s DRIFT 0.03 m/s 11% fuel 985 kg disabled 0
+796 fresh MANUAL PAD GAP 4.96 m UP 15.4 m/s DRIFT 0.06 m/s 100% fuel 970 kg disabled 0
+812 released MANUAL PAD GAP 9.02 m UP 15.0 m/s DRIFT 0.06 m/s 0% fuel 961 kg disabled 0
+input []
+BEGIN mouse webkit
+312 before SETTLING PAD GAP 0.11 m DOWN 0.15 m/s DRIFT NW 0.18 m/s 5% fuel 989 kg disabled 1
+344 holding SETTLING PAD GAP 0.08 m DOWN 0.13 m/s DRIFT NW 0.25 m/s 0% fuel 989 kg disabled 1
+714 on surface LANDED PAD GAP 0.03 m VERTICAL 0.00 m/s DRIFT 0.00 m/s 0% fuel 989 kg disabled 1
+750 relaunch still held LIFTOFF PAD GAP 0.54 m UP 1.67 m/s DRIFT 0.03 m/s 11% fuel 985 kg disabled 0
+796 fresh MANUAL PAD GAP 5.88 m UP 17.5 m/s DRIFT 0.06 m/s 100% fuel 959 kg disabled 0
+812 released MANUAL PAD GAP 10.5 m UP 17.1 m/s DRIFT 0.06 m/s 0% fuel 958 kg disabled 0
+input [[312,"pointerdown","thrust","mouse"],[312,"blur","space",""],[750,"gotpointercapture","thrust","mouse"],[750,"pointerup","thrust","mouse"],[750,"lostpointercapture","thrust","mouse"],[760,"pointerdown","thrust","mouse"],[796,"gotpointercapture","thrust","mouse"],[796,"pointerup","thrust","mouse"],[796,"lostpointercapture","thrust","mouse"]]
+
+--- early ---
+BEGIN pad webkit
+304 before LIFTOFF PAD GAP 0.17 m DOWN 0.49 m/s DRIFT 0.01 m/s 5% fuel 990 kg disabled 0
+336 holding SETTLING PAD GAP 0.10 m DOWN 0.09 m/s DRIFT NW 0.16 m/s 0% fuel 989 kg disabled 1
+706 on surface LANDED PAD GAP 0.03 m VERTICAL 0.00 m/s DRIFT 0.00 m/s 0% fuel 989 kg disabled 1
+742 relaunch still held LIFTOFF PAD GAP 0.54 m UP 1.67 m/s DRIFT 0.03 m/s 11% fuel 985 kg disabled 0
+788 fresh MANUAL PAD GAP 5.88 m UP 17.5 m/s DRIFT 0.06 m/s 100% fuel 966 kg disabled 0
+804 released MANUAL PAD GAP 8.20 m UP 17.3 m/s DRIFT 0.06 m/s 0% fuel 958 kg disabled 0
+input []
+BEGIN mouse webkit
+304 before LIFTOFF PAD GAP 0.17 m DOWN 0.49 m/s DRIFT 0.01 m/s 5% fuel 990 kg disabled 0
+336 holding SETTLING PAD GAP 0.08 m DOWN 0.13 m/s DRIFT NW 0.25 m/s 0% fuel 989 kg disabled 1
+706 on surface LANDED PAD GAP 0.03 m VERTICAL 0.00 m/s DRIFT 0.00 m/s 0% fuel 989 kg disabled 1
+742 relaunch still held LIFTOFF PAD GAP 0.65 m UP 1.79 m/s DRIFT 0.03 m/s 10% fuel 985 kg disabled 0
+788 fresh MANUAL PAD GAP 4.96 m UP 15.4 m/s DRIFT 0.06 m/s 100% fuel 962 kg disabled 0
+804 released MANUAL PAD GAP 9.02 m UP 15.0 m/s DRIFT 0.06 m/s 0% fuel 961 kg disabled 0
+input [[304,"pointerdown","thrust","mouse"],[742,"pointerup","thrust","mouse"],[752,"pointerdown","thrust","mouse"],[788,"gotpointercapture","thrust","mouse"],[788,"pointerup","thrust","mouse"],[788,"lostpointercapture","thrust","mouse"]]

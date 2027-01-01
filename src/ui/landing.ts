@@ -21,12 +21,15 @@ import {
   panelDescentAdvice,
   roughSite,
   thrustAdvice,
+  turnAdvice,
 } from './landingRisk'
 import { focusFlight } from './menus'
 import { modal } from './movementKeys'
-import { measure, writeReading } from './readings'
+import { attachScrollCue, measure, writeReading } from './readings'
+import { flightContact } from './touch'
 import landingStyles from './landing.css?inline'
 import expeditionStyles from './expedition.css?inline'
+import cueStyles from './scrollCue.css?inline'
 
 const axes = ['vertical', 'east', 'north'] as const
 const driftAdvice = 'Reduce drift below 0.5 m/s'
@@ -159,12 +162,16 @@ export function createLandingPanel(
     </form>
     <div class="ldNote"></div>
     <div class="ldHelp"></div>
-    <button class="ldLog" aria-label="Field log" aria-haspopup="dialog" hidden></button>
-    </div>`
+    <div class="ldLinks">
+      <button class="ldLog" aria-label="Field log" aria-haspopup="dialog" hidden></button>
+      <a class="ldEarth" href="/play?intro=1" hidden>Fly from Earth</a>
+    </div>
+    </div>
+    <div class="scrollCue" aria-hidden="true" hidden>More ↓</div>`
   // A retried module request must also recover its styles. The deck owns
   // the node, including when a replacement flight retires this panel.
   const style = document.createElement('style')
-  style.textContent = landingStyles + '\n' + expeditionStyles
+  style.textContent = [landingStyles, expeditionStyles, cueStyles].join('\n')
   deck.prepend(style)
   root.append(deck)
   const lifetime = new AbortController()
@@ -201,6 +208,15 @@ export function createLandingPanel(
   const fold = button('Fold'),
     tools = find('.ldTools')
   const readings = find('.ldReadings')
+  attachScrollCue(
+    () => {
+      const overflow = getComputedStyle(deck).overflowY
+      return overflow === 'auto' || overflow === 'scroll' ? deck : tools
+    },
+    find('.scrollCue'),
+    lifetime.signal,
+    [deck, readings, tools, ...tools.querySelectorAll<HTMLElement>(':scope > *')],
+  )
   const modeRow = find('.ldModes'),
     auto = button('Auto')
   const direct = { manual: button('Manual'), level: button('Level'), rate: button('Rate') }
@@ -224,6 +240,7 @@ export function createLandingPanel(
   const night = button('Night')
   const launch = button('Launch')
   const outside = button('Step')
+  const earth = find('.ldEarth')
   const retry = button('Retry')
   const form = find<HTMLFormElement>('form')
   const latitude = find<HTMLInputElement>('[name=latitude]'),
@@ -508,7 +525,7 @@ export function createLandingPanel(
       revealChoice(choice)
       issue({ type: 'mode', mode: program })
     }
-  cut.onclick = () => issue({ type: 'cut' })
+  flightContact(cut, lifetime.signal, () => issue({ type: 'cut' }))
   close.onclick = () => {
     issue({ type: 'close' })
     if (deck.contains(document.activeElement)) focusFlight()
@@ -661,7 +678,7 @@ export function createLandingPanel(
     assignment = '',
     flightPaused = false,
     holdHint = '',
-    session?: Pick<Session, 'flight' | 'autopilot' | 'planner'>,
+    session?: Pick<Session, 'flight' | 'autopilot' | 'planner' | 'journal'>,
   ) {
     if (lifetime.signal.aborted) return
     if (!visible || !display.active) {
@@ -812,8 +829,11 @@ export function createLandingPanel(
     hasFuel = fuelAvailable
     const power = hasFuel ? display.throttle : 0
     for (const key of axes) demand[key] = display[key]
-    if (refresh) controls()
-    else {
+    if (refresh) {
+      earth.hidden =
+        phase !== 'supported' || body !== 'moon' || session?.journal?.mode !== 'sandbox'
+      controls()
+    } else {
       if (!adjust.hidden && sync) syncTrim()
       writeReading(help, guidance())
     }
@@ -872,7 +892,11 @@ export function createLandingPanel(
     vertical.value.classList.toggle('ldCaution', !!descent)
     motion[2]!.value.classList.toggle('ldCaution', sideways)
     tilt.classList.toggle('ldCaution', tipped)
-    const urgent = descent === brakeAdvice || descent === thrustAdvice
+    const urgent =
+      descent === brakeAdvice ||
+      descent === thrustAdvice ||
+      descent === turnAdvice ||
+      (!!descent && descent === display.message)
     deck.classList.toggle('ldCritical', critical || urgent)
     const advice = descent || (sideways ? driftAdvice : tipped ? 'Level to under 5° tilt' : '')
     // Above the 5 km local approach, the site under the orbit can change
@@ -1015,11 +1039,12 @@ export function createLandingPanel(
       note,
       heavy || showNotice || display.message === warning.textContent ? '' : display.message,
     )
+    // A refused request has its own line, so it never hides a danger.
     writeReading(
       pilot,
       showNotice
         ? feedback
-        : (!critical && !caution && (holdHint || landingStep)) || (paused ? note.textContent : ''),
+        : holdHint || (!critical && !caution && landingStep) || (paused ? note.textContent : ''),
     )
     // A zero sample can be a deliberate coast. Level leaves thrust to
     // the pilot, and a scheduled burn need not brake the ship.
@@ -1067,6 +1092,14 @@ export function createLandingPanel(
 
   return {
     update,
+    /** Whether Zero rates is on the deck and would change anything. */
+    zeroReady(reveal: boolean) {
+      if (paused || mode !== 'rate' || (!demand.vertical && !demand.east && !demand.north))
+        return false
+      if (!zero.getClientRects().length) return false
+      if (reveal) zero.scrollIntoView({ block: 'nearest' })
+      return true
+    },
     stats: () => ({
       samples,
       commands,

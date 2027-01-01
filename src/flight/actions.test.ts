@@ -1,3 +1,4 @@
+import { Quaternion, Vector3 } from 'three'
 import { it, expect, vi } from 'vitest'
 import { defaultSettings } from '../core'
 import type { Controls } from '../core/contracts'
@@ -97,6 +98,88 @@ async function lunarHover() {
   )
   return rig(false, false, false, start)
 }
+
+it('keeps flight-only edits when a later change can save again, including key swaps', () => {
+  const { play, dispatch, store } = rig()
+  const previous = defaultSettings()
+  vi.stubGlobal('localStorage', { getItem: () => JSON.stringify(previous) })
+  try {
+    store.mockReturnValueOnce(false)
+    dispatch({ type: 'settings', patch: { palette: 'colorblind', bindings: { scan: 'KeyC' } } })
+    expect(play.read().message).toContain('this flight only')
+    previous.fov = 70
+    play.syncSettings(previous)
+    expect(play.read().settings).toMatchObject({ palette: 'colorblind', fov: 70 })
+    dispatch({ type: 'settings', patch: { subtitles: false } })
+    const expected = {
+      palette: 'colorblind',
+      fov: 70,
+      subtitles: false,
+      bindings: { scan: 'KeyC', collect: 'KeyF' },
+    }
+    expect(play.read().settings).toMatchObject(expected)
+    expect(store).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        ...expected,
+        bindings: expect.objectContaining(expected.bindings),
+      }),
+    )
+  } finally {
+    vi.unstubAllGlobals()
+  }
+})
+
+it.each([true, false])(
+  'retains only nonconflicting failed edits when another tab saves (event %s)',
+  (event) => {
+    const { play, dispatch, store } = rig()
+    const device = defaultSettings()
+    vi.stubGlobal('localStorage', { getItem: () => JSON.stringify(device) })
+    try {
+      store.mockReturnValueOnce(false)
+      dispatch({
+        type: 'settings',
+        patch: {
+          palette: 'colorblind',
+          volume: 0.2,
+          fov: 70,
+          bindings: { scan: 'KeyC', pitchUp: 'KeyS' },
+        },
+      })
+      device.volume = 0.9
+      device.fov = 80
+      device.bindings.scan = 'KeyV'
+      device.bindings.view = 'KeyF'
+      const check = () => {
+        const current = play.read().settings
+        expect(current).toMatchObject({
+          palette: 'colorblind',
+          volume: 0.9,
+          fov: 80,
+          bindings: {
+            scan: 'KeyV',
+            view: 'KeyF',
+            collect: 'KeyC',
+            pitchUp: 'KeyS',
+            pitchDown: 'KeyW',
+          },
+        })
+        expect(new Set(Object.values(current.bindings)).size).toBe(
+          Object.keys(device.bindings).length,
+        )
+      }
+      if (event) {
+        play.syncSettings(device)
+        check()
+      }
+      dispatch({ type: 'settings', patch: { subtitles: false } })
+      check()
+      expect(store).toHaveBeenLastCalledWith(play.read().settings)
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  },
+)
 
 it('reports zero Rate targets separately from Approach, manual control and movement', async () => {
   const { t, play, run } = await lunarHover()
@@ -248,6 +331,21 @@ it('preserves manual trim while the contact solver is preparing', async () => {
   dispatch({ type: 'hold', hold: 'damp' })
   expect(play.landingHint()).toContain('Heading holds off')
   expect(deck.trimmed).toBe(true)
+  play.dispose()
+})
+
+it('gives the deck the reason for a refused warp until it expires', async () => {
+  const { dispatch, play, run } = await lunarHover()
+  run()
+  dispatch({ type: 'faster' })
+  expect(play.landingHint()).toBe('Landing controls · Warp locked at 1×')
+  play.refuse('Finish the landing or climb to orbit first')
+  expect(play.landingHint()).toContain('Finish the landing')
+  play.note('Reading saved')
+  expect(play.landingHint()).toBe('')
+  dispatch({ type: 'faster' })
+  play.present(1, 5)
+  expect(play.landingHint()).toBe('')
   play.dispose()
 })
 
@@ -781,6 +879,87 @@ function arm(r: Rig, nodes = [burn()]) {
   expect(r.t.planning.display.guidance?.phase).toBe('aligning')
 }
 
+it.each([
+  [130, 0.375, 17, false],
+  [130, 0.375, 22, false],
+  [130, -0.375, 22, true],
+  [130, 0.375, 30, true],
+  [0, 0, 16, true],
+] as const)(
+  'checks a %i° turn at %f rad/s with %i s to ignition before arming',
+  (angle, spin, left, flies) => {
+    const r = rig()
+    const { ship, t, play, dispatch, run } = r
+    const node = burn(left + 0.5, 10)
+    dispatch({ type: 'panel', panel: 'orbit' })
+    dispatch({ type: 'burn', nodes: [node] })
+    settle(r)
+    const path = t.nav.trajectory!
+    const before = path.points.find((p) => p.time === node.time)!
+    const attitude = new Quaternion()
+      .setFromUnitVectors(new Vector3(0, 0, -1), new Vector3().copy(before.velocity).normalize())
+      .multiply(new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), (angle * Math.PI) / 180))
+    Object.assign(ship, { attitude })
+    ship.angularVelocity.x = spin
+    const original = {
+      ...ship,
+      attitude: attitude.clone(),
+      angularVelocity: { ...ship.angularVelocity },
+    }
+    dispatch({ type: 'execute' })
+    if (!flies) {
+      expect(play.read().message).toContain('Not enough time to turn')
+      expect(play.read().panel).toBe('orbit')
+      expect(t.nav.paused).toBe(true)
+      expect(t.nav.trajectory).toBe(path)
+      expect(t.nav.nodes).toEqual([node])
+      expect(t.planning.display.guidance).toBeNull()
+      expect(ship).toEqual(original)
+      // The flight computer still hands this same burn to live guidance.
+      expect(t.planning.fly(0, node, before, 0, 1)).toBe('')
+      expect(t.planning.display.guidance?.phase).toBe('aligning')
+    } else {
+      expect(t.planning.display.guidance?.ignition).toBeCloseTo(left, 2)
+      run((left + 2) * 60)
+      expect(t.planning.outcome).toBe('complete')
+    }
+    play.dispose()
+  },
+)
+
+// The coast to a later burn leaves the ship tumbling, then 40 s to stop and
+// turn. Where the tumble ends decides 4.5 rad/s. No later burn helps 7.5.
+it.each([
+  [4.5, 200, true],
+  [5.5, 200, false],
+  [7.5, 200, false],
+  [7.5, 3600, false],
+])('checks a %f rad/s tumble through the coast to a burn at %i s', (spin, at, flies) => {
+  const r = rig()
+  const { ship, t, play, dispatch, run } = r
+  dispatch({ type: 'panel', panel: 'orbit' })
+  dispatch({ type: 'burn', nodes: [burn(at, 10)] })
+  settle(r)
+  ship.angularVelocity.x = spin
+  dispatch({ type: 'execute' })
+  if (flies) {
+    expect(t.planning.display.coasting).toBe(true)
+    run(65 * 60)
+    expect(t.planning.outcome).toBe('complete')
+  } else {
+    expect(play.read().message).toContain('Stop rotation')
+    expect(t.planning.display.turnTooLate).toBe(false)
+    dispatch({ type: 'panel', panel: 'flight' })
+    dispatch({ type: 'hold', hold: 'damp' })
+    run(30 * 60)
+    dispatch({ type: 'panel', panel: 'orbit' })
+    settle(r)
+    dispatch({ type: 'execute' })
+    expect(t.planning.display.guidance).not.toBeNull()
+  }
+  play.dispose()
+})
+
 it('replaces projected impulses on edit and retarget and never executes stale, late or impossible plans', () => {
   const r = rig()
   const { ship, t, dispatch, play } = r
@@ -821,6 +1000,29 @@ it('replaces projected impulses on edit and retarget and never executes stale, l
   expect(t.planning.display.guidance).toBeNull()
   expect(ship.fuel).toBe(18000)
   expect(t.current().nodes).toEqual([])
+})
+
+it('sends Execute in free flight to the planner without arming anything', () => {
+  const r = rig()
+  const { dispatch, t, play } = r
+  dispatch({ type: 'execute' })
+  expect(play.read().message).toBe('Plan a burn in Orbit first')
+  dispatch({ type: 'panel', panel: 'orbit' })
+  dispatch({ type: 'burn', nodes: [burn()] })
+  expect(settle(r).planner?.state).toBe('ready')
+  dispatch({ type: 'panel', panel: 'flight' })
+  dispatch({ type: 'execute' })
+  expect(play.read().message).toBe('Open Orbit to review and execute your burn')
+  expect(t.planning.display.guidance).toBeNull()
+  dispatch({ type: 'panel', panel: 'orbit' })
+  settle(r)
+  dispatch({ type: 'execute' })
+  const armed = t.planning.display.guidance
+  expect(armed).not.toBeNull()
+  dispatch({ type: 'execute' })
+  expect(play.read().message).toBe('Burn already armed')
+  expect(t.planning.display.guidance).toEqual(armed)
+  play.dispose()
 })
 
 it('brakes the real 100,000× coast before ignition and never fires an unarmed node', () => {
@@ -1124,5 +1326,63 @@ it('shows drag, warp refusal and the surface stop even after the notification ex
   const end = play.present(1, 20)
   expect(end.message).toContain('free flight ended')
   expect(end.flight.paused).toBe(true)
+  play.dispose()
+})
+
+it('says who a press on thrust would take the ship from, and whether that changed', async () => {
+  const { t, play, run, keys } = await lunarHover()
+  const deck = t.landing!
+  const seen = () => ({ ...play.helm() })
+  run()
+  deck.command({ type: 'mode', mode: 'rate' })
+  const rate = seen()
+  expect(rate.who).toBe('rate')
+  deck.command({ type: 'rate', vertical: -0.5, east: 0, north: 0 })
+  expect(seen()).toEqual(rate)
+  // Steering out of Rate keeps the hover throttle. The pilot chose no computer.
+  run()
+  keys.pitch = 1
+  run()
+  expect(deck.trimmed).toBe(true)
+  expect(seen()).toEqual({ who: 'trim', watch: rate.watch })
+  keys.pitch = 0
+  run()
+  deck.command({ type: 'mode', mode: 'level' })
+  expect(seen()).toEqual({ who: 'level', watch: rate.watch + 1 })
+  deck.command({ type: 'cut' })
+  expect(seen()).toEqual({ who: '', watch: rate.watch + 2 })
+  deck.command({ type: 'throttle', value: 0.15 })
+  expect(seen().who).toBe('trim')
+  // Thrust from one hand is a takeover too. Another hand may join it.
+  keys.throttle = 1
+  run()
+  expect(seen()).toEqual({ who: '', watch: rate.watch + 2 })
+  // So is a computer that lets go by itself. Only a new order counts.
+  deck.command({ type: 'mode', mode: 'ascent' })
+  const climb = seen()
+  expect(climb).toEqual({ who: 'ascent', watch: rate.watch + 3 })
+  keys.throttle = 0
+  t.ship.fuel = 0
+  for (let i = 0; i < 600 && seen().who === 'ascent'; i++) run()
+  expect(seen()).toEqual({ who: '', watch: climb.watch })
+  play.pause(true)
+  expect(seen().who).toBe('')
+  expect(seen().watch).toBeGreaterThan(climb.watch)
+  play.dispose()
+})
+
+it('protects a guided burn only near the ground', () => {
+  const { t, play, dispatch, run } = rig()
+  run()
+  dispatch({ type: 'panel', panel: 'orbit' })
+  dispatch({
+    type: 'burn',
+    nodes: [{ time: t.current().time + 60, prograde: 20, normal: 0, radial: 0 }],
+  })
+  for (let i = 0; i < 2000 && t.planning.display.state === 'computing'; i++) play.present(1, 0)
+  dispatch({ type: 'execute' })
+  expect(t.planning.display.guidance).not.toBeNull()
+  run()
+  expect(play.helm().who).toBe('')
   play.dispose()
 })

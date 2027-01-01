@@ -13,7 +13,7 @@ test.describe('System chart on a short phone', () => {
     const tap = (name: string | RegExp) =>
       page.getByRole('button', { name, exact: typeof name === 'string' }).tap()
     const open = async () => {
-      await tap('Open map')
+      await tap('Maps')
       await tap(/^System/)
     }
     async function rename(from: RegExp, to: string) {

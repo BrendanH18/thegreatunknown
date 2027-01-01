@@ -334,7 +334,7 @@ for (const exit of ['Restart', 'Return to menu']) {
     await button('New & saved flights').tap()
     const original = await autosaved(page, 'sol')
 
-    const preview = '/play?seed=42&body=moon&utm_source=chat#pilot'
+    const preview = '/play?seed=42&body=moon&unknown=chat#pilot'
     await page.goto(preview)
     await button('Start Earth orbit').tap(ready)
     await button('Flights').tap()
@@ -348,13 +348,55 @@ for (const exit of ['Restart', 'Return to menu']) {
     if (exit === 'Restart') await button('Restart').tap()
     else {
       const menu = page.getByRole('link', { name: 'Return to menu' })
-      await expect(menu).toHaveAttribute('href', '/play?utm_source=chat#flights')
+      await expect(menu).toHaveAttribute('href', '/play?unknown=chat#flights')
       await menu.tap()
       await button('New & saved flights').tap(ready)
       await button('Return to flight').tap()
     }
-    await expect(page).toHaveURL('/play?utm_source=chat', ready)
+    await expect(page).toHaveURL('/play?unknown=chat', ready)
     await expect(button('Select target')).toHaveAccessibleDescription('Venus', ready)
     expect((await flightStorage(page, 'sol'))?.slot).toEqual(original)
   })
 }
+
+test('Earth Return releases a stalled autosave wait and honours Cancel during a retry', async ({
+  page,
+}) => {
+  test.setTimeout(90_000)
+  await lowDetail(page)
+  await page.goto('/play?mode=sol')
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  await expect(button('Select target')).toBeVisible({ timeout: 30_000 })
+  const receipt = await page.evaluateHandle(() => {
+    const receipt = { release: () => {} }
+    const put = IDBObjectStore.prototype.put
+    IDBObjectStore.prototype.put = function (value, key) {
+      const request = put.call(this, value, key)
+      if (key === 'sol') {
+        IDBObjectStore.prototype.put = put
+        const complete = this.transaction.oncomplete
+        this.transaction.oncomplete = function (event) {
+          receipt.release = () => complete?.call(this, event)
+        }
+      }
+      return request
+    }
+    return receipt
+  })
+  await button('Select target').tap()
+  await button('Moon').tap()
+  const panel = await reviewOrbit(page)
+  const start = button('Start Earth Exploration')
+  await start.tap()
+  await expect(start).toBeDisabled()
+  await expect(panel).toContainText('Autosave is taking longer', { timeout: 10_000 })
+  await expect(start).toBeEnabled()
+  await expect(button('Back')).toBeFocused()
+  await start.tap()
+  await button('Back').tap()
+  await receipt.evaluate((pending) => pending.release())
+  await expect(panel).toBeHidden()
+  await button('Flights').tap()
+  await button('New & saved flights').tap()
+  expect(await autosaved(page, 'sol')).toMatchObject({ target: 'moon' })
+})

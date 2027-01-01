@@ -49,7 +49,7 @@ export const glass = (journeys: boolean, accounts = false) => `
       <button class="cycleView">${icon('M2 12Q12-3 22 12 12 27 2 12ZM15.5 12a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0')}<span></span></button>
       <button class="recenter">${icon('M8 3H4a1 1 0 0 0-1 1v4m13-5h4a1 1 0 0 1 1 1v4M3 16v4a1 1 0 0 0 1 1h4m13-5v4a1 1 0 0 1-1 1h-4M16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0')}</button>
       <button class="openAutopilot" aria-haspopup="dialog">${icon('M7 18a2 2 0 1 1-4 0 2 2 0 1 1 4 0h4c8 0 0-12 8-12m-3-3 3 3-3 3')}<span>Autopilot</span></button>
-      <button class="maps" aria-haspopup="dialog" aria-label="Open map" title="Orbit, System and Galaxy charts · Autopilot">${icon('M19 12a7 7 0 1 1-14 0 7 7 0 1 1 14 0M5 13C-6 24 7 19 17 12S21 4 16 6')}<span>Maps</span></button>
+      <button class="maps" aria-haspopup="dialog" aria-label="Maps" title="Orbit, System and Galaxy charts · Autopilot">${icon('M19 12a7 7 0 1 1-14 0 7 7 0 1 1 14 0M5 13C-6 24 7 19 17 12S21 4 16 6')}<span>Maps</span></button>
       ${journeys ? `<button class="flights" aria-haspopup="dialog" title="New and saved flights, journal and upgrades">Flights${icon('m5 9 7 7 7-7', 16)}</button>` : ''}
       <button class="settings" aria-haspopup="dialog">${settingsIcon}</button>
       <button class="pause">${icon('M9 5v14M15 5v14')}${icon('M7 4v16l12-8Z')}</button>

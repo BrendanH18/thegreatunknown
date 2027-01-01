@@ -49,6 +49,14 @@ export async function testPilot(reporting?: Deployment['reporting']) {
   return {
     origin,
     async signIn(page: Page) {
+      // The server takes a token for five minutes. Renew it on a long flight, as Clerk does.
+      const renew = 'renew_' + user
+      await page
+        .context()
+        .exposeFunction(renew, sign)
+        .catch((error: Error) => {
+          if (!error.message.includes('already registered')) throw error
+        })
       await page.context().route(issuer + '/**', async (route) => {
         const token = await sign()
         await route.fulfill({
@@ -56,7 +64,14 @@ export async function testPilot(reporting?: Deployment['reporting']) {
           headers: { 'Access-Control-Allow-Origin': '*' },
           body: route.request().url().endsWith('ui.browser.js')
             ? 'window.__internal_ClerkUICtor=class{}'
-            : `window.Clerk={user:{id:'${user}'},load:async()=>{},session:{getToken:async()=>'${token}'},signOut:async()=>{},addListener(){}}`,
+            : `{
+                let token='${token}',at=Date.now()
+                const getToken=async()=>{
+                  if(Date.now()-at>240000){token=await window['${renew}']();at=Date.now()}
+                  return token
+                }
+                window.Clerk={user:{id:'${user}'},load:async()=>{},session:{getToken},signOut:async()=>{},addListener(){}}
+              }`,
         })
       })
       await page.goto(origin + '/account')

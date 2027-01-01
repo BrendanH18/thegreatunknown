@@ -44,7 +44,9 @@ function purchase(records: Records, item: Upgrade, cost: { data: number; resourc
     }[item],
   ]
   if (item === 'engine' && records.mode === 'sol')
-    lines.push('The guided Moon course assumes the stock engine. Manual burns still work.')
+    lines.push(
+      'The manual Orbit → Moon course assumes the stock engine. Autopilot → Fly to… → Moon still works.',
+    )
   const drive = records.upgrades.find((row) => row.item === 'jump')
   if (item !== 'jump' && drive?.level === 0 && drive.next) {
     const data = drive.next.cost.data - remaining.data

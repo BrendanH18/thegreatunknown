@@ -42,10 +42,13 @@ for (const initial of [15_500, 14_400]) {
       return saved
     }
 
-    async function reloadMars(saved: Awaited<ReturnType<typeof savedMars>>) {
+    async function reloadMars(
+      saved: Awaited<ReturnType<typeof savedMars>>,
+      note = 'Saved flight resumed',
+    ) {
       await page.reload()
       await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', ready)
-      await expect(objective).toHaveText('Saved flight resumed')
+      await expect(objective).toHaveText(note)
       await expect(primary).toHaveText('Mars')
       await expect(button('Select target')).toHaveAccessibleDescription('Mars')
       await expect(fuel).toHaveText(Math.round(saved.fuel!) + ' kg')
@@ -112,9 +115,9 @@ for (const initial of [15_500, 14_400]) {
     await advance(page, 2_000, '.guidance .program', 'Set the approach to Mars')
     await expect(primary).toHaveText('Mars')
     await expect(guidance).toContainText('Set the approach to Mars')
-    await expect(page.locator('.saveWait')).toHaveText('Autosave paused')
+    await expect(page.locator('.saveWait')).toHaveText('Saves after this burn')
     await expect(page.locator('.scan')).toHaveAccessibleDescription(
-      /Autosave paused.*New rewards at risk/,
+      /Saves after this burn.*Reloading/,
     )
     if (oneJump) {
       // Save before the first correction, while the entry quote still applies.
@@ -130,16 +133,17 @@ for (const initial of [15_500, 14_400]) {
       await expect(page.locator('.flight-menu .autosave')).toContainText('Autopilot off on load')
     await snap(page, 'saved-approach')
 
-    await reloadMars(approach)
+    const interrupted = 'Autopilot off · Re-engage “Fly to Mars” to continue'
+    await reloadMars(approach, oneJump ? undefined : interrupted)
     const { kg: quoted, highPoints } = await flyToMars(true)
     await advance(page, 40_000, '.guidance[data-auto="burning"] .program', 'Capture at Mars')
     await expect(guidance).toContainText('Capture at Mars')
     await advance(page, 12_000, '.guidance .ignition', 'Firing')
     await expect(guidance).toContainText('Firing')
     await expect(factor).toHaveText('1×')
-    await expect(page.locator('.saveWait')).toHaveText('Autosave paused')
+    await expect(page.locator('.saveWait')).toHaveText('Saves after this burn')
     await expect(page.locator('.scan')).toHaveAccessibleDescription(
-      /Autosave paused.*New rewards at risk/,
+      /Saves after this burn.*Reloading/,
     )
     await advance(page, 30_000, '.guidance[hidden]')
     await expect(page.locator('.guidance')).toBeHidden()

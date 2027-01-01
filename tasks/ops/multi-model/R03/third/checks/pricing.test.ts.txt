@@ -1,0 +1,60 @@
+import {it,vi,expect} from 'vitest'
+import {readFileSync,writeFileSync} from 'node:fs'
+import {createRandom} from '../src/core/random'
+import {createProgression,quoteJump} from '../src/game'
+import {survey} from '../src/flight/atlasRouteStars'
+import {insertion} from '../src/flight/journeyOrbit'
+import {arrivalTime,circularStart} from '../src/flight/arrival'
+import {starsJob} from '../src/universe/stars.worker'
+import {reading} from '../tests/fixtures/telemetry'
+const bytes=readFileSync('public/catalogue/hyg-4.4.bin')
+vi.stubGlobal('fetch',async()=>new Response(bytes))
+const jobs={submit:async job=>starsJob(job),stats:()=>({}),dispose(){}}
+const signal=new AbortController().signal
+const now=()=>performance.now()
+
+import {Session} from 'node:inspector/promises'
+import {openVoyage} from '../tests/fixtures/voyage'
+import {solarSystem} from '../src/universe'
+import {flightReliefBound} from '../src/planet/flightGround'
+import {missionHint,buildMissionBoard} from '../src/game/missionBrief'
+import {returnRoute} from '../src/game/missionLaunch'
+import {emptyShipLog} from '../src/core/ports'
+const warm=(fn,count)=>{let out
+ for(let i=0;i<count;i++){out=fn()}
+ return out}
+it('hint cost',async()=>{
+ const sys=solarSystem(),v=await openVoyage('unknown',42,signal)
+ const inspector=new Session();inspector.connect()
+ for(const [id,mode,kg,landed] of [['moon','sol',17900],['titan','sol',18000,true],['titan','sandbox',17700,true],['titan','sol',535,true],['World 2','unknown',18000],['World 6','unknown',18000],['titan','sol',535],['titan','sol',14000],['titan','sol',18000],['titan','sandbox',535],['titan','sandbox',18000],['earth','sol',18000],['venus','sandbox',18000]]){
+  const system=mode==='unknown'?v.system(v.home):sys
+  const b=system.bodies.find(b=>b.name===id||b.id===id),bodyId=b.id
+  const alt=landed?50:id==='moon'?104000:400000
+  const ship=circularStart(b,arrivalTime,alt,0,0,90);ship.fuel=kg
+  if(landed){ship.velocity={x:0,y:0,z:0};ship.landed=true};const scene={flight:{...reading(system,ship,arrivalTime,bodyId),reliefBound:flightReliefBound(b)},journal:{...createProgression(mode,42).journal},shipLog:emptyShipLog(),samples:[],ledger:{reports:[],active:{kind:'field',bodyId,fromId:bodyId,systemId:system.star.id,reference:null,started:arrivalTime,proofs:[]}},merit:0}
+  if(landed){scene.samples=[0,1].map(index=>({bodyId,index,latitude:0,longitude:0,time:0,kind:'fragment',altitude:20}));scene.ledger.active.proofs=[0,1].map(index=>({type:'sample',index,bodyId,time:arrivalTime}));scene.flight.clearance=0}
+  Object.assign(scene.journal,{visited:[bodyId],discoveries:[{bodyId,name:b.name,time:0}],sampled:[]}); if(mode!=='sandbox')scene.journal.upgrades.jump=1
+  const open={...scene,ledger:{...scene.ledger,active:null},samples:[{bodyId,index:0,latitude:0,longitude:0,time:0,kind:'fragment',altitude:20}]}
+  for(const [tag,fn] of [['route',()=>returnRoute(scene)],['board',()=>buildMissionBoard(open,[],'',false)],['active',()=>buildMissionBoard(scene,[],'',false)],['hint',()=>missionHint(scene)]]){
+   const n=id==='titan'||id==='venus'?700:3500
+   const result=warm(fn,25)
+   const times=[]
+   for(let i=0;i<3;i++){
+    const c0=process.threadCpuUsage();warm(fn,n)
+    const c=process.threadCpuUsage(c0);times.push((c.user+c.system)/n)
+   }
+   await inspector.post('HeapProfiler.startSampling',{samplingInterval:2048,includeObjectsCollectedByMajorGC:true,includeObjectsCollectedByMinorGC:true})
+   warm(fn,n)
+   const {profile}=await inspector.post('HeapProfiler.stopSampling')
+   let bytes=0;const by={}
+   const collect=(node,use=false)=>{
+    const label=node.callFrame.functionName
+    if(label==='warm'||label==='missionHint'||label==='returnRoute')use=true
+    if(use){bytes+=node.selfSize;if(node.selfSize)by[label]=(by[label]||0)+node.selfSize}
+    for(const c of node.children??[])collect(c,use)
+   };collect(profile.head)
+   console.log(id,landed?'pads':'orbit',mode,kg,tag,times.map(x=>+x.toFixed(2)).join(','),Math.round(bytes/n),'B/call',Object.entries(by).toSorted((a,b)=>b[1]-a[1]).slice(0,3).map(([k,b])=>k+'='+Math.round(b/n)).join('/'),typeof result==='string'?result:result.offers?.map(a=>a.kind).join(","))
+  }
+ }
+ inspector.disconnect();v.dispose()
+})

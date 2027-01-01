@@ -1,0 +1,49 @@
+import { readFileSync } from 'node:fs'
+import { expect, test, type Page } from '@playwright/test'
+import { origin } from './device.ts'
+const v3 = readFileSync('tests/fixtures/archive/flight-v3.txt', 'utf8'), v6 = readFileSync('tests/fixtures/archive/flight-v6.txt', 'utf8')
+// Which flight does ordinary entry pick for each mixture of slots? Slots are written as each client would.
+type Slot = { file: string; stamp?: 'dated' | 'old' | 'commitOnly' | 'datedCommit' | 'mismatch' }
+async function run(page: Page, seed: Record<string, Slot>, imports: string[] = [], requested?: string) {
+  await page.context().route(origin + '/__sync', (r) => r.fulfill({ contentType: 'text/html', body: '<main></main><p id="status"></p>' }))
+  await page.context().route(origin + '/__v05.js', (r) => r.fulfill({ path: 'v05lib/v05.js', contentType: 'text/javascript' }))
+  await page.goto(origin + '/__sync')
+  return page.evaluate(async ({ seed, imports, requested }) => {
+    const { createPlayer, transferWorlds, continueFlight } = await import(String('/__v05.js'))
+    const enc = new TextEncoder(); const hex = async (b: Uint8Array<ArrayBuffer>) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', b))].map((x) => x.toString(16).padStart(2, '0')).join('')
+    if (Object.keys(seed).length) {
+      const db: IDBDatabase = await new Promise((r) => { const q = indexedDB.open('thegreatunknown-archive', 1); q.onupgradeneeded = () => q.result.createObjectStore('slots'); q.onsuccess = () => r(q.result) })
+      const rows = await Promise.all(Object.entries(seed).map(async ([m, s]) => { const bytes = enc.encode(s.file); return { m, s, bytes, digest: await hex(bytes) } }))
+      const st = db.transaction('slots', 'readwrite').objectStore('slots'); const now = Date.now()
+      for (const { m, s, bytes, digest } of rows) { st.put({ bytes, digest }, m); st.put(JSON.parse(s.file).header.revision, ['revision', m])
+        const id = crypto.randomUUID()
+        const x = { dated: { digest, savedAt: now }, old: { digest, savedAt: now - 864e5 }, commitOnly: { digest, commitId: id }, datedCommit: { digest, savedAt: now, commitId: id }, mismatch: { digest: 'f'.repeat(64), savedAt: now, commitId: id } }
+        if (s.stamp) st.put(x[s.stamp], ['saved-at', m]) }
+      await new Promise((r) => (st.transaction.oncomplete = r)); db.close()
+    }
+    const open = transferWorlds({ async submit() { throw Error('stars') }, stats: () => ({}), dispose() {} }), signal = new AbortController().signal
+    const player = createPlayer(open)
+    for (const f of imports) await (await player.fromFile(new Blob([f]), signal)).apply(signal)
+    const stop = new AbortController(); let opened: string | undefined
+    const done = continueFlight(player, stop.signal, async (n: any) => { opened = n.kind + ' ' + n.header.mode }, requested ? { mode: requested, seed: 1 } : undefined).then((f: any) => (opened ??= 'fresh ' + f?.mode), () => {})
+    for (let i = 0; i < 100 && !opened; i++) { await Promise.race([done, new Promise((r) => setTimeout(r, 30))]); if (document.querySelector('.flight-choices, dialog')) { const t = 'asks: ' + [...document.querySelectorAll('button')].map((b) => b.textContent).join(' / '); stop.abort(new Error('x')); return t } }
+    return opened
+  }, { seed, imports, requested })
+}
+const sol = (stamp?: Slot['stamp']): Slot => ({ file: v3, ...(stamp && { stamp }) }), box = (stamp?: Slot['stamp']): Slot => ({ file: v6, ...(stamp && { stamp }) })
+const table: [string, Record<string, Slot>, string[], string?][] = [
+  ['previous version, both dated', { sol: sol('old'), sandbox: box('dated') }, []],
+  ['previous version, both dated with IDs', { sol: sol('old'), sandbox: box('datedCommit') }, []],
+  ['previous version, one undated legacy', { sol: sol(), sandbox: box('dated') }, []],
+  ['stale sidecar', { sol: sol('mismatch'), sandbox: box('dated') }, []],
+  ['import in the new version beside a dated flight', { sandbox: box('dated') }, [v3]],
+  ['import beside an undated legacy flight', { sandbox: box() }, [v3]],
+  ['two undated imports', {}, [v3, v6]],
+  ['import into an empty browser', {}, [v3]],
+  ['import over the only flight', { sol: sol('dated') }, [v3.replace('First Light', 'Other')]],
+  ['requested Earth after an import', { sandbox: box('dated') }, [v3], 'sol'],
+  ['slot left by an import in the new version', { sol: sol('commitOnly'), sandbox: box('dated') }, []],
+  ['import over the latest flight, older Sandbox present', { sol: sol('dated'), sandbox: box('old') }, [v3.replace('First Light', 'Other')]],
+  ['same bytes imported over a dated flight', { sol: sol('dated'), sandbox: box('old') }, [v3]],
+]
+for (const [name, seed, imports, requested] of table) test(name, async ({ page }) => { console.log(name + ' → ' + (await run(page, seed, imports, requested))); expect(1).toBe(1) })

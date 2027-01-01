@@ -117,7 +117,7 @@ for (const offered of [false, true]) {
     await verify.evaluate((finish) => finish())
     await expect(warning).toBeHidden()
 
-    await button('Open map').tap()
+    await button('Maps').tap()
     await page
       .locator('dialog.picker')
       .getByRole('button', { name: /^Autopilot/ })
@@ -446,7 +446,7 @@ async function cockpitLesson(page: Page, profile: keyof typeof screens) {
       await reachable(inspect)
       if (name.startsWith('burning')) {
         await expect(page.locator('.thrust')).toHaveText('100%')
-        await expect(page.locator('.saveWait')).toHaveText('Autosave paused')
+        await expect(page.locator('.saveWait')).toHaveText('Saves after this burn')
         await expect(page.locator('.surveyLimit')).toHaveText('Sample collected')
       }
       if (profile !== 'portrait' ? !(await speaker.isVisible()) : complete && height > 600) {
@@ -496,7 +496,7 @@ async function cockpitLesson(page: Page, profile: keyof typeof screens) {
     await message(phase + '-warp', status + ' · time warp locked at 1×')
   }
   await expect(page.locator('.thrust')).toHaveText('100%')
-  await expect(page.locator('.saveWait')).toHaveText('Autosave paused')
+  await expect(page.locator('.saveWait')).toHaveText('Saves after this burn')
   await advance(page, 120)
   await stage('check')
   await expect(page.locator('.thrust')).toHaveText('0%')
@@ -609,7 +609,7 @@ for (const start of ['distant', 'offer', 'replay'] as const) {
         }
       }
 
-      await button('Open map').tap()
+      await button('Maps').tap()
       const picker = page.locator('dialog.picker')
       if (automatic) {
         await picker.getByRole('button', { name: /^Autopilot/ }).tap()
@@ -649,7 +649,7 @@ async function armCustomBurn(page: Page, state: 'busy' | 'offer') {
   await advance(page, 8)
   await expect(page.locator('.tgu')).toHaveClass(/cockpit/)
   // Go through Maps so the invitation can stay unanswered.
-  await button('Open map').tap()
+  await button('Maps').tap()
   await page.getByRole('button', { name: /^Orbit/ }).tap()
   await chart.locator('[name=prograde]').fill('20')
   await button('Add burn').tap()
@@ -884,7 +884,7 @@ test('a pilot can stop, retime and finish the lesson burn on a short phone', asy
   await expect(lesson).toContainText('Abort')
   await expect(guidance.locator('.ignition')).toHaveText('Firing')
   await expect(page.locator('.thrust')).toHaveText('100%')
-  await expect(page.locator('.saveWait')).toHaveText('Autosave paused')
+  await expect(page.locator('.saveWait')).toHaveText('Saves after this burn')
   await frame('firing')
   await page.screenshot({
     path: test.info().outputPath('daylight.png'),

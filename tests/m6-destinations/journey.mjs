@@ -106,7 +106,7 @@ async function journey(browser, mode, seed, id, name) {
 
   async function galaxy() {
     if (touch) {
-      await press('Open map')
+      await press('Maps')
       await press(/^Galaxy/)
     } else await key('g')
     await expect(atlas.locator('.sampleBar span')).toContainText('4049 local', ready)

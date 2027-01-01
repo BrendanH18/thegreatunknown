@@ -1,0 +1,98 @@
+import { it, vi } from 'vitest'
+import { readFileSync, writeFileSync } from 'node:fs'
+import { solarSystem } from '../src/universe'
+import { nearSurfaceStart } from '../src/flight/landingStart'
+import { pacedSteps } from '../src/flight/pace'
+import { openJourney } from '../tests/fixtures/journey'
+import { openVoyage } from '../tests/fixtures/voyage'
+import { verifyFlight } from '../src/game/flightRecord'
+import { buildMissionBoard, missionHint } from '../src/game/missionBrief'
+const signal = new AbortController().signal, dt = 1 / 60
+const bodyId = process.env.BODY!, lat = +(process.env.LAT ?? 0), FUEL = +(process.env.FUEL ?? 18000)
+it('field ' + bodyId, async () => {
+  const system = solarSystem()
+  const start = await nearSurfaceStart(system, 1, { bodyId, site: { latitude: lat, longitude: 0 } }, undefined, signal)
+  const run = openJourney(system, 1, 'sol', start)
+  const { t, ship, play, game, log } = run
+  const deck = t.landing!, m = t.missions!
+  const say = (...a: any[]) => console.log('>>', bodyId, ...a)
+  async function until(done: () => boolean, s: number, label: string) {
+    let waits = 0
+    for (let i = 0; i < s / dt && !done() && !t.nav.paused; i++) {
+      pacedSteps(t, play.step, log.switched, dt)
+      if (!t.stats().accepted && deck.local && waits++ < 5000) { await new Promise((r) => setTimeout(r, 1)); continue }
+      play.present(1, dt); log.observe()
+    }
+    if (!done()) { say('STUCK', label, t.endCause, deck.view()?.message, play.read().message, 'alt', t.current().altitude | 0, 'warp', t.nav.warp); throw Error(label) }
+  }
+  const scene = (j: any = game.journal): any => ({ flight: t.current(), journal: j, shipLog: t.ports!.log, samples: deck.field.samples, ledger: m.ledger, merit: m.merit, landingOpen: deck.active, ascending: deck.ascending, zeroRates: deck.hovering, approaching: deck.approaching })
+  const board = () => buildMissionBoard(scene(), [], '', false)
+  deck.command({ type: 'rate', vertical: -0.5, east: 0, north: 0 })
+  await until(() => ship.landed, 400, 'land')
+  ship.fuel = FUEL; t.refresh(0)
+  const offer = board().offers.find((o) => o.kind === 'field')!
+  say('offer', offer.title, '|', offer.description, '| funds', game.journal.data, game.journal.resources)
+  m.accept(offer as any, t.current(), game.journal, t.ports!.log, deck.field.samples)
+  deck.command({ type: 'disembark' })
+  const walk = deck.field.display!, fwd: any = { type: 'walk', forward: 1, strafe: 0, turn: 0, brisk: true }
+  for (const index of [0, 1, -1]) {
+    deck.command({ type: 'guide', index }); deck.command({ type: 'face' }); deck.command(fwd)
+    await until(() => (index === -1 ? walk.canBoard : walk.canSample), 200, 'walk ' + index)
+    deck.command({ ...fwd, forward: 0 })
+    if (index >= 0) { deck.command({ type: 'sample' }); log.observe() }
+  }
+  deck.command({ type: 'board' }); log.observe()
+  await until(() => false || t.current().time > 0, 1, 'x')
+  say('proofs', m.ledger.active?.proofs.length, 'fuel', ship.fuel | 0)
+  say('HINT no funds:', missionHint(scene()), '| step:', JSON.stringify(board().active?.steps?.[2] ?? board()).slice(0, 500))
+  for (const [data, resources] of [[4, 2], [2, 1], [1, 2]]) say('HINT funds', data, resources, ':', missionHint(scene({ ...game.journal, data, resources })))
+  const ups = { engine: 3, scanner: 3, shield: 3, jump: 3 }
+  say('HINT drive 3 engine 3 owner:', missionHint(scene({ ...game.journal, upgrades: ups })), '| drive 1:', missionHint(scene({ ...game.journal, upgrades: { ...ups, engine: 0, jump: 1 } })), '| sandbox:', missionHint(scene({ ...game.journal, mode: 'sandbox', upgrades: ups })))
+  const rec = log.snapshot()
+  vi.stubGlobal('fetch', async () => new Response(readFileSync('public/catalogue/hyg-4.4.bin')))
+  const v = await openVoyage('sol', 1, signal)
+  await verifyFlight(structuredClone(rec), v.authority, signal); v.dispose()
+  writeFileSync('m07/rec-' + (process.env.NAME ?? 'field-' + bodyId) + '.json', JSON.stringify(rec)); say('saved, verified')
+  // Try the assist, then fly by hand with Level, Cut and one planned burn.
+  deck.command({ type: 'launch' })
+  await until(() => deck.view()!.reading.gap >= 6, 10, 'lift')
+  deck.command({ type: 'mode', mode: 'ascent' })
+  say('To orbit ->', deck.view()!.mode, deck.view()!.message)
+  if (deck.view()!.mode === 'ascent' || process.env.QUICK) return
+  const cut = +process.env.CUT!, alt = +process.env.ALT!, stop = +(process.env.STOP ?? 0)
+  const body = t.current().primary.body, R = body.radius
+  const vert = () => { const s = ship as any, r = Math.hypot(s.position.x, s.position.y, s.position.z); return (s.position.x * s.velocity.x + s.position.y * s.velocity.y + s.position.z * s.velocity.z) / r }
+  deck.command({ type: 'mode', mode: 'level' }); deck.command({ type: 'throttle', value: 1 })
+  let next = 0
+  await until(() => { if (t.current().altitude > next) { next += 50000; say('climb alt', t.current().altitude | 0, 'up', vert() | 0, 'fuel', ship.fuel | 0, missionHint(scene())) } return vert() >= cut || (stop > 0 && t.current().altitude > stop) }, 900, 'climb')
+  deck.command({ type: 'cut' })
+  say('cut alt', t.current().altitude | 0, 'up', vert() | 0, 'fuel', ship.fuel | 0)
+  let top = vert()
+  await until(() => t.current().altitude >= alt || (t.current().altitude > (body.atmosphere?.top ?? 3000) && vert() < 40), 3000, 'coast')
+  deck.command({ type: 'close' })
+  say('coasting alt', t.current().altitude | 0, 'up', vert() | 0, 'fuel', ship.fuel | 0, 'HINT', missionHint(scene()), '| warning', play.present(1, 0).warning ?? '')
+  const lead = 60, r0 = R + t.current().altitude, v0 = vert(), g = body.mu / r0 ** 2
+  const v1 = v0 - g * lead, r1 = r0 + v0 * lead - g * lead * lead / 2
+  play.dispatch({ type: 'panel', panel: 'orbit' })
+  play.dispatch({ type: 'burn', nodes: [{ time: t.current().time + lead, prograde: -v1, normal: 0, radial: Math.sqrt(body.mu / r1) * +(process.env.SIGN ?? 1) }] })
+  for (let i = 0; i < 2000 && play.read().planner?.state === 'computing'; i++) play.present(1, 0)
+  play.dispatch({ type: 'execute' })
+  say('exec', play.read().message, JSON.stringify(play.read().planner?.guidance ?? null)?.slice(0, 160))
+  await until(() => !play.read().planner?.guidance, 1500, 'burn')
+  await until(() => t.current().time > 0, 1, 'y')
+  const f = t.current()
+  say('after burn', play.read().message, 'pe', ((f.orbit.periapsis - f.primary.body.radius) / 1000).toFixed(2), 'ap', f.orbit.apoapsis && ((f.orbit.apoapsis - f.primary.body.radius) / 1000).toFixed(2), 'soi', ((f.primary.soi - f.primary.body.radius) / 1000).toFixed(1), 'fuel', ship.fuel | 0, 'proofs', m.ledger.active?.proofs.length, 'HINT', missionHint(scene()))
+  if (m.ledger.active?.proofs.length !== 3) {
+    await until(() => vert() <= 3, 4000, 'to apoapsis')
+    const r = Math.hypot(ship.position.x, ship.position.y, ship.position.z), sp = Math.hypot(ship.velocity.x, ship.velocity.y, ship.velocity.z)
+    play.dispatch({ type: 'clear' } as any); play.dispatch({ type: 'panel', panel: 'orbit' }); say('panel', play.read().panel, 'nodes', t.nav.nodes.length)
+    play.dispatch({ type: 'burn', nodes: [{ time: t.current().time + 60, prograde: Math.sqrt(body.mu / r) - sp, normal: 0, radial: 0 }] })
+    for (let i = 0; i < 2000 && play.read().planner?.state === 'computing'; i++) play.present(1, 0)
+    play.dispatch({ type: 'execute' })
+    await until(() => !play.read().planner?.guidance, 1500, 'burn2')
+    { const o = t.current().orbit; say('second burn', play.read().message, 'pe', ((o.periapsis - body.radius) / 1000).toFixed(1), 'ap', o.apoapsis && ((o.apoapsis - body.radius) / 1000).toFixed(1), 'relief', t.current().reliefBound, 'v', sp | 0, 'vc', Math.sqrt(body.mu / r) | 0, missionHint(scene())) }
+    await until(() => m.ledger.active?.proofs.length === 3, 20, 'proof')
+    const o = t.current().orbit; say('second burn pe', ((o.periapsis - body.radius) / 1000).toFixed(1), 'ap', ((o.apoapsis! - body.radius) / 1000).toFixed(1), 'fuel', ship.fuel | 0)
+  }
+  if (m.ledger.active?.proofs.length === 3) say('FILE', m.file(f.time))
+}, 220000)

@@ -240,11 +240,20 @@ export type SurveySave =
   | 'storage'
   | 'pilot'
 
+/** An ordinary checkpoint delay, shared by the instruments and Saved flights. */
+export type SaveWhen =
+  | ''
+  | 'Saves after this burn'
+  | 'Saves after landing'
+  | 'Saves in open space'
+  | 'Dock or close to save'
+
 export interface Session {
   /** The short phone's steering tray carries the side readings of the cockpit. */
   readonly trayInstruments?: boolean
   /** Installed only after the live flight takes ownership of its slot. */
   readonly surveySave?: (() => SurveySave) | undefined
+  readonly saveWhen?: (() => SaveWhen) | undefined
   /** Compact in-flight instruction. Safety, pilot input and tutorial messages take precedence. */
   readonly assignment?: string
   /** Scan takes precedence over collecting dust while this target needs a fresh pass. */
@@ -319,6 +328,8 @@ export interface Renderer extends Subsystem {
 export interface Input extends Subsystem {
   read(out: Controls): void
   rebind(bindings: Readonly<Bindings>): void
+  /** Let go of a held key and trigger until each is pressed again. */
+  cut?(): void
 }
 
 export interface Job {

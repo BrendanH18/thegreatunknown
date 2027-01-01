@@ -1,0 +1,339 @@
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { chromium, webkit } from "@playwright/test";
+import { startProxy } from "./proxy.mjs";
+
+const upstreamPort = Number(process.env.UPSTREAM_PORT || 4173);
+
+async function openReturn(page) {
+  await page.locator("body[data-flight=active]").waitFor({ timeout: 30_000 });
+  await page.getByRole("button", { name: "Flights" }).click();
+  await page.getByRole("button", { name: "Earth Return" }).click();
+  const panel = page.getByRole("dialog", { name: "Earth Return" });
+  await panel.waitFor({ state: "visible", timeout: 10_000 });
+  return panel;
+}
+
+async function waitPhase(page, timeout = 45_000) {
+  await page.waitForFunction(
+    () => {
+      const d = document.querySelector("dialog[data-phase]");
+      if (!d) return false;
+      const p = d.getAttribute("data-phase");
+      return p === "prepared" || p === "refused" || p === "unavailable" || p === "unsupported";
+    },
+    null,
+    { timeout },
+  );
+  const d = page.locator("dialog[data-phase]");
+  return {
+    phase: await d.getAttribute("data-phase"),
+    text: (await d.innerText()).replace(/\s+/g, " ").trim(),
+  };
+}
+
+// --- 2A: Raw preview headers check ---
+async function checkPreviewHeaders() {
+  const res = await fetch(`http://127.0.0.1:${upstreamPort}/play?mode=sol`);
+  const html = await res.text();
+  // Find contact asset from dist
+  const { readdirSync } = await import("node:fs");
+  const contactFile = readdirSync("/home/user/tgu/dist/assets").find((f) => f.startsWith("contact-"));
+  const cRes = await fetch(`http://127.0.0.1:${upstreamPort}/assets/${contactFile}`);
+  console.log("HEADERS vite-preview contact:", {
+    file: contactFile,
+    status: cRes.status,
+    cacheControl: cRes.headers.get("cache-control"),
+    etag: cRes.headers.get("etag"),
+    lastModified: cRes.headers.get("last-modified"),
+    vary: cRes.headers.get("vary"),
+  });
+  return contactFile;
+}
+
+// --- 2B: Persistent profile bytes transferred (Chromium & WebKit) ---
+async function testPersistentProfile(engineName, browserType, addCacheHeaders) {
+  const dir = mkdtempSync(join(tmpdir(), `tgu-${engineName}-`));
+  const proxy = await startProxy({ upstreamPort, addCacheHeaders });
+  const context = await browserType.launchPersistentContext(dir, {
+    viewport: { width: 1280, height: 800 },
+  });
+  try {
+    const page = context.pages()[0] || (await context.newPage());
+    await page.goto(`${proxy.url}/play?mode=sol`, { waitUntil: "domcontentloaded", timeout: 30_000 });
+    const panel = await openReturn(page);
+    proxy.clearLogs();
+    await panel.getByRole("button", { name: "Prepare return" }).click();
+    const res = await waitPhase(page, 60_000);
+    const logs = proxy.getLogs();
+    const contactLogs = logs.filter((l) => l.url.includes("/assets/contact-"));
+    const totalBytes = logs.reduce((a, b) => a + b.wireBytes, 0);
+    console.log(
+      `PERSISTENT | ${engineName} | cacheHdr=${addCacheHeaders} | phase=${res.phase} | contactReqs=${contactLogs.length} | contactStatuses=${contactLogs.map((l) => l.status).join(",")} | contactWireBytes=${contactLogs.reduce((a, b) => a + b.wireBytes, 0)} | totalReturnBytes=${totalBytes}`,
+    );
+  } finally {
+    await context.close();
+    proxy.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+// --- 2C: Cancel, Cancel->Prepare at once, two attempts in a row, leave page & come back ---
+async function testLibraryLifecycle() {
+  const proxy = await startProxy({ upstreamPort, addCacheHeaders: true });
+  const browser = await chromium.launch();
+  try {
+    const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+    const page = await context.newPage();
+    await page.goto(`${proxy.url}/play?mode=sol`, { waitUntil: "domcontentloaded", timeout: 30_000 });
+    let panel = await openReturn(page);
+
+    // 1. Cancel during download, then Prepare at once
+    proxy.setRules([{ match: "/assets/contact-", mode: "silent", remaining: 1 }]);
+    await panel.getByRole("button", { name: "Prepare return" }).click();
+    await page.waitForTimeout(800);
+    const tCancel = Date.now();
+    await panel.getByRole("button", { name: "Cancel" }).click();
+    await panel.waitFor({ state: "hidden", timeout: 3000 });
+    const cancelMs = Date.now() - tCancel;
+
+    // Prepare at once
+    proxy.clearRules();
+    await page.getByRole("button", { name: "Flights" }).click();
+    await page.getByRole("button", { name: "Earth Return" }).click();
+    await panel.waitFor({ state: "visible", timeout: 5000 });
+    await panel.getByRole("button", { name: "Prepare return" }).click();
+    const afterImmediate = await waitPhase(page, 45_000);
+    console.log(`LIFECYCLE cancel-then-prepare-at-once: cancelMs=${cancelMs}ms, next=${afterImmediate.phase}`);
+
+    // 2. Two attempts in a row (Cancel prepared, then Prepare again)
+    await panel.getByRole("button", { name: "Cancel" }).click();
+    await panel.waitFor({ state: "hidden", timeout: 3000 });
+    await page.getByRole("button", { name: "Flights" }).click();
+    await page.getByRole("button", { name: "Earth Return" }).click();
+    await panel.waitFor({ state: "visible", timeout: 5000 });
+    await panel.getByRole("button", { name: "Prepare return" }).click();
+    const secondAttempt = await waitPhase(page, 45_000);
+    console.log(`LIFECYCLE two-in-a-row: second=${secondAttempt.phase}`);
+
+    // 3. Leave page and come back
+    await page.goto("about:blank");
+    await page.goto(`${proxy.url}/play?mode=sol`, { waitUntil: "domcontentloaded", timeout: 30_000 });
+    panel = await openReturn(page);
+    await panel.getByRole("button", { name: "Prepare return" }).click();
+    const afterReturn = await waitPhase(page, 45_000);
+    console.log(`LIFECYCLE leave-and-return: phase=${afterReturn.phase}`);
+    await context.close();
+  } finally {
+    await browser.close();
+    proxy.close();
+  }
+}
+
+// --- 2D: Library downloads (200) but import hangs (via no-store forcing 2nd fetch to hang) ---
+async function testImportHangs() {
+  const proxy = await startProxy({ upstreamPort, addCacheHeaders: false });
+  const browser = await chromium.launch();
+  try {
+    const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+    const page = await context.newPage();
+    await page.goto(`${proxy.url}/play?mode=sol`, { waitUntil: "domcontentloaded", timeout: 30_000 });
+    const panel = await openReturn(page);
+    // Use page.route to let 1st request (fetch) succeed with no-store, and hang 2nd request (import)!
+    let count = 0;
+    await page.route("**/assets/contact-*.js", async (route) => {
+      count++;
+      if (count === 1) {
+        const res = await route.fetch();
+        const body = await res.body();
+        await route.fulfill({
+          status: 200,
+          headers: { ...res.headers(), "cache-control": "no-store" },
+          body,
+        });
+      } else {
+        // Hang the import forever!
+      }
+    });
+    const t0 = Date.now();
+    await panel.getByRole("button", { name: "Prepare return" }).click();
+    const r1 = await waitPhase(page, 40_000);
+    const dt1 = ((Date.now() - t0) / 1000).toFixed(1);
+    console.log(`IMPORT_HANG attempt1 (${dt1}s, reqs=${count}): phase=${r1.phase} | ${r1.text}`);
+    // Try again
+    const t1 = Date.now();
+    await panel.getByRole("button", { name: "Try again" }).click();
+    const r2 = await waitPhase(page, 40_000);
+    const dt2 = ((Date.now() - t1) / 1000).toFixed(1);
+    console.log(`IMPORT_HANG attempt2 (${dt2}s, reqs=${count}): phase=${r2.phase} | ${r2.text}`);
+    await context.close();
+  } finally {
+    await browser.close();
+    proxy.close();
+  }
+}
+
+// --- 3: Trickle forever (1 byte every 5s) ---
+async function testTrickle() {
+  const proxy = await startProxy({ upstreamPort, addCacheHeaders: true });
+  const browser = await chromium.launch();
+  try {
+    // 3A: Start of flight cloud.webp trickles forever
+    const ctx1 = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+    const p1 = await ctx1.newPage();
+    proxy.setRules([{ match: "cloud.webp", mode: "trickle", remaining: 1 }]);
+    await p1.goto(`${proxy.url}/play?mode=sol`, { waitUntil: "domcontentloaded" });
+    await p1.waitForTimeout(8000);
+    const statusText = (await p1.locator("#status").innerText().catch(() => "")).trim();
+    const retryVisible = await p1.locator("#retry-loading").isVisible();
+    proxy.clearRules();
+    let recovered = false;
+    if (retryVisible) {
+      await p1.locator("#retry-loading").click();
+      await p1.locator("body[data-flight=active]").waitFor({ timeout: 30_000 });
+      recovered = true;
+    }
+    console.log(`TRICKLE start: status="${statusText}" retryLoadingVisible=${retryVisible} recovered=${recovered}`);
+    await ctx1.close();
+
+    // 3B: Earth Return contact-*.js trickles forever
+    const ctx2 = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+    const p2 = await ctx2.newPage();
+    await p2.goto(`${proxy.url}/play?mode=sol`, { waitUntil: "domcontentloaded" });
+    const panel = await openReturn(p2);
+    proxy.setRules([{ match: "/assets/contact-", mode: "trickle", remaining: 1 }]);
+    await panel.getByRole("button", { name: "Prepare return" }).click();
+    await p2.waitForTimeout(6000);
+    const retText = (await panel.innerText()).replace(/\s+/g, " ").trim();
+    const cancelVis = await panel.getByRole("button", { name: "Cancel" }).isVisible();
+    await panel.getByRole("button", { name: "Cancel" }).click();
+    await panel.waitFor({ state: "hidden", timeout: 3000 });
+    console.log(`TRICKLE return: text="${retText}" cancelVisible=${cancelVis} cancelledCleanly=true`);
+    await ctx2.close();
+  } finally {
+    await browser.close();
+    proxy.close();
+  }
+}
+
+// --- 4: Hidden tab during download ---
+async function testHiddenTab() {
+  const proxy = await startProxy({ upstreamPort, addCacheHeaders: true });
+  const browser = await chromium.launch();
+  try {
+    // 4A: Hidden tab during start-of-flight slow download (400 kbit/s)
+    const ctx1 = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+    const p1 = await ctx1.newPage();
+    proxy.setThrottle(400, 150);
+    await p1.goto(`${proxy.url}/play?mode=sol`, { waitUntil: "domcontentloaded" });
+    const p2 = await ctx1.newPage();
+    await p2.goto("about:blank");
+    await p2.bringToFront();
+    const hiddenCheck = await p1.evaluate(() => document.hidden);
+    // Wait 12s while hidden, then switch back
+    await p1.waitForTimeout(12_000);
+    await p1.bringToFront();
+    const outcome = p1.locator("body[data-flight=active], #retry:visible").first();
+    await outcome.waitFor({ timeout: 90_000 });
+    const active = (await p1.locator("body[data-flight=active]").count()) > 0;
+    const msg = active ? "active" : await p1.locator("#status").innerText();
+    console.log(`HIDDEN_TAB start: wasHidden=${hiddenCheck} outcome=${msg}`);
+    await ctx1.close();
+
+    // 4B: Hidden tab during Earth Return Prepare
+    const ctx2 = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+    const r1 = await ctx2.newPage();
+    proxy.setThrottle(0, 0);
+    await r1.goto(`${proxy.url}/play?mode=sol`, { waitUntil: "domcontentloaded" });
+    const panel = await openReturn(r1);
+    proxy.setThrottle(400, 150);
+    await panel.getByRole("button", { name: "Prepare return" }).click();
+    const r2 = await ctx2.newPage();
+    await r2.goto("about:blank");
+    await r2.bringToFront();
+    await r1.waitForTimeout(5000);
+    await r1.bringToFront();
+    await r1.waitForTimeout(1000);
+    const panelVis = await panel.isVisible();
+    const phase = panelVis ? await panel.getAttribute("data-phase") : "closed";
+    console.log(`HIDDEN_TAB return: panelVisible=${panelVis} phase=${phase}`);
+    await ctx2.close();
+  } finally {
+    await browser.close();
+    proxy.close();
+  }
+}
+
+// --- 7: Memory & listeners after 10 cancelled and 10 failed attempts ---
+async function testMemoryAndListeners() {
+  const proxy = await startProxy({ upstreamPort, addCacheHeaders: true });
+  const browser = await chromium.launch();
+  try {
+    const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+    const page = await context.newPage();
+    const cdp = await context.newCDPSession(page);
+    await cdp.send("Performance.enable");
+    await page.goto(`${proxy.url}/play?mode=sol`, { waitUntil: "domcontentloaded" });
+    const panel = await openReturn(page);
+    await panel.getByRole("button", { name: "Cancel" }).click();
+    await panel.waitFor({ state: "hidden" });
+
+    async function metrics() {
+      await cdp.send("HeapProfiler.collectGarbage").catch(() => {});
+      const { metrics } = await cdp.send("Performance.getMetrics");
+      const map = Object.fromEntries(metrics.map((m) => [m.name, m.value]));
+      return {
+        heapMB: +(map.JSHeapUsedSize / 1048576).toFixed(2),
+        nodes: map.Nodes,
+        listeners: map.JSEventListeners,
+      };
+    }
+
+    const before = await metrics();
+
+    // 10 cancelled attempts (half during contact- download, half during day-8192 download)
+    for (let i = 0; i < 10; i++) {
+      proxy.setRules([{ match: i < 5 ? "/assets/contact-" : "day-8192.webp", mode: "silent", remaining: 1 }]);
+      await page.getByRole("button", { name: "Flights" }).click();
+      await page.getByRole("button", { name: "Earth Return" }).click();
+      await panel.waitFor({ state: "visible" });
+      await panel.getByRole("button", { name: "Prepare return" }).click();
+      await page.waitForTimeout(300);
+      await panel.getByRole("button", { name: "Cancel" }).click();
+      await panel.waitFor({ state: "hidden", timeout: 5000 });
+    }
+    const afterCancels = await metrics();
+
+    // 10 failed attempts (connection reset on day-8192.webp)
+    proxy.setRules([{ match: "day-8192.webp", mode: "reset", remaining: 10 }]);
+    await page.getByRole("button", { name: "Flights" }).click();
+    await page.getByRole("button", { name: "Earth Return" }).click();
+    await panel.waitFor({ state: "visible" });
+    await panel.getByRole("button", { name: "Prepare return" }).click();
+    for (let i = 0; i < 10; i++) {
+      await waitPhase(page, 20_000);
+      if (i < 9) await panel.getByRole("button", { name: "Try again" }).click();
+    }
+    await panel.getByRole("button", { name: "Cancel" }).click();
+    await panel.waitFor({ state: "hidden", timeout: 5000 });
+    const afterFails = await metrics();
+
+    console.log("MEMORY_LISTENERS:", { before, afterCancels, afterFails });
+    await context.close();
+  } finally {
+    await browser.close();
+    proxy.close();
+  }
+}
+
+await checkPreviewHeaders();
+await testPersistentProfile("chromium", chromium, false);
+await testPersistentProfile("chromium", chromium, true);
+await testPersistentProfile("webkit", webkit, false);
+await testPersistentProfile("webkit", webkit, true);
+await testLibraryLifecycle();
+await testImportHangs();
+await testTrickle();
+await testHiddenTab();
+await testMemoryAndListeners();

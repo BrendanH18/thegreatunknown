@@ -44,7 +44,7 @@ async function departure(page: Page, offered: boolean) {
     expect((await page.evaluate(layout)).issues).toEqual([])
   }
   await opening(page, offered ? 'offer' : 'own', true)
-  await button('Open map').tap()
+  await button('Maps').tap()
   await page
     .locator('dialog.picker')
     .getByRole('button', { name: /^Autopilot/ })
@@ -164,14 +164,14 @@ async function departure(page: Page, offered: boolean) {
     await expect(guidance.locator('.program')).toHaveText('Fly to Moon · Leave Earth')
     await expect(guidance.locator('div:visible small')).toHaveText([
       'Ignition',
-      'Duration',
+      name === 'aligning' ? 'Duration' : 'Burn left',
       'Off axis',
       'Δv left',
     ])
     for (const reading of ['ignition', 'duration', 'pointing', 'remaining'])
       await expect(guidance.locator('.' + reading)).toBeInViewport({ ratio: 1 })
-    await expect(page.locator('.saveWait')).toHaveText('Autosave paused')
-    await expect(scan).toHaveAccessibleDescription(/Autosave paused.*New rewards at risk/)
+    await expect(page.locator('.saveWait')).toHaveText('Saves after this burn')
+    await expect(scan).toHaveAccessibleDescription(/Saves after this burn.*Reloading/)
     for (const control of [exit, speaker, button('Pause'), ...tips, scan]) await reachable(control)
     expect((await page.evaluate(layout)).issues, name).toEqual([])
     await opening(page, name, true, cockpit ? instrumentFace(320, 480) : undefined)

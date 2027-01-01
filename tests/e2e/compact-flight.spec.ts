@@ -19,7 +19,7 @@ async function save(page: Page, name: string, info?: unknown) {
 }
 test.use({ hasTouch: true, isMobile: true, viewport: { width: 320, height: 480 } })
 
-test('critical warnings on a dry ship clear on release unless impact still threatens', async ({
+test('critical warnings on a dry ship stay on release alongside any impact risk', async ({
   page,
 }) => {
   test.setTimeout(180_000)
@@ -35,9 +35,12 @@ test('critical warnings on a dry ship clear on release unless impact still threa
   for (const record of [orbit, approach]) {
     await resume(page, record)
     await page.keyboard.down('Space')
-    await expect(text).toContainText(record === orbit ? 'Fuel empty · No thrust' : 'Impact risk', {
-      timeout: 60_000,
-    })
+    await expect(text).toContainText(
+      record === orbit ? 'Fuel empty · Flights → Space stations' : 'Impact risk',
+      {
+        timeout: 60_000,
+      },
+    )
     await expect(mission).toHaveRole('status')
     await expect(mission).toBeInViewport({ ratio: 1 })
     await expect(mission).toHaveCSS('border-left-style', 'solid')
@@ -47,8 +50,8 @@ test('critical warnings on a dry ship clear on release unless impact still threa
     await save(page, record === orbit ? 'dry' : 'impact')
     await page.keyboard.up('Space')
     if (record === orbit) {
-      await expect(text).toContainText('Scan this world')
-      await expect(mission).toHaveCSS('border-left-style', 'none')
+      await expect(text).toContainText('Fuel empty · Flights → Space stations')
+      await expect(mission).toHaveCSS('border-left-style', 'solid')
     } else {
       await expect(text).toContainText('Impact risk')
       await expect(mission).toHaveCSS('border-left-style', 'solid')
@@ -151,7 +154,7 @@ test('an armed coast leaves the cockpit view button and horizon clear with Contr
   await advance(page, 8)
   await page.locator('.cycleView').tap()
   await expect(page.locator('.tgu')).toHaveClass(/cockpit/)
-  await button('Open map').tap()
+  await button('Maps').tap()
   await page.getByRole('button', { name: /^Orbit/ }).tap()
   const chart = page.getByRole('dialog', { name: 'Orbit planner' })
   await chart.locator('[name=time]').fill('2700')

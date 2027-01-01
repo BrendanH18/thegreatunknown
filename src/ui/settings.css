@@ -474,3 +474,38 @@
     transform: translateY(8px);
   }
 }
+
+@media (forced-colors: active) {
+  .tgu-settings {
+    & button {
+      border: 1px solid ButtonBorder;
+    }
+    & nav [aria-pressed='true'] {
+      border-bottom: 3px solid Highlight;
+    }
+    & .quality div {
+      border: 1px solid ButtonBorder;
+    }
+    & .quality label:has(:checked) {
+      forced-color-adjust: none;
+      background: Highlight;
+      color: HighlightText;
+      border: 2px solid Highlight;
+    }
+    & i {
+      forced-color-adjust: none;
+      background: Canvas;
+      border: 2px solid ButtonText;
+      &::before {
+        background: ButtonText;
+      }
+    }
+    & input:checked + i {
+      background: Highlight;
+      border-color: Highlight;
+      &::before {
+        background: HighlightText;
+      }
+    }
+  }
+}

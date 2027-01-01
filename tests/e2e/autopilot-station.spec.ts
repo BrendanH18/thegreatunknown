@@ -13,7 +13,7 @@ test('the lunar altitude quote directs the pilot clear of Far Lantern before ign
   const altitude = dialog.locator('input[name=altitude]')
   const engage = button('Engage')
   async function lower() {
-    await button('Open map').tap()
+    await button('Maps').tap()
     await page
       .locator('dialog.picker')
       .getByRole('button', { name: /^Autopilot/ })

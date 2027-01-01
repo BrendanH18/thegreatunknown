@@ -60,3 +60,11 @@ export function trackCapacity(j: Journal, saved?: Journal) {
 export function remainingEvents(j: Journal) {
   return active.get(j)?.remaining ?? journalLimit - (checkpoints.get(j)?.count ?? 0)
 }
+
+/** Where to browse for another world. Every seed models at least 20 systems
+ * for Survey targets. Name Regions too before a pilot can use them all up. */
+export function surveyList({ visited }: Journal) {
+  let systems = 0
+  for (const id of visited) if (/^gen\/1\/[^/]+\/\d+$/.test(id)) systems++
+  return systems < 16 ? 'Survey targets' : 'Survey targets or Regions'
+}

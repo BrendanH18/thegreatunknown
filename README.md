@@ -135,7 +135,7 @@ After **Continue**, **Load flight** or **New flight**, refreshing that tab check
 
 ## Flight Guides
 
-Share a location from **Flights → New &amp; saved flights → Copy link**. Try [Saturn's rings](https://thegreatunknown.space/play?seed=1&body=saturn), [a lunar approach](https://thegreatunknown.space/play?seed=1&body=moon&lat=15&lon=112), or the [Black Hole Observatory](https://thegreatunknown.space/play?observatory=hole). The link opens a preview without your progress. If a flight already occupies that slot, review it before choosing **Fly here**. Your first change, even selecting a target, can start an autosave. If a site added tracking tags, use **Open clean link** when offered.
+Share a location from **Flights → New &amp; saved flights → Copy link**. Try [Saturn's rings](https://thegreatunknown.space/play?seed=1&body=saturn), [a lunar approach](https://thegreatunknown.space/play?seed=1&body=moon&lat=15&lon=112), or the [Black Hole Observatory](https://thegreatunknown.space/play?observatory=hole). The link opens a preview without your progress. If a flight already occupies that slot, review it before choosing **Fly here**. Your first change, even selecting a target, can start an autosave. The game removes the tags that social sites and newsletters add. If it doesn’t know one, choose **Open clean link**.
 
 <details>
 <summary><b>1. First Flight Tutorial</b></summary>
@@ -170,6 +170,8 @@ When ignition is more than 90 seconds away and the coast is safe, the button off
 3. Return to flight and accelerate time (`]`). When the alert drops you back to `1×`, reopen Orbit within ~10 seconds and choose **Execute next burn**.
 4. Repeat for **Correct approach**, coast until the Moon becomes your primary body, then repeat for **Brake at Moon** and **Lower periapsis** (targeting ~300 km altitude).
 5. Scan within `1,000 km` (`F`) and collect orbital dust within `500 km` (`C`).
+
+You can use up to 250 kg of fuel to steer. The first burn aims wide of the Moon on purpose, and the second closes the gap. The course ends in orbit. Before you land, refuel at **Flights → Space stations → Far Lantern**. If the course closes, **Autopilot** can usually still fly you there.
 
 **Manual lunar burns (optional):**
 Subtract your current `T₀` (under *Flight model and units*) from the target J2000 TDB epoch to enter `T+ (s)`, planning one burn at a time:
@@ -343,13 +345,13 @@ If you’re heading into the ground or atmosphere, the game keeps an earlier che
 
 Autosave can keep surveys and samples earned while a manual burn is counting down or lining up. Reloading leaves the plan disarmed. Review it in **Orbit** before you execute it again. Saving waits while the engine fires. If a plan exceeds your remaining Δv, progress still saves, but the unaffordable plan is left out.
 
-**Autosave paused** means new rewards are at risk. You can still scan and collect. If you see **Reload loses rewards**, closing or reloading will take you back to an earlier save. Finish the manoeuvre and wait for **Rewards unsaved** to clear. If a warning stays, check **Flights → New &amp; saved flights** before leaving.
+The save line tells you when a waiting flight saves next, such as **Saves after this burn**. Reloading sooner takes you back to your last save. You can still scan and collect. If you see **Reload loses rewards**, closing or reloading will take you back to an earlier save. Finish the manoeuvre and wait for **Rewards unsaved** to clear. If a warning stays, check **Flights → New &amp; saved flights** before leaving.
 
 If a tab closed with a different flight in progress, compare the interruption and device save. **Keep current flight** moves the interruption to **Preserved copies** and frees space for the next interruption. After you replace the active save, choose **Load restored flight** or load another flight to continue.
 
 After a crash, **Try again** keeps the original flight on this device. If you earn a survey or upgrade on a retry, the game keeps that attempt too when you try again. In **New &amp; saved flights → Saved flights**, choose **Restore previous local save** or **Restore saved retry** under the relevant slot. Check the location, progress and date, confirm the restore, then choose **Load**.
 
-The previous local save changes when a new flight first saves. If another restart, import or cloud restore would displace an older backup with progress, look in **Preserved copies** on that device. Export the copy and use **Import &amp; restore** to open it. A practice flight with no earned progress can be replaced. Export any particular flight you want to keep before starting over.
+The previous local save changes when a new flight first saves. If another restart, import or cloud restore would displace an older backup with progress, look in **Preserved copies** on that device. Export the copy, then use **Account &amp; saves → Import file** to open it. A practice flight with no earned progress can be replaced. Export any particular flight you want to keep before starting over.
 
 **Playing across devices**
 Guest flights stay in this browser. Sign in with **Google**, **GitHub** or an **email code** to sync automatically. If you’re offline, progress stays on this device until the game is open and connected again. Check **Account &amp; saves** for cloud status and up to three versions per slot. If two devices changed the same flight offline, choose which one to continue.

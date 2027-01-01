@@ -28,17 +28,24 @@ export const bearingSteps = {
   review: 'Orbit → Review planned burn',
   brake: 'Brake the climb · Check Up',
   prepare: 'Check path · Prepare to land',
-  slow: 'Landing → Rate → Zero rates',
+  slow: 'Landing controls → Zero rates',
   zero: 'Rate → Zero rates',
   slowing: `Drift goal ≤${surveyApproachDrift} m/s`,
   coastDown,
-  coastFromFlight: `Landing → ${coastDown}`,
+  coastFromFlight: 'Landing controls → Cut and coast',
   target: 'Target this world to scan',
   scan: 'Scan at 1× for a new reading',
-  coastFree: 'Cut · Keep this orbit',
+  coastFree: 'Cut · Keep orbit',
   land: 'Landing controls → Auto → Approach',
   approach: 'Auto → Approach',
   approaching: 'Approach in progress',
+} as const
+/** The end of a climb that needs more than one tank. The flight view keeps
+ * these next to an impact warning. */
+export const climbSteps = {
+  refuel: 'Service → Refuel',
+  ascend: 'Auto → To orbit',
+  sideways: 'Orbit · Burn sideways at Ap',
 } as const
 export const transectDegrees = 0.25
 

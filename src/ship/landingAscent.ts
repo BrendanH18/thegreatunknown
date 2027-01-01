@@ -8,10 +8,27 @@ import type {
   LandingReading,
   Orbit,
   Ship,
+  Vec3,
 } from '../core/contracts'
 import { describe } from '../physics/conics'
 import { inner, norm } from '../physics/vectors'
 import { engineExhaust } from './burn'
+
+/** To orbit flies through air no denser than this at the ground, in kg/m³. */
+export const assistedAir = 0.02
+
+/** To orbit starts no faster than this, up, down or over the ground, in m/s. */
+export const ascentStartSpeed = 60
+
+/** Whether To orbit can take over at this height and motion. */
+export function canStartAscent(r: number, floor: number, vertical: number, drift: number) {
+  return r <= floor && Math.abs(vertical) <= ascentStartSpeed && drift <= ascentStartSpeed
+}
+
+/** Whether the hull points up and steadily enough for To orbit. */
+export function canPointAscent(upright: number, turning: Borrowed<Vec3>) {
+  return upright >= 0.9 && norm(turning) <= 0.35
+}
 
 export function ascentGoal(body: Body, floor: number, ceiling: number) {
   return Math.min(floor + (body.atmosphere ? 40_000 : 20_000), ceiling - 5_000)
@@ -82,9 +99,9 @@ export function createLandingAscent(
     const floor = floorRadius(body, null)
     goal = ascentGoal(body, floor, ceiling)
     if (goal < floor + 5_000) return 'No room for a safe orbit'
-    if (r > floor || Math.abs(vertical) > 60 || Math.hypot(ground.east, ground.north) > 60)
+    if (!canStartAscent(r, floor, vertical, Math.hypot(ground.east, ground.north)))
       return 'Start ascent from rest or a low hover'
-    if (upright < 0.9 || norm(ship.angularVelocity) > 0.35) return 'Level the ship before launch'
+    if (!canPointAscent(upright, ship.angularVelocity)) return 'Level the ship before launch'
     if (!(full > gravity)) return 'Too heavy to lift off'
     // Aim along the rotation of the surface. Save the plane, not the
     // local east bearing, which changes quickly near a pole.
@@ -98,7 +115,7 @@ export function createLandingAscent(
     // to match the energy of a circle at the lowest admissible radius.
     const ideal = Math.sqrt(body.mu * (2 / r - 1 / floor)) - norm(ship.velocity)
     if (have < ideal) return `Orbit needs ≥${Math.ceil(ideal)} m/s Δv · ${Math.floor(have)} left`
-    if (body.atmosphere && body.atmosphere.density > 0.02)
+    if (body.atmosphere && body.atmosphere.density > assistedAir)
       return 'Air too dense for assisted ascent'
     const estimate = ascentEstimate(body, r, goal, gravity, vertical, forward, full)
     climb = estimate.climb
@@ -175,7 +192,13 @@ export function createLandingAscent(
         return
       }
       phase = 'insert'
-      if (missing < -1) return stop('abort', 'Orbit not safe · check periapsis')
+      if (missing < -1) {
+        // Below the parking height, but still clear of terrain and air.
+        const { periapsis, apoapsis } = orbit
+        return periapsis >= floorRadius(body, null) && apoapsis !== null && apoapsis < ceiling
+          ? stop('orbit', 'Orbit low but clear · thrust off')
+          : stop('abort', 'Orbit not safe · check periapsis')
+      }
       lift = Math.max(-0.5 * full, Math.min(0.5 * full, weight - vertical / Math.max(1, burn)))
       along = Math.min(Math.sqrt(full * full - lift * lift), Math.max(0.05, missing * 10))
       result.message = 'Ascent · raising periapsis'

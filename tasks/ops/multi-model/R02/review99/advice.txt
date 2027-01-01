@@ -1,0 +1,124 @@
+99c63a6c · controlled 60 Hz lunar clock. Browser logs of landing assist refusal.
+zero = Rate, +0.5 for 300 ticks, Zero rates for 195 ticks, Enter with the deck closed,
+Y, Climb to orbit, 100 km, Engage, Escape, X, check speed and try landing deck To orbit.
+climb = Moon practice, Auto > To orbit and Pace to 16x during climb, same Enter, Engage, X.
+The visible speed is sampled on opening the deck. Hidden mode and motion can be out of date.
+Rows show tick, deck mode, gap, motion, power, fuel, flight log, deck pilot, note, warning,
+dialog, Pace. Events reading offer and available are panel checks.
+drift = +0.25 m/s initial velocity, default Rate, wait 900 ticks before asking.
+The last two WebKit traces use an earlier sampler (tick, mode, gap, power, warp, log text,
+visible log, deck text and dialog). They repeat V02.18 and V02.20 on the new code.
+ 
+BEGIN zero webkit 2026-12-31T13:50:09.175Z
+selected [16,"RATE ASSIST","14.1","PAD GAP 14.1 km UP 0.03 m/s DRIFT 0.00 m","15%","17999 kg",null,null,"Rate · tracking surface speeds",null,null,"Pace 1×"]
+climbing [316,"RATE ASSIST","14.1","PAD GAP 14.1 km UP 0.50 m/s DRIFT 0.00 m","16%","17957 kg",null,null,"Rate · tracking surface speeds",null,null,"Pace 1×"]
+steady [511,"RATE ASSIST","14.1","PAD GAP 14.1 km VERTICAL 0.00 m/s DRIFT ","16%","17934 kg",null,null,"Rate · tracking surface speeds",null,null,"Pace 1×"]
+advice [519,"Rate assist","14.1","Pad gap14.1 km Vertical0.00 m/s Drift0.0","16%","17933 kg","FLIGHT LOG Cut landing controls before planning a burn",null,null,null,null,null]
+available true
+offer [false,"over Brake to a hover above the ground Climb to orbit Return to a circular orbit Altitude km 20 to 31,384 km How it flies Climb to 100 km Flight legs Circular orbit at 100 km Δv with margins 1,756 of 6,716 m/s Est. arrival T+ 51 min 01 s Engage Steer at any time to take over"]
+engage [549,"Rate assist","14.1","Pad gap14.1 km Vertical0.00 m/s Drift0.0","16%","17933 kg",null,null,null,null,"Cut landing controls before starting the autopilot",null]
+back [559,"Rate assist","14.1","Pad gap14.1 km Vertical0.00 m/s Drift0.0","16%","17932 kg","FLIGHT WARNING Impact risk without thrust",null,null,null,null,null]
+cut [575,"Rate assist","14.1","Pad gap14.1 km Vertical0.00 m/s Drift0.0","0%","17932 kg","FLIGHT WARNING Impact risk · Check periapsis",null,null,null,null,null]
+coast [860,"Rate assist","14.1","Pad gap14.1 km Vertical0.00 m/s Drift0.0","0%","17932 kg","FLIGHT WARNING Impact risk · Check periapsis",null,null,null,null,null]
+velocity [958,"MANUAL","14.1","PAD GAP 14.1 km DOWN 10.6 m/s DRIFT 0.00","0%","17932 kg",null,null,"Engines off","Impact risk · Check periapsis",null,null]
+retry [970,"TO ORBIT","14.1","PAD GAP 14.1 km DOWN 8.93 m/s DRIFT 0.00","100%","17923 kg",null,null,"Ascent · lifting clear",null,null,"Pace 1×"]
+BEGIN climb webkit 2026-12-31T13:50:17.348Z
+start [68,"TO ORBIT","101.5","UP 35.9 m/s DRIFT 0.00 m/s","100%","17786 kg",null,null,"Ascent · lifting clear",null,null,"Pace 16×"]
+rising [453,"TO ORBIT","14.2","PAD GAP 14.2 km UP 142.5 m/s DRIFT E 983","100%","12866 kg",null,null,"Ascent · building orbital speed",null,null,"Pace 16×"]
+advice [461,"To orbit","14.2","Pad gap14.2 km Up142.5 m/s Drift E983.4 ","100%","12859 kg","FLIGHT LOG Cut landing controls before planning a burn",null,null,null,null,null]
+available true
+offer [false," hover Brake to a hover above the ground Climb to orbit Return to a circular orbit Altitude km 20 to 31,384 km How it flies Climb to 100 km Flight legs Circular orbit at 100 km Δv with margins 744 of 5,559 m/s Est. arrival T+ 19 min 50 s Engage Steer at any time to take over"]
+engage [491,"To orbit","14.2","Pad gap14.2 km Up142.5 m/s Drift E983.4 ","100%","12859 kg",null,null,null,null,"Cut landing controls before starting the autopilot",null]
+back [501,"To orbit","14.2","Pad gap14.2 km Up142.5 m/s Drift E983.4 ","100%","12851 kg","FLIGHT WARNING Impact risk without thrust",null,null,null,null,null]
+cut [517,"To orbit","14.2","Pad gap14.2 km Up142.5 m/s Drift E983.4 ","0%","12850 kg","FLIGHT WARNING Impact risk · Check periapsis",null,null,null,null,null]
+coast [802,"To orbit","14.2","Pad gap14.2 km Up142.5 m/s Drift E983.4 ","0%","12850 kg","FLIGHT WARNING Impact risk · Check periapsis",null,null,null,null,null]
+velocity [900,"MANUAL","15.1","PAD GAP 15.1 km UP 135.6 m/s DRIFT E 986","0%","12850 kg",null,null,"Engines off",null,null,null]
+retry [912,"MANUAL","15.2","PAD GAP 15.2 km UP 135.4 m/s DRIFT E 986","0%","12850 kg",null,"Start ascent from rest or a low hover",null,null,null,null]
+
+BEGIN zero chromium 2026-12-31T13:50:26.680Z
+selected [16,"RATE ASSIST","14.1","PAD GAP 14.1 km UP 0.03 m/s DRIFT 0.00 m","15%","17999 kg",null,null,"Rate · tracking surface speeds",null,null,"Pace 1×"]
+climbing [316,"RATE ASSIST","14.1","PAD GAP 14.1 km UP 0.50 m/s DRIFT 0.00 m","16%","17959 kg",null,null,"Rate · tracking surface speeds",null,null,"Pace 1×"]
+steady [511,"RATE ASSIST","14.1","PAD GAP 14.1 km VERTICAL 0.00 m/s DRIFT ","16%","17934 kg",null,null,"Rate · tracking surface speeds",null,null,"Pace 1×"]
+advice [519,"Rate assist","14.1","Pad gap14.1 km Vertical0.00 m/s Drift0.0","16%","17933 kg","FLIGHT LOG Cut landing controls before planning a burn",null,null,null,null,null]
+available true
+offer [false,"over Brake to a hover above the ground Climb to orbit Return to a circular orbit Altitude km 20 to 31,384 km How it flies Climb to 100 km Flight legs Circular orbit at 100 km Δv with margins 1,756 of 6,716 m/s Est. arrival T+ 51 min 01 s Engage Steer at any time to take over"]
+engage [549,"Rate assist","14.1","Pad gap14.1 km Vertical0.00 m/s Drift0.0","16%","17933 kg",null,null,null,null,"Cut landing controls before starting the autopilot",null]
+back [559,"Rate assist","14.1","Pad gap14.1 km Vertical0.00 m/s Drift0.0","16%","17932 kg","FLIGHT WARNING Impact risk without thrust",null,null,null,null,null]
+cut [575,"Rate assist","14.1","Pad gap14.1 km Vertical0.00 m/s Drift0.0","0%","17932 kg","FLIGHT WARNING Impact risk · Check periapsis",null,null,null,null,null]
+coast [860,"Rate assist","14.1","Pad gap14.1 km Vertical0.00 m/s Drift0.0","0%","17932 kg","FLIGHT WARNING Impact risk · Check periapsis",null,null,null,null,null]
+velocity [958,"MANUAL","14.1","PAD GAP 14.1 km DOWN 10.6 m/s DRIFT 0.00","0%","17932 kg",null,null,"Engines off","Impact risk · Check periapsis",null,null]
+retry [970,"TO ORBIT","14.1","PAD GAP 14.1 km DOWN 8.93 m/s DRIFT 0.00","100%","17923 kg",null,null,"Ascent · lifting clear",null,null,"Pace 1×"]
+
+BEGIN rate chromium 2026-12-31T13:48:10.837Z
+selected [16,"RATE ASSIST","14.1","PAD GAP 14.1 km UP 0.03 m/s DRIFT 0.00 m","15%","17999 kg",null,null,"Rate · tracking surface speeds",null,null,"Pace 1×"]
+advice [24,"Rate assist","14.1","Pad gap14.1 km Up0.03 m/s Drift0.00 m/s","16%","17998 kg","FLIGHT LOG Cut landing controls before planning a burn",null,null,null,null,null]
+available true
+offer [false,"over Brake to a hover above the ground Climb to orbit Return to a circular orbit Altitude km 20 to 31,384 km How it flies Climb to 100 km Flight legs Circular orbit at 100 km Δv with margins 1,756 of 6,729 m/s Est. arrival T+ 51 min 01 s Engage Steer at any time to take over"]
+engage [54,"Rate assist","14.1","Pad gap14.1 km Up0.03 m/s Drift0.00 m/s","16%","17998 kg",null,null,null,null,"Cut landing controls before starting the autopilot",null]
+back [64,"Rate assist","14.1","Pad gap14.1 km Up0.03 m/s Drift0.00 m/s","16%","17997 kg","FLIGHT WARNING Impact risk without thrust",null,null,null,null,null]
+cut [80,"Rate assist","14.1","Pad gap14.1 km Up0.03 m/s Drift0.00 m/s","0%","17997 kg","FLIGHT WARNING Impact risk · Check periapsis",null,null,null,null,null]
+coast [365,"Rate assist","14.1","Pad gap14.1 km Up0.03 m/s Drift0.00 m/s","0%","17997 kg","FLIGHT WARNING Impact risk · Check periapsis",null,null,null,null,null]
+velocity [463,"MANUAL","14.1","PAD GAP 14.1 km DOWN 10.6 m/s DRIFT 0.00","0%","17997 kg",null,null,"Engines off","Impact risk · Check periapsis",null,null]
+BEGIN climb chromium 2026-12-31T13:48:19.787Z
+start [68,"TO ORBIT","101.5","UP 35.9 m/s DRIFT 0.00 m/s","100%","17786 kg",null,null,"Ascent · lifting clear",null,null,"Pace 16×"]
+rising [453,"TO ORBIT","14.1","PAD GAP 14.1 km UP 142.5 m/s DRIFT E 980","100%","12879 kg",null,null,"Ascent · building orbital speed",null,null,"Pace 16×"]
+advice [461,"To orbit","14.2","Pad gap14.2 km Up142.5 m/s Drift E983.4 ","100%","12859 kg","FLIGHT LOG Cut landing controls before planning a burn",null,null,null,null,null]
+available true
+offer [false," hover Brake to a hover above the ground Climb to orbit Return to a circular orbit Altitude km 20 to 31,384 km How it flies Climb to 100 km Flight legs Circular orbit at 100 km Δv with margins 744 of 5,559 m/s Est. arrival T+ 19 min 50 s Engage Steer at any time to take over"]
+engage [491,"To orbit","14.2","Pad gap14.2 km Up142.5 m/s Drift E983.4 ","100%","12859 kg",null,null,null,null,"Cut landing controls before starting the autopilot",null]
+back [501,"To orbit","14.2","Pad gap14.2 km Up142.5 m/s Drift E983.4 ","100%","12851 kg","FLIGHT WARNING Impact risk without thrust",null,null,null,null,null]
+cut [517,"To orbit","14.2","Pad gap14.2 km Up142.5 m/s Drift E983.4 ","0%","12850 kg","FLIGHT WARNING Impact risk · Check periapsis",null,null,null,null,null]
+coast [802,"To orbit","14.2","Pad gap14.2 km Up142.5 m/s Drift E983.4 ","0%","12850 kg","FLIGHT WARNING Impact risk · Check periapsis",null,null,null,null,null]
+velocity [900,"MANUAL","15.1","PAD GAP 15.1 km UP 135.6 m/s DRIFT E 986","0%","12850 kg",null,null,"Engines off",null,null,null]
+BEGIN small chromium 2026-12-31T13:48:32.980Z
+level [16,"LEVEL ASSIST","490.3","DOWN 1.00 m/s DRIFT 0.00 m/s","0%","18000 kg",null,null,"Level · you control thrust",null,null,null]
+advice [24,"Level assist","490.3","Pad gap490.3 m Down1.00 m/s Drift0.00 m/","0%","18000 kg","FLIGHT LOG Landing controls are flying · Climb clear before planning a burn",null,null,null,null,null]
+available false
+offer [true,"e Match plane Tilt the orbit onto another plane Coast to Warp to one end of the orbit Fly burn plan No burns planned Descend and hover No stable orbit here Climb to orbit No stable orbit here How it flies Flight plan Choose a destination Engage Steer at any time to take over"]
+back [52,"Level assist","490.3","Pad gap490.3 m Down1.00 m/s Drift0.00 m/","0%","18000 kg","FLIGHT WARNING Impact risk · Thrust off",null,null,null,null,null]
+BEGIN fast chromium 2026-12-31T13:48:40.398Z
+level [16,"LEVEL ASSIST","39.2","PAD GAP 39.2 km UP 299.6 m/s DRIFT 0.00 ","0%","18000 kg",null,null,"Level · you control thrust",null,null,null]
+advice [24,"Level assist","39.2","Pad gap39.2 km Up299.6 m/s Drift0.00 m/s","0%","18000 kg","FLIGHT LOG Cut landing controls before planning a burn",null,null,null,null,null]
+cut [40,"Level assist","39.2","Pad gap39.2 km Up299.6 m/s Drift0.00 m/s","0%","18000 kg","FLIGHT WARNING Impact risk · Check periapsis",null,null,null,null,null]
+coast [325,"Level assist","39.2","Pad gap39.2 km Up299.6 m/s Drift0.00 m/s","0%","18000 kg","FLIGHT WARNING Impact risk · Check periapsis",null,null,null,null,null]
+velocity [423,"MANUAL","41.2","PAD GAP 41.2 km UP 289.1 m/s DRIFT 0.01 ","0%","18000 kg",null,null,"Engines off",null,null,null]
+BEGIN fall chromium 2026-12-31T13:48:45.689Z
+level [16,"LEVEL ASSIST","39.1","PAD GAP 39.1 km DOWN 100.4 m/s DRIFT 0.0","0%","18000 kg",null,null,"Level · you control thrust","Impact risk · Check periapsis",null,null]
+advice [24,"Level assist","39.1","Pad gap39.1 km Down100.4 m/s Drift0.00 m","0%","18000 kg","FLIGHT LOG Landing controls are flying · Reach orbit before planning a burn",null,null,null,null,null]
+BEGIN drift chromium 2026-12-31T13:48:48.453Z
+selected [16,"RATE ASSIST","14.1","PAD GAP 14.1 km UP 0.03 m/s DRIFT 0.00 m","15%","17999 kg",null,null,"Rate · tracking surface speeds",null,null,"Pace 1×"]
+steady [916,"RATE ASSIST","14.1","PAD GAP 14.1 km VERTICAL 0.00 m/s DRIFT ","16%","17881 kg",null,null,"Rate · tracking surface speeds",null,null,"Pace 1×"]
+advice [924,"Rate assist","14.1","Pad gap14.1 km Vertical0.00 m/s Drift0.0","16%","17880 kg","FLIGHT LOG Landing controls are flying · Reach orbit before planning a burn",null,null,null,null,null]
+steady0 [938,"Rate assist","14.1","Pad gap14.1 km Vertical0.00 m/s Drift0.0","16%","17878 kg","FLIGHT LOG Landing controls are flying · Reach orbit before planning a burn",null,null,null,null,null]
+steady1 [952,"Rate assist","14.1","Pad gap14.1 km Vertical0.00 m/s Drift0.0","16%","17876 kg","FLIGHT LOG Landing controls are flying · Reach orbit before planning a burn",null,null,null,null,null]
+steady2 [966,"Rate assist","14.1","Pad gap14.1 km Vertical0.00 m/s Drift0.0","16%","17875 kg","FLIGHT LOG Landing controls are flying · Reach orbit before planning a burn",null,null,null,null,null]
+steady3 [980,"Rate assist","14.1","Pad gap14.1 km Vertical0.00 m/s Drift0.0","16%","17873 kg","FLIGHT LOG Landing controls are flying · Reach orbit before planning a burn",null,null,null,null,null]
+steady4 [994,"Rate assist","14.1","Pad gap14.1 km Vertical0.00 m/s Drift0.0","16%","17871 kg","FLIGHT LOG Landing controls are flying · Reach orbit before planning a burn",null,null,null,null,null]
+steady5 [1008,"Rate assist","14.1","Pad gap14.1 km Vertical0.00 m/s Drift0.0","16%","17869 kg","FLIGHT LOG Landing controls are flying · Reach orbit before planning a burn",null,null,null,null,null]
+steady6 [1022,"Rate assist","14.1","Pad gap14.1 km Vertical0.00 m/s Drift0.0","16%","17867 kg","FLIGHT LOG Landing controls are flying · Reach orbit before planning a burn",null,null,null,null,null]
+steady7 [1036,"Rate assist","14.1","Pad gap14.1 km Vertical0.00 m/s Drift0.0","16%","17865 kg","FLIGHT LOG Landing controls are flying · Reach orbit before planning a burn",null,null,null,null,null]
+available true
+offer [false,"over Brake to a hover above the ground Climb to orbit Return to a circular orbit Altitude km 20 to 31,384 km How it flies Climb to 100 km Flight legs Circular orbit at 100 km Δv with margins 1,756 of 6,702 m/s Est. arrival T+ 51 min 00 s Engage Steer at any time to take over"]
+engage [1066,"Rate assist","14.1","Pad gap14.1 km Vertical0.00 m/s Drift0.0","16%","17865 kg",null,null,null,null,"Landing controls are flying · Reach orbit before starting the autopilot",null]
+back [1076,"Rate assist","14.1","Pad gap14.1 km Vertical0.00 m/s Drift0.0","16%","17864 kg","FLIGHT WARNING Impact risk without thrust",null,null,null,null,null]
+steady-execute [1084,"Rate assist","14.1","Pad gap14.1 km Vertical0.00 m/s Drift0.0","16%","17863 kg","FLIGHT LOG Landing controls are flying · Reach orbit before planning a burn",null,null,null,null,null]
+cut [1100,"Rate assist","14.1","Pad gap14.1 km Vertical0.00 m/s Drift0.0","0%","17863 kg","FLIGHT WARNING Impact risk · Check periapsis",null,null,null,null,null]
+coast [1385,"Rate assist","14.1","Pad gap14.1 km Vertical0.00 m/s Drift0.0","0%","17863 kg","FLIGHT WARNING Impact risk · Check periapsis",null,null,null,null,null]
+velocity [1483,"MANUAL","14.1","PAD GAP 14.1 km DOWN 10.6 m/s DRIFT 0.00","0%","17863 kg",null,null,"Engines off","Impact risk · Check periapsis",null,null]
+
+BEGIN retro-Manual webkit 2026-12-31T13:49:28.942Z
+mode [41,"MANUAL","18.5","100%","1×","Flight recovered",null,null,null,null,null,null,"100.0%"]
+execute [43,"Manual","18.5","100%","1×","Cut landing controls before planning a burn","FLIGHT LOG Cut landing controls before planning a burn",null,null,null,null,null,null]
+0.6s [79,"Manual","18.5","100%","1×","Cut landing controls before planning a burn","FLIGHT LOG Cut landing controls before planning a burn",null,null,null,null,null,null]
+2.5s [193,"Manual","18.5","100%","1×","Cut landing controls before planning a burn","FLIGHT LOG Cut landing controls before planning a burn",null,null,null,null,null,null]
+new execute [197,"Manual","18.5","100%","1×","Landing controls are flying · Reach orbit before planning a burn","FLIGHT LOG Landing controls are flying · Reach orbit before planning a burn",null,null,null,null,null,null]
+cut [209,"Manual","18.5","0%","1×","Impact risk · Check periapsis","FLIGHT WARNING Impact risk · Check periapsis",null,null,null,null,null,null]
+coast [459,"Manual","18.5","0%","1×","Impact risk · Check periapsis","FLIGHT WARNING Impact risk · Check periapsis",null,null,null,null,null,null]
+BEGIN hover-Rate webkit 2026-12-31T13:49:34.608Z
+mode [44,"RATE ASSIST","25.0","16%","1×","Impact risk · Check periapsis",null,"To land · choose Settle −0.5 below","Rate · tracking surface speeds",null,null,null,"16.2%"]
+open execute [54,"RATE ASSIST","25.0","16%","1×","Landing controls are flying · Reach orbit before planning a burn",null,"To land · choose Settle −0.5 below","Rate · tracking surface speeds",null,null,null,"16.2%"]
+execute [64,"Rate assist","25.0","16%","1×","Landing controls are flying · Reach orbit before planning a burn","FLIGHT LOG Landing controls are flying · Reach orbit before planning a burn",null,null,null,null,null,null]
+warp [74,"Rate assist","25.0","16%","1×","Landing controls · Warp locked at 1×","FLIGHT LOG Landing controls · Warp locked at 1×",null,null,null,null,null,null]
+offer ["ascend",false,"ude km 20 to 31,384 km How it flies Climb to 150 km Flight legs Circular orbit at 150 km Δv with margins 1,801 of 6,727 m/s Est. arrival T+ 41 min 19 s Engage Steer at any time to take over"]
+engage [106,"Rate assist","25.0","16%","1×","Landing controls · Warp locked at 1×",null,null,null,"Landing controls are flying · Reach orbit before starting the autopilot",null,null,null]
+back [118,"Rate assist","25.0","16%","1×","Impact risk without thrust","FLIGHT WARNING Impact risk without thrust",null,null,null,null,null,null]

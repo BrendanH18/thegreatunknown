@@ -93,18 +93,18 @@ apoapsis or period, or no target.
 
 ## Public entry points
 
-| Owner | Named exports |
-| --- | --- |
-| W1 | createLoop(callbacks: LoopCallbacks): Loop, relativeState(from: Frame, to: Frame, out: State): void giving from minus to, bodyRotation(body: Body, time: number, out: Quaternion): void, createRandom(seed: number): Random, createInput(canvas: HTMLCanvasElement, dispatch: Dispatch, settings: Settings): Input, createJobs(makeWorker: WorkerFactory): JobPool, serveJobs (worker only), defaultSettings, readSettings, writeSettings (A003) |
-| W2 | createRenderer(canvas: HTMLCanvasElement, worlds?: WorldFactory&lt;Object3D&gt;, debris?: { belt: Belt, random: Random }): Promise&lt;Renderer&gt;. Object3D is from three/webgpu. Omit factory for an empty scene. |
-| W3 | solarSystem(): StarSystem, createUniverse(random: Random, jobs: JobPool): Universe, starsJob: JobHandler (worker only) |
-| W4 | propagate(orbit: Elements, mu: number, time: number, out: State): void, describe(state: State, mu: number, out: Orbit): void, createEphemeris(system: StarSystem): Ephemeris, createOrbitStepper(system: StarSystem, surface: Surface): OrbitStepper, createDynamics(system: StarSystem, surface: Surface): Dynamics |
-| W5 | createWorldFactory: CreateWorldFactory&lt;Object3D&gt;, surface: Surface, terrainJob: JobHandler (worker only). W2 places and rotates the root. Camera and sun direction arrive in unscaled body axes. |
-| W6 | createPilot(): Pilot, createShip(frameId: string, initial: State): Ship |
-| W7 | createProgression(mode: Mode, seed: number, saved?: Journal): Progression, createSaveStore(): SaveStore |
-| W8 | createHud(root: HTMLElement, dispatch: Dispatch): Hud |
-| W9 | createAudio(random: Random): CockpitAudio |
-| W10 | mountDeviceTest: MountDeviceTest&lt;HTMLElement&gt;. Test public exports and browser controls. Only the opt-in self-test uses a lazy production diagnostics module. |
+| Owner | Named exports                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| W1    | createLoop(callbacks: LoopCallbacks): Loop, relativeState(from: Frame, to: Frame, out: State): void giving from minus to, bodyRotation(body: Body, time: number, out: Quaternion): void, createRandom(seed: number): Random, createInput(canvas: HTMLCanvasElement, dispatch: Dispatch, settings: Settings): Input, createJobs(makeWorker: WorkerFactory): JobPool, serveJobs (worker only), defaultSettings, readSettings, writeSettings (A003) |
+| W2    | createRenderer(canvas: HTMLCanvasElement, worlds?: WorldFactory&lt;Object3D&gt;, debris?: { belt: Belt, random: Random }): Promise&lt;Renderer&gt;. Object3D is from three/webgpu. Omit factory for an empty scene.                                                                                                                                                                                                                              |
+| W3    | solarSystem(): StarSystem, createUniverse(random: Random, jobs: JobPool): Universe, starsJob: JobHandler (worker only)                                                                                                                                                                                                                                                                                                                           |
+| W4    | propagate(orbit: Elements, mu: number, time: number, out: State): void, describe(state: State, mu: number, out: Orbit): void, createEphemeris(system: StarSystem): Ephemeris, createOrbitStepper(system: StarSystem, surface: Surface): OrbitStepper, createDynamics(system: StarSystem, surface: Surface): Dynamics                                                                                                                             |
+| W5    | createWorldFactory: CreateWorldFactory&lt;Object3D&gt;, surface: Surface, terrainJob: JobHandler (worker only). W2 places and rotates the root. Camera and sun direction arrive in unscaled body axes.                                                                                                                                                                                                                                           |
+| W6    | createPilot(): Pilot, createShip(frameId: string, initial: State): Ship                                                                                                                                                                                                                                                                                                                                                                          |
+| W7    | createProgression(mode: Mode, seed: number, saved?: Journal): Progression, createSaveStore(): SaveStore                                                                                                                                                                                                                                                                                                                                          |
+| W8    | createHud(root: HTMLElement, dispatch: Dispatch): Hud                                                                                                                                                                                                                                                                                                                                                                                            |
+| W9    | createAudio(random: Random): CockpitAudio                                                                                                                                                                                                                                                                                                                                                                                                        |
+| W10   | mountDeviceTest: MountDeviceTest&lt;HTMLElement&gt;. Test public exports and browser controls. Only the opt-in self-test uses a lazy production diagnostics module.                                                                                                                                                                                                                                                                              |
 
 ## Jobs, data and trust
 
@@ -212,12 +212,59 @@ on cycleView and applies slower/faster through [1, 2, 5, 10, 100, 1000,
 and warp actions remain available to the HUD. Single letters denote codes
 KeyW etc. Use holdManual KeyH, execute Enter, collect KeyC and capture KeyB.
 Cut dispatches abortBurn, then control throttle 0, and releases momentary
-thrust, so it stops a planned burn and takes over from the autopilot. A steering key tapped between
+thrust, so it stops a planned burn and takes over from the autopilot. The Cut
+key works from any focused flight button and before any other use of the same
+key, including Escape. Text fields, lists and dialogs keep theirs, and a
+focused button keeps Space and Enter. On-screen steering never takes focus
+from the flight when pressed. Execute runs only in Orbit, as a press of
+Execute next burn. Buttons, lists, sliders and summaries there pass the key
+on, except Enter, Space and the keys that they use to move or to pick by number
+or name. The burn list keeps every letter in its items' names. Escape always
+closes Orbit. Execute on Escape works by its button only. Number fields, lesson
+notes and other dialogs keep every key. In flight it names the next step.
+A quick tap on a steering or Thrust button lasts at least 100 ms, and a
+walking step 150 ms, the same as one switch press. A longer hold ends with
+the finger. Cut, pause, menus, a cancelled pointer, lost focus, a firm landing
+and new key bindings end it at once. Under surface controls or within 5 km of the ground a tap gets
+no such pulse, because a kick upward can return faster than the gear's 2 m/s
+limit. Thrust then reads **Hold to thrust** for a moment.
+While Level, Rate, Approach, To orbit or an Autopilot descent flies the ship,
+or Manual carries it on a set throttle, a press on thrust takes over only
+after 100 ms. The Thrust button, the bound key and the right trigger share
+this rule (`createGate` in core/takeover). Near the ground it also covers any
+other autopilot program or guided burn. A shorter tap changes nothing. Cut, a
+release, lost focus, pause, touchdown and a mode chosen by the pilot drop a
+press that still waits. Looking around, steering and a computer that lets go or
+hands over by itself do not. With nothing to protect, thrust starts at once.
+Cut never waits. A switch press on Thrust changes nothing under the rule and
+says what still flies, as in **Level stays on**. In Rate with a speed set it
+reads **Rate on, use Zero rates** and brings that button into view, for as long
+as the button is there. It never advises Cut. `createActions.helm()` says who flies, and counts the pilot's own
+orders.
+Every Cut (tray, landing panel, key, pad, switch or second finger) also calls
+`cut()` of createInput. A held key, trigger or button then stays off until it is
+released and pressed again. A firm landing and Launch do the same. A bounce does
+not, because a pilot who holds thrust through it wants to climb away. While
+the gear settles the tray is off, except for a button already held and its
+opposite, so that the pilot can still let go or cut. Cut
+on the tray and on the landing panel act on contact, once per press. Letting go
+of one of two holds leaves the other firing. Beside a focused flight button or
+slider the pad still cuts, and its other buttons stay off.
+A steering key tapped between
 two reads still counts in the next one. A hold binding dispatches its named
 hold. In flight, look adjusts yaw and pitch in radians, independent of ship
 attitude. The Recenter camera button, its binding and a canvas double-click
 send recenter. Clear the offsets and Frame target bearing, retaining the
 current view, target, flight controls and pause state.
+
+Advice to cut the engine or disengage must be safe where it shows. Execute and
+Engage say **Cut landing controls before …** only in orbit, or with half a minute
+of climb left above the terrain and air, and never during To orbit. Otherwise
+they name the way up. Autopilot refuses a burn while it steers a
+descent, hover or climb. Any other accepted edit still takes the ship back. While
+an Autopilot descent or climb flies, `autopilotFirst` names the wait or the
+choice that keeps the engine on. The open landing panel shows refusals sent
+through `actions.refuse`. Pace returns to 1× on the tick that ends settling.
 
 **Controls → Stop rotation** requests damping. **Holds** also offers
 Manual, Prograde, Retrograde and Face target. On a standard pad use the
@@ -225,7 +272,9 @@ left trigger for damping, the left stick click for Manual, D-pad right
 and left for Prograde and Retrograde, and the right stick click to face
 the target. Respect the active deck, pause and landing assist before
 applying an orbital hold. Frame releases held axes and leaves the tray
-open. Escape closes Holds first, then the tray and restores canvas focus.
+open. Escape closes Holds first, then the tray and restores canvas focus,
+unless the pilot has mapped Cut to it. The momentary keys are disabled, with
+the reason in their description, while the gear holds the ship down.
 In orbit South scans and Back / Select (button 8) collects dust. On
 foot, D-pad down samples or boards. The Collect binding requests the
 current field sample even with Shift held for brisk walking. Ignore
@@ -863,6 +912,11 @@ real seconds to intervene. End the coast 40 simulated seconds before
 ignition and use 1× for alignment and firing. A warning on approach or
 entry into air ends the coast and disarms the plan. The saved copy of
 an unfired countdown has no guidance or temporary attitude hold.
+Before arming, rehearse the turn with the real guidance on a copy of the
+ship, from its attitude and spin when alignment will start. Refuse a burn
+that couldn't settle by ignition and keep the chart paused. Offer a later
+time only when more time would help. Autopilot hands its burns straight to
+live guidance.
 Editing the armed plan cancels its countdown. Require another explicit
 execution after review. Orbit can display an elapsed delay with ≈
 and show the exact delay in Flight model and units. Keep the original
@@ -1139,6 +1193,12 @@ identical time. It still owns its own published and staged vectors.
   The High, Low and heap device replays require the complete Sol
   field and its fade before measurement. The standalone terrain
   measurement skips the optical supplement.
+- The optional fourth argument to `MapDecoder.decode` is called when the
+  map's turn starts and, at most once a second, while its bytes arrive.
+  Pass it to a `stallLimit` from `src/core/stall.ts`, which ends a
+  download after a silence rather than after a total time. Transfers
+  that share a connection share one limit. `reason` turns a silent or
+  lost connection into `ConnectionError`.
 - The optional third argument `'mip-tail'` to `MapDecoder.decode`
   selects levels two through the last of the compact day, lights or
   cloud map. The worker applies the same filters before transferring
@@ -1448,12 +1508,12 @@ below its centre. Axes are parallel inertial except at explicit conversions.
 Longitudes are east-positive degrees in [−180,180] and latitudes are
 planetocentric degrees in [−90,90]. Slopes and tilt are degrees.
 
-* `src/planet/landingMap.ts` exports `createLandingMap(surface): LandingMap`.
+- `src/planet/landingMap.ts` exports `createLandingMap(surface): LandingMap`.
   Use the same analytic flight surface for height, navigation, contact and
   rendering. Ordinary Earth uses the spherical datum and the real coast mask
   for dry land. The separate Earth Return terrain is unchanged. The map
   reports terrain safety independently of speed or attitude.
-* `src/ship/landingPilot.ts` exports `createLandingPilot(sources?): LandingPilot`.
+- `src/ship/landingPilot.ts` exports `createLandingPilot(sources?): LandingPilot`.
   Pass the live ephemeris sources for room above the ground and below
   the sphere of influence and any inner moons.
   A command returns a borrowed solution for the next tick. Manual uses
@@ -1477,7 +1537,7 @@ planetocentric degrees in [−90,90]. Slopes and tilt are degrees.
   In Manual the fixed trim no longer compensates for fuel burn or tilt.
   A held key or trigger supplies temporary power. Switching between
   Manual and Level retains only the trim set on the landing panel.
-* `src/physics/landingGear.ts` exports `createLandingGear(ship, surface): LandingGear`.
+- `src/physics/landingGear.ts` exports `createLandingGear(ship, surface): LandingGear`.
   The integrator calls enter once on safe approach at a nominal pad gap
   of 3 m or less, or to restore a supported save. Local contact owns ship
   state through support and powered separation. The orbital pilot never
@@ -1487,9 +1547,9 @@ planetocentric degrees in [−90,90]. Slopes and tilt are degrees.
   to orbital integration above 4 m of pad clearance on the way up.
   Before adopting a loaded ship use `restoreLandingGear` to prepare and
   check support, retaining the same gear and ship through activation.
-* `src/ui/landing.ts` exports `createLandingPanel(root: HTMLElement,
-  send: (command: LandingCommand) => void)` with `update(display: LandingDisplay,
-  visible: boolean, assignment?: string)`, `dispose()` and `stats()`. While
+- `src/ui/landing.ts` exports `createLandingPanel(root: HTMLElement,
+send: (command: LandingCommand) => void)` with `update(display: LandingDisplay,
+visible: boolean, assignment?: string)`, `dispose()` and `stats()`. While
   the main HUD objective is hidden, the active assignment appears beside
   the readings. Terrain and gear warnings remain separate. The panel
   owns its styles and touch/keyboard commands. The host owns its toggle,
@@ -1511,18 +1571,18 @@ planetocentric degrees in [−90,90]. Slopes and tilt are degrees.
   before full upright braking. This is an estimate for choosing Rate.
   It does not model terrain ahead, drag, fuel exhaustion or the time
   needed to turn upright.
-* In a fresh Sandbox, an optional `approach` on the `new` action chooses a
+- In a fresh Sandbox, an optional `approach` on the `new` action chooses a
   solid body and coordinates instead of a starting orbit. The UI owns the
   choice. The lead passes it through the journey to
   `src/flight/practiceApproach.ts`'s async
   `practiceApproach(system: StarSystem, request: PracticeApproach, map: LandingMap,
-  signal: AbortSignal): Promise<{ship: Ship; time: number}>`.
+signal: AbortSignal): Promise<{ship: Ship; time: number}>`.
   Start aligned over the chosen site, within 40 m of the ground at rest
   relative to it. The lead activates rate hold there. New Earth approaches
   start with 16,000 kg, Venus with 9,000 kg and the others with 18,000 kg.
   Only the Sandbox starting state is prescribed. Takeoff uses the remaining
   fuel. Existing flights retain the fuel stored in the record.
-* The normal view receives the physical ship and primary as before.
+- The normal view receives the physical ship and primary as before.
   `src/flight/arrival.ts` and the view are responsible for a ground-safe
   chase camera and a readable transition between terrain and orbit.
   The lead passes `surface` and a current time to the landing systems.
@@ -1779,16 +1839,14 @@ preview flag in the current history entry for one retry. Do not
 reconstruct the rejected location. A normal reload still resumes
 the last flight.
 
-Known campaign tags (`utm_source`, `utm_medium`, `utm_campaign`,
-`utm_content`, `utm_term`, `fbclid`, `gclid`, `msclkid`, `igshid`, `twclid`,
-`gbraid`, `wbraid`, `_gl`, `mc_cid`, `mc_eid` and `mibextid`) still invalidate an
-incoming location.
-`untaggedSpot` may offer **Open clean link** only if every key is unique
-and removing just those tags yields a valid location. For this retry
-alone, inspect at most 512 characters. The discarded tags have a
-separate limit of 256 serialized characters. The clean location still
-has to pass the original 256-character limit. The pilot must
-choose the clean URL and it must pass the usual world and terrain checks.
+Startup drops known campaign tags before `parseSpot` and replaces the
+address with the clean one. Only the exact names in `src/core/spot.ts`
+qualify. An unfamiliar extra still invalidates the location, and
+`untaggedSpot` may offer **Open clean link** for it. The pilot must choose
+that one. Every key has to be unique, and a game option never counts as a
+tag. Inspect at most 512 characters. The clean location still has to pass
+the original 256-character limit and the usual world, terrain and saved
+flight checks. Never show, store or send a tag's value.
 
 Resolve bodies through the seeded authority. Share a circular orbit
 clear of air, rings and child spheres or a validated site 25 m above
@@ -2045,6 +2103,10 @@ before touchdown, `landingWithRewards` directs the pilot to land or
 reach open space. This also applies after the temporary receipt expires.
 Landing does not itself certify a write. A safe flight with an outstanding reward write is
 `pending`.
+`Session.saveWhen()` names an ordinary delay, such as "Saves after this
+burn". It matches the refusal from `saveProblem()`. Show it in the ordinary
+colour only while no earned reward is at risk. An unknown cause returns an
+empty string and stays amber. Never name an event that a save might not follow.
 The HUD asks without taking a checkpoint. A reward earned when the ship
 cannot save gets an unsaved receipt. Keep the warning until the local
 writer verifies a snapshot at or after the latest reward generation.
@@ -2176,7 +2238,7 @@ If the first drive's 500 kg fare is out of reach, include the upgrade to
 the 250 kg fare when comparing local rewards and the exchange. Keep the
 option of trading before a scan which would otherwise close it.
 
-In Sol, check the *two* fares for leaving the system and coming back.
+In Sol, check the _two_ fares for leaving the system and coming back.
 If the trade followed by the next survey and dust can fund both, show
 the ordering before the second scan. The guide, cockpit and refused
 Earth transfer share this advice even for an unpriced refusal. Never

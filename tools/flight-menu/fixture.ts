@@ -13,6 +13,7 @@ host.classList.toggle('safe', params.has('safe'))
 const actions: Action[] = []
 const services: Service[] = []
 let fail = false
+let risk = ''
 function dispatch(action: Action) {
   if (fail) throw Error('Rejected')
   actions.push(action)
@@ -45,6 +46,7 @@ function open() {
         }
       : undefined,
     ended,
+    () => risk,
   )
   menu.update(sample)
 }
@@ -57,6 +59,9 @@ const fixture = {
   input: () => input.stats(),
   fail: (value: boolean) => {
     fail = value
+  },
+  setRisk(value: string) {
+    risk = value
   },
   update(patch: Partial<MenuSample>) {
     sample = { ...sample, ...patch }

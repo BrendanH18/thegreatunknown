@@ -1,0 +1,73 @@
+import {test,expect} from '@playwright/test'
+import {readFileSync} from 'node:fs'
+import {installClock,advance} from '../tests/lunar/clock'
+import {lowDetail} from '../tests/e2e/lowDetail'
+import {resume} from '../tests/e2e/resumeGuest'
+
+for(const [sn,body,ang] of [[42,1,50]])for(const width of [390,1280])test('real '+sn+' '+width,async({page})=>{
+ test.setTimeout(2300000)
+ page.setDefaultTimeout(55000)
+ await page.setViewportSize({width,height:width===390?844:800})
+ await lowDetail(page);await page.addInitScript(installClock)
+ const shot=async id=>page.screenshot({path:'/home/user/recheck/fourth/'+width+'-'+sn+id+'.jpg',quality:75,timeout:55000})
+ const btn=name=>page.getByRole('button',{name,exact:typeof name==='string'})
+ const click=async name=>{console.log('click',name); await btn(name).click()}
+ const log=async label=>console.log(label,(await page.locator('body').innerText()).replaceAll('\n',' ').slice(-1400))
+ const tick=async(n,sel='',until='')=>{await advance(page,n,sel,until)}
+ const deck=page.locator('.landingDeck:visible')
+ try{
+ const save=JSON.parse(readFileSync('/home/user/recheck/'+sn+'-p'+body+'-hand-0ready.json','utf8'))
+ await resume(page,save);await tick(12);await log('load')
+ if(await deck.count())await click('Close surface flight')
+ await click('Flights');await click('Missions');await log('Read mission');if(sn===41||sn===52)await shot('brief')
+ await click('Back to flight')
+ if(!await deck.count()){await click('Flights');await click('Landing controls')}
+ 
+ await deck.waitFor({state:'visible'})
+ await tick(25)
+ await log('coast');
+ const axes=page.locator('.axes [value=yawRight]')
+ console.log('button',await axes.isVisible(),await page.locator('.controls').isVisible(),await deck.locator('.ldMission').innerText())
+ if(!(await axes.isVisible())&&await page.locator('.controls').isVisible())await page.locator('.controls').click()
+ await log('controls')
+ 
+ await click('Manual')
+ await deck.getByRole('slider').press('End')
+ expect(await axes.isVisible()).toBe(true)
+
+ const yaw=async(dir,n)=>{
+ const k=page.locator('.axes [value='+dir+']');await k.dispatchEvent('keydown',{key:'Enter',code:'Enter',bubbles:true,cancelable:true});await tick(n);await k.dispatchEvent('keyup',{key:'Enter',code:'Enter',bubbles:true,cancelable:true})
+ }
+ const turn=async deg=>{
+ const a=deg>0?'yawLeft':'yawRight',b=deg>0?'yawRight':'yawLeft'
+ const d=6*Math.max(2,Math.round(10*Math.sqrt(Math.abs(deg)/14.32)))
+ await yaw(a,d);await tick(6);await yaw(b,d)
+ }
+ await tick(24);await turn(ang);await tick(55)
+ await log('TURN');await shot('turned')
+ let lastV=30,prior='',turns=1
+ for(let i=0;i<450;i++){
+ const vals=await deck.evaluate(d=>{
+ const motion=d.querySelectorAll('.ldMotion div')[1];const tilt=parseFloat(d.querySelector('.ldTilt').textContent)
+ const u=Math.round(parseFloat(motion.querySelector('b').textContent))*(/Down/i.test(motion.textContent)?-1:1)
+ return {u,tilt,step:d.querySelector('.ldMission').innerText,warning:d.querySelector('.ldWarn').innerText,fuel:d.querySelector('.ldFuel')?.innerText}
+ })
+ const {tilt,u,step}=vals
+ if(i%20===0||step!==prior)console.log(width,i,turns,JSON.stringify(vals))
+ prior=step
+ if(i===120)await shot('mid')
+ if(step.includes('File report')||step.includes('Refuel'))break
+ if(tilt<4&&i===0)throw Error("No turn")
+ const trend=u-lastV;lastV=u
+ const nudge=Math.abs(trend)>3||u>24||u<0?3:1.5
+ if((u>=18&&trend>=-1||u>=13&&trend>=1)&&tilt<88.3){await turn(Math.min(nudge,88.5-tilt));turns++}
+ else if((u<=3&&trend<=1||u<=7&&trend<=-1)&&tilt>4){await turn(-nudge);turns++}
+ await tick(55)
+ }
+ await log('finish');await shot('finish')
+ await click('Cut thrust');await tick(18);await click('Close surface flight');await tick(18)
+ await click('Flights');await click('Missions');await log('FILE')
+ await click('File report');await expect(page.getByRole('dialog',{name:'Missions',exact:true})).toContainText('4 merit',{timeout:30000})
+ await shot('merit');await log('DONE')
+ }catch(e){await log('error');await shot('real-error');throw e}
+})

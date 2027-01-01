@@ -1,0 +1,88 @@
+V02 recheck of 95c6e484, 2026-12-31 UTC, Boat.
+Real UI with emulated standard pad and assistive clicks. Each steady-frame run drives tests/lunar/clock.ts. Gauges are UI readings.
+
+--- Rate then Manual with a fixed throttle ---
+2026-12-31T08:48:59.353Z webkit 95c6e484
+rate before {"power":"16%","fuel":"17983 kg","focus":"space","mode":"Rate assist","motion":"PAD GAP 24.5 m DOWN 0.46 m/s DRIFT 0.00 m/s","trim":"15.6%","hint":"Thrust","held":[],"off":false,"alt":"32.5","warp":"1×","guide":"","message":"Impact risk · Check periapsis","warning":""}
+advice Moon RATE ASSIST Mark Cut PAD GAP 24.5 m DOWN 0.46 m/s DRIFT 0.00 m/s Tilt 0.0° Slope 0.7° ✓ Clear site Throttle 15.6% Hover 16.2% Fuel 17983 kg Manual Level Rate Auto ▾ Settle −0.5 Zero rates Pace 1× − VERTICAL -0.5 m/s EAST 0.0 m/s NORTH 0.0 m/s + Rate · tracking surface speeds Aim for 0.5 m/s down, drift below 0.5 m/s and tilt below 5°. ↑↓ vertical · ←→ east · Shift ↑↓ north. Field log · 0 samples
+key tap 16% 17983 kg => 16% 17981 kg [] space Rate assist Thrust PAD GAP 24.4 m DOWN 0.47 m/s DRIFT 0.00 m/s
+one poll trigger 16% 17980 kg => 16% 17976 kg [] space Rate assist Thrust PAD GAP 24.1 m DOWN 0.49 m/s DRIFT 0.00 m/s
+touch tap 16% 17976 kg => 16% 17973 kg [] space Rate assist Hold to thrust PAD GAP 23.9 m DOWN 0.49 m/s DRIFT 0.00 m/s
+switch 16% 17973 kg => 16% 17972 kg [] space Rate assist Cut first PAD GAP 23.8 m DOWN 0.49 m/s DRIFT 0.00 m/s
+advice Moon RATE ASSIST Mark Cut PAD GAP 23.8 m DOWN 0.50 m/s DRIFT 0.00 m/s Tilt 0.0° Slope 0.7° ✓ Clear site Throttle 16.1% Hover 16.2% Fuel 17971 kg Manual Level Rate Auto ▾ Settle −0.5 Zero rates Pace 1× − VERTICAL -0.5 m/s EAST 0.0 m/s NORTH 0.0 m/s + Rate · tracking surface speeds Aim for 0.5 m/s down, drift below 0.5 m/s and tilt below 5°. ↑↓ vertical · ←→ east · Shift ↑↓ north. Field log · 0 samples
+still holding 16% 17970 kg => 100% 17957 kg [] space Manual Thrust PAD GAP 23.9 m UP 1.74 m/s DRIFT 0.00 m/s
+released {"power":"0%","fuel":"17957 kg","focus":"space","mode":"Manual","motion":"PAD GAP 24.3 m UP 1.31 m/s DRIFT 0.00 m/s","trim":"0.0%","hint":"Thrust","held":[],"off":false,"alt":"32.2","warp":"1×","guide":"","message":"Impact risk · Check periapsis","warning":""}
+advised {"power":"16%","fuel":"17953 kg","focus":"space","mode":"Manual","motion":"PAD GAP 25.0 m UP 0.81 m/s DRIFT 0.00 m/s","trim":"16.2%","hint":"Cut first","held":[],"off":false,"alt":"33.0","warp":"1×","guide":"","message":"Impact risk · Check periapsis","warning":""}
+switch Cut 0% 17953 kg => 0% 17953 kg [] space Manual Thrust PAD GAP 25.1 m UP 0.32 m/s DRIFT 0.00 m/s
+click ["held","Thrust"]
+after pulse 100% 17949 kg => 0% 17948 kg [] space Manual Thrust PAD GAP 25.5 m UP 0.67 m/s DRIFT 0.00 m/s
+manual before {"power":"16%","fuel":"17980 kg","focus":"space","mode":"Manual","motion":"PAD GAP 24.3 m DOWN 0.46 m/s DRIFT 0.00 m/s","trim":"16.2%","hint":"Thrust","held":[],"off":false,"alt":"32.4","warp":"1×","guide":"","message":"Impact risk · Check periapsis","warning":""}
+advice Moon MANUAL Mark Cut PAD GAP 24.3 m DOWN 0.46 m/s DRIFT 0.00 m/s Tilt 0.0° Slope 0.7° ✓ Clear site Throttle 16.2% Hover 16.2% Fuel 17980 kg Manual Level Rate Auto ▾ Set hover throttle − + Choose Level to stop spinning. ↑↓ trim thrust. Hover balances weight when upright. Field log · 0 samples
+key tap 16% 17980 kg => 16% 17977 kg [] space Manual Thrust PAD GAP 24.2 m DOWN 0.46 m/s DRIFT 0.00 m/s
+one poll trigger 16% 17977 kg => 16% 17975 kg [] space Manual Thrust PAD GAP 24.0 m DOWN 0.46 m/s DRIFT 0.00 m/s
+touch tap 16% 17974 kg => 16% 17971 kg [] space Manual Hold to thrust PAD GAP 23.8 m DOWN 0.46 m/s DRIFT 0.00 m/s
+switch 16% 17971 kg => 16% 17968 kg [] space Manual Cut first PAD GAP 23.7 m DOWN 0.46 m/s DRIFT 0.00 m/s
+advice Moon MANUAL Mark Cut PAD GAP 23.7 m DOWN 0.46 m/s DRIFT 0.00 m/s Tilt 0.0° Slope 0.7° ✓ Clear site Throttle 16.2% Hover 16.2% Fuel 17968 kg Manual Level Rate Auto ▾ Set hover throttle − + Choose Level to stop spinning. ↑↓ trim thrust. Hover balances weight when upright. Field log · 0 samples
+still holding 16% 17967 kg => 100% 17955 kg [] space Manual Thrust PAD GAP 23.8 m UP 1.78 m/s DRIFT 0.00 m/s
+released {"power":"0%","fuel":"17954 kg","focus":"space","mode":"Manual","motion":"PAD GAP 24.2 m UP 1.35 m/s DRIFT 0.00 m/s","trim":"0.0%","hint":"Thrust","held":[],"off":false,"alt":"32.2","warp":"1×","guide":"","message":"Impact risk · Check periapsis","warning":""}
+advised {"power":"16%","fuel":"17951 kg","focus":"space","mode":"Manual","motion":"PAD GAP 24.9 m UP 0.84 m/s DRIFT 0.00 m/s","trim":"16.2%","hint":"Cut first","held":[],"off":false,"alt":"32.9","warp":"1×","guide":"","message":"Impact risk · Check periapsis","warning":""}
+switch Cut 16% 17951 kg => 0% 17950 kg [] space Manual Thrust PAD GAP 25.1 m UP 0.35 m/s DRIFT 0.00 m/s
+click ["held","Thrust"]
+after pulse 100% 17946 kg => 0% 17946 kg [] space Manual Thrust PAD GAP 25.5 m UP 0.70 m/s DRIFT 0.00 m/s
+
+--- Chromium Rate taps and holds ---
+2026-12-31T09:06:43.897Z chromium 95c6e484
+rate before {"power":"16%","fuel":"17983 kg","focus":"space","mode":"Rate assist","motion":"PAD GAP 24.5 m DOWN 0.46 m/s DRIFT 0.00 m/s","trim":"15.6%","hint":"Thrust","held":[],"off":false,"alt":"32.5","warp":"1×","guide":"","message":"Impact risk · Check periapsis","warning":""}
+advice Moon RATE ASSIST Mark Cut PAD GAP 24.5 m DOWN 0.46 m/s DRIFT 0.00 m/s Tilt 0.0° Slope 0.7° ✓ Clear site Throttle 15.6% Hover 16.2% Fuel 17983 kg Manual Level Rate Auto ▾ Settle −0.5 Zero rates Pace 1× − VERTICAL -0.5 m/s EAST 0.0 m/s NORTH 0.0 m/s + Rate · tracking surface speeds Aim for 0.5 m/s down, drift below 0.5 m/s and tilt below 5°. ↑↓ vertical · ←→ east · Shift ↑↓ north. Field log · 0 samples
+key tap 16% 17983 kg => 16% 17980 kg [] space Rate assist Thrust PAD GAP 24.3 m DOWN 0.48 m/s DRIFT 0.00 m/s
+one poll trigger 16% 17980 kg => 16% 17976 kg [] space Rate assist Thrust PAD GAP 24.1 m DOWN 0.49 m/s DRIFT 0.00 m/s
+touch tap 16% 17976 kg => 16% 17973 kg [] space Rate assist Thrust PAD GAP 23.9 m DOWN 0.49 m/s DRIFT 0.00 m/s
+switch 16% 17973 kg => 16% 17971 kg [] space Rate assist Cut first PAD GAP 23.8 m DOWN 0.50 m/s DRIFT 0.00 m/s
+advice Moon RATE ASSIST Mark Cut PAD GAP 23.8 m DOWN 0.50 m/s DRIFT 0.00 m/s Tilt 0.0° Slope 0.7° ✓ Clear site Throttle 16.1% Hover 16.2% Fuel 17971 kg Manual Level Rate Auto ▾ Settle −0.5 Zero rates Pace 1× − VERTICAL -0.5 m/s EAST 0.0 m/s NORTH 0.0 m/s + Rate · tracking surface speeds Aim for 0.5 m/s down, drift below 0.5 m/s and tilt below 5°. ↑↓ vertical · ←→ east · Shift ↑↓ north. Field log · 0 samples
+still holding 16% 17971 kg => 100% 17957 kg [] space Manual Thrust PAD GAP 23.9 m UP 1.74 m/s DRIFT 0.00 m/s
+released {"power":"0%","fuel":"17957 kg","focus":"space","mode":"Manual","motion":"PAD GAP 24.3 m UP 1.25 m/s DRIFT 0.00 m/s","trim":"0.0%","hint":"Thrust","held":[],"off":false,"alt":"32.3","warp":"1×","guide":"","message":"Impact risk · Check periapsis","warning":""}
+advised {"power":"16%","fuel":"17953 kg","focus":"space","mode":"Manual","motion":"PAD GAP 25.0 m UP 0.81 m/s DRIFT 0.00 m/s","trim":"16.2%","hint":"Cut first","held":[],"off":false,"alt":"33.0","warp":"1×","guide":"","message":"Impact risk · Check periapsis","warning":""}
+switch Cut 0% 17953 kg => 0% 17953 kg [] space Manual Thrust PAD GAP 25.1 m UP 0.32 m/s DRIFT 0.00 m/s
+click ["held","Thrust"]
+after pulse 100% 17949 kg => 0% 17948 kg [] space Manual Thrust PAD GAP 25.5 m UP 0.67 m/s DRIFT 0.00 m/s
+
+--- Rate to Manual, then gamepad threshold and partial pulls ---
+2026-12-31T08:49:40.313Z webkit 95c6e484
+key held after mode {"power":"16%","fuel":"17988 kg","focus":"space","mode":"Manual","motion":"PAD GAP 25.0 m VERTICAL 0.00 m/s DRIFT 0.00 m/s","trim":"16.2%","hint":"Thrust","held":[],"off":false,"alt":"33.0","warp":"1×","guide":"","message":"Impact risk · Check periapsis","warning":""}
+still held {"power":"16%","fuel":"17982 kg","focus":"space","mode":"Manual","motion":"PAD GAP 25.0 m VERTICAL 0.00 m/s DRIFT 0.00 m/s","trim":"16.2%","hint":"Thrust","held":[],"off":false,"alt":"33.0","warp":"1×","guide":"","message":"Impact risk · Check periapsis","warning":""}
+released {"power":"16%","fuel":"17981 kg","focus":"space","mode":"Manual","motion":"PAD GAP 25.0 m VERTICAL 0.00 m/s DRIFT 0.00 m/s","trim":"16.2%","hint":"Thrust","held":[],"off":false,"alt":"33.0","warp":"1×","guide":"","message":"Impact risk · Check periapsis","warning":""}
+[[9761,"keydown","space","Space"],[9982,"click","ldManual",""],[12412,"keyup","space","Space"],[12421,"pointerup","controls","mouse"]]
+pad held after mode {"power":"16%","fuel":"17974 kg","focus":"space","mode":"Manual","motion":"PAD GAP 25.0 m VERTICAL 0.00 m/s DRIFT 0.00 m/s","trim":"16.2%","hint":"Thrust","held":[],"off":false,"alt":"33.0","warp":"1×","guide":"","message":"Impact risk · Check periapsis","warning":""}
+still held {"power":"16%","fuel":"17969 kg","focus":"space","mode":"Manual","motion":"PAD GAP 25.0 m VERTICAL 0.00 m/s DRIFT 0.00 m/s","trim":"16.2%","hint":"Thrust","held":[],"off":false,"alt":"33.0","warp":"1×","guide":"","message":"Impact risk · Check periapsis","warning":""}
+released {"power":"16%","fuel":"17968 kg","focus":"space","mode":"Manual","motion":"PAD GAP 25.0 m VERTICAL 0.00 m/s DRIFT 0.00 m/s","trim":"16.2%","hint":"Thrust","held":[],"off":false,"alt":"33.0","warp":"1×","guide":"","message":"Impact risk · Check periapsis","warning":""}
+[[14499,"click","ldManual",""],[16790,"keyup","space","Space"],[16793,"pointerup","controls","mouse"]]
+mouse held after mode {"power":"16%","fuel":"17961 kg","focus":"space","mode":"Manual","motion":"PAD GAP 25.0 m VERTICAL 0.00 m/s DRIFT 0.00 m/s","trim":"16.2%","hint":"Thrust","held":[],"off":false,"alt":"33.0","warp":"1×","guide":"","message":"Impact risk · Check periapsis","warning":""}
+still held {"power":"16%","fuel":"17957 kg","focus":"space","mode":"Manual","motion":"PAD GAP 25.0 m VERTICAL 0.00 m/s DRIFT 0.00 m/s","trim":"16.2%","hint":"Thrust","held":[],"off":false,"alt":"33.0","warp":"1×","guide":"","message":"Impact risk · Check periapsis","warning":""}
+released {"power":"16%","fuel":"17955 kg","focus":"space","mode":"Manual","motion":"PAD GAP 25.0 m VERTICAL 0.00 m/s DRIFT 0.00 m/s","trim":"16.2%","hint":"Thrust","held":[],"off":false,"alt":"33.0","warp":"1×","guide":"","message":"Impact risk · Check periapsis","warning":""}
+[[18244,"pointerdown","thrust","mouse"],[18374,"click","ldManual",""],[20257,"keyup","space","Space"],[20263,"pointerup","thrust","mouse"],[20263,"click","thrust","mouse"]]
+jitter {"power":"16%","fuel":"17979 kg","focus":"space","mode":"Rate assist","motion":"PAD GAP 24.2 m DOWN 0.48 m/s DRIFT 0.00 m/s","trim":"15.9%","hint":"Thrust","held":[],"off":false,"alt":"32.2","warp":"1×","guide":"","message":"Impact risk · Check periapsis","warning":""}
+held .065 {"power":"2%","fuel":"17978 kg","focus":"space","mode":"Manual","motion":"PAD GAP 23.9 m DOWN 1.02 m/s DRIFT 0.00 m/s","trim":"1.6%","hint":"Thrust","held":[],"off":false,"alt":"31.9","warp":"1×","guide":"","message":"Impact risk · Check periapsis","warning":"Fast descent · Rate to brake"}
+released {"power":"0%","fuel":"17978 kg","focus":"space","mode":"Manual","motion":"PAD GAP 23.8 m DOWN 1.24 m/s DRIFT 0.00 m/s","trim":"0.0%","hint":"Thrust","held":[],"off":false,"alt":"31.8","warp":"1×","guide":"","message":"Impact risk · Check periapsis","warning":"Fast descent · Rate to brake"}
+held .5 {"power":"47%","fuel":"17958 kg","focus":"space","mode":"Manual","motion":"PAD GAP 22.8 m UP 0.37 m/s DRIFT 0.00 m/s","trim":"47.4%","hint":"Thrust","held":[],"off":false,"alt":"30.8","warp":"1×","guide":"","message":"Impact risk · Check periapsis","warning":""}
+held .72 {"power":"71%","fuel":"17951 kg","focus":"space","mode":"Manual","motion":"PAD GAP 23.0 m UP 1.46 m/s DRIFT 0.00 m/s","trim":"70.5%","hint":"Thrust","held":[],"off":false,"alt":"31.0","warp":"1×","guide":"","message":"Impact risk · Check periapsis","warning":""}
+Cut while pulled 71% 17951 kg => 0% 17951 kg [] space Manual Thrust PAD GAP 23.4 m UP 0.86 m/s DRIFT 0.00 m/s
+firmer while cut {"power":"0%","fuel":"17951 kg","focus":"space","mode":"Manual","motion":"PAD GAP 23.5 m UP 0.65 m/s DRIFT 0.00 m/s","trim":"0.0%","hint":"Thrust","held":[],"off":false,"alt":"31.5","warp":"1×","guide":"","message":"Impact risk · Check periapsis","warning":""}
+light after passing neutral {"power":"4%","fuel":"17950 kg","focus":"space","mode":"Manual","motion":"PAD GAP 23.6 m DOWN 0.08 m/s DRIFT 0.00 m/s","trim":"4.2%","hint":"Thrust","held":[],"off":false,"alt":"31.6","warp":"1×","guide":"","message":"Impact risk · Check periapsis","warning":""}
+off {"power":"0%","fuel":"17950 kg","focus":"space","mode":"Manual","motion":"PAD GAP 23.6 m DOWN 0.52 m/s DRIFT 0.00 m/s","trim":"0.0%","hint":"Thrust","held":[],"off":false,"alt":"31.6","warp":"1×","guide":"","message":"Impact risk · Check periapsis","warning":""}
+
+--- Steering and slow frames ---
+2026-12-31T08:50:17.210Z webkit 95c6e484
+key held after steering {"power":"100%","fuel":"17972 kg","focus":"space","mode":"Manual","motion":"PAD GAP 25.7 m UP 3.35 m/s DRIFT 0.02 m/s","trim":"100.0%","hint":"Thrust","held":[],"off":false,"alt":"33.6","warp":"1×","guide":"","message":"Impact risk · Check periapsis","warning":""}
+released {"power":"0%","fuel":"17971 kg","focus":"space","mode":"Manual","motion":"PAD GAP 26.4 m UP 2.98 m/s DRIFT 0.02 m/s","trim":"0.0%","hint":"Thrust","held":[],"off":false,"alt":"34.4","warp":"1×","guide":"","message":"Impact risk · Check periapsis","warning":""}
+[[12003,"keydown","space","Space"],[12018,"keydown","space","KeyW"],[12640,"keyup","space","KeyW"],[12646,"keydown","space","KeyV"],[12667,"keyup","space","KeyV"],[14287,"keyup","space","Space"],[14338,"pointerup","controls","mouse"]]
+pad held after steering {"power":"61%","fuel":"17962 kg","focus":"space","mode":"Manual","motion":"PAD GAP 28.4 m UP 3.69 m/s DRIFT 0.05 m/s","trim":"61.1%","hint":"Thrust","held":[],"off":false,"alt":"36.3","warp":"1×","guide":"","message":"Impact risk · Check periapsis","warning":""}
+released {"power":"0%","fuel":"17962 kg","focus":"space","mode":"Manual","motion":"PAD GAP 29.2 m UP 3.31 m/s DRIFT 0.05 m/s","trim":"0.0%","hint":"Thrust","held":[],"off":false,"alt":"37.1","warp":"1×","guide":"","message":"Impact risk · Check periapsis","warning":""}
+[[15136,"keydown","space","KeyW"],[15327,"keyup","space","KeyW"],[15375,"keydown","space","KeyV"],[15396,"keyup","space","KeyV"],[16219,"keyup","space","Space"],[16222,"pointerup","controls","mouse"]]
+mouse held after steering {"power":"100%","fuel":"17948 kg","focus":"space","mode":"Manual","motion":"PAD GAP 31.5 m UP 5.06 m/s DRIFT 0.10 m/s","trim":"100.0%","hint":"Thrust","held":["thrust"],"off":false,"alt":"39.5","warp":"1×","guide":"","message":"Impact risk · Check periapsis","warning":""}
+released {"power":"0%","fuel":"17947 kg","focus":"space","mode":"Manual","motion":"PAD GAP 32.7 m UP 4.68 m/s DRIFT 0.10 m/s","trim":"0.0%","hint":"Thrust","held":[],"off":false,"alt":"40.6","warp":"1×","guide":"","message":"Impact risk · Check periapsis","warning":""}
+[[18159,"pointerdown","thrust","mouse"],[18262,"keydown","space","KeyW"],[18551,"keyup","space","KeyW"],[18555,"keydown","space","KeyV"],[18561,"keyup","space","KeyV"],[19009,"keyup","space","Space"],[19056,"pointerup","thrust","mouse"],[19057,"click","thrust","mouse"]]
+key tap slow frame {"power":"14%","fuel":"17989 kg","focus":"space","mode":"Rate assist","motion":"PAD GAP 24.8 m DOWN 0.35 m/s DRIFT 0.00 m/s","trim":"13.9%","hint":"Thrust","held":[],"off":false,"alt":"32.8","warp":"1×","guide":"","message":"Impact risk · Check periapsis","warning":""}
+trigger tap slow frame {"power":"15%","fuel":"17985 kg","focus":"space","mode":"Rate assist","motion":"PAD GAP 24.6 m DOWN 0.43 m/s DRIFT 0.00 m/s","trim":"15.1%","hint":"Thrust","held":[],"off":false,"alt":"32.6","warp":"1×","guide":"","message":"Impact risk · Check periapsis","warning":""}
+mouse tap slow frame {"power":"16%","fuel":"17982 kg","focus":"space","mode":"Rate assist","motion":"PAD GAP 24.4 m DOWN 0.47 m/s DRIFT 0.00 m/s","trim":"15.7%","hint":"Hold to thrust","held":[],"off":false,"alt":"32.4","warp":"1×","guide":"","message":"Impact risk · Check periapsis","warning":""}
+
+Discarded Escape trial here because the first Escape closed the tray. See panel test with Pause below.

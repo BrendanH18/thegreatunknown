@@ -21,7 +21,7 @@ async function startCoast(page: Page, automatic: boolean) {
   await button('Start tutorial').tap()
   await expect(page.locator('body')).toHaveAttribute('data-flight', 'active', { timeout: 60_000 })
   await advance(page, 8)
-  await button('Open map').tap()
+  await button('Maps').tap()
   const picker = page.locator('dialog.picker')
   if (automatic) {
     await picker.getByRole('button', { name: /^Autopilot/ }).tap()

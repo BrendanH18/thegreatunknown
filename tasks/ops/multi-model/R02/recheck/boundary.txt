@@ -1,0 +1,112 @@
+V02 recheck of 95c6e484, 2026-12-31 UTC, Boat.
+Real UI with emulated standard pad and assistive clicks. Each steady-frame run drives tests/lunar/clock.ts. Gauges are UI readings.
+
+--- Coast test, first calibration. 40 m/s tangent and 0.34 m/s radial above Enceladus ---
+2026-12-31T08:54:12.061Z webkit 95c6e484
+before {"power":"0%","fuel":"17455 kg","focus":"space","hint":"Thrust","held":[],"off":false,"alt":"3.364","warp":"1×","guide":"","message":"Flight recovered"}
+0 {"power":"0%","fuel":"17455 kg","focus":"space","hint":"Thrust","held":[],"off":false,"alt":"3.364","warp":"10×","guide":"Coast to apoapsis  ·  Coasting NEXT EVENTT− 00:00:03 WARP10× Dis­engage","message":"Autopilot engaged · steer to take over"}
+5 {"power":"0%","fuel":"17455 kg","focus":"space","hint":"Thrust","held":[],"off":false,"alt":"3.364","warp":"2×","guide":"Coast to apoapsis  ·  Coasting NEXT EVENTT− 00:00:01 WARP2× Dis­engage","message":"Autopilot engaged · steer to take over"}
+9 {"power":"0%","fuel":"17455 kg","focus":"space","hint":"Thrust","held":[],"off":false,"alt":"3.364","warp":"1×","guide":"","message":"Apoapsis at 3 km · the path meets Enceladus"}
+finished 40
+
+--- Starting each hold 36 ticks after engagement. Space, trigger, pointer ---
+2026-12-31T08:59:57.139Z webkit 95c6e484
+before {"power":"0%","fuel":"17455 kg","focus":"space","hint":"Thrust","held":[],"off":false,"alt":"3.364","warp":"1×","guide":"","message":"Flight recovered"}
+0 {"power":"0%","fuel":"17455 kg","focus":"space","hint":"Thrust","held":[],"off":false,"alt":"3.364","warp":"10×","guide":"Coast to apoapsis  ·  Coasting NEXT EVENTT− 00:00:03 WARP10× Dis­engage","message":"Autopilot engaged · steer to take over"}
+5 {"power":"0%","fuel":"17455 kg","focus":"space","hint":"Thrust","held":[],"off":false,"alt":"3.364","warp":"2×","guide":"Coast to apoapsis  ·  Coasting NEXT EVENTT− 00:00:01 WARP2× Dis­engage","message":"Autopilot engaged · steer to take over"}
+frame key [151,3.8800000000010186]
+after crossing {"power":"0%","fuel":"17455 kg","focus":"space","hint":"Thrust","held":[],"off":false,"alt":"3.364","warp":"1×","guide":"","message":"Apoapsis at 3 km · the path meets Enceladus"}
+held after switch {"power":"0%","fuel":"17455 kg","focus":"space","hint":"Thrust","held":[],"off":false,"alt":"3.364","warp":"1×","guide":"","message":"Apoapsis at 3 km · the path meets Enceladus"}
+held longer {"power":"0%","fuel":"17455 kg","focus":"space","hint":"Thrust","held":[],"off":false,"alt":"3.364","warp":"1×","guide":"","message":"Apoapsis at 3 km · the path meets Enceladus"}
+[[15908,"keydown","space","Space"]]
+release {"power":"0%","fuel":"17455 kg","focus":"space","hint":"Thrust","held":[],"off":false,"alt":"3.364","warp":"1×","guide":"","message":"Apoapsis at 3 km · the path meets Enceladus"}
+fresh press {"power":"100%","fuel":"17435 kg","focus":"space","hint":"Thrust","held":[],"off":false,"alt":"3.365","warp":"1×","guide":"","message":"Apoapsis at 3 km · the path meets Enceladus"}
+fresh release {"power":"0%","fuel":"17434 kg","focus":"space","hint":"Thrust","held":[],"off":false,"alt":"3.365","warp":"1×","guide":"","message":"Apoapsis at 3 km · the path meets Enceladus"}
+before {"power":"0%","fuel":"17455 kg","focus":"space","hint":"Thrust","held":[],"off":false,"alt":"3.364","warp":"1×","guide":"","message":"Flight recovered"}
+0 {"power":"0%","fuel":"17455 kg","focus":"space","hint":"Thrust","held":[],"off":false,"alt":"3.364","warp":"10×","guide":"Coast to apoapsis  ·  Coasting NEXT EVENTT− 00:00:03 WARP10× Dis­engage","message":"Autopilot engaged · steer to take over"}
+5 {"power":"0%","fuel":"17455 kg","focus":"space","hint":"Thrust","held":[],"off":false,"alt":"3.364","warp":"2×","guide":"Coast to apoapsis  ·  Coasting NEXT EVENTT− 00:00:01 WARP2× Dis­engage","message":"Autopilot engaged · steer to take over"}
+frame pad [91,4.520000000000437]
+after crossing {"power":"0%","fuel":"17455 kg","focus":"space","hint":"Thrust","held":[],"off":false,"alt":"3.364","warp":"1×","guide":"","message":"Apoapsis at 3 km · the path meets Enceladus"}
+held after switch {"power":"0%","fuel":"17455 kg","focus":"space","hint":"Thrust","held":[],"off":false,"alt":"3.364","warp":"1×","guide":"","message":"Apoapsis at 3 km · the path meets Enceladus"}
+held longer {"power":"0%","fuel":"17455 kg","focus":"space","hint":"Thrust","held":[],"off":false,"alt":"3.364","warp":"1×","guide":"","message":"Apoapsis at 3 km · the path meets Enceladus"}
+[]
+release {"power":"0%","fuel":"17455 kg","focus":"space","hint":"Thrust","held":[],"off":false,"alt":"3.364","warp":"1×","guide":"","message":"Apoapsis at 3 km · the path meets Enceladus"}
+fresh press {"power":"100%","fuel":"17435 kg","focus":"space","hint":"Thrust","held":[],"off":false,"alt":"3.365","warp":"1×","guide":"","message":"Apoapsis at 3 km · the path meets Enceladus"}
+fresh release {"power":"0%","fuel":"17434 kg","focus":"space","hint":"Thrust","held":[],"off":false,"alt":"3.366","warp":"1×","guide":"","message":"Apoapsis at 3 km · the path meets Enceladus"}
+before {"power":"0%","fuel":"17455 kg","focus":"space","hint":"Thrust","held":[],"off":false,"alt":"3.364","warp":"1×","guide":"","message":"Flight recovered"}
+0 {"power":"0%","fuel":"17455 kg","focus":"space","hint":"Thrust","held":[],"off":false,"alt":"3.364","warp":"10×","guide":"Coast to apoapsis  ·  Coasting NEXT EVENTT− 00:00:03 WARP10× Dis­engage","message":"Autopilot engaged · steer to take over"}
+5 {"power":"0%","fuel":"17455 kg","focus":"space","hint":"Thrust","held":[],"off":false,"alt":"3.364","warp":"2×","guide":"Coast to apoapsis  ·  Coasting NEXT EVENTT− 00:00:01 WARP2× Dis­engage","message":"Autopilot engaged · steer to take over"}
+frame mouse [118,28.140000000001237]
+after crossing {"power":"0%","fuel":"17455 kg","focus":"space","hint":"Thrust","held":[],"off":false,"alt":"3.364","warp":"1×","guide":"","message":"Apoapsis at 3 km · the path meets Enceladus"}
+held after switch {"power":"0%","fuel":"17455 kg","focus":"space","hint":"Thrust","held":[],"off":false,"alt":"3.364","warp":"1×","guide":"","message":"Apoapsis at 3 km · the path meets Enceladus"}
+held longer {"power":"0%","fuel":"17455 kg","focus":"space","hint":"Thrust","held":[],"off":false,"alt":"3.364","warp":"1×","guide":"","message":"Apoapsis at 3 km · the path meets Enceladus"}
+[[12985,"pointerdown","thrust","mouse"],[12985,"focusin","space",""]]
+release {"power":"0%","fuel":"17455 kg","focus":"space","hint":"Thrust","held":[],"off":false,"alt":"3.364","warp":"1×","guide":"","message":"Apoapsis at 3 km · the path meets Enceladus"}
+fresh press {"power":"100%","fuel":"17435 kg","focus":"space","hint":"Thrust","held":["thrust"],"off":false,"alt":"3.365","warp":"1×","guide":"","message":"Apoapsis at 3 km · the path meets Enceladus"}
+fresh release {"power":"0%","fuel":"17434 kg","focus":"space","hint":"Thrust","held":[],"off":false,"alt":"3.366","warp":"1×","guide":"","message":"Apoapsis at 3 km · the path meets Enceladus"}
+
+--- Enceladus survey, each press starts at 4.550 km with time to process before leaving 5 km ---
+2026-12-31T08:53:01.878Z webkit 95c6e484
+before {"power":"0%","fuel":"17455 kg","focus":"space","hint":"Thrust","held":[],"off":false,"alt":"3.427","warp":"1×","guide":"","message":"Flight recovered"}
+armed {"power":"0%","fuel":"17455 kg","focus":"space","hint":"Thrust","held":[],"off":false,"alt":"3.750","warp":"100×","guide":"Burn armed  ·  Coasting IGNITIONT− 00:19:14 WARP100× Abort burn","message":"Burn armed · alignment and thrust at 1×"}
+approaching 5km {"power":"0%","fuel":"17455 kg","focus":"space","hint":"Thrust","held":[],"off":false,"alt":"4.550","warp":"100×","guide":"Burn armed  ·  Coasting IGNITIONT− 00:19:05 WARP100× Abort burn","message":"Burn armed · alignment and thrust at 1×"}
+press {"power":"0%","fuel":"17455 kg","focus":"space","hint":"Thrust","held":[],"off":false,"alt":"4.868","warp":"100×","guide":"Burn armed  ·  Coasting IGNITIONT− 00:19:02 WARP100× Abort burn","message":"Burn armed · alignment and thrust at 1×"}
+passing boundary {"power":"100%","fuel":"17447 kg","focus":"space","hint":"Thrust","held":[],"off":false,"alt":"5.040","warp":"1×","guide":"","message":"Burn aborted by pilot · 153.040 m/s remaining"}
+held after switch {"power":"100%","fuel":"17430 kg","focus":"space","hint":"Thrust","held":[],"off":false,"alt":"5.070","warp":"1×","guide":"","message":"Burn aborted by pilot · 153.040 m/s remaining"}
+held longer {"power":"100%","fuel":"17416 kg","focus":"space","hint":"Thrust","held":[],"off":false,"alt":"5.097","warp":"1×","guide":"","message":"Burn aborted by pilot · 153.040 m/s remaining"}
+[[19853,"keydown","space","Space"]]
+release {"power":"0%","fuel":"17415 kg","focus":"space","hint":"Thrust","held":[],"off":false,"alt":"5.114","warp":"1×","guide":"","message":"Burn aborted by pilot · 153.040 m/s remaining"}
+fresh press {"power":"100%","fuel":"17395 kg","focus":"space","hint":"Thrust","held":[],"off":false,"alt":"5.154","warp":"1×","guide":"","message":"Burn aborted by pilot · 153.040 m/s remaining"}
+fresh release {"power":"0%","fuel":"17394 kg","focus":"space","hint":"Thrust","held":[],"off":false,"alt":"5.178","warp":"1×","guide":"","message":"Burn aborted by pilot · 153.040 m/s remaining"}
+before {"power":"0%","fuel":"17455 kg","focus":"space","hint":"Thrust","held":[],"off":false,"alt":"3.427","warp":"1×","guide":"","message":"Flight recovered"}
+armed {"power":"0%","fuel":"17455 kg","focus":"space","hint":"Thrust","held":[],"off":false,"alt":"3.750","warp":"100×","guide":"Burn armed  ·  Coasting IGNITIONT− 00:19:14 WARP100× Abort burn","message":"Burn armed · alignment and thrust at 1×"}
+approaching 5km {"power":"0%","fuel":"17455 kg","focus":"space","hint":"Thrust","held":[],"off":false,"alt":"4.550","warp":"100×","guide":"Burn armed  ·  Coasting IGNITIONT− 00:19:05 WARP100× Abort burn","message":"Burn armed · alignment and thrust at 1×"}
+press {"power":"0%","fuel":"17455 kg","focus":"space","hint":"Thrust","held":[],"off":false,"alt":"4.868","warp":"100×","guide":"Burn armed  ·  Coasting IGNITIONT− 00:19:02 WARP100× Abort burn","message":"Burn armed · alignment and thrust at 1×"}
+passing boundary {"power":"100%","fuel":"17447 kg","focus":"space","hint":"Thrust","held":[],"off":false,"alt":"5.040","warp":"1×","guide":"","message":"Burn aborted by pilot · 153.040 m/s remaining"}
+held after switch {"power":"100%","fuel":"17430 kg","focus":"space","hint":"Thrust","held":[],"off":false,"alt":"5.070","warp":"1×","guide":"","message":"Burn aborted by pilot · 153.040 m/s remaining"}
+held longer {"power":"100%","fuel":"17416 kg","focus":"space","hint":"Thrust","held":[],"off":false,"alt":"5.097","warp":"1×","guide":"","message":"Burn aborted by pilot · 153.040 m/s remaining"}
+[]
+release {"power":"0%","fuel":"17415 kg","focus":"space","hint":"Thrust","held":[],"off":false,"alt":"5.114","warp":"1×","guide":"","message":"Burn aborted by pilot · 153.040 m/s remaining"}
+fresh press {"power":"100%","fuel":"17395 kg","focus":"space","hint":"Thrust","held":[],"off":false,"alt":"5.154","warp":"1×","guide":"","message":"Burn aborted by pilot · 153.040 m/s remaining"}
+fresh release {"power":"0%","fuel":"17394 kg","focus":"space","hint":"Thrust","held":[],"off":false,"alt":"5.178","warp":"1×","guide":"","message":"Burn aborted by pilot · 153.040 m/s remaining"}
+before {"power":"0%","fuel":"17455 kg","focus":"space","hint":"Thrust","held":[],"off":false,"alt":"3.427","warp":"1×","guide":"","message":"Flight recovered"}
+armed {"power":"0%","fuel":"17455 kg","focus":"space","hint":"Thrust","held":[],"off":false,"alt":"3.750","warp":"100×","guide":"Burn armed  ·  Coasting IGNITIONT− 00:19:14 WARP100× Abort burn","message":"Burn armed · alignment and thrust at 1×"}
+approaching 5km {"power":"0%","fuel":"17455 kg","focus":"space","hint":"Thrust","held":[],"off":false,"alt":"4.550","warp":"100×","guide":"Burn armed  ·  Coasting IGNITIONT− 00:19:05 WARP100× Abort burn","message":"Burn armed · alignment and thrust at 1×"}
+
+For pointer coverage see the following run with the tray reopened after Orbit.
+
+--- Same survey, hold starts at 4.868 km. Space, trigger, pointer. Frame gives callback latency and frame timestamp minus press timestamp in ms. ---
+2026-12-31T09:00:52.815Z webkit 95c6e484
+before {"power":"0%","fuel":"17455 kg","focus":"space","hint":"Thrust","held":[],"off":false,"alt":"3.427","warp":"1×","guide":"","message":"Flight recovered"}
+armed {"power":"0%","fuel":"17455 kg","focus":"space","hint":"Thrust","held":[],"off":false,"alt":"3.750","warp":"100×","guide":"Burn armed  ·  Coasting IGNITIONT− 00:19:14 WARP100× Abort burn","message":"Burn armed · alignment and thrust at 1×"}
+approaching 5km {"power":"0%","fuel":"17455 kg","focus":"space","hint":"Thrust","held":[],"off":false,"alt":"4.868","warp":"100×","guide":"Burn armed  ·  Coasting IGNITIONT− 00:19:02 WARP100× Abort burn","message":"Burn armed · alignment and thrust at 1×"}
+frame key [188,12.800000000001091]
+after crossing {"power":"0%","fuel":"17455 kg","focus":"space","hint":"Thrust","held":[],"off":false,"alt":"7.367","warp":"100×","guide":"Burn armed  ·  Coasting IGNITIONT− 00:18:35 WARP100× Abort burn","message":"Burn armed · alignment and thrust at 1×"}
+held after switch {"power":"0%","fuel":"17455 kg","focus":"space","hint":"Thrust","held":[],"off":false,"alt":"10.1","warp":"100×","guide":"Burn armed  ·  Coasting IGNITIONT− 00:18:05 WARP100× Abort burn","message":"Burn armed · alignment and thrust at 1×"}
+held longer {"power":"0%","fuel":"17455 kg","focus":"space","hint":"Thrust","held":[],"off":false,"alt":"12.4","warp":"100×","guide":"Burn armed  ·  Coasting IGNITIONT− 00:17:39 WARP100× Abort burn","message":"Burn armed · alignment and thrust at 1×"}
+[[12895,"keydown","space","Space"]]
+release {"power":"0%","fuel":"17455 kg","focus":"space","hint":"Thrust","held":[],"off":false,"alt":"13.9","warp":"100×","guide":"Burn armed  ·  Coasting IGNITIONT− 00:17:22 WARP100× Abort burn","message":"Burn armed · alignment and thrust at 1×"}
+fresh press {"power":"100%","fuel":"17435 kg","focus":"space","hint":"Thrust","held":[],"off":false,"alt":"14.0","warp":"1×","guide":"","message":"Burn aborted by pilot · 153.040 m/s remaining"}
+fresh release {"power":"0%","fuel":"17434 kg","focus":"space","hint":"Thrust","held":[],"off":false,"alt":"14.0","warp":"1×","guide":"","message":"Burn aborted by pilot · 153.040 m/s remaining"}
+before {"power":"0%","fuel":"17455 kg","focus":"space","hint":"Thrust","held":[],"off":false,"alt":"3.427","warp":"1×","guide":"","message":"Flight recovered"}
+armed {"power":"0%","fuel":"17455 kg","focus":"space","hint":"Thrust","held":[],"off":false,"alt":"3.750","warp":"100×","guide":"Burn armed  ·  Coasting IGNITIONT− 00:19:14 WARP100× Abort burn","message":"Burn armed · alignment and thrust at 1×"}
+approaching 5km {"power":"0%","fuel":"17455 kg","focus":"space","hint":"Thrust","held":[],"off":false,"alt":"4.868","warp":"100×","guide":"Burn armed  ·  Coasting IGNITIONT− 00:19:02 WARP100× Abort burn","message":"Burn armed · alignment and thrust at 1×"}
+frame pad [110,22.220000000001164]
+after crossing {"power":"0%","fuel":"17455 kg","focus":"space","hint":"Thrust","held":[],"off":false,"alt":"7.367","warp":"100×","guide":"Burn armed  ·  Coasting IGNITIONT− 00:18:35 WARP100× Abort burn","message":"Burn armed · alignment and thrust at 1×"}
+held after switch {"power":"0%","fuel":"17455 kg","focus":"space","hint":"Thrust","held":[],"off":false,"alt":"10.1","warp":"100×","guide":"Burn armed  ·  Coasting IGNITIONT− 00:18:05 WARP100× Abort burn","message":"Burn armed · alignment and thrust at 1×"}
+held longer {"power":"0%","fuel":"17455 kg","focus":"space","hint":"Thrust","held":[],"off":false,"alt":"12.4","warp":"100×","guide":"Burn armed  ·  Coasting IGNITIONT− 00:17:39 WARP100× Abort burn","message":"Burn armed · alignment and thrust at 1×"}
+[]
+release {"power":"0%","fuel":"17455 kg","focus":"space","hint":"Thrust","held":[],"off":false,"alt":"13.9","warp":"100×","guide":"Burn armed  ·  Coasting IGNITIONT− 00:17:22 WARP100× Abort burn","message":"Burn armed · alignment and thrust at 1×"}
+fresh press {"power":"100%","fuel":"17435 kg","focus":"space","hint":"Thrust","held":[],"off":false,"alt":"14.0","warp":"1×","guide":"","message":"Burn aborted by pilot · 153.040 m/s remaining"}
+fresh release {"power":"0%","fuel":"17434 kg","focus":"space","hint":"Thrust","held":[],"off":false,"alt":"14.0","warp":"1×","guide":"","message":"Burn aborted by pilot · 153.040 m/s remaining"}
+before {"power":"0%","fuel":"17455 kg","focus":"space","hint":"Thrust","held":[],"off":false,"alt":"3.427","warp":"1×","guide":"","message":"Flight recovered"}
+armed {"power":"0%","fuel":"17455 kg","focus":"space","hint":"Thrust","held":[],"off":false,"alt":"3.750","warp":"100×","guide":"Burn armed  ·  Coasting IGNITIONT− 00:19:14 WARP100× Abort burn","message":"Burn armed · alignment and thrust at 1×"}
+approaching 5km {"power":"0%","fuel":"17455 kg","focus":"space","hint":"Thrust","held":[],"off":false,"alt":"4.868","warp":"100×","guide":"Burn armed  ·  Coasting IGNITIONT− 00:19:02 WARP100× Abort burn","message":"Burn armed · alignment and thrust at 1×"}
+frame mouse [82,6.940000000000509]
+after crossing {"power":"0%","fuel":"17455 kg","focus":"space","hint":"Thrust","held":[],"off":false,"alt":"7.367","warp":"100×","guide":"Burn armed Coasting IGNITION T− 00:18:35 WARP 100× Abort burn","message":"Burn armed · alignment and thrust at 1×"}
+held after switch {"power":"0%","fuel":"17455 kg","focus":"space","hint":"Thrust","held":[],"off":false,"alt":"10.1","warp":"100×","guide":"Burn armed Coasting IGNITION T− 00:18:05 WARP 100× Abort burn","message":"Burn armed · alignment and thrust at 1×"}
+held longer {"power":"0%","fuel":"17455 kg","focus":"space","hint":"Thrust","held":[],"off":false,"alt":"12.4","warp":"100×","guide":"Burn armed Coasting IGNITION T− 00:17:39 WARP 100× Abort burn","message":"Burn armed · alignment and thrust at 1×"}
+[[13977,"pointerdown","thrust","mouse"],[13981,"focusin","space",""]]
+release {"power":"0%","fuel":"17455 kg","focus":"space","hint":"Thrust","held":[],"off":false,"alt":"13.9","warp":"100×","guide":"Burn armed Coasting IGNITION T− 00:17:22 WARP 100× Abort burn","message":"Burn armed · alignment and thrust at 1×"}
+fresh press {"power":"100%","fuel":"17435 kg","focus":"space","hint":"Thrust","held":["thrust"],"off":false,"alt":"14.0","warp":"1×","guide":"","message":"Burn aborted by pilot · 153.040 m/s remaining"}
+fresh release {"power":"0%","fuel":"17434 kg","focus":"space","hint":"Thrust","held":[],"off":false,"alt":"14.0","warp":"1×","guide":"","message":"Burn aborted by pilot · 153.040 m/s remaining"}

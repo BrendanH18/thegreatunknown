@@ -323,7 +323,7 @@ function continueReturn(ground: ReturnType<typeof earthGround>, live: Live) {
       t.pause(false)
     } else if (action === 'descend' || action === 'climb' || action === 'defer') {
       if (ship.fuel - reserve < (action === 'climb' ? 1500 : 5000)) {
-        finish('refused', 'Insufficient fuel reserve for this maneuver')
+        finish('refused', 'Insufficient fuel reserve for this manoeuvre')
         return false
       }
       if (action === 'climb') climb()

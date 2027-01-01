@@ -45,6 +45,23 @@ settings or store knowledge in agent memory.
   fixed across a large group of subagents and Claude to review all
   changes. Stage the work as for the polish pass. Recheck the combined
   game, the new tests and every subsequent correction.
+* For the 30 December multi-model pass, the owner wants another staged
+  review, repair and recheck of the whole game, shared between Claude
+  Opus 5.6, Codex GPT-6.3 Astra at xhigh and Gemini Neon at medium. In T3
+  use `claudeAgent` / `claude-opus-5-6` with `effort=high`, `codex` /
+  `gpt-6.3-astra` with `reasoningEffort=xhigh` and `antigravity` /
+  `gemini-4-neon` with `thought_level=medium`. All three review and
+  repair in this pass. A different model reviews each repair, and Opus
+  gives the combined sign-off. Follow tasks/ops/multi-model.md.
+* For the player-experience review of 31 December, the owner asked for many
+  more agents and more load. Run it as a large swarm, beyond seven reviewers
+  at once and the usual load limit. Keep the memory, swap and disk checks.
+  Follow tasks/ops/multi-model/experience/SWARM.md.
+* The owner approved building the seven fixes at the top of that review's
+  report on 31 December. Codex GPT-6.3 Astra builds them, Claude Opus 5.6
+  High reviews each one and the combined game. Follow
+  tasks/ops/multi-model/fixes/BUILD.md. Show the owner the result before
+  publishing anything.
 * Except for the GPU work below, every project command runs on Boat, including
   installs, linters, builds, tests, servers, browsers, profiling, data generation
   and CI. Use ops/BOAT.md and ops/SANDBOXES.md. Start each fork with an
@@ -139,6 +156,9 @@ settings or store knowledge in agent memory.
   Resume the latest flight on ordinary entry. Show location, survey
   progress and the real save date when known. Preserve older saves and
   keep special launch links independent of resume.
+* The homepage's **Try a Moon landing** link opens the landing directly and
+  skips the first-flight briefing. The owner accepted this exception on
+  31 December 2026. Offer the lesson when that guest first reaches Earth.
 * Use the Earth hero and the canonical root address for social previews
   of the homepage and game. Keep both pages installable, with a standalone
   launch into `/play`, the horizon icon and the dark `#070b11` theme.

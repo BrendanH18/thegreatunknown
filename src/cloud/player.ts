@@ -9,9 +9,16 @@ import {
 import { createPlayerArchive, transferDetails } from '../game/archive'
 import { recoverySlot } from '../game/autosave'
 import type { SaveDetails } from '../game/saveDetails'
-import { ArchiveConflict, conflict } from '../game/archiveStorage'
+import {
+  absent,
+  ArchiveConflict,
+  conflict,
+  connections,
+  isRow,
+  transact,
+} from '../game/archiveStorage'
 import { firstOrbit, guestOrbit } from '../game/firstOrbit'
-import type { SyncState } from '../game/archiveSync'
+import { baseKey, queueSave, type SyncState } from '../game/archiveSync'
 import {
   accountLinks,
   configuration,
@@ -144,9 +151,61 @@ export function createPlayer(openWorld: OpenTransferWorld) {
     return true
   }
 
+  // The restore replaced the slot while its old PUT was still in flight.
+  // Only after that exact PUT is visible, publish the verified restore on
+  // top of it. An unrelated cloud change must still follow normal review.
+  async function requeueRestore(mode: Mode, state: SyncState, head: CloudSave) {
+    if (!namespace || !state.base) conflict()
+    const slot = await player.transfer.summary(mode, signal)
+    if (slot.revision !== state.revision) conflict()
+    const queued = await transact(
+      connections(namespace),
+      mode,
+      signal,
+      { write: true, track: mode, copy: baseKey(mode) },
+      (row, store, revision, base) => {
+        checkPlayer()
+        if (base !== state.base || revision !== slot.revision || !isRow(row)) conflict()
+        store.put(head.id, baseKey(mode))
+        queueSave(store, row, slot, {
+          ...(slot.savedAt && { savedAt: slot.savedAt }),
+          ...(slot.preview && { preview: slot.preview }),
+        })
+      },
+    )
+    if (queued === absent) conflict()
+    return log.state(mode, signal)
+  }
+
   // Only a verified device write queues an upload. Automatic resume can
   // follow a newer cloud version at launch, never mid-flight.
   async function sync(remote: ReturnType<typeof remoteSaves>) {
+    async function confirmedUpload(mode: Mode, state: SyncState, head: CloudSave) {
+      const sent = await log.sent(mode, state, head.digest, signal)
+      if (!sent?.pending) return
+      // The head has advanced past the original precondition. Replaying
+      // that request returns its existing receipt or a conflict. Identical
+      // flight bytes alone could be an import from a different device.
+      const bytes = await remote.download(mode, head, signal)
+      try {
+        const receipt = await remote.upload(
+          mode,
+          { bytes, digest: head.digest },
+          sent.base,
+          sent.pending.request,
+          signal,
+          sent.pending,
+        )
+        if (receipt.id === head.id) return sent
+      } catch (error) {
+        if (!(error instanceof StaleSave)) throw error
+        await log.refused(mode, sent.pending.request, signal)
+      }
+    }
+
+    // A concurrent restore can discover expiry while this pass is waiting.
+    // Only a fresh pass can repopulate the signed-out pilot's history.
+    const expired = () => signal.aborted || status === 'signIn'
     try {
       checkPlayer()
       // A reachable game origin can still have navigator.onLine === false
@@ -156,6 +215,7 @@ export function createPlayer(openWorld: OpenTransferWorld) {
       if (status !== 'offline') update('checking')
       const list = await remote.list(signal)
       checkPlayer()
+      if (expired()) return
       // A successful list confirms the connection, even when a slow
       // upload still needs a receipt before we can say "up to date".
       if (status === 'offline') update('checking')
@@ -163,6 +223,7 @@ export function createPlayer(openWorld: OpenTransferWorld) {
       if (again === 'routine') again = undefined
       const issues = new Map<Mode, Attention>()
       let failure: Error | undefined
+      let checkFailure: Error | undefined
       for (const mode of saveModes) {
         const head = list[mode][0]
         let state: SyncState
@@ -179,23 +240,30 @@ export function createPlayer(openWorld: OpenTransferWorld) {
           issues.set(mode, 'missing')
           continue
         }
-        if (!state.pending) {
-          if (head && head.id !== state.base) issues.set(mode, 'available')
-          continue
-        }
-        if (head?.digest !== state.pending.digest && (head?.id ?? null) !== state.base) {
-          const previous = head && (await log.sent(mode, state, head.digest, signal))
-          if (!previous) {
-            issues.set(mode, 'conflict')
+        if (head && head.id !== state.base && head.digest !== state.pending?.digest) {
+          let previous: SyncState | undefined
+          try {
+            if (state.base || state.pending) previous = await confirmedUpload(mode, state, head)
+          } catch (error) {
+            signal.throwIfAborted()
+            if (error instanceof SessionChanged || error instanceof RateLimit) throw error
+            // A single unreadable file must not block uploads for other
+            // flights. Preserve the restore and retry after publishing the list.
+            issues.set(mode, state.pending ? 'conflict' : 'inspect')
+            checkFailure ??= error as Error
             continue
           }
-          // A newer local autosave superseded an upload whose response
-          // was lost. Advance its parent and keep the newest row queued.
-          state = await log.acknowledge(mode, previous, head.id, signal)
-          if (!state.pending) continue
+          if (!previous) {
+            issues.set(mode, state.pending ? 'conflict' : 'available')
+            continue
+          }
+          // Keep a newer autosave queued or republish the verified restore.
+          state = state.pending
+            ? await log.acknowledge(mode, previous, head.id, signal)
+            : await requeueRestore(mode, state, head)
         }
         // Still compare the remaining modes after one upload fails.
-        if (failure) continue
+        if (!state.pending || failure) continue
         const row = await player.transfer
           .queued(mode, state, signal)
           .catch(async (error: unknown) => {
@@ -243,9 +311,11 @@ export function createPlayer(openWorld: OpenTransferWorld) {
         }
       }
       checkPlayer()
+      if (expired()) return
       history = list
       attention = issues
       if (failure) throw failure
+      if (checkFailure) throw checkFailure
       retryMs = 5000
       const priority = (['conflict', 'inspect', 'missing', 'available'] as const).find((kind) =>
         saveModes.some((mode) => issues.get(mode) === kind),
@@ -255,7 +325,7 @@ export function createPlayer(openWorld: OpenTransferWorld) {
       if (again === 'routine' && deferRoutine()) again = undefined
       update(priority ?? (again || deferred ? 'pending' : 'synced'))
     } catch (error) {
-      if (signal.aborted) return
+      if (expired()) return
       if (error instanceof SessionChanged) {
         signedOut()
         return
@@ -415,7 +485,10 @@ export function createPlayer(openWorld: OpenTransferWorld) {
         revision: state.revision,
         async apply(s) {
           checkPlayer()
-          const bytes = await remote.download(mode, save, s)
+          const bytes = await remote.download(mode, save, s).catch((error: unknown) => {
+            if (error instanceof SessionChanged) signedOut()
+            throw error
+          })
           checkPlayer()
           const savedAt = flightDate(save)
           return player.transfer.replace(mode, state, bytes, openWorld, s, {

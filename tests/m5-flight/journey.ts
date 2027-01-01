@@ -54,7 +54,7 @@ test('Sandbox seed 0 · resume at a binary, reload the autosave and fly home', a
     await capture(stage, { kg, submitted })
   }
   async function galaxy(here: string) {
-    await choose('Open map')
+    await choose('Maps')
     await choose(/^Galaxy/)
     await expect(atlas.locator('.sampleBar span')).toContainText('4049 local', survey)
     await expect(id).toHaveText(here + ' · Here')
@@ -187,7 +187,7 @@ test('Sandbox seed 0 · resume at a binary, reload the autosave and fly home', a
     await choose('Load flight')
     await checkFlight(primary, 17833, 'loaded')
 
-    await choose('Open map')
+    await choose('Maps')
     await choose(/^System/)
     const system = page.getByRole('dialog', { name: 'System chart' })
     await system.getByRole('searchbox').fill(primary + '/binary/b')

@@ -1,0 +1,50 @@
+import { it } from 'vitest'
+import { solarSystem } from '../src/universe'
+import { openVoyage } from '../tests/fixtures/voyage'
+import { fieldWorld, surveyWorld } from '../src/core/missions'
+import { needsReturnPlan } from '../src/game/missionOffers'
+import { flightReliefBound } from '../src/planet/flightGround'
+import { dragFactor } from '../src/physics/air'
+import { engineExhaust, thrust } from '../src/ship/burn'
+const from = +process.env.FROM!, to = +process.env.TO!
+// Vertical climb, throttle holding airspeed at k x local drag=weight speed (Goddard). Best k. Returns kg left at the air's top and the dv still needed for a circular orbit there.
+function climb(b: any, level: number, k: number, fuel = 18000, h0 = 0, sc = 1.05) {
+  const c = engineExhaust(level), a = b.atmosphere, dt = 0.05
+  let h = h0, v = 0, m = 6000 + fuel
+  for (let t = 0; t < 6000; t += dt) {
+    const rho = h < a.top ? a.density * Math.exp(-Math.max(0, h) / a.scaleHeight) : 0
+    const g = b.mu / (b.radius + h) ** 2, u = dragFactor(rho, 1) // drag = u v^2
+    if (rho === 0) return { left: m - 6000, v, h }
+    const need = Math.sqrt(2 * b.mu * (1 / (b.radius + h) - 1 / (b.radius + a.top)))
+    const vt = Math.min(Math.sqrt(m * g / u) * k, need * sc)
+    let F = v < vt ? Math.min(thrust, m * g + u * v * v + m * (vt - v) / dt) : v < vt * 1.001 ? m * g + u * v * v : 0
+    if (m - 6000 < F / c * dt) F = 0
+    m -= F / c * dt
+    v += (F / m - g - u * v * Math.abs(v) / m) * dt; h += v * dt
+    if (h < h0 - 1 || (F === 0 && v <= 0)) return null
+  }
+  return null
+}
+export function best(b: any, level: number, fuel?: number) { let r: any = null; for (const sc of [1, 1.02, 1.05, 1.1, 1.2, 1.4]) for (const k of [0.6, 0.8, 1, 1.2, 1.5, 2, 3, 5, 100]) { const x = climb(b, level, k, fuel, 0, sc); if (x && (!r || x.left > r.left)) r = { ...x, k, sc } } return r }
+it('air', async () => {
+  if (from === 0) for (const b of solarSystem().bodies.filter((b: any) => b.atmosphere && ['earth','titan','mars'].includes(b.id))) {
+    const f: any = { primary: { body: b }, reliefBound: flightReliefBound(b), ship: { dryMass: 6000 } }
+    if (b.id === 'titan') for (const l of [0, 3]) for (const fuel of [18000, 17000, 16000, 15000, 14000]) { const x = best(b, l, fuel); console.log('>> titan engine', l, 'tank', fuel, x ? 'top of air with ' + (x.left | 0) + ' kg, dv ' + (engineExhaust(l) * Math.log(1 + x.left / 6000) | 0) : 'never leaves the air') }
+    console.log('>> SOL', b.id, JSON.stringify(b.atmosphere), 'field', fieldWorld(b), 'plan', needsReturnPlan(f), [0, 1, 2, 3].map((l) => { const x = best(b, l); return x ? 'L' + l + ':' + (x.left | 0) + 'kg k' + x.k + '/' + x.sc + ' dv' + (engineExhaust(l) * Math.log(1 + x.left / 6000) | 0) : 'L' + l + ':NO' }).join(' '), 'vcirc', Math.sqrt(b.mu / (b.radius + (b.atmosphere as any).top)) | 0)
+  }
+  let field = 0, air = 0, offered = 0, stuck = 0, noOrbit = 0, thick = 0; const ex: any[] = [], seeds = new Set()
+  const end = Date.now() + 45000; let seed = from
+  for (; seed < to && Date.now() < end; seed++) {
+    const v = await openVoyage('unknown', seed, new AbortController().signal)
+    for (const b of v.system(v.home).bodies.filter(fieldWorld) as any[]) {
+      field++; if (!b.atmosphere) continue; air++
+      const f: any = { primary: { body: b }, reliefBound: flightReliefBound(b), ship: { dryMass: 6000 } }
+      if (needsReturnPlan(f)) continue
+      offered++; if (b.atmosphere.density > 0.02) thick++
+      const x = best(b, 0), orb = Math.sqrt(b.mu / (b.radius + b.atmosphere.top))
+      if (!x) { stuck++; seeds.add(seed); if (ex.length < 8) ex.push([seed, b.id, b.atmosphere.density.toFixed(2), b.kind]) } else if (engineExhaust(0) * Math.log(1 + x.left / 6000) < orb) noOrbit++
+    }
+    v.dispose()
+  }
+  console.log('>> UNK', JSON.stringify({ from, to: seed, field, air, offered, thick, stuck, noOrbit, seeds: seeds.size, ex }))
+}, 70000)

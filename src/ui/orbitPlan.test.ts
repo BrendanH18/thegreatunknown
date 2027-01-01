@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { assess, cost, delay, edit, inspect, problem } from './orbitPlan'
+import type { GravitySource } from '../core/contracts'
+import { assess, cost, delay, edit, inspect, pathDanger, problem, uncovered } from './orbitPlan'
 
 const point = (time: number, frameId = 'earth') => ({
   time,
@@ -94,5 +95,67 @@ describe('Orbit planner', () => {
       expect(problem(plan, 1, 3, 9)).toBeTruthy()
     expect(problem([burn(2), burn(2)], 1, 3, 10)).toBe('Choose distinct future times.')
     expect(delay(235124.4)).toBe('+65:18:44')
+  })
+  it('keeps a covered burn ready when only a later one is beyond the forecast', () => {
+    const plan = [burn(30), burn(9999)]
+    const ending = (reason: string, impulses = 1) =>
+      ({ ...ready, state: 'truncated', reason, impulses }) as const
+    for (const limit of ['pointLimit', 'timeLimit']) {
+      const result = assess(ending(limit), path, plan, 0, 'earth')
+      expect(result.ready).toBe(true)
+      expect(result.summary).toBe('Partial path · 1 of 2 burns covered · Forecast limit reached')
+      expect(uncovered(ending(limit), 2)).toBe('Forecast ends before burn 2')
+    }
+    for (const reason of ['surface', 'precision']) {
+      const result = assess(ending(reason), path, plan, 0, 'earth')
+      expect(result.ready).toBe(false)
+      expect(result.summary).not.toContain(reason)
+    }
+    expect(uncovered(ending('surface'), 2)).toBe('Path reaches the ground before burn 2')
+    expect(assess(ending('pointLimit', 0), [point(0), point(90)], plan, 0, 'earth').ready).toBe(
+      false,
+    )
+    expect(uncovered(ending('pointLimit', 0), 2)).toBe('Forecast ends before burn 1')
+    expect(uncovered(ready, 1)).toBe('')
+    const full = { ...ready, reason: 'horizon · ballistic, no drag' }
+    expect(assess(full, path, [burn(30)], 0, 'earth').summary).toBe(
+      'Forecast ready · 1 of 1 burns covered · ballistic, no drag',
+    )
+  })
+  it('warns of ground and air on the path without holding up the burn', () => {
+    const body = { id: 'earth', name: 'Earth', radius: 6.371e6, atmosphere: { top: 140_000 } }
+    const sources = [{ body }] as unknown as GravitySource[]
+    const plan = [burn(30)]
+    const at = (time: number, height: number) => ({
+      ...point(time),
+      position: { x: 6.371e6 + height, y: 0, z: 0 },
+    })
+    const safe = [at(0, 400e3), at(30, 400e3), at(30, 400e3), at(90, 150e3)]
+    const high = { ...ready, reason: 'horizon · ballistic, no drag' }
+    expect(pathDanger(high, safe, sources)).toBe('')
+    expect(assess(high, safe, plan, 0, 'earth', '').summary).toContain('Forecast ready')
+    const air = [...safe, at(120, 90e3)]
+    expect(pathDanger(high, air, sources)).toMatch(/^Air entry risk .*Earth/)
+    const ground = { ...ready, reason: 'surface · ballistic, no drag' }
+    const danger = pathDanger(ground, [...air, at(150, 0)], sources)
+    expect(danger).toBe('Impact risk · Path reaches the ground on Earth')
+    const result = assess(ground, [...air, at(150, 0)], plan, 0, 'earth', danger)
+    expect(result.summary).toBe(danger + ' · 1 of 1 burns covered · ballistic, no drag')
+    expect(result.ready).toBe(true)
+    expect(pathDanger({ ...ground, state: 'computing' }, air, sources)).toBe('')
+    expect(pathDanger(undefined, air, sources)).toBe('')
+  })
+  it('reads long delays in days', () => {
+    expect(delay(359_999)).toBe('+99:59:59')
+    expect(delay(9_999_999)).toBe('+115 d 17:46:39')
+    expect(delay(1e308)).toBe('over 100 years')
+  })
+  it('says how much of the budget a plan has to leave for steering', () => {
+    const plan = [{ ...burn(2), normal: 0, radial: 480 }]
+    expect(problem(plan, 1, 3, 500)).toBe('')
+    expect(problem(plan, 1, 3, 505, 25)).toBe('')
+    expect(problem(plan, 1, 3, 500, 25)).toBe(
+      'Plan exceeds available Δv · keeps 25 m/s for steering',
+    )
   })
 })

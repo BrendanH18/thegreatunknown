@@ -1,0 +1,109 @@
+99c63a6c browser traces · controlled 60 Hz lunar clock. Standard Moon practice at 15 N 112 E, seed 1.
+Short rows are tick, landing mode, gap, fuel, power, guidance, mission, deck pilot message,
+deck note, dialog, save status and menu. Ignore hidden landing mode/gap when the deck is
+closed. Use guidance clearance in flight. Soft hyphens are from the UI.
+50, up and 500 runs are Execute with flight focused, Disengage, Execute again.
+18000 runs are B (early, hover, again and up), Observatory (sky), B with the deck open,
+and a direct change from hover to Climb to orbit. Save is a rendered menu in the 390 run.
+In the atlas runs 'steady' is a fresh quote at the hover. 'after' is a separate diagnostic
+after deliberately pressing X. No jump was submitted. Upgrades are a local Exploration
+test slot with the Moon 15 km ship and 450 s engine. No account or purchase service used.
+
+BEGIN practice-50-390 webkit 2026-12-31T13:52:59.496Z
+offer [false,"turn to a circular orbit How it flies Hover at 50 m Flight legs Hover 50 m above the ground for about 49 min · then only fuel for the climb back is left Δv with margins 2,064 of 6,729 m/s Est. arrival T+ 9 s Engage Steer at any time to take over"]
+engage [66,"Manual","25.0","17981 kg","62%","Hover at 50 m · Descent · Approach CLEARANCE 33.5 m VERTICAL 2.46 m/s LATERAL 0.00 m/s Dis­engage","FLIGHT LOG Autopilot engaged · steer to take over",null,null,null,"Autosave paused",null]
+arrived [590,"Manual","25.0","17922 kg","15%","Hover at 50 m · Descent · Hover 50 M CLEARANCE 49.7 m VERTICAL 0.16 m/s LATERAL 0.00 m/s Dis­engage",null,null,null,null,"Autosave paused",null]
+advice [600,"Manual","25.0","17921 kg","15%","Hover at 50 m · Descent · Hover 50 M CLEARANCE 49.7 m VERTICAL 0.15 m/s LATERAL 0.00 m/s Dis­engage","FLIGHT LOG The autopilot is flying · Disengage to fly your own burn",null,null,null,"Autosave paused",null]
+button Dis­engage
+disengaged [610,"Manual","25.0","17921 kg","0%",null,"FLIGHT WARNING Impact risk · Thrust off",null,null,null,"Autosave paused",null]
+retry [620,"Manual","25.0","17921 kg","0%",null,"FLIGHT WARNING Impact risk · Thrust off",null,null,null,"Autosave paused",null]
+fall [1054,"Manual","25.0","17921 kg","0%",null,"",null,null,null,"Autosave paused",""]
+end DAMP AGL 7.94 m SPEED 12.5 m/s FUEL 17921 kg 300 K · Vacuum Shield 24.0 kg · Hull 0% Hull lost Rates › Hull lost Controls TARGET Moon Frame To centre 1738 km Height over mean radius 881.3 m Scan In range · 0–4000 km Autosave paused MOON · HULL 0% Flight ended Hard landing · check speed, drift and tilt Try again Restart above the same Moon landing site with a fresh ship and journal. New flight
+BEGIN practice-up-390 webkit 2026-12-31T13:53:09.651Z
+offer [false,"e ground Climb to orbit Return to a circular orbit Altitude km 20 to 31,384 km How it flies Climb to 100 km Flight legs Circular orbit at 100 km Δv with margins 1,779 of 6,729 m/s Est. arrival T+ 33 min 02 s Engage Steer at any time to take over"]
+engage [66,"Manual","25.0","17977 kg","100%","Climb to 100 km · Climb to orbit · Rise CLEARANCE 33.6 m VERTICAL 3.21 m/s LATERAL 0.00 m/s Dis­engage","FLIGHT LOG Autopilot engaged · steer to take over",null,null,null,"Autosave paused",null]
+arrived [86,"Manual","25.0","17961 kg","100%","Climb to 100 km · Climb to orbit · Rise CLEARANCE 35.2 m VERTICAL 6.01 m/s LATERAL 0.00 m/s Dis­engage","FLIGHT LOG Autopilot engaged · steer to take over",null,null,null,"Autosave paused",null]
+advice [96,"Manual","25.0","17952 kg","100%","Climb to 100 km · Climb to orbit · Rise CLEARANCE 36.3 m VERTICAL 7.41 m/s LATERAL 0.00 m/s Dis­engage","FLIGHT LOG The autopilot is flying · Disengage to fly your own burn",null,null,null,"Autosave paused",null]
+button Dis­engage
+disengaged [106,"Manual","25.0","17951 kg","0%",null,"FLIGHT WARNING Impact risk · Thrust off",null,null,null,"Autosave paused",null]
+retry [116,"Manual","25.0","17951 kg","0%",null,"FLIGHT WARNING Impact risk · Thrust off",null,null,null,"Autosave paused",null]
+fall [746,"Manual","25.0","17951 kg","0%",null,"FLIGHT WARNING Impact risk · Thrust off",null,null,null,"Autosave paused",null]
+end Sound off Enable Fly silent TIME WARP 1× Maps Flights FLIGHT WARNING Impact risk · Thrust off THROTTLE 0% MOON DAMP AGL 23.1 m SPEED 11.0 m/s FUEL 17951 kg 300 K · Vacuum Shield 24.0 kg · Hull 100% Rates › Controls TARGET Moon Frame To centre 1738 km Height over mean radius 896.5 m Scan In range · 0–4000 km Autosave paused
+BEGIN practice-500-390 webkit 2026-12-31T13:53:16.990Z
+offer [false,"n to a circular orbit How it flies Hover at 500 m Flight legs Hover 500 m above the ground for about 48 min · then only fuel for the climb back is left Δv with margins 2,108 of 6,729 m/s Est. arrival T+ 37 s Engage Steer at any time to take over"]
+engage [66,"Manual","25.0","17979 kg","90%","Hover at 500 m · Descent · Approach CLEARANCE 33.5 m VERTICAL 2.83 m/s LATERAL 0.00 m/s Dis­engage","FLIGHT LOG Autopilot engaged · steer to take over",null,null,null,"Autosave paused",null]
+arrived [2254,"Manual","25.0","17702 kg","15%","Hover at 500 m · Descent · Hover 500 M CLEARANCE 499.7 m VERTICAL 0.16 m/s LATERAL 0.00 m/s Dis­engage",null,null,null,null,"Autosave paused",null]
+advice [2264,"Manual","25.0","17700 kg","15%","Hover at 500 m · Descent · Hover 500 M CLEARANCE 499.7 m VERTICAL 0.15 m/s LATERAL 0.00 m/s Dis­engage","FLIGHT LOG The autopilot is flying · Disengage to fly your own burn",null,null,null,"Autosave paused",null]
+button Dis­engage
+disengaged [2274,"Manual","25.0","17700 kg","0%",null,"FLIGHT LOG Autopilot off · you have control · falling from 500 m",null,null,null,"Autosave paused",null]
+retry [2284,"Manual","25.0","17700 kg","0%",null,"FLIGHT LOG Plan a burn in Orbit first",null,null,null,"Autosave paused",null]
+fall [2914,"Manual","25.0","17700 kg","0%",null,"FLIGHT WARNING Impact risk · Check periapsis",null,null,null,"Autosave paused",null]
+end Sound off Enable Fly silent TIME WARP 1× Maps Flights FLIGHT WARNING Impact risk · Check periapsis THROTTLE 0% MOON DAMP AGL 406.4 m SPEED 18.0 m/s FUEL 17700 kg 300 K · Vacuum Shield 24.0 kg · Hull 100% Rates › Controls TARGET Moon Frame To centre 1739 km Height over mean radius 1.280 km Scan In range · 0–4000 km Autosave paused
+
+BEGIN practice-50-390 chromium 2026-12-31T13:53:17.904Z
+offer [false,"turn to a circular orbit How it flies Hover at 50 m Flight legs Hover 50 m above the ground for about 49 min · then only fuel for the climb back is left Δv with margins 2,064 of 6,729 m/s Est. arrival T+ 9 s Engage Steer at any time to take over"]
+engage [66,"Manual","25.0","17981 kg","62%","Hover at 50 m · Descent · Approach CLEARANCE 33.5 m VERTICAL 2.46 m/s LATERAL 0.00 m/s Dis­engage","FLIGHT LOG Autopilot engaged · steer to take over",null,null,null,"Autosave paused",null]
+arrived [598,"Manual","25.0","17921 kg","15%","Hover at 50 m · Descent · Hover 50 M CLEARANCE 49.7 m VERTICAL 0.15 m/s LATERAL 0.00 m/s Dis­engage",null,null,null,null,"Autosave paused",null]
+advice [608,"Manual","25.0","17920 kg","15%","Hover at 50 m · Descent · Hover 50 M CLEARANCE 49.7 m VERTICAL 0.14 m/s LATERAL 0.00 m/s Dis­engage","FLIGHT LOG The autopilot is flying · Disengage to fly your own burn",null,null,null,"Autosave paused",null]
+button Dis­engage
+disengaged [618,"Manual","25.0","17920 kg","0%",null,"FLIGHT WARNING Impact risk · Thrust off",null,null,null,"Autosave paused",null]
+retry [628,"Manual","25.0","17920 kg","0%",null,"FLIGHT WARNING Impact risk · Thrust off",null,null,null,"Autosave paused",null]
+fall [1062,"Manual","25.0","17920 kg","0%",null,"",null,null,null,"Autosave paused",""]
+end DAMP AGL 7.89 m SPEED 12.5 m/s FUEL 17920 kg 300 K · Vacuum Shield 24.0 kg · Hull 0% Hull lost Rates › Hull lost Controls TARGET Moon Frame To centre 1738 km Height over mean radius 881.2 m Scan In range · 0–4000 km Autosave paused MOON · HULL 0% Flight ended Hard landing · check speed, drift and tilt Try again Restart above the same Moon landing site with a fresh ship and journal. New flight
+
+BEGIN practice-18000-390 webkit 2026-12-31T13:49:11.222Z
+offer [false,"n to a circular orbit How it flies Hover at 500 m Flight legs Hover 500 m above the ground for about 48 min · then only fuel for the climb back is left Δv with margins 2,108 of 6,729 m/s Est. arrival T+ 37 s Engage Steer at any time to take over"]
+engage [66,"Manual","25.0","17979 kg","90%","Hover at 500 m · Descent · Approach CLEARANCE 33.5 m VERTICAL 2.83 m/s LATERAL 0.00 m/s Dis­engage","FLIGHT LOG Autopilot engaged · steer to take over",null,null,null,"Autosave paused",null]
+early [78,"Manual","25.0","17970 kg","90%","Hover at 500 m · Descent · Approach CLEARANCE 34.3 m VERTICAL 4.31 m/s LATERAL 0.00 m/s Dis­engage","FLIGHT LOG Autopilot is landing · Wait for the hover",null,null,null,"Autosave paused",null]
+arrived [2268,"Manual","25.0","17700 kg","15%","Hover at 500 m · Descent · Hover 500 M CLEARANCE 499.7 m VERTICAL 0.14 m/s LATERAL 0.00 m/s Dis­engage",null,null,null,null,"Autosave paused",null]
+hover [2280,"Manual","25.0","17698 kg","15%","Hover at 500 m · Descent · Hover 500 M CLEARANCE 499.7 m VERTICAL 0.13 m/s LATERAL 0.00 m/s Dis­engage","FLIGHT LOG Autopilot is landing · Wait for the hover",null,null,null,"Autosave paused",null]
+sky [2292,"Manual","25.0","17697 kg","15%","Hover at 500 m · Descent · Hover 500 M CLEARANCE 499.8 m VERTICAL 0.12 m/s LATERAL 0.00 m/s Dis­engage","FLIGHT LOG Autopilot is landing · Wait for the hover",null,null,null,"Autosave paused",null]
+deck [2312,"AUTOPILOT","491.8","17694 kg","16%","Hover at 500 m · Descent · Hover 500 M CLEARANCE 499.8 m VERTICAL 0.10 m/s LATERAL 0.00 m/s Dis­engage",null,"Autopilot is landing · Wait for the hover",null,null,"Autosave paused · Wait to reload",null]
+again [2574,"Autopilot","491.8","17660 kg","16%","Hover at 500 m · Descent · Hover 500 M CLEARANCE 500.0 m VERTICAL 0.01 m/s LATERAL 0.00 m/s Dis­engage","FLIGHT LOG Autopilot is landing · Wait for the hover",null,null,null,"Autosave paused",null]
+save Ⅱ FLIGHT PAUSED Return to flight Sandbox Active flight · Seed 1 Galaxy atlas Copy link Autosave waiting for safe flight Keep Autopilot on. At hover, choose Maps → Autopilot → Climb to orbit → Engage instead Saved flights New flight Landing Service Guest · Local saves Import & restore Exploration · Earth No local save Preserved copies Exploration · The Great Unknown No local save Preserved copies Sandbox Active slot No local save Preserved copies Each Exploration sta
+offer [false,"20 to 31,384 km How it flies FLYING NOW Hover at 500 m Steering · Descent Disengage Climb to 100 km Flight legs Circular orbit at 100 km Δv with margins 1,778 of 6,660 m/s Est. arrival T+ 33 min 49 s Engage instead Steer at any time to take over"]
+engage [2630,"Autopilot","491.8","17640 kg","100%","Climb to 100 km · Climb to orbit · Rise CLEARANCE 500.6 m VERTICAL 3.28 m/s LATERAL 0.00 m/s Dis­engage","FLIGHT LOG Autopilot engaged · steer to take over",null,null,null,"Autosave paused",null]
+up [2642,"Autopilot","491.8","17630 kg","100%","Climb to 100 km · Climb to orbit · Rise CLEARANCE 501.4 m VERTICAL 4.99 m/s LATERAL 0.00 m/s Dis­engage","FLIGHT LOG Autopilot is climbing · Wait for orbit",null,null,null,"Autosave paused",null]
+
+BEGIN practice-18000-1366 webkit 2026-12-31T13:47:31.090Z
+offer [false,"the climb back is left Leg Δv From now Brake to a hover 59 m/s T+ 0 s Hover · each minute 97 m/s T+ 37 s Reserve for the climb 1,951 m/s T+ 49 min 01 s Δv with margins 2,108 of 6,729 m/s Est. arrival T+ 37 s Engage Steer at any time to take over"]
+engage [66,"Manual","25.0","17979 kg","90%","Hover at 500 m · Descent · Approach CLEARANCE 33.5 m VERTICAL 2.83 m/s LATERAL 0.00 m/s Dis­engage","FLIGHT LOG Autopilot engaged · steer to take over",null,null,null,"Autosave paused",null]
+early [78,"Manual","25.0","17970 kg","90%","Hover at 500 m · Descent · Approach CLEARANCE 34.3 m VERTICAL 4.31 m/s LATERAL 0.00 m/s Dis­engage","FLIGHT LOG Autopilot is landing · Wait for the hover",null,null,null,"Autosave paused",null]
+arrived [2260,"Manual","25.0","17701 kg","15%","Hover at 500 m · Descent · Hover 500 M CLEARANCE 499.7 m VERTICAL 0.15 m/s LATERAL 0.00 m/s Dis­engage",null,null,null,null,"Autosave paused",null]
+hover [2272,"Manual","25.0","17699 kg","15%","Hover at 500 m · Descent · Hover 500 M CLEARANCE 499.7 m VERTICAL 0.14 m/s LATERAL 0.00 m/s Dis­engage","FLIGHT LOG Autopilot is landing · Wait for the hover",null,null,null,"Autosave paused",null]
+sky [2284,"Manual","25.0","17698 kg","15%","Hover at 500 m · Descent · Hover 500 M CLEARANCE 499.7 m VERTICAL 0.13 m/s LATERAL 0.00 m/s Dis­engage","FLIGHT LOG Autopilot is landing · Wait for the hover",null,null,null,"Autosave paused",null]
+deck [2304,"AUTOPILOT","491.8","17695 kg","15%","Hover at 500 m · Descent · Hover 500 M CLEARANCE 499.8 m VERTICAL 0.11 m/s LATERAL 0.00 m/s Dis­engage",null,"Autopilot is landing · Wait for the hover",null,null,"Autosave paused · Wait to reload",null]
+again [2566,"Autopilot","491.8","17661 kg","16%","Hover at 500 m · Descent · Hover 500 M CLEARANCE 500.0 m VERTICAL 0.01 m/s LATERAL 0.00 m/s Dis­engage","FLIGHT LOG Autopilot is landing · Wait for the hover",null,null,null,"Autosave paused",null]
+offer [false,"0 km Circular orbit at 100 km Leg Δv From now Climb 1,717 m/s T+ 0 s Circularize 36 m/s T+ 33 min 49 s Steering reserve 25 m/s if needed Δv with margins 1,778 of 6,660 m/s Est. arrival T+ 33 min 49 s Engage instead Steer at any time to take over"]
+engage [2602,"Autopilot","491.8","17642 kg","100%","Climb to 100 km · Climb to orbit · Rise CLEARANCE 500.6 m VERTICAL 3.28 m/s LATERAL 0.00 m/s Dis­engage","FLIGHT LOG Autopilot engaged · steer to take over",null,null,null,"Autosave paused",null]
+up [2614,"Autopilot","491.8","17632 kg","100%","Climb to 100 km · Climb to orbit · Rise CLEARANCE 501.4 m VERTICAL 4.99 m/s LATERAL 0.00 m/s Dis­engage","FLIGHT LOG Autopilot is climbing · Wait for orbit",null,null,null,"Autosave paused",null]
+
+BEGIN down-18000-1366 webkit 2026-12-31T13:51:44.097Z
+offer [false,"the climb back is left Leg Δv From now Brake to a hover 59 m/s T+ 0 s Hover · each minute 97 m/s T+ 37 s Reserve for the climb 1,951 m/s T+ 49 min 01 s Δv with margins 2,108 of 6,729 m/s Est. arrival T+ 37 s Engage Steer at any time to take over"]
+engage [66,"Manual","25.0","17979 kg","90%","Hover at 500 m · Descent · Approach CLEARANCE 33.5 m VERTICAL 2.83 m/s LATERAL 0.00 m/s Dis­engage","FLIGHT LOG Autopilot engaged · steer to take over",null,null,null,"Autosave paused",null]
+underway [78,"Manual","25.0","17970 kg","90%","Hover at 500 m · Descent · Approach CLEARANCE 34.3 m VERTICAL 4.31 m/s LATERAL 0.00 m/s Dis­engage","FLIGHT LOG Autopilot engaged · steer to take over",null,null,null,"Autosave paused",null]
+underway hyg/16496 · Unvisited Ran Focus 10.49 ly from Sol Lon 195.8° · Lat -48.1° HYG · K2V · Est. 5200 K · 1.69e+30 kg Cost ≈166.67 kg · Aboard ≈17969.29 kg Cooldown 0 s now · 20 s after jump Autopilot is landing · Wait for the hover Star details Review jump
+steady [2320,"Manual","25.0","17696 kg","15%","Hover at 500 m · Descent · Hover 500 M CLEARANCE 499.8 m VERTICAL 0.11 m/s LATERAL 0.00 m/s Dis­engage",null,null,null,null,"Autosave paused",null]
+steady hyg/16496 · Unvisited Ran Focus 10.49 ly from Sol Lon 195.8° · Lat -48.1° HYG · K2V · Est. 5200 K · 1.69e+30 kg Cost ≈166.67 kg · Aboard ≈17695.61 kg Cooldown 0 s now · 20 s after jump Autopilot is landing · Wait for the hover Star details Review jump
+X [2380,"Manual","25.0","17694 kg","0%",null,"FLIGHT LOG Autopilot off · you have control · falling from 500 m",null,null,null,"Autosave paused",null]
+after hyg/16496 · Unvisited Ran Focus 10.49 ly from Sol Lon 195.8° · Lat -48.1° HYG · K2V · Est. 5200 K · 1.69e+30 kg Cost ≈166.67 kg · Aboard ≈17694.34 kg Cooldown 0 s now · 20 s after jump Eligible for jump Star details Review jump
+fall [2538,"MANUAL","485.7","17694 kg","0%",null,null,null,null,null,"Autosave paused · Wait to reload",null]
+
+BEGIN up-18000-390 webkit 2026-12-31T13:51:26.952Z
+offer [false,"e ground Climb to orbit Return to a circular orbit Altitude km 20 to 31,384 km How it flies Climb to 100 km Flight legs Circular orbit at 100 km Δv with margins 1,779 of 6,729 m/s Est. arrival T+ 33 min 02 s Engage Steer at any time to take over"]
+engage [66,"Manual","25.0","17977 kg","100%","Climb to 100 km · Climb to orbit · Rise CLEARANCE 33.6 m VERTICAL 3.21 m/s LATERAL 0.00 m/s Dis­engage","FLIGHT LOG Autopilot engaged · steer to take over",null,null,null,"Autosave paused",null]
+underway [78,"Manual","25.0","17967 kg","100%","Climb to 100 km · Climb to orbit · Rise CLEARANCE 34.4 m VERTICAL 4.89 m/s LATERAL 0.00 m/s Dis­engage","FLIGHT LOG Autopilot engaged · steer to take over",null,null,null,"Autosave paused",null]
+underway hyg/16496 · Unvisited Ran Focus 10.49 ly from Sol Lon 195.8° · Lat -48.1° HYG · K2V · Est. 5200 K · 1.69e+30 kg Cost ≈166.67 kg · Aboard ≈17966.32 kg Cooldown 0 s now · 20 s after jump Autopilot is climbing · Wait for orbit Filter list Star details Review jump
+
+BEGIN upgrade-up-1366 webkit 2026-12-31T13:51:32.497Z
+offer [false,"mb to 100 km Circular orbit at 100 km Leg Δv From now Climb 1,710 m/s T+ 0 s Circularize 20 m/s T+ 50 min 58 s Steering reserve 25 m/s if needed Δv with margins 1,755 of 6,118 m/s Est. arrival T+ 50 min 58 s Engage Steer at any time to take over"]
+engage [40,null,null,"17979 kg","100%","Climb to 100 km · Climb to orbit · Rise CLEARANCE 14.5 km VERTICAL 3.37 m/s LATERAL 0.00 m/s Dis­engage","FLIGHT LOG Autopilot engaged · steer to take over",null,null,null,"Autosave paused",null]
+active [52,null,null,"17968 kg","100%","Climb to 100 km · Climb to orbit · Rise CLEARANCE 14.5 km VERTICAL 5.05 m/s LATERAL 0.00 m/s Dis­engage","FLIGHT LOG Autopilot is climbing · Wait for orbit",null,null,null,"Autosave paused",null]
+upgrade efill Next · 30 MJ/kg ablation in the thermal model · no refill Cost · 1 data · 2 resources Review heat shield Jump drive Level 0 / 3 Drive locked Next · 500 kg per jump · 60 s cooldown Cost · 2 data · 1 resource Review jump drive
+result EXPLORATION · EARTH Flight journal 4 data · 2 resources Return to flight Surveyed 1 Visited 2 Upgrades Autopilot is climbing · Wait for orbit Each body pays once. Scan for data. Collect dust within the target’s range to earn 2 resources. Main engine Level 0 / 3 450 s specific impulse Next · 465 s specific impulse Cost · 3 data · 1 resource Review main engine Scanner Level 0 / 3 1000 km range 
+BEGIN upgrade-down-1366 webkit 2026-12-31T13:51:37.347Z
+offer [false,"k is left Leg Δv From now Brake to a hover 253 m/s T+ 0 s Hover · each minute 97 m/s T+ 2 min 38 s Reserve for the climb 1,951 m/s T+ 42 min 47 s Δv with margins 2,302 of 6,118 m/s Est. arrival T+ 2 min 38 s Engage Steer at any time to take over"]
+engage [40,null,null,"18000 kg","<1%","Hover at 500 m · Descent · Approach CLEARANCE 14.5 km VERTICAL -0.47 m/s LATERAL 0.00 m/s Dis­engage","FLIGHT LOG Autopilot engaged · steer to take over",null,null,null,"Autosave paused",null]
+active [52,null,null,"18000 kg","<1%","Hover at 500 m · Descent · Approach CLEARANCE 14.5 km VERTICAL -0.79 m/s LATERAL 0.00 m/s Dis­engage","FLIGHT LOG Autopilot is landing · Wait for the hover",null,null,null,"Autosave paused",null]
+upgrade efill Next · 30 MJ/kg ablation in the thermal model · no refill Cost · 1 data · 2 resources Review heat shield Jump drive Level 0 / 3 Drive locked Next · 500 kg per jump · 60 s cooldown Cost · 2 data · 1 resource Review jump drive
+result EXPLORATION · EARTH Flight journal 4 data · 2 resources Return to flight Surveyed 1 Visited 2 Upgrades Autopilot is landing · Wait for the hover Each body pays once. Scan for data. Collect dust within the target’s range to earn 2 resources. Main engine Level 0 / 3 450 s specific impulse Next · 465 s specific impulse Cost · 3 data · 1 resource Review main engine Scanner Level 0 / 3 1000 km ran

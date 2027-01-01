@@ -1,0 +1,14 @@
+import { chromium } from '@playwright/test'
+const L={saturn:'/play?seed=1&body=saturn',moon:'/play?seed=1&body=moon&lat=15&lon=112'}
+const V={desk:{viewport:{width:1440,height:900}},phone:{viewport:{width:390,height:844},isMobile:true,hasTouch:true}}
+const b=await chromium.launch({headless:false,args:['--enable-unsafe-swiftshader']})
+await Promise.all(Object.entries(L).flatMap(([n,u])=>Object.entries(V).map(async([v,o])=>{
+ const c=await b.newContext(o);const p=await c.newPage();const t=Date.now()
+ const errs=[];p.on('pageerror',e=>errs.push(e.message))
+ await p.goto('http://localhost:4173'+u)
+ const out=[]
+ for(const s of [6,18,32]){await p.waitForTimeout(Math.max(0,s*1000-(Date.now()-t)))
+  const f=`links-${n}-${v}-${s}.jpg`;await p.screenshot({path:f,type:'jpeg',quality:70}).catch(e=>out.push('shot '+e.message.slice(0,60)))
+  out.push(s+'s: '+(await p.evaluate(()=>[...document.querySelectorAll('button,h1,h2,p,dialog')].filter(e=>e.checkVisibility()&&e.innerText).map(e=>e.innerText.replace(/\s+/g,' ').slice(0,70)).filter((x,i,a)=>a.indexOf(x)===i).slice(0,40).join(' | '))))}
+ console.log(`\n## ${n} ${v} url=${p.url()} errors=${errs.length} ${errs[0]||''}\n`+out.join('\n'));await c.close()})))
+await b.close()

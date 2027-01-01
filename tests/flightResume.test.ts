@@ -98,6 +98,10 @@ test('resume the latest clean device, cloud or interruption copy and stop on amb
   expect(recentFlights([device])).toBe(device)
   expect(recentFlights([older, later])).toBe(later)
   expect(recentFlights([device, older, later])).toBeUndefined()
+  const imported = { ...device, startCommit: crypto.randomUUID() }
+  expect(recentFlights([imported, older, later])).toBe(later)
+  expect(recentFlights([imported])).toBe(imported)
+  expect(recentFlights([imported, { ...imported, mode: 'unknown' }])).toBeUndefined()
   expect(recentFlights([device, { ...device, mode: 'sandbox' }])).toBeUndefined()
   expect(recentFlights([later, { ...older, savedAt: later.savedAt! }])).toBeUndefined()
   expect(recentFlights([later, { ...older, source: 'autosave' }])).toBe(later)
@@ -147,6 +151,7 @@ function resume(
     refresh: async () => {},
     initialSync: () => undefined,
     hasBackup: async () => false,
+    commitId: () => undefined,
     details: ({ savedAt }: { savedAt?: number }) => ({ savedAt }),
     archive: { inspect: async (mode: Mode) => ({ mode, revision: 0, seed: null, time: 0 }) },
     autosave: { read: async () => undefined },
@@ -616,14 +621,20 @@ afterEach(() => {
 })
 
 // Drive the real crash-card controller without waiting on a renderer or IndexedDB.
-function crashCard(read: FlightPlayer['autosave']['read']) {
+function crashCard(
+  read: FlightPlayer['autosave']['read'],
+  retry?: Passage['retry'],
+  body = { id: 'mars', name: 'Mars' },
+) {
   vi.stubGlobal('document', new EventTarget())
   vi.stubGlobal('window', globalThis)
   const update = vi.fn<ReturnType<typeof createFlightEnd>['update']>()
   let buttons!: Parameters<typeof createFlightEnd>[5]
+  let retryNote: string | undefined
   vi.mocked(createFlightEnd).mockImplementationOnce(
-    (_root, _cause, _body, _hull, _mode, actions) => {
+    (_root, _cause, _body, _hull, _mode, actions, _details, _hasCheckpoint, note) => {
       buttons = actions
+      retryNote = note
       return { update, dispose() {} }
     },
   )
@@ -633,11 +644,15 @@ function crashCard(read: FlightPlayer['autosave']['read']) {
     voyage: { authority: { mode: 'sandbox', seed: 7 } },
     archive: { inspect: async (mode: Mode) => ({ mode, revision: 0, seed: null, time: 0 }) },
     player: { autosave: { read, protectExisting } },
+    ...(retry && { retry }),
     exchange,
   }
   const ticks = {
     endCause: 'Hard landing',
-    current: () => ({ primary: { body: { name: 'Mars' } } }),
+    current: () => ({
+      primary: { body },
+      sources: [{ body }, { body: { id: 'mars', name: 'Mars' } }],
+    }),
     ship: { integrity: 0 },
   }
   const journey = connectJourney(
@@ -651,8 +666,47 @@ function crashCard(read: FlightPlayer['autosave']['read']) {
   )
   disposeCard = journey.dispose
   journey.update('flight')
-  return { buttons, update, exchange, protectExisting }
+  return { buttons, update, exchange, protectExisting, retryNote }
 }
+
+test('crash retry note describes practice and shared landings while keeping ordinary restarts unchanged', () => {
+  const read = vi.fn<FlightPlayer['autosave']['read']>().mockResolvedValue(undefined)
+  const practice = crashCard(
+    read,
+    { kind: 'new', mode: 'sandbox', seed: 7, approach: { bodyId: 'earth', site: null } },
+    { id: 'earth', name: 'Earth' },
+  )
+  expect(practice.retryNote).toBe(
+    'Restart above the same Earth landing site with a fresh ship and journal.',
+  )
+  disposeCard?.()
+
+  const shared = crashCard(
+    read,
+    {
+      kind: 'new',
+      mode: 'sandbox',
+      seed: 7,
+      spot: { seed: 7, body: 'moon', site: { latitude: 0, longitude: 0 } },
+    },
+    { id: 'moon', name: 'Moon' },
+  )
+  expect(shared.retryNote).toBe(
+    'Restart above the same Moon landing site with a fresh ship and journal.',
+  )
+  disposeCard?.()
+
+  const elsewhere = crashCard(
+    read,
+    { kind: 'new', mode: 'sandbox', seed: 7, approach: { bodyId: 'mars', site: null } },
+    { id: 'moon', name: 'Moon' },
+  )
+  expect(elsewhere.retryNote).toContain('above the same Mars landing site')
+  disposeCard?.()
+
+  const ordinary = crashCard(read, { kind: 'new', mode: 'sol', seed: 1 })
+  expect(ordinary.retryNote).toBeUndefined()
+})
 
 test('immediate retry cancels inspection and protects storage before restarting', async () => {
   const read = vi.fn(
@@ -720,9 +774,19 @@ function setup({
   }
   vi.stubGlobal('window', Object.assign(new EventTarget(), { BroadcastChannel: Channel }))
   const ticks = {
-    ship: { landed: false, frameId: 'earth', fuel: 100, hold: 'damp' },
+    ship: {
+      landed: false,
+      frameId: 'earth',
+      fuel: 100,
+      hold: 'damp',
+      position: { x: 6400000, y: 0, z: 0 },
+      velocity: { x: 0, y: 0, z: 0 },
+    },
+    planning: { display: { guidance: null as { phase: string } | null } },
+    inGas: () => false,
+    endCause: '',
     nav: { target: 'earth', warp: 1, nodes: [], paused: false },
-    ports: { log: {} },
+    ports: { log: {}, display: { port: null as object | null } },
     missions: { revision: 0 },
     landing: { hovering, assisted: hovering, field: { samples: [] } },
     current: () => ({ time: 12 }),
@@ -874,6 +938,36 @@ test('survey warnings follow the last earned change through delayed commits, eve
   expect(progress.surveySave()).toBe('ready')
   saveProblem.mockReturnValue('In the atmosphere')
   expect(progress.surveySave()).toBe('blocked')
+})
+
+test('leaving warns only while progress cannot be saved and reports the way back to safety', async () => {
+  const { progress, ticks, journal, snapshot, saveProblem, write } = setup()
+  ticks.landing.assisted = true
+  saveProblem.mockReturnValue('Wait for touchdown or reach open space')
+  snapshot.mockImplementation(() => {
+    throw new Error(saveProblem())
+  })
+  expect(progress.leaveWarning()).toBe('')
+  journal.discoveries = ['moon']
+  progress.observe()
+  await progress.flush()
+  expect(write).not.toHaveBeenCalled()
+  expect(progress.leaveWarning()).toMatch(/lose.*survey.*Land under control.*open space.*autosave/)
+  ticks.landing.assisted = false
+  saveProblem.mockReturnValue('Finish or abort the burn first')
+  expect(progress.leaveWarning()).toMatch(/Finish or abort the burn first/)
+  saveProblem.mockReturnValue('')
+  snapshot.mockReturnValue({} as FlightRecord)
+  await progress.wait(new AbortController().signal)
+  expect(write).toHaveBeenCalledOnce()
+  expect(progress.leaveWarning()).toBe('')
+  ticks.ship.fuel--
+  progress.observe()
+  write.mockRejectedValueOnce(new Error('unavailable'))
+  await progress.wait(new AbortController().signal)
+  expect(progress.leaveWarning()).toMatch(/lose flight progress.*storage/)
+  await progress.wait(new AbortController().signal)
+  expect(progress.leaveWarning()).toBe('')
 })
 
 test('successive rewards follow a slow replacement without rotating the backup twice', async () => {
@@ -1293,6 +1387,173 @@ test('a coasting pilot sees that loading the save leaves the autopilot off', asy
   expect(progress.status()).toBe('Autosaved on this device')
 })
 
+test.each([
+  'Visit log unavailable',
+  'Wait for stable ground support',
+  'Maximum 1,024 burns',
+  'Choose increasing times in the future',
+  'Enter finite burn components',
+  'Enter a nonzero burn',
+  'Unknown refusal',
+])('no save promise for %s even during a hover or an Autopilot burn', (reason) => {
+  const { ticks, progress, saveProblem } = setup({ hovering: true })
+  saveProblem.mockReturnValue(reason)
+  expect(progress.surveySave()).toBe('blocked')
+  expect(progress.saveWhen()).toBe('')
+  Object.assign(ticks, { autopilot: { busy: true, display: { phase: 'burning' } } })
+  expect(progress.saveWhen()).toBe('')
+  expect(progress.status()).toBe('Autosave waiting for safe flight')
+})
+
+test('only a real firing phase or station can name a checkpoint', async () => {
+  const { ticks, progress, saveProblem, journal, snapshot } = setup()
+  ticks.current = () => ({ time: 12, altitude: 400000 })
+  saveProblem.mockReturnValue('Finish or abort the burn first')
+  ticks.ship.hold = 'pilot'
+  expect(progress.saveWhen()).toBe('')
+  ticks.ship.hold = 'target'
+  ticks.planning.display.guidance = { phase: 'burning' }
+  expect(progress.saveWhen()).toBe('Saves after this burn')
+  ticks.inGas = () => true
+  expect(progress.saveWhen()).toBe('')
+  ticks.inGas = () => false
+  ticks.planning.display.guidance = null
+  saveProblem.mockReturnValue('Close station controls or dock to resume autosaving')
+  expect(progress.saveWhen()).toBe('')
+  ticks.ports.display.port = {}
+  expect(progress.saveWhen()).toBe('Dock or close to save')
+  expect(progress.status()).toBe('Dock or close station controls to save')
+  expect(progress.saveNotice()).toBe('')
+  saveProblem.mockReturnValue('Flight has ended')
+  ticks.endCause = 'Surface impact'
+  expect(progress.surveySave()).toBe('ready')
+  expect(progress.saveWhen()).toBe('')
+  // Nothing more will be written, even if the last ticks changed the flight.
+  ticks.ship.fuel--
+  progress.observe()
+  expect(progress.status()).toBe('Flight ended · Autosave stopped')
+  // Nor can a wreck land to keep what it earned.
+  snapshot.mockImplementation(() => {
+    throw new Error('Flight has ended')
+  })
+  journal.discoveries = ['earth']
+  progress.observe()
+  await progress.flush()
+  expect(progress.status()).toBe('Flight ended · Autosave stopped')
+})
+
+test('a promised save starts as soon as the burn lets go', async () => {
+  const { ticks, progress, saveProblem, snapshot, write } = setup()
+  ticks.ship.fuel--
+  progress.observe()
+  await progress.flush()
+  const saved = write.mock.calls.length
+  ticks.planning.display.guidance = { phase: 'burning' }
+  saveProblem.mockReturnValue('Disengage the autopilot first')
+  snapshot.mockImplementation(() => {
+    throw new Error('Disengage the autopilot first')
+  })
+  ticks.ship.fuel--
+  progress.observe()
+  await vi.advanceTimersByTimeAsync(4000)
+  expect(write).toHaveBeenCalledTimes(saved)
+  // The leg can go on steering after its engine stops.
+  ticks.planning.display.guidance = null
+  progress.observe()
+  expect(write).toHaveBeenCalledTimes(saved)
+  saveProblem.mockReturnValue('')
+  snapshot.mockImplementation(() => ({ target: 'earth' }) as unknown as FlightRecord)
+  progress.observe()
+  await vi.advanceTimersByTimeAsync(0)
+  expect(write).toHaveBeenCalledTimes(saved + 1)
+  expect(progress.stats().unsaved).toBe(false)
+  // Later frames of the coast don't each start another.
+  progress.observe()
+  await vi.advanceTimersByTimeAsync(0)
+  expect(write).toHaveBeenCalledTimes(saved + 1)
+})
+
+test('a snapshot failure after the checks pass stays amber until a verified retry', async () => {
+  const { progress, snapshot, saveProblem, journal, ticks } = setup()
+  snapshot.mockImplementationOnce(() => {
+    throw new Error('Invalid snapshot')
+  })
+  ticks.ship.fuel--
+  progress.observe()
+  await progress.flush()
+  expect(progress.surveySave()).toBe('blocked')
+  expect(progress.status()).toBe('Autosave paused')
+  saveProblem.mockReturnValue('Wait for touchdown or reach open space')
+  expect(progress.saveWhen()).toBe('')
+  journal.discoveries = ['earth']
+  progress.observe()
+  expect(progress.surveySave()).toBe('blockedWithRewards')
+  saveProblem.mockReturnValue('')
+  await progress.flush()
+  expect(progress.surveySave()).toBe('ready')
+})
+
+test.each([
+  ['Disengage the autopilot first', 'transfer', 'burning', 'Saves after this burn'],
+  ['Autopilot is flying · Wait for the hover', 'descend', 'burning', 'Saves after this burn'],
+  ['Autopilot is flying · Wait for the hover', 'descend', 'steering', 'Saves after landing'],
+  [
+    'Autopilot is hovering · Land or climb to orbit first',
+    'descend',
+    'steering',
+    'Saves after landing',
+  ],
+  ['Autopilot is climbing · Wait for orbit', 'ascend', 'steering', 'Saves in open space'],
+  ['Autopilot is climbing · Wait for orbit', 'descend', 'steering', 'Saves in open space'],
+  ['Autopilot is climbing · Wait for orbit', 'ascend', 'burning', 'Saves after this burn'],
+  ['Disengage the autopilot first', 'transfer', 'steering', ''],
+])('checkpoint during %s (%s, %s)', (reason, program, phase, expected) => {
+  const { ticks, progress, saveProblem } = setup()
+  saveProblem.mockReturnValue(reason)
+  ticks.current = () => ({ time: 12, altitude: 400000 })
+  Object.assign(ticks, {
+    autopilot: { engaged: true, busy: true, display: { phase, request: { program } } },
+  })
+  expect(progress.saveWhen()).toBe(expected)
+})
+
+test.each([
+  'Wait for touchdown or reach open space',
+  'Wait for touchdown or climb above high terrain',
+  'Autosave resumes after landing or leaving the atmosphere',
+])('surface checkpoint follows the direction of flight for %s', (reason) => {
+  const { ticks, progress, saveProblem, slot } = setup()
+  saveProblem.mockReturnValue(reason)
+  const body = { kind: 'rocky', radius: 6.3e6 }
+  const orbit = { periapsis: 6.2e6 }
+  ticks.current = () => ({ time: 12, primary: { body }, orbit })
+  expect(progress.saveWhen()).toBe('Saves after landing')
+  ticks.ship.velocity.x = 3
+  expect(progress.saveWhen()).toBe('Saves in open space')
+  // A low orbit or a pass through thin air never touches down by itself.
+  ticks.ship.velocity.x = 0
+  orbit.periapsis = 6.31e6
+  expect(progress.saveWhen()).toBe('Saves in open space')
+  Object.assign(ticks.landing, { assisted: true, approaching: true })
+  expect(progress.saveWhen()).toBe('Saves after landing')
+  Object.assign(slot, { unreadable: true })
+  expect(progress.surveySave()).toBe('storage')
+  expect(progress.saveWhen()).toBe('')
+  expect(progress.status()).toContain('Autosave unavailable')
+})
+
+test('entering a gas giant’s atmosphere never suggests landing to save', () => {
+  const { ticks, progress, saveProblem } = setup()
+  saveProblem.mockReturnValue('Autosave resumes after landing or leaving the atmosphere')
+  ticks.current = () => ({
+    time: 12,
+    primary: { body: { kind: 'gas', radius: 6e7 } },
+    orbit: { periapsis: 5e7 },
+  })
+  ticks.ship.velocity.x = -50
+  expect(progress.saveWhen()).toBe('Saves in open space')
+})
+
 test.each([true, false])('automatic hover stays untouched with preview=%s', async (preview) => {
   const { ticks, progress, write, hide, autosave, saveProblem } = setup({ hovering: true, preview })
   saveProblem.mockReturnValue('Wait for touchdown or reach open space')
@@ -1304,11 +1565,11 @@ test.each([true, false])('automatic hover stays untouched with preview=%s', asyn
   expect(write).not.toHaveBeenCalled()
   expect(autosave.write).not.toHaveBeenCalled()
   expect(progress.surveySave()).toBe('approach')
-  expect(progress.status()).toBe('Land or reach open space to autosave')
+  expect(progress.status()).toBe('Saves after landing')
   ticks.landing.hovering = false
   progress.observe()
   expect(progress.surveySave()).toBe('blocked')
-  expect(progress.status()).toBe('Autosave waiting for safe flight')
+  expect(progress.status()).toBe('Saves after landing')
   saveProblem.mockReturnValue('')
   await progress.flush()
   expect(write).toHaveBeenCalledOnce()
@@ -1326,6 +1587,9 @@ test('a survey during a hover needs a landing, then a verified write', async () 
   expect(write).not.toHaveBeenCalled()
   expect(progress.surveySave()).toBe('landingWithRewards')
   expect(progress.status()).toContain('Land or reach open space')
+  expect(progress.status()).toContain('Settle')
+  expect(progress.leaveWarning()).toContain('Settle')
+  expect(progress.leaveWarning()).not.toMatch(/wait for touchdown/i)
   ticks.ship.landed = true
   saveProblem.mockReturnValue('Wait for stable ground support')
   expect(progress.surveySave()).toBe('blockedWithRewards')
@@ -1334,6 +1598,45 @@ test('a survey during a hover needs a landing, then a verified write', async () 
   await progress.flush()
   expect(progress.surveySave()).toBe('ready')
 })
+
+test.each([
+  [
+    'descend',
+    'coasting',
+    'Coast to braking',
+    'Keep Autopilot on. At hover, choose Autopilot → Climb to orbit',
+  ],
+  ['descend', 'steering', 'Descent', 'Climb to orbit'],
+  ['descend', 'steering', 'Climb to orbit', 'Keep Autopilot on'],
+  ['ascend', 'steering', 'Climb to orbit', 'Keep Autopilot on'],
+  ...['transfer', 'altitude', 'plane', 'circularize', 'plan', 'descend', 'ascend'].map(
+    (program) => [program, 'burning', 'Burn', 'Keep Autopilot on'] as const,
+  ),
+] as const)(
+  'the save status and switch agree during %s %s %s',
+  async (program, phase, label, instruction) => {
+    const { progress, ticks, journal, saveProblem, snapshot } = setup()
+    const display = { title: program, request: { program }, phase, label }
+    const pilot = { engaged: true, busy: phase !== 'coasting', display }
+    Object.assign(ticks, { autopilot: pilot })
+    if (!pilot.busy) {
+      ticks.current = () => ({ time: 12, altitude: 12000, reliefBound: 13900 })
+      saveProblem.mockReturnValue('Wait for touchdown or climb above high terrain')
+    } else saveProblem.mockReturnValue('Disengage the autopilot first')
+    snapshot.mockImplementation(() => {
+      throw new Error(saveProblem())
+    })
+    journal.discoveries = ['moon']
+    progress.observe()
+    await progress.flush()
+    expect(progress.leaveWarning()).toContain(instruction)
+    expect(progress.leaveWarning()).not.toMatch(/disengage|cut thrust/i)
+    expect(progress.status()).toContain(instruction)
+    pilot.busy = false
+    saveProblem.mockReturnValue('')
+    expect(progress.leaveWarning()).toBe('')
+  },
+)
 
 test('a walk, turn and boarding all reach the same per-mode archive', async () => {
   const { progress, ticks, write } = setup()

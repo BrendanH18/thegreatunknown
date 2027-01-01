@@ -1,5 +1,6 @@
 import { afterEach, expect, it, onTestFinished, vi } from 'vitest'
 import type { Ship } from '../src/core/contracts'
+import { autopilotFirst } from '../src/flight/autopilot'
 import { arrivalTime, circularStart } from '../src/flight/arrival'
 import { nearSurfaceStart } from '../src/flight/landingStart'
 import { solarSystem } from '../src/universe'
@@ -197,6 +198,42 @@ it.each([
   expect(step()).toMatchObject({ mode: 'manual', throttle: 0, throttleDemand: 0 })
 })
 
+it('says what a pilot can do in the hover and on the way back to orbit', async () => {
+  const { deck, t, play, ship, step } = fly(await practice('moon'))
+  step(8)
+  deck.command({ type: 'cut' })
+  deck.command({ type: 'close' })
+  play.dispatch({ type: 'engage', request: { program: 'descend', clearance: 500 } })
+  const { display } = t.autopilot!
+  const until = (ready: () => boolean) => {
+    for (let i = 0; i < 20_000 && !ready(); i++) play.step(dt)
+    expect(ready()).toBe(true)
+  }
+  until(() => display.phase === 'steering')
+  expect(autopilotFirst(display)).toBe('Autopilot is flying · Wait for the hover')
+  until(() => display.steering!.phase.startsWith('Hover'))
+  const hovering = 'Autopilot is hovering · Land or climb to orbit first'
+  expect(autopilotFirst(display)).toBe(hovering)
+  // Execute and a burn planned in Orbit would take the engine away as well.
+  play.dispatch({ type: 'execute' })
+  expect(play.read().message).toBe(hovering)
+  play.dispatch({ type: 'panel', panel: 'orbit' })
+  play.dispatch({
+    type: 'burn',
+    nodes: [{ time: t.current().time + 600, prograde: 100, normal: 0, radial: 0 }],
+  })
+  expect(play.read().message).toBe(hovering)
+  expect(t.autopilot!.engaged).toBe(true)
+  play.dispatch({ type: 'panel', panel: 'flight' })
+  until(() => {
+    ship.fuel *= 0.9999
+    return display.label !== 'Descent' && display.phase === 'steering'
+  })
+  expect(display.request!.program).toBe('descend')
+  expect(autopilotFirst(display)).toBe('Autopilot is climbing · Wait for orbit')
+  expect(deck.assisted).toBe(false)
+}, 30_000)
+
 it('retires Cut as soon as the pilot restores thrust', async () => {
   const { deck, play, step } = fly(await practice('moon'))
   deck.command({ type: 'cut' })
@@ -281,7 +318,7 @@ it('checks the lunar orbit before giving up thrust to orbital Approach', () => {
   expect(step()).toMatchObject({
     mode: 'manual',
     throttle: 0.4,
-    message: expect.stringContaining('Lower the orbit first'),
+    message: expect.stringContaining('Lower the high point first'),
   })
 })
 

@@ -1,0 +1,166 @@
+import {parseSpot} from '../src/core/spot'
+import {returnRoute,returnWarning} from '../src/game/missionLaunch'
+import {writeFileSync} from 'node:fs'
+import {createLandingMap} from '../src/planet/landingMap'
+import {openJourney as journey} from './remote'
+const best=495*9.80665,T=240000
+// Reverse a finite braking leg from rest relative to the moving equator. Solve for a constant
+// radial thrust fraction and the touchdown mass that meet a circular orbit, no radial motion.
+// Use 2D polar dynamics. Teardowns ignore rotation of ship, servo settling and terrain deviations.
+function brake(b,z,ve=best,wet=24000){
+ const start=Math.max(b.h+5000,z+10000),distance=start-z
+ let mass=wet*Math.exp(-(b.v-b.spin)/ve), err=Infinity, last
+ for(let pass=0;pass<10;pass++){
+ let v=b.spin*(1+z/b.r),duration=(wet-mass)*ve/T,h=duration/160,tilt=0
+ for(let j=0;j<160;j++){
+ const u=(j+.5)/160
+ // Reverse using a cubic radial position so the radial speed vanishes at both ends.
+ const r=b.r+z+distance*u*u*(3-2*u),vr=-6*distance*u*(1-u)/duration,ar=6*distance*(1-2*u)/duration**2
+ const acc=T/(mass+u*(wet-mass)),dv=(speed)=>{const share=(ar+b.mu/r**2-speed**2/r)/acc
+ tilt=Math.max(tilt,Math.abs(share))
+ return Math.sqrt(Math.max(0,1-share**2))*acc+vr*speed/r}
+ v+=h*dv(v+.5*h*dv(v))
+ }
+ const error=v-Math.sqrt(b.mu/(b.r+start))
+ if(Math.abs(error)<.05)return {m:mass,ignition:start,gains:ve*Math.log(wet/mass),tilt,impossible:tilt>1}
+ const n=last?mass-error*(mass-last)/(error-err):mass*Math.exp(error/ve)
+ last=mass;mass=n;err=error
+ }
+}
+function rise(b,z,m,ve=best){
+ // In vacuum track energy, including the tangential momentum, to reach terrain envelope +100 m.
+ // An ideal instant turn after landing, no ground-hold cost. Fire until a ballistic coast suffices.
+ let r=b.r+z,al=b.h+b.r+100,vr=0,L=b.spin/b.r*r*r
+ for(let i=0;i<2000;i++){
+  if(vr*vr/2+L*L/2/r/r-b.mu/r>=L*L/2/al/al-b.mu/al)return m-6000
+  let acc=T/m-b.mu/(r*r)+L*L/r**3
+  if(acc<=0||m<5100)return m-6000
+  r+=vr*.05+.00125*acc;vr+=.05*acc;m-=T*.05/ve
+ }
+ return -1e6
+}
+function candidate(b,z,ve=best){let down=brake(b,z,ve);if(!down||down.impossible)return NaN
+ return rise(b,z,down.m,ve)}
+
+const data=JSON.parse(readFileSync('/home/user/recheck/data1.json','utf8'))
+const cfg=process.env.FLY.split(',').map(s=>s.split(':'))
+it.each(cfg)('flight %s %s %s',async(sn,tail,style='normal',excess='0',lag='1',latitude='0')=>{
+ const seed=+sn, stock=style.startsWith('stock'), sb=!stock&&!style.startsWith('paid'), titan=tail==='titan'
+ const p=data.find(x=>x.seedbody===sn+':'+tail&&x.sb===sb)
+ const body=p?.id??tail
+ const label=sn+'-'+tail+'-'+style+'-'+excess
+ const say=(...x)=>console.log(label,...x)
+ vi.stubGlobal('document',Object.assign(new EventTarget(),{hidden:false,querySelector:()=>({style:{}})}))
+ vi.stubGlobal('fetch',async()=>new Response(readFileSync('public/catalogue/hyg-4.4.bin')))
+ let run
+ if(sb){
+ const spot=parseSpot('/play','?seed='+seed+'&body='+body+'&lat='+latitude+'&lon=0')
+ const app=await openGame(signal,x=>{throw x},{mode:'sandbox',seed},spot)
+ onTestFinished(app.dispose)
+ expect(current.ship.frameId).toBe(body)
+ run=flightControls(current)
+ }else{
+ const v=await openVoyage('unknown',seed,signal);onTestFinished(v.dispose)
+ const sys=v.system(v.home)
+ const start=await nearSurfaceStart(sys,seed,{bodyId:body,site:{latitude:+latitude,longitude:0}},undefined,signal)
+ const j=journey(sys,seed,'unknown',start,undefined,false,stock?0:3);onTestFinished(j.close)
+ run=flightControls(j)
+ }
+ let {t,ship,play,deck,reading,until,rate,game,log,missionScene}=run
+ const b=t.current().primary.body
+ const m=t.missions
+ const scene=()=>({...missionScene(),ledger:{active:null,reports:[]}})
+ const desc=()=>{const s=scene(),offer=buildMissionBoard(s,[],'',false).offers.find(o=>o.kind==='field')
+ return !offer?'hidden':(offer.description.includes('cannot return')?'warn:':'plain:')+returnRoute(s).via+returnRoute(s).engine}
+ const hint=()=>missionHint(missionScene())
+ const board=()=>buildMissionBoard(missionScene(),[],'',false).active
+ const V=()=>{const {position:p,velocity:v}=ship;return (p.x*v.x+p.y*v.y+p.z*v.z)/Math.hypot(p.x,p.y,p.z)}
+ const where=()=>[Math.round(t.current().altitude),Math.round(V()),Math.round(ship.fuel)]
+ const pass=async n=>{const end=t.current().time+n;await until(()=>t.current().time>=end,n+3)}
+ const approach=desc()
+ if(style.includes('orbit')){
+ const f=brake(p,t.current().altitude).m-6000-(+excess)
+ if(f>0)ship.fuel=f
+ t.refresh(game.journal.upgrades.engine)
+ }
+ say('START',body,where(),approach,desc())
+ if(style.includes('up'))Object.assign(game.journal,{data:18,resources:6})
+ const accept=m.accept({kind:'field',bodyId:body,systemId:t.current().sources[0].body.id},t.current(),game.journal,t.ports.log,[])
+ let last='',timer=0,changes=0
+ const track=()=>{if(t.current().time<timer)return;timer=t.current().time+.195;const d=desc();if(d!==last&&++changes<18)say('change',where(),reading().gap.toFixed(1),last=d,board()?.description)}
+ if(!style.includes('orbit')&&+excess>0){rate(0);await pass(+excess)}
+ if(style.includes('fast')||style.includes('orbit')){
+ rate(-5);await until(()=>{track();return reading().gap<=4.1},20)
+ }
+ rate(-.5);await until(()=>{track();return ship.landed||t.destroyed},120)
+ if(t.destroyed) {say('crashed');return}
+ if(titan&&style==='full'){ship.fuel=18000;t.refresh(3)}
+ if(style==='tank'){ship.fuel=+lag;t.refresh(3)}
+ say('LAND',where(),desc(),'events',changes,accept,missionHint(missionScene()))
+   deck.command({type:'disembark'})
+ const walk=deck.field.display
+ for(const index of [0,1,-1]){
+  deck.command({type:'guide',index});deck.command({type:'face'})
+  const forward={type:'walk',forward:1,strafe:0,turn:0,brisk:true};deck.command(forward)
+  await until(()=>index<0?walk.canBoard:walk.canSample,180)
+  deck.command({...forward,forward:0})
+  if(index>=0){deck.command({type:'sample'});log.observe()}
+ }
+ deck.command({type:'board'});log.observe()
+
+
+ const brief=board().steps[2].hint; say('BOARD',where(),m.ledger.active.proofs.length,hint(),board().steps[2].hint)
+ if(style.includes('up')){
+ deck.command({type:'close'});play.dispatch({type:'panel',panel:'upgrades'})
+ for(let i=1;i<=3;i++){play.dispatch({type:'upgrade',item:'engine'});say('upgrade',game.journal.upgrades.engine,play.read().message,hint(),desc());if(hint().includes('Auto'))break}
+ play.dispatch({type:'panel',panel:'flight'});deck.command({type:'toggle'})
+ }
+ if(sb&&log.problem()===''&&['normal','orbit','full','slow','manual'].includes(style)){
+ try{writeFileSync('/home/user/recheck/'+label+'-pads.json',JSON.stringify(await verifyFlight(log.snapshot(),current.passage.voyage.authority,signal)))}catch(e){say('savefail',e.message)}
+ }
+ deck.command({type:'launch'});await until(()=>reading().gap>=6,10)
+ let note='',prev=0
+ const loghint=()=>{const h=hint();if(h!==note&&++prev<36)say('LIVE',where(),note=h);return h}
+ const h=loghint()
+ if(!h.startsWith('Auto → To orbit')&&sb&&!style.includes('force')){
+ deck.command({type:'mode',mode:'level'})
+ if(titan){
+ deck.command({type:'throttle',value:.20})
+ let count=0,early=0;let next=0
+ await until(()=>{if(t.current().time>=next){next=t.current().time+.48;let a=loghint();count++;if(t.current().altitude<120000&&a.includes('Full throttle'))early++}return t.current().altitude>=120000||ship.fuel<=0},2300)
+ say('gentle',where(),count,early)
+ }
+ deck.command({type:'throttle',value:1})
+ const speed=Number(/Up (\d+) m/.exec(brief)?.[1]??lag)+Number(process.env.DELAY||0)
+ await until(()=>{const a=loghint();return (style!=='manual'&&a.startsWith('Cut'))||V()>=speed||ship.fuel<=0||t.current().altitude>400000},500)
+ if(!style.includes('manual')&&+lag<8)await pass(+lag)
+ say('CUTSPEED',V(),speed);deck.command({type:'cut'});await pass(.35)
+ deck.command({type:'close'});await pass(.4)
+ const show=()=>{const h=loghint();const s=play.present(1,0);return createFlightAlert()({...s,assignment:h},deck.active,deck.instruments()).warning}
+ say('CUT',where(),show(),log.problem(),board().description)
+ const refuel=async()=>{play.dispatch({type:'panel',panel:'menu'});const error=await serviceFlight('refuel',current.passage,game,t,play,log,false,()=>true,signal)
+ say('service',where(),error);if(!error){run=flightControls(current);({t,ship,play,deck,reading,until,rate,game,log,missionScene}=run)}
+ play.dispatch({type:'panel',panel:'flight'});return error}
+ if(/Service/.test(show()??'')&&log.problem())await refuel()
+ await until(()=>{loghint();return (!t.current().density&&t.current().altitude>Math.max(t.current().reliefBound,b.atmosphere?.top??0)+5)||V()<=0},2000)
+ say('clear?',where(),show(),log.problem(),t.current().orbit.apoapsis-b.radius,hint())
+ if(log.problem()){await refuel();return};return
+ if(await refuel())return
+ await pass(3.5)
+ say('fresh',where(),show(),hint())
+ if(titan){writeFileSync('/home/user/recheck/titan-after.json',JSON.stringify(log.snapshot()));return}
+ if(!deck.active)deck.command({type:'toggle'})
+ let stop=false
+ await until(()=>{const h=loghint();if(h.startsWith('Rate')&&!stop){rate(0);stop=true}
+ return h.startsWith('Auto → To orbit')||t.current().altitude<5000||t.destroyed||(/Slow/.test(h)&&V()<58)},430)
+ }
+ if(!deck.active)deck.command({type:'toggle'})
+ say('try',where(),hint())
+ deck.command({type:'mode',mode:'ascent'})
+ say('ask',where(),deck.view()?.mode,deck.view()?.message)
+ if(deck.view()?.mode!=='ascent')return
+ await until(()=>deck.view()?.mode!=='ascent',2600)
+ const o=t.current().orbit
+ say('END',where(),deck.view()?.message,'pe',Math.round(o.periapsis-b.radius),'proof',t.missions.ledger.active.proofs.length,t.missions.file(t.current().time))
+},600000)
+

@@ -1,0 +1,11 @@
+HOP 0 sol nodes 1218 listeners 505 heapMB 15.6 elements 358 docs 2
+HOP 1 star nodes 1195 listeners 505 heapMB 19.5 elements 351 docs 2
+HOP 2 sol nodes 1224 listeners 505 heapMB 20.6 elements 364 docs 2
+HOP 3 star nodes 1195 listeners 505 heapMB 20.8 elements 351 docs 2
+HOP 4 sol nodes 1224 listeners 505 heapMB 21.4 elements 364 docs 2
+HOP 5 star nodes 1195 listeners 505 heapMB 21.2 elements 351 docs 2
+HOP 6 sol nodes 1224 listeners 505 heapMB 21.8 elements 364 docs 2
+HOP 7 star nodes 1198 listeners 505 heapMB 21.8 elements 351 docs 2
+HOP 8 sol nodes 1224 listeners 505 heapMB 22.7 elements 364 docs 2
+HOP 9 star nodes 1195 listeners 505 heapMB 22.7 elements 351 docs 2
+HOP 10 sol nodes 1224 listeners 505 heapMB 23.1 elements 364 docs 2

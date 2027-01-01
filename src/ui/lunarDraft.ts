@@ -1,6 +1,9 @@
 import type { Burn, Session } from '../core/contracts'
+import { bearingSteps } from '../core/missions'
 import { surveyCourse } from '../game/missionBearing'
+import { bearingPlan } from '../physics/bearingPlan'
 import { lunarPlan } from '../physics/lunarPlan'
+import { adaptAutopilotPath } from './readings'
 
 // A disclosure inside the existing editor. The only output is an editable
 // burn. The session and trajectory are borrowed for one HUD update only.
@@ -55,23 +58,31 @@ export function courseDraft(host: HTMLElement, refresh: () => void) {
         ? 'Finish your edit or choose Reset to discard it.'
         : survey
           ? 'Fill draft, then Add burn to preview the turn. Check the path before you execute the burn.'
-          : 'Edit or Reset the draft. Add burn previews an ideal impulse. Warp in flight. At the burn alert, reopen Orbit within 10 s to execute.'
+          : 'Fill draft, then Add burn to preview. Execute next burn flies it.'
       if (next.textContent !== note) next.textContent = note
     },
     update(session: Session, ready: boolean) {
       const { flight, firstBearing } = session
-      if (!ready || !flight.paused || (!firstBearing && flight.target?.body.id !== 'moon')) {
+      const lowOrbit = !firstBearing && session.assignment === bearingSteps.plan
+      if (
+        !ready ||
+        !flight.paused ||
+        (!firstBearing && !lowOrbit && flight.target?.body.id !== 'moon')
+      ) {
         if (sampled) invalidate()
         return
       }
       if (sampled && !pending) return
-      const turn = firstBearing && surveyCourse(flight, firstBearing)
+      const turn = firstBearing
+        ? surveyCourse(flight, firstBearing)
+        : lowOrbit && bearingPlan(flight)
       survey = !!turn
       const advice = turn
         ? {
-            title: 'Second bearing',
-            detail:
-              'This burn adds sideways speed for a short survey pass. Watch for terrain and changes in your path as you fly. Return to 1× and Scan at 45°.',
+            title: lowOrbit ? 'Low orbit' : 'Second bearing',
+            detail: lowOrbit
+              ? 'This burn adds sideways speed to bring the path clear of the ground. Watch for terrain and changes in your path as you fly.'
+              : 'This burn adds sideways speed for a short survey pass. Watch for terrain and changes in your path as you fly. Return to 1× and Scan at 45°.',
             burn: turn,
           }
         : lunarPlan(session)
@@ -94,7 +105,7 @@ export function courseDraft(host: HTMLElement, refresh: () => void) {
       toggle.ariaLabel = label
       title.textContent = advice.title
       toggle.ariaDescription = advice.title
-      detail.textContent = advice.detail
+      detail.textContent = adaptAutopilotPath(advice.detail)
       fill.hidden = epoch.hidden = !burn
       if (burn) {
         epoch.textContent = survey

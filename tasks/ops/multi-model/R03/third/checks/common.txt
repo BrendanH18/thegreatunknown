@@ -1,0 +1,317 @@
+import { readFileSync } from 'node:fs'
+import { afterEach, expect, it, onTestFinished, vi } from 'vitest'
+import { defaultSettings } from '../src/core'
+import { readingAngle } from '../src/core/missions'
+import type { FlightRecord, MissionScene } from '../src/core/contracts'
+import { createActions } from '../src/flight/actions'
+import { openGame, type Passage } from '../src/flight/journey'
+import { flightSurface, restoredShip } from '../src/flight/journeyOrbit'
+import { trackFlight } from '../src/flight/journeyRecord'
+import { serviceFlight, verifiedService } from '../src/flight/journeyService'
+import { createLanding } from '../src/flight/landing'
+import { nearSurfaceStart } from '../src/flight/landingStart'
+import { pacedSteps } from '../src/flight/pace'
+import type { SceneLease } from '../src/flight/sceneBudget'
+import { createTicks } from '../src/flight/ticks'
+import { createProgression } from '../src/game'
+import { currentRecord, verifyFlight } from '../src/game/flightRecord'
+import { quoteJump } from '../src/game/jump'
+import { surveyCourse } from '../src/game/missionBearing'
+import { buildMissionBoard, missionHint } from '../src/game/missionBrief'
+import { canCoastForReading, inOrbit, separation } from '../src/game/missionOrbit'
+import { createMissionTracker } from '../src/game/missionTracker'
+import { createForecast, createOrbitStepper } from '../src/physics'
+import { bearingPlan } from '../src/physics/bearingPlan'
+import { createPilot } from '../src/ship'
+import { createFlightAlert } from '../src/ui'
+import { apsisIssue } from '../src/ui/autopilotPrograms'
+import { assess, norm } from '../src/ui/orbitPlan'
+import { solarSystem } from '../src/universe'
+import { openJourney } from '../tests/fixtures/journey'
+import { openVoyage } from '../tests/fixtures/voyage'
+
+const system = solarSystem()
+const signal = new AbortController().signal
+const seed = 1
+const dt = 1 / 60
+
+afterEach(() => vi.unstubAllGlobals())
+
+async function jumpRoute(mode: 'sol' | 'sandbox') {
+  vi.stubGlobal('fetch', async () => new Response(readFileSync('public/catalogue/hyg-4.4.bin')))
+  const voyage = await openVoyage(mode, seed, signal)
+  onTestFinished(() => voyage.dispose())
+  const destination = (await voyage.resolve('hyg/16496'))!
+  expect(destination.available).toBe(true)
+  return { voyage, star: destination.star }
+}
+
+async function land(
+  bodyId: string,
+  mode: 'sol' | 'sandbox',
+  fuel: number,
+  latitude = 0,
+  kind: 'survey' | 'shakedown' = 'survey',
+) {
+  // Borrow just the last 25 m of a practice approach for both ships. The
+  // journey supplies the real upgrades, mission tracker and gear contact.
+  const site = { latitude, longitude: 0 }
+  const start = await nearSurfaceStart(system, seed, { bodyId, site }, undefined, signal)
+  const flight = openJourney(system, seed, mode, start)
+  onTestFinished(flight.close)
+  const { t, ship, play, game } = flight
+  const controls = flightControls(flight)
+  const missions = t.missions!
+  const order = { bodyId, systemId: 'sun', kind } as const
+  play.dispatch({ type: 'target', id: bodyId })
+  missions.accept(order, t.current(), game.journal, t.ports!.log, [])
+  expect(missions.ledger.active).toMatchObject({ ...order, proofs: [] })
+  expect(game.journal.upgrades.engine).toBe(mode === 'sol' ? 0 : 3)
+  controls.rate(-0.5)
+  await controls.until(() => ship.landed, bodyId === 'deimos' ? 300 : 90)
+  // Set the tank once on stable support. Every later kg is flown.
+  ship.fuel = fuel
+  t.refresh(game.journal.upgrades.engine)
+  return controls
+}
+
+type FlightRun = Pick<ReturnType<typeof openJourney>, 't' | 'ship' | 'play' | 'game' | 'log'>
+
+function flightControls(flight: FlightRun) {
+  const { t, play, game, log } = flight
+  const bodyId = flight.ship.frameId
+  const deck = t.landing!
+  const reading = () => deck.view()!.reading
+  const rate = (vertical: number) => deck.command({ type: 'rate', vertical, east: 0, north: 0 })
+  const missions = t.missions!
+
+  async function until(done: () => boolean, seconds: number) {
+    for (let i = 0; i < seconds / dt && !done() && !t.nav.paused; i++) {
+      pacedSteps(t, play.step, log.switched, dt)
+      if (!t.stats().accepted && deck.local) {
+        // Loading the gear solver suspends the simulation clock.
+        await new Promise((resolve) => setTimeout(resolve, 2))
+        continue
+      }
+      play.present(1, dt)
+      log.observe()
+    }
+    expect(done(), t.endCause || deck.view()?.message || play.read().message).toBe(true)
+  }
+
+  async function launch() {
+    deck.command({ type: 'launch' })
+    await until(() => reading().gap >= 6, 6)
+    expect(deck.view()).toMatchObject({ phase: 'free', mode: 'rate', vertical: 3 })
+    deck.command({ type: 'mode', mode: 'ascent' })
+    expect(deck.view()).toMatchObject({ refused: true, mode: 'rate' })
+    return deck.view()!.message
+  }
+
+  async function climb(speed: number) {
+    const refusal = await launch()
+    deck.command({ type: 'mode', mode: 'level' })
+    expect(deck.view()?.mode).toBe('level')
+    deck.command({ type: 'throttle', value: 1 })
+    await until(() => reading().vertical >= speed, 60)
+    deck.command({ type: 'cut' })
+    return refusal
+  }
+
+  async function survey() {
+    deck.command({ type: 'close' })
+    play.dispatch({ type: 'scan' })
+    expect(game.stats().scanning, play.read().message).toBe(bodyId)
+    await until(() => missions.ledger.active?.proofs.length === 1, 5)
+    play.dispatch({ type: 'collect' })
+    log.observe()
+    expect(missions.ledger.active?.proofs).toMatchObject([{ type: 'discover' }, { type: 'dust' }])
+    deck.command({ type: 'toggle' })
+  }
+
+  const missionScene = () => ({
+    flight: t.current(),
+    journal: game.journal,
+    shipLog: t.ports!.log,
+    samples: deck.field.samples,
+    ledger: missions.ledger,
+    merit: missions.merit,
+    landingOpen: deck.active,
+    ascending: deck.ascending,
+    zeroRates: deck.hovering,
+    approaching: deck.approaching,
+  })
+
+  async function nextMission(kind: 'shakedown' | 'baseline') {
+    await survey()
+    expect(missions.file(t.current().time)).toContain('+2 merit')
+    const scene = missionScene()
+    const offer = buildMissionBoard(scene, [], '', false).offers.find((row) => row.kind === kind)!
+    expect(offer).toMatchObject({ bodyId, systemId: 'sun' })
+    missions.accept(offer, scene.flight, scene.journal, scene.shipLog, scene.samples)
+    expect(missions.ledger.active).toMatchObject({ kind, bodyId, proofs: [] })
+  }
+
+  async function leaveMars() {
+    deck.command({ type: 'close' })
+    play.dispatch({ type: 'panel', panel: 'upgrades' })
+    play.dispatch({ type: 'upgrade', item: 'jump' })
+    play.dispatch({ type: 'panel', panel: 'flight' })
+    expect(game.journal).toMatchObject({ data: 2, resources: 1, upgrades: { jump: 1 } })
+    expect(t.ship.landed).toBe(true)
+    deck.command({ type: 'toggle' })
+    await climb(1000)
+    const atCut = t.ship.fuel
+    expect(t.current().density).toBeGreaterThan(0)
+    await until(() => reading().gap >= 131000, 180)
+    expect(t.ship.fuel).toBe(atCut)
+    expect(t.current().density).toBe(0)
+    expect(t.current().altitude).toBeGreaterThan(t.current().reliefBound!)
+    expect(log.problem()).toBe('')
+    deck.command({ type: 'close' })
+  }
+
+  return {
+    ...flight,
+    deck,
+    reading,
+    rate,
+    until,
+    launch,
+    climb,
+    survey,
+    nextMission,
+    leaveMars,
+    missionScene,
+  }
+}
+vi.mock('../src/cloud/player', () => ({
+  createPlayer: () => ({
+    current: () => true,
+    archive: { inspect: async () => ({ revision: 0 }) },
+    autosave: {
+      protectExisting() {},
+      prepare: async () => null,
+      read: async () => ({ id: 'flight' }),
+    },
+    dispose() {},
+  }),
+}))
+vi.mock('../src/audio/flightSound', () => ({
+  mountFlightSound: () => ({
+    prepare: () => ({ audio: { dispose() {} }, commit() {} }),
+    dispose() {},
+  }),
+}))
+vi.mock('../src/flight/earthStream', () => ({ earthDecoder: () => ({ dispose() {} }) }))
+vi.mock('../src/flight/view', () => ({
+  taskWorker: () => ({postMessage(job){queueMicrotask(()=>this.onmessage({data:{id:job.id,result:starsJob(job)}}))},terminate(){}}),
+  flightDisplay: () => ({ compact: false, settings: defaultSettings() }),
+  openView: async (
+    _route: unknown,
+    _signal: unknown,
+    _fail: unknown,
+    passage: Passage,
+    _display: unknown,
+    lease: SceneLease,
+  ) => {
+    lease.ticket.cancel()
+    return flightView(passage)
+  },
+}))
+
+let current: FlightRun & { passage: Passage }
+function flightView(passage: Passage) {
+  const { system, ship, time, landing } = passage
+  const record = passage.record && currentRecord(passage.record)
+  const missions = createMissionTracker(record?.missions)
+  const { mode, seed } = passage.voyage.authority
+  const game = createProgression(mode, seed, record?.voyage.snapshot.journal, missions, system.star.id)
+  const surface = flightSurface(seed)
+  const { dynamics, beginPrediction } = createForecast(system, surface)
+  const t = createTicks(
+    ship,
+    time,
+    dynamics,
+    createOrbitStepper(system, surface),
+    createPilot(),
+    game.journal.upgrades.engine,
+    beginPrediction,
+    record && {
+      temperatureK: record.temperatureK,
+      shieldKg: record.shieldKg,
+      integrity: ship.integrity,
+    },
+    surface,
+    system,
+    {
+      createLanding,
+      ...landing,
+      seed,
+      missions,
+      journal: game.journal,
+      ...(record && { shipLog: record.shipLog, expedition: record.expedition }),
+    },
+  )
+  if (passage.departure) t.select(null)
+  else if (record) t.select(record.voyage.snapshot.targetId)
+  const play = createActions(t, {
+    game,
+    settings: defaultSettings(),
+    isolated: false, campaign:{live:true},
+    input: { read: vi.fn(), rebind: vi.fn(), stats: () => ({}), dispose() {} },
+    audio: { update() {}, cue() {}, unlock: vi.fn(), stats: () => ({}), dispose() {} },
+    focus() {},
+    store: () => true,
+    diagnostics: () => ({}),
+  })
+  const log = trackFlight(passage, game, t, play)
+  return {
+    play,
+    ready: () => true,
+    canvas: { focus() {} },
+    activate() {
+      log.adopt()
+      current = { passage, ship, game, t, play, log }
+    },
+    dispose() {
+      log.dispose()
+      play.dispose()
+    },
+    redraw() {},
+  }
+}
+
+async function openFlight(record: FlightRecord) {
+  vi.stubGlobal(
+    'document',
+    Object.assign(new EventTarget(), { hidden: false, querySelector: () => ({ style: {} }) }),
+  )
+  vi.stubGlobal('fetch', async () => new Response(readFileSync('public/catalogue/hyg-4.4.bin')))
+  const app = await openGame(signal, (error) => {
+    throw error
+  })
+  onTestFinished(app.dispose)
+  return resume(record)
+}
+
+async function resume(record: FlightRecord) {
+  const autosave = { id: 'flight', savedAt: Date.now(), record: structuredClone(record) }
+  await current.passage.exchange({ kind: 'recover', autosave }, signal)
+  return flightControls(current)
+}
+
+async function jumpAndResume(id: string) {
+  const { passage, ship, play, log } = current
+  const fuel = ship.fuel
+  play.dispatch({ type: 'panel', panel: 'galaxy' })
+  expect(play.read().panel).toBe('galaxy')
+  expect(log.problem()).toBe('')
+  const record = await verifyFlight(log.snapshot(), passage.voyage.authority, signal)
+  await passage.exchange({ kind: 'jump', id, record, departure: play.preview }, signal)
+  expect(current.passage.system.star.id).toBe(id)
+  expect(current.ship.fuel).toBeCloseTo(fuel - 500/3, 2)
+  expect(current.game.journal.cooldown).toBe(20)
+  return resume(current.log.snapshot())
+}
+import {starsJob} from '../src/universe/stars.worker'

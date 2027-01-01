@@ -19,8 +19,9 @@ import {
   stagingRange,
 } from '../core/ports'
 import { relayDiscountPercent, spectrometerBonusPercent } from '../game/payload'
+import { tooFastForTug, tooLowForTug } from '../physics/meeting'
 import { portInput } from './portInput'
-import { measure, writeReading } from './readings'
+import { adaptAutopilotPath, measure, onAutopilotPathChange, writeReading } from './readings'
 import styles from './portPanel.css?inline'
 
 const effects: Record<Payload, string> = {
@@ -172,6 +173,7 @@ export function createPortPanel(
   issue: (c: PortCommand) => void,
   focus: () => void,
   settings?: Settings,
+  checkpoint?: { available(): boolean; review(): void },
 ): PortPanel {
   const deck = document.createElement('section')
   deck.className = 'portPanel'
@@ -245,6 +247,7 @@ export function createPortPanel(
       </div>
       <div class="dpTransfer">
         <button class="dpQuote dpPrimary">Quote transfer</button>
+        <button class="dpRewind" aria-haspopup="dialog" hidden>Earlier checkpoint</button>
         <button class="dpCancel">Cancel transfer</button>
         <button class="dpConfirm dpPrimary">Confirm transfer</button>
         <button class="dpConfirmTow dpPrimary">Confirm tow</button>
@@ -330,6 +333,7 @@ export function createPortPanel(
     mission = find('Missions span'),
     depart = button('depart')
   const quote = button('quote'),
+    rewind = button('rewind'),
     cancel = button('cancel'),
     confirm = button('confirm'),
     confirmTow = button('confirmTow'),
@@ -373,6 +377,10 @@ export function createPortPanel(
   for (const element of [body, tools, bay, limit, tip, message, hint, gamepad, find('Period')])
     overflow.observe(element)
   body.addEventListener('scroll', scrollHint, { passive: true, signal: lifetime.signal })
+  onAutopilotPathChange(() => {
+    if (!deck.hidden && deck.classList.contains('highOrbit'))
+      writeReading(route, adaptAutopilotPath(highHint))
+  }, lifetime.signal)
   function send(c: PortCommand) {
     commands++
     if (c.type !== 'move') next = 0
@@ -408,6 +416,9 @@ export function createPortPanel(
     }
   }
   modes.forEach((key, i) => action(modeButtons[i]!, () => ({ type: 'mode', mode: key })))
+  rewind.onclick = () => {
+    if (!rewind.hidden && !deck.hidden && checkpoint?.available()) checkpoint.review()
+  }
   for (const type of [
     'align',
     'pace',
@@ -577,7 +588,10 @@ export function createPortPanel(
         if (trip) guardConfirmation()
         writeReading(cancel, high ? 'Cancel' : trip?.tow ? 'Cancel tow' : 'Cancel transfer')
         writeReading(tripTitle, high ? highTitle : trip?.tow ? 'Station tow' : 'Two-burn transfer')
-        writeReading(route, high ? highHint : trip?.tow ? towHint : transferHint)
+        writeReading(
+          route,
+          high ? adaptAutopilotPath(highHint) : trip?.tow ? towHint : transferHint,
+        )
         writeReading(deltaLabel, high || trip?.tow ? 'Tug Δv' : 'Δv')
         period.hidden = !port || berth || !!trip
         if (port)
@@ -593,6 +607,12 @@ export function createPortPanel(
       }
       mode = data.mode
       lastMessage = data.message
+      rewind.hidden = !(
+        canTransfer &&
+        !trip &&
+        (data.message === tooFastForTug || data.message === tooLowForTug) &&
+        checkpoint?.available()
+      )
       lastWarning = reading?.warning ?? ''
       outfit = data.outfit
       writeReading(name, port?.name ?? 'Orbital ports')

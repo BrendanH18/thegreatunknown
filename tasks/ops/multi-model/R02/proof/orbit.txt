@@ -1,0 +1,56 @@
+2026-12-31T06:55:59.808Z chromium a450fae7
+KeyN add orbit {"focus":"Planned burn","text":"Burn 1 · +0:10:00","key":"N","disabled":false,"guidance":false,"note":"Scan Earth"}
+KeyN list-typeahead flight {"focus":"Spaceflight view","guidance":true,"note":"Burn armed · alignment and thrust at 1×"}
+Escape add orbit {"focus":"Planned burn","text":"Burn 1 · +0:10:00","key":"Escape","disabled":false,"guidance":false,"note":"Scan Earth"}
+Escape escape flight {"focus":"Spaceflight view","guidance":false,"note":"Scan Earth"}
+2026-12-31T06:56:21.558Z chromium a450fae7
+Enter double-enter orbit {"focus":"Planned burn","text":"Burn 1 · +0:10:00","key":"Enter","disabled":false,"guidance":false,"note":"Scan Earth"}
+Enter list-typeahead orbit {"focus":"Planned burn","text":"Burn 1 · +0:10:00","key":"Enter","disabled":false,"guidance":false,"note":"Scan Earth"}
+Enter empty area flight {"focus":"Spaceflight view","guidance":true,"note":"Burn armed · alignment and thrust at 1×"}
+Digit0 add orbit {"focus":"Planned burn","text":"Burn 1 · +0:10:00","key":"0","disabled":false,"guidance":false,"note":"Scan Earth"}
+Digit0 zero on list orbit {"focus":"Planned burn","text":"Burn 1 · +0:10:00","key":"0","disabled":false,"guidance":false,"note":"Scan Earth"}
+Digit0 zero on summary flight {"focus":"Spaceflight view","guidance":true,"note":"Burn armed · alignment and thrust at 1×"}
+2026-12-31T06:56:46.501Z chromium a450fae7
+KeyF add orbit {"focus":"Planned burn","text":"Burn 1 · +0:10:00","key":"F","disabled":false,"guidance":false,"note":"Scan Earth"}
+KeyF field orbit {"focus":"prograde in metres per second","text":"Burn 1 · +0:10:00","key":"F","disabled":false,"guidance":false,"note":"Scan Earth"}
+KeyF Shift+f orbit {"focus":"Planned burn","text":"Burn 1 · +0:10:00","key":"F","disabled":false,"guidance":false,"note":"Scan Earth"}
+KeyF Control+f orbit {"focus":"Planned burn","text":"Burn 1 · +0:10:00","key":"F","disabled":false,"guidance":false,"note":"Scan Earth"}
+KeyF Alt+f orbit {"focus":"Planned burn","text":"Burn 1 · +0:10:00","key":"F","disabled":false,"guidance":false,"note":"Scan Earth"}
+KeyF Meta+f orbit {"focus":"Planned burn","text":"Burn 1 · +0:10:00","key":"F","disabled":false,"guidance":false,"note":"Scan Earth"}
+KeyF repeat orbit {"focus":"Planned burn","text":"Burn 1 · +0:10:00","key":"F","disabled":false,"guidance":false,"note":"Scan Earth"}
+KeyF plain F flight {"focus":"Spaceflight view","guidance":true,"note":"Burn armed · alignment and thrust at 1×"}
+KeyF virtual flight {"focus":"Spaceflight view","guidance":true,"note":"Burn armed · alignment and thrust at 1×"}
+2026-12-31T06:56:58.731Z chromium 891ea1c
+KeyN add orbit {"focus":"Planned burn","text":"Burn 1 · +0:10:00","key":null,"disabled":false,"guidance":false,"note":"Scan Earth"}
+KeyN list-typeahead orbit {"focus":"Planned burn","text":"New burn","key":null,"disabled":false,"guidance":false,"note":"Scan Earth"}
+Escape add orbit {"focus":"Planned burn","text":"Burn 1 · +0:10:00","key":null,"disabled":false,"guidance":false,"note":"Scan Earth"}
+Escape escape flight {"focus":"Spaceflight view","guidance":false,"note":"Scan Earth"}
+2026-12-31T06:57:16.815Z webkit a450fae7
+KeyN add orbit {"focus":"Planned burn","text":"Burn 1 · +0:10:00","key":"N","disabled":false,"guidance":false,"note":"Scan Earth"}
+KeyN list-typeahead flight {"focus":"Spaceflight view","guidance":true,"note":"Burn armed · alignment and thrust at 1×"}
+KeyF add orbit {"focus":"Planned burn","text":"Burn 1 · +0:10:00","key":"F","disabled":false,"guidance":false,"note":"Scan Earth"}
+KeyF field orbit {"focus":"prograde in metres per second","text":"Burn 1 · +0:10:00","key":"F","disabled":true,"guidance":false,"note":"Scan Earth"}
+KeyF Shift+f orbit {"focus":"Planned burn","text":"Burn 1 · +0:10:00","key":"F","disabled":false,"guidance":false,"note":"Scan Earth"}
+KeyF Control+f orbit {"focus":"Planned burn","text":"Burn 1 · +0:10:00","key":"F","disabled":false,"guidance":false,"note":"Scan Earth"}
+KeyF Alt+f orbit {"focus":"Planned burn","text":"Burn 1 · +0:10:00","key":"F","disabled":false,"guidance":false,"note":"Scan Earth"}
+KeyF Meta+f orbit {"focus":"Planned burn","text":"Burn 1 · +0:10:00","key":"F","disabled":false,"guidance":false,"note":"Scan Earth"}
+KeyF repeat orbit {"focus":"Planned burn","text":"Burn 1 · +0:10:00","key":"F","disabled":false,"guidance":false,"note":"Scan Earth"}
+KeyF plain F flight {"focus":"Spaceflight view","guidance":true,"note":"Burn armed · alignment and thrust at 1×"}
+KeyF virtual flight {"focus":"Spaceflight view","guidance":true,"note":"Burn armed · alignment and thrust at 1×"}
+Digit0 add orbit {"focus":"Planned burn","text":"Burn 1 · +0:10:00","key":"0","disabled":false,"guidance":false,"note":"Scan Earth"}
+Digit0 zero on list orbit {"focus":"Planned burn","text":"Burn 1 · +0:10:00","key":"0","disabled":false,"guidance":false,"note":"Scan Earth"}
+Digit0 zero on summary flight {"focus":"Spaceflight view","guidance":true,"note":"Burn armed · alignment and thrust at 1×"}
+2026-12-31T07:03:52.846Z webkit a450fae7
+Enter double immediately ["brief","compare",true,false]
+Enter after compare ["brief","compare",true,false]
+Enter note ["brief","compare",true,false]
+Enter consent ["brief","consent",true,false]
+Enter model ["model","consent",true,false]
+Enter virtual execute ["","countdown",false,true]
+KeyF double immediately ["brief","compare",true,false]
+KeyF after compare ["brief","compare",true,false]
+KeyF note ["brief","compare",true,false]
+KeyF review button ["lessonCompare","compare",true,false]
+KeyF consent ["brief","consent",true,false]
+KeyF model ["model","consent",true,false]
+KeyF virtual execute ["","countdown",false,true]

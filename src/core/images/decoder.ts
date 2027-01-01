@@ -16,6 +16,7 @@ interface Task {
   reject(error: unknown): void
   cancel(): void
   report?: RecordTransfer
+  progress: (() => void) | undefined
 }
 
 function aborted() {
@@ -83,6 +84,7 @@ export function createMapDecoder(
     if (active || disposed || !waiting.length) return
     const task = (active = waiting.shift()!)
     if (task.signal.aborted) return finish(task, aborted())
+    task.progress?.()
     try {
       if (typeof Worker === 'undefined') throw new Error('Module workers unavailable')
       const source = (worker ??= input
@@ -100,6 +102,7 @@ export function createMapDecoder(
       source.onmessageerror = () => fail(new Error('Unreadable map worker result'))
       source.onmessage = ({ data }) => {
         if (active !== task) return
+        if (data?.progress) return task.progress?.()
         if (data?.error) return fail(new Error(data.error))
         if (!packed(task, data)) return fail(new Error('Invalid map worker result'))
         source.onmessage = source.onerror = source.onmessageerror = null
@@ -122,7 +125,7 @@ export function createMapDecoder(
   }
 
   return {
-    decode(layer, signal, resolution) {
+    decode(layer, signal, resolution, progress) {
       return new Promise((resolve, reject) => {
         if (disposed || signal.aborted) throw aborted()
         if (!allowed(layer)) throw new TypeError('Unknown Earth layer')
@@ -136,6 +139,7 @@ export function createMapDecoder(
           resolution,
           width,
           signal,
+          progress,
           resolve,
           reject,
           cancel() {

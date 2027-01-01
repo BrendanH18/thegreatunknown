@@ -1,0 +1,23 @@
+Candidate 1a58800e, supplied build. Boat bx_p7h4nat6
+Source tree 0c7998910792a938c9c155be984167129ea4fd21
+Tests tree  c90c443530bc96d8ec98e88d45d9d54e9cd0ba22
+The comparison bundle was separately built from a disposable archive restored
+to 90370552. All ten changed source and test blobs matched that revision.
+
+pnpm exec vitest run tests/groundWarp.test.ts tests/landingRefusal.test.ts src/flight/autopilot.test.ts src/ui/orbitPlan.test.ts --maxWorkers=1
+ ✓ src/flight/autopilot.test.ts (55 tests) 32887ms
+ ✓ tests/groundWarp.test.ts (43 tests) 65901ms
+ ✓ tests/landingRefusal.test.ts (26 tests) 38806ms
+ ✓ src/ui/orbitPlan.test.ts (10 tests) 33ms
+ Test Files  4 passed (4)
+      Tests  134 passed (134)
+   Duration  166.00s (tests 84%, transform 13%, import 3%)
+
+pnpm exec playwright test tests/e2e/cut-thrust.spec.ts --grep 'Orbit shows why' --project=chromium --project=webkit --workers=2 --output=/home/user/v02/pw
+Running 2 tests using 2 workers
+
+  ✓  1 [chromium] › tests/e2e/cut-thrust.spec.ts:468:1 › Orbit shows why it refused a burn over the ground, and keeps the draft (31.7s)
+  ✓  2 [webkit] › tests/e2e/cut-thrust.spec.ts:468:1 › Orbit shows why it refused a burn over the ground, and keeps the draft (46.2s)
+
+  2 passed (1.3m)
+0

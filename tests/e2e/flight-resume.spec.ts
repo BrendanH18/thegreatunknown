@@ -1203,6 +1203,38 @@ test('a corrected device clock leaves both flights available without favouring t
   expect(await flightStorage(page, 'sandbox')).toEqual(sandbox)
 })
 
+test('an undated file stays loadable without taking Continue away from the last played flight', async ({
+  page,
+}) => {
+  await page.goto('/play?mode=sandbox')
+  await opened(page)
+  await button(page, 'Select target').click()
+  await button(page, 'Mars').click()
+  await flights(page)
+  await expect.poll(async () => (await flightStorage(page, 'sandbox'))?.slot.target).toBe('mars')
+  await button(page, 'Import & restore').click()
+  await page.locator('.flight-cloud input[type=file]').setInputFiles({
+    name: 'earth.json',
+    mimeType: 'application/json',
+    buffer: readFileSync('tests/fixtures/archive/flight-v3.txt'),
+  })
+  await button(page, 'Import save').click()
+  await expect(page.locator('.transfer-message')).toContainText('saved.')
+  await button(page, 'Back to flights').click()
+  const earth = button(page, 'Load Exploration · Earth')
+  await expect(earth).toHaveAccessibleDescription(/Save date unavailable/)
+  await capture(page, 'imported-date')
+  await page.goto('/')
+  await page.getByRole('link', { name: 'Continue playing' }).first().click()
+  await opened(page)
+  await expect(button(page, 'Select target')).toHaveAccessibleDescription('Mars')
+  await flights(page)
+  await expect(earth).toHaveAccessibleDescription(/Save date unavailable/)
+  await earth.click()
+  await button(page, 'Load flight').click()
+  await expect(button(page, /^Inspect/)).toBeEnabled(ready)
+})
+
 test('let a pilot choose when one release save has no reliable date without rewriting either', async ({
   page,
 }) => {
@@ -1425,13 +1457,16 @@ test('a new autosave after a lost upload receipt follows its own cloud version o
     await button(page, name).click()
   }
   const uploads: string[] = []
+  const requests: string[] = []
   try {
     await pilot.signIn(page)
     await opened(page)
     const endpoint = pilot.origin + '/api/saves/sol'
     page.on('request', (req) => {
-      if (req.url() === endpoint && req.method() === 'PUT')
+      if (req.url() === endpoint && req.method() === 'PUT') {
         uploads.push(req.headers()['if-match'] ?? req.headers()['if-none-match']!)
+        requests.push(req.headers()['idempotency-key']!)
+      }
     })
     let interrupted = false
     await page.route(
@@ -1456,7 +1491,16 @@ test('a new autosave after a lost upload receipt follows its own cloud version o
     await expect(button(page, 'Select target')).toHaveAccessibleDescription('Mars')
     await expect.poll(async () => (await local())?.pending, ready).toBeUndefined()
     expect((await pilot.saved('sol')).voyage.snapshot.targetId).toBe('mars')
-    expect(uploads).toEqual(['*', expect.stringMatching(/^"[a-f0-9-]+"$/)])
+    // The retry repeats the lost request. A reload that beats the page's own
+    // save receipt keeps a slightly newer copy, which is one more upload.
+    // Each new upload must follow a different cloud version.
+    expect(uploads.slice(0, 2)).toEqual(['*', '*'])
+    expect(requests[1]).toBe(requests[0])
+    const later = uploads.slice(2)
+    expect([1, 2]).toContain(later.length)
+    for (const parent of later) expect(parent).toMatch(/^"[a-f0-9-]+"$/)
+    expect(new Set(later).size).toBe(later.length)
+    expect(new Set(requests.slice(1)).size).toBe(requests.length - 1)
   } finally {
     await pilot.close()
   }

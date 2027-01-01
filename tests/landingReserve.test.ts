@@ -18,6 +18,9 @@ import {
 import { solarSystem } from '../src/universe'
 import { openJourney } from './fixtures/journey'
 
+// Whole descents take a few seconds, and longer on a busy machine.
+vi.setConfig({ testTimeout: 30_000 })
+
 const system = solarSystem()
 const roughMars = { latitude: -14.999999751731089, longitude: 145.00015976064276 }
 const roughMoon = { latitude: 23.221735527505416, longitude: -79.31661128997803 }

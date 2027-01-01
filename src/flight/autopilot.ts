@@ -27,6 +27,23 @@ import type { createPlanning } from './planning'
 import type { Navigation, Terrain } from './telemetry'
 
 export const engagementNotice = 'Autopilot engaged'
+const homeward = /^(Climb|Circularize|Raise|Trim orbit)/
+
+/** What a pilot can do first while the autopilot flies. Never ask them to take
+ * the engine away from a landing or a climb. The ship would fall. */
+export function autopilotFirst(display: AutopilotDisplay, plan = 'first') {
+  const { request, label, steering } = display
+  const program = request?.program
+  // A descent that reaches its fuel reserve climbs back by itself.
+  if (program === 'ascend' || (program === 'descend' && homeward.test(label)))
+    return 'Autopilot is climbing · Wait for orbit'
+  // The hover lasts for minutes and never touches down.
+  if (program === 'descend')
+    return steering?.phase.startsWith('Hover')
+      ? 'Autopilot is hovering · Land or climb to orbit first'
+      : 'Autopilot is flying · Wait for the hover'
+  return 'Disengage the autopilot ' + plan
+}
 
 /** Search time per tick in flight, and per slice in the paused dialog. */
 const flying = 2 // ms

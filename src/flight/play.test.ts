@@ -14,6 +14,7 @@ vi.mock('../ui', () => ({
       update,
       trayInstruments: () => false,
       dismissPanel() {},
+      releaseThrust() {},
       landingVisible() {},
       stationVisible() {},
       stats: () => ({}),

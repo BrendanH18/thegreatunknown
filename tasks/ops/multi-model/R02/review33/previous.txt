@@ -1,0 +1,145 @@
+Changed tests on previous source 95c6e484.
+Only the changed or added unit assertions were selected.
+
+ ✓ src/core/takeover.test.ts (5 tests | 4 skipped) 15ms
+ FAIL  src/flight/actions.test.ts > says who a press on thrust would take the ship from, and whether that changed
+AssertionError: expected { who: '', watch: 4 } to deeply equal { who: '', watch: 3 }
+ FAIL  src/ui/controls.test.ts > keeps a switch press from taking over, and answers it once nothing else flies
+AssertionError: expected 'Cut first' to be 'Rate stays on' // Object.is equality
+ FAIL  src/ui/controls.test.ts > tells a switch pilot that level keeps flying
+AssertionError: expected 'Cut first' to be 'Level stays on' // Object.is equality
+ FAIL  src/ui/controls.test.ts > tells a switch pilot that rate keeps flying
+AssertionError: expected 'Cut first' to be 'Rate on, use Zero rates' // Object.is equality
+ FAIL  src/ui/controls.test.ts > tells a switch pilot that approach keeps flying
+AssertionError: expected 'Cut first' to be 'Approach stays on' // Object.is equality
+ FAIL  src/ui/controls.test.ts > tells a switch pilot that ascent keeps flying
+AssertionError: expected 'Cut first' to be 'To orbit stays on' // Object.is equality
+ FAIL  src/ui/controls.test.ts > tells a switch pilot that descend keeps flying
+AssertionError: expected 'Cut first' to be 'Descend stays on' // Object.is equality
+ FAIL  src/ui/controls.test.ts > tells a switch pilot that guidance keeps flying
+AssertionError: expected 'Cut first' to be 'Guidance stays on' // Object.is equality
+ FAIL  src/ui/controls.test.ts > tells a switch pilot that trim keeps flying
+AssertionError: expected 'Cut first' to be 'Throttle stays set' // Object.is equality
+ FAIL  src/ui/controls.test.ts > tells a switch pilot that transfer keeps flying
+AssertionError: expected 'Cut first' to be 'Autopilot stays on' // Object.is equality
+      Tests  10 failed | 1 passed | 66 skipped (77)
+
+old-chromium {'startTime': '2026-12-31T11:36:33.380Z', 'duration': 1046379.742, 'expected': 0, 'skipped': 0, 'unexpected': 15, 'flaky': 0}
+
+a pilot with one switch can follow the advice in Rate — failed
+Error: expect(received).toBe(expected) // Object.is equality | Expected: true | Received: false
+Error: expect(received).toBe(expected) // Object.is equality | Expected: "Rate on, use Zero rates" | Received: "Cut first"
+Error: expect(received).toBe(expected) // Object.is equality | Expected: "Rate" | Received: "Manual"
+
+a pilot with one switch can follow the advice in Level — failed
+Error: expect(received).toBe(expected) // Object.is equality | Expected: true | Received: false
+Error: expect(locator).toBeHidden() failed | Expected: hidden | Received: visible
+
+a pilot with one switch can follow the advice in Manual — failed
+Error: expect(locator).toBeHidden() failed | Expected: hidden | Received: visible
+
+a pilot with one switch can follow the advice in Approach — failed
+Error: expect(received).toBe(expected) // Object.is equality | Expected: "Approach stays on" | Received: "Cut first"
+Error: expect(received).toBe(expected) // Object.is equality | Expected: "Auto ▾‹ Modes" | Received: "Manual"
+
+a pilot with one switch can follow the advice in Ascent — failed
+Error: expect(received).toBe(expected) // Object.is equality | Expected: "To orbit stays on" | Received: "Thrust"
+Error: expect(received).toBe(expected) // Object.is equality | Expected: "To orbit stays on" | Received: "Cut first"
+Error: expect(received).toBe(expected) // Object.is equality | Expected: "Auto ▾‹ Modes" | Received: "Manual"
+
+a pilot with one switch can follow the advice in Descend — failed
+Error: expect(received).toBe(expected) // Object.is equality | Expected: true | Received: false
+Error: expect(received).toBe(expected) // Object.is equality | Expected: "Descend stays on" | Received: "Cut first"
+Test timeout of 240000ms exceeded.
+Error: locator.textContent: Test ended.
+
+a pilot with one switch can follow the advice in Guidance — failed
+Error: expect(received).toBe(expected) // Object.is equality | Expected: true | Received: false
+Error: expect(received).toBe(expected) // Object.is equality | Expected: "Guidance stays on" | Received: "Cut first"
+Test timeout of 240000ms exceeded.
+Error: locator.textContent: Test ended.
+
+the panel cuts on contact, and once — failed
+Error: mouse | Expected: "0%" | Received: "16%"
+
+holding Space takes over as a guided burn climbs past 5 km — failed
+Error: expect(locator).toHaveText(expected) failed | Expected: "100%" | Received: "0%"
+
+holding trigger takes over as a guided burn climbs past 5 km — failed
+Error: expect(locator).toHaveText(expected) failed | Expected: "100%" | Received: "0%"
+
+holding Thrust takes over as a guided burn climbs past 5 km — failed
+Error: expect(locator).toHaveText(expected) failed | Expected: "100%" | Received: "0%"
+
+Space held through a touchdown waits for a new press after launch — failed
+Error: expect(locator).not.toHaveText(expected) failed | Expected: not "Manual" | Received: "Manual"
+
+trigger held through a touchdown waits for a new press after launch — failed
+Error: expect(locator).not.toHaveText(expected) failed | Expected: not "Manual" | Received: "Manual"
+
+KeyU on Add burn, the list and a slider never arms the burn — failed
+Error: expect(locator).toBeVisible() failed | Expected: visible
+
+KeyR on Add burn, the list and a slider never arms the burn — failed
+Error: expect(locator).toBeVisible() failed | Expected: visible
+
+old-webkit {'startTime': '2026-12-31T11:16:10.839Z', 'duration': 773142.048, 'expected': 0, 'skipped': 0, 'unexpected': 15, 'flaky': 0}
+
+a pilot with one switch can follow the advice in Rate — failed
+Error: expect(received).toBe(expected) // Object.is equality | Expected: true | Received: false
+Error: expect(received).toBe(expected) // Object.is equality | Expected: "Rate on, use Zero rates" | Received: "Cut first"
+Error: expect(received).toBe(expected) // Object.is equality | Expected: "Rate" | Received: "Manual"
+
+a pilot with one switch can follow the advice in Level — failed
+Error: expect(received).toBe(expected) // Object.is equality | Expected: true | Received: false
+Error: expect(locator).toBeHidden() failed | Expected: hidden | Received: visible
+
+a pilot with one switch can follow the advice in Manual — failed
+Error: expect(received).toBe(expected) // Object.is equality | Expected: true | Received: false
+Error: expect(locator).toBeHidden() failed | Expected: hidden | Received: visible
+
+a pilot with one switch can follow the advice in Approach — failed
+Error: expect(received).toBe(expected) // Object.is equality | Expected: true | Received: false
+Error: expect(received).toBe(expected) // Object.is equality | Expected: "Approach stays on" | Received: "Cut first"
+Error: expect(received).toBe(expected) // Object.is equality | Expected: "Auto ▾‹ Modes" | Received: "Manual"
+
+a pilot with one switch can follow the advice in Ascent — failed
+Error: expect(received).toBe(expected) // Object.is equality | Expected: true | Received: false
+Error: expect(received).toBe(expected) // Object.is equality | Expected: "To orbit stays on" | Received: "Cut first"
+Error: expect(received).toBe(expected) // Object.is equality | Expected: "Auto ▾‹ Modes" | Received: "Manual"
+
+a pilot with one switch can follow the advice in Descend — failed
+Error: expect(received).toBe(expected) // Object.is equality | Expected: true | Received: false
+Error: expect(received).toBe(expected) // Object.is equality | Expected: "Descend stays on" | Received: "Cut first"
+Test timeout of 240000ms exceeded.
+Error: locator.textContent: Test ended.
+
+a pilot with one switch can follow the advice in Guidance — failed
+Error: expect(received).toBe(expected) // Object.is equality | Expected: true | Received: false
+Error: expect(received).toBe(expected) // Object.is equality | Expected: "Guidance stays on" | Received: "Cut first"
+Test timeout of 240000ms exceeded.
+Error: locator.textContent: Test ended.
+
+the panel cuts on contact, and once — failed
+Error: mouse | Expected: "0%" | Received: "16%"
+
+holding Space takes over as a guided burn climbs past 5 km — failed
+Error: expect(locator).toHaveText(expected) failed | Expected: "100%" | Received: "0%"
+
+holding trigger takes over as a guided burn climbs past 5 km — failed
+Error: expect(locator).toHaveText(expected) failed | Expected: "100%" | Received: "0%"
+
+holding Thrust takes over as a guided burn climbs past 5 km — failed
+Error: expect(locator).toHaveText(expected) failed | Expected: "100%" | Received: "0%"
+
+Space held through a touchdown waits for a new press after launch — failed
+Error: expect(locator).not.toHaveText(expected) failed | Expected: not "Manual" | Received: "Manual"
+
+trigger held through a touchdown waits for a new press after launch — failed
+Error: expect(locator).not.toHaveText(expected) failed | Expected: not "Manual" | Received: "Manual"
+
+KeyU on Add burn, the list and a slider never arms the burn — failed
+Error: expect(locator).toBeVisible() failed | Expected: visible
+
+KeyR on Add burn, the list and a slider never arms the burn — failed
+Error: expect(locator).toBeVisible() failed | Expected: visible

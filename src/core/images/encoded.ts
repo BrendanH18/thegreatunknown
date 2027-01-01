@@ -6,6 +6,7 @@ export async function readExact(
   stream: ReadableStream<Uint8Array>,
   size: number,
   signal?: AbortSignal,
+  progress?: () => void,
 ) {
   const output = new Uint8Array(size)
   const reader = stream.getReader()
@@ -27,6 +28,7 @@ export async function readExact(
       }
       output.set(value, offset)
       offset += value.length
+      progress?.()
     }
     if (offset !== size) throw new RangeError('Truncated map')
     return output
@@ -40,6 +42,7 @@ export async function encodedMap(
   layer: EarthLayer,
   input?: Uint8Array<ArrayBuffer>,
   signal?: AbortSignal,
+  progress?: () => void,
 ) {
   if (!globalThis.crypto?.subtle) throw new Error('Secure context required for map integrity')
   const { format, bytes, sha256 } = maps[layer]
@@ -55,7 +58,8 @@ export async function encodedMap(
       void response.body?.cancel().catch(() => {})
       throw new Error(path + ' HTTP ' + response.status)
     }
-    data = await readExact(response.body, bytes)
+    progress?.()
+    data = await readExact(response.body, bytes, signal, progress)
   }
   if (!(data instanceof Uint8Array) || data.byteLength !== bytes)
     throw new RangeError('Wrong map length')

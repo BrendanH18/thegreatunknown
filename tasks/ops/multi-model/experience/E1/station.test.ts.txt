@@ -1,0 +1,176 @@
+// E1 throwaway experiment. Copy to ~/tgu/tests/e1/station.test.ts in Boat.
+// CASE=<key of cases>. Lesson, coast, Quote transfer, then all of Sea trials.
+import { afterEach, expect, it, vi } from 'vitest'
+import type { PortCommand } from '../../src/core/contracts'
+import { portPose } from '../../src/core/ports'
+import { arrive } from '../../src/flight/arrival'
+import { planMeeting } from '../../src/physics/meeting'
+import { makePort } from '../../src/physics/ports'
+import { norm, sub } from '../../src/physics/vectors'
+import { createDockPilot } from '../../src/ship/dockPilot'
+import { solarSystem } from '../../src/universe'
+import { openJourney } from '../fixtures/journey'
+
+afterEach(() => vi.unstubAllGlobals())
+const system = solarSystem()
+const dt = 1 / 60
+interface Case { lesson?: number; dv?: number; coast?: boolean; wait?: number; cap?: number; laps?: number }
+const cases: Record<string, Case> = {
+  start: {},
+  nolessonlap: { wait: 5546 },
+  lesson: { lesson: 60 },
+  lesson1min: { lesson: 60, wait: 60 },
+  lesson2min: { lesson: 60, wait: 110 },
+  lesson5min: { lesson: 60, wait: 300 },
+  lesson10min: { lesson: 60, wait: 600 },
+  lesson20min: { lesson: 60, wait: 1200 },
+  high: { lesson: 60, coast: true },
+  high1000: { lesson: 60, coast: true, cap: 1000 },
+  highLate: { lesson: 600, coast: true },
+  high16: { lesson: 60, dv: 16, coast: true },
+  high26: { lesson: 60, dv: 26, coast: true },
+  highlap: { lesson: 60, coast: true, laps: 1 },
+  highhalf: { lesson: 60, coast: true, laps: 0.5 },
+  highlap2: { lesson: 60, coast: true, laps: 2 },
+  highlap5: { lesson: 60, coast: true, laps: 5 },
+}
+const name = process.env.CASE ?? 'start'
+it('visits Meridian from ' + name, () => {
+  const c = cases[name]!
+  const out: Record<string, unknown> = { case: name }
+  const a = openJourney(system, 1, 'sol', arrive(system.bodies.find((b) => b.id === 'earth')!, false))
+  const { t, ship, play, game, log } = a
+  const ports = t.ports!
+  const port = makePort(system, 'earth')!
+  const start = t.current().time
+  let ticks = 0
+  function step(n = 1) {
+    for (let i = 0; i < n; i++) {
+      play.step(dt)
+      play.present(1, dt)
+      log.observe()
+      ticks++
+    }
+  }
+  function until(done: () => boolean, most = 60_000) {
+    for (let i = 0; i < most && !done(); i++) step()
+    if (!done()) throw Error('gave up: ' + done)
+  }
+  function settle() {
+    for (let i = 0; t.planning.display.state === 'computing' && i < 5000; i++) play.present(1, dt)
+  }
+  function command(k: PortCommand) {
+    const elapsed = t.portCommand(k, game.journal.upgrades.engine, game.journal.upgrades.shield)
+    if (elapsed) game.advance(t.current(), 0)
+    log.observe()
+    return elapsed
+  }
+  function range() {
+    const pose = portPose()
+    port.sample(t.current().time, pose)
+    const d = sub(ship.position, pose.position)
+    const along = (d.x * pose.velocity.x + d.y * pose.velocity.y + d.z * pose.velocity.z) / norm(pose.velocity)
+    return { km: +(norm(d) / 1000).toFixed(2), alongKm: +(along / 1000).toFixed(2) }
+  }
+  const coast = (seconds: number, factor: number) => {
+    const end = t.current().time + seconds
+    play.dispatch({ type: 'warp', factor })
+    until(() => t.current().time >= end - factor * dt * 1.5)
+    play.dispatch({ type: 'warp', factor: 1 })
+    until(() => t.current().time >= end)
+  }
+  try {
+    play.dispatch({ type: 'target', id: 'earth' })
+    play.dispatch({ type: 'scan' })
+    step(248)
+    play.dispatch({ type: 'collect' })
+    if (c.lesson) {
+      if (start + c.lesson - t.current().time > 70) coast(start + c.lesson - 62 - t.current().time, 10)
+      play.dispatch({ type: 'panel', panel: 'orbit' })
+      settle()
+      play.dispatch({
+        type: 'burn',
+        nodes: [{ time: start + c.lesson, prograde: c.dv ?? 10, normal: 0, radial: 0 }],
+      })
+      settle()
+      play.dispatch({ type: 'execute' })
+      until(() => !t.planning.display.guidance && !t.nav.nodes.length)
+      play.dispatch({ type: 'panel', panel: 'flight' })
+    }
+    const burned = t.current().time
+    if (c.coast) {
+      const before = ticks
+      play.dispatch({ type: 'panel', panel: 'autopilot' })
+      play.dispatch({ type: 'engage', request: { program: 'coast', to: 'apoapsis' } })
+      play.dispatch({ type: 'warp', factor: c.cap ?? 100 })
+      until(() => !play.read().autopilot!.engaged)
+      out.coast = {
+        gameMin: +((t.current().time - burned) / 60).toFixed(1),
+        realS: +((ticks - before) * dt).toFixed(1),
+        altKm: +(t.current().altitude / 1000).toFixed(1),
+        message: play.read().message,
+      }
+    }
+    if (c.laps) coast(c.laps * t.current().orbit.period!, 1000)
+    if (c.wait) coast(c.wait, c.wait > 2000 ? 1000 : 100)
+    out.range = range()
+    out.fuelBefore = +ship.fuel.toFixed(1)
+    const order = { kind: 'shakedown', bodyId: 'earth', systemId: 'sun' } as const
+    t.missions!.accept(order, t.current(), game.journal, ports.log, [])
+    out.accepted = t.missions!.ledger.active?.kind
+    const issue = t.openPort({ createDockPilot, planMeeting })
+    if (issue) throw Error(issue)
+    const from = { time: t.current().time, ticks, fuel: ship.fuel }
+    if (!ports.display.canPilot) {
+      command({ type: 'quote' })
+      const q = ports.display.quote
+      out.message = ports.display.message
+      if (!q) throw Error('no quote')
+      out.quote = {
+        dv: +q.deltaV.toFixed(1),
+        kg: +q.fuel.toFixed(1),
+        hours: +((q.arrival - q.departure) / 3600).toFixed(2),
+        lowKm: +((q.periapsis - (port.radius - 400_000)) / 1000).toFixed(0),
+        tow: !!q.tow,
+      }
+      command({ type: q.tow ? 'confirmTow' : 'confirm' })
+      out.afterTransfer = ports.display.message
+      out.rangeAfterM = Math.round(ports.display.reading!.range)
+    }
+    command({ type: 'mode', mode: 'approach' })
+    command({ type: 'pace' })
+    command({ type: 'pace' })
+    const trace: unknown[] = []
+    try {
+      until(() => {
+        const r = ports.display.reading!
+        if (process.env.TRACE && ticks % 3000 === 0)
+          trace.push([Math.round(t.current().time - from.time), Math.round(r.range), +r.closing.toFixed(1), Math.round(from.fuel - ship.fuel), ports.display.canPilot, ports.display.message])
+        return r.ready
+      }, 90_000)
+    } finally {
+      if (process.env.TRACE) out.trace = trace
+    }
+    command({ type: 'capture' })
+    out.docked = ports.attached
+    out.dockGameMin = +((t.current().time - from.time) / 60).toFixed(1)
+    out.dockRealS = +((ticks - from.ticks) * dt).toFixed(0)
+    out.dockKg = +(from.fuel - ship.fuel).toFixed(1)
+    command({ type: 'fit', outfit: { finish: 'cobalt', payload: 'spectrometer' } })
+    command({ type: 'service' })
+    out.fuelServiced = ship.fuel
+    command({ type: 'depart' })
+    step(60)
+    command({ type: 'close' })
+    step(1)
+    out.proofs = t.missions!.ledger.active?.proofs.map((p) => p.type)
+    t.missions!.file(t.current().time)
+    out.merit = t.current().merit
+  } catch (error) {
+    out.error = String(error).slice(0, 200)
+  } finally {
+    console.log('E1 ' + JSON.stringify(out))
+    a.close()
+  }
+  expect(true).toBe(true)
+}, 600_000)

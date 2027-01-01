@@ -21,6 +21,7 @@ import {
   type GuideSession,
 } from './guide'
 import { fuelLabel, quoteJump, stationJumpBlock } from './jump'
+import { surveyList } from './journalCapacity'
 import { dustRange, jumpCost, scanRange, stationApproachFuelKg } from './payload'
 import { targetName } from './targetName'
 import { driveTrade, price } from './upgradeCosts'
@@ -165,7 +166,7 @@ function survey(f: Flight, j: Journal, needs: string[], localOnly = false) {
 function shortFare(f: Flight, j: Journal, step?: ReturnType<typeof cheaperDrive>) {
   const current = jumpCost(j.upgrades.jump || 1, f.outfit, f.merit).fuelKg
   const warning = `Not enough fuel for the ${fuelLabel(current)} fare. `
-  const fallback = 'Check Flights → New & saved flights for an earlier checkpoint.'
+  const fallback = 'Check Flights → New & saved flights.'
   const level = fareLevel(f, j, 1)
   const funds = step ?? driveFunding(f, j, level)
   // driveFunding returns a purchasable level. cheaperDrive already
@@ -301,7 +302,7 @@ function travel(f: Flight, j: Journal, o: Observations, atHome: boolean) {
   }
   return hint(
     destination ? 'Recheck the jump quote' : 'Browse stars',
-    cost + 'Galaxy atlas → Browse stars → Survey targets. ' + note,
+    cost + `Galaxy atlas → Browse stars → ${surveyList(j)}. ` + note,
     destination ? [] : ['Choose a destination'],
   )
 }

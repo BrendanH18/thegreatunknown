@@ -1,0 +1,1 @@
+export default {testDir:'.',use:{baseURL:'http://localhost:4183',browserName:'chromium'}, webServer:{command:'cd ~/show && pnpm run preview --port 4183',url:'http://localhost:4183',reuseExistingServer:true},reporter:'list',outputDir:'/home/user/recheck/desktop-pw',workers:1,expect:{timeout:45000}}

@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test'
 import type { MenuSample, Mode, PreservedPage } from '../../src/core/contracts'
 import type * as Storage from '../../src/game/archiveStorage'
 import type * as Originals from '../../src/game/archiveRecovery'
+import type * as Preserved from '../../src/ui/flightMenuPreserved'
 
 const url = 'http://127.0.0.1:5173/tools/flight-menu/'
 const keys = Array.from({ length: 16 }, (_, i) => i.toString(16).repeat(63) + '0')
@@ -288,4 +289,31 @@ test('current recovery and preserved copies cannot activate each other', async (
     { type: 'prepareRecovery', mode: 'sol' },
     { type: 'panel', panel: 'menu' },
   ])
+})
+
+test('preserved copies dialog names Account & saves when accounts are configured', async ({
+  page,
+}) => {
+  await list(page, 'unknown').click()
+  await expect(dialog(page)).toContainText('use Import & restore to open it.')
+  await page.locator('.closePreserved').click()
+
+  const text = await page.evaluate(async () => {
+    const path = '/src/ui/flightMenuPreserved.ts'
+    const mod: typeof Preserved = await import(path)
+    const host = document.querySelector<HTMLDialogElement>('dialog.flight-menu')!
+    const box = mod.preservedDialog(
+      host,
+      'sol',
+      'Exploration · Earth',
+      () => {},
+      () => {},
+      'Account & saves',
+    )
+    const copy = box.dialog.textContent ?? ''
+    box.dispose()
+    return copy
+  })
+  expect(text).toContain('use Account & saves to open it.')
+  expect(text).not.toContain('Import & restore')
 })

@@ -1,6 +1,7 @@
 import { PerspectiveCamera, Vector3 } from 'three/webgpu'
 import { createJobs, createRandom } from '../../src/core'
 import { createEphemeris } from '../../src/physics'
+import { stallLimit } from '../../src/core/stall'
 import { openEarthCamera } from '../../src/render/earthCamera'
 import { createVoyage } from '../../src/universe'
 import { holdCatalogue, localSky } from '../../tools/universe/return-catalogue/hold'
@@ -9,7 +10,9 @@ const owner = new AbortController()
 const life = new AbortController()
 const key = {}
 const hold = holdCatalogue()
-await hold.prepare(key, life.signal, owner.signal)
+const limit = stallLimit(20000)
+await hold.prepare(key, life.signal, owner.signal, limit)
+limit.clear()
 hold.seal(key, life.signal, owner.signal)
 owner.abort()
 const jobs = createJobs(

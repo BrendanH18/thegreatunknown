@@ -1,0 +1,33 @@
+import { it, vi } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { openVoyage } from '../tests/fixtures/voyage'
+import { fieldWorld } from '../src/core/missions'
+import { needsReturnPlan } from '../src/game/missionOffers'
+import { flightReliefBound } from '../src/planet/flightGround'
+import { insertion } from '../src/flight/journeyOrbit'
+import { arrivalTime } from '../src/flight/arrival'
+import { engineExhaust } from '../src/ship/burn'
+import { solarSystem } from '../src/universe'
+it('round', async () => {
+  vi.stubGlobal('fetch', async () => new Response(readFileSync('public/catalogue/hyg-4.4.bin')))
+  const dv = (l: number) => engineExhaust(l) * Math.log(4)
+  const c: any = { stockDv: dv(0) | 0, maxDv: dv(3) | 0, seeds: 0, field: 0, offered: 0, over: 0, over3: 0, start: 0, startField: 0, startOffered: 0, startOver: 0, startAir: 0 }, ex: any[] = [], seeds = new Set()
+  const row = (b: any) => { const rb = flightReliefBound(b), r = b.radius + (rb ?? 16000); return { ideal: Math.sqrt(b.mu / r) - Math.abs(b.spinRate) * r, plan: needsReturnPlan({ primary: { body: b }, reliefBound: rb, ship: { dryMass: 6000 } } as any) } }
+  for (const b of solarSystem().bodies.filter(fieldWorld) as any[]) { const x = row(b); if (!x.plan && 2 * x.ideal > 5000) console.log('>> sol', b.id, 'ideal', x.ideal | 0, 'air', !!b.atmosphere) }
+  const end = Date.now() + 45000
+  for (let seed = 0; seed < 300 && Date.now() < end; seed++) {
+    const v = await openVoyage('unknown', seed, new AbortController().signal), sys = v.system(v.home), e = (await v.resolve(v.home.id))!
+    const home = insertion(sys, e, arrivalTime).frameId; c.seeds++
+    for (const b of sys.bodies as any[]) {
+      const s = b.id === home; if (s) { c.start++; if (b.atmosphere) c.startAir++ }
+      if (!fieldWorld(b)) continue
+      c.field++; if (s) c.startField++
+      const x = row(b); if (x.plan) continue
+      c.offered++; if (s) c.startOffered++
+      if (2 * x.ideal > dv(0)) { c.over++; if (s) { c.startOver++; if (ex.length < 10) ex.push([seed, b.name, (b.radius / 1000) | 0, (b.mu / b.radius ** 2).toFixed(1), x.ideal | 0, !!b.atmosphere]) } seeds.add(seed) }
+      if (2 * x.ideal > dv(3)) c.over3++
+    }
+    v.dispose()
+  }
+  console.log('>>', JSON.stringify({ ...c, seedsOver: seeds.size, ex }))
+}, 80000)

@@ -339,3 +339,26 @@
     }
   }
 }
+
+@media (forced-colors: active) {
+  .tgu-system {
+    & button {
+      border: 1px solid ButtonBorder;
+      &:disabled {
+        color: GrayText;
+        border-color: GrayText;
+        opacity: 1;
+      }
+      &[aria-pressed='true'] {
+        forced-color-adjust: none;
+        background: Highlight;
+        color: HighlightText;
+        border-color: Highlight;
+      }
+    }
+    & .ticks i {
+      forced-color-adjust: none;
+      background: Highlight;
+    }
+  }
+}

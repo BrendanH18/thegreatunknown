@@ -53,43 +53,74 @@ export function parseSpot(path: string, search: string): Spot | undefined {
     return { seed, body, site: { latitude, longitude } }
 }
 
-// A campaign tag still invalidates a location. Offer a separate, explicit
-// navigation only when removing known tags leaves a complete valid link.
-// The destination still goes through the normal world and terrain checks.
+// Only exact campaign keys may be ignored on arrival. Never turn a game
+// option into a tag, even for the explicit retry with an unfamiliar key.
 const tags = new Set([
   'utm_source',
   'utm_medium',
   'utm_campaign',
   'utm_content',
   'utm_term',
+  'utm_id',
+  'utm_source_platform',
+  'utm_creative_format',
+  'utm_marketing_tactic',
   'fbclid',
   'gclid',
   'msclkid',
   'igshid',
+  'igsh',
+  'igsi',
+  'ref',
   'twclid',
+  'ttclid',
+  'li_fat_id',
+  'rdt_cid',
   'gbraid',
   'wbraid',
   '_gl',
   'mc_cid',
   'mc_eid',
+  '_hsenc',
+  '_hsmi',
+  '_bhlid',
   'mibextid',
 ])
-export function untaggedSpot(path: string, search: string) {
-  // An identifier added by the sender can be longer than the location.
-  // Give the discarded tags their own allowance for this explicit retry.
+const options = new Set([
+  'mode',
+  'intro',
+  'galaxy',
+  'sound',
+  'graphics',
+  'selftest',
+  'signup',
+  'manage',
+  'welcome',
+])
+const locationKeys = new Set<string>(spotKeys)
+
+export function untaggedSpot(path: string, search: string, action: 'open' | 'retry' = 'open') {
   if (path !== '/play' || search.length > 512 || !search.startsWith('?')) return
   const query = new URLSearchParams(search)
-  if (query.size !== search.split('&').length || new Set(query.keys()).size !== query.size) return
-  const removed = new URLSearchParams()
-  for (const tag of tags) {
-    const value = query.get(tag)
-    if (value === null) continue
-    removed.set(tag, value)
-    query.delete(tag)
+  const fields = search.slice(1).split('&')
+  const keys = [...query.keys()]
+  if (query.size !== fields.length || new Set(keys).size !== query.size) return
+  let known = false
+  let unknown = false
+  for (const key of keys) {
+    if (locationKeys.has(key)) continue
+    if (!key || options.has(key)) return
+    if (tags.has(key)) known = true
+    else unknown = true
   }
-  if (!removed.size || removed.toString().length > 256) return
-  const clean = '?' + query
-  if (parseSpot(path, clean)) return '/play' + clean
+  // Tags are discarded, so only the whole query and the location have a limit.
+  // A click ID and a few campaign names can pass 256 characters together.
+  if (action === 'retry' ? !unknown : unknown || !known) return
+  // Preserve the original encoding so a long location cannot shrink below
+  // the parser's limit simply by adding a tag.
+  const clean = '?' + fields.filter((_, i) => locationKeys.has(keys[i]!)).join('&')
+  const spot = parseSpot(path, clean)
+  if (spot) return { spot, url: '/play' + clean }
 }
 
 // Fixed-point degrees keep metre-scale sites precise without exponent syntax.

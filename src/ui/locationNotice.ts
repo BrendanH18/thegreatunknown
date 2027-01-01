@@ -6,10 +6,14 @@ import { focusFlight } from './menus'
 import { flightNames, saveDescription } from './saveDescription'
 import './locationNotice.css'
 
-// The pilot can still use every control in the preview. Never silently
-// follow a modified URL or copy query values into the explanation.
+// Unfamiliar extras require an explicit choice. Never copy their values
+// into the explanation or the retry URL.
+function cleanLink() {
+  return untaggedSpot(location.pathname, location.search, 'retry')?.url
+}
+
 export function locationNotice(mission: HTMLElement, mode: Mode) {
-  const clean = untaggedSpot(location.pathname, location.search)
+  const clean = cleanLink()
   const name = mode === 'sol' ? 'Earth' : mode === 'sandbox' ? 'Sandbox' : 'The Great Unknown'
   const notice = document.createElement('aside')
   notice.className = 'locationNotice'
@@ -48,7 +52,7 @@ export function reviewSharedFlight(
   fly: () => void,
 ) {
   const { mode, seed } = header
-  const clean = rejected && untaggedSpot(location.pathname, location.search)
+  const clean = rejected && cleanLink()
   const dialog = document.createElement('dialog')
   dialog.className = 'sharedPreview'
   dialog.setAttribute('aria-labelledby', 'shared-title')

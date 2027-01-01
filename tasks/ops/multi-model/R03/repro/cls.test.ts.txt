@@ -1,0 +1,51 @@
+import { it, vi } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { openVoyage } from '../tests/fixtures/voyage'
+import { fieldWorld } from '../src/core/missions'
+import { needsReturnPlan } from '../src/game/missionOffers'
+import { flightReliefBound } from '../src/planet/flightGround'
+import { insertion } from '../src/flight/journeyOrbit'
+import { arrivalTime } from '../src/flight/arrival'
+import { engineExhaust, thrust } from '../src/ship/burn'
+import { climbCost } from '../src/autopilot/surfaceThrust'
+import { parkingRadius } from '../src/autopilot/orbits'
+import { createEphemeris } from '../src/physics'
+import { solarSystem } from '../src/universe'
+import { dragFactor } from '../src/physics/air'
+import { best } from "./air.test"
+export const dv = (l: number, f = 18000) => engineExhaust(l) * Math.log(1 + f / 6000)
+export function trip(b: any, park: number, full: number) { const { mu, radius: R } = b; const brake = Math.sqrt(mu / park + 2 * mu * (1 / R - 1 / park)); return brake + 60 * mu / R ** 2 + climbCost(mu, R, park, 0, 0, full) }
+// near-optimal landing at constant height, then a vertical burn to clear the relief
+export function numeric(b: any, relief: number, level: number, fuel = 18000) {
+  const c = engineExhaust(level), g0 = b.mu / b.radius ** 2; let m = 6000 + fuel, v = Math.sqrt(b.mu / (b.radius + relief)) - Math.abs(b.spinRate) * b.radius
+  const r = b.radius + relief, g = b.mu / r / r, spin = Math.abs(b.spinRate) * b.radius
+  while (v > 0) { const a = thrust / m, w = g - (v + spin) ** 2 / r; if (a <= w || m <= 6000) return { land: -1, up: -1 }; v -= Math.sqrt(a * a - w * w) * 0.1; m -= thrust / c * 0.1 }
+  const land = m - 6000; if (land <= 0) return { land: -1, up: -1 }
+  let h = 0, u = 0; for (let t = 0; t < 3000; t += 0.1) { if (u * u / 2 / g0 + h >= relief) return { land, up: m - 6000 }; const a = thrust / m; if (a <= g0 || m <= 6000) return { land, up: -1 }; u += (a - g0) * 0.1; h += u * 0.1; m -= thrust / c * 0.1 }
+  return { land, up: -1 }
+}
+if (process.env.CLS) it('cls', async () => {
+  vi.stubGlobal('fetch', async () => new Response(readFileSync('public/catalogue/hyg-4.4.bin')))
+  const one = (sys: any, b: any) => {
+    const tree = createEphemeris(sys); tree.sample(arrivalTime); const src = tree.sources.find((s: any) => s.body.id === b.id)!
+    const relief = flightReliefBound(b) ?? 16000, park = parkingRadius(src, null)
+    const old = needsReturnPlan({ primary: { body: b }, reliefBound: relief, ship: { dryMass: 6000 } } as any), d = b.atmosphere?.density ?? 0
+    const p = park ?? b.radius + 30000, x = trip(b, p, 40), y = trip(b, p, 10)
+    const n0 = numeric(b, relief, 0), n3 = numeric(b, relief, 3)
+    return { id: b.id, old, d, park: !!park, rt: x | 0, rt10: y | 0, n0: n0.up | 0, n3: n3.up | 0, land3: n3.land | 0, relief: relief | 0, g: +(b.mu / b.radius ** 2).toFixed(2) }
+  }
+  const sol = solarSystem()
+  for (const b of sol.bodies.filter(fieldWorld) as any[]) { const o: any = one(sol, b); const bb = b.atmosphere ? best(b, 3) : null; console.log('>>', JSON.stringify({ ...o, best3: b.atmosphere && (bb ? bb.left | 0 : 'NO') })) }
+  const c: any = {}, air: any = {}, end = Date.now() + 60000; let seed = +process.env.FROM!
+  const add = (k: string) => (c[k] = (c[k] ?? 0) + 1)
+  for (; seed < +process.env.TO! && Date.now() < end; seed++) {
+    const v = await openVoyage('unknown', seed, new AbortController().signal), sys = v.system(v.home)
+    for (const b of sys.bodies.filter(fieldWorld) as any[]) {
+      const o = one(sys, b); add('field')
+      if (o.d) { const q = best(b, 3); add('air old=' + o.old + ' escape3=' + !!q + ' orbit3=' + (!!q && dv(3, q.left) > Math.sqrt(b.mu / (b.radius + b.atmosphere.top)))); air[o.d.toFixed(2)] = (air[o.d.toFixed(2)] ?? 0) + 1; continue }
+      add('airless'); add('airless old=' + o.old + ' stock=' + (o.rt < dv(0)) + ' eng3=' + (o.rt < dv(3)) + ' [full10 eng3=' + (o.rt10 < dv(3)) + '] numericJump3=' + (o.n3 > 267) + ' park=' + o.park)
+    }
+    v.dispose()
+  }
+  console.log('>>', seed, JSON.stringify(c, null, 1), JSON.stringify(air))
+}, 100000)

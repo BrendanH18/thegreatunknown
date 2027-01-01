@@ -1,0 +1,191 @@
+90370552 · headless browser probes, tests/lunar/clock.ts · input ticks at 60 Hz.
+Viewport width 390, 844 or 1366 means 390 × 844, 844 × 390 or 1366 × 810.
+Label, then [tick, deck status, motion, Pace, warp, thrust, fuel, guidance, flight log,
+deck advice, deck note, warning, dialog text, tray (Thrust disabled, held, Cut disabled)].
+Null = no matching visible element. offer = Engage button disabled, panel text excerpt.
+For grey, the events are tick, event type, control value or class, disabled on target.
+For Add burn, bounds records name, top, bottom, scrollTop of the editor and controls in px.
+The browser message can be present in the DOM yet below the visible editor.
+The wide and small practice flights use /play?seed=1&body=moon&lat=15&lon=112.
+High/fall are the supplied records. Zero is the slow-rise record from review99.
+ 
+BEGIN webkit high:390 2026-12-31T14:05:11.189Z
+held [314,"RATE ASSIST","PAD GAP 39.1 km VERTICAL 0.00 m/s DRIFT 0.00 m/s","Pace 1×","1×",null,null,null,null,null,"Rate · tracking surface speeds",null,null,null]
+advice [322,null,null,null,"1×","15%","17959 kg",null,"FLIGHT LOG Landing controls are flying · Reach orbit before planning a burn",null,null,null,null,null]
+offer [false,"ircular orbit Altitude km 20 to 31,384 km How it flies Climb to 100 km Flight legs Circular orbit at 100 km Δv with margins 1,733 of 6,721 m/s Est. arrival T+ 48 min 03 s Engage Steer at any time to take over"]
+engage [354,null,null,null,null,null,null,null,null,null,null,null,"Landing controls are flying · Choose To orbit there",null]
+back [364,null,null,null,"1×","15%","17958 kg",null,"FLIGHT WARNING Impact risk without thrust",null,null,null,null,null]
+try [382,"RATE ASSIST","PAD GAP 39.1 km VERTICAL 0.00 m/s DRIFT 0.00 m/s",null,"1×",null,null,null,null,"Start ascent from rest or a low hover",null,null,null,null]
+after [472,"RATE ASSIST","PAD GAP 39.1 km VERTICAL 0.00 m/s DRIFT 0.00 m/s",null,"1×",null,null,null,null,"Start ascent from rest or a low hover",null,null,null,null]
+offer [false,"ircular orbit Altitude km 20 to 31,384 km How it flies Climb to 100 km Flight legs Circular orbit at 100 km Δv with margins 1,733 of 6,718 m/s Est. arrival T+ 48 min 03 s Engage Steer at any time to take over"]
+engage [504,null,null,null,null,null,null,null,null,null,null,null,"Landing controls are flying · Choose To orbit there",null]
+offer [false,"ircular orbit Altitude km 20 to 31,384 km How it flies Climb to 100 km Flight legs Circular orbit at 100 km Δv with margins 1,737 of 6,718 m/s Est. arrival T+ 48 min 03 s Engage Steer at any time to take over"]
+engage [656,null,null,null,null,"100%","17930 kg","Climb to 100 km · Climb to orbit · Rise CLEARANCE 39.1 km VERTICAL -0.70 m/s LATERAL 0.00 m/s Dis­engage","FLIGHT LOG Autopilot engaged · steer to take over",null,null,null,null,null]
+replacement [716,null,null,null,null,"100%","17880 kg","Climb to 100 km · Climb to orbit · Rise CLEARANCE 39.1 km VERTICAL 7.78 m/s LATERAL 0.00 m/s Dis­engage","FLIGHT LOG Autopilot engaged · steer to take over",null,null,null,null,null]
+BEGIN webkit fall:390 2026-12-31T14:05:41.261Z
+level [22,"LEVEL ASSIST","PAD GAP 39.1 km DOWN 100.6 m/s DRIFT 0.00 m/s",null,"1×",null,null,null,null,null,"Level · you control thrust","Impact risk · Check periapsis",null,null]
+advice [30,null,null,null,"1×","0%","18000 kg",null,"FLIGHT LOG Landing controls are flying · Reach orbit before planning a burn",null,null,null,null,null]
+offer [false,"ircular orbit Altitude km 20 to 31,384 km How it flies Climb to 100 km Flight legs Circular orbit at 100 km Δv with margins 1,852 of 6,729 m/s Est. arrival T+ 48 min 18 s Engage Steer at any time to take over"]
+engage [62,null,null,null,null,null,null,null,null,null,null,null,"Landing controls are flying · Choose To orbit there",null]
+back [72,null,null,null,"1×","0%","18000 kg",null,"FLIGHT WARNING Impact risk · Thrust off",null,null,null,null,null]
+try [90,"LEVEL ASSIST","PAD GAP 39.0 km DOWN 101.5 m/s DRIFT 0.00 m/s",null,"1×",null,null,null,null,null,"Start ascent from rest or a low hover","Impact risk · Check periapsis",null,null]
+after [180,"LEVEL ASSIST","PAD GAP 38.9 km DOWN 103.8 m/s DRIFT 0.00 m/s",null,"1×",null,null,null,null,null,"Start ascent from rest or a low hover","Impact risk · Check periapsis",null,null]
+offer [false,"ircular orbit Altitude km 20 to 31,384 km How it flies Climb to 100 km Flight legs Circular orbit at 100 km Δv with margins 1,857 of 6,729 m/s Est. arrival T+ 48 min 20 s Engage Steer at any time to take over"]
+engage [212,null,null,null,null,null,null,null,null,null,null,null,"Landing controls are flying · Choose To orbit there",null]
+offer [false,"ircular orbit Altitude km 20 to 31,384 km How it flies Climb to 100 km Flight legs Circular orbit at 100 km Δv with margins 1,860 of 6,729 m/s Est. arrival T+ 48 min 23 s Engage Steer at any time to take over"]
+engage [364,null,null,null,null,"100%","17986 kg","Climb to 100 km · Climb to orbit · Stop The Fall CLEARANCE 38.6 km VERTICAL -104.5 m/s LATERAL 0.00 m/s Dis­engage","FLIGHT LOG Autopilot engaged · steer to take over",null,null,null,null,null]
+replacement [424,null,null,null,null,"100%","17937 kg","Climb to 100 km · Climb to orbit · Stop The Fall CLEARANCE 38.5 km VERTICAL -96.1 m/s LATERAL 0.00 m/s Dis­engage","FLIGHT LOG Autopilot engaged · steer to take over",null,null,null,null,null]
+0
+
+BEGIN webkit zero:390 2026-12-31T14:09:16.413Z
+selected [22,"RATE ASSIST","PAD GAP 14.1 km DOWN 0.10 m/s DRIFT 0.00 m/s","Pace 1×","1×",null,null,null,null,null,"Rate · tracking surface speeds",null,null,null]
+up [322,"RATE ASSIST","PAD GAP 14.1 km UP 0.50 m/s DRIFT 0.00 m/s","Pace 1×","1×",null,null,null,null,null,"Rate · tracking surface speeds",null,null,null]
+zero [517,"RATE ASSIST","PAD GAP 14.1 km VERTICAL 0.00 m/s DRIFT 0.00 m/s","Pace 1×","1×",null,null,null,null,null,"Rate · tracking surface speeds",null,null,null]
+advice [525,null,null,null,"1×","16%","17932 kg",null,"FLIGHT LOG Landing controls are flying · Reach orbit before planning a burn",null,null,null,null,null]
+offer [false,"ircular orbit Altitude km 20 to 31,384 km How it flies Climb to 100 km Flight legs Circular orbit at 100 km Δv with margins 1,756 of 6,716 m/s Est. arrival T+ 51 min 01 s Engage Steer at any time to take over"]
+engage [557,null,null,null,null,null,null,null,null,null,null,null,"Landing controls are flying · Choose To orbit there",null]
+back [567,null,null,null,"1×","16%","17931 kg",null,"FLIGHT WARNING Impact risk without thrust",null,null,null,null,null]
+try [585,"TO ORBIT","PAD GAP 14.1 km UP 1.69 m/s DRIFT 0.00 m/s","Pace 1×","1×",null,null,null,null,null,"Ascent · lifting clear",null,null,null]
+BEGIN webkit climb:390 2026-12-31T14:09:34.701Z
+start [64,"TO ORBIT","PAD GAP 68.0 m UP 26.9 m/s DRIFT 0.00 m/s","Pace 16×","1×",null,null,null,null,null,"Ascent · lifting clear",null,null,null]
+rising [449,"TO ORBIT","PAD GAP 14.0 km UP 142.5 m/s DRIFT E 970.0 m/s","Pace 16×","1×",null,null,null,null,null,"Ascent · building orbital speed",null,null,null]
+advice [457,null,null,null,"1×","100%","12912 kg",null,"FLIGHT LOG Landing controls are flying · Reach orbit before planning a burn",null,null,null,null,null]
+offer [false," circular orbit Altitude km 20 to 31,384 km How it flies Climb to 100 km Flight legs Circular orbit at 100 km Δv with margins 757 of 5,573 m/s Est. arrival T+ 19 min 58 s Engage Steer at any time to take over"]
+engage [489,null,null,null,null,null,null,null,null,null,null,null,"Landing controls are flying · Choose To orbit there",null]
+back [499,null,null,null,"1×","100%","12904 kg",null,"FLIGHT WARNING Impact risk without thrust",null,null,null,null,null]
+try [517,"TO ORBIT","PAD GAP 14.1 km UP 142.5 m/s DRIFT E 977.6 m/s","Pace 1×","1×",null,null,null,null,"Start ascent from rest or a low hover",null,null,null,null]
+BEGIN webkit fast:390 2026-12-31T14:09:53.364Z
+level [22,"LEVEL ASSIST","PAD GAP 39.2 km UP 299.4 m/s DRIFT 0.00 m/s",null,"1×",null,null,null,null,null,"Level · you control thrust",null,null,null]
+advice [30,null,null,null,"1×","0%","18000 kg",null,"FLIGHT LOG Cut landing controls before planning a burn",null,null,null,null,null]
+offer [false,"circular orbit Altitude km 20 to 31,384 km How it flies Climb to 100 km Flight legs Circular orbit at 100 km Δv with margins 1,687 of 6,729 m/s Est. arrival T+ 7 min 45 s Engage Steer at any time to take over"]
+engage [62,null,null,null,null,null,null,null,null,null,null,null,"Cut landing controls before starting the autopilot",null]
+back [72,null,null,null,"1×","0%","18000 kg",null,"FLIGHT WARNING Impact risk · Thrust off",null,null,null,null,null]
+0
+
+BEGIN webkit deck:390 2026-12-31T14:07:15.846Z
+open [16,"RATE ASSIST","PAD GAP 25.0 m VERTICAL 0.00 m/s DRIFT 0.00 m/s","Pace 1×","1×",null,null,null,null,"Landing controls are flying · Reach orbit before planning a burn","Rate · tracking surface speeds",null,null,null]
+Level [39,"LEVEL ASSIST","PAD GAP 25.0 m VERTICAL 0.00 m/s DRIFT 0.00 m/s",null,"1×",null,null,null,null,"Landing controls are flying · Reach orbit before planning a burn","Level · you control thrust",null,null,null]
+Manual [62,"MANUAL","PAD GAP 25.0 m DOWN 0.01 m/s DRIFT 0.00 m/s",null,"1×",null,null,null,null,"Landing controls are flying · Reach orbit before planning a burn",null,null,null,null]
+Auto [85,"APPROACH","PAD GAP 24.9 m DOWN 0.63 m/s DRIFT 0.00 m/s","Pace 1×","1×",null,null,null,null,"Landing controls are flying · Reach orbit before planning a burn","Approach · aiming for 8 m",null,null,null]
+BEGIN webkit warp:844 2026-12-31T14:07:26.108Z
+open [16,"RATE ASSIST","PAD GAP 25.0 m VERTICAL 0.00 m/s DRIFT 0.00 m/s","Pace 1×","1×",null,null,null,null,"Landing controls are flying · Reach orbit before planning a burn","Rate · tracking surface speeds",null,null,null]
+first [29,"MANUAL","PAD GAP 25.0 m DOWN 0.35 m/s DRIFT 0.00 m/s",null,"1×",null,null,null,null,"Ground ahead · Press again to warp","Engines off",null,null,null]
+powered [149,"MANUAL","PAD GAP 41.0 m UP 16.4 m/s DRIFT 0.00 m/s",null,"1×",null,null,null,null,null,null,null,null,null]
+second [157,"MANUAL","PAD GAP 43.3 m UP 17.6 m/s DRIFT 0.00 m/s",null,"1×",null,null,null,null,"Ground ahead · No warp under thrust",null,null,null,null]
+release [172,"MANUAL","PAD GAP 47.7 m UP 17.2 m/s DRIFT 0.00 m/s",null,"1×",null,null,null,null,null,null,null,null,null]
+new [180,"MANUAL","PAD GAP 49.9 m UP 16.9 m/s DRIFT 0.00 m/s",null,"1×",null,null,null,null,"Ground ahead · Press again to warp",null,null,null,null]
+confirm [188,"MANUAL","PAD GAP 54.4 m UP 16.5 m/s DRIFT 0.00 m/s",null,"2×",null,null,null,null,null,null,null,null,null]
+BEGIN webkit tray:390 2026-12-31T14:07:38.988Z
+open [16,"RATE ASSIST","PAD GAP 25.0 m VERTICAL 0.00 m/s DRIFT 0.00 m/s","Pace 1×","1×",null,null,null,null,"Landing controls are flying · Reach orbit before planning a burn","Rate · tracking surface speeds",null,null,null]
+first [33,"MANUAL","PAD GAP 24.9 m DOWN 0.46 m/s DRIFT 0.00 m/s",null,"1×",null,null,null,null,"Ground ahead · Press again to warp","Engines off",null,null,[false,false,false]]
+powered [153,"MANUAL","PAD GAP 40.8 m UP 16.3 m/s DRIFT 0.00 m/s",null,"1×",null,null,null,null,null,null,null,null,[false,true,false]]
+second [161,"MANUAL","PAD GAP 43.1 m UP 17.5 m/s DRIFT 0.00 m/s",null,"1×",null,null,null,null,"Ground ahead · No warp under thrust",null,null,null,[false,true,false]]
+release [176,"MANUAL","PAD GAP 47.4 m UP 17.1 m/s DRIFT 0.00 m/s",null,"1×",null,null,null,null,null,null,null,null,[false,false,false]]
+new [184,"MANUAL","PAD GAP 49.6 m UP 16.8 m/s DRIFT 0.00 m/s",null,"1×",null,null,null,null,"Ground ahead · Press again to warp",null,null,null,[false,false,false]]
+confirm [192,"MANUAL","PAD GAP 54.1 m UP 16.4 m/s DRIFT 0.00 m/s",null,"2×",null,null,null,null,null,null,null,null,[false,false,false]]
+BEGIN webkit retro:390 2026-12-31T14:07:50.741Z
+retro [16,null,null,null,"1×","100%","17996 kg",null,"FLIGHT LOG Cut landing controls before planning a burn",null,null,null,null,null]
+later [166,null,null,null,"1×","100%","17872 kg",null,"FLIGHT WARNING Impact risk · Check thrust",null,null,null,null,null]
+again [170,null,null,null,"1×","100%","17869 kg",null,"FLIGHT LOG Landing controls are flying · Reach orbit before planning a burn",null,null,null,null,null]
+0
+
+BEGIN webkit grey:390 2026-12-31T14:10:10.312Z
+before [1290,"GEAR DOWN","PAD GAP 0.96 m DOWN 1.90 m/s DRIFT 0.00 m/s",null,"1×",null,null,null,null,null,"Gear down · fly to touchdown","Fast descent · Rate to brake",null,[false,false,false]]
+brake [1316,"GEAR DOWN","PAD GAP 0.13 m DOWN 1.90 m/s DRIFT 0.00 m/s",null,"1×",null,null,null,null,null,"Gear down · fly to touchdown","Fast descent · Rate to brake",null,[false,false,false]]
+contact [1356,"SETTLING","PAD GAP 0.19 m UP 0.17 m/s DRIFT 0.09 m/s","Pace 1×","1×",null,null,null,null,null,"Low gravity · gear settling slowly",null,null,[false,true,false]]
+idle [1364,"SETTLING","PAD GAP 0.21 m UP 0.16 m/s DRIFT 0.09 m/s","Pace 1×","1×",null,null,null,null,null,"Low gravity · gear settling slowly",null,null,[true,false,true]]
+paced [1367,"SETTLING","PAD GAP 0.31 m UP 0.16 m/s DRIFT 0.09 m/s","Pace 16×","1×",null,null,null,null,null,"Low gravity · gear settling slowly",null,null,[true,false,true]]
+inactive [1375,"SETTLING","PAD GAP 0.66 m UP 0.16 m/s DRIFT 0.09 m/s","Pace 16×","1×",null,null,null,null,null,"Low gravity · gear settling slowly",null,null,[true,false,true]]
+free [1530,"MANUAL","PAD GAP 5.08 m UP 0.06 m/s DRIFT 0.09 m/s",null,"1×",null,null,null,null,null,null,null,null,[false,false,false]]
+waiting [1590,"MANUAL","PAD GAP 5.14 m UP 0.06 m/s DRIFT 0.09 m/s",null,"1×",null,null,null,null,null,null,null,null,[false,false,false]]
+grey-up [1598,"MANUAL","PAD GAP 5.14 m UP 0.05 m/s DRIFT 0.09 m/s",null,"1×",null,null,null,null,null,null,null,null,[false,false,false]]
+power [1658,"MANUAL","PAD GAP 9.70 m UP 8.91 m/s DRIFT NW 4.76 m/s",null,"1×",null,null,null,null,null,null,null,null,[false,true,false]]
+release [1676,"MANUAL","PAD GAP 12.4 m UP 8.91 m/s DRIFT NW 4.76 m/s",null,"1×",null,null,null,null,null,null,null,null,[false,false,false]]
+events [[16,"pointerup","",false],[22,"pointerdown","controls",false],[22,"pointerup","controls",false],[22,"lostpointercapture","controls",false],[1316,"pointerdown","thrust",false],[1356,"pointerup","thrust",false],[1356,"lostpointercapture","thrust",false],[1367,"pointerdown","thrust",true],[1590,"pointerup","thrust",false],[1598,"pointerdown","thrust",false],[1658,"pointerup","thrust",false],[1658,"lostpointercapture","thrust",false]]
+0
+
+BEGIN webkit short:390 2026-12-31T14:08:09.210Z
+offer [false," Hover at 50 m Flight legs Hover 50 m above the ground for about 49 min · then only fuel for the climb back is left Δv with margins 2,064 of 6,729 m/s Est. arrival T+ 9 s Engage Steer at any time to take over"]
+engage [62,null,null,null,null,"71%","17984 kg","Hover at 50 m · Descent · Approach CLEARANCE 33.3 m VERTICAL 1.95 m/s LATERAL 0.00 m/s Dis­engage","FLIGHT LOG Autopilot engaged · steer to take over",null,null,null,null,null]
+initial [70,null,null,null,null,"59%","17980 kg","Hover at 50 m · Descent · Approach CLEARANCE 33.6 m VERTICAL 2.61 m/s LATERAL 0.00 m/s Dis­engage","FLIGHT LOG Autopilot is descending · Wait for the hover",null,null,null,null,null]
+initial-photo [78,null,null,null,null,"50%","17976 kg","Hover at 50 m · Descent · Approach CLEARANCE 34.0 m VERTICAL 3.13 m/s LATERAL 0.00 m/s Dis­engage","FLIGHT LOG Autopilot is descending · Wait for the hover",null,null,null,null,null]
+execute [580,null,null,null,null,"15%","17924 kg","Hover at 50 m · Descent · Hover 50 M CLEARANCE 49.6 m VERTICAL 0.18 m/s LATERAL 0.00 m/s Dis­engage","FLIGHT LOG Autopilot is hovering · Land or climb to orbit first",null,null,null,null,null]
+photo [588,null,null,null,null,"15%","17923 kg","Hover at 50 m · Descent · Hover 50 M CLEARANCE 49.7 m VERTICAL 0.17 m/s LATERAL 0.00 m/s Dis­engage","FLIGHT LOG Autopilot is hovering · Land or climb to orbit first",null,null,null,null,null]
+observatory [596,null,null,null,null,"15%","17922 kg","Hover at 50 m · Descent · Hover 50 M CLEARANCE 49.7 m VERTICAL 0.16 m/s LATERAL 0.00 m/s Dis­engage","FLIGHT LOG Autopilot is hovering · Land or climb to orbit first",null,null,null,null,null]
+deck [608,"AUTOPILOT","PAD GAP 41.7 m UP 0.14 m/s DRIFT 0.00 m/s",null,null,null,null,"Hover at 50 m · Descent · Hover 50 M CLEARANCE 49.7 m VERTICAL 0.14 m/s LATERAL 0.00 m/s Dis­engage",null,"Autopilot is hovering · Land or climb to orbit first",null,null,null,null]
+add [649,null,null,null,null,null,null,null,null,null,null,null,"Autopilot is hovering · Land or climb to orbit first",null]
+plan Path reaches the ground on Moon · ballistic, no drag Moon · Paused · Manual thrust 0% From centre · Pe 6.16 m · Ap 1738 km Reset From now +0:01:00 · Δv in m/s T+ (s) Prograde Normal Radial Δv 25.0 / 6688.3 m/s Draft burn Delete Add burn Preview assumes instant thrust. Execute uses fuel at 1×. Execute next burn Autopilot is hovering · Land or climb to orbit first Flight model and units More ↓
+second-Enter [657,null,null,null,null,null,null,null,null,null,null,null,"Autopilot is hovering · Land or climb to orbit first",null]
+back [687,null,null,null,null,"16%","17916 kg","Hover at 50 m · Descent · Hover 50 M CLEARANCE 49.8 m VERTICAL 0.11 m/s LATERAL 0.00 m/s Dis­engage",null,null,null,null,null,null]
+offer [false,"NOW Hover at 50 m Steering · Descent Disengage Climb to 100 km Flight legs Circular orbit at 100 km Δv with margins 1,779 of 6,712 m/s Est. arrival T+ 33 min 00 s Engage instead Steer at any time to take over"]
+engage [719,null,null,null,null,"100%","17902 kg","Climb to 100 km · Climb to orbit · Rise CLEARANCE 50.1 m VERTICAL 2.49 m/s LATERAL 0.00 m/s Dis­engage","FLIGHT LOG Autopilot engaged · steer to take over",null,null,null,null,null]
+climbing [729,null,null,null,null,"100%","17894 kg","Climb to 100 km · Climb to orbit · Rise CLEARANCE 50.7 m VERTICAL 3.90 m/s LATERAL 0.00 m/s Dis­engage","FLIGHT LOG Autopilot is climbing · Wait for orbit",null,null,null,null,null]
+up-photo [737,null,null,null,null,"100%","17887 kg","Climb to 100 km · Climb to orbit · Rise CLEARANCE 51.3 m VERTICAL 5.02 m/s LATERAL 0.00 m/s Dis­engage","FLIGHT LOG Autopilot is climbing · Wait for orbit",null,null,null,null,null]
+BEGIN webkit up:390 2026-12-31T14:08:41.512Z
+offer [false,"ircular orbit Altitude km 20 to 31,384 km How it flies Climb to 100 km Flight legs Circular orbit at 100 km Δv with margins 1,779 of 6,729 m/s Est. arrival T+ 33 min 02 s Engage Steer at any time to take over"]
+engage [62,null,null,null,null,"100%","17982 kg","Climb to 100 km · Climb to orbit · Rise CLEARANCE 33.3 m VERTICAL 2.37 m/s LATERAL 0.00 m/s Dis­engage","FLIGHT LOG Autopilot engaged · steer to take over",null,null,null,null,null]
+initial [70,null,null,null,null,"100%","17975 kg","Climb to 100 km · Climb to orbit · Rise CLEARANCE 33.7 m VERTICAL 3.49 m/s LATERAL 0.00 m/s Dis­engage","FLIGHT LOG Autopilot is climbing · Wait for orbit",null,null,null,null,null]
+initial-photo [78,null,null,null,null,"100%","17969 kg","Climb to 100 km · Climb to orbit · Rise CLEARANCE 34.3 m VERTICAL 4.61 m/s LATERAL 0.00 m/s Dis­engage","FLIGHT LOG Autopilot is climbing · Wait for orbit",null,null,null,null,null]
+execute [84,null,null,null,null,"100%","17964 kg","Climb to 100 km · Climb to orbit · Rise CLEARANCE 34.8 m VERTICAL 5.45 m/s LATERAL 0.00 m/s Dis­engage","FLIGHT LOG Autopilot is climbing · Wait for orbit",null,null,null,null,null]
+photo [92,null,null,null,null,"100%","17957 kg","Climb to 100 km · Climb to orbit · Rise CLEARANCE 35.6 m VERTICAL 6.57 m/s LATERAL 0.00 m/s Dis­engage","FLIGHT LOG Autopilot is climbing · Wait for orbit",null,null,null,null,null]
+observatory [100,null,null,null,null,"100%","17951 kg","Climb to 100 km · Climb to orbit · Rise CLEARANCE 36.5 m VERTICAL 7.69 m/s LATERAL 0.00 m/s Dis­engage","FLIGHT LOG Autopilot is climbing · Wait for orbit",null,null,null,null,null]
+deck [112,"AUTOPILOT","PAD GAP 30.4 m UP 9.51 m/s DRIFT 0.00 m/s",null,null,null,null,"Climb to 100 km · Climb to orbit · Rise CLEARANCE 38.2 m VERTICAL 9.37 m/s LATERAL 0.00 m/s Dis­engage",null,"Autopilot is climbing · Wait for orbit",null,null,null,null]
+add [153,null,null,null,null,null,null,null,null,null,null,null,"Autopilot is climbing · Wait for orbit",null]
+plan Impact risk · Path reaches the ground on Moon · ballistic, no drag Moon · Paused · Manual thrust 0% From centre · Pe 6.16 m · Ap 1738 km Reset From now +0:01:00 · Δv in m/s T+ (s) Prograde Normal Radial Δv 25.0 / 6692.3 m/s Draft burn Delete Add burn Preview assumes instant thrust. Execute uses fuel at 1×. Execute next burn Autopilot is climbing · Wait for orbit Flight model and units More ↓
+second-Enter [161,null,null,null,null,null,null,null,null,null,null,null,"Autopilot is climbing · Wait for orbit",null]
+back [191,null,null,null,null,"0%","17936 kg","Climb to 100 km · Climb to orbit · Climb CLEARANCE 43.1 m VERTICAL 9.51 m/s LATERAL 0.00 m/s Dis­engage","FLIGHT WARNING Impact risk · Thrust off",null,null,null,null,null]
+0
+
+BEGIN chromium short:390 2026-12-31T14:12:52.930Z
+offer [false," Hover at 50 m Flight legs Hover 50 m above the ground for about 49 min · then only fuel for the climb back is left Δv with margins 2,064 of 6,729 m/s Est. arrival T+ 9 s Engage Steer at any time to take over"]
+engage [62,null,null,null,null,"71%","17984 kg","Hover at 50 m · Descent · Approach CLEARANCE 33.3 m VERTICAL 1.95 m/s LATERAL 0.00 m/s Dis­engage","FLIGHT LOG Autopilot engaged · steer to take over",null,null,null,null,null]
+initial [70,null,null,null,null,"59%","17980 kg","Hover at 50 m · Descent · Approach CLEARANCE 33.6 m VERTICAL 2.61 m/s LATERAL 0.00 m/s Dis­engage","FLIGHT LOG Autopilot is descending · Wait for the hover",null,null,null,null,null]
+initial-photo [78,null,null,null,null,"50%","17976 kg","Hover at 50 m · Descent · Approach CLEARANCE 34.0 m VERTICAL 3.13 m/s LATERAL 0.00 m/s Dis­engage","FLIGHT LOG Autopilot is descending · Wait for the hover",null,null,null,null,null]
+execute [580,null,null,null,null,"15%","17924 kg","Hover at 50 m · Descent · Hover 50 M CLEARANCE 49.6 m VERTICAL 0.18 m/s LATERAL 0.00 m/s Dis­engage","FLIGHT LOG Autopilot is hovering · Land or climb to orbit first",null,null,null,null,null]
+photo [588,null,null,null,null,"15%","17923 kg","Hover at 50 m · Descent · Hover 50 M CLEARANCE 49.7 m VERTICAL 0.17 m/s LATERAL 0.00 m/s Dis­engage","FLIGHT LOG Autopilot is hovering · Land or climb to orbit first",null,null,null,null,null]
+observatory [596,null,null,null,null,"15%","17922 kg","Hover at 50 m · Descent · Hover 50 M CLEARANCE 49.7 m VERTICAL 0.16 m/s LATERAL 0.00 m/s Dis­engage","FLIGHT LOG Autopilot is hovering · Land or climb to orbit first",null,null,null,null,null]
+deck [608,"AUTOPILOT","PAD GAP 41.7 m UP 0.14 m/s DRIFT 0.00 m/s",null,null,null,null,"Hover at 50 m · Descent · Hover 50 M CLEARANCE 49.7 m VERTICAL 0.14 m/s LATERAL 0.00 m/s Dis­engage",null,"Autopilot is hovering · Land or climb to orbit first",null,null,null,null]
+add [649,null,null,null,null,null,null,null,null,null,null,null,"Autopilot is hovering · Land or climb to orbit first",null]
+bounds [[".editor",456,836,0],[".message",946,966,0],[".validation",803,824,0],[".apply",828,872,0]]
+plan th reaches the ground on Moon · ballistic, no drag Moon · Paused · Manual thrust 0% From centre · Pe 6.16 m · Ap 1738 km New burn Reset From now +0:01:00 · Δv in m/s T+ (s) Prograde Normal Radial Δv 25.0 / 6688.3 m/s Draft burn Delete Add burn Preview assumes instant thrust. Execute uses fuel at 1×. Execute next burn Autopilot is hovering · Land or climb to orbit first Flight model and units
+second-Enter [657,null,null,null,null,null,null,null,null,null,null,null,"Autopilot is hovering · Land or climb to orbit first",null]
+after-Escape ["<select aria-label=\"Planned burn\"><option value=\"0\">New burn</option></select>","\n        \n        \n      Orbit planner"]
+back [697,null,null,null,null,"16%","17916 kg","Hover at 50 m · Descent · Hover 50 M CLEARANCE 49.8 m VERTICAL 0.11 m/s LATERAL 0.00 m/s Dis­engage",null,null,null,null,null,null]
+offer [false,"NOW Hover at 50 m Steering · Descent Disengage Climb to 100 km Flight legs Circular orbit at 100 km Δv with margins 1,779 of 6,712 m/s Est. arrival T+ 33 min 00 s Engage instead Steer at any time to take over"]
+engage [729,null,null,null,null,"100%","17902 kg","Climb to 100 km · Climb to orbit · Rise CLEARANCE 50.1 m VERTICAL 2.49 m/s LATERAL 0.00 m/s Dis­engage","FLIGHT LOG Autopilot engaged · steer to take over",null,null,null,null,null]
+climbing [739,null,null,null,null,"100%","17894 kg","Climb to 100 km · Climb to orbit · Rise CLEARANCE 50.7 m VERTICAL 3.90 m/s LATERAL 0.00 m/s Dis­engage","FLIGHT LOG Autopilot is climbing · Wait for orbit",null,null,null,null,null]
+up-photo [747,null,null,null,null,"100%","17887 kg","Climb to 100 km · Climb to orbit · Rise CLEARANCE 51.3 m VERTICAL 5.02 m/s LATERAL 0.00 m/s Dis­engage","FLIGHT LOG Autopilot is climbing · Wait for orbit",null,null,null,null,null]
+BEGIN chromium up:390 2026-12-31T14:13:40.895Z
+offer [false,"ircular orbit Altitude km 20 to 31,384 km How it flies Climb to 100 km Flight legs Circular orbit at 100 km Δv with margins 1,779 of 6,729 m/s Est. arrival T+ 33 min 02 s Engage Steer at any time to take over"]
+engage [62,null,null,null,null,"100%","17982 kg","Climb to 100 km · Climb to orbit · Rise CLEARANCE 33.3 m VERTICAL 2.37 m/s LATERAL 0.00 m/s Dis­engage","FLIGHT LOG Autopilot engaged · steer to take over",null,null,null,null,null]
+initial [70,null,null,null,null,"100%","17975 kg","Climb to 100 km · Climb to orbit · Rise CLEARANCE 33.7 m VERTICAL 3.49 m/s LATERAL 0.00 m/s Dis­engage","FLIGHT LOG Autopilot is climbing · Wait for orbit",null,null,null,null,null]
+initial-photo [78,null,null,null,null,"100%","17969 kg","Climb to 100 km · Climb to orbit · Rise CLEARANCE 34.3 m VERTICAL 4.61 m/s LATERAL 0.00 m/s Dis­engage","FLIGHT LOG Autopilot is climbing · Wait for orbit",null,null,null,null,null]
+execute [84,null,null,null,null,"100%","17964 kg","Climb to 100 km · Climb to orbit · Rise CLEARANCE 34.8 m VERTICAL 5.45 m/s LATERAL 0.00 m/s Dis­engage","FLIGHT LOG Autopilot is climbing · Wait for orbit",null,null,null,null,null]
+photo [92,null,null,null,null,"100%","17957 kg","Climb to 100 km · Climb to orbit · Rise CLEARANCE 35.6 m VERTICAL 6.57 m/s LATERAL 0.00 m/s Dis­engage","FLIGHT LOG Autopilot is climbing · Wait for orbit",null,null,null,null,null]
+observatory [100,null,null,null,null,"100%","17951 kg","Climb to 100 km · Climb to orbit · Rise CLEARANCE 36.5 m VERTICAL 7.69 m/s LATERAL 0.00 m/s Dis­engage","FLIGHT LOG Autopilot is climbing · Wait for orbit",null,null,null,null,null]
+deck [112,"AUTOPILOT","PAD GAP 30.4 m UP 9.51 m/s DRIFT 0.00 m/s",null,null,null,null,"Climb to 100 km · Climb to orbit · Rise CLEARANCE 38.2 m VERTICAL 9.37 m/s LATERAL 0.00 m/s Dis­engage",null,"Autopilot is climbing · Wait for orbit",null,null,null,null]
+add [153,null,null,null,null,null,null,null,null,null,null,null,"Autopilot is climbing · Wait for orbit",null]
+bounds [[".editor",456,836,0],[".message",946,966,0],[".validation",803,824,0],[".apply",828,872,0]]
+plan pact risk · Path reaches the ground on Moon · ballistic, no drag Moon · Paused · Manual thrust 0% From centre · Pe 6.16 m · Ap 1738 km New burn Reset From now +0:01:00 · Δv in m/s T+ (s) Prograde Normal Radial Δv 25.0 / 6692.3 m/s Draft burn Delete Add burn Preview assumes instant thrust. Execute uses fuel at 1×. Execute next burn Autopilot is climbing · Wait for orbit Flight model and units
+second-Enter [161,null,null,null,null,null,null,null,null,null,null,null,"Autopilot is climbing · Wait for orbit",null]
+after-Escape ["<select aria-label=\"Planned burn\"><option value=\"0\">New burn</option></select>","\n        \n        \n      Orbit planner"]
+back [201,null,null,null,null,"0%","17936 kg","Climb to 100 km · Climb to orbit · Climb CLEARANCE 43.1 m VERTICAL 9.51 m/s LATERAL 0.00 m/s Dis­engage","FLIGHT WARNING Impact risk · Thrust off",null,null,null,null,null]
+after [491,null,null,null,null,"100%","17820 kg","Climb to 100 km · Climb to orbit · Climb CLEARANCE 87.5 m VERTICAL 14.2 m/s LATERAL 18.9 m/s Dis­engage","FLIGHT WARNING Impact risk · Check periapsis",null,null,null,null,null]
+0
+
+BEGIN webkit full:1366 2026-12-31T14:14:45.939Z
+offer [false,"w Brake to a hover 59 m/s T+ 0 s Hover · each minute 97 m/s T+ 37 s Reserve for the climb 1,951 m/s T+ 49 min 01 s Δv with margins 2,108 of 6,729 m/s Est. arrival T+ 37 s Engage Steer at any time to take over"]
+engage [62,null,null,null,"1×","90%","17983 kg","Hover at 500 m · Descent · Approach CLEARANCE 33.3 m VERTICAL 2.09 m/s LATERAL 0.00 m/s Dis­engage","FLIGHT LOG Autopilot engaged · steer to take over",null,null,null,null,null]
+initial [70,null,null,null,"1×","90%","17977 kg","Hover at 500 m · Descent · Approach CLEARANCE 33.6 m VERTICAL 3.08 m/s LATERAL 0.00 m/s Dis­engage","FLIGHT LOG Autopilot is descending · Wait for the hover",null,null,null,null,null]
+initial-photo [78,null,null,null,"1×","90%","17972 kg","Hover at 500 m · Descent · Approach CLEARANCE 34.1 m VERTICAL 4.06 m/s LATERAL 0.00 m/s Dis­engage","FLIGHT LOG Autopilot is descending · Wait for the hover",null,null,null,null,null]
+ten-seconds [678,null,null,null,"1×","8%","17809 kg","Hover at 500 m · Descent · Approach CLEARANCE 244.2 m VERTICAL 20.8 m/s LATERAL 0.00 m/s Dis­engage",null,null,null,null,null,null]
+going-up [686,null,null,null,"1×","8%","17809 kg","Hover at 500 m · Descent · Approach CLEARANCE 246.9 m VERTICAL 20.7 m/s LATERAL 0.00 m/s Dis­engage","FLIGHT LOG Autopilot is descending · Wait for the hover",null,null,null,null,null]
+execute [2236,null,null,null,"1×","15%","17704 kg","Hover at 500 m · Descent · Hover 500 M CLEARANCE 499.6 m VERTICAL 0.19 m/s LATERAL 0.00 m/s Dis­engage","FLIGHT LOG Autopilot is hovering · Land or climb to orbit first",null,null,null,null,null]
+photo [2244,null,null,null,"1×","15%","17703 kg","Hover at 500 m · Descent · Hover 500 M CLEARANCE 499.6 m VERTICAL 0.18 m/s LATERAL 0.00 m/s Dis­engage","FLIGHT LOG Autopilot is hovering · Land or climb to orbit first",null,null,null,null,null]
+observatory [2252,null,null,null,"1×","15%","17702 kg","Hover at 500 m · Descent · Hover 500 M CLEARANCE 499.7 m VERTICAL 0.17 m/s LATERAL 0.00 m/s Dis­engage","FLIGHT LOG Autopilot is hovering · Land or climb to orbit first",null,null,null,null,null]
+atlas  ly from Sol Lon 195.8° · Lat -48.1° HYG · K2V · Est. 5200 K · 1.69e+30 kg Cost ≈166.67 kg · Aboard ≈17701.94 kg Cooldown 0 s now · 20 s after jump Autopilot is hovering · Land or climb to orbit first Star details Review jump
+offer [false,"From now Climb 1,717 m/s T+ 0 s Circularize 36 m/s T+ 33 min 52 s Steering reserve 25 m/s if needed Δv with margins 1,778 of 6,669 m/s Est. arrival T+ 33 min 52 s Engage instead Steer at any time to take over"]
+engage [2314,null,null,null,"1×","100%","17687 kg","Climb to 100 km · Climb to orbit · Rise CLEARANCE 500.1 m VERTICAL 2.56 m/s LATERAL 0.00 m/s Dis­engage","FLIGHT LOG Autopilot engaged · steer to take over",null,null,null,null,null]
+climbing [2324,null,null,null,"1×","100%","17678 kg","Climb to 100 km · Climb to orbit · Rise CLEARANCE 500.6 m VERTICAL 3.98 m/s LATERAL 0.00 m/s Dis­engage","FLIGHT LOG Autopilot is climbing · Wait for orbit",null,null,null,null,null]
+up-photo [2332,null,null,null,"1×","100%","17672 kg","Climb to 100 km · Climb to orbit · Rise CLEARANCE 501.2 m VERTICAL 5.12 m/s LATERAL 0.00 m/s Dis­engage","FLIGHT LOG Autopilot is climbing · Wait for orbit",null,null,null,null,null]
+0

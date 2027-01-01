@@ -1,0 +1,124 @@
+V02 recheck of 95c6e484, 2026-12-31 UTC, Boat.
+Real UI with emulated standard pad and assistive clicks. Each steady-frame run drives tests/lunar/clock.ts. Gauges are UI readings.
+
+--- Starting hold on the ground. Space then pad, tapping Launch ---
+2026-12-31T08:54:33.222Z webkit 95c6e484
+ground {"power":"0%","fuel":"1000 kg","focus":"space","mode":"Landed","motion":"PAD GAP 0.04 m VERTICAL 0.00 m/s DRIFT 0.00 m/s","trim":"0.0%","hint":"Thrust","held":[],"off":true,"alt":"8.04","warp":"1×","guide":"","message":"Flight recovered","warning":""}
+held on ground {"power":"0%","fuel":"1000 kg","focus":"space","mode":"Landed","motion":"PAD GAP 0.04 m VERTICAL 0.00 m/s DRIFT 0.00 m/s","trim":"0.0%","hint":"Thrust","held":[],"off":true,"alt":"8.04","warp":"1×","guide":"","message":"Flight recovered","warning":""}
+thrust started before launch {"power":"12%","fuel":"997 kg","focus":"space","mode":"Liftoff","motion":"PAD GAP 0.39 m UP 1.45 m/s DRIFT 0.02 m/s","trim":"11.7%","hint":"Thrust","held":[],"off":false,"alt":"8.36","warp":"1×","guide":"","message":"Liftoff · powered ascent","warning":""}
+held after launch {"power":"9%","fuel":"995 kg","focus":"space","mode":"Liftoff","motion":"PAD GAP 1.05 m UP 2.11 m/s DRIFT 0.03 m/s","trim":"8.7%","hint":"Thrust","held":[],"off":false,"alt":"9.01","warp":"1×","guide":"","message":"Liftoff · powered ascent","warning":""}
+after lift {"power":"7%","fuel":"993 kg","focus":"space","mode":"Liftoff","motion":"PAD GAP 1.73 m UP 2.44 m/s DRIFT 0.04 m/s","trim":"7.3%","hint":"Thrust","held":[],"off":false,"alt":"9.69","warp":"1×","guide":"","message":"Liftoff · powered ascent","warning":""}
+later {"power":"5%","fuel":"990 kg","focus":"space","mode":"Liftoff","motion":"PAD GAP 4.06 m UP 2.85 m/s DRIFT 0.03 m/s","trim":"5.4%","hint":"Thrust","held":[],"off":false,"alt":"12.0","warp":"1×","guide":"","message":"Liftoff · powered ascent","warning":""}
+ground {"power":"0%","fuel":"1000 kg","focus":"space","mode":"Landed","motion":"PAD GAP 0.04 m VERTICAL 0.00 m/s DRIFT 0.00 m/s","trim":"0.0%","hint":"Thrust","held":[],"off":true,"alt":"8.04","warp":"1×","guide":"","message":"Flight recovered","warning":""}
+held on ground {"power":"0%","fuel":"1000 kg","focus":"space","mode":"Landed","motion":"PAD GAP 0.04 m VERTICAL 0.00 m/s DRIFT 0.00 m/s","trim":"0.0%","hint":"Thrust","held":[],"off":true,"alt":"8.04","warp":"1×","guide":"","message":"Flight recovered","warning":""}
+thrust started before launch {"power":"12%","fuel":"997 kg","focus":"space","mode":"Liftoff","motion":"PAD GAP 0.39 m UP 1.45 m/s DRIFT 0.02 m/s","trim":"11.7%","hint":"Thrust","held":[],"off":false,"alt":"8.36","warp":"1×","guide":"","message":"Liftoff · powered ascent","warning":""}
+held after launch {"power":"9%","fuel":"995 kg","focus":"space","mode":"Liftoff","motion":"PAD GAP 0.84 m UP 1.96 m/s DRIFT 0.03 m/s","trim":"9.4%","hint":"Thrust","held":[],"off":false,"alt":"8.81","warp":"1×","guide":"","message":"Liftoff · powered ascent","warning":""}
+after lift {"power":"7%","fuel":"993 kg","focus":"space","mode":"Liftoff","motion":"PAD GAP 1.73 m UP 2.44 m/s DRIFT 0.04 m/s","trim":"7.3%","hint":"Thrust","held":[],"off":false,"alt":"9.69","warp":"1×","guide":"","message":"Liftoff · powered ascent","warning":""}
+later {"power":"5%","fuel":"990 kg","focus":"space","mode":"Liftoff","motion":"PAD GAP 4.06 m UP 2.85 m/s DRIFT 0.03 m/s","trim":"5.4%","hint":"Thrust","held":[],"off":false,"alt":"12.0","warp":"1×","guide":"","message":"Liftoff · powered ascent","warning":""}
+
+--- Dry attempt, then Space and pad through contact. Activating Launch with a virtual click ---
+2026-12-31T08:55:15.968Z webkit 95c6e484
+ground {"power":"0%","fuel":"<1 kg","focus":"space","mode":"Landed","motion":"PAD GAP 0.04 m VERTICAL 0.00 m/s DRIFT 0.00 m/s","trim":"0.0%","hint":"Thrust","held":[],"off":true,"alt":"8.04","warp":"1×","guide":"","message":"Flight recovered","warning":""}
+before hold {"power":"15%","fuel":"<1 kg","focus":"space","mode":"Liftoff","motion":"PAD GAP 0.04 m UP 0.15 m/s DRIFT 0.00 m/s","trim":"15.0%","hint":"Thrust","held":[],"off":false,"alt":"8.04","warp":"1×","guide":"","message":"Liftoff · powered ascent","warning":""}
+holding {"power":"0%","fuel":"0 kg","focus":"space","mode":"Liftoff","motion":"PAD GAP 0.10 m DOWN 0.32 m/s DRIFT 0.01 m/s","trim":"0.0%","hint":"Thrust","held":[],"off":false,"alt":"8.10","warp":"1×","guide":"","message":"Liftoff · powered ascent","warning":"No fuel · Thrust off"}
+on surface {"power":"0%","fuel":"0 kg","focus":"space","mode":"Landed","motion":"PAD GAP 0.04 m VERTICAL 0.00 m/s DRIFT 0.00 m/s","trim":"0.0%","hint":"Thrust","held":[],"off":true,"alt":"8.04","warp":"1×","guide":"","message":"Touchdown · stable support","warning":"Out of fuel · Check saved flights"}
+released {"power":"0%","fuel":"0 kg","focus":"space","mode":"Landed","motion":"PAD GAP 0.04 m VERTICAL 0.00 m/s DRIFT 0.00 m/s","trim":"0.0%","hint":"Thrust","held":[],"off":true,"alt":"8.04","warp":"1×","guide":"","message":"Out of fuel · Check saved flights","warning":"Out of fuel · Check saved flights"}
+ground {"power":"0%","fuel":"1000 kg","focus":"space","mode":"Landed","motion":"PAD GAP 0.04 m VERTICAL 0.00 m/s DRIFT 0.00 m/s","trim":"0.0%","hint":"Thrust","held":[],"off":true,"alt":"8.04","warp":"1×","guide":"","message":"Flight recovered","warning":""}
+before hold {"power":"5%","fuel":"990 kg","focus":"space","mode":"Liftoff","motion":"PAD GAP 0.12 m DOWN 0.49 m/s DRIFT 0.01 m/s","trim":"4.7%","hint":"Thrust","held":[],"off":false,"alt":"8.13","warp":"1×","guide":"","message":"Impact risk · Check periapsis","warning":""}
+holding {"power":"0%","fuel":"989 kg","focus":"space","mode":"Settling","motion":"PAD GAP 0.07 m DOWN 0.17 m/s DRIFT NW 0.31 m/s","trim":"0.0%","hint":"Thrust","held":[],"off":true,"alt":"8.07","warp":"1×","guide":"","message":"Impact risk · Check periapsis","warning":""}
+on surface {"power":"0%","fuel":"989 kg","focus":"space","mode":"Landed","motion":"PAD GAP 0.03 m VERTICAL 0.00 m/s DRIFT 0.00 m/s","trim":"0.0%","hint":"Thrust","held":[],"off":true,"alt":"8.03","warp":"1×","guide":"","message":"Low fuel · Launch · Rate to 233 m Pad gap","warning":""}
+relaunch while still held {"power":"100%","fuel":"958 kg","focus":"space","mode":"Manual","motion":"PAD GAP 5.66 m UP 19.2 m/s DRIFT NW 0.25 m/s","trim":"100.0%","hint":"Thrust","held":[],"off":false,"alt":"13.3","warp":"1×","guide":"","message":"Liftoff · powered ascent","warning":""}
+released {"power":"0%","fuel":"958 kg","focus":"space","mode":"Manual","motion":"PAD GAP 11.3 m UP 18.7 m/s DRIFT NW 0.25 m/s","trim":"0.0%","hint":"Thrust","held":[],"off":false,"alt":"19.0","warp":"1×","guide":"","message":"Liftoff · powered ascent","warning":""}
+ground {"power":"0%","fuel":"1000 kg","focus":"space","mode":"Landed","motion":"PAD GAP 0.04 m VERTICAL 0.00 m/s DRIFT 0.00 m/s","trim":"0.0%","hint":"Thrust","held":[],"off":true,"alt":"8.04","warp":"1×","guide":"","message":"Flight recovered","warning":""}
+before hold {"power":"5%","fuel":"990 kg","focus":"space","mode":"Liftoff","motion":"PAD GAP 0.12 m DOWN 0.49 m/s DRIFT 0.01 m/s","trim":"4.7%","hint":"Thrust","held":[],"off":false,"alt":"8.13","warp":"1×","guide":"","message":"Impact risk · Check periapsis","warning":""}
+holding {"power":"0%","fuel":"989 kg","focus":"space","mode":"Settling","motion":"PAD GAP 0.07 m DOWN 0.17 m/s DRIFT NW 0.31 m/s","trim":"0.0%","hint":"Thrust","held":[],"off":true,"alt":"8.07","warp":"1×","guide":"","message":"Impact risk · Check periapsis","warning":""}
+on surface {"power":"0%","fuel":"989 kg","focus":"space","mode":"Landed","motion":"PAD GAP 0.03 m VERTICAL 0.00 m/s DRIFT 0.00 m/s","trim":"0.0%","hint":"Thrust","held":[],"off":true,"alt":"8.03","warp":"1×","guide":"","message":"Low fuel · Launch · Rate to 233 m Pad gap","warning":""}
+relaunch while still held {"power":"100%","fuel":"958 kg","focus":"space","mode":"Manual","motion":"PAD GAP 5.66 m UP 19.2 m/s DRIFT NW 0.25 m/s","trim":"100.0%","hint":"Thrust","held":[],"off":false,"alt":"13.3","warp":"1×","guide":"","message":"Liftoff · powered ascent","warning":""}
+released {"power":"0%","fuel":"958 kg","focus":"space","mode":"Manual","motion":"PAD GAP 11.3 m UP 18.7 m/s DRIFT NW 0.25 m/s","trim":"0.0%","hint":"Thrust","held":[],"off":false,"alt":"19.0","warp":"1×","guide":"","message":"Liftoff · powered ascent","warning":""}
+
+--- Shepherd berth, departure, approach and exit, then walking and boarding at the Moon ---
+2026-12-31T08:56:52.782Z webkit 95c6e484
+berthed {"power":"0%","fuel":"18000 kg","focus":"space","hint":"Thrust","held":[],"off":false,"alt":"289995","warp":"1×","guide":"","message":"Flight recovered"} Shepherd
+Berthed · Fuel 18,000 kg
+Visit 1
+Berth restored · service and fittings available
+Service ship
+Refill the tank and restore hull and shield at no charge.
+HULL FINISH
+Ivory
+Cobalt
+Vermilion
+Graphite
+FITTING 
+depart {"power":"0%","fuel":"18000 kg","focus":"space","hint":"Thrust","held":[],"off":false,"alt":"289995","warp":"1×","guide":"","message":"Flight recovered"} Shepherd
+Manual · Fuel 18,000 kg
+Abort
+PROBE GAP
+0.15 m
+OPENING
+0.55 m/s
+OFFSET
+0.00 m
+DRIFT
+0.00 m/s
+Range
+8.55 m
+Tilt
+0.0°
+Spin
+0.0°/s
+Released · 0.55 m/s out. Move clear before a retrograde burn.
+Guided approac
+docking input {"power":"0%","fuel":"18000 kg","focus":"space","hint":"Thrust","held":[],"off":false,"alt":"289995","warp":"1×","guide":"","message":"Flight recovered"} Shepherd
+Abort · Fuel 18,000 kg
+Abort
+PROBE GAP
+0.32 m
+OPENING
+0.57 m/s
+OFFSET
+0.00 m
+DRIFT
+0.00 m/s
+Range
+8.72 m
+Tilt
+0.0°
+Spin
+0.0°/s
+Backing away
+Choose Guided approach to try again.
+Guided approach
+Manual
+Brak
+clear {"power":"0%","fuel":"17953 kg","focus":"space","hint":"Thrust","held":[],"off":false,"alt":"289995","warp":"1×","guide":"","message":"Flights → Missions → File report"} Shepherd
+Move clear · Fuel 17,953 kg
+Abort
+Close
+PROBE GAP
+24.6 m
+CLOSING
+0.00 m/s
+OFFSET →
+125.0 m
+DRIFT
+0.00 m/s
+Range
+129.3 m
+Tilt
+0.2°
+Spin
+0.0°/s
+Guided approach
+Manual
+Brake
+Move clear
+Clear of arrays · spee
+back {"power":"100%","fuel":"17944 kg","focus":"space","hint":"Thrust","held":[],"off":false,"alt":"289995","warp":"1×","guide":"","message":"Flights → Missions → File report"}
+released {"power":"0%","fuel":"17944 kg","focus":"space","hint":"Thrust","held":[],"off":false,"alt":"289995","warp":"1×","guide":"","message":"Flights → Missions → File report"}
+ground {"power":"0%","fuel":"1000 kg","focus":"space","mode":"Landed","motion":"PAD GAP 0.04 m VERTICAL 0.00 m/s DRIFT 0.00 m/s","trim":"0.0%","hint":"Thrust","held":[],"off":true,"alt":"8.04","warp":"1×","guide":"","message":"Flight recovered","warning":""}
+trigger {"power":"0%","fuel":"1000 kg","focus":"space","mode":"Landed","motion":"         Pad gap0.04 m         Vertical0.00 m/s         Drift0.00 m/s       ","trim":"0.0%","hint":"Thrust","held":[],"off":true,"alt":"8.04","warp":"1×","guide":"","message":"Flight recovered","warning":""} ["Moon1.4 m walked · 4.0 m/s"] ["W"]
+East and X {"power":"0%","fuel":"1000 kg","focus":"space","mode":"Landed","motion":"         Pad gap0.04 m         Vertical0.00 m/s         Drift0.00 m/s       ","trim":"0.0%","hint":"Thrust","held":[],"off":true,"alt":"8.04","warp":"1×","guide":"","message":"Flight recovered","warning":""} ["Moon2.1 m walked · 4.0 m/s"] ["W"]
+rest {"power":"0%","fuel":"1000 kg","focus":"space","mode":"Landed","motion":"         Pad gap0.04 m         Vertical0.00 m/s         Drift0.00 m/s       ","trim":"0.0%","hint":"Thrust","held":[],"off":true,"alt":"8.04","warp":"1×","guide":"","message":"Flight recovered","warning":""} ["Moon2.1 m walked · 0.0 m/s"] []
+boarded {"power":"0%","fuel":"1000 kg","focus":"space","mode":"Landed","motion":"PAD GAP 0.04 m VERTICAL 0.00 m/s DRIFT 0.00 m/s","trim":"0.0%","hint":"Thrust","held":[],"off":true,"alt":"8.04","warp":"1×","guide":"","message":"Flight recovered","warning":""}
+fresh launch {"power":"13%","fuel":"997 kg","focus":"space","mode":"Liftoff","motion":"PAD GAP 0.27 m UP 1.24 m/s DRIFT 0.02 m/s","trim":"12.6%","hint":"Thrust","held":[],"off":false,"alt":"8.25","warp":"1×","guide":"","message":"Liftoff · powered ascent","warning":""}

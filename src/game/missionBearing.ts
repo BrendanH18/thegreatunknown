@@ -14,6 +14,18 @@ export function needsSurveyTurn(flight: Flight) {
   return !body.atmosphere && ascentGoal(body, floor, farSide(flight, primary)) < floor + 5000
 }
 
+/** What to do on the way up where To orbit has no room. */
+export function orbitStep(flight: Flight) {
+  const { ship, nodes, controls } = flight
+  if (nodes.length) return bearingSteps.review
+  if (controls.throttle) return 'Cut thrust → Orbit'
+  if (bearingPlan(flight)) return bearingSteps.plan
+  if ((flight.orbit.apoapsis ?? Infinity) >= flight.primary.soi) return 'Orbit · Plan a bound path'
+  return inner(ship.position, ship.velocity) > 0
+    ? 'Orbit · Plan a sideways burn at Ap'
+    : 'Landing → Level · Climb again'
+}
+
 export function surveyCourse(flight: Flight, first: OrbitReading) {
   if (
     first.bodyId === flight.primary.body.id &&
@@ -88,7 +100,7 @@ export function turnAdvice(scene: MissionScene, first: OrbitReading) {
   // the deck leaves it free to brake again and spoil a clear orbit.
   if (zeroRates && !nodes.length && inOrbit(flight) && needsSurveyTurn(flight))
     return {
-      detail: landingOpen ? bearingSteps.coastFree : 'Landing → ' + bearingSteps.coastFree,
+      detail: landingOpen ? bearingSteps.coastFree : 'Landing controls → ' + bearingSteps.coastFree,
       hint: 'In Landing controls, choose Cut to stop Rate. Close the panel and coast to the next reading.',
     }
   if (canCoastForReading(flight)) return

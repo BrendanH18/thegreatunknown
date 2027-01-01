@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { afterEach, expect, it, onTestFinished, vi } from 'vitest'
 import { defaultSettings } from '../src/core'
 import { readingAngle } from '../src/core/missions'
-import type { FlightRecord } from '../src/core/contracts'
+import type { FlightRecord, MissionScene } from '../src/core/contracts'
 import { createActions } from '../src/flight/actions'
 import { openGame, type Passage } from '../src/flight/journey'
 import { flightSurface, restoredShip } from '../src/flight/journeyOrbit'
@@ -18,9 +18,10 @@ import { currentRecord, verifyFlight } from '../src/game/flightRecord'
 import { quoteJump } from '../src/game/jump'
 import { surveyCourse } from '../src/game/missionBearing'
 import { buildMissionBoard, missionHint } from '../src/game/missionBrief'
-import { canCoastForReading, separation } from '../src/game/missionOrbit'
+import { canCoastForReading, inOrbit, separation } from '../src/game/missionOrbit'
 import { createMissionTracker } from '../src/game/missionTracker'
 import { createForecast, createOrbitStepper } from '../src/physics'
+import { bearingPlan } from '../src/physics/bearingPlan'
 import { createPilot } from '../src/ship'
 import { createFlightAlert } from '../src/ui'
 import { apsisIssue } from '../src/ui/autopilotPrograms'
@@ -460,6 +461,42 @@ it.each([600, 1000, 2600])(
   15000,
 )
 
+it('asks a fast climb to slow before the impact warning names To orbit', async () => {
+  const { t, deck, play, until, reading, missionScene } = await land('moon', 'sol', 18_000)
+  const alert = createFlightAlert()
+  const strip = () => {
+    play.assign(missionHint(twoSamples('moon', missionScene())))
+    return alert(play.present(1, 0), deck.active, deck.instruments()).warning
+  }
+  deck.command({ type: 'launch' })
+  await until(() => reading().gap >= 6, 10)
+  deck.command({ type: 'mode', mode: 'level' })
+  deck.command({ type: 'throttle', value: 1 })
+  await until(() => reading().vertical >= 90, 60)
+  deck.command({ type: 'cut' })
+  deck.command({ type: 'close' })
+  expect(strip()).toBe('Impact risk · Slow to 60 m/s')
+  // Service stays shut below the terrain bound, so the strip can't send a
+  // coasting pilot there yet.
+  for (const [step, short] of [
+    ['Coast clear · Service → Refuel', 'Coast clear'],
+    ['Coast until Up is below 30 m/s', 'Coast to Up 30 m/s'],
+    ['Landing controls → Manual · Nose east', 'Landing → Manual'],
+  ]) {
+    play.assign(step!)
+    const { warning } = alert(play.present(1, 0), deck.active, deck.instruments())
+    expect(warning).toBe('Impact risk · ' + short)
+  }
+  deck.command({ type: 'toggle' })
+  await until(() => reading().vertical < 55, 60)
+  deck.command({ type: 'close' })
+  expect(t.current().altitude).toBeGreaterThan(0)
+  expect(strip()).toBe('Impact risk · Landing → Auto → To orbit')
+  deck.command({ type: 'toggle' })
+  deck.command({ type: 'mode', mode: 'ascent' })
+  expect(deck.view()!.mode).toBe('ascent')
+})
+
 async function planSurvey({ t, play, ship }: ReturnType<typeof flightControls>) {
   expect(apsisIssue('apoapsis', 'circularize', t.current())).not.toBe('')
   play.dispatch({ type: 'panel', panel: 'orbit' })
@@ -531,6 +568,127 @@ it.each([
   60000,
 )
 
+const twoSamples = (bodyId: string, scene: MissionScene): MissionScene => {
+  const point = { type: 'sample', bodyId, time: 1 } as const
+  const active = {
+    kind: 'field',
+    bodyId,
+    systemId: 'sun',
+    started: 0,
+    fromId: bodyId,
+    reference: null,
+    proofs: [
+      { ...point, index: 0 },
+      { ...point, index: 1 },
+    ],
+  } as const
+  return { ...scene, ledger: { active, reports: [] } }
+}
+
+it.each([
+  ['deimos', 3],
+  ['mimas', 100],
+  ['enceladus', 100],
+  ['miranda', 100],
+] as const)(
+  'reaches orbit from %s by following the field mission',
+  async (bodyId, limit) => {
+    const { t, deck, play, ship, until, launch, reading, missionScene } = await land(
+      bodyId,
+      'sol',
+      18_000,
+    )
+    const advice = () => missionHint(twoSamples(bodyId, missionScene()))
+    const alert = createFlightAlert()
+    const strip = () => {
+      play.assign(advice())
+      return alert(play.present(1, 0), deck.active, deck.instruments()).warning
+    }
+    expect(advice()).toMatch(/^Launch .*→ Orbit$/)
+    expect(await launch()).toBe('No room for a safe orbit')
+    if (limit > 3) {
+      const speed = Number(/Up (\d+) m/.exec(advice())?.[1])
+      expect(speed).toBeGreaterThan(10)
+      deck.command({ type: 'mode', mode: 'level' })
+      deck.command({ type: 'throttle', value: 1 })
+      await until(() => reading().vertical >= speed, 60)
+    } else await until(() => t.current().altitude > t.current().reliefBound!, 3000)
+    deck.command({ type: 'cut' })
+    await until(() => t.current().altitude > t.current().reliefBound!, 3000)
+    deck.command({ type: 'close' })
+    expect(advice()).toBe('Maps → Orbit → Survey course')
+    // The climb falls back or escapes. Say how to leave next to the risk.
+    if (t.current().orbit.apoapsis! < t.current().primary.soi)
+      expect(strip()).toBe('Impact risk · Orbit → Survey course')
+    play.dispatch({ type: 'panel', panel: 'orbit' })
+    play.dispatch({ type: 'burn', nodes: [bearingPlan(t.current())!] })
+    for (let i = 0; i < 1000 && play.read().planner?.state === 'computing'; i++) play.present(1, 0)
+    expect(advice()).toBe('Orbit → Review planned burn')
+    play.dispatch({ type: 'execute' })
+    expect(play.read().planner?.guidance, play.read().message).toBeTruthy()
+    await until(() => !play.read().planner?.guidance, 3600)
+    expect(play.read().message).toContain('Burn complete')
+    expect(inOrbit(t.current())).toBe(true)
+    expect(ship.fuel).toBeGreaterThan(15_000)
+  },
+  60_000,
+)
+
+it('climbs out of Titan in Sandbox at the throttle the mission gives', async () => {
+  const { t, deck, play, ship, until, launch, missionScene } = await land(
+    'titan',
+    'sandbox',
+    18_000,
+  )
+  const advice = () => missionHint(twoSamples('titan', missionScene()))
+  expect(advice()).toBe('Launch → Level · Throttle 20% to 120 km')
+  expect(await launch()).toBe('Air too dense for assisted ascent')
+  deck.command({ type: 'mode', mode: 'level' })
+  deck.command({ type: 'throttle', value: 0.2 })
+  // Full throttle any sooner spends most of the tank on drag.
+  for (const height of [30_000, 51_000, 80_000, 118_000]) {
+    await until(() => t.current().altitude >= height, 1500)
+    expect(advice(), String(height)).toBe('Level · Throttle 20% to 120 km')
+  }
+  await until(() => t.current().altitude >= 120_000, 1500)
+  deck.command({ type: 'throttle', value: 1 })
+  await until(() => advice().startsWith('Cut thrust'), 120)
+  deck.command({ type: 'cut' })
+  // What is left of the air takes little more. Service opens above it.
+  const { orbit, primary } = t.current()
+  expect(orbit.apoapsis).toBeGreaterThan(primary.body.radius + 310_000)
+  expect(ship).toMatchObject({ integrity: 1 })
+  expect(ship.fuel).toBeGreaterThan(1700)
+  // A return jump would arrive at Earth. Refuel and finish the climb here.
+  await until(() => t.current().altitude > 300_000 && !t.current().density, 900)
+  deck.command({ type: 'close' })
+  expect(advice()).toBe('Flights → New & saved flights → Service → Refuel')
+  ship.fuel = 18_000
+  t.refresh(0)
+  expect(advice()).toBe('Orbit · Burn sideways at Ap to clear the air')
+  play.assign(advice())
+  const strip = createFlightAlert()(play.present(1, 0), deck.active, deck.instruments())
+  expect(strip.warning).toBe('Impact risk · Orbit · Burn sideways at Ap')
+  const { mu, radius } = primary.body
+  const { position: p, velocity: v } = ship
+  const r = Math.hypot(p.x, p.y, p.z)
+  const up = (p.x * v.x + p.y * v.y + p.z * v.z) / r
+  const node = {
+    time: t.current().time + (0.75 * up * r * r) / mu,
+    prograde: 0,
+    normal: 1.05 * Math.sqrt(mu / (radius + 550_000)),
+    radial: 0,
+  }
+  play.dispatch({ type: 'panel', panel: 'orbit' })
+  play.dispatch({ type: 'burn', nodes: [node] })
+  for (let i = 0; i < 1000 && play.read().planner?.state === 'computing'; i++) play.present(1, 0)
+  play.dispatch({ type: 'execute' })
+  expect(play.read().planner?.guidance, play.read().message).toBeTruthy()
+  await until(() => !play.read().planner?.guidance, 3600)
+  expect(inOrbit(t.current())).toBe(true)
+  expect(ship.fuel).toBeGreaterThan(8000)
+}, 60_000)
+
 it('lets a pilot leave Enceladus after turning for the first bearing', async () => {
   const run = await openFlight(
     JSON.parse(
@@ -590,7 +748,7 @@ it('shows the recovery action in the live impact warning after a missed survey t
   expect(t.nav.warp).toBe(1)
   const slow = t.current().time
   await until(() => t.current().time > slow + 6, 7)
-  expect(instruments().warning).toBe('Impact risk · Landing → Approach')
+  expect(instruments().warning).toBe('Impact risk · Landing controls → Approach')
   deck.command({ type: 'toggle' })
   deck.command({ type: 'mode', mode: 'approach' })
   await until(() => deck.view()?.message === 'Hover · take control to land', 420)
@@ -624,7 +782,7 @@ it('keeps the survey route while Rate coasts through a climb with the deck close
     throttle: 0,
     critical: false,
     message: '',
-    warning: 'Impact risk · Landing → Approach',
+    warning: 'Impact risk · Landing controls → Approach',
   })
 }, 15000)
 
@@ -787,7 +945,7 @@ it('takes the second Mimas reading while Rate is still braking after a late abor
   play.dispatch({ type: 'warp', factor: 100 })
   await until(() => t.nav.warp === 1, 120)
   expect(separation(t.current(), first)).toBeGreaterThanOrEqual(45)
-  expect(hint()).toBe('Landing → Rate → Zero rates')
+  expect(hint()).toBe('Landing controls → Zero rates')
   deck.command({ type: 'toggle' })
   rate(0)
   await until(() => Math.abs(run.reading().vertical) < 0.1, 40)
@@ -824,11 +982,11 @@ it('releases Rate when a late survey stop reaches a clear orbit', async () => {
   rate(0)
   await until(() => canCoastForReading(t.current()), 20)
   expect(deck.hovering).toBe(true)
-  expect(hint()).toBe('Cut · Keep this orbit')
+  expect(hint()).toBe('Cut · Keep orbit')
   deck.command({ type: 'close' })
   const instruments = flightInstruments(run)
   expect(instruments()).toMatchObject({ message: '', warning: undefined })
-  expect(play.read().assignment).toBe('Landing → Cut · Keep this orbit')
+  expect(play.read().assignment).toBe('Landing controls → Cut · Keep orbit')
   deck.command({ type: 'toggle' })
   deck.command({ type: 'cut' })
   expect(deck.hovering).toBe(false)
@@ -859,7 +1017,7 @@ it('shows a rejected hold, then the next survey action as the bearing opens in R
   const stable = t.current().time + 4
   await until(() => t.current().time >= stable, 5)
   deck.command({ type: 'close' })
-  const coast = 'Impact risk · Landing → Cut · Coast to 4.5 km'
+  const coast = 'Impact risk · Landing controls → Cut and coast'
   expect(strip()).toBe(coast)
   play.dispatch({ type: 'hold', hold: 'damp' })
   expect(strip()).toContain('Heading holds off')
@@ -918,7 +1076,7 @@ it.each([
       expect(reading().gap).toBeGreaterThan(5000)
       expect(hint()).toBe('Cut · Coast to 4.5 km')
       deck.command({ type: 'close' })
-      const route = 'Landing → Cut · Coast to 4.5 km'
+      const route = 'Landing controls → Cut and coast'
       const closed = instruments()
       expect(closed.message || closed.warning).toBe('Impact risk · ' + route)
       expect(closed.critical).toBe(false)
@@ -950,7 +1108,9 @@ it.each([
     await until(() => t.nav.warp === 1, 60)
     expect(t.current().clearance ?? t.current().altitude).toBeGreaterThan(4000)
     expect(instruments().warning).toBe(
-      needsRate ? 'Impact risk · Landing → Rate → Zero rates' : 'Impact risk · Landing → Approach',
+      needsRate
+        ? 'Impact risk · Landing controls → Zero rates'
+        : 'Impact risk · Landing controls → Approach',
     )
     await wait(3)
     deck.command({ type: 'toggle' })

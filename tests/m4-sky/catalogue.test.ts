@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { gzipSync } from 'node:zlib'
 import { afterEach, expect, test, vi } from 'vitest'
+import { stallLimit } from '../../src/core/stall'
 import { solarSystem } from '../../src/universe/sol'
 import { holdCatalogue } from '../../tools/universe/return-catalogue/hold'
 
@@ -41,7 +42,9 @@ afterEach(() => {
 
 test.each([true, false, 'gzip'] as const)('one HYG transfer with length %s', async (length) => {
   const { hold, orbit, args, request } = setup(length)
-  await hold.prepare(...args)
+  const limit = stallLimit(1000)
+  await hold.prepare(...args, limit)
+  limit.clear()
   hold.seal(...args)
   expect(() => hold.claim(args[0])).toThrow()
   orbit.abort()
@@ -58,12 +61,12 @@ test('a valid gzip length cannot mask a corrupt decoded catalogue', async () => 
   const changed = Buffer.from(data)
   changed[0] = changed[0]! ^ 1
   const { hold, args } = setup('gzip', changed)
-  await expect(hold.prepare(...args)).rejects.toThrow('Changed HYG data')
+  await expect(hold.prepare(...args, stallLimit(1000))).rejects.toThrow('Changed HYG data')
   expect(() => hold.seal(...args)).toThrow()
 })
 
 test('headerless EOF still requires a complete catalogue before handoff', async () => {
   const { hold, args } = setup(false, data.subarray(0, -1))
-  await expect(hold.prepare(...args)).rejects.toThrow('Short HYG')
+  await expect(hold.prepare(...args, stallLimit(1000))).rejects.toThrow('Short HYG')
   expect(() => hold.seal(...args)).toThrow()
 })

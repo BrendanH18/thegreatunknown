@@ -39,7 +39,7 @@ import { createClimb } from './surfaceClimb'
 import { createDescent, headway, reserve } from './surfaceDescent'
 import { createGround } from './surfaceGround'
 import { copyShip, rehearse } from './surfaceRehearsal'
-import { accelerationOf, budget, climbCost } from './surfaceThrust'
+import { accelerationOf, budget, climbCost, visit, visitCost } from './surfaceThrust'
 
 /** Why a climb refuses a ship that is already in a settled orbit. */
 const inOrbit = 'Already in orbit · use Change altitude'
@@ -52,8 +52,6 @@ const align = 25
 const rethink = 15
 /** Legs spent on making a safe orbit exact. */
 const patience = 13
-/** Time in the hover that a descent has to leave fuel for. */
-const visit = 60
 /** Lower periapsis further only when that saves at least this much height. */
 const surplus = 1500
 /** Δv kept for turning and holding still when little fuel is left. */
@@ -281,7 +279,7 @@ export function descentSite(
   if (orbit.apoapsis === null) return 'Enter orbit first'
   // A tide may lift it over the limit once the descent is under way.
   if (!begun && orbit.apoapsis > low)
-    return `Lower the orbit first · below ${km(low - body.radius)} km`
+    return `Lower the high point first · below ${km(low - body.radius)} km`
   return site
 }
 
@@ -290,9 +288,7 @@ function minimumVisit({ body, source, terrain }: Site, start: Borrowed<State>, f
   const { mu, radius } = body
   const fall = Math.max(0, 2 * mu * (1 / radius - 1 / norm(start.position)))
   const brake = Math.sqrt(norm(start.velocity) ** 2 + fall)
-  const hover = visit * (mu / radius ** 2)
-  const climb = climbCost(mu, radius, parkingRadius(source, terrain)!, 0, 0, full)
-  return brake + hover + climb
+  return visitCost(mu, radius, parkingRadius(source, terrain)!, brake, full)
 }
 
 /** Quick refusal before handover. Only a bound path clear of all terrain

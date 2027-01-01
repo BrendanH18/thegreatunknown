@@ -1,0 +1,21 @@
+Candidate fdc5cb27, Boat installed packages. Project tests use Playwright defaults for timeouts and assertions.
+pnpm exec vitest run src/core src/ui src/flight tests/heldClimb.test.ts --maxWorkers=2
+687 passing checks, including heldClimb. Zero-label mock case superseded by 49d16b8a and excluded here by request.
+pnpm exec playwright test -c tests/landing-deck/playwright.config.ts --workers=1 --project=chromium --project=webkit
+Playwright control-tray, cut-thrust, landing-controls: 1 worker per engine. Project base config and test directory.
+Reused production preview on :4173. Separate start from the deck suite to avoid Vite dev lock.
+
+chromium   landing-deck/         79 passed  0 skipped  0 failed
+webkit     landing-deck/         79 passed  0 skipped  0 failed
+  158 passed (1.8m)
+chromium   control-tray.spec     21 passed  0 skipped  0 failed
+chromium   cut-thrust.spec       31 passed  0 skipped  0 failed
+chromium   landing-controls.spec 17 passed  0 skipped  0 failed
+webkit     control-tray.spec     20 passed  1 skipped  0 failed
+-   14 [webkit] › tests/e2e/control-tray.spec.ts:525:3 › two contacts › a second finger pauses the real flight and leaves nothing running
+webkit     cut-thrust.spec       31 passed  0 skipped  0 failed
+webkit     landing-controls.spec 15 passed  2 skipped  0 failed
+-   85 [webkit] › tests/e2e/landing-controls.spec.ts:190:3 › sound taps leave the engine alone with safe insets in orbit
+-   86 [webkit] › tests/e2e/landing-controls.spec.ts:190:3 › sound taps leave the engine alone with safe insets in moon
+  3 skipped
+  135 passed (33.7m)

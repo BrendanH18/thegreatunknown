@@ -2,6 +2,7 @@ import { supply } from '../../tools/flight/orbit-transfer/index'
 import { bind as bindOrbit } from '../../tools/flight/orbit-hold/index'
 import { createAudio } from '../audio'
 import { createInput, writeSettings } from '../core'
+import { watchSettings } from '../core/settings'
 import { missionDone } from '../core/missions'
 import { surfaceModule } from '../core/surfaceModule'
 import type {
@@ -27,6 +28,7 @@ import { createHud, type LessonAdapter } from '../ui'
 import { reviewSharedFlight } from '../ui/locationNotice'
 import type { createLandingPanel } from '../ui/landing'
 import { createActions } from './actions'
+import { autopilotFirst } from './autopilot'
 import { arrive, createCamera } from './arrival'
 import { createAtlasRoute } from './atlasRoute'
 import { createLanding } from './landing'
@@ -132,7 +134,8 @@ export function createPlay({
   else if (snapshot) {
     t.select(snapshot.targetId)
     if (snapshot.nodes.length) {
-      const issue = t.planning.edit(snapshot.nodes, time)
+      // An older plan may use the whole tank. Load it for the pilot to edit.
+      const issue = t.planning.edit(snapshot.nodes, time, 0)
       if (issue) {
         t.dispose()
         game.dispose()
@@ -164,7 +167,7 @@ export function createPlay({
     live: false,
     ...(passage.player && { firstOrbit: passage.player.firstOrbit }),
   }
-  let physical: Input | undefined
+  let physical: ReturnType<typeof createInput> | undefined
   function refreshChart(panel: 'orbit' | 'system' | 'autopilot') {
     if (!t.nav.paused || covered() || (campaign && !campaign.live)) return
     const session = actions.read()
@@ -176,6 +179,8 @@ export function createPlay({
     if (a.type === 'capture' && photos) return photos.open()
     const plan = a.type === 'burn' ? t.nav.nodes : undefined
     actions.dispatch(a)
+    // A key or pad can cut the engine while a finger still holds Thrust.
+    if (a.type === 'control' && a.axis === 'throttle' && !a.value) hud.releaseThrust()
     // The page can close before the next frame marks this edit unsaved.
     journey?.observe()
     // An accepted edit replaces the list. Spend at most one bounded slice
@@ -192,6 +197,9 @@ export function createPlay({
     },
     rebind(bindings) {
       physical?.rebind(bindings)
+    },
+    cut() {
+      physical?.cut()
     },
     dispose() {
       physical?.dispose()
@@ -317,10 +325,16 @@ export function createPlay({
     portPanel.update(t.ports.display, visible, t.ports.attached && !!active && missionDone(active))
   }
   function installPort(tools: PortTools) {
-    portPanel ??= tools.createPortPanel(root, portInput, focus, settings)
+    portPanel ??= tools.createPortPanel(
+      root,
+      portInput,
+      focus,
+      settings,
+      journey?.stationCheckpoint,
+    )
     portCamera ??= tools.createPortCamera()
     const issue = t.openPort(tools)
-    if (issue) return actions.note(issue, 'alert')
+    if (issue) return actions.refuse(issue)
     actions.pause(false)
     game.act({ type: 'pause' }, t.current())
     actions.dispatch({ type: 'view', view: 'chase' })
@@ -388,7 +402,12 @@ export function createPlay({
     if (command.type === 'disembark' && surfaceReady && !surfaceReady())
       return actions.note('Waiting for the surface view · try again in a moment', 'alert')
     if (command.type === 'toggle') retryDeck = false
-    if (command.type === 'cut') actions.release()
+    // One Cut for every button, key and pad. Steering carries on. Thrust held
+    // on the ground was not meant for the launch either.
+    if (command.type === 'cut' || command.type === 'launch') {
+      physical?.cut()
+      human({ type: 'control', axis: 'throttle', value: 0 })
+    }
     t.landing.command(command)
     if (command.type === 'sample') journey?.observe()
     if (outside !== !!t.landing.field.display) {
@@ -460,6 +479,7 @@ export function createPlay({
     passage?.sound?.controls,
     t.landing?.instruments,
     occupied ? undefined : passage?.rejectedLocation,
+    { helm: actions.helm, cut: () => physical?.cut(), zero: (reveal) => !!deck?.zeroReady(reveal) },
   )
   const framing = isolated ? undefined : orbitFraming(root, canvas, events.signal)
   const atlas: ReturnType<typeof createAtlasRoute> | null = isolated
@@ -474,7 +494,7 @@ export function createPlay({
         actions.preview,
         (time) => {
           if (t.ports?.active) return 'Leave station controls before jumping'
-          if (t.autopilot?.busy) return 'Disengage the autopilot first'
+          if (t.autopilot?.busy) return autopilotFirst(t.autopilot.display)
           if (t.planning.display.guidance || t.ship.hold === 'pilot')
             return 'Abort the active burn first'
           if (t.landing?.local) return 'Climb clear of the surface before jumping'
@@ -491,7 +511,8 @@ export function createPlay({
   let displayed: ReturnType<typeof diagnostics> | null = null
   function activate() {
     if (automated) return
-    physical = createInput(canvas, human, settings, () => !!t.landing?.field.display)
+    physical = createInput(canvas, human, settings, () => !!t.landing?.field.display, actions.helm)
+    if (!isolated) watchSettings(actions.syncSettings, events.signal)
     journey?.adopt()
     if (campaign) {
       campaign.live = true
@@ -586,6 +607,7 @@ export function createPlay({
       record !== undefined &&
         passage.departure === undefined &&
         passage.serviceNotice === undefined,
+      journey?.leaving,
     )
   return {
     ship,

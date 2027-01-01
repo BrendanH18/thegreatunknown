@@ -1,7 +1,8 @@
-import { floorRadius, strays } from '../autopilot/orbits'
+import { departureProblem, floorRadius, strays } from '../autopilot/orbits'
 import type { Flight, Journal, PortId, Session } from '../core/contracts'
-import { portIds } from '../core/ports'
-import { engineExhaust } from '../ship/burn'
+import { pilotRange, portIds } from '../core/ports'
+import { engineExhaust, thrust } from '../ship/burn'
+import { surveyList } from './journalCapacity'
 import { fuelLabel } from './jump'
 import { needsStormwatchLift } from './missionBrief'
 import { baseJumpFuelKg, dustRange, jumpCost, scanRange, stationApproachFuelKg } from './payload'
@@ -27,7 +28,7 @@ export function milestone(j: Journal) {
   if (j.mode === 'sandbox') return 'Sandbox · Choose a survey target'
   if (j.mode === 'unknown') {
     if (!j.discoveries.length) return 'Scan your starting world'
-    if (j.upgrades.jump) return 'Maps → Galaxy → Browse stars → Survey targets'
+    if (j.upgrades.jump) return 'Maps → Galaxy → Browse stars → ' + surveyList(j)
     const trade = driveTrade(j)
     if (trade) return `Flights → Upgrades · Trade ${trade.item} for jump drive`
     if (!j.resources && j.sampled.length < j.discoveries.length) return 'Collect orbital dust'
@@ -43,14 +44,17 @@ export function milestone(j: Journal) {
   return j.objective === complete ? complete : home
 }
 
-function thrustHint({ ship }: Flight) {
-  // Hold may still be slewing. Project local -Z onto primary-relative
-  // velocity, reserving direction labels for a 10° cone.
+// Hold may still be slewing. Project local -Z onto primary-relative velocity.
+function alongEngine(ship: Flight['ship']) {
   const { x, y, z, w } = ship.attitude
   const v = ship.velocity
+  return -2 * (x * z + w * y) * v.x - 2 * (y * z - w * x) * v.y + (2 * (x * x + y * y) - 1) * v.z
+}
+
+function thrustHint({ ship }: Flight) {
+  const v = ship.velocity
   const speed = Math.sqrt(v.x * v.x + v.y * v.y + v.z * v.z)
-  const along =
-    -2 * (x * z + w * y) * v.x - 2 * (y * z - w * x) * v.y + (2 * (x * x + y * y) - 1) * v.z
+  const along = alongEngine(ship)
   if (along > 0.984808 * speed) return 'Prograde · Monitor orbital speed'
   if (along < -0.984808 * speed) return 'Retrograde · Monitor orbital speed'
   return 'Check thrust direction against velocity'
@@ -112,8 +116,10 @@ function hazard(f: Flight, height: number, inbound: boolean, surface?: SurfacePo
   if (ship.landed || gap <= 0) return 'At surface · Check ship status'
   const air = atmosphere?.top ?? 0
   if ((air > 0 && height <= air) || f.density > 0) return 'In atmosphere · Check altitude'
-  // An outbound escape's periapsis is in the past. A bound orbit returns.
-  if (orbit && (inbound || orbit.energy < 0)) {
+  // An outbound escape's periapsis is in the past. A bound orbit returns
+  // unless it leaves the sphere of influence first.
+  const returns = orbit?.energy < 0 && !((orbit.apoapsis ?? 0) >= primary.soi)
+  if (orbit && (inbound || returns)) {
     // The future subpoint may be a valley or a ridge. The path forecast
     // samples it, while this hint is a conservative warning.
     const relief = f.reliefBound ?? 0
@@ -133,6 +139,15 @@ function hazard(f: Flight, height: number, inbound: boolean, surface?: SurfacePo
       return surface === 'powered'
         ? 'Air entry risk without thrust'
         : 'Air entry risk · Check periapsis'
+  } else if (orbit && f.altitude < (f.reliefBound ?? 0)) {
+    // On the way out a ridge can still rise faster than the ship climbs.
+    // No ground is steeper than 45°, so a steeper climb is clear of it.
+    const { position: p, velocity: v } = ship
+    const climb = (p.x * v.x + p.y * v.y + p.z * v.z) / Math.hypot(p.x, p.y, p.z)
+    if (climb < Math.hypot(v.x, v.y, v.z) * Math.SQRT1_2)
+      return surface === 'powered'
+        ? 'Terrain risk without thrust'
+        : 'Terrain risk · Check predicted path'
   }
   if (f.target && f.trajectory) {
     const closest = approachOf(f, forecastEnd(f))
@@ -155,6 +170,68 @@ export type GuideSession = Pick<
   Session,
   'flight' | 'journal' | 'panel' | 'assignment' | 'planner' | 'autopilot' | 'scanProgress'
 >
+
+function inTugOrbit({ orbit, primary }: Flight) {
+  return (
+    orbit.apoapsis !== null &&
+    orbit.apoapsis < primary.soi &&
+    orbit.periapsis > floorRadius(primary.body, null)
+  )
+}
+
+// The tug requires apoapsis inside the sphere of influence, even for a
+// negative-energy orbit. Estimate a few more seconds at the current heading
+// and throttle as one impulse, keeping the present periapsis for the limit.
+// Sandbox refuels anywhere, so leaving is never a trap there.
+function leavingOrbit(
+  { flight: f, journal, planner, autopilot }: GuideSession,
+  throttle: number,
+  warned: boolean,
+) {
+  const { primary, ship, orbit, target } = f
+  const away = !!target && target.body.id !== primary.body.id
+  // An escape doesn't serve a moon of this body. A long transfer to one
+  // comes close to it though, so wait until the path is well past.
+  const seconds = away ? 2 : 5
+  const beyond = orbit.apoapsis === null || orbit.apoapsis >= primary.soi
+  if (
+    journal.mode === 'sandbox' ||
+    (away && target.body.parentId !== primary.body.id) ||
+    planner?.guidance ||
+    autopilot?.engaged ||
+    ship.hold === 'pilot' ||
+    f.nodes.length ||
+    (beyond ? !warned : !inTugOrbit(f))
+  )
+    return false
+  const along = alongEngine(ship)
+  if (along <= 0) return false
+  // Past the limit every second still adds to the way back.
+  if (beyond) return true
+  const exhaust = engineExhaust(journal.upgrades.engine)
+  const burn = Math.min(ship.fuel, (seconds * thrust * throttle) / exhaust)
+  const dv = -exhaust * Math.log1p(-burn / (ship.dryMass + ship.fuel))
+  return orbit.energy + dv * (along + dv / 2) >= -primary.body.mu / (primary.soi + orbit.periapsis)
+}
+
+/** Pass whether this burn has already been warned that it leaves the body. */
+export function fuelWarning(s: GuideSession, throttle: number, warned = false) {
+  const { flight: f, journal } = s
+  if (f.excursion || f.station?.docked || f.station?.selected || f.ship.integrity <= 0) return
+  const station = f.sources[0]?.body.id === 'sun' && portIds.includes(f.primary.body.id as PortId)
+  if (f.ship.fuel === 0) {
+    if (f.ship.landed || f.density > 0) return 'Fuel empty · New & saved flights'
+    if (journal.mode === 'sandbox') return 'Fuel empty · New & saved flights → Service'
+    const local = f.station && f.station.range <= pilotRange
+    return station && (local || inTugOrbit(f))
+      ? 'Fuel empty · Flights → Space stations'
+      : 'Fuel empty · Flights → New & saved flights'
+  }
+  if (throttle <= 0 || f.paused || f.ship.landed) return
+  if (station && leavingOrbit(s, throttle, warned))
+    return `Leaving ${f.primary.body.name} · Cut engine`
+  if (f.ship.fuel < 1800) return 'Low fuel · Under 10% left'
+}
 
 function idleOrbit(s: GuideSession) {
   const { flight: f, planner, autopilot } = s
@@ -428,7 +505,7 @@ export function twoFareUpgrade(f: Flight, j: Journal) {
     return {
       via: 'short' as const,
       reason:
-        'No station here. This orbit cannot fund both jumps. Check Flights → New & saved flights for an earlier checkpoint.',
+        'No station here. This orbit cannot fund both jumps. Check Flights → New & saved flights.',
     }
   const fare = fuelLabel(jumpCost(level, f.outfit, f.merit).fuelKg)
   const route = `Reach Jump drive ${level} for two jumps at ${fare} each, out and back to Sol.`
@@ -544,6 +621,15 @@ export function surveyMoonPlan(f: Flight, j: Journal, moon: (typeof surveyMoons)
   return `Fly to… → ${moon.name}. Only go if two fares remain (${fuelLabel(fare)} each). ${action} for Jump drive 1, then jump out and back to Sol.`
 }
 
+const roundFirst = 'Autopilot → Change altitude, then Earth'
+
+/** Whether Fly to would leave from this orbit without rounding it out first. */
+function canDepart({ primary, orbit, reliefBound }: Flight) {
+  const { body } = primary
+  const hazard = body.radius + Math.max(body.atmosphere?.top ?? 0, reliefBound ?? 0)
+  return !departureProblem(primary, orbit, hazard, floorRadius(body, null))
+}
+
 function backToEarth(f: Flight, j: Journal, range: number, status: SurveyStatus) {
   const { primary, target, orbit, ship, station } = f
   const { id, parentId } = primary.body
@@ -567,6 +653,7 @@ function backToEarth(f: Flight, j: Journal, range: number, status: SurveyStatus)
     if (parentId !== 'sun') return 'Return to the parent planet'
     if (id === 'mars' && ship.fuel < 9000) return 'Check fuel · Flights → Space stations'
     if (!hasFuel) return 'Check fuel reserve'
+    if (target?.body.id === 'earth' && !canDepart(f)) return roundFirst
     return target?.body.id === 'earth' ? 'Check Autopilot → Fly to… → Earth' : 'Target Earth'
   }
 
@@ -693,7 +780,16 @@ export function instruction(
     bound &&
     lunarOrbit &&
     orbit.apoapsis < lunarOrbit.periapsis - target.soi
-  if (!forecast && !f.nodes.length && hasFuel && belowMoon) return 'Autopilot → Fly to… → Moon'
+  if (!forecast && !f.nodes.length && hasFuel && belowMoon)
+    return canDepart(f) ? 'Autopilot → Fly to… → Moon' : 'Autopilot → Change altitude, then Moon'
+  // Nothing brings a ship parked at the Moon home by itself. Quotes from
+  // there fit in half a tank, below which fuelStation suggests service.
+  if (!forecast && !f.nodes.length && destination === 'earth' && captured)
+    return ship.fuel < 9000
+      ? 'Check fuel · Flights → Space stations'
+      : canDepart(f)
+        ? 'Autopilot → Fly to… → Earth'
+        : roundFirst
   if (!forecast)
     return destination === 'earth' ? 'Track Earth range for return' : 'Track range to the Moon'
   const closest = approachOf(f, forecast)

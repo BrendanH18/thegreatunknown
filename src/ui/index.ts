@@ -7,23 +7,39 @@ import type {
   Hud,
   LandingDisplay,
   Mode,
+  SaveWhen,
   Session,
   SurveySave,
 } from '../core/contracts'
 import { missedBurn } from '../core/burns'
 import { wholeReading } from '../core/labels'
-import { surfaceReminder } from '../core/landing'
-import { bearingSteps } from '../core/missions'
-import { burnArmed, complete, flightWarning, returnHint, stationHint } from '../game/guide'
+import { groundAhead, surfaceReminder } from '../core/landing'
+import { bearingSteps, climbSteps } from '../core/missions'
+import type { ThrustLink } from '../core/takeover'
+import {
+  burnArmed,
+  complete,
+  flightWarning,
+  fuelWarning,
+  returnHint,
+  stationHint,
+} from '../game/guide'
 import { targetName } from '../game/targetName'
 import { controls } from './controls'
 import { entryInstruments, type EntrySource } from './entry'
 import { glass } from './glass'
 import { engaged, guidanceBox } from './guidance'
-import { canBrake, inLandingRange, trimRisk, unassistedRisk } from './landingRisk'
+import { canBrake, inLandingRange, localRange, trimRisk, unassistedRisk } from './landingRisk'
 import { lessonView, closedEditor, type LessonAdapter } from './lesson'
 import { focusFlight, menus } from './menus'
-import { disable, key, measure, write as writeText, writeReading } from './readings'
+import {
+  adaptAutopilotPath,
+  disable,
+  key,
+  measure,
+  write as writeText,
+  writeReading,
+} from './readings'
 import { createSettings } from './settings'
 import { locationNotice } from './locationNotice'
 import { surveyReadout } from './surveyReadout'
@@ -51,7 +67,6 @@ const charts = {
   autopilot: ['Autopilot', 'Autopilot'],
 } as const
 const cancelReminder = ' · scan again to cancel'
-const emptyFuel = 'Fuel empty · No thrust'
 
 // Periapsis assumes a coast. A surface controller can coast deliberately
 // before braking, while Manual and Level leave the throttle to the pilot.
@@ -68,16 +83,28 @@ function controlledLanding(landing: LandingDisplay) {
   return !trimRisk(reading, throttle, hover, upright)
 }
 
+// A field mission leaves by a burn from a coast that falls back.
+function leavingAction(planned: boolean, assignment = '') {
+  if (planned) return assignment === bearingSteps.review ? 'Orbit → Review burn' : undefined
+  if (assignment === bearingSteps.plan) return 'Orbit → Survey course'
+  if (assignment.startsWith(climbSteps.sideways)) return climbSteps.sideways
+  if (assignment.startsWith('Coast clear')) return 'Coast clear'
+  if (assignment.startsWith('Landing controls → Manual')) return 'Landing → Manual'
+  if (assignment.startsWith('Coast until')) return assignment.replace('until Up is below', 'to Up')
+  if (assignment.endsWith(climbSteps.refuel)) return 'Flights → ' + climbSteps.refuel
+  if (assignment.startsWith(climbSteps.ascend)) return 'Landing → ' + climbSteps.ascend
+  // To orbit refuses until the ship is level and slow, so name that first.
+  const [first, then] = assignment.split(', then ')
+  if (then === climbSteps.ascend) return first
+}
+
 // These actions are short enough to keep the risk and the remedy on
 // the same line. Never replace another body's forecast or a thrust fault.
 function bearingAction({ assignment, flight, planner, firstBearing }: Session) {
-  if (
-    !firstBearing ||
-    firstBearing.bodyId !== flight.primary.body.id ||
-    planner?.guidance ||
-    flight.controls.throttle
-  )
-    return
+  const { id } = flight.primary.body
+  if (firstBearing && firstBearing.bodyId !== id) return
+  if (planner?.guidance || flight.controls.throttle) return
+  if (!firstBearing) return leavingAction(flight.nodes.length > 0, assignment)
   if (flight.nodes.length) {
     if (flight.ship.fuel && assignment === bearingSteps.review) return 'Orbit → Review burn'
     return
@@ -85,9 +112,7 @@ function bearingAction({ assignment, flight, planner, firstBearing }: Session) {
   // A reading needs no propellant. At warp the mission asks for 1×
   // before it checks the selected target.
   if (assignment?.endsWith('Return to 1× to scan'))
-    return flight.target?.body.id === firstBearing.bodyId
-      ? 'Return to 1× to scan'
-      : bearingSteps.target
+    return flight.target?.body.id === id ? 'Return to 1× to scan' : bearingSteps.target
   if (assignment?.endsWith(bearingSteps.scan)) return 'Scan at 1×'
   if (assignment?.endsWith(bearingSteps.target)) return bearingSteps.target
   if (!flight.ship.fuel) return
@@ -106,7 +131,7 @@ function bearingAction({ assignment, flight, planner, firstBearing }: Session) {
 
 function landingStep(assignment: Session['assignment']) {
   if (assignment === bearingSteps.slow || assignment === bearingSteps.slowing) return assignment
-  if (assignment === bearingSteps.land) return 'Landing → Approach'
+  if (assignment === bearingSteps.land) return 'Landing controls → Approach'
 }
 
 function heldSurveyWarning(assignment: string, warning: string) {
@@ -129,11 +154,13 @@ export function createFlightAlert() {
     warning: undefined as string | undefined,
     critical: false,
   }
+  // Without a memory the warning would end as soon as the tow is lost.
+  // Only thrust can change it, so it outlasts a pause and the landing deck.
+  let leavingId = ''
   return (session: Session, deckOpen: boolean, landing: LandingDisplay | null | undefined) => {
     const { flight } = session
     const { ship, controls } = flight
     const delivered = landing?.throttle ?? controls.throttle
-    const demand = landing?.throttleDemand ?? delivered
     const dry = ship.fuel === 0
     const throttle = dry ? 0 : 100 * delivered
     const forecast = flightWarning(
@@ -145,9 +172,14 @@ export function createFlightAlert() {
     const guided = descent && canBrake(flight, landing)
     // A coast through the primary is expected under active braking. Keep
     // independent forecasts for other bodies and failures of the controller.
+    // On a trip the pull of the destination bends the path long before it
+    // becomes the primary, so the orbit here can seem to meet the ground.
+    const { id } = flight.primary.body
+    const trip = auto?.request?.program === 'transfer' && auto.request.targetId !== id
     const hazard =
-      (guided || landing?.settling) &&
-      (forecast?.startsWith('Impact risk') || forecast?.startsWith('Terrain risk'))
+      ((guided || landing?.settling || trip) &&
+        (forecast?.startsWith('Impact risk') || forecast?.startsWith('Terrain risk'))) ||
+      (trip && forecast?.startsWith('Air entry risk'))
         ? undefined
         : forecast
     const controlled = !!landing && !descent && controlledLanding(landing)
@@ -166,9 +198,13 @@ export function createFlightAlert() {
       ship.integrity > 0 &&
       (landing ? landingRisk && inLandingRange(flight, landing) : unassistedRisk(flight))
     const collision = !!hazard && (hazard.startsWith('Impact ') || hazard.startsWith('Terrain '))
-    const emptyTank = dry && demand > 0 && !flight.excursion
+    const fuel = deckOpen ? undefined : fuelWarning(session, delivered, leavingId === id)
+    const escaping = !!fuel?.startsWith('Leaving ')
+    if (!flight.paused && !deckOpen && delivered > 0) leavingId = escaping ? id : ''
+    const leaving = !hazard && escaping
     const critical =
-      emptyTank ||
+      leaving ||
+      (!!fuel && dry) ||
       unsafeDescent ||
       (collision && (!landing || hazard.startsWith('Impact forecast') || landingRisk))
     // During the last metres of a manual descent the trim itself can
@@ -179,7 +215,7 @@ export function createFlightAlert() {
       delivered > 0 &&
       !dry &&
       hazard?.startsWith('Impact risk')
-    let warning = emptyTank && !collision ? emptyFuel : hazard
+    let warning = dry && fuel && !collision ? fuel : (hazard ?? fuel)
     if (unsafeDescent && fastRate) warning = 'Slow descent to 0.5 m/s'
     else if (unsafeDescent || lowTrim)
       warning = delivered > 0 && !dry ? 'Impact risk · Check thrust' : 'Impact risk · Thrust off'
@@ -191,6 +227,11 @@ export function createFlightAlert() {
           : undefined
     const action = !deckOpen && !landing && !auto && coastRisk ? bearingAction(session) : undefined
     if (action) warning = coastRisk + ' · ' + action
+    else if (coastRisk && fuel)
+      warning = coastRisk + (dry ? ' · Fuel empty · Saved flights' : ' · Low fuel')
+    // Say why warp was refused in the same line as the danger behind it.
+    if (unsafeDescent && session.message.startsWith(groundAhead))
+      warning = session.message.replace(groundAhead, 'Impact risk')
     // A closed deck leaves Rate in control. Show the next survey step
     // in place of its standing reminder, even if the orbit is now clear.
     const heldAssignment =
@@ -207,9 +248,12 @@ export function createFlightAlert() {
     // must not hide a live impact warning for the rest of a descent.
     // A heading refusal is also a status. Keep it visible during a safe
     // hold, then resume the survey cue when the standing reminder returns.
+    // Low fuel alone doesn't explain a refused heading either.
     const message =
+      leaving ||
       unsafeDescent ||
-      (critical && session.messageIsStatus) ||
+      (session.messageIsStatus &&
+        (critical || (fuel && !session.message.includes('Heading holds off')))) ||
       (heldAssignment && (!warning || surveyWarning) && session.message === surfaceReminder)
         ? ''
         : session.message
@@ -225,10 +269,20 @@ export function createFlightAlert() {
   }
 }
 
+const landingHelp =
+  'Reloading now can lose progress. Land or reach open space, then wait for autosave.'
+const saveHelp: Record<Exclude<SaveWhen, ''>, string> = {
+  'Saves after this burn':
+    'Reloading now can lose progress since your last save. Wait for autosave before reloading.',
+  'Saves after landing': landingHelp,
+  'Saves in open space': landingHelp,
+  'Dock or close to save':
+    'Reloading now can lose progress. Dock or close station controls, then wait for autosave.',
+}
 const saveWarnings: Record<SurveySave, readonly [string, string]> = {
   ready: ['', ''],
   approach: [
-    'Land to autosave',
+    'Saves after landing',
     'Land or reach open space to save new rewards. Wait for autosave before reloading.',
   ],
   blocked: [
@@ -259,7 +313,7 @@ const saveWarnings: Record<SurveySave, readonly [string, string]> = {
 }
 const deckWarning: Record<SurveySave, string> = {
   ready: '',
-  approach: 'Land to autosave',
+  approach: 'Saves after landing',
   blocked: 'Autosave paused · Wait to reload',
   blockedWithRewards: 'Reload loses rewards',
   landingWithRewards: 'Unsaved · Land to save rewards',
@@ -284,9 +338,11 @@ export function createHud(
   sound?: FlightSoundControls,
   surface?: () => LandingDisplay | null,
   rejectedLocation?: Mode,
+  throttle?: ThrustLink,
 ): Hud & {
   trayInstruments(paused: boolean): boolean
   dismissPanel(): void
+  releaseThrust(): void
   landingVisible(visible: boolean): void
   stationVisible(visible: boolean): void
 } {
@@ -324,7 +380,10 @@ export function createHud(
   let coastSpeed: AutopilotDisplay['fastCoast']
   let leg: string | undefined
   let command: 'abortBurn' | 'disengage' | undefined
-  const pilot = controls(find('.axes'), dispatch, lifetime.signal)
+  function nearGround({ clearance, altitude }: Session['flight']) {
+    return !!surface?.() || (clearance ?? altitude) < localRange
+  }
+  const pilot = controls(find('.axes'), dispatch, lifetime.signal, throttle)
   const { damp, holds } = pilot
   let attitude: Hold = 'manual'
   const choose = find<HTMLButtonElement>('.choose')
@@ -388,6 +447,7 @@ export function createHud(
   let samples = 0
   let lastFuel = 0
   let paused = false
+  let cutOnEscape = false
   let displayedView: Session['view'] | undefined
   let firing = false
   let settings: ReturnType<typeof createSettings> | undefined
@@ -519,7 +579,8 @@ export function createHud(
       else event.target.blur()
     }
   }
-  // Own Escape only for this disclosure. W1 handles all flight bindings.
+  // Own Escape only for this disclosure. W1 handles all flight bindings,
+  // and a pilot who cuts the engine with Escape needs that every time.
   window.addEventListener(
     'keydown',
     (event) => {
@@ -529,7 +590,8 @@ export function createHud(
         pausedLanding() ||
         picker.dialog.open ||
         event.defaultPrevented ||
-        event.isComposing
+        event.isComposing ||
+        cutOnEscape
       )
         return
       if (
@@ -656,7 +718,7 @@ export function createHud(
     if (trigger)
       bindAction(trigger, () => {
         cancelAbort()
-        cancelRecenter()
+        cancelCommands()
         cancelSurvey()
         cancelDamp()
         placeWarp(false) // The picker borrows guidance, but not the warp controls.
@@ -665,12 +727,19 @@ export function createHud(
   }
   find('.settings').onclick = () => dispatch({ type: 'panel', panel: 'settings' })
   find('.openAutopilot').onclick = () => dispatch({ type: 'panel', panel: 'autopilot' })
-  const cancelRecenter = flightPress(
-    find<HTMLButtonElement>('.recenter'),
-    lifetime.signal,
-    () => !hud.hidden && !picker.dialog.open,
-    () => dispatch({ type: 'recenter' }),
+  // Each works beside a held jet, where a second finger sends no click.
+  const presses = (['recenter', 'slower', 'faster', 'pause', 'cycleView'] as const).map((type) =>
+    flightPress(
+      find<HTMLButtonElement>('.' + type),
+      lifetime.signal,
+      () => !hud.hidden && !picker.dialog.open,
+      () => dispatch({ type }),
+      type !== 'recenter',
+    ),
   )
+  function cancelCommands() {
+    for (const cancel of presses) cancel()
+  }
   const cancelAbort = flightPress(
     find<HTMLButtonElement>('.abort'),
     lifetime.signal,
@@ -683,9 +752,6 @@ export function createHud(
     () => !hud.hidden && !picker.dialog.open,
     () => dispatch({ type: survey }),
   )
-  for (const type of ['slower', 'faster', 'pause', 'cycleView'] as const)
-    find('.' + type).onclick = () => dispatch({ type })
-
   const alert = createFlightAlert()
   function sample(session: Session) {
     const {
@@ -701,7 +767,8 @@ export function createHud(
     // instruments relative to the ground while the ship is supported
     // or flying on surface trim, even on a rotating world.
     const deckOpen = hud.classList.contains('landingOpen')
-    const landing = deckOpen ? null : surface?.()
+    const gear = surface?.()
+    const landing = deckOpen ? null : gear
     const ground = landing?.reading
     // Input stays live at burnout. The instruments describe available
     // thrust, matching the cockpit, plume and engine sound.
@@ -716,10 +783,19 @@ export function createHud(
     const waiting =
       auto?.phase === 'burning' || auto?.phase === 'steering' || burn?.phase === 'burning'
     const risk = journeys ? (session.surveySave?.() ?? (waiting ? 'blocked' : 'ready')) : 'ready'
-    const [warningText, help] = saveWarnings[risk]
+    const when = risk === 'blocked' || risk === 'blockedWithRewards' ? session.saveWhen?.() : ''
+    const quiet = risk === 'approach' || (risk === 'blocked' && !!when)
+    const [warningText, warningHelp] = saveWarnings[risk]
+    const help = when
+      ? quiet
+        ? saveHelp[when]
+        : when + '. Wait for autosave before reloading.'
+      : warningHelp
     write('#save-help', help)
     if (scan.title !== help) {
       scan.title = help
+      saveWait.title = help
+      saveWait.classList.toggle('quiet', quiet)
       saveWait.classList.toggle('extended', warningText.includes('\n'))
     }
     if (
@@ -736,7 +812,7 @@ export function createHud(
         : receipt && risk === 'blockedWithRewards'
           ? deckReceipt + ' · Wait to reload'
           : deckWarning[risk]
-    writeText(saveWait, hud.classList.contains('landingOpen') ? compact : warningText)
+    writeText(saveWait, quiet && when ? when : deckOpen ? compact : warningText)
     const offered = auto ? 'disengage' : burn ? 'abortBurn' : undefined
     // A held press belongs only to the command the pilot saw.
     if (command && command !== offered) cancelAbort()
@@ -809,11 +885,13 @@ export function createHud(
     const reminder = scanProgress > 0 && message.endsWith(cancelReminder)
     write(
       '.objectiveText',
-      receipt
-        ? 'Unsaved · ' + receipt
-        : reminder
-          ? message.slice(0, -cancelReminder.length)
-          : message || objective,
+      adaptAutopilotPath(
+        receipt
+          ? 'Unsaved · ' + receipt
+          : reminder
+            ? message.slice(0, -cancelReminder.length)
+            : message || objective,
+      ),
     )
     write('.cancelReminder', reminder ? cancelReminder : '')
     // The lesson already names the armed burn and how to cancel. Keep
@@ -916,7 +994,7 @@ export function createHud(
     for (const [selector, title, shortcut] of [
       ['.pause', paused ? 'Resume' : 'Pause', key(bindings, 'pause', 'Escape')],
       ['.cycleView', 'Change view · ' + view, key(bindings, 'view', 'V')],
-      ['.recenter', 'Recenter camera', key(bindings, 'recenter', '0')],
+      ['.recenter', 'Recentre camera', key(bindings, 'recenter', '0')],
       ['.openAutopilot', 'Autopilot', picker.shortcuts.autopilot],
       ['.settings', 'Settings', key(bindings, 'settings', 'Comma')],
       [
@@ -937,7 +1015,13 @@ export function createHud(
       if (button.title !== hint) button.title = hint
     }
     if (!tray.hidden) {
-      pilot.update(bindings, paused)
+      // The gear holds the ship still until Launch, whatever a jet asks for.
+      const grounded = ship.landed
+        ? 'Landed · Launch to steer'
+        : gear?.settling
+          ? 'Gear settling · Wait to launch'
+          : ''
+      pilot.update(bindings, paused, grounded, nearGround(flight), !ship.landed && gear?.settling)
       detail.classList.toggle('insetReadings', !!session.trayInstruments)
       if (session.trayInstruments) {
         instrument('.trayPe', measure(flight.orbit.periapsis - primary.body.radius))
@@ -954,6 +1038,7 @@ export function createHud(
 
   return {
     dismissPanel,
+    releaseThrust: pilot.cut,
     trayInstruments(paused) {
       return (
         !tray.hidden &&
@@ -964,6 +1049,10 @@ export function createHud(
     },
     stationVisible(visible) {
       if (visible) expand(false)
+      next = 0
+      // Station controls hide the entire footer, including the save line.
+      if (visible) root.querySelector('.portPanel .dpHeader > div')?.append(saveWait)
+      else if (!hud.classList.contains('landingOpen')) scan.after(saveWait)
       hud.classList.toggle('stationOpen', visible)
     },
     landingVisible(visible) {
@@ -977,6 +1066,7 @@ export function createHud(
     update(session) {
       const now = performance.now()
       if (lifetime.signal.aborted) return
+      cutOnEscape = session.settings.bindings.cut === 'Escape'
       if (
         notice?.isConnected &&
         (session.panel !== 'flight' ||
@@ -992,7 +1082,7 @@ export function createHud(
       if (session.panel !== 'flight') {
         if (!hud.hidden) {
           cancelAbort()
-          cancelRecenter()
+          cancelCommands()
           cancelSurvey()
           instruments?.hide()
           picker.close()
@@ -1020,6 +1110,7 @@ export function createHud(
         return
       }
       transferDestination = undefined
+      pilot.refresh()
       if (!notice?.isConnected) guide?.display(session.settings.bindings, hud)
       instruments?.update(now)
       if (

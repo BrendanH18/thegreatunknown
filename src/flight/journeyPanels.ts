@@ -15,6 +15,8 @@ import { createFlightEnd, createFlightMenu, createJournal, type JournalSample } 
 import { openFlightAccount, type RestoreGuard } from '../ui/flightCloud'
 import type { createActions } from './actions'
 import type { createAtlasRoute } from './atlasRoute'
+import { autopilotFirst } from './autopilot'
+import { takeTrip } from './autopilotReload'
 import type { Passage } from './journey'
 import { canShareOrbit } from './journeyOrbit'
 import { trackFlight } from './journeyRecord'
@@ -114,9 +116,38 @@ export function connectJourney(
   const { mode, seed } = voyage.authority
   const log = trackFlight(passage, game, t, actions)
   let progress: ReturnType<typeof flightProgress> | undefined
+  let interruptedTrip:
+    | {
+        message: string
+        target: typeof t.nav.target
+        nodes: typeof t.nav.nodes
+        fuel: number
+        frame: string
+      }
+    | undefined
   function observe() {
     log.observe()
     progress?.observe()
+    if (interruptedTrip) {
+      // Attitude control also consumes fuel. Only thrust that moves
+      // the ship changes the trajectory of the remembered trip.
+      const { throttle, strafe, lift, surge } = t.nav.controls
+      const burn = t.ship.fuel < interruptedTrip.fuel && (throttle || strafe || lift || surge)
+      if (
+        t.autopilot?.engaged ||
+        t.nav.target !== interruptedTrip.target ||
+        t.nav.nodes !== interruptedTrip.nodes ||
+        burn ||
+        t.ship.frameId !== interruptedTrip.frame
+      )
+        interruptedTrip = undefined
+      else interruptedTrip.fuel = t.ship.fuel
+    }
+  }
+  const leaving = {
+    warning: (stalled = false) =>
+      guard.replacement ? '' : (progress?.leaveWarning(stalled) ?? ''),
+    wait: (signal: AbortSignal) => (guard.replacement ? undefined : progress?.wait(signal)),
   }
   const office = missionOffice(
     root,
@@ -132,6 +163,7 @@ export function connectJourney(
   const recovery = journeyRecovery(passage, log.checkpoint)
   const guard: RestoreGuard = {
     mode,
+    leaving,
     writing: false,
     get revision() {
       return passage.progress?.revision
@@ -141,7 +173,7 @@ export function connectJourney(
   let menu: ReturnType<typeof createFlightMenu> | undefined
   let ended: ReturnType<typeof createFlightEnd> | undefined
   let account: AbortController | undefined
-  let opening: { reading: ReturnType<typeof readSurvey> } | undefined
+  let opening: { reading: ReturnType<typeof readSurvey>; rewind?: SlotHeader } | undefined
   let request: ReturnType<typeof readSurvey>
   let guide: ReturnType<typeof mountSurvey>
   let book: ReturnType<typeof createJournal> | undefined
@@ -182,7 +214,7 @@ export function connectJourney(
         canTravel: !guard.replacement && !t.ports?.active && !t.endCause && !t.ship.landed,
         busy,
         ...(progress && { autosave: progress.status() }),
-        notice,
+        notice: notice || (!t.endCause && !guard.replacement && interruptedTrip?.message) || '',
       })
       if (request && !guard.replacement && !busy && active()) {
         const reading = readSurvey(t, game, actions.read(), voyage, log.problem, request)
@@ -239,7 +271,7 @@ export function connectJourney(
     if (t.endCause)
       return slots.length === modes.length && copy !== null ? '' : 'Some saves are unavailable.'
     return slots.length === modes.length
-      ? log.saveNotice()
+      ? (progress?.saveNotice() ?? log.saveNotice())
       : slots.length === 0
         ? 'Allow browser storage to autosave your flights'
         : 'Some slots unavailable · try Export or start a new flight'
@@ -386,6 +418,7 @@ export function connectJourney(
   }
 
   async function settle(owner: AbortController, previous?: Promise<void>, a?: Request) {
+    const switching = a?.type === 'new' || a?.type === 'resumeVoyage'
     // The archive releases its per-mode lock in a finally block. A list
     // can be closed and reopened in the very same browser event.
     if (previous) await previous
@@ -399,10 +432,12 @@ export function connectJourney(
     )
     const signal = AbortSignal.any([owner.signal, deadline.signal])
     try {
-      // Let the last verified write release the per-mode archive before
-      // inspecting it or exchanging scenes. Never wait for the network.
-      if (progress) {
-        await progress.wait(signal)
+      // Live switches already waited in their cancellable confirmation.
+      // Keep New flight reachable if the active slot never releases.
+      if (progress && !switching) {
+        if (!a)
+          await leaving.wait(AbortSignal.any([signal, AbortSignal.timeout(5000)]))?.catch(() => {})
+        else await leaving.wait(signal)
         signal.throwIfAborted()
       }
       let text: string
@@ -647,7 +682,7 @@ export function connectJourney(
       (a.type === 'rename' || a.type === 'upgrade')
     ) {
       if (a.type === 'upgrade' && t.autopilot?.busy)
-        notice = 'Disengage the autopilot before upgrading'
+        notice = autopilotFirst(t.autopilot.display, 'before upgrading')
       else if (a.type === 'upgrade' && t.planning.display.guidance)
         notice = 'Finish or abort the burn before upgrading'
       else {
@@ -672,10 +707,22 @@ export function connectJourney(
     close()
     panel = next
     if (panel === 'flight' && t.endCause) {
+      const { primary, sources } = t.current()
+      const primaryBody = primary.body
+      const landingRetry = passage.retry?.approach
+        ? passage.retry.approach.bodyId
+        : passage.retry?.spot?.site
+          ? passage.retry.spot.body
+          : undefined
+      // The crash can happen on another world than the landing it restarts.
+      const site = sources.find((s) => s.body.id === landingRetry)?.body.name
+      const retryNote =
+        landingRetry &&
+        `Restart above the same ${site ? site + ' ' : ''}landing site with a fresh ship and journal.`
       ended = createFlightEnd(
         root,
         t.endCause,
-        t.current().primary.body.name,
+        primaryBody.name,
         t.ship.integrity,
         mode,
         {
@@ -687,6 +734,7 @@ export function connectJourney(
         },
         passage.player?.details,
         passage.player?.hasCheckpoint,
+        retryNote,
       )
       document.addEventListener('visibilitychange', visibility)
       void run()
@@ -731,6 +779,8 @@ export function connectJourney(
           : undefined,
         t.endCause ? undefined : spot,
         !!t.endCause,
+        leaving.warning,
+        incoming?.rewind,
       )
       document.addEventListener('visibilitychange', visibility)
       void run()
@@ -743,6 +793,25 @@ export function connectJourney(
   return {
     handle,
     update,
+    stationCheckpoint: {
+      available() {
+        const slot = passage.progress
+        return !!(
+          slot?.header?.revision &&
+          !slot.replacing &&
+          !slot.unreadable &&
+          passage.player?.hasCheckpoint(slot.header) &&
+          passage.player.current() &&
+          progress?.surveySave() !== 'stale'
+        )
+      },
+      review() {
+        const header = passage.progress?.header
+        if (!header || !active() || !t.ports?.active || t.nav.paused) return
+        dispatch({ type: 'panel', panel: 'menu' })
+        if (opening) opening.rewind = header
+      },
+    },
     adopt() {
       const checkpoint = !!(
         passage.departure ||
@@ -772,10 +841,22 @@ export function connectJourney(
             slot,
             checkpoint,
           )
-          actions.watchSurveySave(progress.surveySave)
+          actions.watchSurveySave(progress.surveySave, progress.saveWhen)
         }
       if (passage.serviceNotice) actions.note(passage.serviceNotice)
-      if ((passage.recovered || passage.resumed) && player?.status() === 'offline')
+      const trip = player && takeTrip(player, voyage.authority)
+      const offline = player?.status() === 'offline'
+      if (trip && passage.initial && !passage.rewound && (passage.recovered || passage.resumed)) {
+        const message = 'Autopilot off · Re-engage “' + trip + '” to continue'
+        interruptedTrip = {
+          message,
+          target: t.nav.target,
+          nodes: t.nav.nodes,
+          fuel: t.ship.fuel,
+          frame: t.ship.frameId,
+        }
+        actions.note((offline ? 'Offline · ' : '') + message, 'alert', 10)
+      } else if ((passage.recovered || passage.resumed) && offline)
         actions.note(
           passage.recovered
             ? 'Offline · Flight recovered on this device'
@@ -787,6 +868,7 @@ export function connectJourney(
     },
     switched: log.switched,
     observe,
+    leaving,
     preserve: () => progress?.preserve(),
     missions: office?.stats,
     stats: () => ({

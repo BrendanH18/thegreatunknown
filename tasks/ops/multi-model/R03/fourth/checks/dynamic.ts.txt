@@ -1,0 +1,36 @@
+import {Session} from 'node:inspector/promises'
+import {missionHint as prevHint} from '../../prior/src/game/missionBrief'
+import {returnRoute as prevRoute} from '../../prior/src/game/missionLaunch'
+import {returnRoute} from '../src/game/missionLaunch'
+const warm=(fn,n)=>{let x;for(let i=0;i<n;i++)x=fn();return x}
+it('profile',async()=>{
+ const tracker=new Session();tracker.connect()
+ const file=key=>JSON.parse(readFileSync('/home/user/recheck/'+key+'.json','utf8'))
+ for(const key of ['41-p1-manual-0-pads','41-p1-hand-0ready','42-p1-hand-0ready','308-p1-hand-0ready']){
+ const {t,play,deck,until,missionScene}=await openFlight(file(key))
+ if(!deck.active)deck.command({type:'toggle'})
+ const bench=async label=>{
+ const scene=missionScene()
+ for(const [name,fn] of [['baseHint',()=>prevHint(scene)],['hint',()=>missionHint(scene)],['baseRoute',()=>prevRoute(scene)],['route',()=>returnRoute(scene)]]){
+ const n=5000,res=warm(fn,100),times=[]
+ for(let j=0;j<5;j++){let cpu=process.threadCpuUsage();warm(fn,n);let diff=process.threadCpuUsage(cpu);times.push((diff.user+diff.system)/n)}
+ times.sort((a,b)=>a-b)
+ await tracker.post('HeapProfiler.startSampling',{samplingInterval:2048,includeObjectsCollectedByMajorGC:true,includeObjectsCollectedByMinorGC:true})
+ warm(fn,n)
+ const {profile}=await tracker.post('HeapProfiler.stopSampling');let bytes=0
+ const add=(node,use=false)=>{if(['warm','missionHint','returnRoute'].includes(node.callFrame.functionName))use=true;if(use)bytes+=node.selfSize;for(const child of node.children)add(child,use)}
+ add(profile.head)
+ console.log(key,label,name,times[2].toFixed(2),Math.round(bytes/n),typeof res==='string'?res:res.via)
+ }}
+ await bench(t.current().ship.landed?'pads':'coast')
+ if(t.current().ship.landed){
+ deck.command({type:'launch'});await until(()=>deck.view().reading.gap>=6,8);deck.command({type:'mode',mode:'level'});deck.command({type:'throttle',value:1});await until(()=>deck.view().reading.vertical>80,100)
+ }else{
+ deck.command({type:'mode',mode:'manual'});deck.command({type:'throttle',value:1})
+ for(const dir of [1,-1]){play.dispatch({type:'control',axis:'yaw',value:dir});const go=t.current().time+1.7;await until(()=>t.current().time>=go,3)}
+ play.dispatch({type:'control',axis:'yaw',value:0})
+ }
+ await bench('powered')
+ }
+ tracker.disconnect()
+})

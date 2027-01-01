@@ -11,6 +11,8 @@ const directions = [
   ['pitchDown', 'Walk backward', 'M12 3v18m-7-7 7 7 7-7'],
   ['yawRight', 'Turn right', 'M5 19v-5a7 7 0 0 1 7-7h8m-5-5 5 5-5 5'],
 ] as const
+/** The shortest step a tap or an assistive switch can ask for, in ms. */
+const shortest = 150
 const rest: WalkInput = { forward: 0, turn: 0, strafe: 0, brisk: false }
 
 export function expeditionInput(
@@ -77,9 +79,7 @@ export function expeditionInput(
     previous = command
     send(command)
   }
-  let tap: number | undefined
   function clear() {
-    window.clearTimeout(tap)
     held.clear()
     fast = trigger = false
     ahead = right = turn = 0
@@ -89,12 +89,22 @@ export function expeditionInput(
   const buttons = directions.map(([code, label, path]) => {
     const button = document.createElement('button')
     button.ariaLabel = label
+    // A step is one more contact. Another tap restarts it, never adds to it.
+    const tap = 'tap ' + code
+    let timer: number | undefined
+    let pressed = 0
+    function step(length: number) {
+      window.clearTimeout(timer)
+      held.set(tap, code)
+      timer = window.setTimeout(release, length, tap)
+    }
     button.innerHTML = `<svg aria-hidden="true" viewBox="0 0 24 24"><path d="${path}"/></svg><kbd></kbd>`
     button.onpointerdown = (e) => {
       if (e.button !== 0 || !available()) return
       e.preventDefault()
       focusFlight()
       button.setPointerCapture(e.pointerId)
+      pressed = performance.now()
       held.set(e.pointerId, code)
       apply()
     }
@@ -103,13 +113,18 @@ export function expeditionInput(
       held.set(key, code)
       apply()
     })
+    // A quick tap can fall between two ticks of the walk. Let it finish the
+    // shortest step. A longer hold ends with the finger.
+    button.onpointerup = (e) => {
+      const left = pressed + shortest - performance.now()
+      if (left > 0 && held.has(e.pointerId)) step(left)
+      release(e.pointerId)
+    }
     // Switch controls and screen readers may activate a button with no
     // press/release pair. Give that single click a short, bounded step.
     button.onclick = (e) => {
       if (e.detail || !available()) return
-      window.clearTimeout(tap)
-      held.set('tap', code)
-      tap = window.setTimeout(() => release('tap'), 150)
+      step(shortest)
       apply()
     }
     pad.insertBefore(button, brisk)

@@ -55,6 +55,7 @@ test('First light keeps the warning, the latest approach and a way back after tw
   if (await button(page, 'Resume').isVisible()) await button(page, 'Resume').click()
   await expect(page.locator('.factor')).not.toHaveText('Paused')
   await expect(ended).toBeVisible(ready)
+  await expect(page.locator('.saveWait')).toBeEmpty()
   const rewind = button(page, 'Load earlier checkpoint')
   await expect(rewind).toBeEnabled(ready)
   await expect(rewind).toHaveAccessibleDescription(
@@ -83,6 +84,43 @@ test('First light keeps the warning, the latest approach and a way back after tw
   await expect(button(page, /^Earlier checkpoint/)).toHaveCount(0)
 })
 
+test('a refused tow offers the saved flight’s own checkpoint confirmation only when available', async ({
+  page,
+}) => {
+  const dry = JSON.parse(
+    readFileSync('tests/fixtures/archive/lunar-approach.txt', 'utf8'),
+  ) as FlightRecord
+  const ship = dry.voyage.snapshot.ship
+  ship.fuel = 0
+  const earlier = button(page, 'Earlier checkpoint')
+  const quote = async () => {
+    await button(page, 'Flights').click()
+    await button(page, 'Space stations').click()
+    await button(page, 'Quote transfer').click()
+  }
+  await resume(page, dry)
+  await quote()
+  await expect(page.locator('.dpMessage')).toHaveText('Too low for the tug')
+  await expect(earlier).toHaveCount(0)
+  await button(page, 'Close station').click()
+  await resumeMoon(page, false)
+  Object.assign(ship.velocity, { x: 0, y: 2600 })
+  await resume(page, dry)
+  await quote()
+  await expect(page.locator('.dpMessage')).toHaveText('Too fast for the tug')
+  await earlier.click()
+  const review = page.locator('.flight-menu dialog[open]')
+  await expect(review).toContainText('You’ll lose progress made since the checkpoint.')
+  await button(page, 'Cancel').click()
+  await button(page, 'Return to flight').click()
+  await expect(page.locator('.mass')).toHaveText('0 kg')
+  await earlier.click()
+  await button(page, 'Load checkpoint').click()
+  await expect(page.locator('dialog.flight-menu')).toHaveCount(0, ready)
+  await expect(page.locator('.mass')).toHaveText('5900 kg', ready)
+  await expect(page.locator('.mission .objectiveText')).toContainText('Scan this world', ready)
+})
+
 test('a dry ship in a safe orbit reports zero thrust even with Space held', async ({ page }) => {
   const { record } = JSON.parse(readFileSync('tests/fixtures/archive/flight-v3.txt', 'utf8')) as {
     record: FlightRecord
@@ -92,14 +130,17 @@ test('a dry ship in a safe orbit reports zero thrust even with Space held', asyn
   await expect(page.locator('#space')).toBeFocused(ready)
   await expect(page.locator('.lesson')).toHaveCount(0)
   await page.keyboard.down('Space')
-  await expect(page.locator('.mission .objectiveText')).toHaveText('Fuel empty · No thrust', ready)
+  await expect(page.locator('.mission .objectiveText')).toHaveText(
+    'Fuel empty · Flights → Space stations',
+    ready,
+  )
   await expect(page.locator('.dial small')).toHaveText('No fuel')
   await expect(page.locator('.thrust')).toHaveText('0%')
   if (process.env.RESUME_CAPTURE)
     await page.screenshot({ path: process.env.RESUME_CAPTURE + '/empty.png' })
   await page.keyboard.up('Space')
   await expect(page.locator('.mission .objectiveText')).toContainText(
-    'Flights → Space stations',
+    'Fuel empty · Flights → Space stations',
     ready,
   )
   await page.keyboard.press('m')
@@ -188,7 +229,7 @@ test('an over-budget draft cannot block a survey save or a same-task target chan
   await expect(page.locator('#space')).toBeFocused(ready)
   await page.keyboard.press('m')
   const chart = page.getByRole('dialog', { name: 'Orbit planner' })
-  await chart.locator('input[name=prograde]').fill('6117')
+  await chart.locator('input[name=prograde]').fill('6092')
   await chart.locator('input[name=time]').fill('86400')
   await button(page, 'Add burn').click()
   await expect(button(page, 'Clear all burns')).toBeVisible()
@@ -198,7 +239,7 @@ test('an over-budget draft cannot block a survey save or a same-task target chan
   await page.keyboard.down('Space')
   await expect
     .poll(async () => parseFloat(await page.locator('.mass').innerText()), ready)
-    .toBeLessThan(17985)
+    .toBeLessThan(17850)
   await page.keyboard.up('Space')
   await button(page, /^Scan/).click()
   await expect(button(page, /^Collect/)).toBeEnabled(ready)
@@ -224,7 +265,7 @@ test('an over-budget draft cannot block a survey save or a same-task target chan
   await expect
     .poll(async () => (await storage())?.slot, ready)
     .toMatchObject({ surveys: 1, target: 'moon' })
-  expect((await storage())!.slot.fuel!).toBeLessThan(17985)
+  expect((await storage())!.slot.fuel!).toBeLessThan(17850)
   await page.keyboard.press('m')
   await expect(chart).toBeVisible()
   await expect(button(page, 'Clear all burns')).toHaveCount(0)

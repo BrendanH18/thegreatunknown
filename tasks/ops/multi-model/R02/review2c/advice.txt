@@ -1,0 +1,232 @@
+2cb99ce1    Visible browser feedback. Moon practice, seed 1, 15° N 112° E. Orbit at 20 km, 20° N 40° E heading 70°.
+For the circular orbit, set position, velocity and attitude from circularStart in a test copy of lunar-approach (5,900 kg) or adapt the Sandbox Deimos fixture to the Moon (18,000 kg).
+Manual and Level trim to 16% near the ground and 10% in orbit. For retro-Manual point the main thrust direction against velocity and set trim to 100%.
+Execute = Enter from flight. Engage = choose Ascend or change altitude in Autopilot. Warp = ].
+Order in each array is tick, mode, gap, throttle, warp, underlying log text, visible log, deck pilot, deck note, dialog message, guidance, tray periapsis, landing throttle. Null means missing or hidden.
+
+webkit  hover-Rate  2026-12-31T13:30:55.363Z
+mode [44,"RATE ASSIST","25.0","16%","1×","Impact risk · Check periapsis",null,"To land · choose Settle −0.5 below","Rate · tracking surface speeds",null,null,null,"16.2%"]
+execute [54,"Rate assist","25.0","16%","1×","Landing controls are flying · Reach orbit before planning a burn","FLIGHT LOG Landing controls are flying · Reach orbit before planning a burn",null,null,null,null,null,null]
+warp [64,"Rate assist","25.0","16%","1×","Landing controls · Warp locked at 1×","FLIGHT LOG Landing controls · Warp locked at 1×",null,null,null,null,null,null]
+engage [96,"Rate assist","25.0","16%","1×","Landing controls · Warp locked at 1×",null,null,null,"Landing controls are flying · Reach orbit before starting the autopilot",null,null,null]
+
+webkit  hover-Level  2026-12-31T13:30:59.861Z
+mode [44,"LEVEL ASSIST","25.0","16%","1×","Impact risk · Check periapsis",null,null,"Level · you control thrust",null,null,null,"16.0%"]
+execute [54,"Level assist","25.0","16%","1×","Landing controls are flying · Reach orbit before planning a burn","FLIGHT LOG Landing controls are flying · Reach orbit before planning a burn",null,null,null,null,null,null]
+warp [64,"Level assist","25.0","16%","1×","Landing controls · Warp locked at 1×","FLIGHT LOG Landing controls · Warp locked at 1×",null,null,null,null,null,null]
+engage [96,"Level assist","25.0","16%","1×","Landing controls · Warp locked at 1×",null,null,null,"Landing controls are flying · Reach orbit before starting the autopilot",null,null,null]
+
+webkit  hover-Manual  2026-12-31T13:31:05.065Z
+mode [44,"MANUAL","25.0","16%","1×","Impact risk · Check periapsis",null,null,null,null,null,null,"16.0%"]
+execute [54,"Manual","25.0","16%","1×","Landing controls are flying · Reach orbit before planning a burn","FLIGHT LOG Landing controls are flying · Reach orbit before planning a burn",null,null,null,null,null,null]
+warp [64,"Manual","25.0","16%","1×","Landing controls · Warp locked at 1×","FLIGHT LOG Landing controls · Warp locked at 1×",null,null,null,null,null,null]
+engage [96,"Manual","25.0","16%","1×","Landing controls · Warp locked at 1×",null,null,null,"Landing controls are flying · Reach orbit before starting the autopilot",null,null,null]
+
+webkit  hover-Approach  2026-12-31T13:31:09.598Z
+mode [44,"APPROACH","25.0","0%","1×","Impact risk · Check periapsis",null,null,"Approach · aiming for 8 m",null,null,null,"0.0%"]
+execute [54,"Approach","25.0","0%","1×","Landing controls are flying · Reach orbit before planning a burn","FLIGHT LOG Landing controls are flying · Reach orbit before planning a burn",null,null,null,null,null,null]
+warp [64,"Approach","25.0","0%","1×","Landing controls · Warp locked at 1×","FLIGHT LOG Landing controls · Warp locked at 1×",null,null,null,null,null,null]
+engage [96,"Approach","25.0","0%","1×","Landing controls · Warp locked at 1×",null,null,null,"Landing controls are flying · Reach orbit before starting the autopilot",null,null,null]
+
+webkit  retro-Manual  2026-12-31T13:32:45.957Z
+mode [41,"MANUAL","21.6","100%","1×","Flight recovered",null,null,null,null,null,null,"100.0%"]
+execute [43,"Manual","21.6","100%","1×","Cut landing controls before planning a burn","FLIGHT LOG Cut landing controls before planning a burn",null,null,null,null,null,null]
+2.5s [193,"Manual","21.6","100%","1×","Cut landing controls before planning a burn","FLIGHT LOG Cut landing controls before planning a burn",null,null,null,null,null,null]
+new execute [197,"Manual","21.6","100%","1×","Landing controls are flying · Reach orbit before planning a burn","FLIGHT LOG Landing controls are flying · Reach orbit before planning a burn",null,null,null,null,null,null]
+cut [209,"Manual","21.6","0%","1×","Impact risk · Check periapsis","FLIGHT WARNING Impact risk · Check periapsis",null,null,null,null,null,null]
+coast [459,"Manual","21.6","0%","1×","Impact risk · Check periapsis","FLIGHT WARNING Impact risk · Check periapsis",null,null,null,null,null,null]
+
+webkit  orbit-Manual  2026-12-31T13:32:53.642Z
+mode [52,"MANUAL","21.6","10%","1×","Flight recovered",null,null,null,null,null,null,"10.0%"]
+execute [62,"Manual","21.6","10%","1×","Cut landing controls before planning a burn","FLIGHT LOG Cut landing controls before planning a burn",null,null,null,null,null,null]
+warp [72,"Manual","21.6","10%","1×","Landing controls · Warp locked at 1×","FLIGHT LOG Landing controls · Warp locked at 1×",null,null,null,null,null,null]
+engage [104,"Manual","21.6","10%","1×","Landing controls · Warp locked at 1×",null,null,null,"Cut landing controls before starting the autopilot",null,null,null]
+cut [128,"Manual","21.6","0%","1×","Landing controls released · engines off","FLIGHT LOG Landing controls released · engines off",null,null,null,null,null,null]
+coast [288,"Manual","21.6","0%","1×","Landing controls released · engines off","FLIGHT LOG Landing controls released · engines off",null,null,null,null,null,null]
+
+webkit  orbit-Rate  2026-12-31T13:32:59.997Z
+mode [52,"RATE ASSIST","21.6","0%","1×","Flight recovered",null,null,"Turning upright · thrust off",null,null,null,"0.0%"]
+execute [62,"Rate assist","21.6","0%","1×","Cut landing controls before planning a burn","FLIGHT LOG Cut landing controls before planning a burn",null,null,null,null,null,null]
+warp [72,"Rate assist","21.6","0%","1×","Landing controls · Warp locked at 1×","FLIGHT LOG Landing controls · Warp locked at 1×",null,null,null,null,null,null]
+engage [104,"Rate assist","21.6","0%","1×","Landing controls · Warp locked at 1×",null,null,null,"Cut landing controls before starting the autopilot",null,null,null]
+cut [128,"Rate assist","21.6","0%","1×","Landing controls released · engines off","FLIGHT LOG Landing controls released · engines off",null,null,null,null,null,null]
+coast [288,"Rate assist","21.6","0%","1×","Landing controls released · engines off","FLIGHT LOG Landing controls released · engines off",null,null,null,null,null,null]
+
+webkit  orbit-Level  2026-12-31T13:33:06.588Z
+mode [52,"LEVEL ASSIST","21.6","10%","1×","Flight recovered",null,null,"Level · you control thrust",null,null,null,"10.0%"]
+execute [62,"Level assist","21.6","10%","1×","Cut landing controls before planning a burn","FLIGHT LOG Cut landing controls before planning a burn",null,null,null,null,null,null]
+warp [72,"Level assist","21.6","10%","1×","Landing controls · Warp locked at 1×","FLIGHT LOG Landing controls · Warp locked at 1×",null,null,null,null,null,null]
+engage [104,"Level assist","21.6","10%","1×","Landing controls · Warp locked at 1×",null,null,null,"Cut landing controls before starting the autopilot",null,null,null]
+cut [128,"Level assist","21.6","0%","1×","Landing controls released · engines off","FLIGHT LOG Landing controls released · engines off",null,null,null,null,null,null]
+coast [288,"Level assist","21.6","0%","1×","Landing controls released · engines off","FLIGHT LOG Landing controls released · engines off",null,null,null,null,null,null]
+
+webkit  orbit-Approach  2026-12-31T13:33:12.849Z
+mode [52,"MANUAL","21.6","0%","1×","Flight recovered",null,"Not enough fuel to hover and return",null,null,null,null,"0.0%"]
+execute [62,"Manual","21.6","0%","1×","Plan a burn in Orbit first","FLIGHT LOG Plan a burn in Orbit first",null,null,null,null,null,null]
+warp [72,"Manual","21.6","0%","2×","Plan a burn in Orbit first","FLIGHT LOG Plan a burn in Orbit first",null,null,null,null,null,null]
+engage [104,"Manual","21.6","0%","1×","Autopilot engaged · steer to take over","FLIGHT LOG Autopilot engaged · steer to take over",null,null,null,"Change orbit to 150 km · Raise orbit · Aligning IGNITION 55.8 s DURATION 1.5 s OFF AXIS 11.24° ΔV LEFT 29.53 m/s Dis­engage",null,null]
+cut [128,"Manual","21.6","0%","Paused","Autopilot off · you have control","FLIGHT LOG Autopilot off · you have control",null,null,null,null,null,null]
+coast [288,"Manual","21.6","0%","Paused","Autopilot off · you have control","FLIGHT LOG Autopilot off · you have control",null,null,null,null,null,null]
+
+webkit  orbit-Approach  2026-12-31T13:34:09.794Z
+mode [52,"APPROACH","18.5","0%","1×","Autopilot engaged · steer to take over",null,"Checking fuel for hover and return",null,null,"Hover at 250 m · Checking fuel for hover and return · Planning NEXT EVENTPlanning… TIME WARP 1× Dis­engage",null,"0.0%"]
+open execute [62,"APPROACH","18.5","0%","1×","Cut landing controls before planning a burn",null,"Checking fuel for hover and return",null,null,"Hover at 250 m · Checking fuel for hover and return · Planning NEXT EVENTPlanning… TIME WARP 1× Dis­engage",null,"0.0%"]
+wait [187,"APPROACH","18.5","0%","1×","Cut landing controls before planning a burn",null,null,"Lower periapsis",null,"Hover at 250 m · Lower periapsis · Aligning IGNITION 52.4 s DURATION 0.4 s OFF AXIS 144.33° ΔV LEFT 3.62 m/s Dis­engage",null,"0.0%"]
+execute [197,"Approach","18.5","0%","1×","Cut landing controls before planning a burn","FLIGHT LOG Cut landing controls before planning a burn",null,null,null,"Hover at 250 m · Lower periapsis · Aligning IGNITION 52.2 s DURATION 0.4 s OFF AXIS 141.47° ΔV LEFT 3.62 m/s Dis­engage",null,null]
+warp [207,"Approach","18.5","0%","1×","Autopilot · warp up to 100000×","FLIGHT LOG Autopilot · warp up to 100000×",null,null,null,"Hover at 250 m · Lower periapsis · Aligning IGNITION 52.1 s DURATION 0.4 s OFF AXIS 138.60° ΔV LEFT 3.62 m/s Dis­engage",null,null]
+engage [239,"Approach","18.5","0%","1×","Autopilot · warp up to 100000×",null,null,null,"Cut landing controls before starting the autopilot",null,null,null]
+cut [263,"Approach","18.5","0%","1×","Landing controls released · engines off","FLIGHT LOG Landing controls released · engines off",null,null,null,null,null,null]
+coast [423,"Approach","18.5","0%","1×","Landing controls released · engines off","FLIGHT LOG Landing controls released · engines off",null,null,null,null,null,null]
+
+webkit  hover-Rate  2026-12-31T13:34:17.076Z
+mode [44,"RATE ASSIST","25.0","16%","1×","Impact risk · Check periapsis",null,"To land · choose Settle −0.5 below","Rate · tracking surface speeds",null,null,null,"16.2%"]
+open execute [54,"RATE ASSIST","25.0","16%","1×","Landing controls are flying · Reach orbit before planning a burn",null,"To land · choose Settle −0.5 below","Rate · tracking surface speeds",null,null,null,"16.2%"]
+execute [64,"Rate assist","25.0","16%","1×","Landing controls are flying · Reach orbit before planning a burn","FLIGHT LOG Landing controls are flying · Reach orbit before planning a burn",null,null,null,null,null,null]
+warp [74,"Rate assist","25.0","16%","1×","Landing controls · Warp locked at 1×","FLIGHT LOG Landing controls · Warp locked at 1×",null,null,null,null,null,null]
+engage [106,"Rate assist","25.0","16%","1×","Landing controls · Warp locked at 1×",null,null,null,"Landing controls are flying · Reach orbit before starting the autopilot",null,null,null]
+
+webkit  hover-Manual  2026-12-31T13:34:21.735Z
+mode [44,"MANUAL","25.0","16%","1×","Impact risk · Check periapsis",null,null,null,null,null,null,"16.0%"]
+open execute [54,"MANUAL","25.0","16%","1×","Landing controls are flying · Reach orbit before planning a burn",null,null,null,null,null,null,"16.0%"]
+execute [64,"Manual","25.0","16%","1×","Landing controls are flying · Reach orbit before planning a burn","FLIGHT LOG Landing controls are flying · Reach orbit before planning a burn",null,null,null,null,null,null]
+warp [74,"Manual","25.0","16%","1×","Landing controls · Warp locked at 1×","FLIGHT LOG Landing controls · Warp locked at 1×",null,null,null,null,null,null]
+engage [106,"Manual","25.0","16%","1×","Landing controls · Warp locked at 1×",null,null,null,"Landing controls are flying · Reach orbit before starting the autopilot",null,null,null]
+
+webkit  retro-Manual  2026-12-31T13:34:26.579Z
+mode [41,"MANUAL","18.5","100%","1×","Flight recovered",null,null,null,null,null,null,"100.0%"]
+execute [43,"Manual","18.5","100%","1×","Cut landing controls before planning a burn","FLIGHT LOG Cut landing controls before planning a burn",null,null,null,null,null,null]
+2.5s [193,"Manual","18.5","100%","1×","Cut landing controls before planning a burn","FLIGHT LOG Cut landing controls before planning a burn",null,null,null,null,null,null]
+new execute [197,"Manual","18.5","100%","1×","Landing controls are flying · Reach orbit before planning a burn","FLIGHT LOG Landing controls are flying · Reach orbit before planning a burn",null,null,null,null,null,null]
+cut [209,"Manual","18.5","0%","1×","Impact risk · Check periapsis","FLIGHT WARNING Impact risk · Check periapsis",null,null,null,null,null,null]
+coast [459,"Manual","18.5","0%","1×","Impact risk · Check periapsis","FLIGHT WARNING Impact risk · Check periapsis",null,null,null,null,null,null]
+
+webkit  warning-fresh  2026-12-31T13:32:03.914Z
+off [62,"MANUAL","24.8","0%","1×","Ground ahead · Press again to warp",null,"Ground ahead · Press again to warp","Engines off",null,null,null,"0.0%"]
+2s [188,"MANUAL","41.6","100%","1×","Ground ahead · Press again to warp",null,"Ground ahead · Press again to warp",null,null,null,null,"100.0%"]
+refusal [200,"MANUAL","45.1","100%","1×","Ground ahead · No warp under thrust",null,"Ground ahead · No warp under thrust",null,null,null,null,"100.0%"]
+refusal [212,"MANUAL","49.0","100%","1×","Ground ahead · No warp under thrust",null,"Ground ahead · No warp under thrust",null,null,null,null,"100.0%"]
+release [224,"MANUAL","53.0","0%","1×","Impact risk · Check periapsis",null,null,null,null,null,null,"0.0%"]
+again [236,"MANUAL","57.0","0%","1×","Ground ahead · Press again to warp",null,"Ground ahead · Press again to warp",null,null,null,null,"0.0%"]
+confirm [248,"MANUAL","64.7","0%","2×","Impact risk · Check periapsis",null,null,null,null,null,null,"0.0%"]
+
+webkit  warning-Rate  2026-12-31T13:32:09.137Z
+off [62,"MANUAL","24.8","0%","1×","Ground ahead · Press again to warp",null,"Ground ahead · Press again to warp","Engines off",null,null,null,"0.0%"]
+mode [74,"RATE ASSIST","24.7","25%","1×","Impact risk · Check periapsis",null,null,"Rate · tracking surface speeds",null,null,null,"25.4%"]
+locked [86,"RATE ASSIST","24.6","23%","1×","Landing controls · Warp locked at 1×",null,"Landing controls · Warp locked at 1×","Rate · tracking surface speeds",null,null,null,"23.0%"]
+
+webkit  warning-Approach  2026-12-31T13:32:20.075Z
+off [62,"MANUAL","24.8","0%","1×","Ground ahead · Press again to warp",null,"Ground ahead · Press again to warp","Engines off",null,null,null,"0.0%"]
+mode [74,"APPROACH","24.6","0%","1×","Impact risk · Check periapsis",null,null,"Approach · aiming for 8 m",null,null,null,"0.0%"]
+locked [86,"APPROACH","24.3","0%","1×","Landing controls · Warp locked at 1×",null,"Landing controls · Warp locked at 1×","Approach · aiming for 8 m",null,null,null,"0.0%"]
+
+chromium  warning-pointer  2026-12-31T13:33:30.292Z
+off [62,"MANUAL","24.8","0%","1×","Ground ahead · Press again to warp",null,"Ground ahead · Press again to warp","Engines off",null,null,null,"0.0%"]
+2s [196,"MANUAL","41.0","100%","1×","Ground ahead · Press again to warp",null,"Ground ahead · Press again to warp",null,null,null,null,"100.0%"]
+refusal [208,"MANUAL","44.5","100%","1×","Ground ahead · No warp under thrust",null,"Ground ahead · No warp under thrust",null,null,null,null,"100.0%"]
+refusal [220,"MANUAL","48.3","100%","1×","Ground ahead · No warp under thrust",null,"Ground ahead · No warp under thrust",null,null,null,null,"100.0%"]
+release [232,"MANUAL","52.3","0%","1×","Impact risk · Check periapsis",null,null,null,null,null,null,"0.0%"]
+again [244,"MANUAL","56.2","0%","1×","Ground ahead · Press again to warp",null,"Ground ahead · Press again to warp",null,null,null,null,"0.0%"]
+confirm [256,"MANUAL","63.8","0%","2×","Impact risk · Check periapsis",null,null,null,null,null,null,"0.0%"]
+
+chromium  warning-fresh  2026-12-31T13:33:40.699Z
+off [62,"MANUAL","24.8","0%","1×","Ground ahead · Press again to warp",null,"Ground ahead · Press again to warp","Engines off",null,null,null,"0.0%"]
+2s [188,"MANUAL","41.6","100%","1×","Ground ahead · Press again to warp",null,"Ground ahead · Press again to warp",null,null,null,null,"100.0%"]
+refusal [200,"MANUAL","45.1","100%","1×","Ground ahead · No warp under thrust",null,"Ground ahead · No warp under thrust",null,null,null,null,"100.0%"]
+refusal [212,"MANUAL","49.0","100%","1×","Ground ahead · No warp under thrust",null,"Ground ahead · No warp under thrust",null,null,null,null,"100.0%"]
+release [224,"MANUAL","53.0","0%","1×","Impact risk · Check periapsis",null,null,null,null,null,null,"0.0%"]
+again [236,"MANUAL","57.0","0%","1×","Ground ahead · Press again to warp",null,"Ground ahead · Press again to warp",null,null,null,null,"0.0%"]
+confirm [248,"MANUAL","64.7","0%","2×","Impact risk · Check periapsis",null,null,null,null,null,null,"0.0%"]
+
+chromium  warning-Manual  2026-12-31T13:33:50.287Z
+off [62,"MANUAL","24.8","0%","1×","Ground ahead · Press again to warp",null,"Ground ahead · Press again to warp","Engines off",null,null,null,"0.0%"]
+mode [74,"MANUAL","24.6","16%","1×","Impact risk · Check periapsis",null,null,null,null,null,null,"16.0%"]
+locked [86,"MANUAL","24.5","16%","1×","Landing controls · Warp locked at 1×",null,"Landing controls · Warp locked at 1×",null,null,null,null,"16.0%"]
+
+chromium  warning-Level  2026-12-31T13:33:56.153Z
+off [62,"MANUAL","24.8","0%","1×","Ground ahead · Press again to warp",null,"Ground ahead · Press again to warp","Engines off",null,null,null,"0.0%"]
+mode [74,"LEVEL ASSIST","24.6","16%","1×","Impact risk · Check periapsis",null,null,"Level · you control thrust",null,null,null,"16.0%"]
+locked [86,"LEVEL ASSIST","24.5","16%","1×","Landing controls · Warp locked at 1×",null,"Landing controls · Warp locked at 1×","Level · you control thrust",null,null,null,"16.0%"]
+
+Deck open vs closed. Order is tick, mode, power, underlying log text, included in rendered body text, log has a box, visible deck pilot and deck note.
+BEGIN hover-Rate-1366 webkit 2026-12-31T13:37:18.795Z
+mode [44,"RATE ASSIST","25.0","16%","1×","Impact risk · Check periapsis",null,"To land · choose Settle −0.5 below","Rate · tracking surface speeds",null,null,null,"16.2%"]
+open [54,"RATE ASSIST","16%","Landing controls are flying · Reach orbit before planning a burn",false,false,"To land · choose Settle −0.5 below","Rate · tracking surface speeds"]
+close [64,"Rate assist","16%","Landing controls are flying · Reach orbit before planning a burn",true,true,"To land · choose Settle −0.5 below","Rate · tracking surface speeds"]
+closed execute [74,"Rate assist","16%","Landing controls are flying · Reach orbit before planning a burn",true,true,"To land · choose Settle −0.5 below","Rate · tracking surface speeds"]
+BEGIN hover-Level webkit 2026-12-31T13:37:23.013Z
+mode [44,"LEVEL ASSIST","25.0","16%","1×","Impact risk · Check periapsis",null,null,"Level · you control thrust",null,null,null,"16.0%"]
+open [54,"LEVEL ASSIST","16%","Landing controls are flying · Reach orbit before planning a burn",false,false,"","Level · you control thrust"]
+close [64,"Level assist","16%","Landing controls are flying · Reach orbit before planning a burn",true,true,"","Level · you control thrust"]
+closed execute [74,"Level assist","16%","Landing controls are flying · Reach orbit before planning a burn",true,true,"","Level · you control thrust"]
+BEGIN hover-Manual webkit 2026-12-31T13:37:26.070Z
+mode [44,"MANUAL","25.0","16%","1×","Impact risk · Check periapsis",null,null,null,null,null,null,"16.0%"]
+open [54,"MANUAL","16%","Landing controls are flying · Reach orbit before planning a burn",false,false,"",""]
+close [64,"Manual","16%","Landing controls are flying · Reach orbit before planning a burn",true,true,"",""]
+closed execute [74,"Manual","16%","Landing controls are flying · Reach orbit before planning a burn",true,true,"",""]
+BEGIN hover-Approach webkit 2026-12-31T13:37:29.140Z
+mode [44,"APPROACH","25.0","0%","1×","Impact risk · Check periapsis",null,null,"Approach · aiming for 8 m",null,null,null,"0.0%"]
+open [54,"APPROACH","0%","Landing controls are flying · Reach orbit before planning a burn",false,false,"","Approach · aiming for 8 m"]
+close [64,"Approach","0%","Landing controls are flying · Reach orbit before planning a burn",true,true,"","Approach · aiming for 8 m"]
+closed execute [74,"Approach","0%","Landing controls are flying · Reach orbit before planning a burn",true,true,"","Approach · aiming for 8 m"]
+BEGIN orbit-Approach webkit 2026-12-31T13:37:32.242Z
+mode [52,"APPROACH","18.5","0%","1×","Autopilot engaged · steer to take over",null,"Checking fuel for hover and return",null,null,"Hover at 250 m · Checking fuel for hover and return · Planning NEXT EVENTPlanning… TIME WARP 1× Dis­engage",null,"0.0%"]
+open [62,"APPROACH","0%","Cut landing controls before planning a burn",false,false,"Checking fuel for hover and return",""]
+close [72,"Approach","0%","Cut landing controls before planning a burn",true,true,"Checking fuel for hover and return",""]
+closed execute [82,"Approach","0%","Cut landing controls before planning a burn",true,true,"Checking fuel for hover and return",""]
+BEGIN hover-Rate-844 webkit 2026-12-31T13:40:19.953Z
+mode [44,"RATE ASSIST","25.0","16%","1×","Impact risk · Check periapsis",null,"To land · choose Settle −0.5 below","Rate · tracking surface speeds",null,null,null,"16.2%"]
+open [54,"RATE ASSIST","16%","Landing controls are flying · Reach orbit before planning a burn",false,false,"To land · choose Settle −0.5 below","Rate · tracking surface speeds"]
+close [64,"Rate assist","16%","Landing controls are flying · Reach orbit before planning a burn",true,true,"To land · choose Settle −0.5 below","Rate · tracking surface speeds"]
+closed execute [74,"Rate assist","16%","Landing controls are flying · Reach orbit before planning a burn",true,true,"To land · choose Settle −0.5 below","Rate · tracking surface speeds"]
+
+Paired 60 Hz openJourney flights. Moon Sandbox, 18,000 kg. Retrograde attitude when specified.
+Columns are tick since command sample, event, inOrbit, mode, periapsis altitude (m), altitude (m), throttle %, autopilot engaged, log, HUD alert text.
+
+rate {}
+0 | start | True | rate | 20000 | 20000 | 0 | False | Surface assist on · open Flights for landing controls | Surface assist on · open Flights for landing controls
+4999 | last | True | rate | 19994.2 | 20000 | 0 | False | Surface assist on · open Flights for landing controls | Surface assist on · open Flights for landing controls
+
+approach {}
+0 | start | True | approach | 20000 | 20000 | 0 | True | Autopilot engaged · steer to take over | Autopilot engaged · steer to take over
+3290 | execute | True | approach | 19294.8 | 20000 | 100 | True | Cut landing controls before planning a burn | Cut landing controls before planning a burn
+3298 | exit | False | approach | 13695.5 | 20000 | 100 | True | Cut landing controls before planning a burn | Cut landing controls before planning a burn
+3440 | 2.5s | False | approach | 4856.3 | 8916.9 | 0 | True | Lower periapsis · burn complete | Lower periapsis · burn complete
+3440 | retry | False | approach | 4856.3 | 8916.9 | 0 | True | Landing controls are flying · Reach orbit before planning a burn | Landing controls are flying · Reach orbit before planning a burn
+
+manual {'retro': True}
+0 | start | True | manual | 19298.7 | 20000 | 100 | False | Throttle set · open Flights for landing controls | Throttle set · open Flights for landing controls
+1 | execute | True | manual | 18597.8 | 20000 | 100 | False | Cut landing controls before planning a burn | Cut landing controls before planning a burn
+8 | exit | False | manual | 13700.2 | 20000 | 100 | False | Cut landing controls before planning a burn | Cut landing controls before planning a burn
+28 | under ground | False | manual | -205.7 | 20000 | 100 | False | Cut landing controls before planning a burn | Cut landing controls before planning a burn
+151 | 2.5s | False | manual | -82977.7 | 19999.9 | 100 | False | Cut landing controls before planning a burn | Cut landing controls before planning a burn
+151 | retry | False | manual | -82977.7 | 19999.9 | 100 | False | Landing controls are flying · Reach orbit before planning a burn | Landing controls are flying · Reach orbit before planning a burn
+
+level {'retro': True}
+0 | start | True | level | 19298.7 | 20000 | 100 | False | Level on · open Flights for landing controls | Level on · open Flights for landing controls
+1 | execute | True | level | 18597.8 | 20000 | 100 | False | Cut landing controls before planning a burn | Cut landing controls before planning a burn
+8 | exit | False | level | 13700.1 | 20000 | 100 | False | Cut landing controls before planning a burn | Cut landing controls before planning a burn
+28 | under ground | False | level | -204.5 | 20000 | 100 | False | Cut landing controls before planning a burn | Cut landing controls before planning a burn
+151 | 2.5s | False | level | -79114.5 | 20003.8 | 100 | False | Cut landing controls before planning a burn | Cut landing controls before planning a burn
+151 | retry | False | level | -79114.5 | 20003.8 | 100 | False | Landing controls are flying · Reach orbit before planning a burn | Landing controls are flying · Reach orbit before planning a burn
+
+rate {'retro': True}
+0 | start | True | rate | 20000 | 20000 | 0 | False | Surface assist on · open Flights for landing controls | Surface assist on · open Flights for landing controls
+1 | execute | True | rate | 20000 | 20000 | 0 | False | Cut landing controls before planning a burn | Cut landing controls before planning a burn
+151 | 2.5s | True | rate | 19999.8 | 20000 | 0 | False | Cut landing controls before planning a burn | Cut landing controls before planning a burn
+151 | retry | True | rate | 19999.8 | 20000 | 0 | False | Cut landing controls before planning a burn | Cut landing controls before planning a burn
+
+manual retrograde, immediate request after one tick. Same data, with ticks relative to Execute.
+initial [true, "manual", 19298.7, 20000, 100, false]
+execute ["Cut landing controls before planning a burn", "Cut landing controls before planning a burn", ""]
+crossing [8, [false, "manual", 13700.2, 20000, 100, false], ["Cut landing controls before planning a burn", "Cut landing controls before planning a burn", ""]]
+impact [28, [false, "manual", -205.7, 20000, 100, false], ["Cut landing controls before planning a burn", "Cut landing controls before planning a burn", ""]]
+late [[false, "manual", -130601.1, 19999.7, 100, false], ["Cut landing controls before planning a burn", "Cut landing controls before planning a burn", ""]]
+retry ["Landing controls are flying · Reach orbit before planning a burn", "Landing controls are flying · Reach orbit before planning a burn", ""]
+
+level retrograde, immediate request after one tick. Same data, with ticks relative to Execute.
+initial [true, "level", 19298.7, 20000, 100, false]
+execute ["Cut landing controls before planning a burn", "Cut landing controls before planning a burn", ""]
+crossing [8, [false, "level", 13700.1, 20000, 100, false], ["Cut landing controls before planning a burn", "Cut landing controls before planning a burn", ""]]
+impact [28, [false, "level", -204.5, 20000, 100, false], ["Cut landing controls before planning a burn", "Cut landing controls before planning a burn", ""]]
+late [[false, "level", -114688.3, 20015.6, 100, false], ["Cut landing controls before planning a burn", "Cut landing controls before planning a burn", ""]]
+retry ["Landing controls are flying · Reach orbit before planning a burn", "Landing controls are flying · Reach orbit before planning a burn", ""]

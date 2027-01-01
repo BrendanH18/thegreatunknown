@@ -8,12 +8,106 @@ const ready = { timeout: 60_000 }
 const button = (page: Page, name: string | RegExp) =>
   page.getByRole('button', { name, exact: typeof name === 'string' })
 
+async function reviewMoonFlight(page: Page, advice: RegExp) {
+  await button(page, 'Flights').tap()
+  await button(page, 'New & saved flights').tap()
+  await button(page, 'New flight').tap()
+  await page.getByRole('radio', { name: 'Sandbox' }).check()
+  await button(page, /^Sandbox · Earth/).tap()
+  const review = page.getByRole('alertdialog')
+  await expect(review).toBeVisible()
+  await page.screenshot({ path: test.info().outputPath('leave-moon.png') })
+  await expect(review).toHaveAccessibleDescription(advice)
+  await expect(review).not.toContainText(/Disengage|Wait for touchdown/i)
+  await expect(button(page, 'Cancel')).toBeFocused()
+  await button(page, 'Cancel').tap()
+  await expect(page.locator('.flight-menu .autosave')).toContainText(advice)
+  await button(page, 'Return to flight').tap()
+}
+
 async function target(page: Page, name: string) {
   await button(page, 'Select target').tap()
   await button(page, name).tap()
 }
 
 test.use(touchViewport(390, 720))
+
+test('Moon practice saves on stable ground, then in open space after launch', async ({ page }) => {
+  test.setTimeout(300_000)
+  const save = page.locator('.saveWait')
+  const launch = button(page, 'Launch')
+  const slot = async () => (await flightStorage(page, 'sandbox'))?.slot
+  await page.addInitScript(installClock)
+  await open(page, '/play?seed=1&body=moon&lat=15&lon=112')
+  await expect(save).toHaveText('Saves after landing', ready)
+  await page.reload()
+  await expect(save).toHaveText('Saves after landing', ready)
+  expect((await slot())?.digest).toBeUndefined()
+  await page.locator('.ldSettle').tap()
+  await advance(page, 120)
+  await expect(save).toHaveText('Saves after landing')
+  await page.locator('.ldPace').tap()
+  await advance(page, 4800, '.ldLaunch:not([hidden])', 'Launch')
+  await expect(launch).toBeVisible(ready)
+  await expect.poll(slot, ready).toMatchObject({ frame: 'moon', landed: true })
+  const landed = await slot()
+  for (const interrupted of [true, false]) {
+    await launch.tap()
+    await advance(page, 5 * 60)
+    await expect(save).toHaveText('Saves in open space')
+    await expect(save).toHaveCSS('color', 'rgb(211, 229, 243)')
+    expect(await slot()).toEqual(landed)
+    if (interrupted) {
+      await page.reload()
+      await expect(launch).toBeVisible(ready)
+      expect(await slot()).toEqual(landed)
+    }
+  }
+  await button(page, 'Zero rates').tap()
+  await advance(page, 4 * 60)
+  await button(page, 'Auto ▾').tap()
+  await button(page, 'To orbit').tap()
+  await expect(page.locator('.ldStatus')).toHaveText('To orbit')
+  await page.locator('.ldPace').tap()
+  await page.locator('.ldPace').tap()
+  await advance(page, 60 * 60, '.saveWait:empty')
+  await expect.poll(slot, ready).toMatchObject({ frame: 'moon', landed: false })
+  expect((await slot())!.fuel!).toBeLessThan(landed!.fuel!)
+})
+
+test('an interrupted docking keeps the last orbit until the ship is captured', async ({ page }) => {
+  test.setTimeout(240_000)
+  await page.addInitScript(installClock)
+  await open(page)
+  await target(page, 'Moon')
+  const slot = async () => (await flightStorage(page, 'sol'))?.slot
+  await expect.poll(slot, ready).toMatchObject({ target: 'moon' })
+  const save = page.locator('.saveWait')
+  for (const interrupted of [true, false]) {
+    await button(page, 'Flights').tap()
+    await button(page, 'Space stations').tap()
+    await button(page, 'Guided approach').tap()
+    await expect(save).toHaveText('Dock or close to save')
+    await expect(save).toBeInViewport({ ratio: 1 })
+    await expect(save).toHaveCSS('color', 'rgb(211, 229, 243)')
+    const orbit = await slot()
+    await advance(page, 5 * 60)
+    expect(await slot()).toEqual(orbit)
+    if (interrupted) {
+      await page.reload()
+      await expect(button(page, 'Select target')).toHaveAccessibleDescription('Moon', ready)
+      expect(await slot()).toEqual(orbit)
+    }
+  }
+  await button(page, 'Pace').tap()
+  await button(page, 'Pace').tap()
+  await advance(page, 120 * 60, '.dpCapture:enabled')
+  await button(page, 'Capture').tap()
+  await expect.poll(slot, ready).toMatchObject({ berth: 'earth' })
+  await expect(save).toBeHidden()
+  await page.reload()
+  await expect(button(page, 'Depart')).toBeVisible(ready)
+})
 
 test('a second tab changes the slot before a survey and subsequent rewards stay visibly unsaved', async ({
   page,
@@ -102,13 +196,15 @@ test('keyboard survey and dust during a lunar hover stay marked on the open deck
   const warning = page.locator('.saveWait')
   await expect(page.locator('.landingDeck:visible .ldBody')).toHaveText('Moon', ready)
   await expect(warning).toBeInViewport({ ratio: 1 })
-  await expect(warning).toHaveText('Land to autosave')
+  await expect(warning).toHaveText('Saves after landing')
+  await expect(warning).toHaveCSS('color', 'rgb(211, 229, 243)')
   await expect(page.locator('#save-help')).toContainText('Land or reach open space')
   await page.screenshot({ path: test.info().outputPath('approach.png') })
   await page.locator('#space').focus()
   await page.keyboard.press('f')
   await advance(page, 5 * 60)
   await expect(warning).toHaveText('Survey unsaved · Land to save')
+  await expect(warning).toHaveCSS('color', 'rgb(255, 202, 131)')
   await page.keyboard.press('c')
   await expect(warning).toHaveText('Sample unsaved · Land to save')
   await page.screenshot({ path: test.info().outputPath('deck.png') })
@@ -129,8 +225,10 @@ test('keyboard survey and dust during a lunar hover stay marked on the open deck
   await expect(warning).toBeInViewport({ ratio: 1 })
   expect((await flightStorage(page, 'sandbox'))?.slot.surveys).toBeUndefined()
 
+  await reviewMoonFlight(page, /Landing controls.*Rate.*Settle/)
   await button(page, 'Flights').tap()
   await button(page, 'Landing controls').tap()
+  await button(page, 'Rate').tap()
   await page.locator('.ldSettle').tap()
   await page.locator('.ldPace').tap()
   await advance(page, 4800, '.landingDeck .ldLaunch:not([hidden])', 'Launch')
@@ -145,4 +243,35 @@ test('keyboard survey and dust during a lunar hover stay marked on the open deck
   await button(page, 'Close surface flight').tap()
   await expect(page.locator('.scan')).toHaveAccessibleName(/^Inspect/)
   expect((await flightStorage(page, 'sandbox'))?.slot).toMatchObject(saved)
+})
+
+test('the switch advice takes a powered lunar hover to a safe save without cutting thrust', async ({
+  page,
+}) => {
+  test.setTimeout(720_000)
+  await page.setViewportSize({ width: 1366, height: 768 })
+  await page.addInitScript(installClock)
+  await open(page, '/play?seed=1&body=moon&lat=15&lon=112')
+  await button(page, 'Cut thrust').tap()
+  await button(page, 'Close surface flight').tap()
+  const dialog = page.getByRole('dialog', { name: 'Autopilot' })
+  await page.locator('.openAutopilot').tap()
+  await dialog.getByText('Descend and hover', { exact: true }).tap()
+  await dialog.getByRole('button', { name: 'Engage', exact: true }).tap(ready)
+  await advance(page, 120 * 60, '.guidance', 'Hover 500 m')
+  await expect(page.locator('.guidance')).toContainText('Hover 500 m')
+  await button(page, /^Scan/).tap()
+  await advance(page, 5 * 60)
+  await button(page, /^Collect/).tap()
+  await reviewMoonFlight(page, /Autopilot.*Climb to orbit.*Engage instead/)
+  await page.locator('.openAutopilot').tap()
+  await dialog.getByText('Climb to orbit', { exact: true }).tap()
+  await dialog.getByRole('button', { name: 'Engage instead' }).tap(ready)
+  await advance(page, 600 * 60, '.guidance[data-auto=coasting], .guidance[hidden]')
+  // The climb can start to coast just below the highest terrain, too low to save.
+  await advance(page, 30)
+  await expect
+    .poll(async () => (await flightStorage(page, 'sandbox'))?.slot, ready)
+    .toMatchObject({ frame: 'moon', landed: false, surveys: 1, samples: 1 })
+  await expect(page.getByRole('button', { name: 'Try again' })).toBeHidden()
 })

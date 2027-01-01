@@ -30,7 +30,7 @@ const labels: Record<Binding, string> = {
   galaxy: 'Galaxy map',
   autopilot: 'Autopilot',
   view: 'Change view',
-  recenter: 'Recenter camera',
+  recenter: 'Recentre camera',
   slower: 'Slower',
   faster: 'Faster',
   settings: 'Settings',
@@ -92,7 +92,9 @@ export function editor(container: HTMLElement, dispatch: Dispatch) {
     } else {
       const next = swap(layout, first, action)
       edit(
-        `${labels[first]} → ${keyName(next, first)} · ${labels[action]} → ${keyName(next, action)}`,
+        `${labels[first]} → ${keyName(next, first)} · ${labels[action]} → ${keyName(next, action)}` +
+          // Escape always closes the planner, the only place to execute.
+          (next.execute === 'Escape' ? '. Escape closes Orbit. Use its Execute button.' : ''),
         next,
       )
     }

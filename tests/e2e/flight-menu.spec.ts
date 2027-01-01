@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import type * as Flights from '../../src/ui/flightMenu'
 import type { MenuSample } from '../../src/core/contracts'
 import type { MenuFixture } from '../../tools/flight-menu/fixture'
 
@@ -21,6 +22,54 @@ const update = (page: Page, patch: Patch) =>
   page.evaluate((value) => window.flightMenu.update(value as Partial<MenuSample>), patch)
 const saved = { mode: 'sol', revision: 5, seed: 3124099261, time: 21074220.5 } as const
 const sandbox = { mode: 'sandbox', revision: 3, seed: 0, time: 0 } as const
+
+test('load checks unsaved progress again on confirmation without waiting for a menu redraw', async ({
+  page,
+}) => {
+  await page.goto(url)
+  const review = page.getByRole('alertdialog')
+  const load = button(page, 'Load flight')
+  await button(page, 'Load Sandbox').click()
+  await expect(review).not.toContainText('unsaved')
+  await page.evaluate(() => window.flightMenu.setRisk('You’ll lose unsaved survey data.'))
+  await load.click()
+  await expect(review).toHaveAccessibleDescription(/lose unsaved survey data/)
+  await expect(button(page, 'Cancel')).toBeFocused()
+  expect(await actions(page)).toEqual([])
+  await page.evaluate(() => window.flightMenu.setRisk(''))
+  await load.click()
+  await expect(review).not.toContainText('unsaved')
+  await expect(button(page, 'Cancel')).toBeFocused()
+  expect(await actions(page)).toEqual([])
+  await load.click()
+  expect(await actions(page)).toEqual([{ type: 'resumeVoyage', mode: 'sandbox' }])
+})
+
+test('save advice names the Autopilot button that the toolbar shows', async ({ page }) => {
+  const advice = 'At hover, choose Autopilot → Climb to orbit → Engage instead'
+  const nested = advice.replace('Autopilot', 'Maps → Autopilot')
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await page.goto(url)
+  const review = page.getByRole('alertdialog')
+  const menu = page.getByRole('dialog', { name: 'Flight menu' })
+  await update(page, { autosave: advice, notice: advice })
+  await page.evaluate((text) => window.flightMenu.setRisk(text), advice)
+  await button(page, 'Load Sandbox').click()
+  for (const [width, text] of [
+    [1280, nested],
+    [1440, advice],
+    [1280, nested],
+  ] as const) {
+    await page.setViewportSize({ width, height: 720 })
+    await expect(menu.locator('.autosave')).toHaveText(text)
+    await expect(menu.locator('.notice')).toHaveText(text)
+    await expect(review.locator('.risk')).toHaveText(text)
+    await expect(review).toHaveAccessibleDescription(new RegExp('(^| )' + text))
+  }
+  // The new wording is not a new risk, so one more press still loads.
+  await button(page, 'Load flight').click()
+  expect(await actions(page)).toEqual([{ type: 'resumeVoyage', mode: 'sandbox' }])
+})
 
 test('autosave status stays separate from work, errors and load controls', async ({ page }) => {
   await page.goto(url)
@@ -507,4 +556,107 @@ test('retire a changed request, a hidden review and a disposed dialog', async ({
   await page.evaluate(() => window.flightMenu.dispose())
   await expect(page.locator('dialog')).toHaveCount(0)
   expect(await actions(page)).toEqual([prepare, prepare, cancelled, prepare])
+})
+
+test('the crash card only recommends progress from the flight that ended', async ({ page }) => {
+  await page.goto(url)
+  const card = await page.evaluateHandle(async () => {
+    const path = '/src/ui/flightMenu.ts'
+    const { createFlightEnd }: typeof Flights = await import(path)
+    return createFlightEnd(
+      document.body,
+      'Hard landing',
+      'Moon',
+      0,
+      'sandbox',
+      { retry() {}, recover() {}, load() {}, start() {} },
+      undefined,
+      (slot) => slot.seed === 2,
+    )
+  })
+  const end = page.getByRole('dialog', { name: 'Flight ended' })
+  const primary = end.locator('button.primary')
+  const empty = { mode: 'sandbox', revision: 0, time: null, seed: null } as const
+  const earth = { ...saved, seed: 2 }
+  await card.evaluate(
+    (card, earth) => card.update([earth], false, 'Some saves are unavailable.'),
+    earth,
+  )
+  await expect(primary).toHaveCount(0)
+  const retry = end.getByRole('button', { name: 'Try again' })
+  await retry.focus()
+  await card.evaluate(
+    (card, slots) => card.update(slots, false, '', { mode: 'sol' }),
+    [empty, earth],
+  )
+  await expect(primary).toHaveText('Try again')
+  await expect(end.getByRole('button').first()).toHaveText('Try again')
+  await expect(retry).toBeFocused()
+  // A press and a failed restart both bring a notice. Neither moves the button.
+  for (const [busy, notice] of [
+    [true, 'Preparing flight…'],
+    [false, 'Could not restart. Try again or choose a new flight.'],
+  ] as const) {
+    await card.evaluate(
+      (card, [slots, busy, notice]) => card.update(slots, busy, notice, { mode: 'sol' }),
+      [[empty, earth], busy, notice] as const,
+    )
+    await expect(primary).toHaveText('Try again')
+    await expect(end.getByRole('button').first()).toHaveText('Try again')
+  }
+  await card.evaluate(
+    (card, slots) => card.update(slots, false, '', { mode: 'sandbox' }),
+    [empty, earth],
+  )
+  await expect(primary).toHaveAccessibleName('Recover')
+  await card.evaluate(
+    (card, slots) => card.update(slots, false, '', { mode: 'sol' }),
+    [earth, sandbox],
+  )
+  await expect(primary).toHaveText('Load save')
+  const choice = end.getByRole('combobox', { name: 'Saved flight' })
+  await choice.selectOption('sol')
+  await expect(primary).toHaveCount(0)
+  await choice.selectOption('sandbox')
+  await expect(primary).toHaveText('Load save')
+  await card.evaluate((card, slot) => card.update([slot], false, ''), { ...sandbox, seed: 2 })
+  await expect(primary).toHaveText('Load earlier checkpoint')
+  await card.evaluate((card) => card.dispose())
+})
+
+test('flight ended retry note describes a landing retry when provided and keeps save note accurate', async ({
+  page,
+}) => {
+  await page.goto(url)
+  const notes = await page.evaluate(async () => {
+    const path = '/src/ui/flightMenu.ts'
+    const { createFlightEnd }: typeof Flights = await import(path)
+    const end = createFlightEnd(
+      document.body,
+      'Hard landing',
+      'Earth',
+      0,
+      'sandbox',
+      { retry() {}, load() {}, start() {} },
+      undefined,
+      undefined,
+      'Restart above the same Earth landing site with a fresh ship and journal.',
+    )
+    const note = document.querySelector<HTMLElement>('#retry-note')!
+    end.update([], false, '')
+    const withoutSave = note.innerText.trim()
+    end.update([{ mode: 'sandbox', revision: 1, seed: 1, time: 0 }], false, '')
+    const withSave = note.innerText.trim()
+    end.dispose()
+    return { withoutSave, withSave }
+  })
+  expect(notes.withoutSave).toBe(
+    'Restart above the same Earth landing site with a fresh ship and journal.',
+  )
+  expect(notes.withSave).toContain(
+    'Restart above the same Earth landing site with a fresh ship and journal.',
+  )
+  expect(notes.withSave).toContain(
+    'Restore previous local save keeps the flight before your first retry.',
+  )
 })

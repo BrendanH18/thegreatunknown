@@ -1,0 +1,149 @@
+// Run this as tests/v03-feasibility.test.ts with Vitest. Game modules enumerate
+// and label worlds before the independent flight model scores their margins.
+import {it,vi,expect} from 'vitest'
+import {readFileSync} from 'node:fs'
+import {createRandom} from '../src/core/random'
+import {createProgression,quoteJump} from '../src/game'
+import {survey} from '../src/flight/atlasRouteStars'
+import {insertion} from '../src/flight/journeyOrbit'
+import {arrivalTime,circularStart} from '../src/flight/arrival'
+import {starsJob} from '../src/universe/stars.worker'
+import {reading} from '../tests/fixtures/telemetry'
+const bytes=readFileSync('public/catalogue/hyg-4.4.bin')
+vi.stubGlobal('fetch',async()=>new Response(bytes))
+const jobs={submit:async job=>starsJob(job),stats:()=>({}),dispose(){}}
+const signal=new AbortController().signal
+const now=()=>performance.now()
+
+import {openVoyage} from '../tests/fixtures/voyage'
+import {fieldWorld} from '../src/core/missions'
+import {emptyShipLog} from '../src/core/ports'
+import {flightReliefBound} from '../src/planet/flightGround'
+import {createEphemeris} from '../src/physics'
+import {missionOffers} from '../src/game/missionOffers'
+import {buildMissionBoard} from '../src/game/missionBrief'
+import {solarSystem} from '../src/universe'
+
+import {writeFileSync} from 'node:fs'
+import {returnRoute,returnWarning} from '../src/game/missionLaunch'
+import {missionOffers as oldOffers} from '../../prior/src/game/missionOffers'
+import {returnWarning as oldWarning} from '../../prior/src/game/missionLaunch'
+import {times,cross,aside} from '../src/physics/vectors'
+import {engineExhaust} from '../src/ship/burn'
+import {missionHint} from '../src/game/missionBrief'
+import {ascentEstimate} from '../src/ship/landingAscent'
+const best=495*9.80665,T=240000
+// Reverse a finite braking leg from rest relative to the moving equator. Solve for a constant
+// radial thrust fraction and the touchdown mass that meet a circular orbit, no radial motion.
+// Use 2D polar dynamics. Teardowns ignore rotation of ship, servo settling and terrain deviations.
+function brake(b,z,ve=best,wet=24000){
+ const start=Math.max(b.h+5000,z+10000),distance=start-z
+ let mass=wet*Math.exp(-(b.v-b.spin)/ve), err=Infinity, last
+ for(let pass=0;pass<10;pass++){
+ let v=b.spin*(1+z/b.r),duration=(wet-mass)*ve/T,h=duration/160,tilt=0
+ for(let j=0;j<160;j++){
+ const u=(j+.5)/160
+ // Reverse using a cubic radial position so the radial speed vanishes at both ends.
+ const r=b.r+z+distance*u*u*(3-2*u),vr=-6*distance*u*(1-u)/duration,ar=6*distance*(1-2*u)/duration**2
+ const acc=T/(mass+u*(wet-mass)),dv=(speed)=>{const share=(ar+b.mu/r**2-speed**2/r)/acc
+ tilt=Math.max(tilt,Math.abs(share))
+ return Math.sqrt(Math.max(0,1-share**2))*acc+vr*speed/r}
+ v+=h*dv(v+.5*h*dv(v))
+ }
+ const error=v-Math.sqrt(b.mu/(b.r+start))
+ if(Math.abs(error)<.05)return {m:mass,ignition:start,gains:ve*Math.log(wet/mass),tilt,impossible:tilt>1}
+ const n=last?mass-error*(mass-last)/(error-err):mass*Math.exp(error/ve)
+ last=mass;mass=n;err=error
+ }
+}
+function rise(b,z,m,ve=best){
+ // In vacuum track energy, including the tangential momentum, to reach terrain envelope +100 m.
+ // An ideal instant turn after landing, no ground-hold cost. Fire until a ballistic coast suffices.
+ let r=b.r+z,al=b.h+b.r+100,vr=0,L=b.spin/b.r*r*r
+ for(let i=0;i<2000;i++){
+  if(vr*vr/2+L*L/2/r/r-b.mu/r>=L*L/2/al/al-b.mu/al)return m-6000
+  let acc=T/m-b.mu/(r*r)+L*L/r**3
+  if(acc<=0||m<5100)return m-6000
+  r+=vr*.05+.00125*acc;vr+=.05*acc;m-=T*.05/ve
+ }
+ return -1e6
+}
+function candidate(b,z,ve=best){let down=brake(b,z,ve);if(!down||down.impossible)return NaN
+ return rise(b,z,down.m,ve)}
+
+function launch(b,z,m,target,ve=best){
+ let r=b.r+z,v=b.spin*(1+z/b.r),vr=0
+ // Climb smoothly to a safe orbit with a short initial vertical impulse, then hold a
+ // slowly rising path under full power. Integrate the tangential acceleration directly.
+ let min=Infinity,tip=0
+ for(let n=0;n<4000;n++){
+ const a=T/m,g=b.mu/r**2, dt=.2,vc=Math.sqrt(b.mu/r),speed=v/vc,need=b.r+target-r
+ if(need<0 && v>=vc)return {fuel:m-6000,tip}
+ if(m<5800||a<g-v*v/r)return {fuel:-1,tip}
+ const remaining=m*ve/T*(1-Math.exp(-Math.max(0,vc-v)/ve))
+ const req=Math.max(0,Math.min(150,need/Math.max(remaining*.8,3)))
+ const ar=Math.max(-g,Math.min(a-g+v*v/r,(req-vr)/2))
+ const radial=ar+g-v*v/r,along=Math.sqrt(Math.max(0,a*a-radial*radial))
+ tip=Math.max(tip,Math.abs(radial/a));v+=dt*(along-vr*v/r);r+=dt*(vr+.5*dt*ar);vr+=dt*ar;m-=dt*T/ve
+ if(v>vc*1.06)break
+ }
+ return {fuel:-2,tip}
+}
+import {flightGround} from '../src/planet/flightGround'
+import {unit} from '../src/physics/vectors'
+it('edges',async()=>{
+let out=[],grid=[],sites=0,arrivals=0,missing=0,below=0
+for(let seed=0;seed<=300;seed++){
+const v=seed?await openVoyage('unknown',seed,signal):null,sys=v?v.system(v.home):solarSystem()
+const tree=createEphemeris(sys);tree.sample(arrivalTime)
+const ground=flightGround(seed||1)
+for(const primary of tree.sources) {
+ const b=primary.body;if(!fieldWorld(b))continue
+ const r=b.radius,h=flightReliefBound(b),spin=Math.abs(b.spinRate)*r,top=b.atmosphere?.top||0
+ const info={seed,id:b.id,seedbody:seed+':'+b.id.split('/').at(-1),name:b.name,h,r,mu:b.mu,v:Math.sqrt(b.mu/r),g:b.mu/r**2,spin,top,rho:b.atmosphere?.density||0}
+ let peak=-Infinity,bearing=0
+ for(let j=0;j<72;j++){
+ const a=Math.PI*2*j/72,q=aside(b.pole),p=cross(b.pole,q)
+ const z=ground.height(b,{x:q.x*Math.cos(a)+p.x*Math.sin(a),y:q.y*Math.cos(a)+p.y*Math.sin(a),z:q.z*Math.cos(a)+p.z*Math.sin(a)})
+ if(z>peak){peak=z;bearing=j}
+ sites++
+ }
+ for(const sb of [false,true]){
+ const engine=sb?3:0,jump=sb?3:1
+ function scene(state,fuel=18000,e=engine){
+ const hgt=state==='orbit'?60000+top:state==='pad'?peak:25
+ const p={x:r+hgt,y:0,z:0},velocity=state==='orbit'?{x:0,y:Math.sqrt(b.mu/(r+hgt)),z:0}:times(cross(b.pole,p),b.spinRate)
+ const flight={primary,sources:tree.sources,altitude:hgt,clearance:0,reliefBound:h,density:state==='orbit'?0:info.rho,ship:{frameId:b.id,position:p,velocity,dryMass:6000,fuel,deltaV:engineExhaust(e)*Math.log1p(fuel/6000),heat:0,integrity:1,landed:state==='pad'},orbit:{periapsis:state==='orbit'?r+hgt:1,apoapsis:r+hgt,period:1,energy:-1,eccentricity:state==='orbit'?0:1},controls:{throttle:0},nodes:[]}
+ return {flight,journal:{mode:sb?'sandbox':seed?'unknown':'sol',seed,visited:[b.id],discoveries:[{bodyId:b.id}],upgrades:{engine:e,scanner:sb?3:0,jump,shield:sb?3:0},sampled:[],data:0,resources:0},shipLog:emptyShipLog(),ledger:{active:null,reports:[]},samples:[],merit:0}
+ }
+
+const leg=scene('orbit')
+const offered=missionOffers(leg,[]).local.some(x=>x.kind==='field')
+const a=returnRoute(leg)
+if(seed&&b.id===sys.bodies[1].id){arrivals++;if(!offered)missing++}
+if(!seed){
+ let arr=[]
+ for(const fuel of [110,500,900,1500,3000,6000,12000,18000]){
+ const s=scene('pad',fuel)
+ const route=returnRoute(s)
+ arr.push(route.via.slice(0,1)+(route.tight?'!':''))
+ }
+ grid.push([sb?'sb':'sol',b.id,Math.round(peak),Math.round(spin),info.rho,offered,a.via,a.tight,arr.join(' ')])
+}
+if(a.via==='none'&&!sb&&seed&&info.g<10){
+ below++
+ const cost=candidate(info,peak)
+ const burn=brake(info,peak)
+ const left=burn?launch(info,peak,burn.m,h+500).fuel:NaN
+ const climbAvail=burn?rise(info,peak,burn.m):NaN
+ out.push({...info,peak,left,climbAvail,coast:cost,bearing})
+}
+}
+}
+v?.dispose()
+}
+console.log('data',{sites,arrivals,missing,below,viable:out.filter(x=>x.left>0).length})
+console.log('best',out.sort((x,y)=>y.left-x.left).slice(0,5).map(x=>[x.seedbody,x.peak,x.left,x.climbAvail]))
+for(const row of grid)console.log('grid',...row)
+writeFileSync('/home/user/recheck/edges.json',JSON.stringify(out))
+},300000)

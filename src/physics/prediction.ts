@@ -10,6 +10,7 @@ import type {
   Surface,
   Trajectory,
 } from '../core/contracts'
+import { forecastRange } from '../core/burns'
 import { createEphemeris, switchFrame } from './ephemeris'
 import { createForecastArc } from './forecastArc'
 import { coast, dot, empty, length } from './integration'
@@ -189,7 +190,7 @@ export function createForecast(system: StarSystem, surface: Surface) {
     // at the origin of the current frame. A patch or impulse refreshes them.
     const norms = { r: length(ship.position), v: length(ship.velocity) }
     const points = [point(ship, frameId, time)]
-    const deadline = time + 730 * day
+    const deadline = time + forecastRange
     let horizon = time + duration(ship, primary.body.mu, primary.soi === Infinity)
     let bestTime = time,
       bestDistance = Infinity

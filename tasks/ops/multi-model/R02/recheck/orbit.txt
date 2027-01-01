@@ -1,0 +1,68 @@
+V02 recheck of 95c6e484, 2026-12-31 UTC, Boat.
+Real UI with emulated standard pad and assistive clicks. Each steady-frame run drives tests/lunar/clock.ts. Gauges are UI readings.
+
+--- New burn, repeated letters ---
+2026-12-31T08:58:03.670Z webkit 95c6e484
+KeyN:n/n-burnnn ready [true,"Planned burn","N","Burn 1 · +0:10:00",false,""]
+KeyN:n/n-burnnn n [true,"Planned burn","N","New burn",false,""]
+KeyN:n/n-burnnn n [true,"Planned burn","N","New burn",false,""]
+KeyN:n/n-burnnn b [true,"Planned burn","N","Burn 1 · +0:10:00",false,""]
+KeyN:n/n-burnnn u [true,"Planned burn","N","Burn 1 · +0:10:00",false,""]
+KeyN:n/n-burnnn r [true,"Planned burn","N","Burn 1 · +0:10:00",false,""]
+KeyN:n/n-burnnn n [true,"Planned burn","N","Burn 1 · +0:10:00",false,""]
+KeyN:n/n-burnnn n [true,"Planned burn","N","Burn 1 · +0:10:00",false,""]
+KeyN:n/n-burnnn n [true,"Planned burn","N","Burn 1 · +0:10:00",false,""]
+KeyU:bbuu-b-u ready [true,"Planned burn","U","Burn 1 · +0:10:00",false,""]
+KeyU:bbuu-b-u b [true,"Planned burn","U","Burn 1 · +0:10:00",false,""]
+KeyU:bbuu-b-u b [true,"Planned burn","U","Burn 1 · +0:10:00",false,""]
+KeyU:bbuu-b-u u [true,"Planned burn","U","Burn 1 · +0:10:00",false,""]
+KeyU:bbuu-b-u u [false,"Spaceflight view",null,null,null,"Burn armed  ·  Coasting IGNITION T− 00:10:00 WARP 100× Abort burn"]
+
+--- Names, repeated characters and digit ---
+2026-12-31T08:58:31.291Z webkit 95c6e484
+KeyR:buurr/bur-bu-r ready [true,"Planned burn","R","Burn 1 · +0:10:00",false,""]
+KeyR:buurr/bur-bu-r b [true,"Planned burn","R","Burn 1 · +0:10:00",false,""]
+KeyR:buurr/bur-bu-r u [true,"Planned burn","R","Burn 1 · +0:10:00",false,""]
+KeyR:buurr/bur-bu-r u [true,"Planned burn","R","Burn 1 · +0:10:00",false,""]
+KeyR:buurr/bur-bu-r r [false,"Spaceflight view",null,null,null,"Burn armed  ·  Coasting IGNITION T− 00:10:00 WARP 100× Abort burn"]
+KeyE:ne/nnne ready [true,"Planned burn","E","Burn 1 · +0:10:00",false,""]
+KeyE:ne/nnne n [true,"Planned burn","E","New burn",false,""]
+KeyE:ne/nnne e [true,"Planned burn","E","New burn",false,""]
+KeyE:ne/nnne n [true,"Planned burn","E","Burn 1 · +0:10:00",false,""]
+KeyE:ne/nnne n [true,"Planned burn","E","Burn 1 · +0:10:00",false,""]
+KeyE:ne/nnne n [true,"Planned burn","E","Burn 1 · +0:10:00",false,""]
+KeyE:ne/nnne e [true,"Planned burn","E","Burn 1 · +0:10:00",false,""]
+KeyB:bbbn/b ready [true,"Planned burn","B","Burn 1 · +0:10:00",false,""]
+KeyB:bbbn/b b [true,"Planned burn","B","Burn 1 · +0:10:00",false,""]
+KeyB:bbbn/b b [true,"Planned burn","B","Burn 1 · +0:10:00",false,""]
+KeyB:bbbn/b b [true,"Planned burn","B","Burn 1 · +0:10:00",false,""]
+KeyB:bbbn/b n [true,"Planned burn","B","Burn 1 · +0:10:00",false,""]
+KeyB:bbbn/b b [true,"Planned burn","B","Burn 1 · +0:10:00",false,""]
+Digit0:00/!0 ready [true,"Planned burn","0","Burn 1 · +0:10:00",false,""]
+Digit0:00/!0 0 [true,"Planned burn","0","Burn 1 · +0:10:00",false,""]
+Digit0:00/!0 0 [true,"Planned burn","0","Burn 1 · +0:10:00",false,""]
+Digit0:00/!0 0 [false,"Spaceflight view",null,null,null,"Burn armed  ·  Coasting IGNITION T− 00:10:00 WARP 100× Abort burn"]
+
+--- F, Enter, Escape ---
+2026-12-31T08:59:20.267Z webkit 95c6e484
+KeyF:f ready [true,"Planned burn","F","Burn 1 · +0:10:00",false,""]
+KeyF:f f [false,"Spaceflight view",null,null,null,""]
+Enter ready [true,"Planned burn","Enter","Burn 1 · +0:10:00",false,""]
+Enter again [true,"Planned burn","Enter","Burn 1 · +0:10:00",false,""]
+Escape ready [true,"Planned burn",null,"Burn 1 · +0:10:00",false,""]
+Escape Escape [false,"Spaceflight view",null,null,null,""]
+
+--- Pause before the next letter of a name ---
+2026-12-31T09:04:24.006Z webkit 95c6e484
+KeyR:bur-bu-r ready [true,"Planned burn","R","Burn 1 · +0:10:00",false,""]
+KeyR:bur-bu-r b [true,"Planned burn","R","Burn 1 · +0:10:00",false,""]
+KeyR:bur-bu-r u [true,"Planned burn","R","Burn 1 · +0:10:00",false,""]
+KeyR:bur-bu-r r [true,"Planned burn","R","Burn 1 · +0:10:00",false,""]
+KeyR:bur-bu-r b [true,"Planned burn","R","Burn 1 · +0:10:00",false,""]
+KeyR:bur-bu-r u [true,"Planned burn","R","Burn 1 · +0:10:00",false,""]
+KeyR:bur-bu-r r [false,"Spaceflight view",null,null,null,"Burn armed  ·  Coasting IGNITION T− 00:10:00 WARP 100× Abort burn"]
+KeyU:bu-b-u ready [true,"Planned burn","U","Burn 1 · +0:10:00",false,""]
+KeyU:bu-b-u b [true,"Planned burn","U","Burn 1 · +0:10:00",false,""]
+KeyU:bu-b-u u [true,"Planned burn","U","Burn 1 · +0:10:00",false,""]
+KeyU:bu-b-u b [true,"Planned burn","U","Burn 1 · +0:10:00",false,""]
+KeyU:bu-b-u u [false,"Spaceflight view",null,null,null,"Burn armed  ·  Coasting IGNITION T− 00:10:00 WARP 100× Abort burn"]

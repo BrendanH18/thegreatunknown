@@ -39,19 +39,19 @@ body.accounts > main.boarding {
       inset: auto 0 0;
       padding: 80px max(28px, 4vw) max(32px, env(safe-area-inset-bottom));
       background: linear-gradient(transparent, #010409eb);
-      font-size: 20px;
+      font-size: 1.25rem;
       font-weight: 650;
       & span {
         display: block;
         font:
-          13px/1.6 ui-monospace,
+          0.8125rem/1.6 ui-monospace,
           monospace;
         color: #dce9f8;
       }
     }
   }
   & .home {
-    font-size: 15px;
+    font-size: 0.9375rem;
     text-decoration: none;
     margin-bottom: auto;
   }
@@ -67,7 +67,7 @@ body.accounts > main.boarding {
     gap: 6px;
     margin-block: 18px 8px;
     font:
-      600 12px/1.5 ui-monospace,
+      600 0.75rem/1.5 ui-monospace,
       monospace;
     letter-spacing: 0.14em;
   }
@@ -78,7 +78,7 @@ body.accounts > main.boarding {
     padding-inline: 10px;
     font: inherit;
     font-family: 'Avenir Next', 'Segoe UI', Lato, system-ui, sans-serif;
-    font-size: 16px;
+    font-size: 1rem;
     font-weight: 600;
     letter-spacing: normal;
     border-radius: 7px;
@@ -97,6 +97,7 @@ body.accounts > main.boarding {
   & .galaxy:not([hidden]),
   & .galaxy label {
     display: flex;
+    flex-wrap: wrap;
     gap: 10px;
     align-items: center;
     min-width: 0;
@@ -118,13 +119,14 @@ body.accounts > main.boarding {
     }
   }
   & h1 {
-    font-size: clamp(32px, 3.6vw, 48px);
+    font-size: clamp(2rem, 3.6vw, 3rem);
     letter-spacing: -0.04em;
     line-height: 1.1;
     font-weight: 700;
     margin: 0 0 14px;
     outline: none;
     text-wrap: balance;
+    overflow-wrap: break-word;
   }
   & .instructions {
     color: #c3d3e6;
@@ -159,14 +161,14 @@ body.accounts > main.boarding {
         content: counter(phase, decimal-leading-zero);
         grid-row: span 2;
         font:
-          14px/1.7 ui-monospace,
+          0.875rem/1.7 ui-monospace,
           monospace;
         color: #ffc477;
       }
     }
   }
   & .saving {
-    font-size: 14px;
+    font-size: 0.875rem;
     margin: 2px 0 8px;
     text-wrap: pretty;
   }
@@ -210,7 +212,7 @@ body.accounts > main.boarding {
   }
   & :is(.account-access, footer) :is(button, a) {
     font: inherit;
-    font-size: 14px;
+    font-size: 0.875rem;
     color: #c3d3e6;
     background: none;
     border: 0;
@@ -279,7 +281,7 @@ body.accounts > main.boarding {
         margin-top: 4px;
       }
       & .instructions {
-        font-size: 15px;
+        font-size: 0.9375rem;
         line-height: 1.4;
       }
       & .options {
@@ -296,11 +298,11 @@ body.accounts > main.boarding {
       margin: 0 0 4px;
     }
     & h1 {
-      font-size: 26px;
+      font-size: 1.625rem;
       margin-bottom: 6px;
     }
     & .instructions {
-      font-size: 14px;
+      font-size: 0.875rem;
       line-height: 1.4;
       & ol {
         margin-top: 10px;

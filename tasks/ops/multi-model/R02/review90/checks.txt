@@ -1,0 +1,123 @@
+90370552
+src 6d22a36f263d6542c9d16c614b33c2666159f2a8
+tests ce98a93d585963b1ac730106310bf0a4faca4f31
+pnpm exec vitest run src/flight src/ui/controls.test.ts tests/heldClimb.test.ts tests/groundWarp.test.ts tests/landingRefusal.test.ts --maxWorkers=2
+
+RUN  v5.1.2 /home/user/tgu
+
+ ✓ src/flight/actions.test.ts (52 tests) 8671ms
+   ✓ preserves manual trim while the contact solver is preparing 343ms
+   ✓ brakes the real 100,000× coast before ignition and never fires an unarmed node 461ms
+   ✓ coasts a distant Execute to alignment, then flies only the first burn at 1× 612ms
+   ✓ delivers a finite burn with an ignition split and never executes a second node on its own 825ms
+   ✓ aborts a partially delivered burn, preserves manual input and requires a fresh plan 313ms
+   ✓ captures the Moon from the actual campaign insertion with three explicit commands 4716ms
+ ✓ src/flight/autopilot.test.ts (55 tests) 10587ms
+   ✓ coasts under its own warp, never past the event, and flies a burn by the real guidance 483ms
+   ✓ leaves the computer's burn out of the pilot's plan unless the pilot changes it 313ms
+   ✓ stops batching before the next burn and flies the remaining coast and ignition normally 468ms
+   ✓ obeys the atmosphere and flies on once clear of it 3430ms
+   ✓ gives up on a search that never answers, flying on at 1× meanwhile 3270ms
+   ✓ flies the pilot plan in order and leaves what it did not fly 682ms
+   ✓ never offers its own burn on the map as the pilot plan 409ms
+ ✓ src/ui/controls.test.ts (27 tests) 85ms
+ ✓ tests/landingRefusal.test.ts (26 tests) 33140ms
+   ✓ keeps a 25 m hover when To orbit refuses on moon 637ms
+   ✓ keeps a 25 m hover when To orbit refuses on mars 511ms
+   ✓ keeps a 25 m hover when To orbit refuses on titan 347ms
+   ✓ keeps full level braking until the Mars fall stops after a refused Approach 505ms
+   ✓ keeps full manual braking until the Mars fall stops after a refused Approach 361ms
+   ✓ says what a pilot can do in the hover and on the way back to orbit 5456ms
+   ✓ retires the end of ascent message when trim takes over 8144ms
+   ✓ retires the end of ascent message when Autopilot takes over 7764ms
+   ✓ retires the end of ascent message when burn takes over 6395ms
+   ✓ refuses Approach at the stock lunar arrival before spending fuel to lower periapsis 492ms
+   ✓ explains a later missed hover on the deck after the flight message was read 1393ms
+ ✓ src/flight/device.test.ts (15 tests) 9060ms
+   ✓ measures a real orbit, scan, pan and view changes from completed ticks at irregular cadence 1265ms
+   ✓ checks real warm asset readiness at the first measurement and preserves a failed boundary 396ms
+   ✓ advances all ten heap laps on one real orbital simulation without changing the journal or settings 7255ms
+ ✓ src/flight/arrival.test.ts (16 tests) 313ms
+ ✓ src/flight/walkCamera.test.ts (15 tests) 273ms
+ ✓ src/flight/entry.test.ts (19 tests) 484ms
+ ✓ src/flight/tidalClock.test.ts (11 tests) 354ms
+ ✓ src/flight/journeyService.test.ts (18 tests) 641ms
+ ✓ src/flight/sky.test.ts (7 tests) 199ms
+ ✓ src/flight/ticks.test.ts (19 tests) 402ms
+ ✓ src/flight/serviceSize.test.ts (31 tests) 49ms
+ ✓ src/flight/play.test.ts (6 tests) 271ms
+ ✓ src/flight/portCamera.test.ts (8 tests) 255ms
+ ✓ src/flight/earthStream.test.ts (8 tests) 74ms
+ ✓ src/flight/orbitFraming.test.ts (9 tests) 117ms
+ ✓ src/flight/sandboxOrbit.test.ts (11 tests) 112ms
+ ✓ src/flight/journeyOrbit.test.ts (5 tests) 96ms
+ ✓ tests/groundWarp.test.ts (43 tests) 59214ms
+   ✓ slows a fall towards moon from 10× with time to turn and brake 3591ms
+   ✓ slows a fall towards moon from 100000× with time to turn and brake 3054ms
+   ✓ slows a fall towards mercury from 1000× with time to turn and brake 2247ms
+   ✓ slows a fall towards callisto from 100× with time to turn and brake 3001ms
+   ✓ slows a fall towards rhea from 1000× with time to turn and brake 1779ms
+   ✓ slows a fall towards rhea from 10000× with time to turn and brake 1429ms
+   ✓ slows a fall towards miranda from 100000× with time to turn and brake 855ms
+   ✓ slows in time at moon although an unarmed burn comes first 2203ms
+   ✓ slows in time at mercury although an unarmed burn comes first 2277ms
+   ✓ asks again after a recovery, but not for every press on the same fall 394ms
+   ✓ lets To orbit finish, although the ship already rises fast 1743ms
+   ✓ takes back the advice to cut once the burn has spoiled the orbit 645ms
+   ✓ warns of rising ground until a flyby has cleared the highest terrain 1829ms
+   ✓ does not slow a low orbit below the highest peaks that clears the ground 1010ms
+   ✓ finds the ground when a simple integration of the fall does 798ms
+   ✓ slows once before miranda when only the planet brings the ship down 690ms
+   ✓ slows once before mimas when only the planet brings the ship down 573ms
+   ✓ does not slow a low pass over rhea at heading 90 that stays clear 2180ms
+   ✓ does not slow a low pass over rhea at heading -90 that stays clear 1374ms
+   ✓ slows in time, once and only for real ground in low orbits of small moons 19443ms
+   ✓ never expects the ground later than an integration with every other body 6026ms
+   ✓ assumes ground that rises faster than any there is 1126ms
+ ✓ src/flight/warm.test.ts (3 tests) 49ms
+ ✓ src/flight/presentation.test.ts (3 tests) 41ms
+ ✓ src/flight/photoPose.test.ts (3 tests) 40ms
+ ✓ src/flight/sceneBudget.test.ts (3 tests) 36ms
+ ✓ src/flight/frameVisibility.test.ts (8 tests) 12ms
+ ✓ src/flight/portControl.test.ts (2 tests) 45ms
+ ✓ src/flight/viewQuality.test.ts (3 tests) 15ms
+ ✓ src/flight/autopilotReload.test.ts (6 tests) 24ms
+ ✓ tests/heldClimb.test.ts (3 tests) 3260ms
+   ✓ climbs away at normal speed on held thrust when the ship bounces off 1840ms
+   ✓ climbs away at normal speed on held thrust after a fast wait when the ship bounces off 713ms
+   ✓ climbs away at normal speed on a new press after a fast wait when the ship bounces off 703ms
+
+ Test Files  29 passed (29)
+      Tests  435 passed (435)
+   Start at  14:02:24
+   Duration  76.25s (tests 89%, import 7%, transform 4%)
+
+0
+
+pnpm exec playwright test held-climb.spec.ts --project=chromium --project=webkit --workers=2 --repeat-each=2 --output=/home/user/v02/pw
+Running 8 tests using 2 workers
+
+  ✓  1 [chromium] › tests/e2e/held-climb.spec.ts:20:3 › holding on during a bounce does what the pilot asks of Thrust (4.3m)
+  ✓  2 [chromium] › tests/e2e/held-climb.spec.ts:20:3 › holding on during a bounce does what the pilot asks of Thrust (4.3m)
+  ✓  3 [chromium] › tests/e2e/held-climb.spec.ts:20:3 › letting go outside the button during a bounce does what the pilot asks of Thrust (4.4m)
+  ✓  4 [chromium] › tests/e2e/held-climb.spec.ts:20:3 › letting go outside the button during a bounce does what the pilot asks of Thrust (4.4m)
+  ✓  5 [webkit] › tests/e2e/held-climb.spec.ts:20:3 › holding on during a bounce does what the pilot asks of Thrust (46.6s)
+  ✓  6 [webkit] › tests/e2e/held-climb.spec.ts:20:3 › letting go outside the button during a bounce does what the pilot asks of Thrust (48.4s)
+  ✓  7 [webkit] › tests/e2e/held-climb.spec.ts:20:3 › holding on during a bounce does what the pilot asks of Thrust (58.0s)
+  ✓  8 [webkit] › tests/e2e/held-climb.spec.ts:20:3 › letting go outside the button during a bounce does what the pilot asks of Thrust (51.1s)
+
+  8 passed (12.2m)
+0
+
+Supplementary experiments (observational traces, no assertions)
+pace 0
+trial 0
+practice 0
+reserve 0
+autoWK 0
+limitsWK 0
+adWK 0
+deimosWK 0
+highWK 0
+againCr 0
+desktop 0

@@ -1,0 +1,47 @@
+WebKit. Second tab writes volume, swaps Q/V, then swaps Space/X. Original tab retains focus.
+Held = CSS class on tray Thrust, unrelated to the physical key and trigger.
+Source  Stage                    Tick  Power   Held  Focus
+key     held                        68  100%  False   space
+key     volume                      88  100%  False   space
+key     view swapped               108    0%  False   space
+key     repeat                     118    0%  False   space
+key     release                    130    0%  False   space
+key     fresh                      146  100%  False   space
+key     swapped thrust and cut     170    0%  False   space
+key     release                    182    0%  False   space
+key     new thrust                 198  100%  False   space
+key     new cut                    214    0%  False   space
+[[68, 'storage'], [88, 'storage'], [146, 'storage']]
+mouse   held                        68  100%   True   space
+mouse   volume                      88  100%   True   space
+mouse   view swapped               108    0%   True   space
+mouse   repeat                     118    0%   True   space
+mouse   release                    130    0%  False   space
+mouse   fresh                      146  100%   True   space
+mouse   swapped thrust and cut     170    0%   True   space
+mouse   release                    182    0%  False   space
+mouse   new thrust                 198  100%  False   space
+mouse   new cut                    214    0%  False   space
+[[68, 'storage'], [88, 'storage'], [146, 'storage']]
+pad     held                        68  100%  False   space
+pad     volume                      88  100%  False   space
+pad     view swapped               108    0%  False   space
+pad     repeat                     118    0%  False   space
+pad     release                    130    0%  False   space
+pad     fresh                      146  100%  False   space
+pad     swapped thrust and cut     170    0%  False   space
+pad     release                    182    0%  False   space
+pad     new thrust                 198  100%  False   space
+pad     new cut                    214    0%  False   space
+[[68, 'storage'], [88, 'storage'], [146, 'storage']]
+Repeat in a fresh WebKit context. Only the key run sends repeat, others simply wait at that step.
+mouse   held                        68  100%   True   space
+mouse   volume                      88  100%   True   space
+mouse   view swapped               108    0%   True   space
+mouse   repeat                     118    0%   True   space
+mouse   release                    130    0%  False   space
+mouse   fresh                      146  100%   True   space
+mouse   swapped thrust and cut     170    0%   True   space
+mouse   release                    182    0%  False   space
+mouse   new thrust                 198  100%  False   space
+mouse   new cut                    214    0%  False   space

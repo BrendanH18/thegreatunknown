@@ -1,0 +1,18 @@
+WebKit switch click on Thrust after Settle -0.5, then the control at left.
+Hit = centre of Zero rates returned by elementFromPoint. Visible = tray button has a box.
+Each first label = "Rate on, use Zero rates", enabled with a set speed.
+width   action    first hit    post-advice                visible hit  demand    elapsed ms (includes reopen if any)
+ 320    .ldFold      1        Rate stays on               1      0    -0.5      492
+ 320    .ldMark      1        Rate stays on               1      0    -0.5      1010
+ 320    .ldAuto      1        Rate stays on               1      0    -0.5      514
+ 320    .ldZero      1        Rate stays on               1      1    0.0      280
+ 320    .controls    1        Rate on, use Zero rates     0      1    -0.5      839
+        reopened            Rate on, use Zero rates     1      1    -0.5
+ 320    .ldClose     1        Rate stays on               1      0    -0.5      400
+ 390    .ldFold      1        Rate stays on               1      0    -0.5      856
+ 390    .ldMark      1        Rate stays on               1      0    -0.5      592
+ 390    .ldAuto      1        Rate stays on               1      0    -0.5      545
+ 390    .ldZero      1        Rate stays on               1      1    0.0      189
+ 390    .controls    1        Rate on, use Zero rates     0      1    -0.5      445
+        reopened            Rate on, use Zero rates     1      1    -0.5
+ 390    .ldClose     1        Rate stays on               1      0    -0.5      282

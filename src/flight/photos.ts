@@ -2,6 +2,7 @@ import type { CameraPose, Renderer, Session } from '../core/contracts'
 import { createPhotographer } from '../render/photograph'
 import { createPhotoPanel, type PhotoSample } from '../ui'
 import type { createActions } from './actions'
+import { autopilotFirst } from './autopilot'
 import { photoRig } from './photoPose'
 import type { Ticks } from './ticks'
 
@@ -164,9 +165,9 @@ export function flightPhotos(
     if (ticks.landing?.field.display)
       return actions.note('Board the ship to use its photo camera', 'alert')
     if (ticks.autopilot?.busy)
-      return actions.note('Disengage the autopilot before taking a photograph', 'alert')
+      return actions.refuse(autopilotFirst(ticks.autopilot.display, 'before taking a photograph'))
     if (ticks.planning.display.guidance)
-      return actions.note('Abort the active burn before taking a photograph', 'alert')
+      return actions.refuse('Abort the active burn before taking a photograph')
     if (ticks.destroyed || ticks.contact) return actions.note('Flight ended', 'alert')
     wasPaused = ticks.nav.paused
     interrupted = false

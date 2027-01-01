@@ -66,10 +66,11 @@ export function rateHover(id: string, site: Coordinates, gap: number, seconds: n
   onTestFinished(close)
   const deck = t.landing!
   const section = new Readout()
-  vi.stubGlobal('document', {
+  const page = {
     hidden: false,
     createElement: (tag: string) => (tag === 'section' ? section : new Readout()),
-  })
+  }
+  vi.stubGlobal('document', Object.assign(new EventTarget(), page))
   vi.stubGlobal('window', Object.assign(new EventTarget(), { performance }))
   vi.stubGlobal('Text', class {})
   const panel = createLandingPanel(document.createElement('main'), (c) => deck.command(c))

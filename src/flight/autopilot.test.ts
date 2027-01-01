@@ -3,6 +3,7 @@ import { prefix, watch } from '../../tools/flight/return-forecast/prefix'
 import { createFlightPlan } from '../autopilot/flightPlan'
 import { defaultSettings, relativeState } from '../core'
 import type {
+  AutopilotDisplay,
   AutopilotLeg,
   AutopilotProgram,
   AutopilotQuote,
@@ -22,6 +23,7 @@ import { createPilot } from '../ship'
 import { solarSystem } from '../universe'
 import { createActions } from './actions'
 import { arrive } from './arrival'
+import { autopilotFirst } from './autopilot'
 import type { Passage } from './journey'
 import { flightSurface } from './journeyOrbit'
 import { trackFlight } from './journeyRecord'
@@ -378,6 +380,28 @@ it('retires transfer estimates on edits to the ship, retargeting, closure and ev
   for (const id of ['mars', 'venus', 'jupiter', 'moon']) choose(id)
   expect(quoted).toHaveLength(9)
   r.play.dispose()
+})
+
+it('never asks a pilot to disengage a landing or a climb', () => {
+  const says = (request: AutopilotRequest, label = '', phase = '') =>
+    autopilotFirst(
+      { request, label, steering: phase ? { phase } : null } as AutopilotDisplay,
+      'before upgrading',
+    )
+  const down = { program: 'descend', clearance: 250 } as const
+  const descending = 'Autopilot is flying · Wait for the hover'
+  expect(says(down, 'Lower periapsis')).toBe(descending)
+  expect(says(down, 'Descent', 'Braking')).toBe(descending)
+  // Waiting would not end the hover for minutes.
+  expect(says(down, 'Descent', 'Hover 250 m')).toBe(
+    'Autopilot is hovering · Land or climb to orbit first',
+  )
+  for (const label of ['Climb to orbit', 'Circularize', 'Raise periapsis', 'Trim orbit'])
+    expect(says(down, label, 'Rise')).toBe('Autopilot is climbing · Wait for orbit')
+  expect(says({ program: 'ascend', altitude: 1e5 })).toBe('Autopilot is climbing · Wait for orbit')
+  expect(says({ program: 'transfer', targetId: 'moon' })).toBe(
+    'Disengage the autopilot before upgrading',
+  )
 })
 
 it('refuses a ship that is not in free flight', () => {
@@ -1284,7 +1308,7 @@ it('never offers its own burn on the map as the pilot plan', () => {
   // The orbit chart shows that burn. Execute explains whose it is.
   r.dispatch({ type: 'panel', panel: 'orbit' })
   r.dispatch({ type: 'execute' })
-  expect(r.message()).toBe('The autopilot is flying this burn · Disengage to plan your own')
+  expect(r.message()).toBe('Disengage the autopilot to plan your own burn')
   r.dispatch({ type: 'panel', panel: 'flight' })
   expect(r.display()).toMatchObject({ engaged: true, phase: 'burning' })
   r.until(() => !r.display().engaged)

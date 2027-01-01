@@ -230,7 +230,7 @@ test('manual thrust that puts a burn over budget blocks review without resuming 
   await earnDrive(page)
   await page.keyboard.press('m')
   const chart = page.getByRole('dialog', { name: 'Orbit planner' })
-  await chart.locator('input[name=prograde]').fill('6117')
+  await chart.locator('input[name=prograde]').fill('6092')
   await button(page, 'Add burn').click()
   await expect(button(page, 'Clear all burns')).toBeVisible()
   await button(page, 'Return to flight').click()
@@ -238,7 +238,7 @@ test('manual thrust that puts a burn over budget blocks review without resuming 
 
   await page.keyboard.down('Space')
   const kg = async () => parseFloat(await page.locator('.mass').innerText())
-  await expect.poll(kg, { timeout: 15_000 }).toBeLessThan(17_985)
+  await expect.poll(kg, { timeout: 15_000 }).toBeLessThan(17_850)
   await page.keyboard.up('Space')
   await expect(page.locator('.thrust')).toHaveText('0%')
   await page.keyboard.press('Escape')

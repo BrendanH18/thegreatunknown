@@ -23,6 +23,8 @@ export interface SyncState {
   pending: Pending | null
 }
 
+type UploadMarker = SyncState & { previous?: SyncState }
+
 function base(value: unknown) {
   if (value === absent) return null
   if (typeof value !== 'string' || !uuid.test(value)) conflict()
@@ -59,7 +61,9 @@ export function acceptRemote(
   if (base(previous) !== observed.base || !uuid.test(id)) conflict()
   store.put(id, baseKey(mode))
   store.delete(pendingKey(mode))
-  store.delete(sendingKey(mode))
+  // Restoring the current parent can race an already dispatched PUT.
+  // Even a second restore can precede its receipt on the same parent.
+  if (observed.base !== id) store.delete(sendingKey(mode))
 }
 
 function decode(previous: unknown, mark: number, head: unknown): SyncState {
@@ -111,16 +115,15 @@ export function syncLog(open: ReturnType<typeof connections>) {
       if (row === absent) conflict()
       return row
     },
-    // Keep one small receipt candidate while a PUT is in flight. The
-    // pending row can advance before the server reply arrives or the
-    // page can close after the server commits but before acknowledgement.
+    // A second PUT can start while the first is still committing after
+    // a disconnect. Keep both candidates, without retaining flight bytes.
     async sending(mode: Mode, observed: SyncState, signal: AbortSignal) {
       const started = await transact(
         open,
         pendingKey(mode),
         signal,
-        { write: true, track: mode, copy: baseKey(mode) },
-        (pending, store, mark, head) => {
+        { write: true, track: mode, copy: baseKey(mode), original: sendingKey(mode) },
+        (pending, store, mark, head, original) => {
           const now = decode(pending, mark, head)
           if (
             !now.pending ||
@@ -128,16 +131,25 @@ export function syncLog(open: ReturnType<typeof connections>) {
             now.base !== observed.base
           )
             conflict()
-          store.put(now, sendingKey(mode))
+          const last = original as SyncState
+          if (last?.base === now.base && last.pending) {
+            if (last.pending.request === now.pending.request) return true
+            // Copy just the prior attempt, never a chain of older markers.
+            const { revision, base, pending } = last
+            store.put({ ...now, previous: { revision, base, pending } }, sendingKey(mode))
+          } else store.put(now, sendingKey(mode))
           return true
         },
       )
       if (started === absent) conflict()
     },
     async sent(mode: Mode, current: SyncState, digest: string, signal: AbortSignal) {
-      const sent = await transact(open, sendingKey(mode), signal, {}, (entry) => entry as SyncState)
-      // Require the exact digest sent against this parent, not just a
-      // revision or timestamp that could belong to another device.
+      const sent = await transact(open, sendingKey(mode), signal, {}, (entry) => {
+        const latest = entry as UploadMarker
+        return latest?.pending?.digest === digest ? latest : latest?.previous
+      })
+      // Matching bytes identify a candidate. Only the server can confirm
+      // the request ID when another device imports the same file.
       if (
         sent !== absent &&
         sent?.base === current.base &&
@@ -149,6 +161,21 @@ export function syncLog(open: ReturnType<typeof connections>) {
         sent.revision < current.revision
       )
         return sent
+    },
+    async refused(mode: Mode, request: string, signal: AbortSignal) {
+      // Another tab can start a new PUT during the check. Discard only
+      // the exact attempt the server refused, preserving its neighbour.
+      const key = sendingKey(mode)
+      await transact(open, key, signal, { write: true }, (entry, store) => {
+        const marker = entry as UploadMarker
+        if (marker?.pending?.request === request) {
+          if (marker.previous) store.put(marker.previous, key)
+          else store.delete(key)
+        } else if (marker?.previous?.pending?.request === request) {
+          delete marker.previous
+          store.put(marker, key)
+        }
+      })
     },
     async acknowledge(mode: Mode, observed: SyncState, id: string, signal: AbortSignal) {
       const result = await transact(

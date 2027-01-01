@@ -1,0 +1,37 @@
+import {writeFileSync} from 'node:fs'
+import {planMeeting} from '../src/physics/meeting'
+import {createDockPilot} from '../src/ship/dockPilot'
+it.each(['callisto','ganymede'])('Stormwatch %s',async bodyId=>{
+ for(const path of ['ordinary-release','stormwatch']){
+ const r=JSON.parse(readFileSync('tasks/ops/gameplay-repair/G16/evidence/'+path+'.json','utf8'))
+ const started=154000000,systemId='sun'
+ const {voyage:{snapshot,events}}=r
+ const samples=[0,1].map(index=>({bodyId,latitude:0,longitude:index*.01,time:started+2000+index*1100,kind:'fragment',altitude:20}))
+ for(const [i,kind] of ['primary','landing'].entries())events.push({sequence:events.length+1,time:started-50+i*1000,kind,systemId,bodyId})
+ snapshot.journal.visited.push(bodyId)
+ r.expedition.samples=samples
+ r.missions.active={kind:'field',bodyId,fromId:bodyId,systemId,reference:null,started,proofs:samples.map(({time},index)=>({type:'sample',index,bodyId,time}))}
+ const {t,play,game,ship,missionScene,log,until}=await openFlight(r)
+ const describe=()=>buildMissionBoard(missionScene(),[],'',false).active?.description
+ const view=()=>console.log(bodyId,path,Math.round(t.current().altitude),ship.fuel,missionHint(missionScene()),describe())
+ view()
+ const save=async label=>{
+ const checked=await verifyFlight(log.snapshot(),current.passage.voyage.authority,signal)
+ writeFileSync('/home/user/recheck/'+bodyId+'-'+label+'.json',JSON.stringify(checked))}
+ await save(path)
+ if(path==='ordinary-release')continue
+ console.log('open',t.openPort({createDockPilot,planMeeting}),t.ports.active,t.ports.display.port?.name)
+ for(const type of ['quoteHigh','confirmHigh']){
+ const elapsed=t.portCommand({type},game.journal.upgrades.engine,game.journal.upgrades.shield)
+ if(elapsed)game.advance(t.current(),0)
+ console.log(type,elapsed,t.ports.display.message,t.ports.display.quote?.fuel);log.observe()
+ }
+ view()
+ await save('high')
+ play.dispatch({type:'target',id:bodyId})
+ play.dispatch({type:'engage',request:{program:'transfer',targetId:bodyId}})
+ await until(()=>!t.autopilot?.engaged,17500)
+ console.log('returned',bodyId,play.read().message,missionHint(missionScene()),ship.fuel,t.missions.file(t.current().time))
+ expect(t.missions.ledger.active).toBeNull();await save('filed')
+ }
+},280000)

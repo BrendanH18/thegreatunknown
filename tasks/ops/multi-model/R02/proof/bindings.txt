@@ -1,0 +1,8 @@
+{"settings":{},"execute":"Enter","scan":"KeyF"}
+{"settings":{"execute":"Digit1","scan":"Enter"},"execute":"KeyF","scan":"Enter"}
+{"settings":{"execute":"ArrowDown","scan":"Enter"},"execute":"KeyF","scan":"Enter"}
+{"settings":{"execute":"End","scan":"Enter"},"execute":"KeyF","scan":"Enter"}
+{"settings":{"execute":"Digit0","scan":"Enter"},"execute":"Digit0","scan":"Enter"}
+{"settings":{"execute":"KeyF","scan":"Enter"},"execute":"KeyF","scan":"Enter"}
+{"settings":{"execute":"KeyN","scan":"Enter"},"execute":"KeyN","scan":"Enter"}
+{"settings":{"execute":"Escape","scan":"Enter"},"execute":"Escape","scan":"Enter"}

@@ -1,3 +1,14 @@
+.portPanel .saveWait:not(:empty) {
+  display: block;
+  color: #ffca83;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: pre-line;
+  &.quiet {
+    color: #d3e5f3;
+  }
+}
+
 /* Replace the orbital HUD's full-screen edge fades with individual
    instruments. Keep the opaque pause, menu and warning surfaces. */
 .tgu:not(.paused) {
@@ -130,6 +141,10 @@
     padding-inline: 2px;
     border-radius: 3px;
     pointer-events: none;
+    &.quiet {
+      color: var(--ice);
+      background: none;
+    }
   }
   /* Share the entry instrument's touch area on the surface deck. Its
      controls and the warning stay together when the pilot opens the tray. */
@@ -841,11 +856,9 @@
           width: 50px;
           padding: 0;
         }
-        @media (min-width: 371px) {
-          &[data-auto] .abort {
-            width: auto;
-            padding: 0 4px;
-          }
+        &[data-auto] .abort {
+          width: auto;
+          padding: 0 4px;
         }
         & ~ .lesson .lessonStart {
           max-width: 60px;
@@ -1613,6 +1626,54 @@
       left: auto;
       & span {
         max-width: 84px;
+      }
+    }
+  }
+}
+
+@media (forced-colors: active) {
+  #hud > .flight-sound button,
+  #hud > .flight-sound .soundOptions {
+    background: ButtonFace;
+    color: ButtonText;
+    border: 1px solid ButtonBorder;
+    & svg {
+      background: transparent;
+      box-shadow: none;
+      filter: none;
+    }
+  }
+  .tgu {
+    & :is(header, footer, .mission, .lesson, .guidance) {
+      text-shadow: none;
+      & svg {
+        filter: none;
+      }
+    }
+    & :is(.flight, .target, .warp, .mission, .guidance, .lesson, .detail) {
+      background: Canvas;
+      color: CanvasText;
+      border: 1px solid CanvasText;
+      border-radius: 4px;
+    }
+    & button {
+      background: ButtonFace;
+      color: ButtonText;
+      border: 1px solid ButtonBorder;
+      &:disabled {
+        color: GrayText;
+        border-color: GrayText;
+        opacity: 1;
+      }
+      &:is([aria-pressed='true'], [aria-current]) {
+        forced-color-adjust: none;
+        background: Highlight;
+        color: HighlightText;
+        border-color: Highlight;
+      }
+      &:focus-visible {
+        outline: 2px solid Highlight;
+        outline-offset: 2px;
       }
     }
   }
