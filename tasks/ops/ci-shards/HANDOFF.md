@@ -55,5 +55,24 @@ Both cases passed on Chromium on `bx_ak3f443r`, first alone and then
 three times with two workers. Both passed on Chrome and WebKit on
 `bx_gukspx73`. All 95 related unit tests passed.
 
+## Second hosted run
+
+[Chromium group 5](https://github.com/BrendanH18/thegreatunknown/actions/runs/53091825615/job/164404971911)
+passed 63 cases. In the remaining case, the trace showed a correct reading
+of **More ↓** at 1280×800 in Auto. The first measurement took 5.009 seconds
+and missed the five-second retry deadline.
+
+The test now waits for the first measurement within the test timeout. It
+retries for up to five seconds if visibility disagrees with the scroll
+position. On `bx_z363gyjj`, delaying the first reading by 5.2 seconds
+reproduced the old failure and passed after the change. A cue that stayed
+visible without overflow still failed.
+
+The landing case passed in Chromium on `bx_z363gyjj` and in Chrome and
+WebKit on `bx_5crfqb6a`. The flight menu and Orbit planner checks passed
+in Chromium. TypeScript, ESLint and Prettier passed.
+
+## Remaining risk
+
 The distribution depends on file order and test counts. Check it again
 when adding long suites or updating Playwright.

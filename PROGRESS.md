@@ -2173,3 +2173,7 @@ switch is pressed. Playwright listed every case once across the new groups.
 The first Chromium group ran its tests in 27.2 minutes. Two timing checks
 failed there. Both passed on all three browsers on Boat after controlling
 the clock for the phone resize and rapid taps.
+
+In Chromium group 5, a correct landing cue measurement took 5.009 seconds.
+The test now allows the first measurement to finish before starting the
+five-second retry window for a visibility mismatch.
