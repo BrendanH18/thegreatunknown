@@ -106,6 +106,26 @@ The normal tutorial passed in Chrome, Chromium and WebKit. TypeScript,
 lint, formatting and 48 cloud and workflow tests passed. The PostgreSQL
 case runs separately in CI.
 
+## Fifth hosted run
+
+[Chrome group 1](https://github.com/BrendanH18/thegreatunknown/actions/runs/53105142303/job/164446684022)
+still showed 18,000 kg of fuel after a real tap on Thrust. Installing
+Playwright's clock for the later burst had changed the animation timestamps
+for the real tap too. The [flight loop](../../../src/core/loop.ts) services
+input between slow frames only when timestamps match the browser timeline.
+
+On `bx_jrxkxmhs`, withholding animation frames for 350 ms during a tap
+reproduced the full tank with the mock clock. The same tap used fuel on
+the native clock. The real tap and the synthetic burst now run in separate
+tests. Chrome, Chromium and WebKit passed both, including the exact 100 ms
+pulse for ten simultaneous presses. Both passed three more times in
+Chrome with two workers.
+
+The 24 Playwright lists covered each of the 609 cases per browser once.
+The groups now contain 117, 49, 89, 76, 64, 78, 43 and 93 cases. Four
+Earth Return cases moved from group 2 to group 3. All 56 control, loop
+and workflow unit tests passed, as did TypeScript, lint and formatting.
+
 ## Remaining risk
 
 The distribution depends on file order and test counts. Check it again

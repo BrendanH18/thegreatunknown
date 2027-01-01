@@ -2179,9 +2179,13 @@ The test now allows the first measurement to finish before starting the
 five-second retry window for a visibility mismatch.
 
 Chrome group 7 hit the job limit during the final lunar hover. Splitting
-that group puts Orbit lessons and survey saves on separate runners. The
-eight groups still cover each of the 608 cases once per browser.
+that group puts Orbit lessons and survey saves on separate runners.
 
 The first-flight test now waits for the signed-in save with both Earth
 rewards to finish syncing. A delayed receipt reproduced the old failure
 and passed with the revised check.
+
+The real Thrust tap now uses the browser's clock so the flight can read
+input between slow frames. A separate test checks the exact 100 ms pulse
+for ten rapid taps. All 609 cases appear once per browser across eight
+groups.
