@@ -45,14 +45,18 @@ bash tests/ci/install-browsers.sh chromium chrome webkit
 TGU_SCREEN_MATRIX=1 pnpm run test:e2e
 ```
 
-CI runs the HTTP project once and splits each browser into five groups.
+CI runs the HTTP project once and splits each browser into seven groups.
 The [workflow](.github/workflows/checks.yml) sets Playwright's shard
-weights to keep long landing and mission flights in separate groups.
-To reproduce Chrome's third group after a build, run
+weights to keep the control tray and thrust tests apart. The long landing
+and mission flights also run in separate groups. To reproduce Chrome's
+second group after a build, run
 
 ```bash
-TGU_SCREEN_MATRIX=1 PWTEST_SHARD_WEIGHTS=7:6:3:4:6 pnpm run test:e2e --project=chrome --shard=3/5
+TGU_SCREEN_MATRIX=1 PWTEST_SHARD_WEIGHTS=9:4:7:6:5:6:11 pnpm run test:e2e --project=chrome --shard=2/7
 ```
+
+Append `--list` to check which tests a group contains. Playwright assigns
+whole files by test count, so adding tests can move a long file to another group.
 
 The browser jobs use `pnpm run bundle` to build the same production files
 while the separate `checks` job runs the full build. The workflow
