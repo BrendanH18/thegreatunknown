@@ -2181,3 +2181,7 @@ five-second retry window for a visibility mismatch.
 Chrome group 7 hit the job limit during the final lunar hover. Splitting
 that group puts Orbit lessons and survey saves on separate runners. The
 eight groups still cover each of the 608 cases once per browser.
+
+The first-flight test now waits for the signed-in save with both Earth
+rewards to finish syncing. A delayed receipt reproduced the old failure
+and passed with the revised check.

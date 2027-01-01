@@ -90,6 +90,22 @@ browser. All 13 workflow tests passed. The desktop lesson passed in Chrome
 in 1.4 minutes alone and in 1.1 minutes alongside the Orbit colour checks.
 On `bx_6fx76pfv`, Chrome completed the lunar hover and save in 5.5 minutes.
 
+## Fourth hosted run
+
+[Chrome group 3](https://github.com/BrendanH18/thegreatunknown/actions/runs/53101870310/job/164436457730)
+passed 84 cases. In the tutorial, the first save returned HTTP 200. The
+browser had a newer save with one survey and one sample queued when the
+assertion expired about 12 seconds later. Routine uploads can wait 20
+seconds after a successful upload.
+
+The test now waits for both rewards and a cleared upload marker in the
+same signed-in slot. It still requires a PUT for Earth. On `bx_8nn2ef9c`,
+holding the receipt until 6.5 seconds after replay reproduced the old
+five-second timeout. The updated test passed with the same delay.
+The normal tutorial passed in Chrome, Chromium and WebKit. TypeScript,
+lint, formatting and 48 cloud and workflow tests passed. The PostgreSQL
+case runs separately in CI.
+
 ## Remaining risk
 
 The distribution depends on file order and test counts. Check it again

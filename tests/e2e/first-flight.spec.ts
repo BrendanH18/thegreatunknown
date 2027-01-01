@@ -1040,10 +1040,12 @@ test('a new pilot launches the real tutorial, surveys Earth and can replay the l
     await stage('replay')
     await press('Replay lesson')
     await stage('orbit')
-    await expect.poll(() => requests).toContain('PUT /api/saves/sol')
+    // The first PUT can precede the sample. Routine uploads can then wait
+    // 20 seconds, so check the collected rewards and receipt together.
     await expect
-      .poll(async () => (await flightStorage(page, 'sol', true))?.slot.pending)
-      .toBeUndefined()
+      .poll(async () => (await flightStorage(page, 'sol', true))?.slot, { timeout: 60_000 })
+      .toMatchObject({ surveys: 1, samples: 1, pending: undefined })
+    expect(requests).toContain('PUT /api/saves/sol')
     expect(
       requests.every((request) => ['GET /api/saves', 'PUT /api/saves/sol'].includes(request)),
     ).toBe(true)
