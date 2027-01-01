@@ -103,7 +103,8 @@ kept in `shots/`.
 Several of my first runs failed because of my own scripts or sandbox load. I
 fixed and reran those. None is counted as a game fault.
 
-The scripts are in `probes/`. No source file was changed.
+The scripts were removed after the review. [Commit `fd5cdf36`](https://github.com/BrendanH18/thegreatunknown/tree/fd5cdf36efda7d699c03a3e37301de03a9f612a1/tasks/ops/multi-model/S1/probes)
+keeps them. No source file was changed.
 
 `bx_tbb8r7cj` was stopped at the end of the review.
 

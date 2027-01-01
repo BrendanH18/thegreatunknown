@@ -116,5 +116,5 @@ repairs meet, and found no conflict there beyond the points above.
 ## Sandbox and files
 
 `bx_5uvwq2w8` is stopped. No source was changed and nothing was committed. The
-probe scripts are in `probes/`, with `bx.sh`, `run.sh` and `push.sh` to run
-them. They can be deleted.
+probe scripts were removed after the review. [Commit `fd5cdf36`](https://github.com/BrendanH18/thegreatunknown/tree/fd5cdf36efda7d699c03a3e37301de03a9f612a1/tasks/ops/multi-model/S2/probes)
+keeps them, with `bx.sh`, `run.sh` and `push.sh` to run them.

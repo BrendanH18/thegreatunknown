@@ -9,6 +9,9 @@ Playwright Chromium at 1×, 0.5 scale, Low preset, with real keys and controls.
 Some buttons were clicked by script because the frozen test clock stops
 Playwright's own click from settling. The clock only sets the frame timestamps.
 
+The scripts in `probes/` were removed after the review. [Commit `fd5cdf36`](https://github.com/BrendanH18/thegreatunknown/tree/fd5cdf36efda7d699c03a3e37301de03a9f612a1/tasks/ops/multi-model/M04/probes)
+keeps them.
+
 ## Confirmed
 
 ### 1. Time warp flies the ship into airless ground without slowing (Broken)
