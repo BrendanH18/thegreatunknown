@@ -2167,9 +2167,9 @@ and six people playing uncoached, as the report describes.
 ## 2026-12-31 · Browser checks after the merge
 
 The first Chrome and Chromium groups hit the 45-minute job limit on
-`2bb254b2`. The [CI repair](tasks/ops/ci-shards/HANDOFF.md) splits each
-browser into seven groups and reads the temporary thrust advice when the
-switch is pressed. Playwright listed every case once across the new groups.
+`2bb254b2`. The [CI repair](tasks/ops/ci-shards/HANDOFF.md) initially split
+each browser into seven groups. The thrust test now reads the temporary
+advice as it presses the switch.
 The first Chromium group ran its tests in 27.2 minutes. Two timing checks
 failed there. Both passed on all three browsers on Boat after controlling
 the clock for the phone resize and rapid taps.
@@ -2177,3 +2177,7 @@ the clock for the phone resize and rapid taps.
 In Chromium group 5, a correct landing cue measurement took 5.009 seconds.
 The test now allows the first measurement to finish before starting the
 five-second retry window for a visibility mismatch.
+
+Chrome group 7 hit the job limit during the final lunar hover. Splitting
+that group puts Orbit lessons and survey saves on separate runners. The
+eight groups still cover each of the 608 cases once per browser.

@@ -7,7 +7,7 @@ after 45 minutes. Both were still in `cut-thrust.spec.ts` on shard 1.
 They had finished 154 and 155 of 165 cases respectively. Chromium shard 2
 spent 43.2 minutes on tests alone. The final gate rejected the incomplete run.
 
-Seven groups per browser put `control-tray` in group 1 and `cut-thrust`
+The first split into seven groups put `control-tray` in group 1 and `cut-thrust`
 second in group 2, so a worker can start it immediately. The long landing
 and mission flights are in groups 5 and 6. The job limit, workers, retries
 and required gate are unchanged.
@@ -21,7 +21,7 @@ and all four checks of the label and flight state.
 ## Verification
 
 On `bx_u3t3ynvm`, Playwright reproduced the old five Chromium groups
-of 165, 156, 63, 88 and 136 cases. With the [new weights](../../../CONTRIBUTING.md#checks-before-opening-a-pull-request)
+of 165, 156, 63, 88 and 136 cases. With weights `9:4:7:6:5:6:11`
 and `--list`, each browser split into 116, 53, 85, 76, 64, 78 and 136 cases.
 The combined lists matched all 608 unsharded cases in 85 files per browser
 exactly once, including the screen matrix.
@@ -71,6 +71,24 @@ visible without overflow still failed.
 The landing case passed in Chromium on `bx_z363gyjj` and in Chrome and
 WebKit on `bx_5crfqb6a`. The flight menu and Orbit planner checks passed
 in Chromium. TypeScript, ESLint and Prettier passed.
+
+## Third hosted run
+
+[Chrome group 7](https://github.com/BrendanH18/thegreatunknown/actions/runs/53096009823/job/164418042467)
+hit the 45-minute job limit during the final lunar hover. The desktop Orbit
+lesson had already failed after 4.1 minutes. Chromium passed the same 136
+cases in 38.1 minutes, including 25.5 minutes of Orbit lessons and 12.2
+minutes of survey saves across two workers.
+
+The [eight groups](../../../CONTRIBUTING.md#checks-before-opening-a-pull-request)
+keep groups 1–6 intact and split the last 136 cases into 43 and 93. Orbit
+lessons now share a runner with four short files. Survey saves run in
+group 8. The timeouts, worker counts, retries and final gate are unchanged.
+
+On `bx_7cygq2hj`, the 24 Playwright lists matched all 608 cases once per
+browser. All 13 workflow tests passed. The desktop lesson passed in Chrome
+in 1.4 minutes alone and in 1.1 minutes alongside the Orbit colour checks.
+On `bx_6fx76pfv`, Chrome completed the lunar hover and save in 5.5 minutes.
 
 ## Remaining risk
 
