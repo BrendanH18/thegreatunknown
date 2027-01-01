@@ -2103,9 +2103,8 @@ the owner has to decide and what is still open. Opus approved the combined build
 the [final run](tasks/ops/multi-model/HANDOFF.md#checks) of every suite is
 settled.
 
-The hosted game is unchanged, and nothing from this pass has been pushed. Next
-is the [player-experience review](tasks/ops/multi-model/FOLLOW-UP.md) that the
-owner queued.
+The [player-experience review](tasks/ops/multi-model/FOLLOW-UP.md) that the
+owner queued followed it.
 
 ## 2026-12-31 · Player-experience review
 
@@ -2161,4 +2160,6 @@ Still open, and older than the fixes:
 - A leftover plan silences the escape warning.
 - The touch camera test uses half of its 30 s limit.
 
-Nothing is pushed.
+The owner saw the result and asked for a pull request with both passes. The
+hosted game stays unchanged until it merges. Next are a trial on real devices
+and six people playing uncoached, as the report describes.

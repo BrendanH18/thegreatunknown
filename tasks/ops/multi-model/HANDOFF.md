@@ -9,8 +9,8 @@ The evidence is in the folder of each card.
 Opus signed off the combined pass at `1a58800e` (S1). A second Opus reviewer
 had approved saves, menus and phones at `e26ce923` (S2). Since then
 those parts got the mission fuel advice, which Neon approved, new wording in
-some refusals and Orbit's scrolling. The work is on `t3/multi-model-gameplay-review-pass`.
-Nothing is pushed or published, and the hosted game is unchanged.
+some refusals and Orbit's scrolling. The owner later asked for a
+pull request with this pass and the [seven fixes](fixes/BUILD.md) that followed.
 
 ## What changed for a pilot
 
