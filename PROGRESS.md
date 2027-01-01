@@ -2163,3 +2163,29 @@ Still open, and older than the fixes:
 The owner saw the result and asked for a pull request with both passes. The
 hosted game stays unchanged until it merges. Next are a trial on real devices
 and six people playing uncoached, as the report describes.
+
+## 2026-12-31 · Browser checks after the merge
+
+The first Chrome and Chromium groups hit the 45-minute job limit on
+`2bb254b2`. The [CI repair](tasks/ops/ci-shards/HANDOFF.md) initially split
+each browser into seven groups. The thrust test now reads the temporary
+advice as it presses the switch.
+The first Chromium group ran its tests in 27.2 minutes. Two timing checks
+failed there. Both passed on all three browsers on Boat after controlling
+the clock for the phone resize and rapid taps.
+
+In Chromium group 5, a correct landing cue measurement took 5.009 seconds.
+The test now allows the first measurement to finish before starting the
+five-second retry window for a visibility mismatch.
+
+Chrome group 7 hit the job limit during the final lunar hover. Splitting
+that group puts Orbit lessons and survey saves on separate runners.
+
+The first-flight test now waits for the signed-in save with both Earth
+rewards to finish syncing. A delayed receipt reproduced the old failure
+and passed with the revised check.
+
+The real Thrust tap now uses the browser's clock so the flight can read
+input between slow frames. A separate test checks the exact 100 ms pulse
+for ten rapid taps. All 609 cases appear once per browser across eight
+groups.

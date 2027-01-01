@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { advance, installClock } from '../lunar/clock'
 import { returnToControls } from './flightFocus'
 import { flightStorage } from './flightStorage'
 
@@ -188,6 +189,9 @@ test.describe('desktop', () => {
     await dialog.getByRole('radio', { name: 'Moon', exact: true }).click()
     await dialog.getByRole('button', { name: 'Engage' }).click()
     await expect(box).toHaveAttribute('data-auto', 'coasting', { timeout: 30_000 })
+    // Start the reloaded flight on a controlled clock. A slow resize can
+    // otherwise use up the entire ten-second notice before the phone check.
+    await page.addInitScript(installClock)
     await page.reload()
     const ready = () =>
       expect(page.locator('body')).toHaveAttribute('data-flight', 'active', { timeout: 60_000 })
@@ -197,20 +201,17 @@ test.describe('desktop', () => {
     await expect(box).toBeHidden()
     await expect(factor).toHaveText('1×')
     await page.setViewportSize({ width: 390, height: 844 })
-    // Count from the game's first playable frame. Resizing can itself take
-    // several seconds on CI.
-    await page.waitForFunction(
-      () => performance.now() - performance.getEntriesByName('flight-ready')[0]!.startTime >= 5000,
-    )
-    // Check both at once. The notice has a few seconds left.
+    await advance(page, 5 * 60)
     await expect(notice.filter({ hasText: /Autopilot off.*Moon/i })).toBeInViewport({ ratio: 1 })
     await page.screenshot({ path: test.info().outputPath('resume-phone.png') })
-    await expect(notice).not.toHaveText(/Autopilot off/i, { timeout: 20_000 })
+    await advance(page, 6 * 60)
+    await expect(notice).not.toHaveText(/Autopilot off/i)
     // Manoeuvring jets use fuel even while turning in place.
     const mass = page.locator('.mass')
     const before = await mass.innerText()
     await page.keyboard.down('a')
     try {
+      await advance(page, 60)
       await expect(mass).not.toHaveText(before)
     } finally {
       await page.keyboard.up('a')

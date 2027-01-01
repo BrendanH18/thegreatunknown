@@ -87,11 +87,15 @@ export async function cueReading(panel: Locator, scroller: string) {
 
 /** The cue shows exactly when content is hidden below, and changes nothing else. */
 export async function expectCue(panel: Locator, scroller: string, name: string) {
-  let reading!: Awaited<ReturnType<typeof cueReading>>
-  await expect(async () => {
-    reading = await cueReading(panel, scroller)
-    expect(reading.shown, name).toBe(reading.below)
-  }).toPass({ timeout: 5000 })
+  // A single layout read can take over five seconds on software graphics.
+  // Give pending scroll and resize events time to catch up only on a mismatch.
+  let reading = await cueReading(panel, scroller)
+  if (reading.shown !== reading.below) {
+    await expect(async () => {
+      reading = await cueReading(panel, scroller)
+      expect(reading.shown, name).toBe(reading.below)
+    }).toPass({ timeout: 5000 })
+  }
   if (reading.shown) expect.soft(reading.readable, name + ' lettering').toBe(true)
   expect.soft(reading, name).toMatchObject({ catchesPress: reading.shown, moves: false })
   return reading

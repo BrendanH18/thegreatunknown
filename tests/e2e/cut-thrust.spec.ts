@@ -540,16 +540,21 @@ for (const [mode, label] of Object.entries(advice)) {
         ? 'guided'
         : page.locator('.landingDeck:visible .ldModes [aria-pressed=true]').textContent()
     for (let i = 0; i < 4; i++) {
-      await click(page, jet)
-      const text = (await thrust.evaluate((node) => node.firstChild!.textContent))!
+      // A second browser call can arrive after the 2.5 s hint has expired.
+      const { text, fits } = await thrust.evaluate((node: HTMLButtonElement, first) => {
+        node.click()
+        const text = node.firstChild!.textContent!
+        if (!first) return { text }
+        const range = document.createRange()
+        range.selectNodeContents(node)
+        const bounds = range.getBoundingClientRect()
+        const box = node.getBoundingClientRect()
+        return {
+          text,
+          fits: bounds.width <= box.width - 2 && bounds.height <= box.height - 2,
+        }
+      }, i === 0)
       if (!i) {
-        const fits = await thrust.evaluate((node) => {
-          const range = document.createRange()
-          range.selectNodeContents(node)
-          const text = range.getBoundingClientRect()
-          const box = node.getBoundingClientRect()
-          return text.width <= box.width - 2 && text.height <= box.height - 2
-        })
         expect.soft(fits).toBe(true)
         await page.screenshot({ path: info.outputPath('advice.png') })
       }

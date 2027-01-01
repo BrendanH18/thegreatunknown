@@ -573,8 +573,9 @@ test.describe('quick taps', () => {
       return lamp.flatMap((t, i) => (i % 2 ? [t - lamp[i - 1]!] : []))
     })
 
-  test('a tap on Thrust burns briefly, and fast taps do not add up', async ({ page }) => {
+  test('a tap on Thrust burns briefly and uses fuel', async ({ page }) => {
     test.setTimeout(120_000)
+    // The flight services input between slow frames only on the native timeline.
     await open(page)
     await page.locator('.controls').tap()
     const thrust = page.getByRole('button', { name: /^Thrust/ })
@@ -588,8 +589,19 @@ test.describe('quick taps', () => {
     await expect.poll(fuel, { timeout: 30_000 }).toBeLessThan(18000)
     expect(await spans(page)).toHaveLength(1)
     expect((await spans(page))[0]).toBeGreaterThan(80)
+  })
 
-    // Ten presses in one instant are still one pulse from the last of them.
+  test('fast taps on Thrust do not add up', async ({ page }) => {
+    test.setTimeout(120_000)
+    await page.clock.install()
+    await open(page)
+    await page.locator('.controls').tap()
+    const thrust = page.getByRole('button', { name: /^Thrust/ })
+    const lit = page.locator('.axes .held')
+    await watch(page)
+    // Freeze time for the synthetic burst so a busy renderer cannot delay
+    // the release timer. Ten presses should still produce one 100 ms pulse.
+    await page.clock.pauseAt(new Date((await page.evaluate(() => Date.now())) + 5_000))
     await thrust.evaluate((node) => {
       node.setPointerCapture = () => {}
       const send = (type: string) =>
@@ -599,10 +611,13 @@ test.describe('quick taps', () => {
         send('pointerup')
       }
     })
+    await page.clock.runFor(99)
+    await expect(lit).toHaveCount(1)
+    await page.clock.runFor(1)
     await expect(lit).toHaveCount(0)
-    expect(await spans(page)).toHaveLength(2)
-    expect((await spans(page))[1]).toBeLessThan(500)
-    await expect(gauge).toHaveText('0%')
+    expect(await spans(page)).toEqual([100])
+    await page.clock.resume()
+    await expect(page.locator('.thrust')).toHaveText('0%')
   })
 
   const lunar = '/play?seed=1&body=moon&lat=15&lon=112'
