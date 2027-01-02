@@ -10,7 +10,7 @@ const pkg = 'node_modules/' + name + '/'
 // These pins cover the inspected distribution, not the completeness of its notices.
 // Include the whole frozen lock to catch changes to resolution, overrides and patches.
 const pins = {
-  'pnpm-lock.yaml': '5e28dd880e274fbbfc80d735e604466bf8edc72d8ab17680d434644c5614dfd4',
+  'pnpm-lock.yaml': 'f8f515a6b777ed213fd8ba9468f3e2dbdc7ee771e89771e7c5b4441170e382bc',
   'public/licenses/sentry.txt': '016c36fa85ede611746381998b0cbfaf6b9ee1e59730609ec29e425859d8616e',
   'public/approach.bin': 'afcbfce0b009943bb79b9f2cdd907c0dbb53e9957a9697c2f1e7831fde3e5ce8',
   'public/catalogue/hyg-4.4.bin':
