@@ -278,7 +278,8 @@ export function createLandingPanel(
     nightOn = false,
     rings = 0,
     alarm = 0,
-    yielded = -Infinity
+    yielded = -Infinity,
+    yieldTimer: ReturnType<typeof setTimeout> | undefined
   const demand = { vertical: 0, east: 0, north: 0 }
   const field = createExpedition(
     deck,
@@ -570,7 +571,8 @@ export function createLandingPanel(
     closeMark()
     yielded = performance.now()
     tools.inert = true
-    setTimeout(() => {
+    clearTimeout(yieldTimer)
+    yieldTimer = setTimeout(() => {
       tools.inert = paused
     }, yieldMs)
   }
