@@ -278,7 +278,6 @@ export function createLandingPanel(
     nightOn = false,
     rings = 0,
     alarm = 0,
-    yielded = -Infinity,
     yieldTimer: ReturnType<typeof setTimeout> | undefined
   const demand = { vertical: 0, east: 0, north: 0 }
   const field = createExpedition(
@@ -564,22 +563,23 @@ export function createLandingPanel(
     if (typing) focusFlight()
   }
   // The form can close under a finger that is on its way to Set mark. Ignore
-  // the controls that take its place until that tap or Enter has passed.
-  const yieldMs = 500
+  // the controls that take its place until that tap or Enter has passed. Enter
+  // on Cut and the rest of the header still works.
   function yieldMark() {
     if (form.hidden) return
     closeMark()
-    yielded = performance.now()
     tools.inert = true
     clearTimeout(yieldTimer)
     yieldTimer = setTimeout(() => {
+      yieldTimer = undefined
       tools.inert = paused
-    }, yieldMs)
+    }, 500)
   }
   window.addEventListener(
     'keydown',
     (event) => {
-      if (event.key !== 'Enter' || performance.now() - yielded >= yieldMs) return
+      if (event.key !== 'Enter' || yieldTimer === undefined) return
+      if (deck.contains(document.activeElement)) return
       event.preventDefault()
       event.stopImmediatePropagation()
     },
@@ -734,7 +734,7 @@ export function createLandingPanel(
       deck.classList.toggle('ldPaused', paused)
       // Leave the pilot's draft, fold state, scroll position and selected
       // axis alone. The readouts and safety notices stay accessible.
-      tools.inert = paused
+      tools.inert = paused || yieldTimer !== undefined
     }
     const fuelAvailable = display.fuel > 0
     const critical =

@@ -2696,9 +2696,8 @@ left the form open, a tap could reach the throttle as the form closed, and
 uploads were charged for their declared size before any bytes arrived. The
 corrected version was approved with minor notes.
 
-Left open from that review: resuming within half a second of the form closing
-ends its tap guard early, and only Enter is held back, so Space pressed at that
-moment reaches thrust.
+Left open from that review: only Enter is held back as the form closes, so Space
+pressed at that moment reaches thrust.
 
 Five WebKit cases of "above the Moon, every Cut stops" in `cut-thrust.spec.ts`
 can fail with fuel 1 kg off. They fail the same way on `a2312e7e`, in 7 of 12 runs.

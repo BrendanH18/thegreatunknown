@@ -1272,6 +1272,16 @@ test('a form that closes by itself never passes its tap or Enter to the flight',
     await page.evaluate((paused) => window.deck.update(window.display, true, '', paused), paused)
   await expect(lat).toBeVisible()
   await expect(lat).toHaveValue('12.5')
+
+  // Enter on Cut still works as the form closes.
+  await page.waitForTimeout(120)
+  await publish(page, { throttle: 0.4, reading: hover })
+  await button(page, 'Cut thrust').focus()
+  await page.waitForTimeout(120)
+  await publish(page, { throttle: 0.2, reading: fall })
+  await page.keyboard.press('Enter')
+  await expect(lat).toBeHidden()
+  expect(await last(page)).toEqual({ type: 'cut' })
 })
 
 test('pausing, covering, crashing, closing and disposal leave no active steering', async ({
