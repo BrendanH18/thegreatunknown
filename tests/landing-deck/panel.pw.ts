@@ -1175,6 +1175,115 @@ test('validates signed marks, keeps drafts while reading changes, and removes th
   expect(await last(page)).toEqual({ type: 'mark', site: null })
 })
 
+test('the mark form says how to get the flight controls back and yields to danger', async ({
+  page,
+}) => {
+  const lat = page.getByLabel('Latitude °N')
+  const pilot = page.locator('.ldPilot')
+  const warning = page.locator('.ldWarn')
+  const rate = button(page, 'Rate')
+  // Readings are sampled every 100 ms.
+  const read = async (change: Parameters<typeof publish>[1]) => {
+    await page.waitForTimeout(120)
+    await publish(page, change)
+  }
+  const ground = await page.evaluate(() => window.display.reading)
+  for (const [width, height] of [
+    [1440, 900],
+    [390, 844],
+    [844, 390],
+    [320, 568],
+  ] as const) {
+    await page.setViewportSize({ width, height })
+    const hover = { ...ground, gap: 25, vertical: 0, east: 0, north: 0 }
+    await read({ mode: 'rate', throttle: 0.4, reading: hover })
+    await expect(pilot).toHaveText('To land · choose Settle −0.5 below')
+    await button(page, 'Surface mark').tap()
+    await read({})
+    await expect(pilot).toHaveText('Close ⚑ Mark for flight controls')
+    await expect(pilot).toBeInViewport({ ratio: 0.99 })
+    await expect(rate).toBeHidden()
+
+    // Cut hands the ship back at once.
+    await button(page, 'Cut thrust').tap()
+    expect(await last(page)).toEqual({ type: 'cut' })
+    await expect(lat).toBeHidden()
+    await expect(rate).toBeVisible()
+
+    // A fall that starts while the pilot types does the same.
+    await read({ mode: 'manual', throttle: 0.16 })
+    await button(page, 'Surface mark').tap()
+    await lat.fill('12.5')
+    const fall = { ...hover, vertical: -1.4 }
+    await read({ throttle: 0, reading: fall })
+    await expect(warning).toHaveText('Fast descent · Rate to brake')
+    await expect(lat).toBeHidden()
+    await expect(rate).toBeInViewport({ ratio: 0.99 })
+    await expect(page.locator('#space')).toBeFocused()
+
+    // The pilot can insist while the same danger lasts.
+    await button(page, 'Surface mark').tap()
+    await read({ reading: { ...fall, vertical: -1.5 } })
+    await expect(warning).toHaveText('Fast descent · Rate to brake')
+    await expect(pilot).toHaveText('Close ⚑ Mark for flight controls')
+    await expect(lat).toBeVisible()
+    await button(page, 'Surface mark').tap()
+    await read({ reading: hover, throttle: 0.4 })
+  }
+})
+
+test('a form that closes by itself never passes its tap or Enter to the flight', async ({
+  page,
+}) => {
+  const lat = page.getByLabel('Latitude °N')
+  const warning = page.locator('.ldWarn')
+  const tools = page.locator('.ldTools')
+  const ground = await page.evaluate(() => window.display.reading)
+  const hover = { ...ground, gap: 25, vertical: 0, east: 0, north: 0 }
+  const fall = { ...hover, vertical: -1.4 }
+  await page.evaluate(() =>
+    window.addEventListener('keydown', (event) => {
+      document.body.dataset.keys = (document.body.dataset.keys ?? '') + event.key
+    }),
+  )
+  await page.setViewportSize({ width: 390, height: 844 })
+  await publish(page, { mode: 'manual', throttle: 0.4, reading: hover })
+  await button(page, 'Surface mark').tap()
+  await lat.fill('12.5')
+  const set = (await button(page, 'Set mark').boundingBox())!
+  await page.waitForTimeout(120)
+  await publish(page, { throttle: 0, reading: fall })
+  await page.touchscreen.tap(set.x + set.width / 2, set.y + set.height / 2)
+  await page.keyboard.press('Enter')
+  await expect(warning).toHaveText('Fast descent · Rate to brake')
+  await expect(lat).toBeHidden()
+  expect(await last(page)).toBeUndefined()
+  expect(await page.evaluate(() => document.body.dataset.keys)).toBeUndefined()
+  await expect(tools).toHaveJSProperty('inert', false)
+  await button(page, 'Rate').tap()
+  expect(await last(page)).toEqual({ type: 'mode', mode: 'rate' })
+  await page.keyboard.press('Enter')
+  expect(await page.evaluate(() => document.body.dataset.keys)).toBe('Enter')
+
+  // Pausing during the same danger keeps a form the pilot opened again.
+  await button(page, 'Surface mark').tap()
+  await lat.fill('12.5')
+  for (const paused of [true, false])
+    await page.evaluate((paused) => window.deck.update(window.display, true, '', paused), paused)
+  await expect(lat).toBeVisible()
+  await expect(lat).toHaveValue('12.5')
+
+  // Enter on Cut still works as the form closes.
+  await page.waitForTimeout(120)
+  await publish(page, { throttle: 0.4, reading: hover })
+  await button(page, 'Cut thrust').focus()
+  await page.waitForTimeout(120)
+  await publish(page, { throttle: 0.2, reading: fall })
+  await page.keyboard.press('Enter')
+  await expect(lat).toBeHidden()
+  expect(await last(page)).toEqual({ type: 'cut' })
+})
+
 test('pausing, covering, crashing, closing and disposal leave no active steering', async ({
   page,
 }) => {
@@ -1558,8 +1667,11 @@ test('low fuel keeps a safe way to stop sideways movement and land with the gear
   expect(await last(page)).toEqual({ type: 'rate', vertical: -0.5, east: 0, north: 0 })
   await show(-0.2, null, { ...moving, eastTarget: 0, rate: -0.5 })
   await expect(warning).toHaveText('Low fuel · Settle −0.5 active')
+  await button(page, 'Surface mark').tap()
   await show(0, null, { ...moving, fuel: 31 })
   await expect(warning).toHaveText('Impact risk · Try Settle −0.5')
+  await expect(page.getByLabel('Latitude °N')).toBeHidden()
+  await page.clock.fastForward(600)
   await expect(page.locator('.ldHelp')).toContainText('Settle slows drift as you descend')
   await reachable(button(page, /Settle/))
   await expect(warning).toBeInViewport({ ratio: 0.99 })

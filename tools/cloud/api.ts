@@ -120,9 +120,45 @@ export async function receive(
   return { data, metadata: describe(header.toString('utf8', 0, offset), mode) }
 }
 
+// A transfer holds its archive about twice, as raw and compressed bytes or as
+// chunks and their joined copy. A download can briefly hold nearly three.
+// Charge for two, bound the total for the whole process, and let one player
+// hold no more than a single archive at the limit is charged. Ordinary saves
+// are small, so a crowd of them fits. The smallest charge covers the
+// connection and compressor behind each one.
+const playerShare = flightLimit * 2
+const playerTransfers = 4
+const transferMemory = playerShare * 4
+const smallestTransfer = 4 * 1024 * 1024
+
 export function saveApi({ origin, issuer, authenticate, storage, onError }: CloudService) {
-  // Bound concurrent large buffers as well as per-player upload frequency.
-  let transfers = 0
+  let reserved = 0
+  const shares = new Map<string, { bytes: number; transfers: number }>()
+  function hold(owner: string) {
+    const share = shares.get(owner) ?? { bytes: 0, transfers: 0 }
+    let bytes = 0
+    function grow(size: number) {
+      const more = Math.max(smallestTransfer, size * 2) - bytes
+      if (more <= 0) return
+      if (share.bytes + more > playerShare || reserved + more > transferMemory)
+        throw new BadRequest(429)
+      share.bytes += more
+      reserved += more
+      bytes += more
+    }
+    if (share.transfers >= playerTransfers) throw new BadRequest(429)
+    grow(0)
+    share.transfers++
+    shares.set(owner, share)
+    return {
+      grow,
+      release() {
+        reserved -= bytes
+        share.bytes -= bytes
+        if (!--share.transfers) shares.delete(owner)
+      },
+    }
+  }
   const rates = new Map<string, { until: number; count: number; bytes: number }>()
   function charge(owner: string, bytes: number, request = true) {
     const now = Date.now()
@@ -146,7 +182,7 @@ export function saveApi({ origin, issuer, authenticate, storage, onError }: Clou
       response.writeHead(status)
       response.end(data === undefined ? undefined : JSON.stringify(data))
     }
-    let held = false
+    let transfer: ReturnType<typeof hold> | undefined
     try {
       const route = /^\/api\/saves(?:\/([a-z]+)(?:\/(earlier|[a-f0-9-]+))?)?$/.exec(
         request.url ?? '',
@@ -177,11 +213,12 @@ export function saveApi({ origin, issuer, authenticate, storage, onError }: Clou
         return reply(413)
       charge(owner, size)
       if (!mode) return reply(200, await storage.history(owner))
-      if (transfers >= 4) return reply(429)
-      transfers++
-      held = true
       if (id) {
-        const value = await storage.read(owner, mode, id, (size) => charge(owner, size, false))
+        const value = await storage.read(owner, mode, id, (size) => {
+          charge(owner, size, false)
+          transfer = hold(owner)
+          transfer.grow(size)
+        })
         if (!value) return reply(404)
         response.writeHead(200, {
           'Content-Type': 'application/octet-stream',
@@ -226,12 +263,26 @@ export function saveApi({ origin, issuer, authenticate, storage, onError }: Clou
         request.headers['content-encoding']
       )
         return reply(415)
-      const { data, metadata } = await receive(request, size, expected, mode).catch(
-        (error: unknown) => {
+      // Charge for bytes that arrive. A declared size alone holds no memory
+      // and must not keep other players out.
+      const held = hold(owner)
+      transfer = held
+      async function* arriving() {
+        let received = 0
+        for await (const chunk of request) {
+          held.grow((received += (chunk as Buffer).length))
+          yield chunk
+        }
+      }
+      // The client gives up after the same time. A sender that trickles bytes
+      // must not keep its reservation for longer.
+      const deadline = setTimeout(() => request.destroy(), transferTimeoutMs).unref()
+      const { data, metadata } = await receive(arriving(), size, expected, mode)
+        .catch((error: unknown) => {
           if (request.readableAborted && !(error instanceof BadRequest)) throw new BadRequest(400)
           throw error
-        },
-      )
+        })
+        .finally(() => clearTimeout(deadline))
       const preview = previewHeader(request.headers['x-save-preview'])
       const result = await storage.save(
         owner,
@@ -256,7 +307,7 @@ export function saveApi({ origin, issuer, authenticate, storage, onError }: Clou
       else onError?.(error)
       if (!response.headersSent && !response.destroyed) reply(status)
     } finally {
-      if (held) transfers--
+      transfer?.release()
     }
   }
 }

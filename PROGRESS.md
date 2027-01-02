@@ -2189,3 +2189,17 @@ The real Thrust tap now uses the browser's clock so the flight can read
 input between slow frames. A separate test checks the exact 100 ms pulse
 for ten rapid taps. All 609 cases appear once per browser across eight
 groups.
+
+## 2027-01-01 · Landing form and cloud save limit
+
+Astra and Neon checked the live build for a wide launch. Two of their findings
+are fixed and [approved](reviews/LOG.md#2027-01-01--landing-form-and-cloud-save-limit)
+by Claude Opus 5.6 High.
+
+- **Cut** and any new danger close the **Mark** form, so the landing controls
+  come back. While the form is open, the deck says how to reach them.
+- The server limits cloud save transfers by memory instead of four at a time for
+  everyone. About 256 ordinary saves can be in transit together.
+
+Uptime monitoring, the trial on real devices and six people playing uncoached
+are still to do.

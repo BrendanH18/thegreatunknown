@@ -2680,3 +2680,24 @@ The combined build, checked against `9280d61d` and then correction by correction
 | [P2](../tasks/ops/multi-model/fixes/P2/PLAY.md) Astra, phone | `16a8e978` | Three faults, corrected |
 | [P3](../tasks/ops/multi-model/fixes/P3/PLAY.md) Astra, by hand | `16a8e978` | Two corrected, one older fault left open |
 | [S3](../tasks/ops/multi-model/fixes/S3/REVIEW.md) Opus, corrections | `6fc8d5c3` | Approve with small corrections, applied in `59fd9c12` and `5f1eaa16` |
+
+## 2027-01-01 · Landing form and cloud save limit
+
+Codex GPT-6.3 Astra and Gemini Neon checked whether the live build `a2312e7e`
+was ready for a wide launch. Two of their findings are fixed here.
+
+- **Mark** covered the landing controls, so a pilot who pressed **Cut** with the
+  form open fell without seeing **Rate**. Astra crashed this way twice in two tries.
+- The server took four save transfers at a time for all players together. Neon
+  sent 20 saves at once and 16 were refused.
+
+Claude Opus 5.6 High requested changes to the first version. One impact warning
+left the form open, a tap could reach the throttle as the form closed, and
+uploads were charged for their declared size before any bytes arrived. The
+corrected version was approved with minor notes.
+
+Left open from that review: only Enter is held back as the form closes, so Space
+pressed at that moment reaches thrust.
+
+Five WebKit cases of "above the Moon, every Cut stops" in `cut-thrust.spec.ts`
+can fail with fuel 1 kg off. They fail the same way on `a2312e7e`, in 7 of 12 runs.
