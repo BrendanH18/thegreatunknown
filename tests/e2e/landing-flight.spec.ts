@@ -66,6 +66,7 @@ for (const earth of [false, true]) {
         const watch = new MutationObserver(() => {
           if (link.hidden) return
           watch.disconnect()
+          sessionStorage.setItem('left', String(Date.now()))
           link.click()
         })
         watch.observe(link, { attributeFilter: ['hidden'] })
@@ -75,9 +76,17 @@ for (const earth of [false, true]) {
     await panel.locator('.ldPace').click()
     if (!earth) {
       await expect(button(page, 'Start lesson')).toBeVisible({ timeout: 160_000 })
-      expect((await flightStorage(page, 'sandbox'))?.slot).toMatchObject({
+      const saved = await flightStorage(page, 'sandbox')
+      const waited = await page.evaluate(
+        () => performance.timeOrigin - Number(sessionStorage.getItem('left')),
+      )
+      // The link waits up to five seconds for the save. On a slow machine the
+      // interruption copy carries the landing instead.
+      const late = waited >= 5000 && !saved?.slot.digest
+      expect(late ? saved?.auto : saved?.slot).toMatchObject({
         frame: 'moon',
         landed: true,
+        mode: 'sandbox',
       })
       return
     }
