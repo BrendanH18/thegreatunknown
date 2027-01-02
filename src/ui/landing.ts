@@ -276,7 +276,9 @@ export function createLandingPanel(
     roughApproach = false,
     settling = false,
     nightOn = false,
-    rings = 0
+    rings = 0,
+    alarm = 0,
+    yielded = -Infinity
   const demand = { vertical: 0, east: 0, north: 0 }
   const field = createExpedition(
     deck,
@@ -525,7 +527,10 @@ export function createLandingPanel(
       revealChoice(choice)
       issue({ type: 'mode', mode: program })
     }
-  flightContact(cut, lifetime.signal, () => issue({ type: 'cut' }))
+  flightContact(cut, lifetime.signal, () => {
+    issue({ type: 'cut' })
+    closeMark()
+  })
   close.onclick = () => {
     issue({ type: 'close' })
     if (deck.contains(document.activeElement)) focusFlight()
@@ -547,6 +552,37 @@ export function createLandingPanel(
     tools.scrollTop = 0
   }
 
+  // The form covers the flight controls. Give them back when the pilot has
+  // to fly, without leaving the keyboard in a field that is gone.
+  function closeMark() {
+    if (form.hidden) return
+    const typing = form.contains(document.activeElement)
+    form.hidden = true
+    controls()
+    tools.scrollTop = 0
+    if (typing) focusFlight()
+  }
+  // The form can close under a finger that is on its way to Set mark. Ignore
+  // the controls that take its place until that tap or Enter has passed.
+  const yieldMs = 500
+  function yieldMark() {
+    if (form.hidden) return
+    closeMark()
+    yielded = performance.now()
+    tools.inert = true
+    setTimeout(() => {
+      tools.inert = paused
+    }, yieldMs)
+  }
+  window.addEventListener(
+    'keydown',
+    (event) => {
+      if (event.key !== 'Enter' || performance.now() - yielded >= yieldMs) return
+      event.preventDefault()
+      event.stopImmediatePropagation()
+    },
+    { signal: lifetime.signal, capture: true },
+  )
   function fill(lat: number, lon: number) {
     latitude.value = fixed(lat, 7)
     longitude.value = fixed(lon, 7)
@@ -990,6 +1026,14 @@ export function createLandingPanel(
       }
     }
     stopPending = showStop
+    // A new danger names a control to use now. Show it in place of the form.
+    // The pilot can still open the form again while the same danger lasts.
+    if (!paused) {
+      const impact = urgent || caution.startsWith('Impact risk')
+      const danger = !flying ? 0 : impact ? 2 : caution.startsWith('Low fuel') ? 1 : 0
+      if (danger > alarm) yieldMark()
+      alarm = danger
+    }
     // Short phones have space for one line above the thrust readout.
     const heavy =
       caution === thrustAdvice && display.refused && display.message === 'Too heavy to hover'
@@ -1044,7 +1088,9 @@ export function createLandingPanel(
       pilot,
       showNotice
         ? feedback
-        : holdHint || (!critical && !caution && landingStep) || (paused ? note.textContent : ''),
+        : flying && hasFuel && !paused && !form.hidden
+          ? 'Close ⚑ Mark for flight controls'
+          : holdHint || (!critical && !caution && landingStep) || (paused ? note.textContent : ''),
     )
     // A zero sample can be a deliberate coast. Level leaves thrust to
     // the pilot, and a scheduled burn need not brake the ship.

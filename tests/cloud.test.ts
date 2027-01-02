@@ -339,7 +339,14 @@ describe('same-origin save API', () => {
       origin,
       onError,
       authenticate: async () => user,
-      storage: { ...storage, read: async () => ({ data, digest: digest(data) }) },
+      storage: {
+        ...storage,
+        // The largest archive uses the whole share of its player.
+        read: async (_owner, _mode, _id, admit) => {
+          admit?.(flightLimit)
+          return { data, digest: digest(data) }
+        },
+      },
     })
     const held: ServerResponse[] = []
     const pending: Promise<void>[] = []
@@ -352,7 +359,7 @@ describe('same-origin save API', () => {
       if (request.headers['x-test-stall'])
         vi.spyOn(response, 'end').mockImplementation(() => {
           held.push(response)
-          if (held.length === 4) ready()
+          ready()
           return response
         })
       pending.push(serve(request, response))
@@ -383,15 +390,15 @@ describe('same-origin save API', () => {
       })
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
     try {
-      const clients = Promise.all(Array.from({ length: 4 }, () => download(true)))
+      const client = download(true)
       await started
       await vi.advanceTimersByTimeAsync(119_999)
-      expect(held.every((response) => !response.destroyed)).toBe(true)
+      expect(held.map((response) => response.destroyed)).toEqual([false])
       expect(await download()).toBe(429)
       await vi.advanceTimersByTimeAsync(1)
       await Promise.all(pending)
-      expect(held.every((response) => response.destroyed)).toBe(true)
-      expect(await clients).toEqual([undefined, undefined, undefined, undefined])
+      expect(held.map((response) => response.destroyed)).toEqual([true])
+      expect(await client).toBeUndefined()
       expect(await download()).toBe(200)
       expect(onError).not.toHaveBeenCalled()
       expect(vi.getTimerCount()).toBe(0)
@@ -399,6 +406,131 @@ describe('same-origin save API', () => {
       vi.useRealTimers()
       server.closeAllConnections()
       await server[Symbol.asyncDispose]()
+      await close()
+    }
+  })
+
+  // Each bearer token names its own player. An upload that declares a larger
+  // size than it sends stays open.
+  async function players(storage: ReturnType<typeof testStorage>['storage']) {
+    const onError = vi.fn()
+    const server = createServer(
+      saveApi({ issuer, origin, storage, onError, authenticate: async (token) => token }),
+    )
+    const url = (await listen(server)) + '/api/saves/sol'
+    return {
+      onError,
+      upload(user: string, size = payload().length, body = payload(), sent?: () => void) {
+        return new Promise<number | undefined>((resolve) => {
+          const req = httpRequest(url, {
+            method: 'PUT',
+            agent: false,
+            headers: {
+              Authorization: 'Bearer ' + user,
+              Origin: origin,
+              'X-Player': user,
+              'X-Save-Digest': digest(payload()),
+              'Idempotency-Key': randomUUID(),
+              'If-None-Match': '*',
+              'Content-Type': 'application/octet-stream',
+              'Content-Length': size,
+            },
+          })
+          req.on('response', (response) => {
+            response.resume()
+            resolve(response.statusCode)
+          })
+          req.on('error', () => resolve(undefined))
+          if (size === body.length) req.end(body)
+          else req.write(body, () => sent?.())
+        })
+      },
+      async close() {
+        server.closeAllConnections()
+        await server[Symbol.asyncDispose]()
+      },
+    }
+  }
+
+  test('a crowd of ordinary saves can be in transit together', async () => {
+    const { storage, close } = testStorage()
+    let open!: () => void
+    const gate = new Promise<void>((resolve) => {
+      open = resolve
+    })
+    const save = vi.fn<typeof storage.save>(async (...args) => {
+      await gate
+      return storage.save(...args)
+    })
+    const api = await players({ ...storage, save })
+    try {
+      const uploads = Array.from({ length: 100 }, () => api.upload(makeUser()))
+      await vi.waitUntil(() => save.mock.calls.length === 100, { timeout: 5000 })
+      open()
+      expect(new Set(await Promise.all(uploads))).toEqual(new Set([200]))
+      expect(api.onError).not.toHaveBeenCalled()
+    } finally {
+      open()
+      await api.close()
+      await close()
+    }
+  })
+
+  test('one player with unfinished uploads cannot hold up another', async () => {
+    const { storage, close } = testStorage()
+    const api = await players(storage)
+    const refused: (number | undefined)[] = []
+    try {
+      const greedy = makeUser()
+      for (let i = 0; i < 5; i++)
+        void api.upload(greedy, 1024 * 1024).then((status) => refused.push(status))
+      await vi.waitUntil(() => refused.length === 1, { timeout: 4000 })
+      expect(refused).toEqual([429])
+      expect(await api.upload(makeUser())).toBe(200)
+      // Large sizes that are only declared do not add up either.
+      for (let i = 0; i < 12; i++) void api.upload(makeUser(), flightLimit)
+      await new Promise((resolve) => setTimeout(resolve, 200))
+      expect(await api.upload(makeUser())).toBe(200)
+    } finally {
+      await api.close()
+      await close()
+    }
+  })
+
+  test('bytes that arrive use up the share of their own player only', async () => {
+    const { storage, close } = testStorage()
+    const api = await players(storage)
+    const user = makeUser()
+    try {
+      const sent = Buffer.alloc(flightLimit - 1, 32)
+      await new Promise<void>((resolve) => void api.upload(user, flightLimit, sent, resolve))
+      await new Promise((resolve) => setTimeout(resolve, 300))
+      expect(await api.upload(user)).toBe(429)
+      expect(await api.upload(makeUser())).toBe(200)
+    } finally {
+      await api.close()
+      await close()
+    }
+  })
+
+  test('unfinished uploads are closed at the deadline and release their share', async () => {
+    const { storage, close } = testStorage()
+    const api = await players(storage)
+    const user = makeUser()
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    try {
+      const stalled = Array.from({ length: 4 }, () => api.upload(user, 1024 * 1024))
+      while (vi.getTimerCount() < 4) await new Promise(setImmediate)
+      await vi.advanceTimersByTimeAsync(119_999)
+      expect(await api.upload(user)).toBe(429)
+      await vi.advanceTimersByTimeAsync(1)
+      expect(new Set(await Promise.all(stalled))).toEqual(new Set([undefined]))
+      expect(await api.upload(user)).toBe(200)
+      expect(api.onError).not.toHaveBeenCalled()
+      expect(vi.getTimerCount()).toBe(0)
+    } finally {
+      vi.useRealTimers()
+      await api.close()
       await close()
     }
   })

@@ -231,8 +231,13 @@ HTTP 200 and 304, the healthcheck and access to the private API.
   downloads a full game for offline startup.
 - The database retains three cloud versions per mode. Each archive is
   bounded at 128 MiB before compression. Monitor storage, database memory
-  and network usage. Each service process permits four concurrent transfers,
-  90 requests and 384 MiB of combined save traffic per player per minute.
+  and network usage. Each service process reserves twice the size of every
+  save in transit as it arrives, at least 4 MiB each and up to 1 GiB in
+  total. That is up to 256 small saves at once. One player can have four
+  transfers and 256 MiB of that. Past a limit the player's device keeps the
+  save and retries later. Sending a save to or from the player's device may
+  take two minutes. Each player has 90 requests and 384 MiB of combined save
+  traffic per minute.
   The process-local limits reset on restart.
 - Release the client and server together. When transferring a backup,
   the browser uses `PUT /api/saves/{mode}/earlier` with the current head

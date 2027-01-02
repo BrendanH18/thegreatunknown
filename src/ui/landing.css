@@ -277,6 +277,13 @@
       box-shadow: 0 0 0 1px var(--shade);
     }
   }
+  /* While the mark form covers the flight controls, say so at the top. */
+  &:not(.ldPaused):has(form:not([hidden])) .ldReadings {
+    display: grid;
+    & :is(.ldMotion, .ldWarn, .ldPilot) {
+      order: -2;
+    }
+  }
   & .ldWarn,
   & .ldMission,
   & .ldPilot,

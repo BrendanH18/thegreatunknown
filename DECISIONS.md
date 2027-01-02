@@ -1411,3 +1411,8 @@ The [triage](tasks/ops/multi-model/TRIAGE.md) has every finding and reason.
 - Allow 250 kg of steering fuel in every check of the manual Moon course. Its
   orbit, engine and next burn still have to fit. Offer Autopilot instead only
   when it could quote the trip.
+- Limit cloud save transfers by the memory they reserve. Charge uploads for the
+  bytes that arrive, never for a declared size alone, and cap each player's share
+  so that one player cannot hold up the rest.
+- Close the **Mark** form on **Cut** or a new danger, because it covers the
+  controls the pilot needs. Ignore taps and Enter for half a second afterwards.
